@@ -50,6 +50,7 @@ content on the marketing site and is written separately.
 - **commerce:** declare the rates job, the ECB host and the currency selector ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
 - **events:** release guards for calendar v2, phone cards, media move and site chat docs ([AGL-4252](https://linear.app/aglyn/issue/AGL-4252))
 - **ai:** the element palette lists the currency selector ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **phone:** plans cost Phone only where the add-on is on; billing specs follow phone ([AGL-4251](https://linear.app/aglyn/issue/AGL-4251))
 - **events:** theme the category chip text, record the element icon tints ([AGL-4252](https://linear.app/aglyn/issue/AGL-4252))
 - **events:** one recorded icon tint for every events element ([AGL-4252](https://linear.app/aglyn/issue/AGL-4252))
 - **media:** a private upload is stored, not answered with a 500 ([AGL-4249](https://linear.app/aglyn/issue/AGL-4249))
