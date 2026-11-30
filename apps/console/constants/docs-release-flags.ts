@@ -424,6 +424,15 @@ export const FLAG_DOC_PAGES: Partial<
   // plays a film, so it discloses beside the one section about it.
   // The AI chat on a published site (AGL-4250): its own page, which opens
   // with the rolling-out admonition before the plan admonition.
+  release_phone: [
+    {
+      path: 'docs/content-and-data/crm/phone.md',
+      disclosure: 'admonition',
+      checkNoPriceClaim: false,
+      priceClaimNote:
+        'The page states the Phone add-on price and what it includes, which hold for any workspace the add-on is sold to whether or not the flag is on for it yet.',
+    },
+  ],
   release_ai_site_chat: [
     {
       path: 'docs/ai/site-chat.md',

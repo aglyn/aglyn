@@ -44,6 +44,14 @@ Open **Phone → Setup**.
 
 Only owners and admins can choose, move or release the number.
 
+### Your business number {#your-business-number}
+
+Once you have a number, the **Business number** card on **Setup** shows it,
+whether it is local or toll-free, its inbox name and the site it answers for.
+An owner or admin can **Release** it: the number goes back to the phone
+company, calls and texts to it stop reaching you, and you may not be able to
+get it back. Your conversations stay.
+
 ### Keep a number you already have
 
 Under **Move a number you already have**, choose **Move a number** and enter the
@@ -66,9 +74,21 @@ Use **Check status** to see where it stands. Calls work while you wait.
 
 ## Texts
 
-**Phone → Inbox** lists every conversation with your number, newest first.
-Pick one to read it and reply. **New text** starts a conversation with a
-number that has not texted you yet.
+### Conversations {#conversations}
+
+The **Conversations** card on **Phone → Inbox** lists every conversation with
+your number, newest first. **New text** starts a conversation with a number
+that has not texted you yet.
+
+### Open a conversation {#open-a-conversation}
+
+Pick a conversation in the list to open it beside the list. Until you pick
+one, the **Conversation** card asks you to.
+
+### Reply to a customer {#reply-to-a-customer}
+
+An open conversation shows the customer's name when they are in your CRM, or
+their number, with every text in it. Type a reply under it and send it.
 
 - **Saved replies** under the message box fill in your site's address and
   name. Write your own on **Settings**, for example one with your booking page
@@ -97,14 +117,25 @@ business number.
 
 ## Settings
 
-- **Business hours**, in your time zone. With no days ticked, your number is
-  always open.
-- **Ring these cell phones**: up to five numbers.
+### Business hours {#business-hours}
+
+Set your **Business hours** in your time zone. During them, calls ring your
+team's cell phones; outside them, callers hear your closed message. With no
+days ticked, your number is always open.
+
+### Call settings {#call-settings}
+
+- **Ring these cell phones**: up to five US or Canadian numbers.
 - **Seconds to ring before voicemail**: 10 to 60.
 - **Voicemail greeting** and **Closed message**, read aloud to callers.
 - **Write out voicemails as text**.
 - **Text a missed caller**.
-- **Saved replies**.
+
+### Saved replies {#saved-replies}
+
+Write the replies your team sends most, such as one with your booking page or
+waiver link. They show under the message box in every conversation and fill in
+your site's address and name.
 
 ## Recording
 

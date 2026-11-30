@@ -128,7 +128,7 @@ export function PhoneInboxSection({ api, status, sites, basePath }: PhoneSection
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: 'minmax(260px, 340px) 1fr' } }}>
         <CardDisplay
           header="Conversations"
-          help={pluginDocsHelp('phone', { anchor: '#texts' })}
+          help={pluginDocsHelp('phone', { anchor: '#conversations' })}
           subheader={formatPhoneForDisplay(number.e164)}
           HeaderProps={{
             action: (
@@ -202,7 +202,7 @@ export function PhoneInboxSection({ api, status, sites, basePath }: PhoneSection
             }}
           />
         ) : (
-          <CardDisplay header="Conversation" help={pluginDocsHelp('phone', { anchor: '#texts' })} contentGutterX contentGutterY>
+          <CardDisplay header="Conversation" help={pluginDocsHelp('phone', { anchor: '#open-a-conversation' })} contentGutterX contentGutterY>
             <Typography variant="body2" color="text.secondary">
               Pick a conversation to read it and reply.
             </Typography>
@@ -269,7 +269,7 @@ function PhoneConversation(props: {
   return (
     <CardDisplay
       header={thread.contact?.name || formatPhoneForDisplay(thread.theirs)}
-      help={pluginDocsHelp('phone', { anchor: '#texts' })}
+      help={pluginDocsHelp('phone', { anchor: '#reply-to-a-customer' })}
       subheader={thread.contact?.name ? formatPhoneForDisplay(thread.theirs) : undefined}
       HeaderProps={{
         action: (

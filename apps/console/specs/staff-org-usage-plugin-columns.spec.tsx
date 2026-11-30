@@ -72,13 +72,14 @@ const headers = () =>
 
 describe('plugin columns on the staff org usage table (AGL-2984)', () => {
   it('keeps its own columns, and one for each metered band, by its label', () => {
-    // The forms plugin's submissions are the one metered band today; its
-    // column is the band's declared label, read from the compiled catalog.
+    // The metered bands, each under its declared label from the compiled
+    // catalog: the forms plugin's submissions and Phone's texts (AGL-4251).
     expect(STAFF_ORG_USAGE_COLUMNS).toEqual([
       'Month',
       'Page views',
       'Storage GB',
       'Form submissions',
+      'Phone texts',
       'Cost',
     ])
   })
@@ -96,6 +97,7 @@ describe('plugin columns on the staff org usage table (AGL-2984)', () => {
       'Page views',
       'Storage GB',
       'Form submissions',
+      'Phone texts',
       'Backups (GB)',
       'Reviews@org-1',
       'Cost',
@@ -120,6 +122,8 @@ describe('plugin columns on the staff org usage table (AGL-2984)', () => {
       '1,200',
       '1.50',
       '7',
+      // Phone texts, unrecorded on this rollup.
+      '0',
       'backups:2026-08@org-1',
       'reviews:2026-08',
       '$2.25',
@@ -136,7 +140,7 @@ describe('plugin columns on the staff org usage table (AGL-2984)', () => {
       />,
     )
     const detail = container.querySelector('td[colspan]')
-    expect(detail?.getAttribute('colspan')).toBe('7')
+    expect(detail?.getAttribute('colspan')).toBe('8')
   })
 
   it('draws the core table alone when no plugin contributes', () => {
@@ -148,10 +152,11 @@ describe('plugin columns on the staff org usage table (AGL-2984)', () => {
       'Page views',
       'Storage GB',
       'Form submissions',
+      'Phone texts',
       'Cost',
     ])
     expect(container.querySelector('td[colspan]')?.getAttribute('colspan')).toBe(
-      '5',
+      '6',
     )
   })
 
