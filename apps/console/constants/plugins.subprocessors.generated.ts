@@ -71,6 +71,12 @@ export const PLUGIN_SUBPROCESSORS: readonly PluginSubprocessorManifestEntry[] = 
         reason: "ShippingEasy’s order API (`libs/plugins/commerce/src/lib/server/shippingeasy.ts`, AGL-3633). A site admin connects their OWN ShippingEasy account with its API key, secret and store key, and commerce sends that site’s paid orders into it and cancels canceled ones there. The customer chose and contracts with ShippingEasy; the platform sends nothing to it for a site that has not connected it.",
         dataReceived: "For a connected site only: each shippable order’s number, date, totals, ship-to and billing name, address, email and phone, and its items (name, SKU, quantity, price, weight, options), signed with the merchant’s own API key. Nothing from any other site or account.",
       },
+      {
+        host: "www.ecb.europa.eu",
+        disposition: "not-a-subprocessor",
+        reason: "The European Central Bank’s public daily reference rates file (`libs/plugins/commerce/src/lib/server/currency.ts`, AGL-4248), fetched by the `fx-rates-refresh` job every six hours so stores selling in other currencies can price in them. No personal data of a customer or their visitors reaches it: the request carries no parameter and no credential.",
+        dataReceived: "Nothing from the platform beyond the request itself from a platform server. No customer, visitor, order or store data.",
+      },
     ],
   },
   {
@@ -188,6 +194,18 @@ export const PLUGIN_SUBPROCESSORS: readonly PluginSubprocessorManifestEntry[] = 
     ],
   },
   {
+    pluginId: 'events-calendar',
+    subprocessors: [],
+    hosts: [
+      {
+        host: "calendar.google.com",
+        disposition: "no-request",
+        reason: "The \"Add to Google Calendar\" link the events calendar builds for an event (`libs/plugins/events-calendar/src/lib/model/event-calendar-feed.ts`) and prints on the event page; only the visitor’s browser opens it, when they click.",
+        dataReceived: "Nothing from the platform. When the visitor clicks, their own browser sends Google the event’s title, time, place and description in the link; no visitor or customer record goes with it.",
+      },
+    ],
+  },
+  {
     pluginId: 'ai',
     subprocessors: [
       {
@@ -225,6 +243,38 @@ export const PLUGIN_SUBPROCESSORS: readonly PluginSubprocessorManifestEntry[] = 
         publishedOn: "2026-10-08",
         reason: "Reached through the AI plugin's Vertex AI image adapter (`libs/plugins/ai/src/lib/providers/vertex-image.ts`) by the Media library's Create with AI door (`libs/plugins/ai/src/lib/server/ai-media-image.ts`) for every kind that is not drawn as SVG, as the platform's own service account. Off unless `AI_IMAGE_VERTEX_PROJECT` names a Google Cloud project; the console offers those kinds only where `NEXT_PUBLIC_AI_IMAGE_PHOTOS` is `on`. The request carries the description and the kind's fixed style wording, the shape and fixed settings, and nothing else.",
         dataReceived: "The description the user writes and the shape requested, and the generated image returned. No account identifiers, email addresses, or other content of the customer's site.",
+      },
+    ],
+  },
+  {
+    pluginId: 'business-phone',
+    subprocessors: [
+      {
+        host: "messaging.twilio.com",
+        entity: "Twilio Inc.",
+        region: "United States",
+        purpose: "Registering a workspace’s number for texting with US carriers (A2P 10DLC or toll-free verification)",
+        publishedOn: "2026-10-07",
+        reason: "Phone’s texting registration form, submitted by a workspace owner or admin.",
+        dataReceived: "The business’s legal name, EIN, address, website, a contact person’s name, email and phone, what its texts are for, and two example texts.",
+      },
+      {
+        host: "trusthub.twilio.com",
+        entity: "Twilio Inc.",
+        region: "United States",
+        purpose: "The business profile carriers require before a local number may text",
+        publishedOn: "2026-10-07",
+        reason: "Phone’s texting registration for a local number (A2P 10DLC brand).",
+        dataReceived: "The same business details as the texting registration.",
+      },
+      {
+        host: "numbers.twilio.com",
+        entity: "Twilio Inc.",
+        region: "United States",
+        purpose: "Moving a workspace’s existing number in from its current carrier (number porting)",
+        publishedOn: "2026-10-07",
+        reason: "Phone’s Move my number form, submitted by a workspace owner or admin.",
+        dataReceived: "The number, the account holder’s name, the account number and transfer PIN at the current carrier, and the service address.",
       },
     ],
   },

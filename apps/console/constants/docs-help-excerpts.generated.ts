@@ -189,6 +189,7 @@ export const DOCS_HELP_EXCERPTS = {
   orderWebhooks: 'What an order webhook posts to your endpoint, the headers that come with it, how to check its signature, and how retries work.',
   orgAutomations: 'Write an automation once for the whole organization and run it on the sites you choose, with a pause on each site.',
   passwordAScreen: 'Require a password to view a specific page.',
+  phone: 'A business number for your workspace. Text customers, take calls on your team\'s cell phones, and read voicemail as text. Rolling out.',
   pickupAndLocalDelivery: 'Let buyers pick up orders at your locations or have your own driver deliver them, with pickup hours, delivery zones, fees, minimums and delivery times.',
   platformHealth: 'The staff health board — serving, backups, rate limiters, signup volume, email delivery and CSP violations, with what each red light means and what to do.',
   pluginConfig: 'Declare a settings schema and get a console form for free — plus the three layers a setting is answered at, workspace defaults with per-site overrides, and the one write that clears one.',
@@ -778,6 +779,14 @@ export const DOCS_HELP_SECTION_EXCERPTS: {
     '#every-sites-own-automations': 'The organization hub\'s Workflows, Actions and Webhooks sections list every site\'s own workflows, actions and webhooks side by side, with the site each belongs to.',
     '#pause-it-on-one-site': 'Each site\'s Automation → Actions section shows Org automations on this site: the ones placed on it, whether each runs here, and Pause here / Resume here.',
     '#what-an-org-automation-is': 'An org automation has a trigger, optional conditions and an ordered list of steps, exactly like an action — and a placement: the sites it runs on.',
+  },
+  phone: {
+    '#calls': 'During your business hours, a call rings the cell phones you list on Settings (US and Canadian numbers), all at once.',
+    '#choose-your-number': 'Open Phone → Setup. Pick Local or Toll-free. For a local number, type the area code you want and choose Find numbers.',
+    '#keep-a-number-you-already-have': 'Under Move a number you already have, choose Move a number and enter the details exactly as your current carrier\'s bill shows them: the account holder, the account number, the transfer PIN and the service address.',
+    '#register-your-number-for-texting': 'US carriers only deliver business texts from a registered number.',
+    '#settings': 'Business hours, in your time zone. With no days ticked, your number is always open.',
+    '#texts': 'Phone → Inbox lists every conversation with your number, newest first.',
   },
   platformHealth: {
     '#csp-violations': 'The durable Content-Security-Policy violation counters, over a window you choose.',

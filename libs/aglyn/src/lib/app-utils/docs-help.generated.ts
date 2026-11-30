@@ -377,6 +377,11 @@ export const PLUGIN_DOCS = {
     title: 'Events Calendar',
     excerpt: 'Keep a schedule of events in the console and publish the ones you choose to any page, with search-engine event markup.',
   },
+  eventsCalendar: {
+    path: '/content-and-data/events/calendar',
+    title: 'Calendar, categories and repeating events',
+    excerpt: 'Show your events by month, week or list, filter them by category, repeat an event every week, sell tickets from it, and let visitors add it to their own calendar. Rolling out.',
+  },
   forms: {
     path: '/content-and-data/forms/overview',
     title: 'Forms & Lead Capture',
@@ -471,6 +476,11 @@ export const PLUGIN_DOCS = {
     path: '/commerce-and-bookings/commerce/ship-with-your-own-easyship-sendcloud-or-shipperhq',
     title: 'Ship with your own Easyship, Sendcloud or ShipperHQ',
     excerpt: 'Connect your own Easyship or Sendcloud account to get rates and buy labels there, billed to you by that service, or ShipperHQ to price checkout shipping with your own rules. Rolling out.',
+  },
+  phone: {
+    path: '/content-and-data/crm/phone',
+    title: 'Phone',
+    excerpt: 'A business number for your workspace. Text customers, take calls on your team\'s cell phones, and read voicemail as text. Rolling out.',
   },
   pickupAndDelivery: {
     path: '/commerce-and-bookings/commerce/pickup-and-local-delivery',
@@ -671,6 +681,7 @@ export const PLUGIN_DOCS_ANCHORS = {
   emailCampaigns: ['#send-a-campaign', '#campaigns-belong-to-the-organization', '#organization-emails-page', '#campaigns-group-emails', '#campaign-page', '#filter-the-lists', '#what-belongs-to-a-campaign', '#who-the-email-comes-from', '#sending-domains', '#account-email-always-sends', '#marketing-needs-a-domain', '#two-ways-to-get-a-domain', '#a-domain-we-set-up-is-a-request', '#domain-states', '#org-sending-domain', '#senders', '#add-a-sender', '#send-a-test', '#preview-the-email', '#monthly-send-cap', '#personalize-with-merge-tags', '#recipient-count', '#who-a-campaign-is-allowed-to-reach', '#schedule-a-send', '#held-for-review', '#duplicate-an-email', '#email-lists', '#manual-lists', '#list-members', '#add-to-a-list', '#import-a-list', '#customer-files-from-an-online-store', '#export-a-list', '#remove-from-a-list', '#lists-built-from-a-rule', '#experiments', '#experiments-across-sites', '#opens--clicks', '#last-campaign-card', '#messages-list', '#email-page', '#email-preview', '#email-recipients', '#the-campaign-report', '#per-contact-engagement', '#which-links-were-clicked', '#revenue-from-a-campaign', '#how-a-visit-is-credited', '#utm-labels', '#who-it-reached', '#conversions', '#compliance', '#list-unsubscribe', '#topics', '#preference-page', '#consent-groups', '#consent-group-create', '#consent-group-join', '#consent-group-leave', '#consent-group-rename', '#consent-group-progress', '#frequency-opt-down', '#double-opt-in', '#consent-group-confirmation', '#marketing-mail', '#frequency-cap', '#suppressions', '#org-suppressions', '#add-a-suppression', '#import-export-suppressions', '#platform-suppressions', '#related'],
   emailPlatforms: ['#connect', '#who-is-sent', '#unsubscribes-from-the-platform', '#settings', '#sync-log', '#disconnect', '#one-off-imports'],
   events: ['#manage-events', '#import-and-export-events', '#columns', '#how-a-row-finds-an-existing-event', '#conflicts-the-dry-run-and-undo', '#files-from-other-calendars', '#show-events-on-a-screen', '#ask-aglyn-ai', '#search-engines', '#related'],
+  eventsCalendar: ['#categories', '#repeating-events', '#calendar-element', '#event-details-page', '#tickets', '#add-to-calendar', '#site-search', '#import-and-export', '#aglyn-ai'],
   forms: ['#reading-submissions-from-code', '#build-a-form', '#place-a-saved-form', '#saved-forms-per-site', '#monthly-allowance-per-plan', '#spam-and-abuse-protection', '#the-per-site-monthly-ceiling', '#field-types', '#file-upload', '#labels-and-placeholders', '#example-a-quick-survey', '#style-a-field', '#after-submit', '#example-grow-an-email-list-from-a-signup-form', '#consent-group-disclosure', '#where-submissions-go', '#the-inbox', '#filter-the-inbox', '#who-a-submission-is-from', '#what-it-links-to', '#files-and-quote-requests', '#where-this-one-went', '#replying-to-a-submission', '#inbox-card', '#every-sites-inbox-at-once', '#one-forms-own-page', '#form-details', '#form-crm-routing', '#after-someone-sends-it', '#form-versions', '#form-collected', '#form-submissions', '#form-saves-to-contact-fields', '#export-submissions', '#find-a-form', '#duplicate-a-form', '#switch-forms-off-for-one-site', '#related'],
   fulfillmentNetworks: ['#connect-a-network', '#shipmonk-connect-with-your-api-key', '#flexport-connect-with-your-api-token', '#settings', '#how-orders-are-sent', '#stock-counts', '#shipments-and-tracking', '#canceling-and-refunds', '#activity'],
   funnels: ['#step-types', '#how-it-counts', '#what-is-a-visit', '#identified-visitors', '#create', '#create-with-ai', '#drafts', '#act-on-drop-off', '#ask-ai'],
@@ -690,6 +701,7 @@ export const PLUGIN_DOCS_ANCHORS = {
   ordersAndReturns: ['#fulfillment', '#invoices', '#send-invoice', '#invoice-pay-link', '#invoice-which-orders', '#returns', '#buyer-requests', '#run-a-return', '#order-webhooks', '#when-an-endpoint-is-down', '#related'],
   orgAutomations: ['#what-an-org-automation-is', '#create-one', '#triggers', '#steps', '#pause-it-on-one-site', '#waiting-switching-off-and-deleting', '#every-sites-own-automations', '#related'],
   ownShippingAccounts: ['#before-you-start', '#connect-an-account', '#easyship', '#sendcloud', '#shipperhq', '#tracking-webhooks', '#what-changes', '#disconnect', '#troubleshooting', '#related'],
+  phone: ['#what-it-costs', '#choose-your-number', '#keep-a-number-you-already-have', '#register-your-number-for-texting', '#texts', '#calls', '#call-a-customer-from-your-business-number', '#settings', '#recording'],
   pickupAndDelivery: ['#set-up-pickup', '#set-up-local-delivery', '#queue', '#ask-aglyn-ai', '#related'],
   plugins: ['#install--upgrade', '#browse-card', '#whats-included', '#what-the-badges-on-a-listing-mean', '#how-plugins-run', '#when-one-plugin-depends-on-another', '#a-dependency-that-is-off-for-one-site', '#configure', '#configure-site', '#publish-your-own', '#related'],
   pos: ['#registers', '#who-can-do-what-at-the-register', '#the-register', '#modifiers', '#selling-past-the-count', '#taking-payment', '#platform-fees-at-the-register', '#when-something-disconnects', '#tips', '#receipts', '#card-readers', '#customer-display', '#self-service-kiosk', '#reservations', '#several-identical-units', '#related'],
@@ -1109,6 +1121,9 @@ export const PLUGIN_DOCS_SECTION_TITLES: {
   events: {
     '#manage-events': 'Manage events',
   },
+  eventsCalendar: {
+    '#categories': 'Categories',
+  },
   forms: {
     '#after-someone-sends-it': 'After someone sends it',
     '#every-sites-inbox-at-once': 'Every site\'s Inbox at once',
@@ -1203,6 +1218,14 @@ export const PLUGIN_DOCS_SECTION_TITLES: {
   },
   ownShippingAccounts: {
     '#connect-an-account': 'Connect an account',
+  },
+  phone: {
+    '#calls': 'Calls',
+    '#choose-your-number': 'Choose your number',
+    '#keep-a-number-you-already-have': 'Keep a number you already have',
+    '#register-your-number-for-texting': 'Register your number for texting',
+    '#settings': 'Settings',
+    '#texts': 'Texts',
   },
   pickupAndDelivery: {
     '#set-up-local-delivery': 'Set up local delivery',

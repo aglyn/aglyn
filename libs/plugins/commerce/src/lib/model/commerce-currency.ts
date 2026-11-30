@@ -503,6 +503,9 @@ export function ratesAreFresh(rates: FxRates | undefined, nowMs: number): boolea
   return Boolean(rates?.asOfMs && nowMs - rates.asOfMs <= FX_RATES_MAX_AGE_MS)
 }
 
+/** The ECB's daily reference rates (free, no key): per 1 EUR, about 16:00 CET. */
+export const ECB_DAILY_URL = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml'
+
 /**
  * Parse the European Central Bank's daily reference XML
  * (`eurofxref-daily.xml`): `<Cube time="2026-11-25">` holding
