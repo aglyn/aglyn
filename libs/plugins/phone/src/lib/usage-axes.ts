@@ -55,6 +55,8 @@ export function phoneUsageAxes(): PluginUsageAxesDeclaration {
         order: 74,
         fields: ['phoneMinutes'],
         entitlement: PHONE_MINUTES_QUOTA,
+        // Only the Phone add-on switches calls on, so only it costs them.
+        feature: 'phone',
         hostCounter: PHONE_MINUTES_COUNTER,
       },
       {
@@ -63,6 +65,7 @@ export function phoneUsageAxes(): PluginUsageAxesDeclaration {
         order: 75,
         fields: ['phoneTexts'],
         entitlement: PHONE_TEXTS_QUOTA,
+        feature: 'phone',
         hostCounter: PHONE_TEXTS_COUNTER,
         metered: {
           rate: 'perPhoneText',
