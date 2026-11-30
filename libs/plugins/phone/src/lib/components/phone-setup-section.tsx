@@ -187,7 +187,7 @@ function PhoneNumberCard({ api, status, reload, sites, number }: PhoneSectionPro
   return (
     <CardDisplay
       header="Business number"
-      help={pluginDocsHelp('phone', { anchor: '#choose-your-number' })}
+      help={pluginDocsHelp('phone', { anchor: '#your-business-number' })}
       HeaderProps={{
         action: status.canManage ? (
           <Button color="error" size="small" onClick={() => setConfirming(true)}>

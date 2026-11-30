@@ -5310,6 +5310,13 @@
       },
       {
         "console": {
+          "id": "/business-phone",
+          "surface": "orgPluginTab"
+        },
+        "where": "Not in the apps yet: Phone is on the web console only while it rolls out"
+      },
+      {
+        "console": {
           "id": "/pos",
           "surface": "hostPluginTab"
         },
@@ -8127,6 +8134,8 @@
         "helpDesks.manage",
         "manageWaivers",
         "collectWaivers",
+        "phone.use",
+        "phone.manage",
         "adConversions.view",
         "adConversions.manage",
         "domains.manage"
@@ -8198,6 +8207,7 @@
         "helpDesks.view",
         "manageWaivers",
         "collectWaivers",
+        "phone.use",
         "adConversions.view"
       ],
       "owner": [
@@ -8316,6 +8326,8 @@
         "helpDesks.manage",
         "manageWaivers",
         "collectWaivers",
+        "phone.use",
+        "phone.manage",
         "adConversions.view",
         "adConversions.manage",
         "domains.manage"
@@ -8460,6 +8472,11 @@
         "id": "waivers",
         "label": "Waivers",
         "pluginId": "waivers"
+      },
+      {
+        "id": "business-phone",
+        "label": "Phone",
+        "pluginId": "business-phone"
       },
       {
         "id": "ad-conversions",
@@ -9727,6 +9744,22 @@
         "label": "Collect waivers",
         "narrowable": true,
         "pluginId": "waivers",
+        "scope": "org"
+      },
+      {
+        "description": "Read and answer the business number’s texts, and take and place calls on it.",
+        "group": "business-phone",
+        "key": "phone.use",
+        "label": "Use Phone",
+        "pluginId": "business-phone",
+        "scope": "org"
+      },
+      {
+        "description": "Buy, move or release the business number, register it for texting, and change hours, forwarding and voicemail.",
+        "group": "business-phone",
+        "key": "phone.manage",
+        "label": "Set up Phone",
+        "pluginId": "business-phone",
         "scope": "org"
       },
       {

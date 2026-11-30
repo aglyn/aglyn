@@ -1062,6 +1062,10 @@
       "why": "The waivers plugin's permission keys and their tier defaults, assembled into the contracts' ORG_ROLE_GRANTS (AGL-4047); imports only its pure bundle-common and a type."
     },
     {
+      "path": "libs/plugins/phone/src/lib/constants/bundle-common.ts",
+      "why": "The Phone plugin's constants: its id, add-on key, feature, nav tab id and permission keys with their tier defaults, assembled into the contracts' ORG_ROLE_GRANTS (AGL-4251); imports only a type."
+    },
+    {
       "path": "libs/plugins/waivers/src/lib/native-nav.ts",
       "why": "Where this plugin's console tab sits for the native apps (AGL-4042), assembled into the nav manifest by generate:native-contracts; imports only the core's plain nav module."
     },
