@@ -71,6 +71,12 @@ export const PLUGIN_SUBPROCESSORS: readonly PluginSubprocessorManifestEntry[] = 
         reason: "ShippingEasy’s order API (`libs/plugins/commerce/src/lib/server/shippingeasy.ts`, AGL-3633). A site admin connects their OWN ShippingEasy account with its API key, secret and store key, and commerce sends that site’s paid orders into it and cancels canceled ones there. The customer chose and contracts with ShippingEasy; the platform sends nothing to it for a site that has not connected it.",
         dataReceived: "For a connected site only: each shippable order’s number, date, totals, ship-to and billing name, address, email and phone, and its items (name, SKU, quantity, price, weight, options), signed with the merchant’s own API key. Nothing from any other site or account.",
       },
+      {
+        host: "www.ecb.europa.eu",
+        disposition: "not-a-subprocessor",
+        reason: "The European Central Bank’s public daily reference rates file (`libs/plugins/commerce/src/lib/server/currency.ts`, AGL-4248), fetched by the `fx-rates-refresh` job every six hours so stores selling in other currencies can price in them. No personal data of a customer or their visitors reaches it: the request carries no parameter and no credential.",
+        dataReceived: "Nothing from the platform beyond the request itself from a platform server. No customer, visitor, order or store data.",
+      },
     ],
   },
   {
@@ -188,6 +194,18 @@ export const PLUGIN_SUBPROCESSORS: readonly PluginSubprocessorManifestEntry[] = 
     ],
   },
   {
+    pluginId: 'events-calendar',
+    subprocessors: [],
+    hosts: [
+      {
+        host: "calendar.google.com",
+        disposition: "no-request",
+        reason: "The \"Add to Google Calendar\" link the events calendar builds for an event (`libs/plugins/events-calendar/src/lib/model/event-calendar-feed.ts`) and prints on the event page; only the visitor’s browser opens it, when they click.",
+        dataReceived: "Nothing from the platform. When the visitor clicks, their own browser sends Google the event’s title, time, place and description in the link; no visitor or customer record goes with it.",
+      },
+    ],
+  },
+  {
     pluginId: 'ai',
     subprocessors: [
       {
@@ -231,15 +249,6 @@ export const PLUGIN_SUBPROCESSORS: readonly PluginSubprocessorManifestEntry[] = 
   {
     pluginId: 'business-phone',
     subprocessors: [
-      {
-        host: "api.twilio.com",
-        entity: "Twilio Inc.",
-        region: "United States",
-        purpose: "A workspace’s business phone number: two-way texts with its customers, calls to and from the number, call forwarding and voicemail",
-        publishedOn: "2026-10-07",
-        reason: "Phone’s Twilio client (`libs/plugins/phone/src/lib/twilio/twilio-client.ts`) buys and releases a workspace’s number in its own Twilio subaccount, sends the texts a member writes, places the calls a member starts, and answers Twilio’s signed webhooks for texts and calls to the number.",
-        dataReceived: "The customer’s and the business’s phone numbers, the text of every message sent or received, call audio as it is carried, voicemail recordings and their transcripts, and the member cell numbers calls are forwarded to. No email address, payment detail or account credential is sent.",
-      },
       {
         host: "messaging.twilio.com",
         entity: "Twilio Inc.",

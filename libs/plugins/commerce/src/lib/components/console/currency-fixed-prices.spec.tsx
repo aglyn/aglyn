@@ -66,6 +66,8 @@ jest.mock('@aglyn/tenant-feature-instance', () => ({
   useFirestoreDoc: () => ({ data: storeDoc, status: 'success', fromCache: false }),
   useFirestoreCollection: () => ({ data: [], status: 'success', fromCache: false }),
   useHostResourceApi: () => jest.fn().mockResolvedValue({ id: 'prod-new' }),
+  // The product editor's traffic card asks the plan (AGL-4253).
+  useOrgPlan: () => ({ org: { plan: 'pro' }, ready: true }),
   writeGuardedBySeed: jest.requireActual('@aglyn/tenant-feature-instance').writeGuardedBySeed,
   collectionCeiling: (name: string) => name,
   ceilingedWindow: (read: unknown[] | undefined, ceiling: number) => ({
