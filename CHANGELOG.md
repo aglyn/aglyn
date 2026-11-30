@@ -53,6 +53,7 @@ content on the marketing site and is written separately.
 - **phone:** plans cost Phone only where the add-on is on; billing specs follow phone ([AGL-4251](https://linear.app/aglyn/issue/AGL-4251))
 - **phone:** release guards follow the Phone plugin: contracts, docs, specs ([AGL-4251](https://linear.app/aglyn/issue/AGL-4251))
 - **phone:** route gate classifies refused tokens; export discloses Phone indexes ([AGL-4251](https://linear.app/aglyn/issue/AGL-4251))
+- **billing:** the plan quote's total carries the proposal's build fee before a quote lands ([AGL-4244](https://linear.app/aglyn/issue/AGL-4244))
 - **events:** theme the category chip text, record the element icon tints ([AGL-4252](https://linear.app/aglyn/issue/AGL-4252))
 - **events:** one recorded icon tint for every events element ([AGL-4252](https://linear.app/aglyn/issue/AGL-4252))
 - **media:** a private upload is stored, not answered with a 500 ([AGL-4249](https://linear.app/aglyn/issue/AGL-4249))
