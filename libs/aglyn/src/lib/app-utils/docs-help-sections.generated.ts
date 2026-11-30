@@ -415,6 +415,9 @@ export const PLUGIN_DOCS_SECTION_EXCERPTS: {
   events: {
     '#manage-events': 'The console Events page lists your site\'s events, newest start first.',
   },
+  eventsCalendar: {
+    '#categories': 'The Categories card sits under the Events card on the Events page.',
+  },
   forms: {
     '#after-someone-sends-it': 'Two switches decide what follows a submission. This form asks for a quote marks the form as a request.',
     '#every-sites-inbox-at-once': 'Your organization has an Inbox of its own, beside CRM and Marketing, for the people who span the whole organization — owners, admins, and members with access to every site.',
@@ -509,6 +512,14 @@ export const PLUGIN_DOCS_SECTION_EXCERPTS: {
   },
   ownShippingAccounts: {
     '#connect-an-account': 'Open your site\'s Products hub and choose Shipping & delivery.',
+  },
+  phone: {
+    '#calls': 'During your business hours, a call rings the cell phones you list on Settings (US and Canadian numbers), all at once.',
+    '#choose-your-number': 'Open Phone → Setup. Pick Local or Toll-free. For a local number, type the area code you want and choose Find numbers.',
+    '#keep-a-number-you-already-have': 'Under Move a number you already have, choose Move a number and enter the details exactly as your current carrier\'s bill shows them: the account holder, the account number, the transfer PIN and the service address.',
+    '#register-your-number-for-texting': 'US carriers only deliver business texts from a registered number.',
+    '#settings': 'Business hours, in your time zone. With no days ticked, your number is always open.',
+    '#texts': 'Phone → Inbox lists every conversation with your number, newest first.',
   },
   pickupAndDelivery: {
     '#set-up-local-delivery': 'The Local delivery card, on Products → Shipping & delivery, lets your own driver deliver orders: buyers enter their postal code at the cart, pay your fee and book a delivery time.',

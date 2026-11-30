@@ -692,6 +692,21 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     guard: 'scheme-guard',
     why: "The sending site's logo on the unsubscribe and preference pages. NOT off-tenant: the reader is an email recipient, so the IP at risk is a visitor's, exactly this issue's actor pair. `safeLogoUrl` resolves the stored `logo` token through absoluteMediaSrc and then keeps the result only if it matches https:, so http: and every unknown scheme are dropped to the wordmark; the host stays open, as everywhere else under AGL-1725. The page additionally carries `<meta name=\"referrer\" content=\"no-referrer\">` and the img carries referrerpolicy=\"no-referrer\", because THIS URL names the recipient and carries the HMAC that authorizes acting on it — so the image host learns an IP and not the link.",
   },
+  'libs/plugins/events-calendar/src/lib/components/calendar-parts.tsx': {
+    markers: 1,
+    guard: 'scheme-guard',
+    why: "The events calendar v2 event detail's cover (AGL-4252): rendered only when isRefusedAuthorImageSrc lets occurrence.coverImage through, so http: and unknown schemes render no image; the host stays open, as everywhere else under AGL-1725. The occurrence comes from the calendar door, which resolved the stored reference (event-calendar.server.ts).",
+  },
+  'libs/plugins/events-calendar/src/lib/model/event-calendar-feed.ts': {
+    markers: 1,
+    guard: 'projection',
+    why: "The Event JSON-LD the calendar v2 builds (AGL-4252) carries the `image` it is handed, which is the occurrence's cover as event-calendar.server.ts's coverOf resolved it through resolveSocialImage. Nothing here resolves or fetches; a crawler reads the result, so no browser policy applies.",
+  },
+  'libs/plugins/events-calendar/src/lib/server/event-calendar.server.ts': {
+    markers: 1,
+    guard: 'media-ref',
+    why: "The calendar v2 door's coverOf (AGL-4252) hands the stored coverImage to resolveSocialImage, which absolutizes a media: reference against the site and passes any other string through, the same as the Event List's door in server.ts.",
+  },
   'libs/plugins/events-calendar/src/lib/components/event-list.tsx': {
     markers: 3,
     guard: 'media-ref',

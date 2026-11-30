@@ -17,6 +17,7 @@
 
 'use client'
 
+import { pluginDocsHelp } from '@aglyn/aglyn'
 import { createResourceUid } from '@aglyn/aglyn'
 import { pluginEntityPicker } from '@aglyn/aglyn/plugin-manager/plugin-entity-pickers'
 import { CardDisplay, useConfirmationContext } from '@aglyn/shared-ui-jsx'
@@ -187,6 +188,7 @@ export function EventCategoriesCard(props: {
   return (
     <CardDisplay
       header={'Categories'}
+      help={pluginDocsHelp('eventsCalendar', { anchor: '#categories' })}
       HeaderProps={{
         action:
           categories.length < EVENT_CATEGORY_MAX ? (

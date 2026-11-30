@@ -255,6 +255,7 @@ const PLUGIN_TOPICS = {
   // LOYALTY_CONNECTORS_TOKEN_KEY; see PLUGIN_UNLISTED_TOPICS.
   loyaltyConnectors: '/commerce-and-bookings/commerce/connect-smile-io-or-yotpo',
   events: '/content-and-data/events/overview',
+  eventsCalendar: '/content-and-data/events/calendar',
   forms: '/content-and-data/forms/overview',
   funnels: '/marketing-and-automation/analytics/funnels',
   installYourFirstPlugin: '/guides/install-your-first-plugin',

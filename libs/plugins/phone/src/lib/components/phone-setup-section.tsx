@@ -17,6 +17,7 @@
  * limitations under the License.
  */
 
+import { pluginDocsHelp } from '@aglyn/aglyn'
 import { CardDisplay } from '@aglyn/shared-ui-jsx'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import {
@@ -91,7 +92,7 @@ function PhoneChooseNumberCard({ api, status, reload, sites }: PhoneSectionProps
   const [label, setLabel] = useState('Front desk')
 
   return (
-    <CardDisplay header="Choose your business number" contentGutterX contentGutterY>
+    <CardDisplay header="Choose your business number" help={pluginDocsHelp('phone', { anchor: '#choose-your-number' })} contentGutterX contentGutterY>
       <Stack spacing={2}>
         <Typography variant="body2" color="text.secondary">
           Your Phone add-on includes one number. Customers call and text it, and your team answers here. Already have a
@@ -186,6 +187,7 @@ function PhoneNumberCard({ api, status, reload, sites, number }: PhoneSectionPro
   return (
     <CardDisplay
       header="Business number"
+      help={pluginDocsHelp('phone', { anchor: '#choose-your-number' })}
       HeaderProps={{
         action: status.canManage ? (
           <Button color="error" size="small" onClick={() => setConfirming(true)}>
@@ -286,6 +288,7 @@ function PhoneComplianceCard({ api, status, reload, number }: PhoneSectionProps 
   return (
     <CardDisplay
       header="Texting registration"
+      help={pluginDocsHelp('phone', { anchor: '#register-your-number-for-texting' })}
       subheader={STATUS_WORDS[saved?.status ?? 'draft']}
       HeaderProps={{
         action: locked && status.canManage ? (
@@ -417,6 +420,7 @@ function PhonePortCard({ api, status, reload, sites }: PhoneSectionProps) {
   return (
     <CardDisplay
       header="Move a number you already have"
+      help={pluginDocsHelp('phone', { anchor: '#keep-a-number-you-already-have' })}
       HeaderProps={{
         action: status.canManage ? (
           <Button size="small" onClick={() => setOpen(true)}>

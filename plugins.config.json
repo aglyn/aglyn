@@ -1104,6 +1104,7 @@
             "cart",
             "customer-account",
             "wishlist",
+            "currency-selector",
             "newsletter-signup",
             "gate",
             "gated-video",
@@ -2131,7 +2132,8 @@
         "console": "registerEventsCalendarConsole",
         "tenantApi": "registerEventsCalendarApi",
         "serverDeclarations": "registerEventsCalendarServerDeclarations",
-        "consoleServerDeclarations": "registerEventsCalendarConsoleServerDeclarations"
+        "consoleServerDeclarations": "registerEventsCalendarConsoleServerDeclarations",
+        "subprocessors": "eventsCalendarSubprocessors"
       },
       "modules": {
         "site": "site"

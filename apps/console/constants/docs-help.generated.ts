@@ -1760,6 +1760,14 @@ export const DOCS_HELP_SECTION_TITLES: {
     '#pause-it-on-one-site': 'Pause it on one site',
     '#what-an-org-automation-is': 'What an org automation is',
   },
+  phone: {
+    '#calls': 'Calls',
+    '#choose-your-number': 'Choose your number',
+    '#keep-a-number-you-already-have': 'Keep a number you already have',
+    '#register-your-number-for-texting': 'Register your number for texting',
+    '#settings': 'Settings',
+    '#texts': 'Texts',
+  },
   platformHealth: {
     '#csp-violations': 'CSP violations',
     '#health-board': 'The health board',

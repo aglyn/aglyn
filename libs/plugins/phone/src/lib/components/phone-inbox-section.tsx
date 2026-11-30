@@ -17,6 +17,7 @@
  * limitations under the License.
  */
 
+import { pluginDocsHelp } from '@aglyn/aglyn'
 import { siteLiveUrlForSlug } from '@aglyn/aglyn/app-utils/site-live-url'
 import { CardDisplay } from '@aglyn/shared-ui-jsx'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
@@ -127,6 +128,7 @@ export function PhoneInboxSection({ api, status, sites, basePath }: PhoneSection
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: 'minmax(260px, 340px) 1fr' } }}>
         <CardDisplay
           header="Conversations"
+          help={pluginDocsHelp('phone', { anchor: '#texts' })}
           subheader={formatPhoneForDisplay(number.e164)}
           HeaderProps={{
             action: (
@@ -200,7 +202,7 @@ export function PhoneInboxSection({ api, status, sites, basePath }: PhoneSection
             }}
           />
         ) : (
-          <CardDisplay header="Conversation" contentGutterX contentGutterY>
+          <CardDisplay header="Conversation" help={pluginDocsHelp('phone', { anchor: '#texts' })} contentGutterX contentGutterY>
             <Typography variant="body2" color="text.secondary">
               Pick a conversation to read it and reply.
             </Typography>
@@ -267,6 +269,7 @@ function PhoneConversation(props: {
   return (
     <CardDisplay
       header={thread.contact?.name || formatPhoneForDisplay(thread.theirs)}
+      help={pluginDocsHelp('phone', { anchor: '#texts' })}
       subheader={thread.contact?.name ? formatPhoneForDisplay(thread.theirs) : undefined}
       HeaderProps={{
         action: (

@@ -25,8 +25,8 @@ import * as CommerceModel from '../model'
  * checkout prices in.
  */
 
-/** The ECB's daily reference rates (free, no key): per 1 EUR, about 16:00 CET. */
-export const ECB_DAILY_URL = 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml'
+/** The ECB's daily reference rates (free, no key), defined beside the parser. */
+export const ECB_DAILY_URL = CommerceModel.ECB_DAILY_URL
 
 const RATES_DOC = ['platform', 'fxRates'] as const
 

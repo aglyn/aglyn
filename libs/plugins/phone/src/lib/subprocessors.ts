@@ -26,21 +26,13 @@ import type { PluginSubprocessorDeclaration } from '@aglyn/aglyn/plugin-manager/
  * `TWILIO_AUTH_TOKEN` ARE SET. The /legal/subprocessors Twilio row today says
  * order texts only; it must widen to calls, voicemail and two-way texts
  * before the flag is turned on for anyone (LANE-PHONE.md, legal wording).
+ *
+ * `api.twilio.com` itself is declared ONCE, by the sms plugin: a host carries
+ * one declaration. Phone's use of it (numbers, two-way texts, calls,
+ * voicemail) is the widening above, made on that one row.
  */
 export function phoneSubprocessors(): PluginSubprocessorDeclaration[] {
   return [
-    {
-      host: 'api.twilio.com',
-      entity: 'Twilio Inc.',
-      region: 'United States',
-      purpose:
-        'A workspace’s business phone number: two-way texts with its customers, calls to and from the number, call forwarding and voicemail',
-      publishedOn: '2026-10-07',
-      reason:
-        'Phone’s Twilio client (`libs/plugins/phone/src/lib/twilio/twilio-client.ts`) buys and releases a workspace’s number in its own Twilio subaccount, sends the texts a member writes, places the calls a member starts, and answers Twilio’s signed webhooks for texts and calls to the number.',
-      dataReceived:
-        'The customer’s and the business’s phone numbers, the text of every message sent or received, call audio as it is carried, voicemail recordings and their transcripts, and the member cell numbers calls are forwarded to. No email address, payment detail or account credential is sent.',
-    },
     {
       host: 'messaging.twilio.com',
       entity: 'Twilio Inc.',
