@@ -48,7 +48,6 @@ function setup(gate: Partial<PhoneGateDeps> = {}) {
         if (token !== 'good') throw Object.assign(new Error('bad'), { code: 'auth/argument-error' })
         return { uid: 'u1', email: 'u1@example.com', email_verified: true } as never
       },
-      isInvalidToken: () => true,
       isEmailVerified: () => true,
       resolveOrgPermissions: async (_uid, { orgId }) => ({
         orgId,
