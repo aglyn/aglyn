@@ -110,6 +110,9 @@ async function handler(request: Request): Promise<Response> {
     }
     const intent = preview ? 'read' : 'write'
     const staff = decoded['staff'] === true
+    // lockdown-423: via apps/console/utils/server/media-scope.ts — the scope
+    // resolver runs the verdict on the org and host docs it reads, for BOTH
+    // libraries, and hands the 423 refusal back as `error.response`.
     // Both libraries, each through the same door every media route uses —
     // the permission, the lockdown verdict and the scope come with it.
     const [orgSide, hostSide] = await Promise.all([
