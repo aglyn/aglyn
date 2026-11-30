@@ -23,7 +23,6 @@ import {
   isEmailVerified,
   isImpersonationSession,
 } from '@aglyn/tenant-data-admin/server/firebase-admin'
-import { invalidIdTokenResponse } from '@aglyn/tenant-data-admin/server/id-token-refusal'
 import { lockdownRefusal } from '@aglyn/tenant-data-admin/server/lockdown'
 import { consumeRateLimit } from '@aglyn/tenant-data-admin/server/rate-limit-store'
 import { resolveOrgPermissions } from '@aglyn/tenant-runtime/org-permissions'
@@ -105,7 +104,6 @@ function serviceDeps(): PhoneServiceDeps {
 function gateDeps(): PhoneGateDeps {
   return {
     verifyIdToken: (token) => firebaseAdmin.app().auth().verifyIdToken(token),
-    isInvalidToken: (error) => invalidIdTokenResponse(error) !== null,
     isEmailVerified: (decoded) => isEmailVerified(decoded) || isImpersonationSession(decoded),
     resolveOrgPermissions: (uid, context) => resolveOrgPermissions(uid, context),
     async readOrg(orgId) {
