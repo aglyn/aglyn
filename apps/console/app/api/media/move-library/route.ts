@@ -112,6 +112,9 @@ async function handler(request: Request): Promise<Response> {
     const staff = decoded['staff'] === true
     // Both libraries, each through the same door every media route uses —
     // the permission, the lockdown verdict and the scope come with it.
+    // lockdown-423: via apps/console/utils/server/media-scope.ts — the scope
+    // resolver runs the verdict on the org/host docs it already reads and
+    // hands the 423 refusal back as `error.response`.
     const [orgSide, hostSide] = await Promise.all([
       resolveMediaScope({ orgId }, {}, decoded.uid, { staff, intent }),
       resolveMediaScope({ hostId }, {}, decoded.uid, { staff, intent }),

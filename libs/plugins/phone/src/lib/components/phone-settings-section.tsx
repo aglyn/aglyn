@@ -17,6 +17,7 @@
  * limitations under the License.
  */
 
+import { pluginDocsHelp } from '@aglyn/aglyn'
 import { CardDisplay } from '@aglyn/shared-ui-jsx'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import {
@@ -77,6 +78,7 @@ export function PhoneSettingsSection({ api, status, reload }: PhoneSectionProps)
     <Stack spacing={2}>
       <CardDisplay
         header="Business hours"
+        help={pluginDocsHelp('phone', { anchor: '#settings' })}
         subheader={settings.hours.length ? settings.timeZone : 'Always open'}
         contentGutterX
         contentGutterY
@@ -141,7 +143,7 @@ export function PhoneSettingsSection({ api, status, reload }: PhoneSectionProps)
         </Stack>
       </CardDisplay>
 
-      <CardDisplay header="Calls" contentGutterX contentGutterY>
+      <CardDisplay header="Calls" help={pluginDocsHelp('phone', { anchor: '#settings' })} contentGutterX contentGutterY>
         <Stack spacing={2}>
           <TextField
             size="small"
@@ -225,6 +227,7 @@ function PhoneTemplatesCard(props: { templates: PhoneTemplate[]; locked: boolean
   return (
     <CardDisplay
       header="Saved replies"
+      help={pluginDocsHelp('phone', { anchor: '#settings' })}
       HeaderProps={{
         action: !locked ? (
           <Button

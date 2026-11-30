@@ -981,6 +981,12 @@ function tablesWithoutFooters(): string[] {
  */
 const NOT_A_LIST: Array<[string, string]> = [
   [
+    'libs/plugins/events-calendar/src/lib/components/event-v2-fields.tsx',
+    'A site’s event categories (AGL-4252): read whole, at most ' +
+      'EVENT_CATEGORY_MAX (30) per site, ordered by the merchant. A short, ' +
+      'bounded list a person keeps, not a feed.',
+  ],
+  [
     'libs/plugins/domains/src/lib/components/domains-page.component.tsx',
     'The workspace’s Domains page (AGL-4040): every name the workspace holds, ' +
       'read whole from the registrations route, which answers at most 50 and a ' +
@@ -2108,7 +2114,8 @@ describe('a table with rows under it has a footer under those (AGL-2501)', () =>
     // of the operator's own sales and jurisdiction, under the return's row cap.
     // 85 once the dataset schema dialog stopped drawing its fields as a table
     // (AGL-4047, the Data page's vertical tabs), so its entry went.
-    expect(NOT_A_LIST).toHaveLength(85)
+    // 86 with a site's event categories (AGL-4252), at most 30 per site.
+    expect(NOT_A_LIST).toHaveLength(86)
   })
 })
 

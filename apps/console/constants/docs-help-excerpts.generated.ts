@@ -780,6 +780,14 @@ export const DOCS_HELP_SECTION_EXCERPTS: {
     '#pause-it-on-one-site': 'Each site\'s Automation → Actions section shows Org automations on this site: the ones placed on it, whether each runs here, and Pause here / Resume here.',
     '#what-an-org-automation-is': 'An org automation has a trigger, optional conditions and an ordered list of steps, exactly like an action — and a placement: the sites it runs on.',
   },
+  phone: {
+    '#calls': 'During your business hours, a call rings the cell phones you list on Settings (US and Canadian numbers), all at once.',
+    '#choose-your-number': 'Open Phone → Setup. Pick Local or Toll-free. For a local number, type the area code you want and choose Find numbers.',
+    '#keep-a-number-you-already-have': 'Under Move a number you already have, choose Move a number and enter the details exactly as your current carrier\'s bill shows them: the account holder, the account number, the transfer PIN and the service address.',
+    '#register-your-number-for-texting': 'US carriers only deliver business texts from a registered number.',
+    '#settings': 'Business hours, in your time zone. With no days ticked, your number is always open.',
+    '#texts': 'Phone → Inbox lists every conversation with your number, newest first.',
+  },
   platformHealth: {
     '#csp-violations': 'The durable Content-Security-Policy violation counters, over a window you choose.',
     '#health-board': 'Staff → Health reads every platform health probe on one page and shows each as OK, degraded or no answer: start here on a bad day, and act from Lockdown once you know what is wrong.',

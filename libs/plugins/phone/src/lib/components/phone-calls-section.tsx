@@ -17,8 +17,11 @@
  * limitations under the License.
  */
 
+import { pluginDocsHelp } from '@aglyn/aglyn'
 import { CardDisplay } from '@aglyn/shared-ui-jsx'
 import ScrollTable from '@aglyn/shared-ui-jsx/components/scroll-table.component'
+import { ListPagination } from '@aglyn/shared-ui-jsx/components/list-pagination.component'
+import { TABLE_PAGE_SIZE_DEFAULT } from '@aglyn/shared-ui-jsx/const/table-pagination'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import {
   Alert,
@@ -52,6 +55,9 @@ export function PhoneCallsSection({ api, status, basePath }: PhoneSectionProps) 
   const { enqueueSnackbar } = useSnackbar()
   const [calls, setCalls] = useState<PhoneCall[] | null>(null)
   const [dialing, setDialing] = useState(false)
+  // Paged in the browser over the newest 100 the voice service answers.
+  const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(TABLE_PAGE_SIZE_DEFAULT)
   const number = status.numbers[0] ?? null
 
   const load = useCallback(async () => {
@@ -86,6 +92,7 @@ export function PhoneCallsSection({ api, status, basePath }: PhoneSectionProps) 
     <Stack spacing={2}>
       <CardDisplay
         header="Calls"
+        help={pluginDocsHelp('phone', { anchor: '#calls' })}
         subheader={formatPhoneForDisplay(number.e164)}
         HeaderProps={{
           action: (
@@ -110,7 +117,7 @@ export function PhoneCallsSection({ api, status, basePath }: PhoneSectionProps) 
               </TableRow>
             </TableHead>
             <TableBody>
-              {calls.map((call) => (
+              {calls.slice(page * pageSize, (page + 1) * pageSize).map((call) => (
                 <TableRow key={call.id}>
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatPhoneTime(call.startedAtMs)}</TableCell>
                   <TableCell>
@@ -139,11 +146,24 @@ export function PhoneCallsSection({ api, status, basePath }: PhoneSectionProps) 
               ))}
             </TableBody>
           </ScrollTable>
-        ) : (
+        ) : null}
+        {calls?.length ? (
+          <ListPagination
+            page={page}
+            pageSize={pageSize}
+            rowCount={calls.slice(page * pageSize, (page + 1) * pageSize).length}
+            count={calls.length}
+            onPageChange={setPage}
+            onPageSizeChange={(next) => {
+              setPageSize(next)
+              setPage(0)
+            }}
+          />
+        ) : calls ? (
           <Typography variant="body2" color="text.secondary" sx={{ p: 2 }}>
             No calls yet.
           </Typography>
-        )}
+        ) : null}
       </CardDisplay>
       <PhoneCallDialog
         open={dialing}
