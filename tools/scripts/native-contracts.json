@@ -1232,6 +1232,7 @@
         "REVIEW_PLATFORMS_SITE_PERMISSIONS",
         "HELP_DESKS_SITE_PERMISSIONS",
         "WAIVERS_PERMISSION_DECLARATIONS",
+        "PHONE_PERMISSIONS",
         "AD_CONVERSIONS_SITE_PERMISSIONS",
         "DOMAINS_PERMISSIONS"
       ],
@@ -1253,6 +1254,7 @@
         "libs/plugins/workflows/src/lib/model/workflows-permissions.ts",
         "libs/plugins/domains/src/lib/model/domains-permissions.ts",
         "libs/plugins/waivers/src/lib/constants/permissions.ts",
+        "libs/plugins/phone/src/lib/constants/bundle-common.ts",
         "libs/plugins/shipping/src/lib/model/shipping-permissions.ts",
         "libs/plugins/sales-channels/src/lib/model/sales-channels-permissions.ts",
         "libs/plugins/marketing-platforms/src/lib/model/marketing-platforms-permissions.ts",

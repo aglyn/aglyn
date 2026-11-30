@@ -78,7 +78,7 @@ export function PhoneSettingsSection({ api, status, reload }: PhoneSectionProps)
     <Stack spacing={2}>
       <CardDisplay
         header="Business hours"
-        help={pluginDocsHelp('phone', { anchor: '#settings' })}
+        help={pluginDocsHelp('phone', { anchor: '#business-hours' })}
         subheader={settings.hours.length ? settings.timeZone : 'Always open'}
         contentGutterX
         contentGutterY
@@ -143,7 +143,7 @@ export function PhoneSettingsSection({ api, status, reload }: PhoneSectionProps)
         </Stack>
       </CardDisplay>
 
-      <CardDisplay header="Calls" help={pluginDocsHelp('phone', { anchor: '#settings' })} contentGutterX contentGutterY>
+      <CardDisplay header="Calls" help={pluginDocsHelp('phone', { anchor: '#call-settings' })} contentGutterX contentGutterY>
         <Stack spacing={2}>
           <TextField
             size="small"
@@ -227,7 +227,7 @@ function PhoneTemplatesCard(props: { templates: PhoneTemplate[]; locked: boolean
   return (
     <CardDisplay
       header="Saved replies"
-      help={pluginDocsHelp('phone', { anchor: '#settings' })}
+      help={pluginDocsHelp('phone', { anchor: '#saved-replies' })}
       HeaderProps={{
         action: !locked ? (
           <Button
