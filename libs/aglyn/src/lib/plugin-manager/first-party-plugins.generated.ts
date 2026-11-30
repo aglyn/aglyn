@@ -2401,6 +2401,7 @@ export const PLUGIN_USAGE_BANDS_DECLARED: readonly ResolvedPluginUsageBand[] = [
       "phoneMinutes"
     ],
     "entitlement": "phoneMinutesPerMonth",
+    "feature": "phone",
     "hostCounter": "phoneMinutes"
   },
   {
@@ -2412,6 +2413,7 @@ export const PLUGIN_USAGE_BANDS_DECLARED: readonly ResolvedPluginUsageBand[] = [
       "phoneTexts"
     ],
     "entitlement": "phoneTextsPerMonth",
+    "feature": "phone",
     "hostCounter": "phoneTexts",
     "metered": {
       "rate": "perPhoneText",

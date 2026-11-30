@@ -191,9 +191,11 @@ describe('the bands are real, and the plan is what selects them', () => {
     expect(noAllowance).toEqual({
       // Free sells an assist band since the AI taste (AGL-2925): 300 credits
       // behind a wall, so its utilization has a real denominator.
+      // No plan sells phone texts: the Phone add-on adds the pool (AGL-4251).
       free: [
         'dataStorageMb',
         'apiRequests',
+        'phoneTexts',
         'emailSends',
         'workflowRuns',
         'actionRuns',
@@ -206,9 +208,9 @@ describe('the bands are real, and the plan is what selects them', () => {
       // band is 0 for the same reason Free's is — sending campaigns needs a
       // per-site verified sending domain, so the allowance starts at the
       // tier that carries that cost.
-      starter: ['emailSends', 'actionRuns'],
-      pro: [],
-      enterprise: [],
+      starter: ['phoneTexts', 'emailSends', 'actionRuns'],
+      pro: ['phoneTexts'],
+      enterprise: ['phoneTexts'],
     })
   })
 
