@@ -16,6 +16,7 @@
  */
 
 import type { DecodedIdToken } from 'firebase-admin/auth'
+import { isRefusedIdToken } from '@aglyn/tenant-data-admin/server/id-token-refusal'
 import {
   PHONE_FEATURE,
   PHONE_MANAGE_PERMISSION,
@@ -43,7 +44,6 @@ import {
 
 export interface PhoneGateDeps {
   verifyIdToken(idToken: string): Promise<DecodedIdToken>
-  isInvalidToken(error: unknown): boolean
   isEmailVerified(decoded: DecodedIdToken): boolean
   resolveOrgPermissions(
     uid: string,
@@ -124,7 +124,9 @@ export async function phoneRouteGate(
   try {
     decoded = await deps.verifyIdToken(token)
   } catch (error) {
-    if (deps.isInvalidToken(error)) {
+    // The shared classifier (AGL-2852): a refused credential is a 401, and
+    // anything else (a key fetch that failed, a timeout) stays a 500.
+    if (isRefusedIdToken(error)) {
       return phoneRefusal(401, 'unauthenticated', 'Your sign-in could not be confirmed. Sign in again.')
     }
     throw error
