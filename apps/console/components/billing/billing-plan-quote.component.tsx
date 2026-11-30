@@ -169,6 +169,12 @@ export interface BillingPlanQuoteProps {
    * so the server prices the build fee its record carries.
    */
   bundleLinkId?: string | null
+  /**
+   * The build fee the page already knows is due (the proposal's), shown in
+   * the list total while no quote has landed: on its way, or refused. Once a
+   * quote lands, the server's answer decides whether a fee is charged.
+   */
+  expectedBuildFee?: { amountCents: number; label: string } | null
   /** The priced total each time the quote lands, or null while there is none. */
   onQuoted?: (preview: { totalCents: number; currency: string } | null) => void
 }
@@ -325,6 +331,7 @@ export default function BillingPlanQuoteComponent({
   footer,
   onQuoted,
   bundleLinkId,
+  expectedBuildFee,
 }: BillingPlanQuoteProps) {
   const knownPlan = plan ? (plan as OrgPlan) : null
   const quotedAddons = knownPlan ? fitBundleAddonsToPlan(addons, knownPlan).addons : {}
@@ -656,8 +663,11 @@ export default function BillingPlanQuoteComponent({
               : undefined,
         })
       : 0
-    // A build fee is charged once, with this first payment (AGL-4244).
-    const listFee = !failed && quote?.buildFee ? quote.buildFee : null
+    // A build fee is charged once, with this first payment (AGL-4244). The
+    // server's answer decides it once one lands; until then (the quote on
+    // its way, or one that failed) the fee the page knows is due is shown,
+    // so the list total never reads as the plan alone.
+    const listFee = quote && !failed ? (quote.buildFee ?? null) : (expectedBuildFee ?? null)
     // A discount that ends, or a one-time fee, makes the total the first
     // charge, not the price per period, so it carries no "/yr".
     const totalPer =

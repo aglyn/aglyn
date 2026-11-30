@@ -83,6 +83,7 @@ import {
   standingUpgradeProposal,
 } from '@aglyn/aglyn/app-utils/upgrade-proposal'
 import { intentAddons } from '@aglyn/aglyn/app-utils/onboarding-deep-link'
+import { buildFeeIsDue } from '@aglyn/aglyn/app-utils/build-fee'
 import {
   bundleAddonLabel,
   bundleAddonsParam,
@@ -417,6 +418,14 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
    * Custom Domain page.
    */
   const bundleLinkId = searchParams?.get('bundle')?.trim() || null
+  // The proposal's build fee, for the quote card's total before a quote
+  // lands. A bundle link may carry its own fee, which only the server reads,
+  // so none is assumed on a link.
+  const proposedFee = upgradeProposal?.buildFee
+  const proposalBuildFee =
+    !bundleLinkId && buildFeeIsDue(proposedFee)
+      ? { amountCents: proposedFee.amountCents, label: proposedFee.label }
+      : null
   const [bundleDomain, setBundleDomain] = useState<{
     available: boolean
     domain: {
@@ -1761,6 +1770,7 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
                         linkNotice={bundleLinkNotice}
                         onQuoted={onQuoted}
                         bundleLinkId={bundleLinkId}
+                        expectedBuildFee={proposalBuildFee}
                         footer={
                           bundleDomain ? (
                             bundleDomain.available ? (
