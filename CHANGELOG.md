@@ -15,6 +15,9 @@ content on the marketing site and is written separately.
 
 ### Added
 
+- **phone:** business number with texts, calls and voicemail ([AGL-4251](https://linear.app/aglyn/issue/AGL-4251))
+- **phone:** unlimited US/Canada calls and voicemail, texts metered past 300 ([AGL-4251](https://linear.app/aglyn/issue/AGL-4251))
+- **phone:** voicemail transcripts filed on the CRM call activity ([AGL-4251](https://linear.app/aglyn/issue/AGL-4251))
 - **media:** move a file between a site's library and the organization library; every use is rewritten and the old address forwards ([AGL-4254](https://linear.app/aglyn/issue/AGL-4254))
 - **native:** move a file to the other library on iOS, macOS and Android ([AGL-4254](https://linear.app/aglyn/issue/AGL-4254))
 - **ai:** an AI chat on published sites, behind release_ai_site_chat ([AGL-4250](https://linear.app/aglyn/issue/AGL-4250))
@@ -42,6 +45,11 @@ content on the marketing site and is written separately.
 
 ### Fixed
 
+- **phone:** platform brand name in Twilio labels, lib versions at 1.31.0 ([AGL-4251](https://linear.app/aglyn/issue/AGL-4251))
+- **media:** the library move route names its lockdown door ([AGL-4254](https://linear.app/aglyn/issue/AGL-4254))
+- **commerce:** declare the rates job, the ECB host and the currency selector ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **events:** release guards for calendar v2, phone cards, media move and site chat docs ([AGL-4252](https://linear.app/aglyn/issue/AGL-4252))
+- **ai:** the element palette lists the currency selector ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
 - **events:** theme the category chip text, record the element icon tints ([AGL-4252](https://linear.app/aglyn/issue/AGL-4252))
 - **events:** one recorded icon tint for every events element ([AGL-4252](https://linear.app/aglyn/issue/AGL-4252))
 - **media:** a private upload is stored, not answered with a 500 ([AGL-4249](https://linear.app/aglyn/issue/AGL-4249))
