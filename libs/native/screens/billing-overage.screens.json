@@ -41,7 +41,8 @@
         "billed": {
           "storagePerGbMonth": 0.0349,
           "perPageView": 0.00083,
-          "perFormSubmission": 8.3e-05
+          "perFormSubmission": 8.3e-05,
+          "perPhoneText": 0.016
         }
       },
       "derive": [

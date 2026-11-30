@@ -287,6 +287,10 @@ export const FEATURE_ROW_EXCLUSIONS: Partial<Record<FeatureKey, string>> = {
   siteCare:
     'Sold as a paid add-on on every paid plan, not carried by any tier — ' +
     'priced separately.',
+  // False on every tier for the same reason (AGL-4251): Aglyn Phone is a
+  // $15/mo add-on, sold on its own line on Starter and Pro.
+  phone:
+    'Sold as a paid add-on, not carried by any tier — priced separately.',
   // True from Pro up, so a row would tick — and would promise something the
   // platform cannot guarantee. A dedicated subdomain is capacity-managed:
   // claimed only when a merchant asks, bounded by the provider's account-wide
