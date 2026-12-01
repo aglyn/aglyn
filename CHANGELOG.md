@@ -15,17 +15,24 @@ content on the marketing site and is written separately.
 
 ### Added
 
+- **billing:** custom contracts sell additions and bill usage at per-deal rates ([AGL-4233](https://linear.app/aglyn/issue/AGL-4233))
+- **billing:** contract rate cards warn below floor, bill usage uncapped and monthly, and negotiate pass-through rates ([AGL-4233](https://linear.app/aglyn/issue/AGL-4233))
 - **commerce:** shipping rate conditions by order price and weight ([AGL-4255](https://linear.app/aglyn/issue/AGL-4255))
 - **mui:** the social links element draws a TikTok profile
 
 ### Fixed
 
+- **console:** create each destination folder once in a library move ([AGL-4254](https://linear.app/aglyn/issue/AGL-4254))
+- **billing:** the usage estimate quotes a Custom contract's negotiated pass-through rates ([AGL-4233](https://linear.app/aglyn/issue/AGL-4233))
+- **legal:** the member session cookie's inventory entry names the builder that now holds it
 - **billing:** the daily Site Care reconciliation runs on Cloud Scheduler, on time ([AGL-4030](https://linear.app/aglyn/issue/AGL-4030))
 - **analytics:** name the site search page a built-in page ([AGL-4253](https://linear.app/aglyn/issue/AGL-4253))
 
 <details>
 <summary>Also in this release: 3 test, 5 chore</summary>
 
+- **deps:** nx 24.1.0 and its ESLint 10 migration (eslint-plugin-import-x)
+- **deps-dev:** bump @types/react to 19.3.3
 - **deps:** realm host tables and the Entry Meta markup spec follow MUI 9.6
 - **deps:** lib manifests declare the bumped mobx and mobx-react-lite
 - **billing:** the usage-alerts backfill block pins the clock inside the current month
