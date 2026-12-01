@@ -336,3 +336,29 @@ describe("a store page's og:image is its own picture with its own size", () => {
     })
   })
 })
+
+/**
+ * A routed store page names its own address (`routePath`), which the tenant
+ * head turns into `<link rel="canonical">` and `og:url` on the site's public
+ * origin. Without it a product or collection page had neither: the template
+ * screen behind it has no address of its own.
+ */
+describe('a store page names its own address for the canonical', () => {
+  it('on a product page drawn by the template', async () => {
+    const answer = await resolve('/products/blue-widget')
+    expect(answer.props.routePath).toBe('products/blue-widget')
+  })
+
+  it('on a catalog collection page', async () => {
+    const answer = await resolve('/collections/summer')
+    expect(answer.props.routePath).toBe('collections/summer')
+  })
+
+  it('is the canonical URL the head builds, on a custom domain when the site has one', async () => {
+    const answer = await resolve('/products/blue-widget')
+    const origin = Aglyn.hostPublicOrigin({ ...HOST, cname: 'shop.example' } as never)
+    expect(`${origin}${Aglyn.screenRoutePathToUrl(answer.props.routePath)}`).toBe(
+      'https://shop.example/products/blue-widget',
+    )
+  })
+})

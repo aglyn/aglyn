@@ -755,12 +755,19 @@ const composePageResult = async (
           screenId: designatedScreenId,
         })
         if (designated.screen) {
+          // The page's card, then the site default, read in the
+          // composition's own batch (AGL-2850), as a published screen's are.
+          const authCard = collectSocialImageFacts([
+            (designated.screen as any).seo?.image,
+            (hostRes.host as any)?.seo?.image,
+          ])
           const designatedNodes = await composeScreenNodes({
             timeZone: siteTimeZone,
             host: hostRes.host as any,
             hostId,
             screenId: designatedScreenId,
             screen: designated.screen,
+            socialImages: authCard.socialImages,
           })
           if (designatedNodes) {
             // A designed auth screen carries the site's own chrome, so it
@@ -805,6 +812,7 @@ const composePageResult = async (
                   ),
                   showBranding: !Aglyn.resolveOrgEntitlements(orgRes.org)
                     .features.removeBranding,
+                  ...authCard.collected(),
                 }),
               ),
               revalidate: 60,
@@ -812,12 +820,19 @@ const composePageResult = async (
           }
         }
       }
+      // The built-in form shares the site default card; nothing composes
+      // here, so its asset is read on its own (as a protected screen's is).
+      const builtInAuthFacts = await getSocialImageAssetFacts({
+        hostId,
+        images: [(hostRes.host as any)?.seo?.image],
+      })
       return {
         props: JSON.parse(
           JSON.stringify({
             data: { host: hostRes.host },
             nodes: null,
             membershipPage: path,
+            ...(builtInAuthFacts ? { socialImageFacts: builtInAuthFacts } : {}),
           }),
         ),
         revalidate: 60,
