@@ -478,6 +478,7 @@ async function handler(request: Request): Promise<Response> {
       ...(style ? { style } : {}),
       ...(aiStarter ? { aiStarter } : {}),
       start,
+      actor: { uid: decoded.uid, via: 'system:starter' },
     })
     // Lost the subdomain to a concurrent create between the pre-check above
     // and the transaction's commit (AGL-2465). The console has no idempotency

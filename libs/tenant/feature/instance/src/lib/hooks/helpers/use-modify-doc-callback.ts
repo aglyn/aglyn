@@ -29,6 +29,7 @@ import {
   writeBatch,
 } from 'firebase/firestore'
 import { useCallback } from 'react'
+import { clientEditActorForPath } from './content-write-actor'
 
 /**
  * Every UI write stamps `updatedAt` (AGL-455) — the "last updated" columns
@@ -37,6 +38,17 @@ import { useCallback } from 'react'
  */
 function stampUpdatedAt<D extends object>(data: D): D {
   return { updatedAt: serverTimestamp(), ...data }
+}
+
+/**
+ * `stampUpdatedAt` plus the writer, on the documents that record one: a
+ * screen, layout or component and their versions and drafts carry
+ * `updatedBy`/`updatedVia` (see `content-write-stamp`), and the rules refuse
+ * a write to them that leaves it out. Written after the caller's fields, so a
+ * payload cannot name somebody else.
+ */
+function stampWrite<D extends object>(ref: DocumentReference<unknown>, data: D): D {
+  return { ...stampUpdatedAt(data), ...clientEditActorForPath(ref.firestore, ref.path) }
 }
 
 /**
@@ -129,7 +141,7 @@ export function useUpdateDocCallback<T>(
     (data: UpdateData<T>) =>
       typedUpdateDoc(
         ref,
-        stampUpdatedAt(dropUnpersistedFields(data as object)) as UpdateData<T>,
+        stampWrite(ref, dropUnpersistedFields(data as object)) as UpdateData<T>,
       ),
     [ref],
   )
@@ -142,7 +154,7 @@ export function useSetDocCallback<T>(
     (data: Partial<T>, options?: SetOptions) =>
       setDoc(
         ref,
-        stampUpdatedAt(dropUnpersistedFields(data as object)) as Partial<T>,
+        stampWrite(ref, dropUnpersistedFields(data as object)) as Partial<T>,
         options ?? {},
       ),
     [ref],
@@ -173,7 +185,7 @@ export function useModifyDocCallback<T>(
         const { alongside, shouldSet: _flag, ...setOptions } = options
         void _flag
         const batch = writeBatch(ref.firestore)
-        const payload = stampUpdatedAt(dropUnpersistedFields(data as object))
+        const payload = stampWrite(ref, dropUnpersistedFields(data as object))
         // `batch.set` applies the ref's converter exactly as `setDoc` does,
         // and `batch.update` skips it exactly as `updateDoc` does — so the
         // batched write stores what the unbatched one would have.

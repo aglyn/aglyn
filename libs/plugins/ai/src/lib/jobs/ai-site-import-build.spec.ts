@@ -450,7 +450,7 @@ describe('a wave’s close lands in the site’s preview (AGL-4084, on AGL-4086�
     const calls: Array<{ input: Record<string, unknown>; deps: Record<string, unknown> }> = []
     const result = await aiPublishImportedWave(
       {} as never,
-      { job: { $id: 'importJobAglyn', orgId: 'org-test', hostId: 'host-import' }, state: state(), wave: state().waves[0], items: ledger(), outputs, now: NOW },
+      { job: { $id: 'importJobAglyn', orgId: 'org-test', hostId: 'host-import', createdBy: 'uid-1' }, state: state(), wave: state().waves[0], items: ledger(), outputs, now: NOW },
       {
         inPreview: async () => true,
         publish: (async (_firestore: unknown, input: Record<string, unknown>, deps: Record<string, unknown>) => {
@@ -473,7 +473,7 @@ describe('a wave’s close lands in the site’s preview (AGL-4084, on AGL-4086�
     let published = false
     const result = await aiPublishImportedWave(
       {} as never,
-      { job: { $id: 'importJobAglyn', orgId: 'org-test', hostId: 'host-import' }, state: state(), wave: state().waves[0], items: ledger(), outputs, now: NOW },
+      { job: { $id: 'importJobAglyn', orgId: 'org-test', hostId: 'host-import', createdBy: 'uid-1' }, state: state(), wave: state().waves[0], items: ledger(), outputs, now: NOW },
       {
         inPreview: async () => false,
         publish: (async () => {

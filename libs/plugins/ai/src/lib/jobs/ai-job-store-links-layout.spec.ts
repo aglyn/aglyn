@@ -164,7 +164,7 @@ describe('the build’s publish puts the draft live (AGL-3676)', () => {
     aiPublishGuidedSite(
       firestore,
       {
-        job: { $id: 'build-1', orgId: 'org-1', hostId: 'host-1' },
+        job: { $id: 'build-1', orgId: 'org-1', hostId: 'host-1', createdBy: 'uid-1' },
         outputs: [{ resource: 'screen', id: 'build-1-store-account', hostId: 'host-1', label: 'Your account' }],
         now: NOW,
         storeLinks: { layoutId: 'lay-site', versionId: 'build-1-store-links', links: LINKS },
@@ -177,6 +177,12 @@ describe('the build’s publish puts the draft live (AGL-3676)', () => {
     await draft()
     await publish()
     expect(docs.get('hosts/host-1/layouts/lay-site')?.['versionId']).toBe('build-1-store-links')
+    // The draft goes live as written: only its publish is stamped on it.
+    expect(docs.get('hosts/host-1/layouts/lay-site/versions/build-1-store-links')).toMatchObject({
+      publishedBy: 'uid-1',
+      publishedVia: 'ai-job:build-1',
+      publishedAt: NOW,
+    })
   })
 
   it('adds the same links to the live version where the layout changed since the draft', async () => {

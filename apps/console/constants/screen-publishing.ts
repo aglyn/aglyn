@@ -23,6 +23,10 @@ import {
 import { SCREEN_ROOT_PATH } from '@aglyn/aglyn/app-utils/screen-route'
 import { Timestamp } from '@aglyn/shared-util-timestamp'
 import {
+  clientEditActor,
+  clientParentPublishFields,
+} from '@aglyn/tenant-feature-instance/hooks/helpers/content-write-actor'
+import {
   collection,
   deleteDoc,
   deleteField,
@@ -143,7 +147,7 @@ function stagePlaceholderUpdates(
   if (!plan.placeholderUnpublished) return {}
   batch.set(
     doc(firestore, 'hosts', hostId, 'screens', plan.placeholderUnpublished),
-    { publishedAt: deleteField() },
+    { publishedAt: deleteField(), ...clientEditActor(firestore) },
     { merge: true },
   )
   return { [plan.placeholderUnpublished]: null }
@@ -307,7 +311,8 @@ export async function publishScreenRoute(
   const paths = changedPaths(before, { ...released, [screenId]: path })
   // `publishedAt` records when the route went live; it rides the same merge
   // as the slug so publishing stamps it in one write (cleared on unpublish).
-  const published = { slug, publishedAt: Timestamp.now() }
+  // The publisher is stamped beside it (see `content-write-stamp`).
+  const published = { slug, publishedAt: Timestamp.now(), ...clientParentPublishFields(firestore) }
   batch.set(
     doc(firestore, 'hosts', hostId, 'screens', screenId),
     versionId
@@ -463,7 +468,7 @@ export async function releaseDefaultHomeRoot(
   })
   batch.set(
     doc(firestore, 'hosts', hostId, 'screens', screenId),
-    { publishedAt: deleteField() },
+    { publishedAt: deleteField(), ...clientEditActor(firestore) },
     { merge: true },
   )
   const outboxRef = stagePublishOutboxEntry(batch, firestore, { hostId, paths })
@@ -508,6 +513,7 @@ export async function unpublishScreenRoute(
     {
       publishedAt: deleteField(),
       ...(options?.clearSlug ? { slug: deleteField() } : {}),
+      ...clientEditActor(firestore),
     },
     { merge: true },
   )

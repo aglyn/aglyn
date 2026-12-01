@@ -115,13 +115,13 @@ const PUBLISH_ACTIONS: Array<{ file: string; opens: string; asks: string; writes
     file: `${EDITOR}/components/[componentId]/versions/[versionId]/besigner/page.tsx`,
     opens: 'const promoteToSites = useCallback(async () => {',
     asks: 'if (refuseFormsOff(canvas.toJSON().nodes)) return',
-    writes: 'await updateDoc(',
+    writes: 'await updateContentDoc(',
   },
   {
     file: 'apps/console/components/besigner-versions.component.tsx',
     opens: 'const handlePublish = useCallback(',
     asks: "if (refuseFormsOff(decodeStoredNodes(target.get('nodes')))) return",
-    writes: 'await updateDoc(doc(firestore, ...parentPath), {',
+    writes: 'await updateContentDoc(doc(firestore, ...parentPath), {',
   },
 ]
 

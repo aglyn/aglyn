@@ -93,8 +93,23 @@ describe('a live page with a usable draft (AGL-4235)', () => {
     expect(double.read(version('about'))?.['updatedAt']).toBe(SERVER_TIMESTAMP)
     expect(double.read(draft('about'))).toBeUndefined()
     // The live pointer and the first publish date: the editor moves neither.
-    expect(double.read(page('about'))).toEqual({ displayName: 'About', slug: 'about', versionId: 'v1', publishedAt: 'PUBLISHED-ONCE' })
-    expect(double.writes.some((write) => write.path === page('about'))).toBe(false)
+    // The page gains only who published it, and when (`content-write-stamp`).
+    expect(double.read(page('about'))).toEqual({
+      displayName: 'About',
+      slug: 'about',
+      versionId: 'v1',
+      publishedAt: 'PUBLISHED-ONCE',
+      updatedBy: 'api',
+      updatedVia: 'api-key:Zapier',
+      updatedAt: SERVER_TIMESTAMP,
+      publishedBy: 'api',
+      publishedVia: 'api-key:Zapier',
+      lastPublishedAt: SERVER_TIMESTAMP,
+    })
+    // The version that went live names its publisher too.
+    expect(double.read(version('about'))).toEqual(
+      expect.objectContaining({ updatedBy: 'api', publishedBy: 'api', publishedVia: 'api-key:Zapier', publishedAt: SERVER_TIMESTAMP }),
+    )
     // The outbox entry named the live address, and was released once the drop completed.
     const outbox = double.writes.find((write) => write.path.startsWith('publishOutbox/') && write.op === 'set')
     expect(outbox?.data).toEqual({ hostId: 'host-1', paths: ['/about'], createdAt: expect.anything(), attempts: 0 })

@@ -21,6 +21,7 @@
 import { holdsStampedSiteKey } from '@aglyn/aglyn/app-utils/host-permissions'
 import { MARKETPLACE_SITE_ROLE_PRESET, marketplaceSitePermissionRefusal } from '../model/marketplace-site-permissions'
 import { artifactCreateListKeys } from '@aglyn/aglyn/app-utils/artifact-list-keys'
+import { contentEditStamp } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { createResourceUid, isPluginRevoked } from '@aglyn/aglyn/server'
 import { type PluginApiHandler } from '@aglyn/aglyn/server'
 import type { PluginRevocation } from '@aglyn/aglyn/server'
@@ -227,6 +228,7 @@ export const installEmailStarterHandler: PluginApiHandler = async (req, res) => 
       120,
     )
     const batch = firestore.batch()
+    const writer = { uid: decoded.uid, via: 'system:marketplace-install' }
     const screenRef = hostRef.collection('screens').doc(screenId)
     /**
      * The same document shape `createEmailScreen` writes, so the Email
@@ -252,7 +254,7 @@ export const installEmailStarterHandler: PluginApiHandler = async (req, res) => 
       ...(preheader && { emailPreheader: preheader }),
       installedFrom,
       createdAt: now,
-      updatedAt: now,
+      ...contentEditStamp(writer, now),
     })
     batch.set(screenRef.collection('versions').doc(versionId), {
       screenId,
@@ -264,7 +266,7 @@ export const installEmailStarterHandler: PluginApiHandler = async (req, res) => 
       // from the bytes it describes.
       installedFrom,
       createdAt: now,
-      updatedAt: now,
+      ...contentEditStamp(writer, now),
     })
     await batch.commit()
 

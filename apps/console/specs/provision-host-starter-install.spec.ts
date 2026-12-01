@@ -168,6 +168,9 @@ const ORG_CLAIM: Write = [
   { merge: true },
 ]
 
+/** The writer every starter document records when no person is named: the platform's starter. */
+const STARTER_STAMP = { updatedBy: 'system:starter', updatedVia: 'system:starter', updatedAt: 'ts' }
+
 /** The default site's documents with the ids the claim minted after the host's. */
 function expectedDefaultWrites(): Write[] {
   mockUid = 1
@@ -175,12 +178,12 @@ function expectedDefaultWrites(): Write[] {
   expect(home.screenId).toBe('uid-2')
   return [
     ['hosts/uid-1', defaultHostDoc(true, home.screenId)],
-    [`hosts/uid-1/screens/${home.screenId}`, home.screen],
-    [`hosts/uid-1/screens/${home.screenId}/versions/${home.versionId}`, home.version],
-    [`hosts/uid-1/layouts/${home.layoutId}`, home.layout],
+    [`hosts/uid-1/screens/${home.screenId}`, { ...home.screen, ...STARTER_STAMP }],
+    [`hosts/uid-1/screens/${home.screenId}/versions/${home.versionId}`, { ...home.version, ...STARTER_STAMP }],
+    [`hosts/uid-1/layouts/${home.layoutId}`, { ...home.layout, ...STARTER_STAMP }],
     [
       `hosts/uid-1/layouts/${home.layoutId}/versions/${home.layoutVersionId}`,
-      { ...home.layoutVersion, hostId: 'uid-1' },
+      { ...home.layoutVersion, hostId: 'uid-1', ...STARTER_STAMP },
     ],
     ORG_CLAIM,
   ]

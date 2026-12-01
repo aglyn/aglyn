@@ -37,7 +37,8 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import { doc, updateDoc } from 'firebase/firestore'
+import { updateContentDoc } from '@aglyn/tenant-feature-instance/hooks/helpers/content-write-actor'
+import { doc } from 'firebase/firestore'
 import { Suspense, useMemo, useState } from 'react'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import { templateProvenance } from '../model/template-provenance'
@@ -116,7 +117,7 @@ export function EmailTemplateDetail(props: EmailTemplateDetailProps) {
     if (!next || renaming) return
     setRenaming(true)
     try {
-      await updateDoc(doc(firestore, 'hosts', hostId, 'screens', screenId), {
+      await updateContentDoc(doc(firestore, 'hosts', hostId, 'screens', screenId), {
         displayName: next,
         // The keys the design lists find it by (AGL-3321).
         ...artifactRenameListKeys('screens', next),

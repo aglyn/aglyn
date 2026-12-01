@@ -15,6 +15,13 @@
  * limitations under the License.
  */
 
+import {
+  contentEditStamp,
+  parentPublishStamp,
+  versionPublishStamp,
+  withoutVersionPublishStamp,
+  type ContentWriteActor,
+} from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { checkEntitlement } from '@aglyn/aglyn/app-utils/plan-entitlements'
 import { SCREEN_KIND_TEMPLATE } from '@aglyn/aglyn/app-utils/screen-route'
 import { screenSeoStageKey, SCREEN_SEO_TEXT_FIELDS } from '@aglyn/aglyn/app-utils/screen-seo-fields'
@@ -565,6 +572,11 @@ export interface AiEditWriteInput<R = never> {
    */
   updatedByLabel?: string
   /**
+   * How the write arrived, stamped as `updatedVia` (see `content-write-stamp`):
+   * an API key or connected app names itself; absent, the AI job does.
+   */
+  updatedVia?: string | null
+  /**
    * Refuse a tree larger than this many bytes, measured as the save measures
    * it (`measureNodeMap`), and write nothing. Absent: not measured.
    */
@@ -662,6 +674,8 @@ export async function writeAiEdit<R = never>(firestore: Firestore, input: AiEdit
     if (!packed) return { ok: false, error: AI_EDIT_NO_NODES_COPY }
     const stored = Buffer.from(packed)
     const docPatch: Record<string, unknown> = {}
+    const writer: ContentWriteActor = { uid: input.uid, via: input.updatedVia ?? `ai-job:${input.aiJobId}` }
+    const stamp = contentEditStamp(writer, input.now)
     if (placement === 'draft') {
       // The whole working tree, as the Besigner writes a draft, taken against
       // the version as stored so the Besigner offers it with Open draft.
@@ -671,30 +685,34 @@ export async function writeAiEdit<R = never>(firestore: Firestore, input: AiEdit
         updatedByUid: input.uid,
         updatedByEmail: null,
         ...(input.updatedByLabel ? { updatedByLabel: input.updatedByLabel } : {}),
-        updatedAt: input.now,
+        ...stamp,
         aiEditJobId: input.jobVersionId,
       })
     } else {
       // A copy of the version it started from — its layout binding, its
       // declared properties, everything the editor stored — with the changed
       // tree, as the versions route copies one.
-      const copy = { ...(source.data() as Record<string, unknown>) }
+      const copy = withoutVersionPublishStamp({ ...(source.data() as Record<string, unknown>) })
       delete copy['aiEditJobId']
+      // Moving a served page's pointer is a publish, and is stamped as one.
+      const live = placement === 'new-current' && served
       tx.create(newRef, {
         ...copy,
         nodes: stored,
         displayName: input.versionName,
         createdAt: input.now,
-        updatedAt: input.now,
         createdBy: input.uid,
+        ...stamp,
+        ...(live ? versionPublishStamp(writer, input.now) : {}),
         aiJobId: input.aiJobId,
       })
       if (placement === 'new-current') docPatch['versionId'] = input.jobVersionId
+      if (live) Object.assign(docPatch, parentPublishStamp(writer, input.now))
     }
     for (const [field, value] of Object.entries(seo)) {
       if (value) docPatch[`seo.${field}`] = value
     }
-    if (Object.keys(docPatch).length) tx.update(docRef, { ...docPatch, updatedAt: input.now })
+    if (Object.keys(docPatch).length) tx.update(docRef, { ...docPatch, ...stamp })
     return {
       ok: true,
       versionId,

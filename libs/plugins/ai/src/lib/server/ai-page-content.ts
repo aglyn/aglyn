@@ -729,6 +729,7 @@ export function createAiPageContentEditor(deps: AiPageContentDeps = {}) {
       versionName: API_EDIT_SUMMARY,
       uid: input.actor.uid ?? AI_PAGE_CONTENT_API_ACTOR,
       updatedByLabel: input.actor.label,
+      updatedVia: input.actor.via ?? 'api',
       maxNodeBytes: NODE_MAP_MAX_BYTES,
       aiJobId: input.editId,
       now: (deps.now ?? (() => new Date()))(),

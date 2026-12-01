@@ -184,6 +184,7 @@ async function handler(request: Request): Promise<Response> {
     const result = await provisionStarterSite(firestore, hostId, {
       ...(styleId === null ? {} : { style: { id: styleId, theme } }),
       ...(starter ? { starter } : {}),
+      actor: { uid: decoded.uid, via: 'system:starter' },
     })
     if (result.missing) return Response.json({ error: 'Unknown site' }, { status: 404 })
     if (result.provisioned) {
