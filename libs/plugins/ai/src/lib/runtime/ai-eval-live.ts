@@ -29,6 +29,7 @@ import { aiPageJobUnits, createAiJobPageStep } from '../jobs/ai-job-page-step'
 import { AI_JOB_PLAN_SCOPES, createAiJobPlanStep } from '../jobs/ai-job-plan-step'
 import type { PluginRecordIndex } from '@aglyn/aglyn/plugin-manager/plugin-record-index'
 import { createAiJobProductsStep } from '../jobs/ai-job-products-step'
+import { createAiJobTemplateStep } from '../jobs/ai-job-template-step'
 import { aiSitePendingUnits } from '../jobs/ai-job-site-step'
 import type { AiJobStepOutcome } from '../jobs/ai-job-text-step'
 import { runAiJobTextStep } from '../jobs/ai-job-text-step'
@@ -436,6 +437,86 @@ const recordPage: AiEvalRecorder = async (evalCase, options) => {
   }
 }
 
+/**
+ * A template brief, recorded end to end: the plan, confirmed, then the
+ * template step itself, so a change to the template step's own instructions
+ * is measured on what the model builds rather than on the plan alone. The
+ * collection an entry template is for is the case's first one, read from its
+ * inventory; a template's nodes live on its draft document, not a version.
+ * A plan that stops for review, or a step that refuses, records the plan.
+ */
+const recordTemplate: AiEvalRecorder = async (evalCase, options) => {
+  const now = options.now ?? new Date()
+  const subject = evalCase.templateSubject ?? 'entry'
+  const collectionRow = evalCase.inventory?.collections?.[0]
+  const job: AiJob = {
+    ...evalJob(evalCase, 'template'),
+    inputs: { subject, collectionId: subject === 'entry' ? (collectionRow?.id ?? null) : null },
+  }
+  const hostId = job.hostId as string
+  const org = evalOrgDocument(evalCase)
+  const site = aiEvalMemoryFirestore({ [`orgs/${EVAL_ORG}`]: org, [`hosts/${hostId}`]: {} })
+  const context = { stepIndex: 0, now, firestore: site.firestore, modelFor: modelFor(options), org }
+  const planned = await evalPlanStep(evalCase)({ ...context, job })
+  const steps: AiEvalRecordedStep[] = [recordedStep('job.plan', planned)]
+  const planOnly = (note?: string): AiEvalRecordedAnswer => ({
+    source: 'recorded',
+    scope: 'plan',
+    step: 'job.plan',
+    model: planned.model,
+    effort: planned.effort ?? null,
+    plan: planOf(planned),
+    answer: null,
+    usage: totalUsage(steps),
+    ...(note ? { note } : {}),
+  })
+  if (!planned.plan || planned.review?.reason !== 'plan') {
+    return planOnly(planned.failure ? `refused before confirm: ${planned.failure}` : planned.review?.message)
+  }
+  const confirmed: AiJob = {
+    ...job,
+    plan: {
+      ...planned.plan,
+      status: 'confirmed',
+      confirmedAt: now as unknown as AiJobPlan['confirmedAt'],
+      confirmedBy: 'eval',
+    },
+  }
+  const generate = createAiJobTemplateStep({
+    readInventory: async () => {
+      if (!evalCase.inventory) throw new Error(`${evalCase.id} has no inventory to build from`)
+      return aiEvalMemoryInventory(evalCase.inventory, site.docs)
+    },
+    duplicate: async () => ({ ok: false as const, status: 404, error: 'A recording copies nothing' }),
+    readCollection: async (_firestore, _hostId, id) =>
+      collectionRow && collectionRow.id === id
+        ? { id, name: collectionRow.name, slug: collectionRow.slug ?? id }
+        : null,
+  })
+  const outcome = await generate({ ...context, stepIndex: 1, job: confirmed })
+  steps.push(recordedStep('job.template', outcome))
+  const built = outcome.outputs.find((output) => output.resource === 'template')
+  const draft = built
+    ? [...site.docs.entries()].find(([path]) => path.startsWith(`hosts/${hostId}/`) && path.endsWith(`/${built.id}`))
+    : undefined
+  const nodes = draft ? decodeStoredNodes<Record<string, unknown>>(draft[1]['nodes']) : null
+  if (!nodes) {
+    const why = outcome.refused ? 'refused' : (outcome.failure ?? outcome.review?.message ?? 'no template written')
+    return planOnly(`stopped: ${why}`)
+  }
+  return {
+    source: 'recorded',
+    scope: 'full',
+    step: 'job.template',
+    model: steps.find((entry) => entry.step === 'job.template')?.model ?? planned.model,
+    effort: null,
+    plan: planOf(planned),
+    answer: { tree: { rootId: CANVAS_ROOT_ELEMENT_ID, nodes } },
+    usage: totalUsage(steps),
+    steps,
+  }
+}
+
 /** A string a stored document holds, trimmed; `null` for none. */
 function storedText(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null
@@ -801,6 +882,7 @@ for (const kind of Object.keys(AI_EVAL_TREE_OUTPUT) as AiEvalKind[]) {
   if (kind !== 'section' && kind !== 'email') registerAiEvalRecorder(kind, recordPlan)
 }
 registerAiEvalRecorder('page', recordPage)
+registerAiEvalRecorder('template', recordTemplate)
 registerAiEvalRecorder('text', recordText)
 registerAiEvalRecorder('theme', recordTheme)
 registerAiEvalRecorder('workflow', recordWorkflow)
