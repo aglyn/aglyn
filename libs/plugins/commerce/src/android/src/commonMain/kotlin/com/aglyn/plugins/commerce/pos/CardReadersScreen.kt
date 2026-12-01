@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -36,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.aglyn.core.ConsoleApiError
+import com.aglyn.core.HostedPageReturn
 import com.aglyn.hardware.CardCollector
 import com.aglyn.hardware.CardCollectorKind
 import com.aglyn.hardware.CardCollectorState
@@ -62,6 +64,8 @@ import com.aglyn.ui.WithTooltip
 import com.aglyn.ui.space
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -106,14 +110,29 @@ fun CardReadersScreen(context: NativePluginContext) {
   var addingAddress by remember { mutableStateOf(false) }
   var settingUpPayments by remember { mutableStateOf(false) }
   var paymentsSetupError by remember { mutableStateOf<String?>(null) }
-  // Stripe's page opens in the secure browser tab; coming back to the app reads the store's readiness again.
-  var leftForPaymentsSetup by remember { mutableStateOf(false) }
-  val focused = LocalWindowInfo.current.isWindowFocused
-  LaunchedEffect(focused) {
-    if (focused && leftForPaymentsSetup) {
-      leftForPaymentsSetup = false
-      refresh++
-    }
+  // Back from Stripe (AGL-4061): what Stripe said last, whether it is being asked again now, and the run that asks.
+  var paymentsStatus by remember { mutableStateOf<PaymentsSetupStatus?>(null) }
+  var checkingPayments by remember { mutableStateOf(false) }
+  var paymentsRecheck by remember { mutableIntStateOf(0) }
+  val window = LocalWindowInfo.current
+  // Stripe's answer, asked again whenever the owner may have just finished its form; leaving the screen ends it.
+  LaunchedEffect(hostId, paymentsRecheck) {
+    if (paymentsRecheck == 0) return@LaunchedEffect
+    val setup = PaymentsSetupApi(context.api, hostId)
+    val connection = CommerceTerminalConnection(context.api)
+    recheckPayments(
+      sync = { setup.sync() },
+      readiness = { connection.readiness(hostId) },
+      onChecking = { checkingPayments = it },
+      onStatus = { paymentsStatus = it },
+      onReadiness = { readiness = Load.Ready(it) },
+    )
+  }
+  // The app back in the foreground with payments not ready: the owner may have finished Stripe's form elsewhere.
+  LaunchedEffect(hostId, window) {
+    snapshotFlow { window.isWindowFocused }.drop(1)
+      .filter { it && !settingUpPayments && (readiness as? Load.Ready)?.value?.merchantReady == false }
+      .collect { paymentsRecheck++ }
   }
   val device by (collector?.state ?: remember { MutableStateFlow<CardCollectorState?>(null) }).collectAsState()
 
@@ -129,8 +148,15 @@ fun CardReadersScreen(context: NativePluginContext) {
           is Load.Ready -> {
             val value = ready.value
             Check("Card payments offered here", value.available, if (value.testMode) "Test mode: no real cards are charged." else null)
-            Check("Payments set up", value.merchantReady, if (!value.merchantReady) "Finish payments setup before taking cards." else null)
-            if (!value.merchantReady) {
+            val payments = PaymentsSetupLine.of(value.merchantReady, paymentsStatus, checkingPayments)
+            AglynListItem(
+              title = "Payments set up",
+              supporting = payments.detail,
+              icon = AglynIcons.named(if (value.merchantReady) "check_circle" else "warning"),
+              trailing = { StatusChip(payments.chip, payments.tone) },
+              modifier = Modifier.testTag("payments-status"),
+            )
+            if (payments.offersSetUp) {
               // As the Apple app's row: Stripe's onboarding, on this device, for the store's owner (the route refuses anyone else).
               AglynListItem(
                 title = "Set up payments",
@@ -141,14 +167,21 @@ fun CardReadersScreen(context: NativePluginContext) {
                     settingUpPayments = true
                     paymentsSetupError = null
                     scope.launch {
+                      // Stripe's page hands back to this app when it is done (AGL-4061), which closes the secure
+                      // browser tab; an expired link continues with a fresh one. However the tab closes, the store is
+                      // then asked about again, with Stripe.
                       try {
-                        val page = PaymentsSetupApi(context.api, hostId).setupPage()
-                        if (page != null) {
-                          leftForPaymentsSetup = true
+                        val setup = PaymentsSetupApi(context.api, hostId)
+                        var fresh = 0
+                        while (true) {
+                          val page = setup.setupPage(HostedPageReturn.returnToHere) ?: break
+                          HostedPageReturn.expect()
                           uri.openUri(page)
-                        } else {
-                          refresh++
+                          val back = HostedPageReturn.await(snapshotFlow { window.isWindowFocused })
+                          if (!HostedPageReturn.asksRefresh(back) || fresh >= PAYMENTS_SETUP_REFRESH_LIMIT) break
+                          fresh++
                         }
+                        paymentsRecheck++
                       } catch (failure: Throwable) {
                         if (failure is CancellationException) throw failure
                         paymentsSetupError = (failure as? ConsoleApiError)?.takeIf { it.status != 0 }?.message
