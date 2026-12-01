@@ -64,9 +64,11 @@
  *
  * `signalsThatHold`: a lookalike link or embed, an author-defined
  * credential field and a link to a host Google Web Risk lists
- * (`web-risk-link`, AGL-3451) hold for EVERY workspace; a brand's call to
- * action or lure, and a call to action that leaves the site beside a lure,
- * only for a workspace in its first fortnight. The workspace's documents are
+ * (`web-risk-link`, AGL-3451) hold for EVERY workspace; a call to action
+ * that leaves the site beside a lure only for a workspace in its first
+ * fortnight; a brand's NAME on a page (`brand-action-page`,
+ * `brand-lure-page`) never holds, because a site moved here from another
+ * host names other brands for honest reasons (`BRAND_MENTION_SIGNAL_CODES`). The workspace's documents are
  * read only when something was found, so a clean page costs no read for
  * this. The page's foreign hosts — and, in `'url'` mode (AGL-3459), its
  * links' addresses without their query strings — are looked up first,

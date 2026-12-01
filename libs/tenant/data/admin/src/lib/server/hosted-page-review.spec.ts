@@ -250,14 +250,32 @@ describe('a published page', () => {
   it('holds the same soft-rule page from a workspace in its first fortnight', async () => {
     mockOrg = { name: 'Harbor View', createdAt: NOW - 2 * DAY }
     await expect(review(LURE_PAGE)).resolves.toMatchObject({ outcome: 'held' })
-    // The brand beside the action in one element, and its one button
-    // leaving the site beside "a document was shared with you" (AGL-3447).
+    // Held on its one button leaving the site beside "a document was shared
+    // with you" (AGL-3447). The brand beside the action is found, but a
+    // brand's name never holds a page.
     expect(pageRow()?.['heldSend']).toMatchObject({
-      signals: [
-        expect.objectContaining({ code: 'brand-action-page', brand: 'docusign' }),
-        expect.objectContaining({ code: 'offsite-action-page', host: 'files-share.example.top' }),
-      ],
+      signals: [expect.objectContaining({ code: 'offsite-action-page', host: 'files-share.example.top' })],
     })
+  })
+
+  it('serves a moved site’s privacy policy that names the platform, a lure phrase and a regulator, at any age', async () => {
+    const PRIVACY_POLICY = {
+      a: node('muiTypography', { variant: 'h1', children: 'Privacy Policy' }),
+      b: node('muiTypography', {
+        children:
+          'Our store is hosted by Aglyn, which processes order details for us. To act on a request about ' +
+          'your data we may need to verify your identity. You can also contact your local data protection authority:',
+      }),
+      c: node('muiLink', { children: 'European Data Protection Board', href: 'https://www.edpb.europa.eu/about-edpb/about-edpb/members_en' }),
+      d: node('muiButton', { children: 'Shop the collection', href: '/shop' }),
+    }
+    for (const days of [0, 6, 13, 400]) {
+      mockOrg = { name: 'Harbor View', createdAt: NOW - days * DAY }
+      resetHostedPageReviewMemoForTests()
+      await expect(review(PRIVACY_POLICY)).resolves.toEqual({ outcome: 'serve' })
+    }
+    expect(store.size).toBe(0)
+    expect(mockNotifyRisk).not.toHaveBeenCalled()
   })
 
   it('serves once staff release it, and stays unserved once they reject it', async () => {
@@ -331,10 +349,9 @@ describe('the document-share page (AGL-3447)', () => {
       heldSend: { kind: 'page', state: 'held', ageDays: 0 },
     })
     expect(pageRow()?.['heldSend']).toMatchObject({
-      signals: expect.arrayContaining([
-        expect.objectContaining({ code: 'brand-lure-page', brand: 'proofpoint', host: 'temps-juenes.com' }),
-        expect.objectContaining({ code: 'offsite-action-page', action: 'Continue to Document' }),
-      ]),
+      // Held on the button that leaves beside the lure; Proofpoint's name on
+      // the page is found but never holds on its own.
+      signals: [expect.objectContaining({ code: 'offsite-action-page', action: 'Continue to Document' })],
     })
     expect(mockNotifyRisk).toHaveBeenCalledWith(expect.objectContaining({ kind: 'page-held' }))
   })
