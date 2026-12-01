@@ -23,6 +23,7 @@ content on the marketing site and is written separately.
 
 ### Fixed
 
+- **crm:** erasing a person who was one of the others on a call keeps its recording only while the call is filed on someone else or a company ([AGL-4258](https://linear.app/aglyn/issue/AGL-4258))
 - **commerce:** store photos load the resized copy, not the original upload
 - **native:** name built-in pages in the apps' Pages card ([AGL-4253](https://linear.app/aglyn/issue/AGL-4253))
 - **commerce:** serve commerce/currency on the console ([AGL-4256](https://linear.app/aglyn/issue/AGL-4256))
