@@ -167,6 +167,11 @@ export const PLUGIN_DOCS = {
     title: 'Generate a website from a prompt',
     excerpt: 'Generate a website from a prompt: describe a business and an Aglyn AI build job plans a small site — pages, navigation, layout, contact form and palette — then builds it. A guided start publishes it.',
   },
+  aiSiteChat: {
+    path: '/ai/site-chat',
+    title: 'AI chat on your site',
+    excerpt: 'An Aglyn AI chat on your published site that answers visitors from your own pages and products, shows product cards, and adds to the cart or books only when the visitor confirms. Rolling out.',
+  },
   aiSiteLooks: {
     path: '/ai/site-looks',
     title: 'Looks and themes for AI sites',
@@ -322,6 +327,11 @@ export const PLUGIN_DOCS = {
     title: 'Saved views',
     excerpt: 'Keep a CRM list\'s filters, columns and sort under a name, open it from the views menu or a link, share it with the team, and use a contacts view as an email audience.',
   },
+  currencies: {
+    path: '/commerce-and-bookings/commerce/currencies',
+    title: 'Sell in other currencies',
+    excerpt: 'Show and charge prices in your shoppers\' own currencies, with daily rates, rounding, a buffer, and fixed prices where you want them.',
+  },
   datasets: {
     path: '/content-and-data/datasets/overview',
     title: 'Datasets & Dynamic Content',
@@ -366,6 +376,11 @@ export const PLUGIN_DOCS = {
     path: '/content-and-data/events/overview',
     title: 'Events Calendar',
     excerpt: 'Keep a schedule of events in the console and publish the ones you choose to any page, with search-engine event markup.',
+  },
+  eventsCalendar: {
+    path: '/content-and-data/events/calendar',
+    title: 'Calendar, categories and repeating events',
+    excerpt: 'Show your events by month, week or list, filter them by category, repeat an event every week, sell tickets from it, and let visitors add it to their own calendar. Rolling out.',
   },
   forms: {
     path: '/content-and-data/forms/overview',
@@ -461,6 +476,11 @@ export const PLUGIN_DOCS = {
     path: '/commerce-and-bookings/commerce/ship-with-your-own-easyship-sendcloud-or-shipperhq',
     title: 'Ship with your own Easyship, Sendcloud or ShipperHQ',
     excerpt: 'Connect your own Easyship or Sendcloud account to get rates and buy labels there, billed to you by that service, or ShipperHQ to price checkout shipping with your own rules. Rolling out.',
+  },
+  phone: {
+    path: '/content-and-data/crm/phone',
+    title: 'Phone',
+    excerpt: 'A business number for your workspace. Text customers, take calls on your team\'s cell phones, and read voicemail as text. Rolling out.',
   },
   pickupAndDelivery: {
     path: '/commerce-and-bookings/commerce/pickup-and-local-delivery',
@@ -619,6 +639,7 @@ export const PLUGIN_DOCS_ANCHORS = {
   aiProducts: ['#write-a-products-copy', '#write-copy-for-many-products', '#when-you-import-products', '#propose-a-first-catalog', '#propose-categories-and-discounts', '#what-the-copy-never-says', '#what-is-sent-to-the-ai-provider', '#who-can-use-it', '#related'],
   aiSeo: ['#write-a-pages-listing', '#write-a-products-listing', '#fix-what-the-seo-check-finds', '#apply-all-as-drafts', '#structured-data-and-llmstxt', '#related'],
   aiSite: ['#starting-a-new-site-from-a-few-questions', '#on-the-free-plan', '#if-the-plan-does-not-work-out', '#what-a-scaffold-builds', '#what-is-published', '#what-it-costs-before-it-starts', '#watching-it-build', '#generate-for-several-sites-at-once'],
+  aiSiteChat: ['#set-up-the-chat', '#what-the-chat-may-do', '#pages', '#conversations', '#credits-and-limits', '#how-the-chat-loads', '#privacy', '#related'],
   aiSiteLooks: ['#choose-a-style', '#each-styles-layout', '#an-ai-starters-look', '#how-the-look-is-made', '#your-theme-afterwards', '#change-the-look-later', '#related'],
   aiStart: ['#how-do-you-want-to-start', '#start-from-an-ai-starter', '#the-questions', '#your-business', '#audience', '#style', '#sites-you-like', '#details', '#review', '#what-it-will-cost', '#what-gets-built', '#building-your-site', '#paused-or-out-of-credits', '#try-again', '#published-and-indexable', '#the-sites-search-listing', '#business-details', '#a-store-from-the-start', '#a-blog-from-the-start', '#events-from-the-start', '#on-the-free-plan', '#who-can-use-it', '#related'],
   aiTemplate: ['#the-three-kinds', '#templates-list', '#installing-from-the-marketplace', '#saving-something-as-a-template', '#using-a-template', '#generate-a-page-template-with-aglyn-ai', '#where-a-template-came-from', '#first-party-starters', '#templates-are-per-site', '#duplicating', '#deleting', '#related'],
@@ -650,6 +671,7 @@ export const PLUGIN_DOCS_ANCHORS = {
   crmSharing: ['#default-sharing-for-new-records', '#apply-to-existing-records', '#share-a-record-with-more-sites', '#all-sites-except-some', '#what-a-shared-record-looks-like', '#sharing-card', '#share-a-record-by-hand', '#several-records-at-once', '#sharing-rules', '#access-read-only-or-read-and-edit', '#sharing-is-not-consent', '#who-can-do-this', '#related'],
   crmTasks: ['#task-picklists', '#the-tasks-page', '#the-calendar-view', '#snoozing-a-task', '#selecting-exporting-and-acting-on-many', '#import-from-csv', '#creating-a-task', '#assigning-a-task-to-someone-else', '#completing-and-reopening', '#organization-tasks', '#tasks-on-a-contact-company-or-deal', '#reminders', '#turning-reminders-off', '#next-activity', '#the-daily-digest', '#turning-it-off', '#the-dashboard-card', '#who-can-do-what', '#related'],
   crmViews: ['#the-views-control', '#a-view-is-a-link', '#filters', '#filters-on-the-contacts-list', '#filters-on-the-other-lists', '#columns-and-sort', '#segments-and-views', '#who-sees-what', '#related'],
+  currencies: ['#turn-on-other-currencies', '#how-shoppers-get-their-currency', '#exchange-rates', '#rounding', '#price-adjustment', '#fixed-prices', '#prices-that-include-tax', '#charging-and-payouts', '#what-stays-in-your-store-currency', '#ship-to-other-countries', '#related'],
   datasets: ['#organization-data-page', '#model-builder', '#typed-documents', '#sample-rows', '#filter-records', '#relations', '#query-layer', '#repeatable-components', '#record-pages', '#who-a-dataset-is-shared-with', '#default-dataset-sharing', '#import--export', '#related'],
   deals: ['#pipelines', '#stages', '#the-board-and-the-table', '#import-from-csv', '#creating-a-deal', '#type-and-lead-source', '#contact-roles', '#line-items', '#moving-winning-and-losing', '#a-won-deal-makes-its-contact-a-customer', '#a-deals-page', '#deal-properties', '#deals-on-a-record', '#files', '#related'],
   deliveryApps: ['#connect-a-store', '#the-menu', '#match-items', '#taking-orders'],
@@ -659,6 +681,7 @@ export const PLUGIN_DOCS_ANCHORS = {
   emailCampaigns: ['#send-a-campaign', '#campaigns-belong-to-the-organization', '#organization-emails-page', '#campaigns-group-emails', '#campaign-page', '#filter-the-lists', '#what-belongs-to-a-campaign', '#who-the-email-comes-from', '#sending-domains', '#account-email-always-sends', '#marketing-needs-a-domain', '#two-ways-to-get-a-domain', '#a-domain-we-set-up-is-a-request', '#domain-states', '#org-sending-domain', '#senders', '#add-a-sender', '#send-a-test', '#preview-the-email', '#monthly-send-cap', '#personalize-with-merge-tags', '#recipient-count', '#who-a-campaign-is-allowed-to-reach', '#schedule-a-send', '#held-for-review', '#duplicate-an-email', '#email-lists', '#manual-lists', '#list-members', '#add-to-a-list', '#import-a-list', '#customer-files-from-an-online-store', '#export-a-list', '#remove-from-a-list', '#lists-built-from-a-rule', '#experiments', '#experiments-across-sites', '#opens--clicks', '#last-campaign-card', '#messages-list', '#email-page', '#email-preview', '#email-recipients', '#the-campaign-report', '#per-contact-engagement', '#which-links-were-clicked', '#revenue-from-a-campaign', '#how-a-visit-is-credited', '#utm-labels', '#who-it-reached', '#conversions', '#compliance', '#list-unsubscribe', '#topics', '#preference-page', '#consent-groups', '#consent-group-create', '#consent-group-join', '#consent-group-leave', '#consent-group-rename', '#consent-group-progress', '#frequency-opt-down', '#double-opt-in', '#consent-group-confirmation', '#marketing-mail', '#frequency-cap', '#suppressions', '#org-suppressions', '#add-a-suppression', '#import-export-suppressions', '#platform-suppressions', '#related'],
   emailPlatforms: ['#connect', '#who-is-sent', '#unsubscribes-from-the-platform', '#settings', '#sync-log', '#disconnect', '#one-off-imports'],
   events: ['#manage-events', '#import-and-export-events', '#columns', '#how-a-row-finds-an-existing-event', '#conflicts-the-dry-run-and-undo', '#files-from-other-calendars', '#show-events-on-a-screen', '#ask-aglyn-ai', '#search-engines', '#related'],
+  eventsCalendar: ['#categories', '#repeating-events', '#calendar-element', '#event-details-page', '#tickets', '#add-to-calendar', '#site-search', '#import-and-export', '#aglyn-ai'],
   forms: ['#reading-submissions-from-code', '#build-a-form', '#place-a-saved-form', '#saved-forms-per-site', '#monthly-allowance-per-plan', '#spam-and-abuse-protection', '#the-per-site-monthly-ceiling', '#field-types', '#file-upload', '#labels-and-placeholders', '#example-a-quick-survey', '#style-a-field', '#after-submit', '#example-grow-an-email-list-from-a-signup-form', '#consent-group-disclosure', '#where-submissions-go', '#the-inbox', '#filter-the-inbox', '#who-a-submission-is-from', '#what-it-links-to', '#files-and-quote-requests', '#where-this-one-went', '#replying-to-a-submission', '#inbox-card', '#every-sites-inbox-at-once', '#one-forms-own-page', '#form-details', '#form-crm-routing', '#after-someone-sends-it', '#form-versions', '#form-collected', '#form-submissions', '#form-saves-to-contact-fields', '#export-submissions', '#find-a-form', '#duplicate-a-form', '#switch-forms-off-for-one-site', '#related'],
   fulfillmentNetworks: ['#connect-a-network', '#shipmonk-connect-with-your-api-key', '#flexport-connect-with-your-api-token', '#settings', '#how-orders-are-sent', '#stock-counts', '#shipments-and-tracking', '#canceling-and-refunds', '#activity'],
   funnels: ['#step-types', '#how-it-counts', '#what-is-a-visit', '#identified-visitors', '#create', '#create-with-ai', '#drafts', '#act-on-drop-off', '#ask-ai'],
@@ -678,6 +701,7 @@ export const PLUGIN_DOCS_ANCHORS = {
   ordersAndReturns: ['#fulfillment', '#invoices', '#send-invoice', '#invoice-pay-link', '#invoice-which-orders', '#returns', '#buyer-requests', '#run-a-return', '#order-webhooks', '#when-an-endpoint-is-down', '#related'],
   orgAutomations: ['#what-an-org-automation-is', '#create-one', '#triggers', '#steps', '#pause-it-on-one-site', '#waiting-switching-off-and-deleting', '#every-sites-own-automations', '#related'],
   ownShippingAccounts: ['#before-you-start', '#connect-an-account', '#easyship', '#sendcloud', '#shipperhq', '#tracking-webhooks', '#what-changes', '#disconnect', '#troubleshooting', '#related'],
+  phone: ['#what-it-costs', '#choose-your-number', '#your-business-number', '#keep-a-number-you-already-have', '#register-your-number-for-texting', '#texts', '#conversations', '#open-a-conversation', '#reply-to-a-customer', '#calls', '#call-a-customer-from-your-business-number', '#settings', '#business-hours', '#call-settings', '#saved-replies', '#recording'],
   pickupAndDelivery: ['#set-up-pickup', '#set-up-local-delivery', '#queue', '#ask-aglyn-ai', '#related'],
   plugins: ['#install--upgrade', '#browse-card', '#whats-included', '#what-the-badges-on-a-listing-mean', '#how-plugins-run', '#when-one-plugin-depends-on-another', '#a-dependency-that-is-off-for-one-site', '#configure', '#configure-site', '#publish-your-own', '#related'],
   pos: ['#registers', '#who-can-do-what-at-the-register', '#the-register', '#modifiers', '#selling-past-the-count', '#taking-payment', '#platform-fees-at-the-register', '#when-something-disconnects', '#tips', '#receipts', '#card-readers', '#customer-display', '#self-service-kiosk', '#reservations', '#several-identical-units', '#related'],
@@ -830,6 +854,9 @@ export const PLUGIN_DOCS_SECTION_TITLES: {
   },
   aiSite: {
     '#generate-for-several-sites-at-once': 'Generate for several sites at once',
+  },
+  aiSiteChat: {
+    '#set-up-the-chat': 'Set up the chat',
   },
   aiSiteLooks: {
     '#choose-a-style': 'Choose a style',
@@ -1094,6 +1121,9 @@ export const PLUGIN_DOCS_SECTION_TITLES: {
   events: {
     '#manage-events': 'Manage events',
   },
+  eventsCalendar: {
+    '#categories': 'Categories',
+  },
   forms: {
     '#after-someone-sends-it': 'After someone sends it',
     '#every-sites-inbox-at-once': 'Every site\'s Inbox at once',
@@ -1188,6 +1218,19 @@ export const PLUGIN_DOCS_SECTION_TITLES: {
   },
   ownShippingAccounts: {
     '#connect-an-account': 'Connect an account',
+  },
+  phone: {
+    '#business-hours': 'Business hours',
+    '#call-settings': 'Call settings',
+    '#calls': 'Calls',
+    '#choose-your-number': 'Choose your number',
+    '#conversations': 'Conversations',
+    '#keep-a-number-you-already-have': 'Keep a number you already have',
+    '#open-a-conversation': 'Open a conversation',
+    '#register-your-number-for-texting': 'Register your number for texting',
+    '#reply-to-a-customer': 'Reply to a customer',
+    '#saved-replies': 'Saved replies',
+    '#your-business-number': 'Your business number',
   },
   pickupAndDelivery: {
     '#set-up-local-delivery': 'Set up local delivery',

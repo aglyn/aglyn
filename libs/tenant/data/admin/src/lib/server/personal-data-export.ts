@@ -187,6 +187,20 @@ export const PERSONAL_DATA_SOURCES: readonly ExportSourceSpec[] = [
     note: 'Where each short tracking link in a sent Outreach sequence email points (AGL-3297): the enrollment, the step, the link’s index and the destination the step wrote. The organization’s own record of what it sent; the id is random and derived from no secret.',
   },
   {
+    collection: 'phoneNumberIndex',
+    keyedBy: 'field',
+    subjects: ['org'],
+    exported: true,
+    note: 'Which workspace a business phone number belongs to (AGL-4251): the number, the workspace and the site it answers for, so a call or text to it reaches the right inbox. The organization’s own number; no customer data is in it.',
+  },
+  {
+    collection: 'phoneSubaccountIndex',
+    keyedBy: 'field',
+    subjects: ['org'],
+    exported: true,
+    note: 'Which workspace a Phone subaccount at the phone carrier belongs to (AGL-4251), so the carrier’s signed webhooks reach it. The subaccount id is an identifier, not a credential; any credential is withheld by `redactSecrets`.',
+  },
+  {
     collection: 'shippingTrackers',
     keyedBy: 'field',
     subjects: ['org'],
@@ -1247,6 +1261,9 @@ export async function exportOrgData(
   // `orgKeyedCollections` erasure sweeps by. The sealed credentials are
   // withheld by `redactSecrets` on their names.
   for (const collection of [
+    // Phone's two routing indexes (AGL-4251), erased by the same orgId sweep.
+    'phoneNumberIndex',
+    'phoneSubaccountIndex',
     'shippingTrackers',
     'shippingQuoteCache',
     'taxEngineConnections',

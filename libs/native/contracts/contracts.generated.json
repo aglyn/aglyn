@@ -2698,7 +2698,7 @@
       "label": "AI",
       "siteOff": {
         "keeps": "It does not stop the workspace’s AI add-on, credits, allotments or overage billing, and AI keeps working on the workspace’s other sites.",
-        "stops": "Switching AI off for this site hides the assistant, Create with AI, the AI cards and the editor’s AI controls on this site, refuses every AI request made for it, and stops its queued AI jobs without spending credits."
+        "stops": "Switching AI off for this site hides the assistant, Create with AI, the AI cards and the editor’s AI controls on this site, removes the AI chat from its published pages, refuses every AI request made for it, and stops its queued AI jobs without spending credits."
       }
     },
     {
@@ -3008,6 +3008,12 @@
         "keeps": "Every signature already taken is kept, with its signed copy and audit trail, and Waivers keeps working on the workspace’s other sites.",
         "stops": "Switching Waivers off for this site stops its Sign waiver elements rendering, closes its share links, and refuses new signatures, online or at the window."
       }
+    },
+    {
+      "description": "A business number your team texts and takes calls on.",
+      "id": "business-phone",
+      "label": "Phone",
+      "releaseFlag": "release_phone"
     },
     {
       "alwaysOnForWorkspace": true,
@@ -5301,6 +5307,13 @@
           "surface": "orgTab"
         },
         "where": "Help menu → Contact support (core.support)"
+      },
+      {
+        "console": {
+          "id": "/business-phone",
+          "surface": "orgPluginTab"
+        },
+        "where": "Not in the apps yet: Phone is on the web console only while it rolls out"
       },
       {
         "console": {
@@ -8121,6 +8134,8 @@
         "helpDesks.manage",
         "manageWaivers",
         "collectWaivers",
+        "phone.use",
+        "phone.manage",
         "adConversions.view",
         "adConversions.manage",
         "domains.manage"
@@ -8192,6 +8207,7 @@
         "helpDesks.view",
         "manageWaivers",
         "collectWaivers",
+        "phone.use",
         "adConversions.view"
       ],
       "owner": [
@@ -8310,6 +8326,8 @@
         "helpDesks.manage",
         "manageWaivers",
         "collectWaivers",
+        "phone.use",
+        "phone.manage",
         "adConversions.view",
         "adConversions.manage",
         "domains.manage"
@@ -8454,6 +8472,11 @@
         "id": "waivers",
         "label": "Waivers",
         "pluginId": "waivers"
+      },
+      {
+        "id": "business-phone",
+        "label": "Phone",
+        "pluginId": "business-phone"
       },
       {
         "id": "ad-conversions",
@@ -9724,6 +9747,22 @@
         "scope": "org"
       },
       {
+        "description": "Read and answer the business number’s texts, and take and place calls on it.",
+        "group": "business-phone",
+        "key": "phone.use",
+        "label": "Use Phone",
+        "pluginId": "business-phone",
+        "scope": "org"
+      },
+      {
+        "description": "Buy, move or release the business number, register it for texting, and change hours, forwarding and voicemail.",
+        "group": "business-phone",
+        "key": "phone.manage",
+        "label": "Set up Phone",
+        "pluginId": "business-phone",
+        "scope": "org"
+      },
+      {
         "description": "See which ad accounts this site sends conversions to. Follows the site role unless a role or member sets it.",
         "group": "ad-conversions",
         "key": "adConversions.view",
@@ -10595,8 +10634,9 @@
     "accounting": "console-only",
     "accounts": "routes",
     "ad-conversions": "console-only",
-    "ai": "console-only",
+    "ai": "elements",
     "bookings": "elements",
+    "business-phone": "console-only",
     "commerce": "elements",
     "couriers": "console-only",
     "crm": "console-only",

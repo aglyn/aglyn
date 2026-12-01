@@ -17,6 +17,7 @@
 'use client'
 
 import type { AglynOrgBilling } from '@aglyn/aglyn'
+import { checkEntitlement } from '@aglyn/aglyn/app-utils/plan-entitlements'
 import { analyticsBandwidthReading } from '@aglyn/aglyn/app-utils/media-bandwidth'
 import { ORIGIN_MEDIA_BANDWIDTH_WEIGHT } from '@aglyn/aglyn/app-utils/plan-entitlements'
 import {
@@ -353,10 +354,15 @@ export function BillingMeteredEstimateComponent(
   // annual customers a settlement that never arrives.
   const annual = (org as any)?.subscription?.interval === 'year'
   /** Every meter in running prose: "storage, bandwidth and form submissions". */
+  // The meters this workspace can run up: a band behind a feature it lacks
+  // (AGL-4251, Phone's texts without the Phone add-on) is not its meter.
+  const shownMeters = meteredBands().filter(
+    (metered) => !metered.feature || checkEntitlement(org as never, metered.feature),
+  )
   const meteredNouns = listInProse([
     'storage',
     'bandwidth',
-    ...meteredBands().map((metered) => metered.metered.noun),
+    ...shownMeters.map((metered) => metered.metered.noun),
   ])
 
   /**
@@ -465,7 +471,7 @@ export function BillingMeteredEstimateComponent(
                 'serving pages.'}
             </Typography>
           ) : null}
-          {meteredBands().map((metered) => (
+          {shownMeters.map((metered) => (
             <Fragment key={metered.id}>
               {usageRow(
                 metered.label,

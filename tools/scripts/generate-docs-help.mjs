@@ -185,6 +185,8 @@ const PLUGIN_TOPICS = {
   buildAWorkflow: '/marketing-and-automation/workflows-and-actions/build-a-workflow',
   catalog: '/commerce-and-bookings/commerce/catalog',
   commerce: '/commerce-and-bookings/commerce/overview',
+  // The Currencies card beside Store settings (AGL-4248).
+  currencies: '/commerce-and-bookings/commerce/currencies',
   commerceEndToEnd: '/guides/commerce-end-to-end',
   // The Quotes cards on the Orders tab and the Checkout settings (AGL-4094).
   quotes: '/commerce-and-bookings/commerce/quotes-and-proofs',
@@ -253,6 +255,7 @@ const PLUGIN_TOPICS = {
   // LOYALTY_CONNECTORS_TOKEN_KEY; see PLUGIN_UNLISTED_TOPICS.
   loyaltyConnectors: '/commerce-and-bookings/commerce/connect-smile-io-or-yotpo',
   events: '/content-and-data/events/overview',
+  eventsCalendar: '/content-and-data/events/calendar',
   forms: '/content-and-data/forms/overview',
   funnels: '/marketing-and-automation/analytics/funnels',
   installYourFirstPlugin: '/guides/install-your-first-plugin',
@@ -327,6 +330,8 @@ const PLUGIN_TOPICS = {
   webhooks: '/marketing-and-automation/workflows-and-actions/webhooks',
   // The Live chat card on a site's setup page (AGL-3698).
   liveChat: '/building-sites/live-chat',
+  // The AI chat card on a site's setup page (AGL-4250).
+  aiSiteChat: '/ai/site-chat',
   // The domains plugin's Get a domain card on the Custom Domain page
   // (AGL-3962).
   // The Verify with ChatGPT card on a site's Setup → SEO page, which the
@@ -341,6 +346,8 @@ const PLUGIN_TOPICS = {
   // The waivers plugin's Waivers page: its waivers, its signatures and the
   // waiver editor (AGL-4042).
   waivers: '/commerce-and-bookings/commerce/waivers',
+  // The phone plugin's Phone page (AGL-4251).
+  phone: '/content-and-data/crm/phone',
 }
 
 // The PLUGIN_TOPICS keys allowed to name an `unlisted: true` page. Such a page

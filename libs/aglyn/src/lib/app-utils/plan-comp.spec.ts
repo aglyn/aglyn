@@ -530,11 +530,13 @@ describe('an uncapped comp lifts every cap (AGL-3049)', () => {
     expect(resolved.screensPerHost).toBe(PLAN_ENTITLEMENTS.starter.screensPerHost)
     expect(resolved.contactsPerHost).toBe(2000)
     // Nothing lifted: the only uncapped axes are the ones Starter's own row
-    // leaves uncapped — reusable components since AGL-3615.
+    // leaves uncapped — reusable components since AGL-3615, and Phone's call
+    // minutes, unlimited on every row because the Phone add-on gates calls
+    // (AGL-4251).
     const uncapped = (row: Record<string, unknown>) =>
       Object.keys(row).filter((key) => row[key] === UNLIMITED)
     expect(uncapped(resolved)).toEqual(uncapped(PLAN_ENTITLEMENTS.starter))
-    expect(uncapped(resolved)).toEqual(['componentsPerHost'])
+    expect(uncapped(resolved)).toEqual(['componentsPerHost', 'phoneMinutesPerMonth'])
     expect(checkQuota(live, 'hostLimit', PLAN_ENTITLEMENTS.starter.hostLimit).allowed).toBe(false)
     // The paying workspace is priced as Starter's own terms say, not lifted
     // by the dormant comp: a comp in force would have made
