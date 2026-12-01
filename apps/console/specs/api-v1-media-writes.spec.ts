@@ -192,6 +192,13 @@ jest.mock('@aglyn/tenant-data-admin', () => {
   return {
     __esModule: true,
     ...apiHttp,
+    // The original optimizer as a pass-through: these cases are about other
+    // gates. `media-original-at-upload.spec.ts` covers its wiring.
+    optimizeMediaOriginal: async ({ buffer }: { buffer: Buffer }) => ({ buffer }),
+    optimizeStoredMediaOriginal: async () => null,
+    mediaOriginalWantsDisplayCopy: (from: unknown) => !from,
+    uploadedOriginalQuarantineKeys: () => null,
+    quarantinedUploadedOriginalRefusal: async () => null,
     verifyApiKey: async () => ({ orgId: 'org-1', keyId: 'key-1', scopes: mockScopes }),
     // The REAL document fields (AGL-3486): a pure helper the route spreads
     // into the media document.

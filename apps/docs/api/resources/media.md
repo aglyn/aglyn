@@ -156,11 +156,17 @@ Two consequences worth designing around:
   always renders; the cost of guessing wrong is full-size bytes over a mobile
   connection, not a broken image. A `srcset` that stops at the file's own `width` never
   guesses wrong.
-- **The plain `cdnUrl` is not always the original.** A JPEG, PNG or WebP larger than
-  2560 pixels on its long edge, carrying details such as a GPS position, or relying on a
+- **A stored image is already optimized.** A JPEG, PNG or WebP is stored upright, at
+  most 2560 pixels on its long edge and compressed again in its own format, when that
+  makes it smaller — through this API as through the console. Its editable details
+  (title, caption, keywords, creator, copyright) stay in the file; its GPS position does
+  not. `sizeBytes`, `width` and `height` describe the stored file.
+- **The plain `cdnUrl` is not always the stored file.** An image that could not be made
+  smaller, or one stored before originals were optimized, that is larger than 2560
+  pixels on its long edge, carries details such as a GPS position, or relies on a
   camera's rotation flag is served as an upright copy in the same format, at most 2560
-  pixels on the long edge, with the details removed. Add `?download=1` for the original
-  exactly as uploaded.
+  pixels on the long edge, with the details removed. Add `?download=1` for the stored
+  file.
 - **Non-images never have variants.** An SVG, a PDF, a video or a document is served as
   uploaded whatever `?w=` says.
 

@@ -192,6 +192,13 @@ const mockStorageFile = (path: string) => ({
 })
 
 jest.mock('@aglyn/tenant-data-admin', () => ({
+  // The original optimizer as a pass-through: these cases are about other
+  // gates. `media-original-at-upload.spec.ts` covers its wiring.
+  optimizeMediaOriginal: async ({ buffer }: { buffer: Buffer }) => ({ buffer }),
+  optimizeStoredMediaOriginal: async () => null,
+  mediaOriginalWantsDisplayCopy: (from: unknown) => !from,
+  uploadedOriginalQuarantineKeys: () => null,
+  quarantinedUploadedOriginalRefusal: async () => null,
   __esModule: true,
   // The REAL variant generator and poster bounds (AGL-1468/AGL-2742): what
   // makes a PDF and a film return `{ variants: [] }` without reading a byte
