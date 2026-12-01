@@ -126,7 +126,8 @@ data class TerminalError(
   /** The intent as it stood when the call failed, when the SDK says. */
   val intent: TerminalIntent? = null,
 ) {
-  val canceled: Boolean get() = code.uppercase() == "CANCELED"
+  /** Stopped before anything was charged, by the app or on the reader ([TERMINAL_CANCEL_CODES]): never a decline. */
+  val canceled: Boolean get() = code.uppercase() in TERMINAL_CANCEL_CODES
 }
 
 sealed interface TerminalResult {
@@ -212,8 +213,16 @@ private fun failed(id: String, error: TerminalError, fallback: String) =
  */
 val CARD_COLLECT_TIMEOUT_CODES: Set<String> = setOf(
   "CARD_READ_TIMED_OUT", "REQUEST_TIMED_OUT", "STRIPE_API_CONNECTION_ERROR", "NETWORK_ERROR", "NOT_CONNECTED_TO_INTERNET",
-  "TAP_TO_PAY_INTERNAL_NETWORK_ERROR",
+  "TAP_TO_PAY_INTERNAL_NETWORK_ERROR", "COLLECT_INPUTS_TIMED_OUT", "CONNECTION_TOKEN_PROVIDER_TIMED_OUT",
 )
+
+/**
+ * The SDK errors that mean the payment was stopped before anything was charged ([TerminalError.canceled]). The Android
+ * SDK (5.8.2) answers `CANCELED` for both an app's cancel and Apple-style dismissals; `CANCELED_BY_READER` is the iOS
+ * SDK's (6.0.0) name for a cancel on the reader, kept here so the two kits read the same list. The Apple kit's
+ * `terminalCancelCodes` holds the same list.
+ */
+val TERMINAL_CANCEL_CODES: Set<String> = setOf("CANCELED", "CANCELED_BY_READER")
 
 /** Whether a failed collection timed out ([CARD_COLLECT_TIMEOUT_CODES]), rather than being declined or refused. */
 fun cardCollectTimedOut(code: String?): Boolean = code != null && code.uppercase() in CARD_COLLECT_TIMEOUT_CODES

@@ -269,7 +269,7 @@
     let ns = error as NSError
     let confirm = error as? ConfirmPaymentIntentError
     return TerminalError(
-      code: terminalErrorNames[ns.code] ?? "ERROR_\(ns.code)",
+      code: terminalErrorNames[ns.code] ?? terminalCancelAndTimeoutErrorNames[ns.code] ?? "ERROR_\(ns.code)",
       message: ns.localizedDescription,
       declineCode: confirm?.declineCode ?? confirm?.apiError?.declineCode,
       apiMessage: confirm?.apiError?.message,

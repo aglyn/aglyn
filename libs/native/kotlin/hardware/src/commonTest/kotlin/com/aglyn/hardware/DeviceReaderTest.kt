@@ -102,6 +102,20 @@ class DeviceReaderTest {
   }
 
   @Test
+  fun everyCancelAndTimeOutCodeIsACancelOrATimeOutNeverADecline() = runTest {
+    for (code in TERMINAL_CANCEL_CODES) {
+      val port = ScriptedPort(collected = TerminalResult.Error(TerminalError(code)))
+      assertEquals(CardCollectOutcome.Canceled(PI), collectCardPayment(port, REQUEST, M2), code)
+    }
+    for (code in CARD_COLLECT_TIMEOUT_CODES) {
+      assertFalse(TerminalError(code).canceled, code)
+      val port = ScriptedPort(collected = TerminalResult.Error(TerminalError(code)))
+      assertEquals(CardCollectOutcome.Failed(PI, "The payment timed out.", code), collectCardPayment(port, REQUEST, M2), code)
+    }
+    assertEquals(setOf("CANCELED", "CANCELED_BY_READER"), TERMINAL_CANCEL_CODES)
+  }
+
+  @Test
   fun aConfirmErrorAfterAuthorizationStillCounts() = runTest {
     val authorized = TerminalIntent(PI, "requires_capture", 1150)
     val port = ScriptedPort(confirmed = TerminalResult.Error(TerminalError("API_ERROR", "timeout", intent = authorized)))
