@@ -148,6 +148,9 @@ struct MediaLibrary: View {
   @State private var counts: [String: Int] = [:]
   /// Bumped after a move, so the folder counts are read again.
   @State private var countsVersion = 0
+  /// Whether the library has shown once: coming back to it (a link to a screen already open, a tab, a pop) reads the
+  /// folder counts again, since files may have moved in from another library meanwhile.
+  @State private var appeared = false
   @State private var columns = 4
   @State private var quickLook: URL?
   @State private var dropFolder: String?
@@ -340,6 +343,13 @@ struct MediaLibrary: View {
           limit: 500))
       model.stop()
     }
+    .onAppear {
+      if appeared { countsVersion += 1 }
+      appeared = true
+    }
+    // A re-read anywhere (after a move, ⌘R, back from the Besigner) reads the folder counts again too: they are read once,
+    // not live.
+    .onReceive(NotificationCenter.default.publisher(for: RestFirestoreReader.rereadNotification)) { _ in countsVersion += 1 }
     .task(id: visibleFolders.map(\.id) + ["\(countsVersion)"]) {
       for folder in visibleFolders {
         if let count = await mediaFolderCount(context.firestore, scope: scope, folderID: folder.id, scopeTokens: scopeTokens) {
@@ -867,6 +877,7 @@ struct MediaLibrary: View {
         }
         .padding(.horizontal, AglynSpace.of(1.75)).padding(.vertical, AglynSpace.of(1.25))
         .background(RoundedRectangle(cornerRadius: AglynMediaMetrics.tileRadius, style: .continuous).fill(AglynColor.accentSoft))
+        .background(AglynColor.paper, in: RoundedRectangle(cornerRadius: AglynMediaMetrics.tileRadius, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("media-uploading")
       }
@@ -879,11 +890,13 @@ struct MediaLibrary: View {
             runner.run(mediaRestoredMessage(undo.names)) { for id in undo.ids { try await api.restore(id) } }
           }
         )
+        .aglynFloating()
         .accessibilityIdentifier("media-undo")
       }
       if let moveReport {
         // A full move reads like any success and goes; a partial one stays until it is read.
         AglynNotice(moveReport.message, tone: moveReport.tone) { self.moveReport = nil }
+          .aglynFloating()
           .accessibilityIdentifier("media-library-moved")
           .task(id: moveReport) {
             guard case .success = moveReport else { return }
@@ -893,8 +906,10 @@ struct MediaLibrary: View {
       }
       if folderSheet == nil, bulkTag == nil, let error = runner.error {
         AglynNotice(error, tone: .error) { runner.clear() }
+          .aglynFloating()
       } else if let notice = runner.notice {
         AglynNotice(notice, tone: .success) { runner.clear() }
+          .aglynFloating()
           .task(id: notice) {
             try? await Task.sleep(nanoseconds: 6_000_000_000)
             if runner.notice == notice { runner.notice = nil }
@@ -1012,7 +1027,9 @@ struct MediaLibrary: View {
     if !moved.isEmpty {
       model.drop(moved)
       model.refresh()
-      countsVersion += 1
+      // The server wrote the move, so a REST reader's lists would show it only at their next poll: every library on
+      // screen (the other one too, which gained what this one lost) reads its files, folders and counts again now.
+      RestFirestoreReader.rereadNow()
     }
     moveReport = report
   }
