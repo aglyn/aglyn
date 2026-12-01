@@ -188,10 +188,14 @@ struct RegisterScreen: View {
     .overlay(alignment: .top) {
       if let toast = model.toast {
         AglynNotice(toast.message, tone: toast.tone) { model.toast = nil }
+          // Drawn over the products: an opaque card under the notice's tint, so the words never sit on the grid.
+          .background(.background, in: RoundedRectangle(cornerRadius: AglynRadius.control, style: .continuous))
+          .shadow(color: .black.opacity(0.18), radius: 8, y: 2)
           .padding(AglynSpace.two)
           .frame(maxWidth: 520)
           .transition(.move(edge: .top).combined(with: .opacity))
-          .task(id: toast.message) {
+          .task(id: toast) {
+            guard !toast.staysUntilDismissed else { return }
             try? await Task.sleep(for: .seconds(5))
             withAnimation { model.toast = nil }
           }

@@ -610,7 +610,9 @@ class RegisterModel(
           toast = Notice(NoticeTone.WARNING, "No connection. The basket is kept; hold it or charge again when you are back online.")
         } else {
           openAttempt.answered()
-          toast = Notice(NoticeTone.ERROR, error.message ?: "The sale could not be opened.")
+          // The route's refusal (a store that has not set up sales tax, a product it will not sell): the words the cashier
+          // needs to pass on, kept until they close them.
+          toast = Notice(NoticeTone.ERROR, error.message ?: "The sale could not be opened.", staysUntilDismissed = true)
         }
       } finally {
         charging = false
