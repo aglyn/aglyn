@@ -65,6 +65,8 @@ import com.aglyn.core.siteListAddress
 import com.aglyn.core.siteStarterPickBlock
 import com.aglyn.core.siteStarterPickNote
 import com.aglyn.pluginhost.ActionRunner
+import com.aglyn.pluginhost.CreateQuestionsZone
+import com.aglyn.pluginhost.LocalCreateQuestionsZone
 import com.aglyn.pluginhost.LocalStarterPickerZone
 import com.aglyn.pluginhost.NativePluginContext
 import com.aglyn.pluginhost.SlotWidgets
@@ -498,6 +500,8 @@ private fun CreateSiteDialog(context: NativePluginContext, orgId: String, close:
   // "Start in preview" (AGL-4086): only the team sees the site until it is made public; off for a starter site, as the
   // console's default (`sitePreviewStartsOn`).
   var startInPreview by remember { mutableStateOf(sitePreviewStartsOn("starter")) }
+  // The plugins' questions (AGL-4061): each widget's answer, by its plugin, sent with the create. None is required.
+  var answers by remember { mutableStateOf(emptyMap<String, kotlinx.serialization.json.JsonElement>()) }
   val usingStarters = offered == true && pickerShown != false
   val usingStyles = offered == false || pickerShown == false
   LaunchedEffect(starterSearch) {
@@ -545,7 +549,7 @@ private fun CreateSiteDialog(context: NativePluginContext, orgId: String, close:
           val start = if (usingStarters) pick?.let { SiteStart.Starter(it.listingId) } else style?.let { SiteStart.Style(it) }
           if (start == null) return@Button
           runner.run {
-            when (val result = createSite(context.api, orgId, name, subdomain, start, startInPreview)) {
+            when (val result = createSite(context.api, orgId, name, subdomain, start, startInPreview, answers)) {
               is CreateSiteResult.Created -> {
                 // The logo, dark logo and favicon go in now the site has a library. A file that does not make it never
                 // costs the site: it is said once, here, before the site opens.
@@ -636,6 +640,16 @@ private fun CreateSiteDialog(context: NativePluginContext, orgId: String, close:
           )
         }
         Text(SiteBrandFiles.HINT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      // The console's `hostCreateQuestions` zone (AGL-4061): one question per plugin that asks one, each answer optional.
+      if (context.slotWidgets(CreateQuestionsZone.SLOT).isNotEmpty()) {
+        Column(Modifier.padding(top = space(1f)).testTag("site-create-questions")) {
+          CompositionLocalProvider(
+            LocalCreateQuestionsZone provides CreateQuestionsZone(orgId, runner.busy) { pluginId, value ->
+              answers = if (value == null) answers - pluginId else answers + (pluginId to value)
+            },
+          ) { SlotWidgets(context, CreateQuestionsZone.SLOT) }
+        }
       }
       if (usingStarters) {
         // The console's "Choose your starter": its words, the marketplace's starters through the zone a plugin fills, and
