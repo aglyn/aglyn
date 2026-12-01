@@ -38,12 +38,12 @@
  *    line: what the platform collects through its own components is
  *    Aglyn's to protect, and what a page's author collects in a form of
  *    their own is not something a site may ask a stranger for.
- * 3. **A brand's call to action** (`brand-action-page`, SOFT) — one element
+ * 3. **A brand's call to action** (`brand-action-page`, NEVER HOLDS) — one element
  *    whose text names a brand that is not the workspace's AND asks the reader
  *    to sign in, verify, confirm or open a document, on a page that links
  *    somewhere that is neither the workspace's, nor a brand's own, nor a
  *    common social or maps link.
- * 4. **A brand's lure, page-wide** (`brand-lure-page`, SOFT, AGL-3447) — the
+ * 4. **A brand's lure, page-wide** (`brand-lure-page`, NEVER HOLDS, AGL-3447) — the
  *    same brand and link anywhere on the page, beside an account or
  *    document-share LURE anywhere on it ("Secure Document Access Portal"), or
  *    a call to action that leaves the site worded as an action ("Continue to
@@ -61,9 +61,13 @@
  *    Access Portal" whose one button leaves for the kit is the shape whatever
  *    name it wears.
  *
- * Shapes 3-5 are soft, so they hold only for a workspace in its first
- * fortnight (`signalsThatHold`); an established workspace's page is held by
- * shapes 1 and 2 alone.
+ * Shapes 3 and 4 are found and described but never hold, for any workspace
+ * (`BRAND_MENTION_SIGNAL_CODES`): a site moved here from another host names
+ * other brands for honest reasons (a privacy policy that names its
+ * processors and links a regulator), and a brand's name is not a disguise.
+ * Shape 5 is soft, so it holds only for a workspace in its first fortnight
+ * (`signalsThatHold`); an established workspace's page is held by shapes 1
+ * and 2 alone.
  *
  * The same reading applies to a site REDIRECT ({@link screenSiteRedirect}):
  * a rule that sends a path off the site is a page whose one call to action

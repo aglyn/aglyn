@@ -579,10 +579,18 @@ describe('the tiers (every surface)', () => {
   })
 
   it('the soft rules hold only for a workspace in its first fortnight', () => {
-    expect(signalsThatHold([sender, lure, page], { ageDays: 13 })).toHaveLength(3)
-    expect(signalsThatHold([sender, lure, page], { ageDays: 14 })).toEqual([])
+    expect(signalsThatHold([sender, lure], { ageDays: 13 })).toHaveLength(2)
+    expect(signalsThatHold([sender, lure], { ageDays: 14 })).toEqual([])
     // Unreadable creation date: an existing customer.
-    expect(signalsThatHold([sender, lure, page], { ageDays: null })).toEqual([])
+    expect(signalsThatHold([sender, lure], { ageDays: null })).toEqual([])
+  })
+
+  it('a brand named on a page never holds, for a workspace of any age', () => {
+    const pageWide = { code: 'brand-lure-page', brand: 'aglyn', lure: 'verify your identity', host: 'www.edpb.europa.eu' }
+    for (const ageDays of [0, 6, 13, 14, 400, null]) {
+      expect(signalsThatHold([page, pageWide], { ageDays })).toEqual([])
+      expect(signalsThatHold([page, pageWide, credential], { ageDays })).toEqual([credential])
+    }
   })
 
   it('the soft rules never hold mail the recipient is owed; a lookalike still does', () => {
