@@ -582,6 +582,30 @@ describe('Free stops at its band (AGL-3474)', () => {
 })
 
 describe('video alone engages the Free cap (AGL-3474)', () => {
+  // The one-time grace is 72 hours (BANDWIDTH_CAP_GRACE_MS), so in a month's
+  // last three days it outlasts the month and the notice says the month ends
+  // first. Pinned to mid-month so these read the grace wording every day of
+  // the year; only Date is faked, so every timer and promise runs as before.
+  beforeAll(() => {
+    jest.useFakeTimers({
+      now: Date.UTC(2026, 10, 10, 12),
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'clearImmediate',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'queueMicrotask',
+        'hrtime',
+        'performance',
+      ],
+    })
+  })
+  afterAll(() => {
+    jest.useRealTimers()
+  })
   /** A month of counted media, `overBand` bytes either side of the band. */
   const plantMonthOfMedia = (overBand: number) => {
     mockStore[`hosts/site-1/analytics/${MONTH}-01`] = {

@@ -152,11 +152,22 @@ const hostSubcollectionsInRepo = (() => {
     /\.collection\(\s*'hosts'\s*\)\s*\.doc\([^()]*\)\s*\.collection\(\s*'([A-Za-z][A-Za-z0-9]*)'\s*\)/g,
     /\b(?:hostRef|hostDoc|host\.ref)\s*\.\s*collection\(\s*'([A-Za-z][A-Za-z0-9]*)'\s*\)/g,
   ]
+  // A plugin that names its collection through an exported constant
+  // (AGL-4252's `EVENT_CATEGORIES_COLLECTION`) writes it all the same; the
+  // constant resolves to the name here, as host-document-writes-sweep does.
+  const CONSTANT_COLLECTIONS: Record<string, string> = {
+    EVENT_CATEGORIES_COLLECTION: 'eventCategories',
+  }
+  const constantPattern = /'hosts',\s*[A-Za-z0-9_.$[\]]+,\s*([A-Z][A-Z0-9_]+)\b/g
   const found = new Set<string>()
   for (const path of files) {
     const source = readFileSync(path, 'utf8')
     for (const pattern of patterns) {
       for (const hit of source.matchAll(pattern)) found.add(hit[1])
+    }
+    for (const hit of source.matchAll(constantPattern)) {
+      const name = CONSTANT_COLLECTIONS[hit[1]]
+      if (name) found.add(name)
     }
   }
   return [...found].sort()

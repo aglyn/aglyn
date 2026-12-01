@@ -60,6 +60,7 @@ a [Create with AI](create-with-ai.md) button.
 | Search titles and descriptions | **SEO** | [SEO by AI](../building-sites/seo/seo-by-ai.md) |
 | Product copy, catalog and discount ideas | **Products → Create with AI**, and **Build your catalog with AI** on the products page | [Products with AI](products-with-ai.md) |
 | Help working the CRM | A record, the composer, an import | [CRM by AI](crm-by-ai.md) |
+| A chat on your published site that answers visitors (rolling out) | Your site's **AI chat** card | [AI chat on your site](site-chat.md) |
 | A designed email | **Emails → Templates → Create with AI** | [Generate an email](../marketing-and-automation/email-campaigns/generate-with-ai.md) |
 | A campaign | **Marketing → Campaigns → Create with AI**, or **Also draft a campaign** on an email | [Generate an email](../marketing-and-automation/email-campaigns/generate-with-ai.md#where-to-start-it) |
 | Variants for an A/B test, and its result in words | **Marketing → Experiments** | [A/B tests by AI](ab-tests-with-ai.md) |

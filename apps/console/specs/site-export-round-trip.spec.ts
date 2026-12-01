@@ -727,7 +727,20 @@ const SEEDS: Array<{
       coverImage: 'media:host-1/media-1',
       coverImageAlt: 'The shop front',
       status: 'published',
+      // Events calendar v2 (AGL-4252): categories, its own zone, a repeat
+      // rule with the day the series ends, and a ticket to sell.
+      categoryIds: ['category-1'],
+      timeZone: 'America/Chicago',
+      recurrence: { freq: 'weekly', interval: 1, weekdays: [6] },
+      seriesEndsAtMs: 1769742245000,
+      ticket: { kind: 'product', id: 'product-1', label: 'Get tickets' },
     },
+  },
+  {
+    collection: 'eventCategories',
+    path: 'hosts/host-1/eventCategories',
+    id: 'category-1',
+    doc: { name: 'Workshops', color: '#2e7d32', order: 0 },
   },
   {
     collection: 'experiments',

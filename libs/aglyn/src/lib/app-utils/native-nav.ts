@@ -664,6 +664,12 @@ export const NATIVE_NAV_MANIFEST: NativeNavManifest = {
     { console: ref('orgTab', 'nav-tab-org-billing'), where: 'Workspace settings → Billing' },
     { console: ref('orgTab', 'nav-tab-org-settings'), where: 'Workspace settings' },
     { console: ref('orgTab', 'nav-tab-org-support'), where: 'Help menu → Contact support (core.support)' },
+    // AGL-4251: Phone has no app screens yet; it is web-only while
+    // `release_phone` rolls it out one workspace at a time.
+    {
+      console: ref('orgPluginTab', '/business-phone'),
+      where: 'Not in the apps yet: Phone is on the web console only while it rolls out',
+    },
   ],
 }
 

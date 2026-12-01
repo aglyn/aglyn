@@ -64,7 +64,7 @@ beforeEach(() => {
 
 afterEach(() => jest.restoreAllMocks())
 
-const mount = (bundleLinkId?: string) =>
+const mount = (bundleLinkId?: string, expectedBuildFee?: typeof FEE) =>
   render(
     <BillingPlanQuoteComponent
       orgId="org-1"
@@ -75,6 +75,7 @@ const mount = (bundleLinkId?: string) =>
       onAppliedCodeChange={() => undefined}
       addons={{ siteCare: 1 }}
       bundleLinkId={bundleLinkId}
+      expectedBuildFee={expectedBuildFee}
     />,
   )
 
@@ -114,6 +115,54 @@ describe('Billing’s quote shows the build fee as its own one-time line', () =>
     const total = screen.getByText('Total before tax').parentElement?.textContent ?? ''
     expect(total).toMatch(/Total before tax\$\d[\d,]*\.\d\d$/)
     expect(posted[0]).not.toHaveProperty('bundleLinkId')
+  })
+
+  it('shows the fee the page expects while the quote is on its way, so the total is never the plan alone', async () => {
+    global.fetch = jest.fn(() => new Promise(() => undefined)) as never
+    render(
+      <BillingPlanQuoteComponent
+        orgId="org-1"
+        plan="starter"
+        interval="year"
+        canManage
+        appliedCode=""
+        onAppliedCodeChange={() => undefined}
+        addons={{ siteCare: 1 }}
+        expectedBuildFee={FEE}
+      />,
+    )
+    await screen.findByText('E-commerce website build · one time')
+    expect(screen.getByText('$350.00')).toBeTruthy()
+    const total = screen.getByText('Total before tax').parentElement?.textContent ?? ''
+    expect(total).not.toMatch(/\/yr$/)
+  })
+
+  it('shows the expected fee when the quote is refused', async () => {
+    global.fetch = jest.fn(async () => ({
+      ok: false,
+      status: 502,
+      json: async () => ({ error: 'The website build fee cannot be priced just now.', code: 'build_fee_unpriced' }),
+    })) as never
+    mount(undefined, FEE)
+    await waitFor(() => expect(global.fetch).toHaveBeenCalled())
+    await screen.findByText('E-commerce website build · one time')
+  })
+
+  it('trusts the server once a quote lands with no fee, over the expected one', async () => {
+    answerBody = {
+      preview: {
+        subtotalCents: 5400,
+        discountCents: 0,
+        taxCents: 0,
+        totalCents: 5400,
+        currency: 'usd',
+        taxComplete: true,
+        taxReason: 'standard_rated',
+      },
+    }
+    mount(undefined, FEE)
+    await waitFor(() => expect(screen.getByText('Total today')).toBeTruthy())
+    expect(screen.queryByText(/one time/)).toBeNull()
   })
 
   it('shows no fee line when the server prices none', async () => {

@@ -893,7 +893,8 @@
     "libs/plugins/commerce/src/lib/model/commerce-shipping.ts": {
       "values": [
         "CHECKOUT_SHIPPING_COUNTRY_NAMES",
-        "CHECKOUT_SHIPPING_COUNTRY_CODES"
+        "CHECKOUT_SHIPPING_COUNTRY_CODES",
+        "STRIPE_SHIPPING_COUNTRY_CODES"
       ]
     },
     "libs/plugins/commerce/src/lib/model/order-dialog.ts": {
@@ -1231,6 +1232,7 @@
         "REVIEW_PLATFORMS_SITE_PERMISSIONS",
         "HELP_DESKS_SITE_PERMISSIONS",
         "WAIVERS_PERMISSION_DECLARATIONS",
+        "PHONE_PERMISSIONS",
         "AD_CONVERSIONS_SITE_PERMISSIONS",
         "DOMAINS_PERMISSIONS"
       ],
@@ -1252,6 +1254,7 @@
         "libs/plugins/workflows/src/lib/model/workflows-permissions.ts",
         "libs/plugins/domains/src/lib/model/domains-permissions.ts",
         "libs/plugins/waivers/src/lib/constants/permissions.ts",
+        "libs/plugins/phone/src/lib/constants/bundle-common.ts",
         "libs/plugins/shipping/src/lib/model/shipping-permissions.ts",
         "libs/plugins/sales-channels/src/lib/model/sales-channels-permissions.ts",
         "libs/plugins/marketing-platforms/src/lib/model/marketing-platforms-permissions.ts",
@@ -1539,6 +1542,50 @@
               "totalCents": 5000
             }
           }
+        ],
+        [
+          {
+            "currency": "nzd",
+            "baseCurrency": "usd",
+            "fxRate": 1.7,
+            "totals": {
+              "totalCents": 14100
+            },
+            "baseTotals": {
+              "totalCents": 8294
+            },
+            "refundedCents": 3400,
+            "lineItems": [
+              {
+                "productId": "p1",
+                "name": "Kit",
+                "quantity": 1,
+                "unitAmountCents": 14100
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "currency": "nzd",
+            "baseCurrency": "usd",
+            "fxRate": 1.7,
+            "totals": {
+              "totalCents": 14100
+            },
+            "baseTotals": {
+              "totalCents": 8294
+            },
+            "refundedCents": 14100,
+            "lineItems": [
+              {
+                "productId": "p1",
+                "name": "Kit",
+                "quantity": 1,
+                "unitAmountCents": 14100
+              }
+            ]
+          }
         ]
       ]
     },
@@ -1684,6 +1731,18 @@
         [
           1250,
           "zzz"
+        ],
+        [
+          14100,
+          "nzd"
+        ],
+        [
+          14100,
+          "aud"
+        ],
+        [
+          8294,
+          "gbp"
         ]
       ]
     },
@@ -1702,6 +1761,28 @@
           {
             "productId": "p1",
             "amountCents": 900
+          }
+        ],
+        [
+          {
+            "currency": "nzd",
+            "baseCurrency": "usd",
+            "fxRate": 1.7,
+            "totals": {
+              "totalCents": 14100
+            },
+            "baseTotals": {
+              "totalCents": 8294
+            },
+            "refundedCents": 3400,
+            "lineItems": [
+              {
+                "productId": "p1",
+                "name": "Kit",
+                "quantity": 1,
+                "unitAmountCents": 14100
+              }
+            ]
           }
         ]
       ]
@@ -24667,6 +24748,7 @@
       "args": [
         [
           {
+            "collectable": 6,
             "served": [
               "US"
             ],
@@ -24685,6 +24767,7 @@
         ],
         [
           {
+            "collectable": 6,
             "served": [
               "US"
             ],
@@ -24703,6 +24786,7 @@
         ],
         [
           {
+            "collectable": 6,
             "served": [
               "US",
               "CA"
@@ -24721,6 +24805,7 @@
         ],
         [
           {
+            "collectable": 2,
             "served": [
               "US"
             ],
@@ -24735,6 +24820,7 @@
         ],
         [
           {
+            "collectable": 6,
             "served": [
               "US",
               "CA",
@@ -24752,6 +24838,7 @@
         ],
         [
           {
+            "collectable": 6,
             "served": [
               "US",
               "CA",
@@ -24769,6 +24856,7 @@
         ],
         [
           {
+            "collectable": 6,
             "served": [],
             "unserved": [],
             "shipsNowhere": true,
@@ -24779,6 +24867,7 @@
         ],
         [
           {
+            "collectable": 6,
             "served": [],
             "unserved": [],
             "shipsNowhere": true,

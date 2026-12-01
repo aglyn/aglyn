@@ -18,6 +18,13 @@ import {
   registerPluginRecordRoute,
   type PluginRecordRouteContext,
 } from '@aglyn/aglyn/plugin-manager/plugin-record-routes'
+import { hostCollectionKind } from '@aglyn/aglyn/app-utils/collection-kind'
+import {
+  registerSiteBuiltInPage,
+  registerSitePathKind,
+} from '@aglyn/aglyn/plugin-manager/site-path-kinds'
+import { QUOTE_PAGE_PATH } from '../constants/quote-page'
+import { RETURN_REQUEST_PATH } from '../constants/return-request'
 import { BUNDLE_ID } from '../constants/bundle-common'
 import { COMMERCE_SETTINGS_PAGE_ZONES } from '../components/commerce-console-sections'
 
@@ -147,4 +154,45 @@ export function registerCommerceRecordRoutes(): void {
     },
     { pluginId: BUNDLE_ID },
   )
+  /*
+   * The addresses this plugin composes, for the site's Analytics page
+   * (AGL-4253): `/products/{slug}` and `/collections/{slug}` each render
+   * through ONE template screen, so without these every product counted as
+   * one `cr-product` row. Declared, so the page names each visited product
+   * and store collection itself without naming this plugin.
+   */
+  registerSitePathKind(
+    {
+      segment: 'products',
+      groupLabel: 'Products',
+      noun: 'product',
+      collection: 'products',
+      editHref: product,
+    },
+    { pluginId: BUNDLE_ID },
+  )
+  registerSitePathKind(
+    {
+      segment: 'collections',
+      groupLabel: 'Collections',
+      noun: 'collection',
+      collection: 'collections',
+      // Content collections share the collection and a slug is unique only
+      // within a kind (AGL-954), as the storefront resolver reads it.
+      accepts: (data) => hostCollectionKind(data) === 'catalog',
+      // Store collections are organized on the catalog page; there is no
+      // page of one collection's own to open.
+      editHref: (context) => catalog(context),
+    },
+    { pluginId: BUNDLE_ID },
+  )
+  /*
+   * The fixed pages the storefront resolver serves (AGL-4253), so Analytics
+   * names a visit there instead of filing it under "Other addresses". The
+   * order status address is `ORDER_STATUS_PATH`, which lives with its server
+   * token code; spelled here so the console bundle does not pull that in.
+   */
+  registerSiteBuiltInPage({ path: 'order-status', title: 'Order status' }, { pluginId: BUNDLE_ID })
+  registerSiteBuiltInPage({ path: RETURN_REQUEST_PATH, title: 'Start a return' }, { pluginId: BUNDLE_ID })
+  registerSiteBuiltInPage({ path: QUOTE_PAGE_PATH, title: 'Pay a quote' }, { pluginId: BUNDLE_ID })
 }

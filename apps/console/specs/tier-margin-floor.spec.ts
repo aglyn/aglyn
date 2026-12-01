@@ -202,7 +202,7 @@ import {
   orgMonthlyCogsUsd,
 } from '@aglyn/aglyn'
 import type { OrgPlan } from '@aglyn/aglyn'
-import { pluginUsageBands } from '@aglyn/aglyn/plugin-manager/plugin-usage-axes'
+import { pluginCostAxes, pluginUsageBands } from '@aglyn/aglyn/plugin-manager/plugin-usage-axes'
 
 /**
  * What one AI credit costs, as the AI plugin declares its credits band — the
@@ -812,7 +812,19 @@ describe('every cost the platform prices has a term here', () => {
    * make the answer depend on which fields that rollup happened to carry,
    * which is a second hand-maintained list and the same defect one level up.
    */
-  const PLATFORM_COST_AXES = Object.keys(orgMonthlyCogsUsd(null, 0).breakdown)
+  /**
+   * The axes an ADD-ON carries rather than a tier (AGL-4251): a band that
+   * names the feature it needs costs nothing on a plan without it, so a tier
+   * cannot carry it. Read off the declarations, never listed.
+   */
+  const ADDON_AXES = new Set(
+    pluginUsageBands()
+      .filter((band) => band.feature)
+      .map((band) => band.id),
+  )
+  const PLATFORM_COST_AXES = Object.keys(orgMonthlyCogsUsd(null, 0).breakdown).filter(
+    (axis) => !ADDON_AXES.has(axis),
+  )
 
   /**
    * The naming bridge, and the ONLY hand-written thing in this block.
@@ -1024,13 +1036,24 @@ describe('every cost the platform prices has a term here', () => {
         }
       })
 
-    expect(unread(Object.keys(rates))).toEqual([])
+    // The add-on's rates are priced where the add-on is on, never on a tier
+    // (AGL-4251), so no tier's cost moves with them: named, then left out.
+    const addonRates = new Set(
+      pluginCostAxes()
+        .filter((axis) => pluginUsageBands().some((band) => band.feature && band.id === axis.id))
+        .map((axis) => axis.rate),
+    )
+    expect([...addonRates].sort()).toEqual(['perPhoneMinute', 'perPhoneText'])
+    const tierRates = Object.keys(rates).filter((key) => !addonRates.has(key))
+    expect(unread(tierRates)).toEqual([])
 
     // CONTROL. The sweep must be able to find an unread rate, or the green
     // above says only that the loop ran.
     rates.unreadByTheModel = 1
     try {
-      expect(unread(Object.keys(rates))).toEqual(['unreadByTheModel'])
+      expect(unread(Object.keys(rates).filter((key) => !addonRates.has(key)))).toEqual([
+        'unreadByTheModel',
+      ])
     } finally {
       delete rates.unreadByTheModel
     }

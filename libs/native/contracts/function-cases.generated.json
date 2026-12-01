@@ -14316,6 +14316,7 @@
         {
           "args": [
             {
+              "collectable": 6,
               "served": [
                 "US"
               ],
@@ -14342,6 +14343,7 @@
         {
           "args": [
             {
+              "collectable": 6,
               "served": [
                 "US"
               ],
@@ -14368,6 +14370,7 @@
         {
           "args": [
             {
+              "collectable": 6,
               "served": [
                 "US",
                 "CA"
@@ -14394,6 +14397,7 @@
         {
           "args": [
             {
+              "collectable": 2,
               "served": [
                 "US"
               ],
@@ -14409,13 +14413,14 @@
           "result": {
             "asks": "Rates differ by destination, so checkout asks the shopper where the parcel is going before it can price one.",
             "detail": "No rate reaches Canada, so an order shipping there is refused rather than posted for free. A rest-of-world zone is already saved, so what those destinations are missing is a rate on the zone that covers them.",
-            "headline": "Checkout turns away 1 of the 6 destinations it collects addresses for",
+            "headline": "Checkout turns away 1 of the 2 destinations it collects addresses for",
             "note": ""
           }
         },
         {
           "args": [
             {
+              "collectable": 6,
               "served": [
                 "US",
                 "CA",
@@ -14441,6 +14446,7 @@
         {
           "args": [
             {
+              "collectable": 6,
               "served": [
                 "US",
                 "CA",
@@ -14466,6 +14472,7 @@
         {
           "args": [
             {
+              "collectable": 6,
               "served": [],
               "unserved": [],
               "shipsNowhere": true,
@@ -14484,6 +14491,7 @@
         {
           "args": [
             {
+              "collectable": 6,
               "served": [],
               "unserved": [],
               "shipsNowhere": true,
@@ -19201,6 +19209,27 @@
             "zzz"
           ],
           "result": "ZZZ 12.50"
+        },
+        {
+          "args": [
+            14100,
+            "nzd"
+          ],
+          "result": "NZ$141.00"
+        },
+        {
+          "args": [
+            14100,
+            "aud"
+          ],
+          "result": "A$141.00"
+        },
+        {
+          "args": [
+            8294,
+            "gbp"
+          ],
+          "result": "£82.94"
         }
       ]
     },
@@ -34272,6 +34301,31 @@
             }
           ],
           "result": 900
+        },
+        {
+          "args": [
+            {
+              "currency": "nzd",
+              "baseCurrency": "usd",
+              "fxRate": 1.7,
+              "totals": {
+                "totalCents": 14100
+              },
+              "baseTotals": {
+                "totalCents": 8294
+              },
+              "refundedCents": 3400,
+              "lineItems": [
+                {
+                  "productId": "p1",
+                  "name": "Kit",
+                  "quantity": 1,
+                  "unitAmountCents": 14100
+                }
+              ]
+            }
+          ],
+          "result": 6294
         }
       ]
     },
@@ -34643,6 +34697,56 @@
             }
           ],
           "result": "Refunded in full ($50.00)"
+        },
+        {
+          "args": [
+            {
+              "currency": "nzd",
+              "baseCurrency": "usd",
+              "fxRate": 1.7,
+              "totals": {
+                "totalCents": 14100
+              },
+              "baseTotals": {
+                "totalCents": 8294
+              },
+              "refundedCents": 3400,
+              "lineItems": [
+                {
+                  "productId": "p1",
+                  "name": "Kit",
+                  "quantity": 1,
+                  "unitAmountCents": 14100
+                }
+              ]
+            }
+          ],
+          "result": "Partially refunded (NZ$34.00 of NZ$141.00) — no lines withdrawn — refunded by amount"
+        },
+        {
+          "args": [
+            {
+              "currency": "nzd",
+              "baseCurrency": "usd",
+              "fxRate": 1.7,
+              "totals": {
+                "totalCents": 14100
+              },
+              "baseTotals": {
+                "totalCents": 8294
+              },
+              "refundedCents": 14100,
+              "lineItems": [
+                {
+                  "productId": "p1",
+                  "name": "Kit",
+                  "quantity": 1,
+                  "unitAmountCents": 14100
+                }
+              ]
+            }
+          ],
+          "result": "Refunded in full (NZ$141.00)"
         }
       ]
     },
@@ -69661,6 +69765,7 @@
             "music",
             "help-desks",
             "waivers",
+            "business-phone",
             "ad-conversions",
             "domains"
           ]
@@ -69710,6 +69815,7 @@
             "music",
             "help-desks",
             "waivers",
+            "business-phone",
             "ad-conversions",
             "domains"
           ]
@@ -69880,6 +69986,7 @@
             "music",
             "help-desks",
             "waivers",
+            "business-phone",
             "ad-conversions",
             "domains"
           ]
@@ -70070,6 +70177,7 @@
             "music",
             "help-desks",
             "waivers",
+            "business-phone",
             "ad-conversions",
             "domains"
           ]
@@ -70120,6 +70228,7 @@
             "music",
             "help-desks",
             "waivers",
+            "business-phone",
             "ad-conversions",
             "domains"
           ]
@@ -70167,6 +70276,7 @@
             "music",
             "help-desks",
             "waivers",
+            "business-phone",
             "ad-conversions",
             "domains"
           ]
@@ -78716,6 +78826,8 @@
             "org.settings": true,
             "outreach.manageAll": true,
             "outreach.use": true,
+            "phone.manage": true,
+            "phone.use": true,
             "plugins.install": true,
             "posBuyHardware": true,
             "posCashDrawer": true,
@@ -78843,6 +78955,8 @@
             "org.settings": true,
             "outreach.manageAll": true,
             "outreach.use": true,
+            "phone.manage": true,
+            "phone.use": true,
             "plugins.install": true,
             "posBuyHardware": true,
             "posCashDrawer": true,
@@ -78970,6 +79084,8 @@
             "org.settings": false,
             "outreach.manageAll": false,
             "outreach.use": false,
+            "phone.manage": false,
+            "phone.use": true,
             "plugins.install": true,
             "posBuyHardware": true,
             "posCashDrawer": true,
@@ -79097,6 +79213,8 @@
             "org.settings": false,
             "outreach.manageAll": false,
             "outreach.use": false,
+            "phone.manage": false,
+            "phone.use": false,
             "plugins.install": false,
             "posBuyHardware": false,
             "posCashDrawer": false,
@@ -79224,6 +79342,8 @@
             "org.settings": false,
             "outreach.manageAll": false,
             "outreach.use": false,
+            "phone.manage": false,
+            "phone.use": false,
             "plugins.install": false,
             "posBuyHardware": false,
             "posCashDrawer": false,
@@ -79351,6 +79471,8 @@
             "org.settings": false,
             "outreach.manageAll": false,
             "outreach.use": false,
+            "phone.manage": false,
+            "phone.use": false,
             "plugins.install": false,
             "posBuyHardware": false,
             "posCashDrawer": false,
@@ -79485,6 +79607,8 @@
             "org.settings": false,
             "outreach.manageAll": false,
             "outreach.use": false,
+            "phone.manage": false,
+            "phone.use": true,
             "plugins.install": true,
             "posBuyHardware": true,
             "posCashDrawer": true,
@@ -79621,6 +79745,8 @@
             "org.settings": false,
             "outreach.manageAll": false,
             "outreach.use": false,
+            "phone.manage": false,
+            "phone.use": false,
             "plugins.install": false,
             "posBuyHardware": false,
             "posCashDrawer": false,
@@ -79752,6 +79878,8 @@
             "org.settings": true,
             "outreach.manageAll": true,
             "outreach.use": true,
+            "phone.manage": true,
+            "phone.use": true,
             "plugins.install": true,
             "posBuyHardware": true,
             "posCashDrawer": true,
@@ -79883,6 +80011,8 @@
             "org.settings": false,
             "outreach.manageAll": false,
             "outreach.use": false,
+            "phone.manage": false,
+            "phone.use": false,
             "plugins.install": false,
             "posBuyHardware": false,
             "posCashDrawer": false,
@@ -80014,6 +80144,8 @@
             "org.settings": false,
             "outreach.manageAll": false,
             "outreach.use": false,
+            "phone.manage": false,
+            "phone.use": false,
             "plugins.install": false,
             "posBuyHardware": true,
             "posCashDrawer": true,
@@ -80145,6 +80277,8 @@
             "org.settings": false,
             "outreach.manageAll": false,
             "outreach.use": false,
+            "phone.manage": false,
+            "phone.use": true,
             "plugins.install": true,
             "posBuyHardware": false,
             "posCashDrawer": false,
@@ -80276,6 +80410,8 @@
             "org.settings": false,
             "outreach.manageAll": false,
             "outreach.use": false,
+            "phone.manage": false,
+            "phone.use": true,
             "plugins.install": true,
             "posBuyHardware": true,
             "posCashDrawer": true,
@@ -80407,6 +80543,8 @@
             "org.settings": false,
             "outreach.manageAll": false,
             "outreach.use": false,
+            "phone.manage": false,
+            "phone.use": false,
             "plugins.install": false,
             "posBuyHardware": true,
             "posCashDrawer": false,
@@ -80538,6 +80676,8 @@
             "org.settings": false,
             "outreach.manageAll": false,
             "outreach.use": false,
+            "phone.manage": false,
+            "phone.use": true,
             "plugins.install": true,
             "posBuyHardware": true,
             "posCashDrawer": true,
@@ -80673,6 +80813,8 @@
             "org.settings": false,
             "outreach.manageAll": false,
             "outreach.use": false,
+            "phone.manage": false,
+            "phone.use": true,
             "plugins.install": true,
             "posBuyHardware": true,
             "posCashDrawer": true,
@@ -92316,6 +92458,7 @@
           ],
           "result": {
             "asksDestination": false,
+            "collectable": 6,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": false,
             "served": [],
@@ -92329,6 +92472,7 @@
           ],
           "result": {
             "asksDestination": false,
+            "collectable": 6,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": false,
             "served": [],
@@ -92360,20 +92504,15 @@
             }
           ],
           "result": {
-            "asksDestination": true,
+            "asksDestination": false,
+            "collectable": 1,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": false,
             "served": [
               "US"
             ],
             "shipsNowhere": false,
-            "unserved": [
-              "CA",
-              "GB",
-              "AU",
-              "DE",
-              "FR"
-            ]
+            "unserved": []
           }
         },
         {
@@ -92401,7 +92540,8 @@
             }
           ],
           "result": {
-            "asksDestination": true,
+            "asksDestination": false,
+            "collectable": 2,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": false,
             "served": [
@@ -92409,12 +92549,7 @@
               "CA"
             ],
             "shipsNowhere": false,
-            "unserved": [
-              "GB",
-              "AU",
-              "DE",
-              "FR"
-            ]
+            "unserved": []
           }
         },
         {
@@ -92442,7 +92577,8 @@
             }
           ],
           "result": {
-            "asksDestination": true,
+            "asksDestination": false,
+            "collectable": 2,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": false,
             "served": [
@@ -92450,12 +92586,7 @@
               "CA"
             ],
             "shipsNowhere": false,
-            "unserved": [
-              "GB",
-              "AU",
-              "DE",
-              "FR"
-            ]
+            "unserved": []
           }
         },
         {
@@ -92483,15 +92614,246 @@
           ],
           "result": {
             "asksDestination": false,
+            "collectable": 236,
             "hasRestOfWorldZone": true,
             "offersLocalPickup": false,
             "served": [
-              "US",
-              "CA",
-              "GB",
+              "AC",
+              "AD",
+              "AE",
+              "AF",
+              "AG",
+              "AI",
+              "AL",
+              "AM",
+              "AO",
+              "AQ",
+              "AR",
+              "AT",
               "AU",
+              "AW",
+              "AX",
+              "AZ",
+              "BA",
+              "BB",
+              "BD",
+              "BE",
+              "BF",
+              "BG",
+              "BH",
+              "BI",
+              "BJ",
+              "BL",
+              "BM",
+              "BN",
+              "BO",
+              "BQ",
+              "BR",
+              "BS",
+              "BT",
+              "BV",
+              "BW",
+              "BY",
+              "BZ",
+              "CA",
+              "CD",
+              "CF",
+              "CG",
+              "CH",
+              "CI",
+              "CK",
+              "CL",
+              "CM",
+              "CN",
+              "CO",
+              "CR",
+              "CV",
+              "CW",
+              "CY",
+              "CZ",
               "DE",
-              "FR"
+              "DJ",
+              "DK",
+              "DM",
+              "DO",
+              "DZ",
+              "EC",
+              "EE",
+              "EG",
+              "EH",
+              "ER",
+              "ES",
+              "ET",
+              "FI",
+              "FJ",
+              "FK",
+              "FO",
+              "FR",
+              "GA",
+              "GB",
+              "GD",
+              "GE",
+              "GF",
+              "GG",
+              "GH",
+              "GI",
+              "GL",
+              "GM",
+              "GN",
+              "GP",
+              "GQ",
+              "GR",
+              "GS",
+              "GT",
+              "GU",
+              "GW",
+              "GY",
+              "HK",
+              "HN",
+              "HR",
+              "HT",
+              "HU",
+              "ID",
+              "IE",
+              "IL",
+              "IM",
+              "IN",
+              "IO",
+              "IQ",
+              "IS",
+              "IT",
+              "JE",
+              "JM",
+              "JO",
+              "JP",
+              "KE",
+              "KG",
+              "KH",
+              "KI",
+              "KM",
+              "KN",
+              "KR",
+              "KW",
+              "KY",
+              "KZ",
+              "LA",
+              "LB",
+              "LC",
+              "LI",
+              "LK",
+              "LR",
+              "LS",
+              "LT",
+              "LU",
+              "LV",
+              "LY",
+              "MA",
+              "MC",
+              "MD",
+              "ME",
+              "MF",
+              "MG",
+              "MK",
+              "ML",
+              "MM",
+              "MN",
+              "MO",
+              "MQ",
+              "MR",
+              "MS",
+              "MT",
+              "MU",
+              "MV",
+              "MW",
+              "MX",
+              "MY",
+              "MZ",
+              "NA",
+              "NC",
+              "NE",
+              "NG",
+              "NI",
+              "NL",
+              "NO",
+              "NP",
+              "NR",
+              "NU",
+              "NZ",
+              "OM",
+              "PA",
+              "PE",
+              "PF",
+              "PG",
+              "PH",
+              "PK",
+              "PL",
+              "PM",
+              "PN",
+              "PR",
+              "PS",
+              "PT",
+              "PY",
+              "QA",
+              "RE",
+              "RO",
+              "RS",
+              "RU",
+              "RW",
+              "SA",
+              "SB",
+              "SC",
+              "SE",
+              "SG",
+              "SH",
+              "SI",
+              "SJ",
+              "SK",
+              "SL",
+              "SM",
+              "SN",
+              "SO",
+              "SR",
+              "SS",
+              "ST",
+              "SV",
+              "SX",
+              "SZ",
+              "TA",
+              "TC",
+              "TD",
+              "TF",
+              "TG",
+              "TH",
+              "TJ",
+              "TK",
+              "TL",
+              "TM",
+              "TN",
+              "TO",
+              "TR",
+              "TT",
+              "TV",
+              "TW",
+              "TZ",
+              "UA",
+              "UG",
+              "US",
+              "UY",
+              "UZ",
+              "VA",
+              "VC",
+              "VE",
+              "VG",
+              "VN",
+              "VU",
+              "WF",
+              "WS",
+              "XK",
+              "YE",
+              "YT",
+              "ZA",
+              "ZM",
+              "ZW"
             ],
             "shipsNowhere": false,
             "unserved": []
@@ -92536,15 +92898,246 @@
           ],
           "result": {
             "asksDestination": true,
+            "collectable": 236,
             "hasRestOfWorldZone": true,
             "offersLocalPickup": false,
             "served": [
-              "US",
-              "CA",
-              "GB",
+              "AC",
+              "AD",
+              "AE",
+              "AF",
+              "AG",
+              "AI",
+              "AL",
+              "AM",
+              "AO",
+              "AQ",
+              "AR",
+              "AT",
               "AU",
+              "AW",
+              "AX",
+              "AZ",
+              "BA",
+              "BB",
+              "BD",
+              "BE",
+              "BF",
+              "BG",
+              "BH",
+              "BI",
+              "BJ",
+              "BL",
+              "BM",
+              "BN",
+              "BO",
+              "BQ",
+              "BR",
+              "BS",
+              "BT",
+              "BV",
+              "BW",
+              "BY",
+              "BZ",
+              "CA",
+              "CD",
+              "CF",
+              "CG",
+              "CH",
+              "CI",
+              "CK",
+              "CL",
+              "CM",
+              "CN",
+              "CO",
+              "CR",
+              "CV",
+              "CW",
+              "CY",
+              "CZ",
               "DE",
-              "FR"
+              "DJ",
+              "DK",
+              "DM",
+              "DO",
+              "DZ",
+              "EC",
+              "EE",
+              "EG",
+              "EH",
+              "ER",
+              "ES",
+              "ET",
+              "FI",
+              "FJ",
+              "FK",
+              "FO",
+              "FR",
+              "GA",
+              "GB",
+              "GD",
+              "GE",
+              "GF",
+              "GG",
+              "GH",
+              "GI",
+              "GL",
+              "GM",
+              "GN",
+              "GP",
+              "GQ",
+              "GR",
+              "GS",
+              "GT",
+              "GU",
+              "GW",
+              "GY",
+              "HK",
+              "HN",
+              "HR",
+              "HT",
+              "HU",
+              "ID",
+              "IE",
+              "IL",
+              "IM",
+              "IN",
+              "IO",
+              "IQ",
+              "IS",
+              "IT",
+              "JE",
+              "JM",
+              "JO",
+              "JP",
+              "KE",
+              "KG",
+              "KH",
+              "KI",
+              "KM",
+              "KN",
+              "KR",
+              "KW",
+              "KY",
+              "KZ",
+              "LA",
+              "LB",
+              "LC",
+              "LI",
+              "LK",
+              "LR",
+              "LS",
+              "LT",
+              "LU",
+              "LV",
+              "LY",
+              "MA",
+              "MC",
+              "MD",
+              "ME",
+              "MF",
+              "MG",
+              "MK",
+              "ML",
+              "MM",
+              "MN",
+              "MO",
+              "MQ",
+              "MR",
+              "MS",
+              "MT",
+              "MU",
+              "MV",
+              "MW",
+              "MX",
+              "MY",
+              "MZ",
+              "NA",
+              "NC",
+              "NE",
+              "NG",
+              "NI",
+              "NL",
+              "NO",
+              "NP",
+              "NR",
+              "NU",
+              "NZ",
+              "OM",
+              "PA",
+              "PE",
+              "PF",
+              "PG",
+              "PH",
+              "PK",
+              "PL",
+              "PM",
+              "PN",
+              "PR",
+              "PS",
+              "PT",
+              "PY",
+              "QA",
+              "RE",
+              "RO",
+              "RS",
+              "RU",
+              "RW",
+              "SA",
+              "SB",
+              "SC",
+              "SE",
+              "SG",
+              "SH",
+              "SI",
+              "SJ",
+              "SK",
+              "SL",
+              "SM",
+              "SN",
+              "SO",
+              "SR",
+              "SS",
+              "ST",
+              "SV",
+              "SX",
+              "SZ",
+              "TA",
+              "TC",
+              "TD",
+              "TF",
+              "TG",
+              "TH",
+              "TJ",
+              "TK",
+              "TL",
+              "TM",
+              "TN",
+              "TO",
+              "TR",
+              "TT",
+              "TV",
+              "TW",
+              "TZ",
+              "UA",
+              "UG",
+              "US",
+              "UY",
+              "UZ",
+              "VA",
+              "VC",
+              "VE",
+              "VG",
+              "VN",
+              "VU",
+              "WF",
+              "WS",
+              "XK",
+              "YE",
+              "YT",
+              "ZA",
+              "ZM",
+              "ZW"
             ],
             "shipsNowhere": false,
             "unserved": []
@@ -92591,6 +93184,7 @@
           ],
           "result": {
             "asksDestination": true,
+            "collectable": 4,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": false,
             "served": [
@@ -92600,10 +93194,7 @@
               "FR"
             ],
             "shipsNowhere": false,
-            "unserved": [
-              "CA",
-              "AU"
-            ]
+            "unserved": []
           }
         },
         {
@@ -92614,6 +93205,7 @@
           ],
           "result": {
             "asksDestination": false,
+            "collectable": 6,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": true,
             "served": [],
@@ -92646,20 +93238,15 @@
             }
           ],
           "result": {
-            "asksDestination": true,
+            "asksDestination": false,
+            "collectable": 1,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": true,
             "served": [
               "US"
             ],
             "shipsNowhere": false,
-            "unserved": [
-              "CA",
-              "GB",
-              "AU",
-              "DE",
-              "FR"
-            ]
+            "unserved": []
           }
         },
         {
@@ -92679,6 +93266,7 @@
           ],
           "result": {
             "asksDestination": false,
+            "collectable": 6,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": false,
             "served": [],
@@ -92711,6 +93299,7 @@
           ],
           "result": {
             "asksDestination": false,
+            "collectable": 6,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": false,
             "served": [],
@@ -92743,6 +93332,7 @@
           ],
           "result": {
             "asksDestination": false,
+            "collectable": 1,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": false,
             "served": [],
@@ -92775,6 +93365,7 @@
           ],
           "result": {
             "asksDestination": false,
+            "collectable": 1,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": false,
             "served": [],
@@ -92807,20 +93398,15 @@
             }
           ],
           "result": {
-            "asksDestination": true,
+            "asksDestination": false,
+            "collectable": 1,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": false,
             "served": [
               "US"
             ],
             "shipsNowhere": false,
-            "unserved": [
-              "CA",
-              "GB",
-              "AU",
-              "DE",
-              "FR"
-            ]
+            "unserved": []
           }
         },
         {
@@ -92857,7 +93443,8 @@
             }
           ],
           "result": {
-            "asksDestination": true,
+            "asksDestination": false,
+            "collectable": 2,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": false,
             "served": [
@@ -92865,12 +93452,7 @@
               "CA"
             ],
             "shipsNowhere": false,
-            "unserved": [
-              "GB",
-              "AU",
-              "DE",
-              "FR"
-            ]
+            "unserved": []
           }
         },
         {
@@ -92906,20 +93488,15 @@
             }
           ],
           "result": {
-            "asksDestination": true,
+            "asksDestination": false,
+            "collectable": 1,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": false,
             "served": [
               "US"
             ],
             "shipsNowhere": false,
-            "unserved": [
-              "CA",
-              "GB",
-              "AU",
-              "DE",
-              "FR"
-            ]
+            "unserved": []
           }
         },
         {
@@ -92947,6 +93524,7 @@
           ],
           "result": {
             "asksDestination": false,
+            "collectable": 1,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": false,
             "served": [],
@@ -92981,6 +93559,7 @@
           ],
           "result": {
             "asksDestination": false,
+            "collectable": 1,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": false,
             "served": [],
@@ -93018,20 +93597,15 @@
             }
           ],
           "result": {
-            "asksDestination": true,
+            "asksDestination": false,
+            "collectable": 1,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": false,
             "served": [
               "US"
             ],
             "shipsNowhere": false,
-            "unserved": [
-              "CA",
-              "GB",
-              "AU",
-              "DE",
-              "FR"
-            ]
+            "unserved": []
           }
         },
         {
@@ -93073,6 +93647,7 @@
           ],
           "result": {
             "asksDestination": true,
+            "collectable": 2,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": false,
             "served": [
@@ -93080,12 +93655,7 @@
               "CA"
             ],
             "shipsNowhere": false,
-            "unserved": [
-              "GB",
-              "AU",
-              "DE",
-              "FR"
-            ]
+            "unserved": []
           }
         },
         {
@@ -93147,20 +93717,15 @@
             }
           ],
           "result": {
-            "asksDestination": true,
+            "asksDestination": false,
+            "collectable": 1,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": false,
             "served": [
               "US"
             ],
             "shipsNowhere": false,
-            "unserved": [
-              "CA",
-              "GB",
-              "AU",
-              "DE",
-              "FR"
-            ]
+            "unserved": []
           }
         },
         {
@@ -93187,20 +93752,15 @@
             }
           ],
           "result": {
-            "asksDestination": true,
+            "asksDestination": false,
+            "collectable": 1,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": false,
             "served": [
               "US"
             ],
             "shipsNowhere": false,
-            "unserved": [
-              "CA",
-              "GB",
-              "AU",
-              "DE",
-              "FR"
-            ]
+            "unserved": []
           }
         },
         {
@@ -93227,20 +93787,15 @@
             }
           ],
           "result": {
-            "asksDestination": true,
+            "asksDestination": false,
+            "collectable": 1,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": false,
             "served": [
               "US"
             ],
             "shipsNowhere": false,
-            "unserved": [
-              "CA",
-              "GB",
-              "AU",
-              "DE",
-              "FR"
-            ]
+            "unserved": []
           }
         },
         {
@@ -93269,15 +93824,246 @@
           ],
           "result": {
             "asksDestination": false,
+            "collectable": 236,
             "hasRestOfWorldZone": true,
             "offersLocalPickup": true,
             "served": [
-              "US",
-              "CA",
-              "GB",
+              "AC",
+              "AD",
+              "AE",
+              "AF",
+              "AG",
+              "AI",
+              "AL",
+              "AM",
+              "AO",
+              "AQ",
+              "AR",
+              "AT",
               "AU",
+              "AW",
+              "AX",
+              "AZ",
+              "BA",
+              "BB",
+              "BD",
+              "BE",
+              "BF",
+              "BG",
+              "BH",
+              "BI",
+              "BJ",
+              "BL",
+              "BM",
+              "BN",
+              "BO",
+              "BQ",
+              "BR",
+              "BS",
+              "BT",
+              "BV",
+              "BW",
+              "BY",
+              "BZ",
+              "CA",
+              "CD",
+              "CF",
+              "CG",
+              "CH",
+              "CI",
+              "CK",
+              "CL",
+              "CM",
+              "CN",
+              "CO",
+              "CR",
+              "CV",
+              "CW",
+              "CY",
+              "CZ",
               "DE",
-              "FR"
+              "DJ",
+              "DK",
+              "DM",
+              "DO",
+              "DZ",
+              "EC",
+              "EE",
+              "EG",
+              "EH",
+              "ER",
+              "ES",
+              "ET",
+              "FI",
+              "FJ",
+              "FK",
+              "FO",
+              "FR",
+              "GA",
+              "GB",
+              "GD",
+              "GE",
+              "GF",
+              "GG",
+              "GH",
+              "GI",
+              "GL",
+              "GM",
+              "GN",
+              "GP",
+              "GQ",
+              "GR",
+              "GS",
+              "GT",
+              "GU",
+              "GW",
+              "GY",
+              "HK",
+              "HN",
+              "HR",
+              "HT",
+              "HU",
+              "ID",
+              "IE",
+              "IL",
+              "IM",
+              "IN",
+              "IO",
+              "IQ",
+              "IS",
+              "IT",
+              "JE",
+              "JM",
+              "JO",
+              "JP",
+              "KE",
+              "KG",
+              "KH",
+              "KI",
+              "KM",
+              "KN",
+              "KR",
+              "KW",
+              "KY",
+              "KZ",
+              "LA",
+              "LB",
+              "LC",
+              "LI",
+              "LK",
+              "LR",
+              "LS",
+              "LT",
+              "LU",
+              "LV",
+              "LY",
+              "MA",
+              "MC",
+              "MD",
+              "ME",
+              "MF",
+              "MG",
+              "MK",
+              "ML",
+              "MM",
+              "MN",
+              "MO",
+              "MQ",
+              "MR",
+              "MS",
+              "MT",
+              "MU",
+              "MV",
+              "MW",
+              "MX",
+              "MY",
+              "MZ",
+              "NA",
+              "NC",
+              "NE",
+              "NG",
+              "NI",
+              "NL",
+              "NO",
+              "NP",
+              "NR",
+              "NU",
+              "NZ",
+              "OM",
+              "PA",
+              "PE",
+              "PF",
+              "PG",
+              "PH",
+              "PK",
+              "PL",
+              "PM",
+              "PN",
+              "PR",
+              "PS",
+              "PT",
+              "PY",
+              "QA",
+              "RE",
+              "RO",
+              "RS",
+              "RU",
+              "RW",
+              "SA",
+              "SB",
+              "SC",
+              "SE",
+              "SG",
+              "SH",
+              "SI",
+              "SJ",
+              "SK",
+              "SL",
+              "SM",
+              "SN",
+              "SO",
+              "SR",
+              "SS",
+              "ST",
+              "SV",
+              "SX",
+              "SZ",
+              "TA",
+              "TC",
+              "TD",
+              "TF",
+              "TG",
+              "TH",
+              "TJ",
+              "TK",
+              "TL",
+              "TM",
+              "TN",
+              "TO",
+              "TR",
+              "TT",
+              "TV",
+              "TW",
+              "TZ",
+              "UA",
+              "UG",
+              "US",
+              "UY",
+              "UZ",
+              "VA",
+              "VC",
+              "VE",
+              "VG",
+              "VN",
+              "VU",
+              "WF",
+              "WS",
+              "XK",
+              "YE",
+              "YT",
+              "ZA",
+              "ZM",
+              "ZW"
             ],
             "shipsNowhere": false,
             "unserved": []
@@ -93306,6 +94092,7 @@
           ],
           "result": {
             "asksDestination": false,
+            "collectable": 6,
             "hasRestOfWorldZone": false,
             "offersLocalPickup": false,
             "served": [],
