@@ -461,11 +461,17 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
      * checks everything below in the store currency as before; the amounts
      * handed to Stripe are scaled by the one ratio between the line's price
      * there and here, so a fixed price, a discount and the tax line all keep
-     * their proportions. A direct one-time sale only; a gift card's balance
-     * and a subscription's renewals stay in the store currency.
+     * their proportions. A direct sale only; a gift card's balance stays in
+     * the store currency.
+     *
+     * A subscription is sold in the shopper's currency too, the way Shopify
+     * does it (AGL-4257): its Stripe price is minted in that currency at the
+     * day's rate, so every renewal charges the same amount at the rate of the
+     * first order. The rate rides the subscription's own metadata, where the
+     * renewal webhook reads it to record each cycle's store-currency figures.
      */
     let checkoutCurrency: CheckoutCurrency | undefined
-    if (body.currency && direct && !isSubscription && !product.giftCard) {
+    if (body.currency && direct && !product.giftCard) {
       const currencyStore = await hostRef.collection('settings').doc('store').get()
       const resolved = resolveCheckoutCurrency(
         storeCurrencyContextFrom(currencyStore.data(), await loadFxRates()),
@@ -1202,6 +1208,14 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
                 }
               : {}),
             'subscription_data[metadata][type]': 'commerce-subscription',
+            // The currency and the rate locked at the first order (AGL-4257).
+            ...(checkoutCurrency
+              ? {
+                  'subscription_data[metadata][currency]': chargeCurrency,
+                  'subscription_data[metadata][baseCurrency]': checkoutCurrency.base.toLowerCase(),
+                  'subscription_data[metadata][fxRate]': String(checkoutCurrency.rate),
+                }
+              : {}),
             'subscription_data[metadata][hostId]': hostId,
             'subscription_data[metadata][productId]': productId,
             // WHICH RATE this subscription will bill, on the subscription
