@@ -277,8 +277,39 @@ describe('status', () => {
       merchantReady: true,
       merchantAccount: true,
       locationReady: false,
+      taxDecided: false,
+      // The cashier is the site's editor, whose role gives "Edit the site".
+      canDecideTax: true,
+      taxRefusal: null,
     })
     expect(stripeCalls).toHaveLength(0)
+  })
+
+  it('says whether the store has decided sales tax, and whether this person may (AGL-4061)', async () => {
+    // "Edit the site" is read off the site, as the rules read it for the store's settings: the stamp first.
+    fakeDocs.set('hosts/host-1', {
+      name: 'Corner Cafe',
+      memberRoles: { 'cashier-1': 'editor' },
+      memberPermissions: { 'cashier-1': { 'site.edit': false } },
+    })
+    fakeDocs.set('hosts/host-1/settings/store', { currency: 'usd' })
+    expect((await call({ action: 'status' })).body).toMatchObject({ taxDecided: false, canDecideTax: false })
+    // No stamp: the site role's preset, which gives an editor "Edit the site".
+    fakeDocs.set('hosts/host-1', { name: 'Corner Cafe', memberRoles: { 'cashier-1': 'editor' } })
+    fakeDocs.set('hosts/host-1/settings/store', { tax: { mode: 'none' } })
+    expect((await call({ action: 'status' })).body).toMatchObject({
+      taxDecided: true,
+      canDecideTax: true,
+      // Sales tax is its own row: card readiness is unchanged by it.
+      merchantReady: true,
+      taxRefusal: null,
+    })
+    // Decided, but the register refuses it (AGL-2145): Needed, in the refusal's words.
+    fakeDocs.set('hosts/host-1/settings/store', { tax: { mode: 'stripe' } })
+    expect((await call({ action: 'status' })).body).toMatchObject({
+      taxDecided: true,
+      taxRefusal: expect.stringContaining('the register can’t calculate for an in-person sale'),
+    })
   })
 
   it('says the store has a Stripe account while it is not ready yet, so the app asks Stripe (AGL-4061)', async () => {

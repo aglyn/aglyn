@@ -219,6 +219,23 @@ class SiteTest {
     assertEquals(true, com.aglyn.site.sites.sitePreviewStartsOn("import"))
   }
 
+  /** The plugins' questions (AGL-4061) ride the create as the console sends them: `answers`, by plugin, only when there is one. */
+  @Test
+  fun createSiteSendsThePluginsAnswersOnlyWhenThereAreAny() {
+    assertEquals(null, createSiteBody("org1", "Shop", "shop", "trades")["answers"])
+    assertEquals(null, createSiteBody("org1", "Shop", "shop", "trades", answers = emptyMap())["answers"])
+    val none = Json.parseToJsonElement("""{"choice":"none"}""")
+    assertEquals(
+      Json.parseToJsonElement("""{"commerce":{"choice":"none"}}"""),
+      createSiteBody("org1", "Shop", "shop", "trades", answers = mapOf("commerce" to none))["answers"],
+    )
+    assertEquals(
+      Json.parseToJsonElement("""{"commerce":{"choice":"none"}}"""),
+      createSiteBody("org1", "Shop", "shop", SiteStart.Starter("l1"), answers = mapOf("commerce" to none))["answers"],
+    )
+    assertEquals("hostCreateQuestions", com.aglyn.pluginhost.CreateQuestionsZone.SLOT)
+  }
+
   /** `6 of 10 sites · Pro plan` beside Create site, as the console's `describeSiteAllowance` says it. */
   @Test
   fun theSiteAllowanceReadsAsTheConsoleSaysIt() {
