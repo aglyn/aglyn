@@ -27,6 +27,7 @@ import { registerCustomerDisplayVerifier } from '@aglyn/aglyn/plugin-manager/plu
 import { registerPluginEventHandler } from '@aglyn/aglyn/plugin-manager/plugin-events'
 import { registerPluginSearchSources } from '@aglyn/aglyn/plugin-manager/plugin-search-sources'
 import { registerPluginConsoleCron } from '@aglyn/aglyn/plugin-manager/plugin-console-crons'
+import { registerPluginSiteCreateAnswers } from '@aglyn/aglyn/plugin-manager/plugin-site-create-answers'
 import { COMMERCE_SERVER_SEARCH_SOURCES } from './model/commerce-server-search-sources'
 import { BUNDLE_ID } from './constants/bundle-common'
 import { ORDER_HISTORY_CONTRACT } from './model/order-history'
@@ -55,6 +56,16 @@ import { registerCommerceTransferResources } from './transfer/register-transfer-
  * this plugin's own entries.
  */
 export function registerCommerceConsoleServerDeclarations(): void {
+  // "Do you charge sales tax?" from Create site (AGL-4061): saved on the new
+  // store as the Taxes editor saves it. Loaded with the first answer.
+  registerPluginSiteCreateAnswers(
+    {
+      apply: async (answer, site) => {
+        await (await import('./server/new-store-tax')).applyNewStoreTaxAnswer(answer, site)
+      },
+    },
+    { pluginId: BUNDLE_ID },
+  )
   // Files a customer attached to an answer on a quote and never sent
   // (AGL-4096): deleted a day after their latest upload, on the same tick as
   // the forms plugin's sweep of forms never sent.

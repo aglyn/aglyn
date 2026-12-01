@@ -250,14 +250,31 @@ function CreateSiteFlow({
   const brand = useSiteBrandFiles()
   // What the last create could not save, for a landing that loses the notice.
   const brandMissed = useRef<SiteBrandSlot[]>([])
+  // The plugins' questions (AGL-4061): each widget's answer, by its plugin,
+  // sent with the create. None is required, and none is chosen for anyone.
+  const createAnswers = useRef<Record<string, unknown>>({})
+  const answerQuestion = useCallback((pluginId: string, value: unknown) => {
+    const next = { ...createAnswers.current }
+    if (value == null) delete next[pluginId]
+    else next[pluginId] = value
+    createAnswers.current = next
+  }, [])
+  const questionsOrgId = currentOrg?.$id
   const siteFields = useMemo(
     () => (
       <Stack spacing={2}>
         {address.fields}
         {brand.fields}
+        {questionsOrgId ? (
+          <PluginWidgetSlot
+            slot={CONSOLE_WIDGET_SLOTS.hostCreateQuestions}
+            orgId={questionsOrgId}
+            answer={answerQuestion}
+          />
+        ) : null}
       </Stack>
     ),
-    [address.fields, brand.fields],
+    [address.fields, brand.fields, questionsOrgId, answerQuestion],
   )
   const orgSlug = currentOrg?.slug ?? null
   // An app build for store review leaves out the way to Billing from the limit notice.
@@ -446,6 +463,8 @@ function CreateSiteFlow({
                 : {}),
               // Start in preview (AGL-4086), as the switch reads for this start.
               preview: previewForRef.current(start ?? 'ai'),
+              // The plugins' questions the person answered (AGL-4061).
+              ...(Object.keys(createAnswers.current).length ? { answers: createAnswers.current } : {}),
               // A first site can provision the workspace too, which records
               // where a brand-new account came from (AGL-3706).
               ...firstTouchField(),

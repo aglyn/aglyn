@@ -951,6 +951,21 @@ export const CONSOLE_WIDGET_SLOTS = {
    */
   hostStarterPicker: 'hostStarterPicker',
   /**
+   * One question a plugin asks in "Create site" (AGL-4061), among the site's
+   * name and address, before the site exists. Props:
+   * {@link ConsoleHostCreateQuestionsZoneProps}. Commerce asks whether the
+   * store charges sales tax.
+   *
+   * Drawn only where the plugin runs for the workspace, which is where it
+   * runs on a site created in it. The widget creates and writes nothing: it
+   * hands its answer to the shell with `answer`, the create sends it, and the
+   * plugin's handler on `core.site-create-answers`
+   * (`plugin-site-create-answers.ts`) applies it once the site exists. Every
+   * question is optional: nothing is chosen for anyone, and a site created
+   * with no answer is created as before.
+   */
+  hostCreateQuestions: 'hostCreateQuestions',
+  /**
    * The host setup Theme section, between the Theme picker and the editor
    * (AGL-2938). Props: {@link ConsoleHostThemeZoneProps} — the
    * site, the theme the editor shows, where that theme came from, the
@@ -1806,6 +1821,20 @@ export interface ConsoleArtifactPublishZoneProps {
   artifact: ConsolePublishableArtifact | null
   /** Closes it, however it was closed — cancelled, published, or refused. */
   onClose: () => void
+}
+
+/** What the `hostCreateQuestions` zone hands each widget (AGL-4061). */
+export interface ConsoleHostCreateQuestionsZoneProps {
+  /** The org the site will belong to; `undefined` while it resolves. */
+  orgId: string | undefined
+  /**
+   * Hands the shell this plugin's answer, under its own plugin id: `null`
+   * when there is none to send (unanswered, or not yet one that can be
+   * saved). The last call wins.
+   */
+  answer: (pluginId: string, value: unknown) => void
+  /** The create is under way: the question is held as it is. */
+  disabled?: boolean
 }
 
 /** What the `hostStarterPicker` zone hands each widget (AGL-4049). */
