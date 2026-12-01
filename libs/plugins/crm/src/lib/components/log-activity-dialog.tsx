@@ -103,6 +103,8 @@ interface Draft {
   mediaIds: string[]
   /** What was said, pasted or loaded from a `.txt`. */
   transcript: string
+  /** Everyone else on a call or a meeting, besides **Name**. */
+  participantIds: string[]
 }
 
 /** The kind a new activity opens on when the caller names none. */
@@ -122,6 +124,7 @@ const freshDraft = (
   picks,
   mediaIds: [],
   transcript: '',
+  participantIds: [],
 })
 
 const draftFrom = (activity: CrmActivityRow): Draft => ({
@@ -137,6 +140,10 @@ const draftFrom = (activity: CrmActivityRow): Draft => ({
   picks: crmActivityPicksFrom(activity),
   mediaIds: Aglyn.normalizeCrmActivityMediaIds(activity.mediaIds),
   transcript: typeof activity.transcript === 'string' ? activity.transcript : '',
+  participantIds: Aglyn.normalizeCrmActivityParticipantIds(
+    activity.participantIds,
+    activity.contactId,
+  ),
 })
 
 export interface LogActivityDialogProps {
@@ -312,6 +319,10 @@ export function LogActivityDialog(props: LogActivityDialogProps) {
       // lets it go, and the file stays in the library where it was filed.
       const mediaIds = takesRecording ? Aglyn.normalizeCrmActivityMediaIds(draft.mediaIds) : []
       const transcript = takesRecording ? Aglyn.normalizeCrmActivityTranscript(draft.transcript) : ''
+      // Others on the call: never the entry's own Name, and nobody on a note.
+      const participantIds = Aglyn.activityKindTakesParticipants(draft.kind)
+        ? Aglyn.normalizeCrmActivityParticipantIds(draft.participantIds, picks.contactId)
+        : []
       if (activity) {
         const relinked = crmActivityPicksEqual(picks, crmActivityPicksFrom(activity))
           ? null
@@ -343,6 +354,7 @@ export function LogActivityDialog(props: LogActivityDialogProps) {
               durationMinutes !== null ? durationMinutes : deleteField(),
             mediaIds: mediaIds.length ? mediaIds : deleteField(),
             transcript: transcript ? transcript : deleteField(),
+            participantIds: participantIds.length ? participantIds : deleteField(),
             updatedAt: new Date(),
           },
         )
@@ -395,6 +407,7 @@ export function LogActivityDialog(props: LogActivityDialogProps) {
             ...(direction ? { direction } : {}),
             ...(mediaIds.length ? { mediaIds } : {}),
             ...(transcript ? { transcript } : {}),
+            ...(participantIds.length ? { participantIds } : {}),
             // Only the links it has: `stampCrmActivityCompany` leaves no blank
             // key, and Firestore refuses `undefined`.
             ...links,
@@ -433,6 +446,7 @@ export function LogActivityDialog(props: LogActivityDialogProps) {
     draft.outcome,
     draft.mediaIds,
     draft.transcript,
+    draft.participantIds,
     takesRecording,
     direction,
     hasOutcome,
@@ -589,6 +603,12 @@ export function LogActivityDialog(props: LogActivityDialogProps) {
             link={link}
             deal={deal}
             disabled={saving}
+            participantIds={
+              Aglyn.activityKindTakesParticipants(draft.kind) ? draft.participantIds : undefined
+            }
+            onParticipantIdsChange={(next) =>
+              setDraft((prev) => ({ ...prev, participantIds: next }))
+            }
           />
         )}
       </DialogContent>

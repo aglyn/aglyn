@@ -35,6 +35,7 @@ jest.mock('firebase-admin/firestore', () => ({
     serverTimestamp: () => ({ __serverTimestamp: true }),
     delete: () => ({ __delete: true }),
     increment: (operand: number) => ({ __increment: operand }),
+    arrayRemove: (...elements: unknown[]) => ({ __arrayRemove: elements }),
   },
 }))
 
@@ -60,6 +61,8 @@ function applyPatch(existing: Record<string, any>, patch: Record<string, any>) {
     if (value && typeof value === 'object' && '__delete' in value) delete node[field]
     else if (value && typeof value === 'object' && '__increment' in value) {
       node[field] = Number(node[field] ?? 0) + Number(value.__increment)
+    } else if (value && typeof value === 'object' && '__arrayRemove' in value) {
+      node[field] = (node[field] ?? []).filter((item: unknown) => !value.__arrayRemove.includes(item))
     } else node[field] = value
   }
   return next
@@ -248,6 +251,24 @@ describe('erase', () => {
     expect(docs.has(`orgs/${ORG}/crmActivities/a1`)).toBe(false)
     expect(docs.has(`orgs/${ORG}/crmActivities/a2`)).toBe(false)
     expect(report).toMatchObject({ deals: 1, tasks: 1, activities: 2 })
+  })
+
+  it('takes the person off somebody else’s call, and keeps the call and its recording (AGL-4258)', async () => {
+    docs.set(`orgs/${ORG}/crmActivities/a4`, {
+      kind: 'call',
+      body: 'Three-way call',
+      contactId: 'c9',
+      participantIds: ['c1', 'c7'],
+      mediaIds: ['rec4'],
+    })
+    docs.set(`orgs/${ORG}/media/rec4`, { fileName: 'call.m4a', mediaPurpose: 'callRecording' })
+    await erase()
+    expect(docs.get(`orgs/${ORG}/crmActivities/a4`)).toMatchObject({
+      contactId: 'c9',
+      participantIds: ['c7'],
+      mediaIds: ['rec4'],
+    })
+    expect(docs.has(`orgs/${ORG}/media/rec4`)).toBe(true)
   })
 
   it('destroys the call recordings filed on the person’s activities, and keeps every other attached file', async () => {

@@ -75,6 +75,42 @@ export interface CrmPersonEraserDeps {
 }
 
 /**
+ * Takes `contactId` off every activity that names them among the others on
+ * it (`participantIds`), in pages; returns how many entries changed. A
+ * failure is logged and stops the sweep, as every step here is best-effort.
+ */
+export async function leaveParticipantLists(
+  db: Firestore,
+  activities: FirebaseFirestore.CollectionReference,
+  contactId: string,
+  label: string,
+): Promise<number> {
+  let changed = 0
+  try {
+    for (;;) {
+      const page = await activities
+        .where('participantIds', 'array-contains', contactId)
+        .limit(200)
+        .get()
+      if (page.empty) break
+      const batch = db.batch()
+      for (const entry of page.docs) {
+        batch.update(entry.ref, {
+          participantIds: FieldValue.arrayRemove(contactId),
+          updatedAt: FieldValue.serverTimestamp(),
+        })
+      }
+      await batch.commit()
+      changed += page.size
+      if (page.size < 200) break
+    }
+  } catch (error) {
+    console.error(`${label}: participant lists could not be cleared for ${contactId}`, error)
+  }
+  return changed
+}
+
+/**
  * Whether a media document is a CALL RECORDING: uploaded from a CRM activity
  * with the call-recording confirmation, as against a brochure or a logo that
  * happens to be attached to a record too and belongs to the business. The
@@ -240,6 +276,14 @@ export function createCrmPersonEraser(deps: CrmPersonEraserDeps): PluginPersonRe
         db,
         orgRef.collection(CRM_COLLECTIONS.activities),
         'contactId',
+        contactId,
+        LABEL,
+      )
+      // Somebody else's call the person was one of the others on: the entry
+      // is the other person's and stays, and this person leaves its list.
+      report.activities += await leaveParticipantLists(
+        db,
+        orgRef.collection(CRM_COLLECTIONS.activities),
         contactId,
         LABEL,
       )
