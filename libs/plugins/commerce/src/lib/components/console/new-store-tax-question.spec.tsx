@@ -28,7 +28,7 @@ describe('NewStoreTaxQuestion (AGL-4061)', () => {
     render(<NewStoreTaxQuestion orgId="org-1" answer={answer} />)
     expect(screen.getByText('Do you charge sales tax?')).toBeTruthy()
     for (const radio of screen.getAllByRole('radio')) expect((radio as HTMLInputElement).checked).toBe(false)
-    expect(last(answer)).toEqual(['commerce', null])
+    expect(last(answer)).toEqual(['commerce', null, null])
     expect(screen.getByText(/decide in Products → Taxes before your first sale/)).toBeTruthy()
   })
 
@@ -36,31 +36,48 @@ describe('NewStoreTaxQuestion (AGL-4061)', () => {
     const answer = jest.fn()
     render(<NewStoreTaxQuestion orgId="org-1" answer={answer} />)
     fireEvent.click(screen.getByRole('radio', { name: /^No/ }))
-    expect(last(answer)).toEqual(['commerce', expect.objectContaining({ choice: 'none' })])
+    expect(last(answer)).toEqual(['commerce', { choice: 'none' }, null])
     fireEvent.click(screen.getByRole('radio', { name: /^Stripe Tax/ }))
-    expect(last(answer)).toEqual(['commerce', expect.objectContaining({ choice: 'stripe' })])
+    expect(last(answer)).toEqual(['commerce', { choice: 'stripe' }, null])
   })
 
-  it('hands over a fixed rate only once it can be saved, and says what is missing', () => {
+  it('hands over a fixed rate still being typed with what is missing, so the create is held, not made without it', () => {
     const answer = jest.fn()
     render(<NewStoreTaxQuestion orgId="org-1" answer={answer} />)
     fireEvent.click(screen.getByRole('radio', { name: /^A fixed rate/ }))
-    expect(last(answer)).toEqual(['commerce', null])
+    expect(last(answer)).toEqual([
+      'commerce',
+      expect.objectContaining({ choice: 'manual' }),
+      'Enter a rate above 0 and up to 100, like 8.25.',
+    ])
     const rate = screen.getByRole('textbox', { name: 'Rate %' })
     fireEvent.change(rate, { target: { value: '8.25' } })
     fireEvent.blur(rate)
     expect(screen.getByText('Enter the two-letter country code, like US.')).toBeTruthy()
-    expect(last(answer)).toEqual(['commerce', null])
+    expect(last(answer)).toEqual([
+      'commerce',
+      expect.objectContaining({ choice: 'manual', pct: '8.25' }),
+      'Enter the two-letter country code, like US.',
+    ])
     fireEvent.change(screen.getByRole('textbox', { name: 'Country' }), { target: { value: 'us' } })
     fireEvent.change(screen.getByRole('textbox', { name: 'State' }), { target: { value: 'tx' } })
-    expect(last(answer)).toEqual(['commerce', { choice: 'manual', pct: '8.25', country: 'US', state: 'TX' }])
+    expect(last(answer)).toEqual(['commerce', { choice: 'manual', pct: '8.25', country: 'US', state: 'TX' }, null])
   })
 
-  it('takes its answer back when it goes away', () => {
+  it('keeps its answer with the shell when it goes away, and starts from it when drawn again', () => {
     const answer = jest.fn()
     const { unmount } = render(<NewStoreTaxQuestion orgId="org-1" answer={answer} />)
-    fireEvent.click(screen.getByRole('radio', { name: /^No/ }))
+    fireEvent.click(screen.getByRole('radio', { name: /^A fixed rate/ }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Rate %' }), { target: { value: '8.25' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Country' }), { target: { value: 'US' } })
+    const handed = last(answer)[1]
+    const calls = answer.mock.calls.length
     unmount()
-    expect(last(answer)).toEqual(['commerce', null])
+    expect(answer.mock.calls.length).toBe(calls)
+    render(<NewStoreTaxQuestion orgId="org-1" answer={answer} answered={() => handed} />)
+    expect((screen.getByRole('radio', { name: /^A fixed rate/ }) as HTMLInputElement).checked).toBe(true)
+    expect((screen.getByRole('textbox', { name: 'Rate %' }) as HTMLInputElement).value).toBe('8.25')
+    expect((screen.getByRole('textbox', { name: 'Country' }) as HTMLInputElement).value).toBe('US')
+    expect(last(answer)).toEqual(['commerce', { choice: 'manual', pct: '8.25', country: 'US', state: '' }, null])
   })
 })

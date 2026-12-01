@@ -1829,10 +1829,20 @@ export interface ConsoleHostCreateQuestionsZoneProps {
   orgId: string | undefined
   /**
    * Hands the shell this plugin's answer, under its own plugin id: `null`
-   * when there is none to send (unanswered, or not yet one that can be
-   * saved). The last call wins.
+   * when unanswered. The last call wins. With `problem`, the answer cannot
+   * be saved as it is (a rate still being typed): the shell keeps it, so the
+   * question can be drawn again with it, and refuses the create with that
+   * sentence instead of making the site without the answer.
    */
-  answer: (pluginId: string, value: unknown) => void
+  answer: (pluginId: string, value: unknown, problem?: string | null) => void
+  /**
+   * What this plugin last handed over, or `undefined`. The guided start
+   * leaves its Start step, where the fields are, for the style cards, and
+   * draws them again on the way back, so a question drawn again starts from
+   * its answer rather than from nothing. Leaving the step keeps the answer:
+   * the create sends it from the next step.
+   */
+  answered?: (pluginId: string) => unknown
   /** The create is under way: the question is held as it is. */
   disabled?: boolean
 }

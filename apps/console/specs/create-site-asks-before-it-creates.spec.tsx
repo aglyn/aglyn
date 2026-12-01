@@ -190,7 +190,11 @@ type PickerProps = {
 }
 let mockZone: ZoneProps | null = null
 /** What the plugins' questions zone was handed (AGL-4061). */
-let mockQuestions: { orgId: string; answer: (pluginId: string, value: unknown) => void } | null = null
+let mockQuestions: {
+  orgId: string
+  answer: (pluginId: string, value: unknown, problem?: string | null) => void
+  answered: (pluginId: string) => unknown
+} | null = null
 let mockPicker: PickerProps | null = null
 let mockWidgets: unknown[] = [{ widgetId: 'ai-site-start' }]
 let mockPickerWidgets: unknown[] = []
@@ -371,6 +375,25 @@ describe('AGL-3761 · the starter creates the site with the starter', () => {
       await mockZone?.startBlank({ style: 'trades' })
     })
     expect(createBody()).not.toHaveProperty('answers')
+  })
+
+  it('keeps an answer for the create and for the question drawn again, and refuses one that cannot be saved (AGL-4061)', async () => {
+    await openStart()
+    typeName()
+    const manual = { choice: 'manual', pct: '8.25', country: '', state: '' }
+    act(() => mockQuestions?.answer('commerce', manual, 'Enter the two-letter country code, like US.'))
+    expect(mockQuestions?.answered('commerce')).toEqual(manual)
+    let outcome: unknown
+    await act(async () => {
+      outcome = await mockZone?.pendingSite?.create({ style: 'trades' })
+    })
+    expect(outcome).toEqual({ error: 'Enter the two-letter country code, like US.' })
+    expect(createCalls()).toHaveLength(0)
+    act(() => mockQuestions?.answer('commerce', { ...manual, country: 'US' }, null))
+    await act(async () => {
+      await mockZone?.pendingSite?.create({ style: 'trades' })
+    })
+    expect(createBody()).toMatchObject({ answers: { commerce: { choice: 'manual', pct: '8.25', country: 'US' } } })
   })
 
   it('the starter path asks for a style and creates nothing until one is chosen (AGL-4049)', async () => {

@@ -49,24 +49,30 @@ import {
  * same terms as there.
  */
 export function NewStoreTaxQuestion(props: ConsoleHostCreateQuestionsZoneProps) {
-  const { answer, disabled } = props
+  const { answer, answered, disabled } = props
   const labelId = useId()
-  const [choice, setChoice] = useState<NewStoreTaxChoice | null>(null)
-  const [pct, setPct] = useState('')
-  const [country, setCountry] = useState('')
-  const [state, setState] = useState('')
-  const [touched, setTouched] = useState(false)
-  const typed: NewStoreTaxAnswer | null = choice ? { choice, pct, country, state } : null
+  // Drawn again (the guided start comes back to its Start step), it starts
+  // from what it handed over before.
+  const [before] = useState(() => savedAnswer(answered?.(BUNDLE_ID)))
+  const [choice, setChoice] = useState<NewStoreTaxChoice | null>(before?.choice ?? null)
+  const [pct, setPct] = useState(String(before?.pct ?? ''))
+  const [country, setCountry] = useState(before?.country ?? '')
+  const [state, setState] = useState(before?.state ?? '')
+  const [touched, setTouched] = useState(Boolean(before && newStoreTaxProblem(before)))
+  const typed: NewStoreTaxAnswer | null =
+    choice === 'manual' ? { choice, pct, country, state } : choice ? { choice } : null
   const problem = newStoreTaxProblem(typed)
 
-  // Only an answer that can be saved is handed over; a fixed rate still being
-  // typed is no answer yet, and the store decides later if it is left so.
+  // Handed over as it stands, with what is wrong with it: a fixed rate still
+  // being typed holds the create back with that sentence instead of being
+  // dropped. Unanswered hands over nothing, and the store decides later. The
+  // answer stays with the shell when this goes away: the guided start leaves
+  // this step before it creates the site.
   useEffect(() => {
-    answer(BUNDLE_ID, typed && !problem ? typed : null)
+    answer(BUNDLE_ID, typed, typed ? problem : null)
     // `typed` is rebuilt every render; its parts are what change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [answer, choice, pct, country, state, problem])
-  useEffect(() => () => answer(BUNDLE_ID, null), [answer])
 
   const option = (value: NewStoreTaxChoice, label: string, help: string) => (
     <FormControlLabel
@@ -141,5 +147,15 @@ export function NewStoreTaxQuestion(props: ConsoleHostCreateQuestionsZoneProps) 
   )
 }
 NewStoreTaxQuestion.displayName = 'NewStoreTaxQuestion'
+
+/** An answer this question handed over before, or null for anything else. */
+function savedAnswer(value: unknown): NewStoreTaxAnswer | null {
+  if (!value || typeof value !== 'object') return null
+  const saved = value as Record<string, unknown>
+  const choice = saved['choice']
+  if (choice !== 'none' && choice !== 'manual' && choice !== 'stripe') return null
+  const text = (field: unknown) => (typeof field === 'string' || typeof field === 'number' ? String(field) : '')
+  return { choice, pct: text(saved['pct']), country: text(saved['country']), state: text(saved['state']) }
+}
 
 export default NewStoreTaxQuestion

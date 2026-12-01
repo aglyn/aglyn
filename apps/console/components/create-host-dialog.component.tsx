@@ -252,13 +252,23 @@ function CreateSiteFlow({
   const brandMissed = useRef<SiteBrandSlot[]>([])
   // The plugins' questions (AGL-4061): each widget's answer, by its plugin,
   // sent with the create. None is required, and none is chosen for anyone.
+  // Held here, not in the widget: the guided start leaves the step the
+  // question is on before it creates the site, and the answer goes with it.
   const createAnswers = useRef<Record<string, unknown>>({})
-  const answerQuestion = useCallback((pluginId: string, value: unknown) => {
+  // An answer that cannot be saved as it stands, by plugin: the create is
+  // refused with its sentence rather than made without it.
+  const answerProblems = useRef<Record<string, string>>({})
+  const answerQuestion = useCallback((pluginId: string, value: unknown, problem?: string | null) => {
     const next = { ...createAnswers.current }
     if (value == null) delete next[pluginId]
     else next[pluginId] = value
     createAnswers.current = next
+    const problems = { ...answerProblems.current }
+    if (value != null && problem) problems[pluginId] = problem
+    else delete problems[pluginId]
+    answerProblems.current = problems
   }, [])
+  const answeredQuestion = useCallback((pluginId: string) => createAnswers.current[pluginId], [])
   const questionsOrgId = currentOrg?.$id
   const siteFields = useMemo(
     () => (
@@ -270,11 +280,12 @@ function CreateSiteFlow({
             slot={CONSOLE_WIDGET_SLOTS.hostCreateQuestions}
             orgId={questionsOrgId}
             answer={answerQuestion}
+            answered={answeredQuestion}
           />
         ) : null}
       </Stack>
     ),
-    [address.fields, brand.fields, questionsOrgId, answerQuestion],
+    [address.fields, brand.fields, questionsOrgId, answerQuestion, answeredQuestion],
   )
   const orgSlug = currentOrg?.slug ?? null
   // An app build for store review leaves out the way to Billing from the limit notice.
@@ -433,6 +444,10 @@ function CreateSiteFlow({
       options: { style?: string; starter?: SiteStarterChoice } = {},
     ): Promise<CreateOutcome> => {
       if (inFlight.current) return inFlight.current
+      // A question answered in a way that cannot be saved (AGL-4061): say so,
+      // rather than make the site without the answer the person gave.
+      const problem = Object.values(answerProblems.current)[0]
+      if (problem) return Promise.resolve({ error: problem })
       setMadeHere(true)
       const request = (async (): Promise<CreateOutcome> => {
         try {
