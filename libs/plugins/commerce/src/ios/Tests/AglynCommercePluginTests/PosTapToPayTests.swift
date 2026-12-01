@@ -295,7 +295,7 @@ final class PaymentsSetupTests: XCTestCase {
 
   func testTheConsolesOwnRouteHandsBackStripesOnboardingPage() async throws {
     let transport = OneAnswer(200, #"{"accountId":"acct_1","chargesEnabled":false,"url":"https://connect.stripe.com/setup/e/acct_1/abc"}"#)
-    let page = try await setup(transport).setupPage()
+    let page = try await setup(transport).appSetupPage()
     XCTAssertEqual(page?.absoluteString, "https://connect.stripe.com/setup/e/acct_1/abc")
     let request = try XCTUnwrap(transport.requests.first)
     XCTAssertEqual(request.url?.path(), "/api/commerce/connect")
@@ -305,13 +305,13 @@ final class PaymentsSetupTests: XCTestCase {
   }
 
   func testPaymentsAlreadySetUpOpenNoPage() async throws {
-    let page = try await setup(OneAnswer(200, #"{"accountId":"acct_1","chargesEnabled":true}"#)).setupPage()
+    let page = try await setup(OneAnswer(200, #"{"accountId":"acct_1","chargesEnabled":true}"#)).appSetupPage()
     XCTAssertNil(page)
   }
 
   func testSomeoneOtherThanTheOwnerReadsTheRoutesOwnWords() async {
     do {
-      _ = try await setup(OneAnswer(403, #"{"error":"Only the organization owner can set up payments"}"#)).setupPage()
+      _ = try await setup(OneAnswer(403, #"{"error":"Only the organization owner can set up payments"}"#)).appSetupPage()
       XCTFail("a refusal is thrown")
     } catch {
       XCTAssertEqual((error as? ConsoleAPIError)?.message, "Only the organization owner can set up payments")

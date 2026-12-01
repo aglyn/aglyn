@@ -264,17 +264,10 @@ let commerceConnectRoute = "/api/commerce/connect"
 
 /// Setting up payments from the app, through the SAME route and Stripe-hosted onboarding the console uses. The page
 /// opens in the secure browser (a provider's account step, never a web view of ours); only the store's owner may
-/// set payments up, and anyone else reads the route's own words.
+/// set payments up, and anyone else reads the route's own words. Its requests are in PaymentsSetupStatus.swift.
 struct PaymentsSetupAPI {
   let api: ConsoleAPIClient
   let hostID: String
-
-  /// The Stripe page that finishes payments setup, or nil when payments are already set up.
-  func setupPage() async throws -> URL? {
-    let answer = try await api.request(commerceConnectRoute, method: .post, body: ["hostId": .string(hostID)])
-    guard let text = answer?["url"]?.stringValue, let url = URL(string: text), url.scheme == "https" else { return nil }
-    return url
-  }
 }
 
 /// After payments are set up on this iPhone: the way to turn on Tap to Pay on iPhone, at once (Apple 3.4).
