@@ -18,3 +18,10 @@ extension WebAuthenticationSession {
     try? await authenticate(using: url, callbackURLScheme: "aglyn", preferredBrowserSession: .shared)
   }
 }
+
+/// A page that handed back to the app asked for a fresh link (`?connect=refresh`, AGL-4061): the one it was opened with had
+/// expired or been used.
+public func hostedPageAsksRefresh(_ url: URL?) -> Bool {
+  guard let url, let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else { return false }
+  return items.contains { $0.value == "refresh" }
+}

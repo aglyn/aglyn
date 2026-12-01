@@ -58,6 +58,13 @@ class ScreenSpec private constructor(val raw: JsonElement) {
   val startAction: String? = raw.obj("start").str("action")
   /** `{ when, load, action }`: what this contributed screen does once a core action that names its zone (`afterZone`) has succeeded, and its `when` holds: the `load` is read, then the `action` runs over it. */
   val hook: JsonElement? = raw.obj("hook")
+  /**
+   * `{ when, again, delays }` (AGL-4061): the screen asks again, with its `recheck.running` loads, whenever the person may
+   * have just finished something on a page someone else hosts: the app coming back to the foreground, or an `appReturn`
+   * action's page closing, while `when` holds. While `again` holds over the answer it asks again after each of `delays`
+   * (seconds), until they run out or the screen closes.
+   */
+  val recheck: RecheckSpec? = raw.obj("recheck")?.let { RecheckSpec(it) }
   val requiresSite: Boolean get() = scope == "site"
 
   companion object {
@@ -67,6 +74,16 @@ class ScreenSpec private constructor(val raw: JsonElement) {
     fun parseFile(text: String): List<ScreenSpec> =
       runCatching { Json.parseToJsonElement(text) }.getOrNull().arr("screens").mapNotNull { parse(it) }
   }
+}
+
+/** How many fresh pages one `appReturn` press follows after a `refresh` return, so a page that keeps failing never loops. */
+const val APP_RETURN_REFRESHES = 2
+
+/** A screen's `recheck`: see [ScreenSpec.recheck]. */
+class RecheckSpec(json: JsonElement) {
+  val whenCondition: String? = json.str("when")
+  val again: String? = json.str("again")
+  val delaysSeconds: List<Double> = json.arr("delays").mapNotNull { (it as? JsonPrimitive)?.content?.toDoubleOrNull() }
 }
 
 class LoadSpec(val key: String, json: JsonElement) {
@@ -267,6 +284,13 @@ class ActionSpec private constructor(json: JsonElement, val label: String) {
   val promptTitle: String? = json.str("promptTitle")
   val submitLabel: String? = json.str("submitLabel")
   val openUrl: String? = json.str("open")
+  /**
+   * The page [openUrl] opens hands back to the app when it is done (AGL-4061; Stripe's payments set-up, asked for with
+   * `"returnTo?": "{app.returnTo}"` in the body): the screen waits for it, or for the person to close the page, follows a
+   * `refresh` return with a fresh page (at most [APP_RETURN_REFRESHES] times), then runs the screen's `recheck` instead of
+   * a reload.
+   */
+  val appReturn: Boolean = json.isTrue("appReturn")
   val navigate: NavigateSpec? = json.obj("navigate")?.let { nav ->
     nav.str("screen")?.let { screen ->
       NavigateSpec(screen, nav.entries("params").associate { (k, v) -> k to ((v as? JsonPrimitive)?.contentOrNull ?: ScreenValues.text(v)) })

@@ -1253,7 +1253,7 @@ A file is `{ "screens": [ … ] }`. A screen:
 | `constants` | fixed rows, read as `const` |
 
 An action is `{ label, icon, method, url, body, headers, confirm, confirmWhen, confirmMessage, confirmLabel, destructive, prompt,
-promptTitle, submitLabel, reason, success, instead, check, open, navigate, back, reload, when, disabledWhen, link, copy,
+promptTitle, submitLabel, reason, success, instead, check, open, appReturn, navigate, back, reload, when, disabledWhen, link, copy,
 export, overlay, reveal, else, then, write, route }`: `disabledWhen` on a form's submit keeps the button on screen and off
 while it holds, for a setup step the screen says above it (a `when` would hide it), and it reads the form's own values as `form.*`
 (Quotes settings: Save is off with no statement or more than five); a form's `refuse` is its pre-save check (a plugin schema's `validate`): each entry is `{ when, text }` or `{ check, site }`, a check both kits implement (`PluginSettingsChecks`, replaying the console's answers in `plugin-settings-check-cases.generated.json`) asked over the values the form saves, on a site over the values it will run with (its override, else the workspace's, else the default); the first entry that refuses is said beside Save, which stays off until it no longer does; `prompt` asks for inputs first (`form.*`), in a dialog titled
@@ -1280,6 +1280,16 @@ that matches wins) shown in place of `success` when the route's answer meets
 (`open` then names the response field holding the invoice page to open).
 A route that answers `reauth-required` gets a password sheet, a fresh sign-in
 and one retry.
+
+`appReturn: true` says the page `open` names hands back to the app when the person is done (AGL-4061: Stripe's payments
+set-up, whose body asks for it with `"returnTo?": "{app.returnTo}"`; `app.returnTo` is `app` on Apple, where the secure
+browser hears `aglyn://` itself, `app` or `pos-app` on Android, where a Custom Tab hands over only to the scheme the app's
+manifest claims, and absent on the desktop). The screen waits for the return or for the person to close the page; a
+`refresh` return opens a fresh page, at most twice; then the screen's `recheck` runs instead of a reload. A screen's
+`recheck` is `{ when, again, delays }`: while `when` holds, whenever the person may just have finished something on such a
+page (the app back in the foreground, an `appReturn` page closed), the screen loads again with `recheck.running` true,
+so a load whose `when` reads it runs only then (the connect route's `sync`, which asks Stripe for the account now) and a
+row can say it is checking; while `again` holds over the answer it loads again after each of `delays` (seconds).
 
 `overlay` names a Firestore document (a template) that is read when the action runs and put in the body as `overlay`, without
 its timestamps, for a route that replaces the whole document: `{"$overlay": {"base": "{overlay}", "set": {...}}}` is the base

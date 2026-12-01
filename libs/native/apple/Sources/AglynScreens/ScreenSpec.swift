@@ -43,6 +43,11 @@ public struct ScreenSpec: Identifiable, Sendable {
   /// `{ when, load, action }`: what this contributed screen does once a core action that names its zone
   /// (`afterZone`) has succeeded, and its `when` holds: the `load` is read, then the `action` runs over it.
   public let hook: JSONValue?
+  /// `{ when, again, delays }` (AGL-4061): the screen asks again, with its `recheck.running` loads, whenever the person
+  /// may have just finished something on a page someone else hosts: the app back in the foreground, or an `appReturn`
+  /// action's page closing, while `when` holds. While `again` holds over the answer it asks again after each of `delays`
+  /// (seconds), until they run out or the screen closes.
+  public let recheck: RecheckSpec?
   public let raw: JSONValue
 
   public var requiresSite: Bool { scope == "site" }
@@ -66,6 +71,7 @@ public struct ScreenSpec: Identifiable, Sendable {
     self.blocks = BlockSpec.distinct(json["blocks"].array.compactMap(BlockSpec.init))
     self.hook = json["hook"]
     self.startAction = json["start"]?["action"]?.stringValue
+    self.recheck = json["recheck"].flatMap { $0 == .null ? nil : RecheckSpec($0) }
     self.raw = json
   }
 
@@ -232,6 +238,22 @@ public struct BlockSpec: Sendable, Identifiable {
   }
 }
 
+/// How many fresh pages one `appReturn` press follows after a `refresh` return, so a page that keeps failing never loops.
+public let appReturnRefreshes = 2
+
+/// A screen's `recheck`: see `ScreenSpec.recheck`.
+public struct RecheckSpec: Sendable {
+  public let when: String?
+  public let again: String?
+  public let delays: [Double]
+
+  init(_ json: JSONValue) {
+    self.when = json["when"]?.stringValue
+    self.again = json["again"]?.stringValue
+    self.delays = json["delays"].array.compactMap { ScreenValues.number($0) }
+  }
+}
+
 /// A route call a button, row or form makes.
 public struct ActionSpec: Sendable, Identifiable {
   public let id: String
@@ -273,6 +295,11 @@ public struct ActionSpec: Sendable, Identifiable {
   public let submitLabel: String?
   /// A response field holding a URL to open in the secure in-app browser (Stripe's pages).
   public let openURL: String?
+  /// The page `open` opens hands back to the app when it is done (AGL-4061; Stripe's payments set-up, asked for with
+  /// `"returnTo?": "{app.returnTo}"` in the body): the screen waits for it, or for the person to close the page, follows a
+  /// `refresh` return with a fresh page (at most `appReturnRefreshes` times), then runs the screen's `recheck` instead of
+  /// a reload.
+  public let appReturn: Bool
   public let navigate: NavigateSpec?
   public let back: Bool
   public let reload: Bool
@@ -416,6 +443,7 @@ public struct ActionSpec: Sendable, Identifiable {
     self.promptTitle = json["promptTitle"]?.stringValue
     self.submitLabel = json["submitLabel"]?.stringValue
     self.openURL = json["open"]?.stringValue
+    self.appReturn = json["appReturn"] == .bool(true)
     self.navigate = json["navigate"].flatMap(NavigateSpec.init)
     self.back = json["back"] == .bool(true)
     self.gate = json["gate"]
