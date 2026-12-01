@@ -1152,16 +1152,25 @@ contract can bill automatically.
 - **Additions** and **Usage past the contract**: leave a field empty for the public
   Pro rate, or enter the rate the deal negotiated.
 - **Bill usage past the contract automatically** turns usage billing on from the next
-  calendar month. The **Monthly ceiling** caps what usage can add to one month; at the
-  ceiling, usage stops billing, the contracted amounts become hard limits until the
-  month turns, and staff get an alert. Empty uses the contract's base monthly price.
+  calendar month. Usage is invoiced monthly. On a yearly contract it comes on its own
+  monthly invoice, not at renewal.
+- **Monthly ceiling**: leave it empty for no ceiling, which is the default. With a
+  figure, usage stops billing at it, the contracted amounts become hard limits until
+  the month turns, and staff get an alert.
+- **Bill page views, media storage and form submissions past the contract** is on by
+  default. Leave each rate empty to bill at cost + 30%, or enter the rate the deal
+  negotiated. Turned off, those three are hard limits.
 - A card-paid contract is charged for an addition when it is made. A contract paid by
   invoice gets the addition on its next invoice.
 
 Saving checks every rate against cost + 30% at full use on this organization's own
-amounts, and refuses a rate under it with the figures. A customer's addition is also
-checked against the whole contract's floor; when it would fall under, it is held,
-nothing is charged, and staff get an alert. **Remove rate card** returns the
+amounts. A rate under it shows a warning with the figures; choose **Save below floor**
+to keep it. The card then shows when the rates were accepted below the floor, and the
+audit log records who accepted them.
+
+A customer's addition is also checked against the whole contract's floor. When it
+would fall under, it is held, nothing is charged, and staff get an alert. A rate saved
+below the floor does not cause a hold by itself. **Remove rate card** returns the
 organization to selling nothing past its contract.
 
 #### Recent admin actions on this organization {#org-recent-admin-actions}

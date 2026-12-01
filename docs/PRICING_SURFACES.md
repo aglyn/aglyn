@@ -673,18 +673,48 @@ doors `/api/admin/enterprise-contract` and `/api/admin/enterprise-billing`
 - **Usage past the contracted amounts** bills automatically when the card
   turns `usageBilling` on: `resolvePlanPricing` returns the contract's usage
   rates, so every quota gate meters instead of refusing, and the daily
-  rollup reports it on the existing metered item. It starts the calendar
-  month after it is turned on, and a month never bills more than
-  `usageCeilingMonthlyUsd` (default: the contract's base monthly price,
-  `DEFAULT_CONTRACT_USAGE_CEILING_SHARE_OF_BASE`). When a month reaches the
-  ceiling, `ceilingReachedMonth` is written, the hard caps return until the
-  month turns, and staff get a `billing.contractUsageCeiling` alert.
-- **The guard**: every rate must clear cost + 30% (`FULL_USE_QUOTE_MULTIPLE`)
-  net of Stripe's percentage fee against what one unit costs at full use on
-  that deal's own bands (`checkContractRates`); staff are refused below it,
-  with the figures. A customer's addition re-runs the whole contract against
-  the quote floor (`contractAdditionFloor`) and is held for staff, with a
-  `billing.contractAdditionHeld` alert, when it would miss it.
+  rollup reports it on the metered item. It starts the calendar month after
+  it is turned on. **No ceiling is the default** (decided 2026-11-30): usage
+  bills uncapped. Staff may set `usageCeilingMonthlyUsd` per deal; with one, a
+  month never bills more than it, and when a month reaches it
+  `ceilingReachedMonth` is written, the hard caps return until the month
+  turns, and staff get a `billing.contractUsageCeiling` alert.
+- **Usage invoices monthly, on its own invoice, whatever the contract's
+  interval** (decided 2026-11-30). A monthly contract carries the shared
+  monthly metered item on its plan subscription, like Pro. A YEARLY contract
+  does not take the yearly metered price (which would hold a year of usage
+  until renewal), and Stripe refuses a monthly item on a yearly
+  subscription, so its usage rides a separate monthly subscription on the
+  same customer carrying only the monthly metered price
+  (`ensureContractUsageSubscription`, tagged `metadata.contractUsageOrgId`
+  and deliberately without `metadata.orgId`, so the webhook's plan mirror
+  skips it). The meter is keyed by customer, so the rollup's one event a
+  month lands on it unchanged. It is created when staff turn usage billing
+  on and re-checked on every plan-subscription event; it ends at its
+  period's close when usage billing is turned off, the card is removed, or
+  the contract ends.
+- **Page views, media storage and form submissions** past the contract bill
+  when `meteredInfraPassThrough` is on (it is by default), at cost + 30% —
+  the published `METERED_BILLED_RATES_USD` — unless the deal negotiated a
+  per-unit rate (`pageViewsUsdPer1k`, `mediaStorageGbMonthlyUsd`,
+  `formSubmissionsUsdPer1k`; empty is cost + 30%), which the rollup prices
+  instead (`contractInfraBilledRatesUsd`). Off, those three stay hard caps.
+- **The guard**: every rate is rated against cost + 30%
+  (`FULL_USE_QUOTE_MULTIPLE`) net of Stripe's percentage fee, against what one
+  unit costs at full use on that deal's own bands (`checkContractRates`). A
+  rate under it **warns but is allowed** (decided 2026-11-30): the save is
+  answered `contract_rate_floor` with the figures, and the same save with
+  `acknowledgeBelowFloor: true` stores it with `belowFloorAcknowledged` (who,
+  when, and each rate with its floor and unit cost), also in the audit entry.
+  A rate whose unit cost is unbounded cannot be acknowledged.
+- **The customer-side hold**: a customer's addition re-runs the whole
+  contract against the quote floor (`contractAdditionFloor`) and is held for
+  staff, with a `billing.contractAdditionHeld` alert, when it would miss it.
+  A rate staff acknowledged is rated AT its floor there, so an addition at an
+  accepted rate is never held because of that rate; it is still held for a
+  shortfall staff did not accept — a base under the quote floor, a band or a
+  cost that moved, a default rate that fell under its floor, or a rate
+  changed since it was accepted.
 
 Without a rate card nothing above applies: `readOrgContract` is null, and the
 deal sells nothing and refuses past its bands, as before.
