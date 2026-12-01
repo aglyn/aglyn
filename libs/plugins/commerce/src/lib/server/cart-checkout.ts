@@ -600,7 +600,15 @@ export const cartCheckoutHandler: PluginApiHandler = async (req, res) => {
           settings: storeSettings.get('shipping') as
             | CommerceModel.ShippingSettings
             | undefined,
-          cart: { subtotalCents: itemsCents, totalGrams },
+          cart: {
+            subtotalCents: itemsCents,
+            totalGrams,
+            // A rate's own order-price bound in the shopper's currency is
+            // judged against what they are charged there (AGL-4255).
+            ...(checkoutCurrency
+              ? { shopperSubtotal: { code: checkoutCurrency.code, minor: itemsChargeMinor } }
+              : {}),
+          },
           destination: {
             country: body.shippingCountry,
             postalCode: body.shippingPostalCode,

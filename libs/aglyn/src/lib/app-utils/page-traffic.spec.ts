@@ -73,6 +73,7 @@ describe('classifyPagePath answers in the site loader’s order (AGL-4253)', () 
       kind: 'builtIn',
       title: 'Reset password',
     })
+    expect(classifyPagePath('/search', withBuiltIns)).toEqual({ kind: 'builtIn', title: 'Search' })
     expect(classifyPagePath('/order-status', withBuiltIns)).toEqual({
       kind: 'builtIn',
       title: 'Order status',
