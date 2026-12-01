@@ -219,7 +219,7 @@ const lastWritten = new Map<string, string>()
 
 /** `{ updatedBy, updatedVia: null }` for the signed-in person, else the named author. */
 function draftWriter(firestore: Firestore, author: string | null | undefined): { updatedBy?: string; updatedVia: null } {
-  let uid: string | null = null
+  let uid: string | null
   try {
     uid = getAuth(firestore.app).currentUser?.uid ?? null
   } catch {
