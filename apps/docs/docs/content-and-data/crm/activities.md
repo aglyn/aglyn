@@ -177,7 +177,7 @@ Merging two contacts moves the merged one's place on a call to the one that stay
 Erasing a person takes them off the calls they were one of the others on, and the
 entries stay. A call's recording stays too while the call is still filed on someone
 else (its **Name** or another person on it) or on a company. A call left filed on
-nobody else and no company loses its recording with the person.
+nobody else and no company loses its recording and its transcript with the person.
 
 ### A call's recording and transcript {#call-recordings}
 

@@ -80,8 +80,8 @@ export interface CrmPersonEraserDeps {
  * and stays. Its recording stays too while the call is still filed on
  * someone or something else: its own **Name**, another participant, or a
  * company. A call left on none of them was the erased person's alone to
- * hear, so its recordings are destroyed the way their own calls' are, and
- * the entry keeps its text without them.
+ * hear, so its recordings and its transcript are destroyed the way their
+ * own calls' are, and the entry keeps its summary without them.
  *
  * A failure is logged and stops the sweep, as every step here is best-effort.
  */
@@ -107,10 +107,12 @@ export async function leaveParticipantLists(input: {
       for (const entry of page.docs) {
         const others = callOthersAfterErasure(entry.data() ?? {}, contactId)
         const recorded = Array.isArray(entry.get('mediaIds')) && entry.get('mediaIds').length > 0
+        const transcribed = typeof entry.get('transcript') === 'string' && entry.get('transcript') !== ''
         if (!others && recorded) unheard.push(entry)
         batch.update(entry.ref, {
           participantIds: FieldValue.arrayRemove(contactId),
           ...(!others && recorded ? { mediaIds: FieldValue.delete() } : {}),
+          ...(!others && transcribed ? { transcript: FieldValue.delete() } : {}),
           updatedAt: FieldValue.serverTimestamp(),
         })
       }
@@ -320,8 +322,8 @@ export function createCrmPersonEraser(deps: CrmPersonEraserDeps): PluginPersonRe
         LABEL,
       )
       // Somebody else's call the person was one of the others on: the entry
-      // stays and this person leaves its list; its recording goes only when
-      // the call is left filed on nobody else and no company.
+      // stays and this person leaves its list; its recording and transcript
+      // go only when the call is left filed on nobody else and no company.
       const left = await leaveParticipantLists({
         db,
         orgRef,
