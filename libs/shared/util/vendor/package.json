@@ -33,7 +33,7 @@
     "fuse.js": "^7.5.0",
     "hoist-non-react-statics": "^3.3.2",
     "mitt": "^3.0.1",
-    "mobx": "^7.1.6",
+    "mobx": "^7.1.8",
     "mout": "^1.2.4",
     "nanoid": "^6.0.2",
     "nanoid-dictionary": "^5.0.0",
