@@ -396,9 +396,10 @@ export function PosConsolePage({ hostId, basePath, permissions }: ConsolePluginP
   // decided sales tax (AGL-4061): the owner decides in Products → Taxes, and
   // the notice goes away by itself on the way back.
   const [contextRead, setContextRead] = useState(0)
-  const taxUndecided = context?.taxDecided === false
+  // Undecided, or decided on something the register refuses (AGL-2145).
+  const taxNeedsDeciding = context?.taxDecided === false || Boolean(context?.taxRefusal)
   useEffect(() => {
-    if (!taxUndecided || typeof document === 'undefined') return undefined
+    if (!taxNeedsDeciding || typeof document === 'undefined') return undefined
     const reread = () => {
       if (document.visibilityState === 'visible') setContextRead((count) => count + 1)
     }
@@ -408,7 +409,7 @@ export function PosConsolePage({ hostId, basePath, permissions }: ConsolePluginP
       document.removeEventListener('visibilitychange', reread)
       window.removeEventListener('focus', reread)
     }
-  }, [taxUndecided])
+  }, [taxNeedsDeciding])
   useEffect(() => {
     const signedIn = userRef.current
     if (!signedIn) return
@@ -858,7 +859,12 @@ export function PosConsolePage({ hostId, basePath, permissions }: ConsolePluginP
 
   /** Before any sale is rung up, while the store has not decided sales tax (AGL-4061). */
   const taxNotice = (
-    <PosTaxNotice hostId={hostId} taxDecided={context?.taxDecided} canDecideTax={context?.canDecideTax} />
+    <PosTaxNotice
+      hostId={hostId}
+      taxDecided={context?.taxDecided}
+      canDecideTax={context?.canDecideTax}
+      taxRefusal={context?.taxRefusal ?? null}
+    />
   )
   const registerPanel = (
     <Stack spacing={1.5} sx={{ minHeight: 0, flex: 1 }}>
@@ -1063,7 +1069,7 @@ export function PosConsolePage({ hostId, basePath, permissions }: ConsolePluginP
           <Box sx={{ mb: 2, '&:empty': { display: 'none' } }}>
             <PosOfflineBanner offline={offline} />
           </Box>
-          {!wide && taxUndecided ? (
+          {!wide && taxNeedsDeciding ? (
             <Box sx={{ mb: 2 }} data-testid="pos-tax-undecided">
               {taxNotice}
             </Box>

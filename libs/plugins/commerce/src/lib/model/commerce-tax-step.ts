@@ -16,7 +16,10 @@
  */
 
 import { isUsableFlatTaxPct, type TaxSettings } from './commerce-tax'
-import { storefrontTaxDecision } from './commerce-tax-decision'
+import {
+  storefrontTaxDecision,
+  storefrontTaxMisconfiguration,
+} from './commerce-tax-decision'
 
 /*==========================================
  * DECIDING SALES TAX BEFORE THE FIRST SALE (AGL-4061)
@@ -35,6 +38,18 @@ import { storefrontTaxDecision } from './commerce-tax-decision'
  */
 export function storeTaxDecided(settings: TaxSettings | undefined | null): boolean {
   return storefrontTaxDecision({ settings }).kind !== 'undecided'
+}
+
+/**
+ * Why the register refuses every sale although the store has decided, or
+ * null when it can take one: the in-person refusal `pos-order.ts` makes
+ * (AGL-2145), Stripe Tax at the register or Manual with no store address, in
+ * that refusal's own words. Null for an undecided store, which
+ * {@link storeTaxDecided} answers.
+ */
+export function registerTaxRefusal(settings: TaxSettings | undefined | null): string | null {
+  if (!storeTaxDecided(settings)) return null
+  return storefrontTaxMisconfiguration(settings, { inPerson: true })
 }
 
 /**
@@ -77,7 +92,10 @@ export interface RegisterTaxNotice {
 export function registerTaxNotice(input: {
   taxDecided: boolean | null | undefined
   canDecide: boolean
+  /** Decided, but the register refuses it: {@link registerTaxRefusal}'s sentence. */
+  refusal?: string | null
 }): RegisterTaxNotice | null {
+  if (input.taxDecided === true && input.refusal) return { text: input.refusal, decides: input.canDecide }
   if (input.taxDecided !== false) return null
   return input.canDecide
     ? { text: `${REGISTER_TAX_UNDECIDED_TEXT} Decide how it handles sales tax first.`, decides: true }
@@ -98,7 +116,14 @@ export interface SalesTaxRowState {
 
 export const SALES_TAX_ROW_TITLE = 'Sales tax'
 
-export function salesTaxRowState(input: { taxDecided: boolean; canDecide: boolean }): SalesTaxRowState {
+export function salesTaxRowState(input: {
+  taxDecided: boolean
+  canDecide: boolean
+  refusal?: string | null
+}): SalesTaxRowState {
+  if (input.taxDecided && input.refusal) {
+    return { chip: 'Needed', detail: input.refusal, decides: input.canDecide }
+  }
   if (input.taxDecided) return { chip: 'Ready', detail: null, decides: false }
   return input.canDecide
     ? { chip: 'Needed', detail: 'Decide how this store handles sales tax before its first sale.', decides: true }
@@ -131,7 +156,13 @@ export const NEW_STORE_TAX_COPY = {
   manual: 'A fixed rate',
   manualHelp: 'One rate, charged on sales in your country or state.',
   stripe: 'Stripe Tax',
-  stripeHelp: 'Stripe Tax works out the tax for each buyer’s location at checkout.',
+  /**
+   * The register refuses Stripe Tax in person (`STOREFRONT_TAX_POS_STRIPE_MESSAGE`),
+   * so the option says so, in that refusal's words.
+   */
+  stripeHelp:
+    'Stripe Tax works out the tax for each buyer’s location at checkout. ' +
+    'The register can’t calculate it for an in-person sale.',
   rate: 'Rate %',
   country: 'Country',
   state: 'State',

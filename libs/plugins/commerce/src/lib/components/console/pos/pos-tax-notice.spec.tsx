@@ -44,4 +44,14 @@ describe('PosTaxNotice (AGL-4061)', () => {
     expect(screen.getByText(/Ask the store owner to set up sales tax\./)).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
   })
+
+  it('says the register’s own refusal when the store decided on something it can’t take in person', () => {
+    const refusal = 'This store uses automatic tax, which the register can’t calculate for an in-person sale.'
+    const { rerender } = render(<PosTaxNotice hostId="h" taxDecided canDecideTax taxRefusal={refusal} />)
+    expect(screen.getByText(refusal)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Decide sales tax' })).toBeTruthy()
+    rerender(<PosTaxNotice hostId="h" taxDecided canDecideTax={false} taxRefusal={refusal} />)
+    expect(screen.getByText(refusal)).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
 })

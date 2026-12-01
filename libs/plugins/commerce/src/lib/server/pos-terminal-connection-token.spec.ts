@@ -283,6 +283,7 @@ describe('status', () => {
       locationReady: false,
       taxDecided: false,
       canDecideTax: false,
+      taxRefusal: null,
     })
     expect(stripeCalls).toHaveLength(0)
   })
@@ -297,6 +298,13 @@ describe('status', () => {
       canDecideTax: true,
       // Sales tax is its own row: card readiness is unchanged by it.
       merchantReady: true,
+      taxRefusal: null,
+    })
+    // Decided, but the register refuses it (AGL-2145): Needed, in the refusal's words.
+    fakeDocs.set('hosts/host-1/settings/store', { tax: { mode: 'stripe' } })
+    expect((await call({ action: 'status' })).body).toMatchObject({
+      taxDecided: true,
+      taxRefusal: expect.stringContaining('the register can’t calculate for an in-person sale'),
     })
   })
 

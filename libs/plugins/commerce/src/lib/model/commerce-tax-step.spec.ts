@@ -18,15 +18,21 @@
 import {
   ASK_OWNER_SALES_TAX_TEXT,
   mayDecideStoreTax,
+  NEW_STORE_TAX_COPY,
   newStoreTaxProblem,
   newStoreTaxSettings,
   REGISTER_TAX_UNDECIDED_TEXT,
   registerTaxNotice,
+  registerTaxRefusal,
   salesTaxRowState,
   storeTaxDecided,
   STORE_TAX_DECIDE_PERMISSION,
 } from './commerce-tax-step'
-import { storefrontTaxDecision } from './commerce-tax-decision'
+import {
+  STOREFRONT_TAX_NO_ORIGIN_MESSAGE,
+  STOREFRONT_TAX_POS_STRIPE_MESSAGE,
+  storefrontTaxDecision,
+} from './commerce-tax-decision'
 
 describe('storeTaxDecided (AGL-4061)', () => {
   it('is false exactly where every sale is refused', () => {
@@ -118,5 +124,38 @@ describe('the new-store question', () => {
     expect(newStoreTaxProblem({ choice: 'manual', pct: '8', country: 'US' })).toBeNull()
     expect(newStoreTaxProblem({ choice: 'none' })).toBeNull()
     expect(newStoreTaxSettings({ choice: 'manual', pct: 'abc', country: 'US' })).toBeNull()
+  })
+})
+
+describe('registerTaxRefusal: decided, and can the register honour it (AGL-2145)', () => {
+  it('is null for a store the register can sell for, and for an undecided one', () => {
+    expect(registerTaxRefusal({ mode: 'none' })).toBeNull()
+    expect(registerTaxRefusal({ mode: 'manual', origin: { country: 'US' } })).toBeNull()
+    expect(registerTaxRefusal(undefined)).toBeNull()
+  })
+
+  it('is the in-person refusal’s own sentence where the register refuses', () => {
+    expect(registerTaxRefusal({ mode: 'stripe' })).toBe(STOREFRONT_TAX_POS_STRIPE_MESSAGE)
+    expect(registerTaxRefusal({ mode: 'manual' })).toBe(STOREFRONT_TAX_NO_ORIGIN_MESSAGE)
+  })
+
+  it('makes the row Needed and the notice show, with the action only for who may decide', () => {
+    const refusal = STOREFRONT_TAX_POS_STRIPE_MESSAGE
+    expect(salesTaxRowState({ taxDecided: true, canDecide: true, refusal })).toEqual({
+      chip: 'Needed',
+      detail: refusal,
+      decides: true,
+    })
+    expect(salesTaxRowState({ taxDecided: true, canDecide: false, refusal }).decides).toBe(false)
+    expect(registerTaxNotice({ taxDecided: true, canDecide: true, refusal })).toEqual({ text: refusal, decides: true })
+    expect(registerTaxNotice({ taxDecided: true, canDecide: false, refusal })).toEqual({ text: refusal, decides: false })
+    expect(registerTaxNotice({ taxDecided: true, canDecide: true, refusal: null })).toBeNull()
+  })
+
+  it('the new-store question says Stripe Tax can’t be calculated at the register, in the refusal’s words', () => {
+    expect(STOREFRONT_TAX_POS_STRIPE_MESSAGE).toContain('the register can’t calculate for an in-person sale')
+    expect(NEW_STORE_TAX_COPY.stripeHelp).toContain('The register can’t calculate it for an in-person sale.')
+    // A fixed rate always carries the store address, so it never lands in the no-origin refusal.
+    expect(registerTaxRefusal(newStoreTaxSettings({ choice: 'manual', pct: 8, country: 'US' }))).toBeNull()
   })
 })

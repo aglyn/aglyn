@@ -16,19 +16,26 @@
  */
 
 import { firebaseAdmin } from '@aglyn/tenant-data-admin'
-import { mayDecideStoreTax, storeTaxDecided } from '../model/commerce-tax-step'
+import { mayDecideStoreTax, registerTaxRefusal, storeTaxDecided } from '../model/commerce-tax-step'
 import type { PosStaff } from './pos-auth'
 
 /** Whether the store has decided how it handles sales tax, and whether this person may decide it (AGL-4061). */
 export interface PosTaxStep {
   taxDecided: boolean
   canDecideTax: boolean
+  /**
+   * Decided, but the register refuses every sale anyway (AGL-2145: Stripe
+   * Tax, or Manual with no store address), in the refusal's own words; null
+   * when it can take one.
+   */
+  taxRefusal: string | null
 }
 
 /**
  * The one answer the register, Card readers and the web register read: from
- * `hosts/{hostId}/settings/store.tax`, as every sale reads it before it is
- * refused, and the person's own permissions on the site. A read that fails
+ * `hosts/{hostId}/settings/store.tax`, through the same two checks an
+ * in-person sale is refused by (`storefrontTaxDecision`, then
+ * `storefrontTaxMisconfiguration` with `inPerson`), and the person's own permissions on the site. A read that fails
  * says decided, so nothing is drawn on a guess; the sale's own refusal still
  * stands behind it.
  */
@@ -43,9 +50,10 @@ export async function posTaxStep(staff: PosStaff): Promise<PosTaxStep> {
       .collection('settings')
       .doc('store')
       .get()
-    return { taxDecided: storeTaxDecided(store.exists ? store.get('tax') : undefined), canDecideTax }
+    const tax = store.exists ? store.get('tax') : undefined
+    return { taxDecided: storeTaxDecided(tax), canDecideTax, taxRefusal: registerTaxRefusal(tax) }
   } catch (error) {
     console.error('[pos-tax-step]', staff.hostId, error)
-    return { taxDecided: true, canDecideTax }
+    return { taxDecided: true, canDecideTax, taxRefusal: null }
   }
 }

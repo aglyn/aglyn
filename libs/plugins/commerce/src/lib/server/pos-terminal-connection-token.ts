@@ -50,7 +50,7 @@ import { posTaxStep } from './pos-tax-step'
  *   `merchantAccount`: whether the store has a Stripe account at all, ready
  *   or not, so an app that finds it not ready asks Stripe (the connect
  *   route's `sync`) only when there is an account to ask about (AGL-4061);
- *   and `taxDecided` / `canDecideTax`, the "Sales tax" row (`posTaxStep`),
+ *   and `taxDecided` / `canDecideTax` / `taxRefusal`, the "Sales tax" row (`posTaxStep`),
  *   which card readiness never reads.
  * - `location`: registers the site's Location from an address, once.
  */
@@ -101,6 +101,7 @@ export async function terminalReadiness(staff: PosStaff) {
     locationReady: Boolean(locationId),
     taxDecided: tax.taxDecided,
     canDecideTax: tax.canDecideTax,
+    taxRefusal: tax.taxRefusal,
   }
 }
 

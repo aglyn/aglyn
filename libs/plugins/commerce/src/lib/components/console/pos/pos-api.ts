@@ -84,6 +84,8 @@ export interface PosRegisterContext {
   taxDecided?: boolean
   /** Whether this person may decide it ("Edit the site"). */
   canDecideTax?: boolean
+  /** Decided, but the register refuses every sale anyway (AGL-2145), in the refusal's words. */
+  taxRefusal?: string | null
 }
 
 /** A store-credit account a staff lookup found (AGL-3640). */

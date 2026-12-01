@@ -25,17 +25,24 @@ export interface PosTaxNoticeProps {
   /** The register context's answer; absent from an older server, which draws nothing. */
   taxDecided: boolean | undefined
   canDecideTax: boolean | undefined
+  /** Decided, but the register refuses every sale anyway (AGL-2145), in the refusal's words. */
+  taxRefusal?: string | null
 }
 
 /**
  * The register's notice while the store has not decided sales tax (AGL-4061),
+ * or has decided on something the register refuses in person (AGL-2145),
  * drawn above "Add a register" and above the register before any sale is
  * rung up. It is the payments notice's shape: who may decide gets "Decide
  * sales tax", the link to Products → Taxes; everyone else is asked to fetch
  * the store owner. Charge is unchanged: the server still refuses the sale.
  */
 export function PosTaxNotice(props: PosTaxNoticeProps) {
-  const notice = registerTaxNotice({ taxDecided: props.taxDecided, canDecide: props.canDecideTax === true })
+  const notice = registerTaxNotice({
+    taxDecided: props.taxDecided,
+    canDecide: props.canDecideTax === true,
+    refusal: props.taxRefusal ?? null,
+  })
   if (!notice) return null
   return notice.decides ? (
     <DecideNotice hostId={props.hostId} text={notice.text} />

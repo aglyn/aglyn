@@ -584,8 +584,14 @@ describe('the register context (what the apps draw the till from)', () => {
     fakeDocs.delete('hosts/host-1/settings/store')
     // The cashier here does not hold "Edit the site": they are asked to fetch the owner.
     expect((await act({ action: 'context' })).body).toMatchObject({ taxDecided: false, canDecideTax: false })
+    fakeDocs.set('hosts/host-1/settings/store', { tax: { mode: 'manual', origin: { country: 'US' } } })
+    expect((await act({ action: 'context' })).body).toMatchObject({ taxDecided: true, taxRefusal: null })
+    // Manual with no store address: decided, and still refused at the register (AGL-2145).
     fakeDocs.set('hosts/host-1/settings/store', { tax: { mode: 'manual' } })
-    expect((await act({ action: 'context' })).body).toMatchObject({ taxDecided: true })
+    expect((await act({ action: 'context' })).body).toMatchObject({
+      taxDecided: true,
+      taxRefusal: expect.stringContaining('has no store address set'),
+    })
   })
 })
 
