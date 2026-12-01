@@ -19,6 +19,12 @@ content on the marketing site and is written separately.
 - **seo:** canonical on store pages, share tags on sign-in, sign-up, recover and search
 - **crm:** the Also on the call picker empties after each pick ([AGL-4258](https://linear.app/aglyn/issue/AGL-4258))
 - **admin:** moving a site to another organization takes its site-only datasets ([AGL-4260](https://linear.app/aglyn/issue/AGL-4260))
+- **media:** folder cards count files and subfolders as items ([AGL-4254](https://linear.app/aglyn/issue/AGL-4254))
+- **apple/media:** solid move toast and folder counts that follow a move ([AGL-4254](https://linear.app/aglyn/issue/AGL-4254))
+
+### Added
+
+- **media:** store image originals optimized at upload ([AGL-4259](https://linear.app/aglyn/issue/AGL-4259))
 
 ## v1.34.0 — 2026-12-01
 
