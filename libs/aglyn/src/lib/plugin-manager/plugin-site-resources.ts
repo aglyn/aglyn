@@ -100,6 +100,78 @@ export interface PluginSiteResourceEraser {
   preview(request: PluginSiteResourceRequest): Promise<PluginSiteResourcePreview>
   /** Erases the site's own resources; answers how many it erased. */
   erase(request: PluginSiteResourceRequest): Promise<number>
+  /**
+   * What moving the site to another organization does to the plugin's
+   * resources (AGL-4260). Optional: a plugin without one keeps its resources
+   * where they are, and the move says nothing about them.
+   */
+  move?: PluginSiteResourceMover
+}
+
+/*==========================================
+ * A PLUGIN'S SHARE OF MOVING A SITE (AGL-4260).
+ *
+ * The same resources a delete erases — the ones shared with the site alone —
+ * are the site's own, so a move to another organization takes them along,
+ * under the same ids, so every page that names one keeps finding it. The ones
+ * it shares with other sites, or with all of them, are the old
+ * organization's and stay; a page on the moving site that draws on one goes
+ * empty, so the preview names those pages.
+ *
+ * Three steps around the ownership flip in `transferHost`, so a failure never
+ * strands a resource with neither organization:
+ *
+ * - `copy` BEFORE the flip writes each resource into the destination under
+ *   its id and throws on any failure (having removed its partial copies), so
+ *   the move is refused with nothing changed;
+ * - `finish` AFTER the flip copies again (picking up a write that landed in
+ *   between), removes the originals, and takes the site off the sharing of
+ *   what stays. It never throws: a failure leaves a duplicate in the old
+ *   organization, never a loss;
+ * - `undo` removes the copies when the flip itself did not land.
+ *=========================================*/
+
+/** The site, the organization it leaves and the one it joins. */
+export interface PluginSiteResourceMoveRequest extends PluginSiteResourceRequest {
+  toOrgId: string
+}
+
+/** One resource that stays with the old organization, and what that costs the site. */
+export interface PluginSiteResourceStaying {
+  id: string
+  name: string
+  /** `sites`: shared with this site and others; `all`: with every site. */
+  sharedWith: 'sites' | 'all'
+  /** The site's pages that draw on it, by address; they go empty after the move. */
+  pages: string[]
+}
+
+/** What moving the site does to one plugin's resources. */
+export interface PluginSiteResourceMovePreview {
+  noun: readonly [string, string]
+  itemNoun: readonly [string, string]
+  /** Shared with this site alone: they move, ids and items intact. */
+  moving: PluginSiteResourceGoing[]
+  /**
+   * What stays: every resource that names the site with others, and those
+   * shared with every site that the site's pages draw on.
+   */
+  staying: PluginSiteResourceStaying[]
+  /** Reasons the move cannot run, e.g. an id already taken in the destination. */
+  refusals: string[]
+  /** What is true after the move that staff should say out loud. */
+  notes: string[]
+}
+
+export interface PluginSiteResourceMover {
+  /** Reads only. */
+  preview(request: PluginSiteResourceMoveRequest): Promise<PluginSiteResourceMovePreview>
+  /** Before the flip. Throws on failure, with its partial copies removed. */
+  copy(request: PluginSiteResourceMoveRequest): Promise<number>
+  /** After the flip. Never throws. */
+  finish(request: PluginSiteResourceMoveRequest): Promise<void>
+  /** The flip did not land: remove the copies. Never throws. */
+  undo(request: PluginSiteResourceMoveRequest): Promise<void>
 }
 
 interface Registration {
@@ -141,6 +213,14 @@ export function registerPluginSiteResourceEraser(
   }
   if (typeof eraser?.preview !== 'function' || typeof eraser?.erase !== 'function') {
     throw new Error('a site-resource eraser needs a preview and an erase function')
+  }
+  if (
+    eraser.move &&
+    (['preview', 'copy', 'finish', 'undo'] as const).some(
+      (step) => typeof eraser.move?.[step] !== 'function',
+    )
+  ) {
+    throw new Error('a site-resource mover needs preview, copy, finish and undo functions')
   }
   const index = registrations.findIndex((entry) => entry.pluginId === pluginId)
   if (index >= 0) registrations[index] = { pluginId, eraser }
@@ -206,6 +286,85 @@ export async function erasePluginSiteResources(
     }
   }
   return erased
+}
+
+/** One plugin's move preview, or `null` where it failed. */
+export interface PluginSiteResourceMovePreviewRow {
+  pluginId: string
+  preview: PluginSiteResourceMovePreview | null
+}
+
+/**
+ * Every plugin's move preview (AGL-4260), in registration order. Never
+ * throws: a preview that fails is answered as `null` for its plugin, which the
+ * transfer plan treats as a refusal — a move must not run on a list it could
+ * not read.
+ */
+export async function previewPluginSiteResourceMoves(
+  request: PluginSiteResourceMoveRequest,
+): Promise<PluginSiteResourceMovePreviewRow[]> {
+  const rows: PluginSiteResourceMovePreviewRow[] = []
+  for (const { pluginId, eraser } of await registered()) {
+    if (!eraser.move) continue
+    try {
+      rows.push({ pluginId, preview: await eraser.move.preview(request) })
+    } catch (error) {
+      console.error(
+        `[plugins] ${pluginId} could not list what moves with site ${request.hostId}`,
+        error,
+      )
+      rows.push({ pluginId, preview: null })
+    }
+  }
+  return rows
+}
+
+/**
+ * Copies every plugin's site resources into the destination, before the
+ * flip. Throws on the first failure, after undoing every plugin that copied.
+ * Answers how many each copied.
+ */
+export async function copyPluginSiteResources(
+  request: PluginSiteResourceMoveRequest,
+): Promise<Record<string, number>> {
+  const copied: Record<string, number> = {}
+  const done: PluginSiteResourceMover[] = []
+  for (const { pluginId, eraser } of await registered()) {
+    if (!eraser.move) continue
+    try {
+      copied[pluginId] = await eraser.move.copy(request)
+      done.push(eraser.move)
+    } catch (error) {
+      // The failing plugin removed its own partial copies; undo the rest.
+      for (const mover of done) await mover.undo(request).catch((): void => undefined)
+      throw error
+    }
+  }
+  return copied
+}
+
+/** After the flip: every plugin removes its originals. Never throws. */
+export async function finishPluginSiteResourceMoves(
+  request: PluginSiteResourceMoveRequest,
+): Promise<void> {
+  for (const { pluginId, eraser } of await registered()) {
+    if (!eraser.move) continue
+    await eraser.move.finish(request).catch((error: unknown) => {
+      console.error(`[plugins] ${pluginId} did not finish moving site ${request.hostId}'s resources`, error)
+    })
+  }
+}
+
+/** The flip did not land: every plugin removes its copies. Never throws. */
+export async function undoPluginSiteResourceMoves(
+  request: PluginSiteResourceMoveRequest,
+): Promise<void> {
+  for (const { pluginId, eraser } of await registered()) {
+    if (!eraser.move) continue
+    await eraser.move.undo(request).catch((error: unknown) => {
+      console.error(`[plugins] ${pluginId} did not undo site ${request.hostId}'s copies`, error)
+    })
+  }
 }
 
 /** The plugins with a site-resource eraser, in the order they run. */

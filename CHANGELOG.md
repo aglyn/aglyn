@@ -9,6 +9,17 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.34.1 — 2026-12-01
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.34.0...v1.34.1)
+
+### Fixed
+
+- **commerce:** index the Subscriptions card's store-currency sums ([AGL-4257](https://linear.app/aglyn/issue/AGL-4257))
+- **seo:** canonical on store pages, share tags on sign-in, sign-up, recover and search
+- **crm:** the Also on the call picker empties after each pick ([AGL-4258](https://linear.app/aglyn/issue/AGL-4258))
+- **admin:** moving a site to another organization takes its site-only datasets ([AGL-4260](https://linear.app/aglyn/issue/AGL-4260))
+
 ## v1.34.0 — 2026-12-01
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.33.2...v1.34.0)
