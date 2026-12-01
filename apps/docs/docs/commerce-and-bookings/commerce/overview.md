@@ -619,7 +619,13 @@ You can answer it before your first sale in three places:
   **Decide sales tax**, which opens this card; everyone else is asked to fetch the store
   owner. It goes away once you save.
 - **Card readers** in the Aglyn POS app lists **Sales tax** under **This store**:
-  **Ready** once decided, **Needed** before, with the same **Decide sales tax**.
+  **Ready** once the register can sell under your choice, **Needed** before, with the
+  same **Decide sales tax**.
+
+The register can't calculate **Stripe Tax (automatic)** for an in-person sale, and
+**Manual rates** need the origin country. With either of those unfinished, the register
+and **Card readers** show the register's own reason in place of the first sentence, so
+you know before a sale is refused.
 
 1. Choose the **Calculation**:
    - **Manual rates** — you enter the rates.

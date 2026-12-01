@@ -24,9 +24,10 @@ settings. Everything you build lives under a site, and you can own several.
    Under the name, you can add your [logo and favicon](#logo-and-favicon) now, or leave
    them for later.
 
-   Where your workspace sells with Commerce, the window also asks **Do you charge sales
-   tax?**: **No**, **A fixed rate** (enter the **Rate %**, your **Country** and,
-   optionally, your **State**) or **Stripe Tax**. Nothing is chosen for you, and you can
+   Where your workspace sells with Commerce, the window (in the console and in the
+   Aglyn app) also asks **Do you charge sales tax?**: **No**, **A fixed rate** (enter the
+   **Rate %**, your **Country** and, optionally, your **State**) or **Stripe Tax**, which
+   the register can't calculate for an in-person sale. Nothing is chosen for you, and you can
    leave it: your store then can't take a sale until you decide in **Products → Taxes**,
    and the register and **Card readers** remind you first. You can change the answer
    any time in [Tax settings](../commerce-and-bookings/commerce/overview.md#tax-settings).
