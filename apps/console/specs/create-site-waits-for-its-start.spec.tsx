@@ -114,8 +114,11 @@ jest.mock('../components/plugin-widget-slot.component', () => ({
     widgets: zones.length ? mockWidgets : [],
     ready: zones.length ? mockZoneReady : true,
   }),
-  default: (props: { pendingSite?: { ready: (shown: boolean) => void } }) => {
-    mockReady = props.pendingSite?.ready ?? null
+  default: (props: { slot?: string; pendingSite?: { ready: (shown: boolean) => void } }) => {
+    // The plain dialog's own fields carry the plugins' questions (AGL-4061)
+    // in a slot of their own; only the start zone is the start.
+    if (!props.pendingSite) return <div data-testid={`slot-${props.slot ?? 'unknown'}`} />
+    mockReady = props.pendingSite.ready
     return <div data-testid="start-zone" />
   },
 }))

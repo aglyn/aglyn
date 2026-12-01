@@ -9271,6 +9271,13 @@
             "description": "Sent to the people who manage a workspace’s billing when its monthly charge for 4G on S710 readers is still unpaid after the grace period, and 4G has been turned off for its stores.",
             "deliveredBy": "resend",
             "editable": true
+          },
+          {
+            "key": "tap-to-pay-iphone-launch",
+            "name": "Tap to Pay on iPhone: launch",
+            "description": "Sent once, on the day Tap to Pay on iPhone is released in Aglyn POS, to the people who can use it: the owner and admins of a workspace whose US store can take card payments at a register, and the members who have run its register. Apple’s Launch email, in Apple’s approved words. Staff send it from the launch command (docs/TAP_TO_PAY_LAUNCH.md); it is never sent on its own.",
+            "deliveredBy": "resend",
+            "editable": true
           }
         ],
         "tokens": {
@@ -16176,6 +16183,48 @@
               "name": "cellular.billingUrl",
               "description": "The workspace’s Billing page, where the open invoice is paid",
               "sample": "https://app.aglyn.com/test-org/billing"
+            },
+            {
+              "name": "brand.productName",
+              "description": "The sender's product name — the org's own on white-label",
+              "sample": "Aglyn"
+            },
+            {
+              "name": "brand.fromName",
+              "description": "Sender display name the mail is delivered under",
+              "sample": "Aglyn"
+            },
+            {
+              "name": "brand.supportUrl",
+              "description": "Where the recipient should go for help",
+              "sample": "https://app.aglyn.com/support"
+            }
+          ],
+          "tap-to-pay-iphone-launch": [
+            {
+              "name": "org.name",
+              "description": "The workspace whose store can take Tap to Pay on iPhone",
+              "sample": "Test Org"
+            },
+            {
+              "name": "ttp.ctaUrl",
+              "description": "Where the button opens: the store’s Point of sale page, which opens Card readers in Aglyn POS",
+              "sample": "https://app.aglyn.com/[orgSlug]/hosts/[host]/products/pos?setUp=tapToPay"
+            },
+            {
+              "name": "ttp.heroHtml",
+              "description": "Apple’s Launch email image from its hosted address (blank when none is configured)",
+              "sample": "<!-- Apple’s Launch email image, when its hosted address is configured -->"
+            },
+            {
+              "name": "ttp.visualDisclaimer",
+              "description": "Apple’s Contactless Indicator disclaimer, sent with Apple’s image only",
+              "sample": "The Contactless Indicator mark, consisting of four graduating arcs, is a trademark owned by and used with permission of EMVCo, LLC."
+            },
+            {
+              "name": "preferencesUrl",
+              "description": "The product email switch in account settings",
+              "sample": "https://app.aglyn.com/manage/user/emails"
             },
             {
               "name": "brand.productName",

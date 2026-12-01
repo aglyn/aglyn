@@ -196,13 +196,24 @@ jest.mock('@aglyn/shared-ui-jsx/components/empty-state.component', () => {
   return { __esModule: true, default: EmptyState, EmptyStateComponent: EmptyState }
 })
 // The row menus as the keys they would offer, so a case can read them without opening one.
+// Each menu's items are kept by its label too, so a case can press one.
+type MockMenuItem = {
+  key: string
+  disabled?: boolean
+  disabledReason?: string
+  onClick?: () => void
+}
+const mockMenus: Record<string, MockMenuItem[]> = {}
 jest.mock('@aglyn/shared-ui-jsx/components/row-actions-menu.component', () => ({
   __esModule: true,
-  default: (props: { label: string; items: Array<{ key: string }> }) => (
-    <span data-row-actions={props.label} hidden>
-      {props.items.map((item) => item.key).join(' ')}
-    </span>
-  ),
+  default: (props: { label: string; items: MockMenuItem[] }) => {
+    mockMenus[props.label] = props.items
+    return (
+      <span data-row-actions={props.label} hidden>
+        {props.items.map((item) => item.key).join(' ')}
+      </span>
+    )
+  },
 }))
 
 const empty = { definitions: [], active: [], ready: true, fromCache: false }
@@ -501,7 +512,13 @@ describe('the Fields list table (AGL-3335)', () => {
     mockStored = definitions.map((definition) => ({ ...definition, ...crmFieldListFields(definition) }))
     definitionsFor.mockReturnValue({ definitions, active: definitions, ready: true, fromCache: false })
   }
-  const arrow = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement
+  /** A row's Move up or Move down, read from its ⋮ menu. */
+  const arrow = (name: string) => {
+    const [, label, direction] = /^Move (.+) (up|down)$/.exec(name) as RegExpExecArray
+    const item = mockMenus[label]?.find((entry) => entry.key === `move-${direction}`)
+    if (!item) throw new Error(`No ${name} in the row's menu`)
+    return { ...item, disabled: Boolean(item.disabled) }
+  }
 
   jest.setTimeout(30_000)
 
@@ -531,7 +548,9 @@ describe('the Fields list table (AGL-3335)', () => {
       { path: 'searchTokens', op: 'array-contains', value: 'plan' },
     ])
     expect(arrow('Move Plan interest down').disabled).toBe(true)
-    expect(screen.getByLabelText('Clear sorting and filters to reorder')).toBeTruthy()
+    expect(arrow('Move Plan interest down').disabledReason).toBe(
+      'Clear sorting and filters to reorder',
+    )
   })
 
   /**
@@ -576,18 +595,18 @@ describe('the Fields list table (AGL-3335)', () => {
     act(() => mockGrid.onSortModelChange([{ field: 'type', sort: 'asc' }]))
     // Choice sorts first, so the choice field leads the page.
     expect(arrow('Move Plan interest down').disabled).toBe(true)
-    // Every row's arrows say why.
-    expect(screen.getAllByLabelText('Clear sorting and filters to reorder')).toHaveLength(10)
+    // A held move says why, ahead of its being first.
+    expect(arrow('Move Plan interest up').disabledReason).toBe('Clear sorting and filters to reorder')
     act(() => mockGrid.onSortModelChange([]))
     expect(arrow('Move Plan interest down').disabled).toBe(false)
     expect(arrow('Move Tier up').disabled).toBe(false)
-    expect(screen.queryByLabelText('Clear sorting and filters to reorder')).toBeNull()
+    expect(arrow('Move Tier up').disabledReason).toBeUndefined()
   })
 
   it('still writes the stored order when a field is moved', async () => {
     withFields(TWELVE.slice(0, 3))
     render(<ContactsFieldsSection hostId="host-1" org={{}} />)
-    fireEvent.click(arrow('Move Tier up'))
+    act(() => arrow('Move Tier up').onClick?.())
     await waitFor(() => expect(batched).toHaveLength(2))
     expect(batched).toEqual(
       expect.arrayContaining([
@@ -598,6 +617,24 @@ describe('the Fields list table (AGL-3335)', () => {
         }),
       ]),
     )
+  })
+
+  it('opens a field’s drawer on a row click, and keeps every action in one ⋮ menu', () => {
+    withFields(TWELVE.slice(0, 3))
+    render(<ContactsFieldsSection hostId="host-1" org={{}} />)
+    // No inline move buttons: Move up and Move down sit in the menu.
+    expect(screen.queryByRole('button', { name: 'Move Tier up' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Move Tier down' })).toBeNull()
+    expect(document.querySelectorAll('[data-row-actions]').length).toBeGreaterThanOrEqual(3)
+    expect(mockMenus['Tier'].map((item) => item.key)).toEqual([
+      'edit',
+      'move-up',
+      'move-down',
+      'retire',
+    ])
+    expect(arrow('Move Plan interest up').disabledReason).toBe('Already first')
+    fireEvent.click(screen.getByText('tier'))
+    expect(screen.getByRole('dialog')).toBeTruthy()
   })
 
   it('keeps the header actions and the note on what is not counted', () => {

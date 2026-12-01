@@ -914,8 +914,8 @@ The second half of **Staff → Disabled files** renders the deny list as a
 table. Reading it is open to every staff role; releasing from it needs
 `super`, like every other write here. Three things to know before using it:
 
-- **A row is a key, not a file.** Release from the table clears exactly that
-  one entry. The file-mode release above — "clear every key that could refuse
+- **A row is a key, not a file.** **Release**, in the ⋮ menu at the end of a
+  row, clears exactly that one entry. The file-mode release above — "clear every key that could refuse
   this file" — is correct there and wrong here: the entry may cover a document
   that has since been deleted, and a hash key covers files in workspaces the
   row knows nothing about.

@@ -204,6 +204,10 @@ export const commerceSitePageResolver: SitePageResolver = async ({
                   },
                 },
                 nodes: templateNodes,
+                // The page's own address (AGL-3475's seam): the template's
+                // routing-map entry serves nothing, so without this the head
+                // wrote no canonical and no `og:url` for any product.
+                routePath: productRoutePath(product.slug),
                 ...card.collected(),
               }),
             ),
@@ -314,6 +318,8 @@ export const commerceSitePageResolver: SitePageResolver = async ({
                   },
                 },
                 nodes: templateNodes,
+                // As on the PDP above: the collection's own address.
+                routePath: collectionRoutePath(shopCollection.slug),
                 ...card.collected(),
               }),
             ),
@@ -324,6 +330,20 @@ export const commerceSitePageResolver: SitePageResolver = async ({
     }
   }
   return undefined
+}
+
+/**
+ * A routed store page's address in the routing map's form (no leading slash),
+ * which the tenant head turns into the canonical and `og:url` on the site's
+ * public origin, custom domain included, exactly as it does for a screen.
+ */
+export function productRoutePath(slug: string): string {
+  return `products/${slug}`
+}
+
+/** As `productRoutePath`, for a catalog collection. */
+export function collectionRoutePath(slug: string): string {
+  return `collections/${slug}`
 }
 
 /**
@@ -545,6 +565,8 @@ async function composeBuiltInProductPage(
             },
           },
           nodes,
+          // As on the template page: the product's own canonical.
+          routePath: productRoutePath(product.slug),
           ...card.collected(),
         }),
       ),

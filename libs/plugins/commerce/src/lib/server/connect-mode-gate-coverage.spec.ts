@@ -157,6 +157,9 @@ describe('AGL-2471 connect-mode gate coverage', () => {
       // the mode-aware `merchantAccountReadiness`; it moves no money. The
       // quote's Pay button is the door, `quote-pay.ts`, gated above.
       'commerce/src/lib/server/quote.ts',
+      // Reads it to choose which stores' managers hear the Tap to Pay launch
+      // announcement (AGL-4061); it sends an email and moves no money.
+      'commerce/src/lib/server/tap-to-pay-launch.ts',
     ]
     const { execFileSync } = require('node:child_process')
     const hits = execFileSync(

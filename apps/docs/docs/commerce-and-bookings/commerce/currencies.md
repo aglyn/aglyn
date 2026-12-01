@@ -126,13 +126,16 @@ Stripe Tax registration in each country that pays in that currency. See
   amounts in your store currency.
 - A refund goes back in the currency the shopper paid, for the amount they
   paid in it.
+- A subscription is charged in the currency the shopper subscribed in. Every
+  renewal charges the same amount as the first payment: the exchange rate
+  stays the one used for the first order, and your Subscriptions card counts
+  it in your store currency at that rate.
 
 ## What stays in your store currency {#what-stays-in-your-store-currency}
 
 These are always priced and charged in your store currency:
 
 - Gift cards, because a card's balance is kept in your store currency.
-- Subscriptions, so each renewal charges the same amount.
 - Quotes, invoices and payment links you send, and sales at the register.
 - Your reports: sales figures add up every order in your store currency.
 

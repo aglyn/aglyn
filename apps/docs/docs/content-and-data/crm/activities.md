@@ -140,6 +140,7 @@ is shown locked, so there is no record page to log from.
 | **Recording** | For a call or a meeting: the recording and its transcript — see [A call's recording and transcript](#call-recordings). |
 | **Name** | The contact it was with. Opened from a contact, that contact; opened from a deal, the deal's Primary, with everyone on the deal at the top of the list, whatever their contact role. |
 | **Related To** | The company or the deal it is about. Opened from a company or a deal, that record. The open deals of the contact in **Name**, and of the company, lead the list. |
+| **Also on the call** | For a call or a meeting: everyone else on it, up to 10 people — see [Everyone on a call](#call-participants). |
 
 An entry needs at least one of **Name** and **Related To**. A lead's own log
 offers neither: the entry is filed on the lead, and it moves to the contact when
@@ -155,6 +156,28 @@ their own entries; an org-wide member can edit or delete anyone's. A colleague
 with access to only some of your sites can read an entry they did not write, and
 cannot change it. Correcting an entry can change its **Name** and **Related To**
 too, and it moves to the timelines they name.
+
+### Everyone on a call {#call-participants}
+
+A three-way call or a meeting with several people is logged once. Put one person in
+**Name**, then add everyone else in **Also on the call**: pick a contact and they
+appear as a chip under the field, ready for the next. Remove someone with the chip's
+**×**.
+
+The entry then shows on each of their timelines, with a **3 on the call** chip (or
+however many there were), and still once on the company's and the deal's timeline,
+because those list by **Related To** and the company. Its recording and transcript
+are the same on every timeline: nothing is copied.
+
+Only a teammate who can see every site lists an entry on the timeline of someone in
+**Also on the call**. A teammate with access to only some of your sites sees it on the
+timeline of the person in **Name**, the company's and the deal's.
+
+Merging two contacts moves the merged one's place on a call to the one that stays.
+Erasing a person takes them off the calls they were one of the others on, and the
+entries stay. A call's recording stays too while the call is still filed on someone
+else (its **Name** or another person on it) or on a company. A call left filed on
+nobody else and no company loses its recording and its transcript with the person.
 
 ### A call's recording and transcript {#call-recordings}
 

@@ -54,6 +54,8 @@ export interface SubscriptionRow {
   livemode?: boolean
   lineItems?: Array<{ name?: string; quantity?: number }>
   totals?: { totalCents?: number; taxCents?: number }
+  /** The currency it is billed in (AGL-4257); absent is the store's. */
+  currency?: string
 }
 
 export interface SubscriptionDetailDialogProps {
@@ -105,7 +107,7 @@ export function SubscriptionDetailDialog(props: SubscriptionDetailDialogProps) {
     { idField: '$id' },
   )
   const invoices = invoiceDocs ?? []
-  const money = (cents: number, code = currency) => CommerceModel.formatOrderMoney(cents, code)
+  const money = (cents: number, code = subscription.currency || currency) => CommerceModel.formatOrderMoney(cents, code)
   const date = CommerceModel.formatSubscriptionDate
   const dateText = CommerceModel.subscriptionDateText(
     CommerceModel.subscriptionDateLine(subscription),

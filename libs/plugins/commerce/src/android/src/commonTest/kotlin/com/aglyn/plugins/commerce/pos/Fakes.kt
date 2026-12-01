@@ -27,11 +27,14 @@ class ScriptedSaleApi(script: Map<String, List<Any>> = emptyMap()) : PosSaleApi 
   /** The Stripe publishable key the context carries; empty is a site without one. */
   var publishableKey = ""
 
+  /** The sales tax answer the context carries (AGL-4061). */
+  var tax = SalesTaxStanding()
+
   override suspend fun context(): PosContext {
     contextCalls += 1
     val next = queues["context"]?.removeFirstOrNull()
     if (next is Throwable) throw next
-    return PosContext(PosRegisterSettings(), terminalAvailable = true, testMode = true, readers = emptyList(), smsReceipts = false, publishableKey = publishableKey)
+    return PosContext(PosRegisterSettings(), terminalAvailable = true, testMode = true, readers = emptyList(), smsReceipts = false, publishableKey = publishableKey, tax = tax)
   }
 
   /** A refusal the route answers opening a sale with, instead of [opened]. */

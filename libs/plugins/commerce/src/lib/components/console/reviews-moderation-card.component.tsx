@@ -18,6 +18,14 @@
 
 import { CardDisplay } from '@aglyn/shared-ui-jsx'
 import { ListPagination } from '@aglyn/shared-ui-jsx/components/list-pagination.component'
+import { OpenableListRow } from '@aglyn/shared-ui-jsx/components/openable-list-row.component'
+import type { RowActionsMenuItem } from '@aglyn/shared-ui-jsx/components/row-actions-menu.component'
+import {
+  mdiCancel,
+  mdiCheckCircleOutline,
+  mdiEyeOffOutline,
+  mdiReplyOutline,
+} from '@aglyn/shared-data-mdi'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import {
   Button,
@@ -150,6 +158,47 @@ export function ReviewsModerationCard(props: ReviewsModerationCardProps) {
         ),
     })
 
+  /*
+   * The row's ⋮ menu: the same three actions on every review. One that does
+   * not apply to the review's status is disabled with the reason, not hidden.
+   */
+  const reviewActions = (review: any): RowActionsMenuItem[] => {
+    const pending = review.status === 'pending'
+    const alreadyHidden = review.status === 'rejected' || review.status === 'hidden'
+    return [
+      {
+        key: 'approve',
+        label: 'Approve',
+        icon: { path: mdiCheckCircleOutline.path },
+        disabled: review.status === 'approved',
+        disabledReason: 'Already published',
+        onClick: () => void setStatus(review, 'approved'),
+      },
+      {
+        key: 'reply',
+        label: review.reply ? 'Edit reply' : 'Reply',
+        icon: { path: mdiReplyOutline.path },
+        onClick: () => {
+          setReplyFor(review.$id)
+          setReply(review.reply ?? '')
+        },
+      },
+      {
+        key: 'hide',
+        label: pending ? 'Reject…' : 'Hide…',
+        icon: { path: pending ? mdiCancel.path : mdiEyeOffOutline.path },
+        destructive: true,
+        disabled: alreadyHidden,
+        disabledReason:
+          review.status === 'rejected' ? 'Already rejected' : 'Already hidden',
+        onClick: () => {
+          setHideFor(review.$id)
+          setHideReason('spam')
+        },
+      },
+    ]
+  }
+
   return (
     <EntitlementGatedCard
       help={reviewsHelp}
@@ -190,57 +239,43 @@ export function ReviewsModerationCard(props: ReviewsModerationCardProps) {
         ) : (
           reviews.map((review: any) => (
             <Stack key={review.$id} spacing={0.5}>
-              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                <Rating value={review.rating} size="small" readOnly />
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  {review.authorName}
-                </Typography>
-                {review.verified ? (
-                  <Chip label="Verified" size="small" color="success" variant="outlined" />
-                ) : null}
-                <Chip label={review.status} size="small" variant="outlined" />
-              </Stack>
-              {review.moderationReason &&
-              review.moderationReason in REVIEW_MODERATION_REASON_LABELS ? (
-                <Typography variant="caption" color="text.secondary">
-                  {`Hidden: ${
-                    REVIEW_MODERATION_REASON_LABELS[
-                      review.moderationReason as ReviewModerationReason
-                    ]
-                  }`}
-                </Typography>
-              ) : null}
-              <Typography variant="body2" color="text.secondary">
-                {review.body}
-              </Typography>
-              <Stack direction="row" spacing={1}>
-                {review.status !== 'approved' ? (
-                  <Button size="small" onClick={() => setStatus(review, 'approved')}>
-                    {'Approve'}
-                  </Button>
-                ) : null}
-                {review.status !== 'rejected' && review.status !== 'hidden' ? (
-                  <Button
-                    size="small"
-                    color="error"
-                    onClick={() => {
-                      setHideFor(review.$id)
-                      setHideReason('spam')
-                    }}
+              {/* A review has no editor of its own, so the row opens nothing;
+                  its actions sit in the ⋮ menu. */}
+              <OpenableListRow
+                label={`Review by ${review.authorName || 'a customer'}`}
+                items={reviewActions(review)}
+                sx={{ alignItems: 'flex-start' }}
+              >
+                <Stack spacing={0.5} sx={{ flex: 1, minWidth: 0 }}>
+                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
+                    <Rating value={review.rating} size="small" readOnly />
+                    <Typography variant="body2" sx={{ fontWeight: 600, minWidth: 0 }} noWrap>
+                      {review.authorName}
+                    </Typography>
+                    {review.verified ? (
+                      <Chip label="Verified" size="small" color="success" variant="outlined" />
+                    ) : null}
+                    <Chip label={review.status} size="small" variant="outlined" />
+                  </Stack>
+                  {review.moderationReason &&
+                  review.moderationReason in REVIEW_MODERATION_REASON_LABELS ? (
+                    <Typography variant="caption" color="text.secondary">
+                      {`Hidden: ${
+                        REVIEW_MODERATION_REASON_LABELS[
+                          review.moderationReason as ReviewModerationReason
+                        ]
+                      }`}
+                    </Typography>
+                  ) : null}
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ overflowWrap: 'anywhere' }}
                   >
-                    {review.status === 'pending' ? 'Reject…' : 'Hide…'}
-                  </Button>
-                ) : null}
-                <Button
-                  size="small"
-                  onClick={() => {
-                    setReplyFor(review.$id)
-                    setReply(review.reply ?? '')
-                  }}
-                >
-                  {review.reply ? 'Edit reply' : 'Reply'}
-                </Button>
-              </Stack>
+                    {review.body}
+                  </Typography>
+                </Stack>
+              </OpenableListRow>
               {hideFor === review.$id ? (
                 <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                   <TextField

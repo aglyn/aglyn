@@ -330,7 +330,7 @@ up.
 4. Select **Publish**. Aglyn tells you how many subscribers it emailed.
 
 Subscribers read updates in a **Member feed** block: add one to a members-only
-page of your site. **Delete** on a row removes an update.
+page of your site. **Delete**, in the ⋮ menu on a row, removes an update.
 
 ## Related
 

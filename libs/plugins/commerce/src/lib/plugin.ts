@@ -41,6 +41,10 @@ const NewestSiteUsersCard = lazy(
 const SiteMemberPurchases = lazy(
   () => import('./components/console/site-member-purchases.component'),
 )
+/** "Do you charge sales tax?" in Create site (AGL-4061): loads only with that dialog. */
+const NewStoreTaxQuestion = lazy(
+  () => import('./components/console/new-store-tax-question.component'),
+)
 import {
   COMMERCE_CONSOLE_SECTIONS,
   COMMERCE_RETIRED_SECTIONS,
@@ -175,6 +179,17 @@ export function registerCommerceConsole(): void {
         widgetId: 'commerce-quote-from-contact',
         title: 'Start a quote',
         Component: QuoteStartFromContact,
+      },
+      // "Do you charge sales tax?" among Create site's fields (AGL-4061),
+      // asked before the site exists, so the store is decided before its
+      // first sale. It hands its answer to the dialog and writes nothing; the
+      // create applies it (`declarations.console-server.ts`). Creating a site
+      // is the create's permission, as the starter picker's.
+      {
+        slot: 'hostCreateQuestions',
+        widgetId: 'commerce-new-store-tax',
+        permission: 'hosts.create',
+        Component: NewStoreTaxQuestion,
       },
     ],
     navItems: [

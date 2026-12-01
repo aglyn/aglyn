@@ -359,6 +359,16 @@ fun SiteTrafficCard(
   var range by remember { mutableStateOf(14) }
   val now = remember(range) { nowMillis() }
   val traffic by remember(hostId, range) { firestore.observe(trafficQuery(hostId, range, now)) }.collectAsState(Live.Loading)
+  // The shown top paths by name (AGL-4253): the Pages table's labels, so `/products/nova` reads as the product.
+  var names by remember(hostId) { mutableStateOf<Map<String, SitePageLabel>>(emptyMap()) }
+  val shown = (traffic as? Live.Ready)?.let { live ->
+    trafficSummary(trafficDays(live.value, now, range), range).topPaths.take(if (detail) 5 else 1).map { it.first }
+  }.orEmpty()
+  LaunchedEffect(hostId, shown) {
+    val wanted = shown.filter { it !in names }
+    // A failed read leaves the address showing, as the console's Top pages does.
+    if (wanted.isNotEmpty()) runCatching { labelSitePaths(firestore, hostId, wanted) }.onSuccess { names = names + it }
+  }
   StatsSection(
     "Traffic",
     modifier.testTag("analytics-traffic"),
@@ -380,14 +390,14 @@ fun SiteTrafficCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         } else {
-          TrafficFigures(summary)
+          TrafficFigures(summary, names)
           TrendBars(
             summary.current.map { day -> TrendBar(day.total, "", "${day.day}: ${analyticsCount(day.total)}") },
             Modifier.fillMaxWidth().testTag("analytics-chart"),
             height = space(if (detail) 20f else 15f),
             highlightLast = false,
           )
-          if (detail) TrafficLists(summary)
+          if (detail) TrafficLists(summary, names)
         }
       }
     }
@@ -395,7 +405,7 @@ fun SiteTrafficCard(
 }
 
 @Composable
-private fun TrafficFigures(summary: TrafficSummary) {
+private fun TrafficFigures(summary: TrafficSummary, names: Map<String, SitePageLabel>) {
   StatFigures(Modifier.testTag("analytics-tiles")) {
     val tile = Modifier.widthIn(min = space(14f), max = space(28f))
     StatFigure(
@@ -410,18 +420,20 @@ private fun TrafficFigures(summary: TrafficSummary) {
     if (summary.visitors > 0) StatFigure(analyticsCount(summary.visitors), "Visitors (approx.)", tile)
     StatFigure(analyticsCount(summary.avgPerDay.toDouble()), "Avg / day", tile)
     if (summary.devices.isNotEmpty()) StatFigure(deviceSplitValue(summary.devices), deviceSplitLabel(summary.devices), tile)
-    summary.topPaths.firstOrNull()?.let { (path, views) -> StatFigure(path, "Top page · ${analyticsCount(views)} views", tile) }
+    summary.topPaths.firstOrNull()?.let { (path, views) ->
+      StatFigure(topPageName(path, names[path], withKind = false), "Top page · ${analyticsCount(views)} views", tile)
+    }
     summary.topReferrers.firstOrNull()?.let { (host, views) -> StatFigure(host, "Top referrer · ${analyticsCount(views)} views", tile) }
   }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TrafficLists(summary: TrafficSummary) {
+private fun TrafficLists(summary: TrafficSummary, names: Map<String, SitePageLabel>) {
   fun rows(list: List<Pair<String, Double>>) = list.map { (key, views) -> key to analyticsCount(views) }
   FlowRow(horizontalArrangement = Arrangement.spacedBy(space(3f)), verticalArrangement = Arrangement.spacedBy(space(2f))) {
     val box = Modifier.widthIn(min = space(27.5f), max = space(60f))
-    TopList("Top pages", rows(summary.topPaths.take(5)), box)
+    TopList("Top pages", summary.topPaths.take(5).map { (path, views) -> topPageName(path, names[path], withKind = true) to analyticsCount(views) }, box)
     TopList("Top referrers", rows(summary.topReferrers.take(5)), box)
     TopList("Top campaign sources (UTM)", rows(summary.topUtmSources), box)
     TopList("Top campaigns (UTM)", rows(summary.topUtmCampaigns), box)

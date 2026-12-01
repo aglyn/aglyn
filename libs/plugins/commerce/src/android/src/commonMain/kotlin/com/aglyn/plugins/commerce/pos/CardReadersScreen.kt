@@ -157,6 +157,13 @@ fun CardReadersScreen(context: NativePluginContext) {
       .filter { it && !settingUpPayments && (readiness as? Load.Ready)?.value?.merchantReady == false }
       .collect { paymentsRecheck++ }
   }
+  // Sales tax may have been decided elsewhere meanwhile (AGL-4061). Back from the Taxes screen this screen is drawn
+  // again, which reads the store again.
+  LaunchedEffect(hostId, window) {
+    snapshotFlow { window.isWindowFocused }.drop(1)
+      .filter { it && (readiness as? Load.Ready)?.value?.tax?.needsDeciding == true }
+      .collect { refresh++ }
+  }
   val device by (collector?.state ?: remember { MutableStateFlow<CardCollectorState?>(null) }).collectAsState()
 
   Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -236,6 +243,27 @@ fun CardReadersScreen(context: NativePluginContext) {
                 onClick = { addingAddress = true },
                 modifier = Modifier.testTag("reader-address-add"),
               )
+            }
+            // Whether the store has decided sales tax (AGL-4061): beside the payments rows, read from the same answer,
+            // and never part of card readiness.
+            SalesTaxRow.of(value.tax)?.let { tax ->
+              AglynListItem(
+                title = "Sales tax",
+                supporting = tax.detail,
+                // The whole sentence: a refusal says what the owner has to change, and two lines cut it before it does.
+                supportingMaxLines = Int.MAX_VALUE,
+                icon = AglynIcons.named(if (tax.ready) "check_circle" else "warning"),
+                trailing = { StatusChip(tax.chip, tax.tone) },
+                modifier = Modifier.testTag("sales-tax-status"),
+              )
+              if (tax.decides) {
+                AglynListItem(
+                  title = DECIDE_SALES_TAX_LABEL,
+                  icon = AglynIcons.named("percent"),
+                  onClick = { context.navigate(COMMERCE_TAX_SCREEN) },
+                  modifier = Modifier.testTag("sales-tax-decide"),
+                )
+              }
             }
           }
         }

@@ -174,11 +174,11 @@ describe('one keystroke in the categories & collections card (AGL-3423)', () => 
       ) as HTMLElement,
     )
 
-  /** The Edit button on the list row that reads `name`. */
+  /** The list row that reads `name`: a click on it opens its editor. */
   const edit = (name: string) =>
-    [...document.querySelectorAll('p')]
-      .find((row) => row.textContent?.startsWith(name))
-      ?.parentElement?.querySelector('button') as HTMLElement
+    [...document.querySelectorAll('p')].find((row) =>
+      row.textContent?.startsWith(name),
+    ) as HTMLElement
 
   it('redraws only the category Name typed into, and neither list', async () => {
     await click(within(document.body).getByRole('button', { name: 'Add category' }))

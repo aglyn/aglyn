@@ -57,6 +57,12 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 
+jest.mock('next/navigation', () => ({
+  ...jest.requireActual('next/navigation'),
+  useRouter: () => ({ push: jest.fn() }),
+  usePathname: () => '/',
+}))
+
 /** Collaborators the SERVER says the site has. */
 const SERVER_SEATS = 60
 /**

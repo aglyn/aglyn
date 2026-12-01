@@ -101,6 +101,25 @@ export function monthlyRecurringCents(
   return 0
 }
 
+/**
+ * What turns a subscription's charged figures into the store currency's
+ * (AGL-4257): the store-currency amount less the charged one, per figure. A
+ * subscription sold in another currency stores it beside `totals`, so the
+ * monthly recurring figure is one more sum over the same query — a field a
+ * document lacks sums as nothing, which is exactly right for every
+ * subscription sold in the store currency. Undefined when there is nothing
+ * to add.
+ */
+export function subscriptionBaseTotalsDelta(
+  totals: { totalCents?: number; taxCents?: number } | null | undefined,
+  baseTotals: { totalCents?: number; taxCents?: number } | null | undefined,
+): { totalCents: number; taxCents: number } | undefined {
+  if (!totals || !baseTotals) return undefined
+  const delta = (key: 'totalCents' | 'taxCents') =>
+    Math.round((Number(baseTotals[key]) || 0) - (Number(totals[key]) || 0))
+  return { totalCents: delta('totalCents'), taxCents: delta('taxCents') }
+}
+
 /** The fields of a stored subscription the date line reads. */
 export interface SubscriptionDateFields {
   status?: unknown

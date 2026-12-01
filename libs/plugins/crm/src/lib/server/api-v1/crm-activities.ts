@@ -24,8 +24,8 @@
  * that turns out to be wrong is deleted and logged again, which keeps every
  * row's `at` and `byUid` the record of what was logged rather than what
  * somebody later wished had been. The one thing a `PATCH` takes is what
- * arrives AFTER the call: its recording (`mediaIds`) and its `transcript`,
- * on a call or a meeting. It also has to hang off
+ * arrives AFTER the call: its recording (`mediaIds`), its `transcript`, and
+ * who else was on it (`participantIds`), on a call or a meeting. It also has to hang off
  * something — a contact, a company or a deal — because an activity attached
  * to nothing is a sentence nobody can find from anywhere.
  */
@@ -37,8 +37,10 @@ import {
   CRM_ACTIVITY_KINDS,
   CRM_ACTIVITY_LOG_FULL_MESSAGE,
   type CrmActivityDirection,
+  activityKindTakesParticipants,
   activityKindTakesRecording,
   CRM_ACTIVITY_MEDIA_IDS_MAX,
+  CRM_ACTIVITY_PARTICIPANTS_MAX,
   CRM_ACTIVITY_RECORDING_KINDS,
   CRM_ACTIVITY_TRANSCRIPT_MAX,
   consentGroupForHost,
@@ -46,6 +48,7 @@ import {
   crmActivityDirection,
   crmActivityLogHasRoom,
   normalizeCrmActivityMediaIds,
+  normalizeCrmActivityParticipantIds,
   normalizeCrmActivityTranscript,
 } from '@aglyn/aglyn/server'
 import {
@@ -105,6 +108,7 @@ function activityView(doc: FirebaseFirestore.DocumentSnapshot) {
     direction: crmActivityDirection(data.kind, data.direction),
     mediaIds: normalizeCrmActivityMediaIds(data.mediaIds),
     transcript: typeof data.transcript === 'string' && data.transcript ? data.transcript : null,
+    participantIds: normalizeCrmActivityParticipantIds(data.participantIds, data.contactId),
     siteId: data.hostId ?? null,
     ...crmTimes(data as FirebaseFirestore.DocumentData),
   }
@@ -123,11 +127,58 @@ const ACTIVITY_WRITABLE = new Set([
   'direction',
   'mediaIds',
   'transcript',
+  'participantIds',
   'consentSiteId',
 ])
 
 /** What a `PATCH` may change: what arrives after the call. */
-const ACTIVITY_PATCHABLE = new Set(['mediaIds', 'transcript'])
+const ACTIVITY_PATCHABLE = new Set(['mediaIds', 'transcript', 'participantIds'])
+
+/**
+ * `participantIds` off a request body: everyone else on a call or a meeting,
+ * besides its `contactId`. `null` or `[]` is nobody else. Whether each one
+ * exists is {@link participantErrors}' question, which needs a read.
+ */
+function readParticipantsInput(
+  body: Record<string, unknown>,
+  kind: CrmActivityKind,
+  contactId: string | null | undefined,
+  values: { participantIds?: string[] },
+  errors: Record<string, string>,
+): void {
+  if (body.participantIds === undefined) return
+  if (body.participantIds === null) {
+    values.participantIds = []
+    return
+  }
+  if (!activityKindTakesParticipants(kind)) {
+    errors.participantIds = 'Only a call or a meeting names others on it'
+    return
+  }
+  if (
+    !Array.isArray(body.participantIds) ||
+    body.participantIds.some((id) => typeof id !== 'string' || !id.trim() || id.includes('/'))
+  ) {
+    errors.participantIds = 'Must be an array of contact ids'
+  } else if (body.participantIds.length > CRM_ACTIVITY_PARTICIPANTS_MAX) {
+    errors.participantIds = `At most ${CRM_ACTIVITY_PARTICIPANTS_MAX} others may be named`
+  } else {
+    values.participantIds = normalizeCrmActivityParticipantIds(body.participantIds, contactId)
+  }
+}
+
+/** Each named participant read: the first that is not a contact here is the error. */
+async function participantErrors(
+  ctx: ApiV1Context,
+  participantIds: readonly string[] | undefined,
+): Promise<Record<string, string>> {
+  if (!participantIds?.length) return {}
+  const found = await Promise.all(
+    participantIds.map((contactId) => crmRefErrors(ctx, { contactId })),
+  )
+  const missing = participantIds.find((_id, index) => Object.keys(found[index]).length)
+  return missing ? { participantIds: `No such contact in this organization: ${missing}` } : {}
+}
 
 /**
  * `mediaIds` and `transcript` off a request body, into `values` or `errors`.
@@ -182,6 +233,7 @@ interface ActivityInput {
   direction?: CrmActivityDirection
   mediaIds?: string[]
   transcript?: string
+  participantIds?: string[]
 }
 
 function readActivityInput(
@@ -244,6 +296,7 @@ function readActivityInput(
   }
 
   readRecordingInput(body, values.kind ?? 'note', values, errors)
+  readParticipantsInput(body, values.kind ?? 'note', values.contactId, values, errors)
 
   return Object.keys(errors).length ? { errors } : { values }
 }
@@ -261,15 +314,16 @@ async function createActivity(request: Request, ctx: ApiV1Context): Promise<Resp
   if ('errors' in parsed) return crmValidationFailed(ctx, 'activity', parsed.errors)
   const site = await readCrmSite(ctx, request, 'activity', body)
   if ('response' in site) return site.response
-  const [by, refs] = await Promise.all([
+  const [by, refs, participants] = await Promise.all([
     memberError(ctx, 'byUid', parsed.values.byUid),
     crmRefErrors(ctx, {
       contactId: parsed.values.contactId,
       companyId: parsed.values.companyId,
       dealId: parsed.values.dealId,
     }),
+    participantErrors(ctx, parsed.values.participantIds),
   ])
-  const refErrors = { ...by, ...refs }
+  const refErrors = { ...by, ...refs, ...participants }
   if (Object.keys(refErrors).length) {
     return crmValidationFailed(ctx, 'activity', refErrors)
   }
@@ -285,7 +339,7 @@ async function createActivity(request: Request, ctx: ApiV1Context): Promise<Resp
   const { claim } = claimed
 
   try {
-    const { kind, atMs, byUid, mediaIds, transcript, ...rest } = parsed.values
+    const { kind, atMs, byUid, mediaIds, transcript, participantIds, ...rest } = parsed.values
     const org = ctx.org as Record<string, unknown>
     // The per-record ceiling (AGL-2611): one aggregate on the record the
     // activity is filed under. A platform bound rather than a plan one, so
@@ -318,6 +372,7 @@ async function createActivity(request: Request, ctx: ApiV1Context): Promise<Resp
       ...createPayload({ ...rest, companyId }),
       ...(mediaIds?.length ? { mediaIds } : {}),
       ...(transcript ? { transcript } : {}),
+      ...(participantIds?.length ? { participantIds } : {}),
       ...stamp,
     })
     const view = activityView(await collection.doc(id).get())
@@ -331,7 +386,8 @@ async function createActivity(request: Request, ctx: ApiV1Context): Promise<Resp
 
 /**
  * `PATCH /v1/activities/{id}` — a call's recording and transcript, attached
- * after it was logged. Nothing else about the entry changes; `null` or `[]`
+ * after it was logged, and who else was on it. Nothing else about the entry
+ * changes; `null` or `[]`
  * takes the field off. The file itself is uploaded first (`POST /v1/media`,
  * `private: true`), and its id is what is attached here.
  */
@@ -343,8 +399,13 @@ async function patchActivity(
   const body = await readJsonBody(request)
   const errors: Record<string, string> = {}
   refuseUnknownKeys(body, ACTIVITY_PATCHABLE, 'activity', errors)
-  if (!Object.keys(errors).length && body.mediaIds === undefined && body.transcript === undefined) {
-    errors.mediaIds = 'Send mediaIds, transcript or both'
+  if (
+    !Object.keys(errors).length &&
+    body.mediaIds === undefined &&
+    body.transcript === undefined &&
+    body.participantIds === undefined
+  ) {
+    errors.mediaIds = 'Send mediaIds, transcript or participantIds'
   }
   if (Object.keys(errors).length) return crmValidationFailed(ctx, 'activity', errors)
   const claimed = await claimWrite(
@@ -362,8 +423,12 @@ async function patchActivity(
       return ApiErrors.notFound({ message: 'No such activity', headers: ctx.headers })
     }
     const kind = (snap.get('kind') as CrmActivityKind | undefined) ?? 'note'
-    const values: { mediaIds?: string[]; transcript?: string } = {}
+    const values: { mediaIds?: string[]; transcript?: string; participantIds?: string[] } = {}
     readRecordingInput(body, kind, values, errors)
+    readParticipantsInput(body, kind, snap.get('contactId') as string | undefined, values, errors)
+    if (!Object.keys(errors).length) {
+      Object.assign(errors, await participantErrors(ctx, values.participantIds))
+    }
     if (Object.keys(errors).length) {
       await claim.release()
       return crmValidationFailed(ctx, 'activity', errors)
@@ -375,6 +440,9 @@ async function patchActivity(
         : {}),
       ...(values.transcript !== undefined
         ? { transcript: values.transcript ? values.transcript : remove }
+        : {}),
+      ...(values.participantIds !== undefined
+        ? { participantIds: values.participantIds.length ? values.participantIds : remove }
         : {}),
       updatedAt: FieldValue.serverTimestamp(),
     })

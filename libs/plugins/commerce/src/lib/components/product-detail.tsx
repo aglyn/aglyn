@@ -52,6 +52,7 @@ import { BUNDLE_ID } from '../constants/bundle-common'
 import { generatePresetId } from '../utils/generate-preset-id'
 import { useStorefrontPurchaseEvent } from '../utils/use-storefront-purchase-event'
 import { addToCart } from '../utils/add-to-cart'
+import { storeImageSizing } from './store-image-sizing'
 import { CartFulfillmentChoice, useCartFulfillment } from './cart-fulfillment'
 import {
   HardwareTermsConsent,
@@ -918,6 +919,12 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
               component="img"
               src={galleryImage}
               alt={resolved.name}
+              // The resized copy, not the upload: the gallery sits beside the
+              // buying column from `md`, and takes the row below it.
+              {...storeImageSizing(
+                galleryImage,
+                '(min-width: 900px) 50vw, 100vw',
+              )}
               // DELIBERATELY NOT DEFERRED (AGL-2486). This is the gallery
               // hero at the top of a product page — the one image on this
               // surface that really is the LCP candidate, and the browser
@@ -957,6 +964,10 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
                   // Same resolver as the hero (AGL-1726) — a thumbnail is an
                   // `<img>` on the customer's page and leaks exactly as much.
                   src={Aglyn.siteRelativeMediaSrc(url, { hostId })}
+                  {...storeImageSizing(
+                    Aglyn.siteRelativeMediaSrc(url, { hostId }),
+                    '64px',
+                  )}
                   alt=""
                   onClick={() => setActiveImage(index)}
                   sx={{

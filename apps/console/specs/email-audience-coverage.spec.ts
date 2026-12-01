@@ -125,6 +125,19 @@ const PLATFORM_SENDERS: Record<string, string> = {
     "charged them for, never a site's visitor or contact; the send carries " +
     'the workspace system brand and is metered as platform mail ' +
     '(`meterPlatformEmail`).',
+  [join('libs', 'plugins', 'commerce', 'src', 'lib', 'server', 'tap-to-pay-launch-admin.ts')]:
+    "The Tap to Pay on iPhone launch announcement (AGL-4061): Aglyn telling " +
+    "the owners and admins of workspaces with a store that a feature of " +
+    "Aglyn's own POS app is available. The recipient is Aglyn's customer, " +
+    "never a site's visitor or contact; staff send it from a console route, " +
+    'it carries the workspace system brand and is metered as platform mail ' +
+    '(`meterPlatformEmail`).',
+  [join('libs', 'plugins', 'commerce', 'src', 'lib', 'server', 'tap-to-pay-launch.ts')]:
+    "The pure planner behind the Tap to Pay launch announcement: its one " +
+    '`sendEmail(` is the INJECTED `deps.sendEmail`, which ' +
+    '`tap-to-pay-launch-admin.ts` (above) supplies, so whose mail it is ' +
+    'is decided there. Named so the sweep does not read the injection as a ' +
+    'site speaking.',
   [join('libs', 'plugins', 'crm', 'src', 'lib', 'server', 'task-reminders-route.ts')]:
     "A task's reminder to the workspace member it is assigned to — Aglyn's " +
     "customer, never a site's visitor or contact — metered as platform mail " +
@@ -316,7 +329,10 @@ describe('the platform senders are named, not inferred', () => {
     // seller there, so it is platform mail by the same test as the rest.
     // 8 with the notice that 4G was turned off for an unpaid month
     // (AGL-4038): Aglyn billed that charge, so the same test again.
-    expect(Object.keys(PLATFORM_SENDERS).length).toBeLessThan(9)
+    // 10 with the Tap to Pay launch announcement (AGL-4061): Aglyn
+    // announcing its own POS feature to its own customers, and the pure
+    // planner whose injected sender the admin route supplies.
+    expect(Object.keys(PLATFORM_SENDERS).length).toBeLessThan(11)
   })
 })
 

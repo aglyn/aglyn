@@ -25,7 +25,7 @@
  * primary button writes. Contracts:
  *
  *  1. THE ROW OPENS A READ-ONLY VIEW. Clicking the row body opens the viewer.
- *  2. `EDIT` DOES NOT OPEN IT. A control inside the actions cluster is its own
+ *  2. `EDIT` DOES NOT OPEN IT. An item in the row's ⋮ menu is its own
  *     action; the row's handler must not also fire. Without the guard this
  *     leaves a read-only dialog stacked under the editor.
  *  3. `DELETE` DOES NOT OPEN IT. The same guard, on the control where the
@@ -33,9 +33,8 @@
  *  4. THE VIEWER TAKES NO INPUT. No field, no save, no destructive control.
  *     `Edit record` is a separate, named hand-off to the editor and writes
  *     nothing itself.
- *  5. IT IS REACHABLE BY KEYBOARD. A `<tr>` cannot be made a real activatable
- *     control without overriding the `row` role, so the keyboard's affordance
- *     is a genuine `<button>` in the actions cluster, announced as one.
+ *  5. IT IS REACHABLE BY KEYBOARD. Enter on a focused row opens it, and the
+ *     row's ⋮ is a genuine `<button>` whose menu holds View.
  *  6. IT SHOWS THE WHOLE RECORD. Fields the table's columns cannot show — a
  *     field declared without a display slot, and a stored value with no field
  *     in the model — are part of the record and appear.
@@ -282,9 +281,15 @@ const viewerIsOpen = () => screen.queryByText('View record') != null
 const expectViewerClosed = () =>
   waitFor(() => expect(screen.queryByText('View record')).toBeNull())
 
-/** The action button on the row showing `text`. */
-const rowButton = (text: string, name: string) =>
-  within(rowFor(text)).getByRole('button', { name })
+/** The row's ⋮ button; a record's menu is named after its title. */
+const rowMenuButton = (text: string) =>
+  within(rowFor(text)).getByRole('button', { name: `More actions for ${text}` })
+
+/** Opens the ⋮ menu on the row showing `text` and answers its item `name`. */
+const rowAction = (text: string, name: string) => {
+  fireEvent.click(rowMenuButton(text))
+  return within(screen.getByRole('menu')).getByRole('menuitem', { name })
+}
 
 describe('the row opens a read-only view', () => {
   it('opens the viewer when the row body is clicked', () => {
@@ -313,7 +318,7 @@ describe('the row opens a read-only view', () => {
 describe('the row controls are still their own actions', () => {
   it('Edit opens the editor and NOT the viewer', () => {
     mount()
-    fireEvent.click(rowButton('Kettle', 'Edit'))
+    fireEvent.click(rowAction('Kettle', 'Edit'))
     // The editor, by its own title.
     expect(screen.getByText('Edit record', { selector: 'h2' })).toBeTruthy()
     // The whole contract: the row's handler must not have fired too.
@@ -322,7 +327,7 @@ describe('the row controls are still their own actions', () => {
 
   it('Delete deletes and does NOT open the viewer', async () => {
     mount()
-    fireEvent.click(rowButton('Kettle', 'Delete'))
+    fireEvent.click(rowAction('Kettle', 'Delete'))
     await waitFor(() => expect(mockDeleteDoc).toHaveBeenCalled())
     expect(viewerIsOpen()).toBe(false)
   })
@@ -331,7 +336,7 @@ describe('the row controls are still their own actions', () => {
     // The other direction: a propagation guard must not be bought by
     // breaking the control it guards.
     mount()
-    fireEvent.click(rowButton('Grinder', 'Delete'))
+    fireEvent.click(rowAction('Grinder', 'Delete'))
     await waitFor(() => expect(mockDeleteDoc).toHaveBeenCalledTimes(1))
     expect(String(mockDeleteDoc.mock.calls[0][0])).toBe(
       'orgs/org-1/datasets/ds-1/records/rec-1',
@@ -340,35 +345,65 @@ describe('the row controls are still their own actions', () => {
 
   it('Edit still opens the row it was clicked on', () => {
     mount()
-    fireEvent.click(rowButton('Grinder', 'Edit'))
+    fireEvent.click(rowAction('Grinder', 'Edit'))
     expect(screen.getByDisplayValue('Grinder')).toBeTruthy()
   })
 })
 
 describe('the keyboard reaches it', () => {
-  it('offers a real button, announced as one', () => {
+  it('offers a real ⋮ button, announced as one', () => {
     mount()
-    const view = rowButton('Kettle', 'View')
+    const menu = rowMenuButton('Kettle')
     // A `<div onClick>` would satisfy neither of these.
-    expect(view.tagName).toBe('BUTTON')
-    expect(view.getAttribute('tabindex')).not.toBe('-1')
+    expect(menu.tagName).toBe('BUTTON')
+    expect(menu.getAttribute('tabindex')).not.toBe('-1')
   })
 
-  it('takes focus and activates from the keyboard', () => {
+  it('opens from the ⋮ menu’s View', () => {
     mount()
-    const view = rowButton('Kettle', 'View')
-    view.focus()
-    expect(document.activeElement).toBe(view)
-    // A focused native button activates on Enter and Space through the
-    // browser's own click synthesis, which is the affordance being claimed.
-    fireEvent.click(view)
+    const menu = rowMenuButton('Kettle')
+    menu.focus()
+    expect(document.activeElement).toBe(menu)
+    fireEvent.click(rowAction('Kettle', 'View'))
     expect(viewerIsOpen()).toBe(true)
   })
 
   it('opens the same record the row would', () => {
     mount()
-    fireEvent.click(rowButton('Grinder', 'View'))
+    fireEvent.click(rowAction('Grinder', 'View'))
     expect(within(viewer()).getByText('rec-1')).toBeTruthy()
+  })
+})
+
+/**
+ * The Records table's rows (2026-12-01): every action sits in ONE ⋮ menu per
+ * row, the same on every row, and the row itself opens the record.
+ */
+describe('the Records table rows', () => {
+  it('gives every row one ⋮ menu and no inline action buttons', () => {
+    mount()
+    expect(rowMenuButton('Kettle')).toBeTruthy()
+    expect(rowMenuButton('Grinder')).toBeTruthy()
+    for (const text of ['Kettle', 'Grinder']) {
+      for (const name of ['View', 'Edit', 'Delete']) {
+        expect(within(rowFor(text)).queryByRole('button', { name })).toBeNull()
+      }
+    }
+  })
+
+  it('holds View, Edit and Delete, in that order', () => {
+    mount()
+    fireEvent.click(rowMenuButton('Kettle'))
+    const labels = within(screen.getByRole('menu'))
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent)
+    expect(labels).toEqual(['View', 'Edit', 'Delete'])
+  })
+
+  it('opening the ⋮ menu does not open the record', () => {
+    mount()
+    fireEvent.click(rowMenuButton('Kettle'))
+    expect(viewerIsOpen()).toBe(false)
   })
 })
 

@@ -64,8 +64,20 @@ jest.mock('./activity-link-fields', () => ({
   ActivityLinkFields: (props: {
     picks: { contactId: string | null; related: { kind: string; id: string } | null }
     onChange: (picks: unknown) => void
+    participantIds?: string[]
+    onParticipantIdsChange?: (ids: string[]) => void
   }) => (
     <div>
+      <output data-testid="participants">
+        {props.participantIds === undefined ? 'hidden' : props.participantIds.join(',')}
+      </output>
+      <button
+        onClick={() =>
+          props.onParticipantIdsChange?.([...(props.participantIds ?? []), 'c-other', 'c-1'])
+        }
+      >
+        add participants
+      </button>
       <output data-testid="name">{props.picks.contactId ?? ''}</output>
       <output data-testid="related">
         {props.picks.related ? `${props.picks.related.kind}:${props.picks.related.id}` : ''}
@@ -486,5 +498,37 @@ describe('a call’s recording and transcript', () => {
   it('offers no recording on a note', () => {
     open('note')
     expect(screen.queryByTestId('activity-recording-fields')).toBeNull()
+  })
+})
+
+/*
+ * EVERYONE ON A CALL (AGL-4258). A call or a meeting names others besides
+ * its Name, filed once; a note offers no such field and keeps nobody.
+ */
+describe('everyone on a call', () => {
+  const { addDoc } = jest.requireMock('firebase/firestore') as { addDoc: jest.Mock }
+  beforeEach(() => addDoc.mockClear())
+  const open = (kind: 'call' | 'note') =>
+    render(<LogActivityDialog open onClose={() => undefined} scope={scope} link={{ contactId: 'c-1' }} kind={kind} />)
+
+  it('files the others on a call, never its own Name among them', async () => {
+    open('call')
+    expect(screen.getByTestId('participants').textContent).toBe('')
+    fireEvent.click(screen.getByRole('button', { name: 'add participants' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'What happened' }), {
+      target: { value: 'Three-way call' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Log' }))
+    await waitFor(() => expect(addDoc).toHaveBeenCalledTimes(1))
+    expect(addDoc.mock.calls[0][1]).toMatchObject({
+      kind: 'call',
+      contactId: 'c-1',
+      participantIds: ['c-other'],
+    })
+  })
+
+  it('offers no one else on a note', () => {
+    open('note')
+    expect(screen.getByTestId('participants').textContent).toBe('hidden')
   })
 })
