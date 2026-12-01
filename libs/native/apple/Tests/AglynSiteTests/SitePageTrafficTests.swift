@@ -29,6 +29,33 @@ final class SitePageTrafficTests: XCTestCase {
     XCTAssertEqual(classifyPagePath("/blog/page/0", context), .other)
   }
 
+  func testABuiltInPageIsNamedTheCoresAheadOfTheRoutingMap() {
+    let routed = PagePathContext(
+      routes: ["mine": "signin"], templateScreenIDs: [], recordSegments: ["products"], contentCollectionSlugs: [])
+    XCTAssertEqual(classifyPagePath("/signin", routed), .builtIn(title: "Sign in"))
+    XCTAssertEqual(classifyPagePath("/recover/", context), .builtIn(title: "Reset password"))
+    XCTAssertEqual(classifyPagePath("/search", context), .builtIn(title: "Search"))
+    XCTAssertEqual(classifyPagePath("/order-status", context), .builtIn(title: "Order status"))
+    let label = sitePageLabel(
+      "/search", .builtIn(title: "Search"), facts: SitePageFacts(routes: [:], origin: "https://a.aglyn.app", collections: []),
+      read: SitePageFound())
+    XCTAssertEqual(label.group, .builtIn)
+    XCTAssertEqual(label.title, "Search")
+    XCTAssertNil(label.note)
+    XCTAssertEqual(label.liveURL?.absoluteString, "https://a.aglyn.app/search")
+  }
+
+  func testTopPagesNameThePathTheWayTheConsoleDoes() {
+    let product = SitePageLabel(path: "/products/nova", group: SitePageGroup(id: "record:products", label: "Products"), title: "Nova")
+    XCTAssertEqual(topPageName("/products/nova", product, withKind: true), "Nova · Products")
+    XCTAssertEqual(topPageName("/products/nova", product, withKind: false), "Nova")
+    XCTAssertEqual(topPageName("products/nova", nil, withKind: true), "/products/nova")
+    let gone = SitePageLabel(path: "/wp-admin", group: .other, title: "/wp-admin", note: "No page answers this address now")
+    XCTAssertEqual(topPageName("/wp-admin", gone, withKind: true), "/wp-admin")
+    let removed = SitePageLabel(path: "/products/old", group: SitePageGroup(id: "record:products", label: "Products"), title: "/products/old")
+    XCTAssertEqual(topPageName("/products/old", removed, withKind: true), "/products/old")
+  }
+
   func testAnythingElseIsNotAPageOfTheSiteNow() {
     XCTAssertEqual(classifyPagePath("/wp-admin", context), .other)
     XCTAssertEqual(classifyPagePath("/products/a/b", context), .other)

@@ -566,16 +566,29 @@
      "priceUsd": 34,
      "maxPriceUsd": 34,
      "imageUrl": "/_static/starter/gallery-craft.jpg",
-     "soldOut": false
+     "soldOut": false,
+     "description": "A brass wax seal, two sticks of sealing wax and a small melting spoon, packed in a linen pouch. Enough for about forty seals on letters, invitations and gift tags.",
+     "seoDescription": "Brass wax seal, two sticks of sealing wax and a melting spoon in a linen pouch."
     },
     {
-     "id": "p-mug",
-     "name": "Stoneware mug",
-     "slug": "stoneware-mug",
-     "priceUsd": 28,
-     "maxPriceUsd": 28,
-     "imageUrl": "mug",
-     "soldOut": false
+     "id": "p-wax",
+     "name": "Sealing wax, dusty blue",
+     "slug": "sealing-wax-dusty-blue",
+     "priceUsd": 14,
+     "maxPriceUsd": 14,
+     "imageUrl": {
+      "photo": "craft",
+      "crop": [
+       1150,
+       150,
+       450,
+       560
+      ],
+      "alt": "Dusty blue sealing wax on a speckled plate"
+     },
+     "soldOut": false,
+     "description": "A pouch of dusty blue sealing wax, enough for about thirty seals. Melt a few pieces in a spoon over a tea light, pour, and press with any seal.",
+     "seoDescription": "Dusty blue sealing wax, enough for about thirty seals. Melt in a spoon and press with any seal."
     },
     {
      "id": "p-planter",
@@ -584,7 +597,9 @@
      "priceUsd": 42,
      "maxPriceUsd": 42,
      "imageUrl": "/_static/starter/gallery-plants.jpg",
-     "soldOut": false
+     "soldOut": false,
+     "description": "A glazed ceramic planter on a cotton rope hanger, sized for a small fern or a trailing pothos. It has a drainage hole and a matching saucer.",
+     "seoDescription": "Glazed ceramic planter on a cotton rope hanger, with a drainage hole and saucer."
     }
    ],
    "sections": [
@@ -1059,15 +1074,45 @@
    "posts": [
     {
      "title": "A week of one-pot dinners",
-     "excerpt": "Seven suppers, one pot, very few dishes."
+     "excerpt": "Seven suppers, one pot, very few dishes.",
+     "body": "Most weeknights we want dinner that is warm, filling and done in under an hour, with one pot to wash at the end. This is the week we cook when the calendar is full.\n\n## The plan\n\n- **Monday:** lentils with tomatoes and spinach, finished with lemon\n- **Tuesday:** chicken thighs braised with white beans and rosemary\n- **Wednesday:** a big pot of vegetable soup with pasta cooked right in it\n- **Thursday:** rice with peas, eggs and soy, stirred together at the end\n- **Friday:** chickpeas in coconut milk with whatever greens are left\n- **Saturday:** a slow beef and barley stew, started after lunch\n- **Sunday:** leftovers, reheated together and called a feast\n\n## What makes it work\n\nShop once, on Sunday, and cook the onions for two nights at a time. Keep a jar of stock, a lemon and a bag of frozen peas on hand: they rescue almost anything.\n\n**One rule:** taste before you serve. Most one-pot dinners need a little more salt or a squeeze of acid than you expect.",
+     "seoDescription": "Seven weeknight suppers that start and finish in the same pot, with a shopping list for the week.",
+     "cover": {
+      "file": "blog-ingredients.jpg",
+      "crop": [
+       0,
+       0,
+       840,
+       560
+      ],
+      "alt": "A frying pan beside a cutting board of fresh ingredients"
+     }
     },
     {
      "title": "What to grow on a windowsill",
-     "excerpt": "Herbs that forgive a missed watering."
+     "excerpt": "Herbs that forgive a missed watering.",
+     "body": "A sunny windowsill is enough for a small kitchen garden. You do not need a balcony or special lights, just a window that gets a few hours of sun.\n\n## Five easy herbs\n\n- **Mint** grows fast and fills its pot, so give it one of its own.\n- **Chives** come back every time you cut them.\n- **Thyme** likes to dry out between waterings, which makes it hard to neglect.\n- **Parsley** is slow to start and then keeps going for months.\n- **Basil** wants the most light: give it your sunniest spot.\n\n## Looking after them\n\nWater when the top of the soil feels dry, and less in winter. Turn the pots every week so they grow straight instead of leaning toward the glass.\n\nPick the top leaves first. Cutting just above a pair of leaves makes the plant branch and grow fuller, and it means there is always something fresh for the table.",
+     "seoDescription": "Five herbs that grow well indoors, need little care and forgive a missed watering.",
+     "cover": {
+      "photo": "plants",
+      "alt": "Potted plants on a sunny windowsill"
+     }
     },
     {
-     "title": "Learning to bake by hand",
-     "excerpt": "Notes from a year without a mixer."
+     "title": "How to build a better salad",
+     "excerpt": "A simple formula for salads that make a meal, not a side.",
+     "body": "A good salad is a full meal when it has a little of everything. We follow the same simple formula all year and change what goes in with the seasons.\n\n## The formula\n\n- **Greens:** a mix of soft and peppery leaves, like spinach and arugula.\n- **Something hearty:** beans, grains, a boiled egg or leftover roast vegetables.\n- **Something crunchy:** toasted seeds, nuts, croutons or thin-sliced radish.\n- **Something bright:** cherry tomatoes, citrus, herbs or a few pickled onions.\n\n## A dressing in a jar\n\nThree parts olive oil to one part vinegar or lemon juice, a spoon of mustard, a pinch of salt. Shake it in a jar and keep it in the fridge for the week.\n\n## Putting it together\n\nDress the hearty part first so it soaks up flavor, then toss in the greens just before you eat. Add the crunchy things last so they stay crisp.\n\n**Make it once and it becomes a habit:** a bowl of greens and a jar of dressing turn into lunch in five minutes.",
+     "seoDescription": "A simple formula for a salad that makes a meal: greens, something hearty, something crunchy and a dressing you mix in a jar.",
+     "cover": {
+      "file": "blog-ingredients.jpg",
+      "crop": [
+       400,
+       560,
+       800,
+       533
+      ],
+      "alt": "Spinach, arugula and a knife on a cutting board"
+     }
     }
    ],
    "sections": [

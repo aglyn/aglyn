@@ -460,9 +460,14 @@ describe('a record opens on its own page (AGL-4047)', () => {
   it('opens from the table instead of the View record dialog', async () => {
     pagedAnswer = { ...NO_RECORDS, rows: [{ $id: 'r1', values: { name: 'Custom cakes', duration: '45 min' } }] }
     await mount({ segments: ['ds-bakery'] })
-    fireEvent.click(screen.getByRole('button', { name: 'View' }))
+    fireEvent.click(screen.getByText('Custom cakes'))
     expect(mockRouter.push).toHaveBeenCalledWith('/acme/data/ds-bakery/records/r1')
     expect(screen.queryByRole('dialog')).toBeNull()
+    // The ⋮ menu's View goes to the same page.
+    mockRouter.push.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Custom cakes' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'View' }))
+    expect(mockRouter.push).toHaveBeenCalledWith('/acme/data/ds-bakery/records/r1')
   })
 
   it('returns to the dataset once the record is deleted', async () => {

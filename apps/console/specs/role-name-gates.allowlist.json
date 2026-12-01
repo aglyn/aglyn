@@ -62,9 +62,9 @@
       "note": "Locks the owner’s row as the target of an edit."
     },
     "apps/console/components/org-members-card.component.tsx": {
-      "count": 10,
+      "count": 11,
       "kind": "exception",
-      "note": "The owner hand-off option is the owner’s; the other lines sort the roster by role, list the roles a member may be given, and keep the owner’s own row from being edited."
+      "note": "The owner hand-off option is the owner’s; the other lines sort the roster by role, list the roles a member may be given, and keep the owner’s own row from being edited, the same rule on the row's ⋮ menu (every list row opens on click)."
     },
     "apps/console/components/settings/org-general-card.component.tsx": {
       "count": 1,
@@ -129,6 +129,11 @@
       "count": 2,
       "kind": "not-a-gate",
       "note": "Platform staff roles (super, billing) on a staff page, not a member’s role."
+    },
+    "libs/plugins/commerce/src/lib/server/tap-to-pay-launch.ts": {
+      "count": 1,
+      "kind": "not-a-gate",
+      "note": "Chooses who RECEIVES the Tap to Pay launch announcement (the workspace's owners and admins), not what anyone may do."
     },
     "libs/plugins/domains/src/lib/server/domain-emails.ts": {
       "count": 1,

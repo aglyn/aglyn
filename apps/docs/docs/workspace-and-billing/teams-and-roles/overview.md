@@ -23,7 +23,9 @@ ada@example.com. The filters and the search add up, and they are answered by the
 that reads the roster, so the table lists every member who matches, not a narrowing of
 the rows already on screen. Each filter in force shows as a chip above the table; see
 [Filter and search a list](../../getting-started/console-tour.md#filter-and-search). The
-role pickers and **Permissions** in each row work as before.
+role pickers and **Permissions** in each row work as before. Click a row to open that
+member's page; **Site access**, **Permissions** and **Remove** are in the ⋮ menu at the
+end of the row.
 
 ## The Team page {#team-page}
 
@@ -130,7 +132,7 @@ controls are switched off and name the permission.
 ### AI access for collaborators {#collaborator-ai-access}
 
 A site collaborator's AI access is decided **per site**, on the site's **Users**
-card: choose **Permissions** beside a collaborator (it takes **Manage site settings** on
+card: open the ⋮ menu on a collaborator's row and choose **Permissions** (it takes **Manage site settings** on
 that site or **Manage members** on the workspace) to see every permission that is
 set per site, AI's two among them — **Use AI assistance** (the assistant, copy
 rewrites, generating a section) and **Generate with AI** (AI generation jobs and AI
@@ -152,7 +154,7 @@ role, custom role and per-member overrides, set on their Team page — see
 [Custom roles & permissions](custom-roles.md#per-member-overrides). The exception is
 an editor of the whole workspace you give **Viewer** or **Author** access to this
 site: that takes this site's register and waivers from them (unless their custom
-role or own permissions keep them), and **Permissions** beside them gives either back
+role or own permissions keep them), and **Permissions** in the ⋮ menu on their row gives either back
 here — see
 [A site's access narrows its register and waivers](custom-roles.md#site-access-narrows).
 

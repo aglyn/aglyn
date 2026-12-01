@@ -54,6 +54,7 @@ import {
   type ProductPhotoFit,
 } from './product-photo-fit'
 import { PRODUCT_NAME_SX } from './product-name-lines'
+import { gridImageSizes, storeImageSizing } from './store-image-sizing'
 
 // Component ids are persisted in screen documents; never rename.
 export const ID: Aglyn.ComponentId = 'product-grid'
@@ -856,6 +857,11 @@ const ProductGrid = forwardRef<HTMLDivElement, ProductGridProps>(
                   component="img"
                   image={imageUrl}
                   alt={item.name}
+                  // The resized copy, not the upload (see store-image-sizing).
+                  {...storeImageSizing(
+                    imageUrl,
+                    gridImageSizes(desktopColumns, photoCards ? 2 : 1),
+                  )}
                   sx={
                     photoCards
                       ? {

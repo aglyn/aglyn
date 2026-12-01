@@ -194,6 +194,23 @@ async function handler(request: Request): Promise<Response> {
       actor: { uid: decoded.uid, via: 'system:starter' },
     })
     if (result.missing) return Response.json({ error: 'Unknown site' }, { status: 404 })
+    // The products or posts the style's Home page lists (2026-12-01), written
+    // before the cache is dropped so the first visit shows them. Never fails
+    // the starter: what is not written, the listing shows empty.
+    if (result.provisioned && styleStarter && styleId !== null) {
+      await resolveSiteStyleLooks()
+        ?.records?.(styleId, {
+          orgId: String(hostSnapshot.get('orgId') ?? ''),
+          hostId,
+          uid: decoded.uid,
+          siteName: String(hostSnapshot.get('displayName') ?? ''),
+          org: (org ?? null) as Readonly<Record<string, unknown>> | null,
+          now: new Date(),
+        })
+        .catch((error: unknown) => {
+          console.error('[hosts/starter] style records failed', error)
+        })
+    }
     if (result.provisioned) {
       // The holding page `/` answered until now is cached; the Home page is
       // live the moment it is written.

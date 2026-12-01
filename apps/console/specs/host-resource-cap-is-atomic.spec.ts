@@ -114,6 +114,12 @@ const mockScreensCollection = () => ({
   }),
   doc: (id: string) => ({
     id,
+    // The route reads the document at its id first, so a replay of its own
+    // create answers as made (AGL-4061).
+    get: async () => {
+      const screen = mockState.screens.get(id)
+      return { exists: Boolean(screen), get: (field: string) => screen?.[field], data: () => screen }
+    },
     create: (payload: Record<string, unknown>) => {
       // Firestore's `create` is not an upsert — it throws ALREADY_EXISTS, and
       // the route turns that into a 409. Modelled so a double-create can never

@@ -274,6 +274,8 @@ final class CommerceRegistrationTests: XCTestCase {
       ("/acme/hosts/shop/products/subscriptions?subscription=s1", .screen("commerce.subscription", with(["subscription": "s1", "subscriptionId": "s1"])), #line),
       // Point of sale: its hardware shop and the readers waiting to be set up (AGL-4038); the emails' `#pos-hardware`.
       ("/acme/hosts/shop/products/pos", .screen("commerce.hardware", site), #line),
+      // The Tap to Pay on iPhone launch push and email (AGL-4061): Card readers, starting its setup.
+      ("/acme/hosts/shop/products/pos?setUp=tapToPay", .screen("commerce.card-readers", with(["setUp": "tapToPay"])), #line),
     ]
     for (link, expected, line) in cases { XCTAssertEqual(registry.resolve(link), expected, link, line: line) }
   }

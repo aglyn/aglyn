@@ -24,6 +24,15 @@ import Observation
 struct CheckoutNotice: Equatable {
   let tone: AglynTone
   let message: String
+  /// A refusal the cashier has to act on (the store cannot take the sale yet): it stays until it is dismissed, where
+  /// a passing note goes by itself after a few seconds.
+  var staysUntilDismissed = false
+
+  init(tone: AglynTone, message: String, staysUntilDismissed: Bool = false) {
+    self.tone = tone
+    self.message = message
+    self.staysUntilDismissed = staysUntilDismissed
+  }
 }
 
 enum CheckoutStep: Equatable {

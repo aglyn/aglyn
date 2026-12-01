@@ -591,6 +591,45 @@ describe('storefront subscription renewals (AGL-1743)', () => {
    * one-time sale — keyed on the invoice id (the order's doc id) so the
    * transaction's redelivery guard covers it.
    */
+  /**
+   * A SUBSCRIPTION SOLD IN ANOTHER CURRENCY (AGL-4257) renews in it, at the
+   * rate locked at the first order, which rides the subscription's metadata.
+   * The cycle records its currency and the store-currency figures at that
+   * rate, as a one-time foreign order does.
+   */
+  it('records an NZD cycle in NZD with store-currency figures at the locked rate', async () => {
+    await deliver({
+      ...RENEWAL_INVOICE,
+      currency: 'nzd',
+      subscription_details: {
+        metadata: {
+          ...RENEWAL_INVOICE.subscription_details.metadata,
+          currency: 'nzd',
+          baseCurrency: 'usd',
+          fxRate: '1.8',
+        },
+      },
+    })
+
+    const invoice = invoiceDocs()[0] as any
+    expect(invoice.currency).toBe('nzd')
+    expect(invoice.baseCurrency).toBe('usd')
+    expect(invoice.fxRate).toBe(1.8)
+    expect(invoice.baseTotals.totalCents).toBe(5000)
+    const order = docs.get('hosts/host-1/orders/in_2') as any
+    expect(order.currency).toBe('nzd')
+    expect(order.baseCurrency).toBe('usd')
+    expect(order.baseTotals.totalCents).toBe(5000)
+  })
+
+  it('records a store-currency cycle with its currency alone, as before', async () => {
+    await deliver(RENEWAL_INVOICE)
+    const order = docs.get('hosts/host-1/orders/in_2') as any
+    expect(order.currency).toBe('usd')
+    expect(order.baseTotals).toBeUndefined()
+    expect((invoiceDocs()[0] as any).baseCurrency).toBeUndefined()
+  })
+
   it('mints an order for a physical cycle, on the subscription channel', async () => {
     await deliver(RENEWAL_INVOICE)
 

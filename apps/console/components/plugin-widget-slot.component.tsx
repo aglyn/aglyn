@@ -127,6 +127,8 @@ export const WIDGET_ZONE_LAYOUTS: Readonly<
   // The starter picker, a step of the Create site dialog, which lays it out
   // (AGL-4049).
   hostStarterPicker: 'bare',
+  // A question among Create site's own fields, which space them (AGL-4061).
+  hostCreateQuestions: 'bare',
   hostTheme: 'stack',
   // The font picker and the font installer among the theme editor's
   // Typography fields, which space them.

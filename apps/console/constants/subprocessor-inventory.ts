@@ -862,6 +862,12 @@ const DECLARED_EGRESS_HOSTS: Record<string, EgressHost> = {
     dataReceived:
       "The releasing team member's own Google credential and the publisher service account's name and scope. No customer, member or visitor record.",
   },
+  'developer.apple.com': {
+    disposition: 'no-request',
+    reason:
+      "A link in Apple's required Tap to Pay on iPhone disclaimer (`https://developer.apple.com/tap-to-pay/regions/`) in the launch email's footer (`libs/shared/util/email/src/lib/tap-to-pay-launch-emails.ts`, AGL-4061). Printed text a reader may follow; our code never requests it.",
+    dataReceived: 'Nothing from us. A recipient who opens the link visits Apple directly.',
+  },
   'www.apple.com': {
     disposition: 'no-request',
     reason:

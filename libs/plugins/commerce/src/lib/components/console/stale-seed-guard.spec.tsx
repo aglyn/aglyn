@@ -45,9 +45,9 @@
  * a false positive breaks the feature for every seller.
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { setSeedConfirmWaitMs } from '@aglyn/tenant-feature-instance/hooks/helpers/listen-confirmation'
-import { addDoc, getDoc, setDoc, updateDoc } from 'firebase/firestore'
+import { addDoc, deleteDoc, getDoc, setDoc, updateDoc } from 'firebase/firestore'
 import type { ReactNode } from 'react'
 import DiscountsCard from './discounts-card.component'
 import ProductEditorDialog from './product-editor-dialog.component'
@@ -265,10 +265,21 @@ beforeEach(() => {
   listener.status = 'success'
 })
 
-/** Open the row's editor and press Save. */
+/** Open the discount row's editor (a click on the row) and press Save. */
 function editFirstRowAndSave() {
-  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  fireEvent.click(screen.getByRole('group', { name: 'SPRING' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+}
+
+/** Open a discount row's ⋮ menu and pick one of its actions. */
+function discountAction(name: string) {
+  fireEvent.click(screen.getByRole('button', { name: 'More actions for SPRING' }))
+  fireEvent.click(screen.getByRole('menuitem', { name }))
+}
+
+/** A supplier row opens its editor on a click (no inline Edit button). */
+function openFirstSupplier() {
+  fireEvent.click(screen.getByRole('group', { name: 'Acme Fulfillment' }))
 }
 
 /** Long enough for a press that was going to write to have written. */
@@ -288,7 +299,7 @@ describe('SuppliersCard (AGL-1358)', () => {
     listener.fromCache = true
     render(<SuppliersCard hostId="host-1" />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    openFirstSupplier()
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Acme Logistics' },
     })
@@ -327,7 +338,7 @@ describe('SuppliersCard (AGL-1358)', () => {
   it('saves the edit onto the row the server confirms, on the first press', async () => {
     listener.fromCache = true
     const { rerender } = render(<SuppliersCard hostId="host-1" />)
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    openFirstSupplier()
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Acme Logistics' },
     })
@@ -352,7 +363,8 @@ describe('SuppliersCard (AGL-1358)', () => {
   it('SAVES normally once the server has confirmed the seed', async () => {
     render(<SuppliersCard hostId="host-1" />)
 
-    editFirstRowAndSave()
+    openFirstSupplier()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(setDoc).toHaveBeenCalledTimes(1))
     const [, payload] = (setDoc as jest.Mock).mock.calls[0]
@@ -379,12 +391,46 @@ describe('SuppliersCard (AGL-1358)', () => {
   })
 })
 
+/** The supplier rows (2026-12-01): a row opens its editor, actions sit in one ⋮ menu. */
+describe('SuppliersCard rows', () => {
+  it('gives each row one ⋮ menu and no inline Edit or Remove', () => {
+    render(<SuppliersCard hostId="host-1" />)
+    expect(
+      screen.getAllByRole('button', { name: /^More actions for / }),
+    ).toHaveLength(supplierDocs.length)
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
+  })
+
+  it('opens the supplier editor on a row click', () => {
+    render(<SuppliersCard hostId="host-1" />)
+    openFirstSupplier()
+    expect(screen.getByText('Edit supplier')).toBeTruthy()
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+      'Acme Fulfillment',
+    )
+  })
+
+  it('holds Edit and Remove in the menu, and Remove deletes after the confirm', async () => {
+    render(<SuppliersCard hostId="host-1" />)
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More actions for Acme Fulfillment' }),
+    )
+    const menu = await screen.findByRole('menu')
+    expect(
+      within(menu).getAllByRole('menuitem').map((item) => item.textContent),
+    ).toEqual(['Edit', 'Remove'])
+    fireEvent.click(within(menu).getByRole('menuitem', { name: /Remove/ }))
+    await waitFor(() => expect(deleteDoc).toHaveBeenCalledTimes(1))
+  })
+})
+
 describe('DiscountsCard (AGL-1358)', () => {
   it('KEEPS a Save pressed while the list is unconfirmed, and saves onto the server’s row', async () => {
     listener.fromCache = true
     const { rerender } = render(<DiscountsCard hostId="host-1" />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    discountAction('Edit')
     fireEvent.change(screen.getByLabelText('Code (blank = automatic)'), {
       target: { value: 'SUMMER' },
     })
@@ -468,7 +514,7 @@ describe('DiscountsCard Enable / Disable (AGL-3774)', () => {
     listener.fromCache = true
     render(<DiscountsCard hostId="host-1" />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Enable' }))
+    discountAction('Enable')
 
     await waitFor(() => expect(updateDoc).toHaveBeenCalledTimes(1))
     const [, payload] = (updateDoc as jest.Mock).mock.calls[0]
@@ -479,7 +525,7 @@ describe('DiscountsCard Enable / Disable (AGL-3774)', () => {
   it('switches an enabled discount off', async () => {
     render(<DiscountsCard hostId="host-1" />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Disable' }))
+    discountAction('Disable')
 
     await waitFor(() => expect(updateDoc).toHaveBeenCalledTimes(1))
     expect((updateDoc as jest.Mock).mock.calls[0][1]).toEqual({ enabled: false })

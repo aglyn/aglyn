@@ -24,6 +24,12 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 
+jest.mock('next/navigation', () => ({
+  ...jest.requireActual('next/navigation'),
+  useRouter: () => ({ push: jest.fn() }),
+  usePathname: () => '/',
+}))
+
 /** A built query, as the doubles below spell it: its path and constraints. */
 type MockQuery = { path: string; constraints: unknown[] }
 
@@ -262,10 +268,11 @@ describe('the collaborator roster filters through its query (AGL-3321)', () => {
     )
   })
 
-  it('keeps the Add form, the role pickers and each row\'s Remove', async () => {
+  it('keeps the Add form, the role pickers and each row\'s ⋮ menu', async () => {
     render(<HostMembersCard hostId="host-1" />)
     expect(screen.getByRole('button', { name: 'Add' })).toBeTruthy()
-    expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(2)
+    // The owner's row has no actions; each collaborator's has its ⋮ menu.
+    expect(screen.getAllByRole('button', { name: /^More actions for / })).toHaveLength(2)
     const grid = screen.getByRole('grid', { name: 'Site collaborators' })
     expect(grid.textContent).toContain('ann@example.test')
     expect(grid.textContent).toContain('Owner')

@@ -24,7 +24,7 @@ are covered by [Delivery apps](./delivery-apps.md), which work separately.
 
 Pickup is turned on per location, on the **Inventory locations** card on
 **Products → Shipping & delivery**, so buyers can collect orders there at the hours you set. On a
-location's row, choose **Pickup**, then:
+location's row, open the ⋮ menu and choose **Pickup**, then:
 
 1. Turn on **Buyers can pick up orders here**.
 2. Under **Pickup hours**, switch on each day buyers can collect, then pick the
@@ -33,7 +33,7 @@ location's row, choose **Pickup**, then:
 3. Add **Arrival instructions** if buyers need them, such as which door to use.
 4. Choose how long an order is **Usually ready in**, or leave it unsaid.
 
-Give the location an address too (**Add address** on its row), so buyers know
+Give the location an address too (click its row, or **Add address** in its ⋮ menu), so buyers know
 where to go. Every location with pickup on is offered at the cart, with your
 default location first.
 

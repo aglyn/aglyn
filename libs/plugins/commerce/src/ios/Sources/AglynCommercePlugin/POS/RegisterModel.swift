@@ -310,6 +310,17 @@ final class RegisterModel {
     Task { await shift.refresh() }
   }
 
+  /// The notice above Charge while the store has not decided sales tax (AGL-4061), or decided on something the
+  /// register refuses (AGL-2145); nil once it can sell.
+  var taxNotice: RegisterTaxNotice? { context.flatMap { RegisterTaxNotice($0.tax) } }
+
+  /// Asks the console again whether the store has decided sales tax, while it has not: back at the front, and back
+  /// from the Taxes screen, so the notice goes away by itself once the decision is saved.
+  func recheckTax() async {
+    guard context?.tax.needsDeciding == true, let loaded = try? await api.context() else { return }
+    context = loaded
+  }
+
   func loadContext() async {
     do {
       let loaded = try await api.context()
@@ -534,7 +545,11 @@ final class RegisterModel {
           tone: .warning, message: "No connection. The basket is kept; charge again when you are back online.")
       } else {
         openAttempt.answered()
-        toast = CheckoutNotice(tone: .error, message: (error as? ConsoleAPIError)?.message ?? "The sale could not be opened.")
+        // The route's refusal (a store that has not set up sales tax, a product it will not sell): the words the
+        // cashier needs to pass on, kept until they close them.
+        toast = CheckoutNotice(
+          tone: .error, message: (error as? ConsoleAPIError)?.message ?? "The sale could not be opened.",
+          staysUntilDismissed: true)
       }
     }
   }

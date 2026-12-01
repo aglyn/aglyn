@@ -52,6 +52,7 @@ const mockClaim = jest.fn(async (_input: Record<string, unknown>) => ({
 }))
 const mockLook = jest.fn(async (_style: string): Promise<Record<string, unknown> | null> => null)
 const mockStyleStarter = jest.fn(async (_style: string): Promise<Record<string, unknown> | null> => null)
+const mockStyleRecords = jest.fn(async (_style: string, _site: Record<string, unknown>) => ({ products: 0, posts: 0 }))
 let mockLooksRegistered = true
 const mockGuidedStart = jest.fn(async () => true)
 const mockFlagOn = jest.fn(async (_flag: string, _orgId: string) => true)
@@ -101,8 +102,18 @@ jest.mock('../constants/plugins.declarations.server.generated', () => ({
 jest.mock('@aglyn/aglyn/plugin-manager/plugin-site-style-looks', () => ({
   resolveSiteStyleLooks: () =>
     mockLooksRegistered
-      ? { look: (style: string) => mockLook(style), starter: (style: string) => mockStyleStarter(style) }
+      ? {
+          look: (style: string) => mockLook(style),
+          starter: (style: string) => mockStyleStarter(style),
+          records: (style: string, site: Record<string, unknown>) => mockStyleRecords(style, site),
+        }
       : null,
+}))
+const mockApplyAnswers = jest.fn(async (..._args: unknown[]) => [] as string[])
+jest.mock('@aglyn/aglyn/plugin-manager/plugin-site-create-answers', () => ({
+  readSiteCreateAnswers: jest.requireActual('@aglyn/aglyn/plugin-manager/plugin-site-create-answers')
+    .readSiteCreateAnswers,
+  applySiteCreateAnswers: (...args: unknown[]) => mockApplyAnswers(...args),
 }))
 jest.mock('@aglyn/aglyn/plugin-manager/plugin-site-starters', () => ({
   resolveSiteStarterSource: () =>
@@ -161,6 +172,7 @@ beforeEach(() => {
   mockLooksRegistered = true
   mockLook.mockResolvedValue(null)
   mockStyleStarter.mockResolvedValue(null)
+  mockStyleRecords.mockResolvedValue({ products: 0, posts: 0 })
   mockStaff = false
   mockOrg = { plan: 'pro', slug: 'acme' }
 })
@@ -201,6 +213,24 @@ describe('POST /api/hosts/create with the starter chosen (AGL-3761)', () => {
     const response = await create({ start: 'anything-else' })
     expect(mockClaim).toHaveBeenCalledWith(expect.objectContaining({ starter: true }))
     await expect(response.json()).resolves.toMatchObject({ guidedStart: false })
+  })
+})
+
+describe('POST /api/hosts/create with the plugins’ questions answered (AGL-4061)', () => {
+  it('hands the answers to the plugins once the site exists, with the new site’s plugins', async () => {
+    const response = await create({ start: 'starter', style: 'trades', answers: { commerce: { choice: 'none' } } })
+    expect(response.status).toBe(200)
+    expect(mockApplyAnswers).toHaveBeenCalledTimes(1)
+    const [answers, site, enabled] = mockApplyAnswers.mock.calls[0] as [unknown, unknown, string[]]
+    expect(answers).toEqual({ commerce: { choice: 'none' } })
+    expect(site).toEqual({ orgId: 'org-1', hostId: 'host-1', uid: 'user-1' })
+    expect(enabled).toContain('commerce')
+  })
+
+  it('asks nothing of the plugins with no answers, as before', async () => {
+    await create({ start: 'starter', style: 'trades' })
+    await create({ start: 'starter', style: 'trades', answers: 'commerce' })
+    expect(mockApplyAnswers).not.toHaveBeenCalled()
   })
 })
 
@@ -432,6 +462,29 @@ describe('POST /api/hosts/create with a style (AGL-4049)', () => {
     await expect(response.json()).resolves.toMatchObject({
       starterChoice: { listingId: null, kind: 'trades', mode: 'base', start: 'starter' },
     })
+  })
+
+  it('writes the records a style site lists, for the site just created (2026-12-01)', async () => {
+    mockStyleStarter.mockResolvedValue({ mode: 'base', facets: { kind: 'store' }, theme: null, screens: [{ slug: '/' }], layout: null })
+    const response = await create({ start: 'starter', style: 'store' })
+    expect(response.status).toBe(200)
+    expect(mockStyleRecords).toHaveBeenCalledWith(
+      'store',
+      expect.objectContaining({ orgId: 'org-1', hostId: 'host-1', uid: 'user-1', siteName: 'Royal Styles', now: expect.any(Date) }),
+    )
+  })
+
+  it('still creates the site when its records cannot be written', async () => {
+    mockStyleStarter.mockResolvedValue({ mode: 'base', facets: { kind: 'blog' }, theme: null, screens: [{ slug: '/' }], layout: null })
+    mockStyleRecords.mockRejectedValue(new Error('firestore down'))
+    const response = await create({ start: 'starter', style: 'blog' })
+    expect(response.status).toBe(200)
+  })
+
+  it('writes no records for a site without its style site, or for a guided start', async () => {
+    await create({ start: 'starter', style: 'store' })
+    await create({ style: 'auto' })
+    expect(mockStyleRecords).not.toHaveBeenCalled()
   })
 
   it('creates the site in the style\'s look when its own site cannot be read', async () => {

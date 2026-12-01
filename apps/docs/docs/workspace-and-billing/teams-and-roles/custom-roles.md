@@ -89,7 +89,7 @@ permission for a member counts as granting it, so you can only keep one you hold
 yourself.
 
 To give a permission that follows the site role back on one site only, open the
-site's **Users** card and choose **Permissions** beside them. The dialog lists just
+site's **Users** card, open the ⋮ menu on their row and choose **Permissions**. The dialog lists just
 the permissions that follow the site role for them, each **Allow**, **Deny** or
 **Inherit** (what their narrower access leaves). Allowing **Sell at the register**
 opens the register to sell and nothing else; allowing **Use the point of sale** gives
@@ -193,7 +193,7 @@ access there. An editor of the whole workspace given **Viewer** access to one si
 example, can't edit alongside others on that site or open its edit bar unless the site
 grants them **Edit site content**. A custom role or a per-member override can then grant
 or deny any of them, and it applies on every site the member can reach. For someone added to one site
-only, set them for that site in its **Users** card: choose **Permissions** beside them.
+only, set them for that site in its **Users** card: open the ⋮ menu on their row and choose **Permissions**.
 
 ### Order permissions {#order-permissions}
 
@@ -236,7 +236,7 @@ deny either one, and it applies on every site the member can reach. **Book walk-
 and change guests** follows **Manage reservations** until a role or a member sets it,
 and it can be allowed on its own: the staff at your check-in window can book walk-ins
 without changing anyone's booking. For someone added to one site only, set either one
-for that site in its **Users** card: choose **Permissions** beside them.
+for that site in its **Users** card: open the ⋮ menu on their row and choose **Permissions**.
 
 ### Booking permissions {#booking-permissions}
 

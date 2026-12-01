@@ -600,6 +600,10 @@ struct CreateSiteSheet: View {
   /// "Start in preview" (AGL-4086): only the team sees the site until it is made public. Off for a starter site, as the
   /// console's default (`sitePreviewStartsOn`).
   @State private var startInPreview = sitePreviewStartsOn("starter")
+  /// The plugins' questions (AGL-4061): each widget's answer, by its plugin, sent with the create. None is required.
+  @State private var answers: [String: JSONValue] = [:]
+  /// An answer that cannot be saved as it stands, by plugin: the create is refused with its sentence (AGL-4061).
+  @State private var answerProblems: [String: String] = [:]
 
   private var usingStarters: Bool { startersOffered == true && pickerShown != false }
 
@@ -738,6 +742,7 @@ struct CreateSiteSheet: View {
       }
     } below: {
       brandSection
+      if !context.slotWidgets(CreateQuestionsZone.slot).isEmpty { questionsSection }
       if usingStarters {
         starterSection
       } else if startersOffered == false || pickerShown == false {
@@ -803,6 +808,19 @@ struct CreateSiteSheet: View {
         .textCase(nil).accessibilityAddTraits(.isHeader)
     } footer: {
       Text(SiteBrandFiles.hint)
+    }
+  }
+
+  /// The console's `hostCreateQuestions` zone (AGL-4061): one question per plugin that asks one, each answer optional.
+  private var questionsSection: some View {
+    Section {
+      SlotWidgets(context: context, slot: CreateQuestionsZone.slot)
+        .environment(
+          \.createQuestionsZone,
+          CreateQuestionsZone(
+            orgID: orgID, disabled: runner.busy,
+            answer: { pluginID, value in answers[pluginID] = value },
+            problem: { pluginID, problem in answerProblems[pluginID] = problem }))
     }
   }
 
@@ -920,9 +938,16 @@ struct CreateSiteSheet: View {
       guard let style else { return }
       start = .style(style)
     }
-    let (name, subdomain, files, preview) = (name, subdomain, brandFiles, startInPreview)
+    // A question answered in a way that cannot be saved: said, rather than the site made without the answer given.
+    if let problem = answerProblems.values.sorted().first {
+      runner.error = problem
+      return
+    }
+    let (name, subdomain, files, preview, answers) = (name, subdomain, brandFiles, startInPreview, answers)
     runner.run {
-      switch try await createSite(context.api, orgID: orgID, name: name, subdomain: subdomain, start: start, preview: preview) {
+      switch try await createSite(
+        context.api, orgID: orgID, name: name, subdomain: subdomain, start: start, preview: preview, answers: answers)
+      {
       case .created(let hostID, _):
         // The logo, dark logo and favicon go in now the site has a library. A file that does not make it never costs
         // the site: it is said once, here, before the site opens.

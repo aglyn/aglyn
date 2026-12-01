@@ -158,6 +158,9 @@ data class ScreenSession(
       put("app", buildJsonObject {
         put("origin", origin)
         put("passkeyRp", passkeyRelyingParty)
+        // What a page someone else hosts (Stripe's payments set-up) is asked to hand back to (AGL-4061): the connect route's
+        // `returnTo` for this app, absent where nothing claims the return (the desktop), so the body leaves it out.
+        put("returnTo", com.aglyn.core.HostedPageReturn.returnToHere)
         // The platform's name, for words the console prints with it ("Aglyn staff · support").
         put("brand", com.aglyn.core.AglynConfig.DEFAULT_BRAND_NAME)
         // Whether this build may take or start a payment to Aglyn (off in a store build, the owner's decision of 2026-11-19),
@@ -258,7 +261,11 @@ class ScreenModel(
     private set
   /** A spec's fixed rows (`constants`) read as `const`. */
   var context: JsonElement by mutableStateOf(
-    ScreenContext.with(spec.raw.obj("constants")?.let { ScreenContext.with(initial, "const", it) } ?: initial, "session", sessionValue(emptyList(), emptySet())),
+    ScreenContext.with(
+      ScreenContext.with(spec.raw.obj("constants")?.let { ScreenContext.with(initial, "const", it) } ?: initial, "session", sessionValue(emptyList(), emptySet())),
+      "recheck",
+      JsonObject(mapOf("running" to JsonPrimitive(false), "waitedOut" to JsonPrimitive(false))),
+    ),
   )
     private set
   /** What the person has done on this screen since it opened, newest first: `{ at, text, confirmed }` (`session.log`). */
@@ -285,6 +292,56 @@ class ScreenModel(
 
   /** Makes a passkey through the platform; the screen sets it (null where the device cannot). */
   var createPasskey: PasskeyCreator? = null
+
+  /** A `recheck` is asking now (`recheck.running`): its loads run, and the screen may say it is checking. */
+  var rechecking: Boolean by mutableStateOf(false)
+    private set
+  /** The last run's waits ran out while its `again` still held (`recheck.waitedOut`): the screen says so, not "checking". */
+  var recheckWaitedOut: Boolean by mutableStateOf(false)
+    private set
+
+  private fun publishRecheck(running: Boolean, waitedOut: Boolean? = null) {
+    rechecking = running
+    if (waitedOut != null) recheckWaitedOut = waitedOut
+    context = ScreenContext.with(
+      context,
+      "recheck",
+      JsonObject(mapOf("running" to JsonPrimitive(running), "waitedOut" to JsonPrimitive(recheckWaitedOut))),
+    )
+    applyDerived()
+  }
+
+  /** Whether the screen's `recheck` asks once now that it has opened: its `open` and `when` hold over the first answer. */
+  val recheckOnOpen: Boolean
+    get() {
+      val recheck = spec.recheck ?: return false
+      val open = recheck.open ?: return false
+      return ScreenValues.condition(open, context) && ScreenValues.condition(recheck.whenCondition, context)
+    }
+
+  /**
+   * The screen's `recheck` (AGL-4061): while its `when` holds, loads again with `recheck.running` set, and while `again`
+   * holds over the answer, again after each of its waits ([RecheckSpec.waits]); waits that run out with `again` still
+   * holding set `recheck.waitedOut`. A screen without one just loads again. Cancelling the caller (the screen closing,
+   * the app leaving the foreground) ends it; [sleep] is the wait, replaced in tests.
+   */
+  suspend fun recheck(sleep: suspend (Double) -> Unit = { kotlinx.coroutines.delay((it * 1000).toLong()) }) {
+    val recheck = spec.recheck ?: return load()
+    if (!ScreenValues.condition(recheck.whenCondition, context)) return
+    if (recheckWaitedOut) publishRecheck(false, waitedOut = false)
+    for (wait in listOf(0.0) + recheck.waits) {
+      if (wait > 0) sleep(wait)
+      if (!ScreenValues.condition(recheck.whenCondition, context)) return
+      publishRecheck(true)
+      try {
+        load()
+      } finally {
+        publishRecheck(false)
+      }
+      if (recheck.again == null || !ScreenValues.condition(recheck.again, context)) return
+    }
+    publishRecheck(false, waitedOut = true)
+  }
 
   /** Seeds data without a network (previews, snapshot tests). */
   fun seed(data: JsonElement) {

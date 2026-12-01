@@ -79,6 +79,7 @@ import { EMAIL_NODE_ROOT_ID } from './email-render'
 import { domainSystemEmailTemplates } from './domain-emails'
 import { posHardwareSystemEmailTemplates } from './pos-hardware-emails'
 import { posCellularSystemEmailTemplates } from './pos-cellular-emails'
+import { tapToPayLaunchSystemEmailTemplates } from './tap-to-pay-launch-emails'
 import { RISK_NOTICE_SYSTEM_EMAIL_TEMPLATES } from './risk-notice-emails'
 import { retentionSystemEmailTemplates } from './retention-emails'
 import { SITE_CARE_SYSTEM_EMAIL_TEMPLATES } from './site-care-emails'
@@ -169,6 +170,11 @@ export interface SystemEmailTemplateDefinition {
   deliveredBy: SystemEmailDeliveredBy
   /** Subject used when no template has been published. */
   defaultSubject: string
+  /**
+   * The inbox preview line used when no template has been published, or a
+   * published one leaves its own blank (AGL-4061). Absent: none.
+   */
+  defaultPreheader?: string
   mergeTokens: SystemEmailMergeToken[]
   /**
    * Starting content for the first version staff design (AGL-764). Every
@@ -2043,6 +2049,9 @@ export const SYSTEM_EMAIL_TEMPLATES: readonly SystemEmailTemplateDefinition[] =
     // 4G for a workspace's card readers turned off for an unpaid month
     // (AGL-4038), whose key and copy live in `pos-cellular-emails.ts`.
     ...posCellularSystemEmailTemplates(SAMPLE_CONSOLE_ORIGIN),
+    // Apple's Tap to Pay on iPhone launch email (AGL-4061), whose key and
+    // Apple's approved copy live in `tap-to-pay-launch-emails.ts`.
+    ...tapToPayLaunchSystemEmailTemplates(SAMPLE_CONSOLE_ORIGIN),
   ].map((entry) => ({
     ...entry,
     mergeTokens: [...entry.mergeTokens, ...BRAND_MERGE_TOKENS],

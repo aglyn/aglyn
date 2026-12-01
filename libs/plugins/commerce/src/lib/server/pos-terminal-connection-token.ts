@@ -23,10 +23,12 @@ import {
   createPosTerminalConnectionToken,
   ensurePosTerminalLocation,
   posMerchantAccount,
+  posMerchantStanding,
   posTerminalLocationId,
   posTerminalRecordedLocationId,
   type PosTerminalAddress,
 } from './pos-terminal'
+import { posTaxStep } from './pos-tax-step'
 
 /**
  * `POST /api/commerce/pos-terminal-connection-token` (AGL-3618): what the
@@ -44,7 +46,12 @@ import {
  *   account id and display name, and test mode; or a 409 whose `code` names
  *   what is missing: `terminal-unavailable`, `merchant-not-ready`,
  *   `location-required`.
- * - `status`: the same readiness as booleans, minting nothing.
+ * - `status`: the same readiness as booleans, minting nothing, and
+ *   `merchantAccount`: whether the store has a Stripe account at all, ready
+ *   or not, so an app that finds it not ready asks Stripe (the connect
+ *   route's `sync`) only when there is an account to ask about (AGL-4061);
+ *   and `taxDecided` / `canDecideTax` / `taxRefusal`, the "Sales tax" row (`posTaxStep`),
+ *   which card readiness never reads.
  * - `location`: registers the site's Location from an address, once.
  */
 export const posTerminalConnectionTokenHandler: PluginApiHandler = async (req, res) => {
@@ -81,15 +88,20 @@ export async function terminalReadiness(staff: PosStaff) {
   const available = posTerminalAvailable()
   // Any recorded Location counts: one made on the platform before the store
   // moved to its own Stripe account is made again there at the next token.
-  const [merchant, locationId] = await Promise.all([
-    posMerchantAccount(staff.hostId, staff.org),
+  const [standing, locationId, tax] = await Promise.all([
+    posMerchantStanding(staff.hostId, staff.org),
     posTerminalRecordedLocationId(staff.hostId),
+    posTaxStep(staff),
   ])
   return {
     available,
     testMode: posStripeTestMode(),
-    merchantReady: Boolean(merchant),
+    merchantReady: Boolean(standing.merchant),
+    merchantAccount: standing.hasAccount,
     locationReady: Boolean(locationId),
+    taxDecided: tax.taxDecided,
+    canDecideTax: tax.canDecideTax,
+    taxRefusal: tax.taxRefusal,
   }
 }
 

@@ -170,6 +170,30 @@ export function useCanEditActivity(
   )
 }
 
+/**
+ * A record's own rows and the calls it is one of the others on, as one list:
+ * newest first, each entry once, and only the rows `readTokens` may see (the
+ * second list was read without the `visibleTo` clause; see
+ * `useActivityWindow`). `null` tokens is the organization level, which sees
+ * all of them.
+ */
+export function mergeActivityWindows(
+  own: readonly CrmActivityRow[],
+  participating: readonly CrmActivityRow[],
+  readTokens: readonly string[] | null,
+): CrmActivityRow[] {
+  if (!participating.length) return [...own]
+  const visible = (row: CrmActivityRow) => {
+    if (!readTokens) return true
+    return (row.visibleTo ?? []).some((token) => readTokens.includes(token))
+  }
+  const byId = new Map<string, CrmActivityRow>()
+  for (const row of own) byId.set(row.$id, row)
+  for (const row of participating) if (!byId.has(row.$id) && visible(row)) byId.set(row.$id, row)
+  const atOf = (row: CrmActivityRow) => (typeof row.atMs === 'number' ? row.atMs : 0)
+  return [...byId.values()].sort((a, b) => atOf(b) - atOf(a))
+}
+
 /** How many rows a "show more" step adds, and how many the first paint reads. */
 export const ACTIVITY_PAGE_SIZE = 100
 
@@ -240,20 +264,51 @@ export function useActivityWindow(
     [firestore, dataScope, readTokens, contactId, companyId, dealId, leadId],
     { idField: '$id', pageSize },
   )
+  /*
+   * EVERYONE ELSE ON A CALL (AGL-4258). A contact's timeline also lists the calls and
+   * meetings that name them among `participantIds`, the ones whose **Name**
+   * is somebody else. That listener cannot carry the `visibleTo` clause:
+   * Firestore takes one array filter per query, and both are arrays. So it
+   * opens only for a reader the rules admit without the clause, an org-wide
+   * member, and a site's view keeps to that site's tokens by filtering the
+   * rows here, the same predicate the clause states. A member scoped to some
+   * sites still sees the call on its Name's timeline, the company's and the
+   * deal's. Indexed by `(participantIds CONTAINS, atMs DESC)`.
+   */
+  const membership = useScopeTokens(contactId ? scope.orgId : undefined)
+  const participantsReadable = Boolean(contactId) && membership.loaded && membership.orgWide
+  const participating = usePagedCollection<CrmActivityRow>(
+    (pageLimit) => {
+      if (!dataScope || !contactId || !participantsReadable) return null
+      return query(
+        collection(firestore, dataScope[0], dataScope[1], Aglyn.CRM_COLLECTIONS.activities),
+        where('participantIds', 'array-contains', contactId),
+        orderBy('atMs', 'desc'),
+        limit(pageLimit),
+      )
+    },
+    [firestore, dataScope, contactId, participantsReadable],
+    { idField: '$id', pageSize },
+  )
   const windowSize = paged.pageSize * (paged.page + 1)
   // The probe row is the one past the window; it says "more exists" and is
   // never shown.
   const rows = useMemo(
-    () => (paged.data ?? []).slice(0, windowSize),
-    [paged.data, windowSize],
+    () =>
+      mergeActivityWindows(
+        paged.data ?? [],
+        participantsReadable ? (participating.data ?? []) : [],
+        readTokens,
+      ).slice(0, windowSize),
+    [paged.data, participating.data, participantsReadable, readTokens, windowSize],
   )
-  const showMore = useCallback(
-    () => paged.setPage(paged.page + 1),
-    [paged],
-  )
+  const showMore = useCallback(() => {
+    paged.setPage(paged.page + 1)
+    participating.setPage(participating.page + 1)
+  }, [paged, participating])
   return {
     rows,
-    hasMore: paged.hasMore,
+    hasMore: paged.hasMore || (participantsReadable && participating.hasMore),
     showMore,
     status: paged.status,
     /** Whether the listener has a scope to read at all. */

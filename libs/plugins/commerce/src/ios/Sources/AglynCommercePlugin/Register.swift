@@ -123,6 +123,9 @@ public func registerCommerceNative(_ r: NativePluginRegistrar) {
   r.deepLink("commerce.shipping-page", path: "/products/shipping", screen: "commerce.settingsShipping")
   // Products › Point of sale, and the hardware emails' `#pos-hardware` (AGL-4038): the Hardware screen.
   r.deepLink("commerce.pos-page", path: "/products/pos", screen: commerceHardwareScreen)
+  // The Tap to Pay on iPhone launch push and email (AGL-4061): Card readers, starting Set up Tap to Pay on iPhone when
+  // `setUp=tapToPay` (`TapToPaySetUpScreen.params`). Aglyn POS only: the Aglyn app has no Card readers screen.
+  r.deepLink("commerce.tap-to-pay-link", path: "/products/pos?setUp=:setUp", screen: commerceCardReadersScreen)
   r.deepLink("commerce.notifications-page", path: "/products/notifications", screen: "commerce.settingsNotifications")
 
   r.tab("commerce.orders-tab", title: "Orders", icon: "bag", screen: commerceOrdersScreen, order: 100)
@@ -136,6 +139,10 @@ public func registerCommerceNative(_ r: NativePluginRegistrar) {
   }
   r.widget("commerce.quote-from-contact", title: "Start a quote", order: 10, slot: crmRecordActionsZone) { context in
     QuoteStartFromContactWidget(context: context)
+  }
+  // "Do you charge sales tax?" in Create site (AGL-4061), as the console's `hostCreateQuestions` zone asks it.
+  r.widget("commerce.new-store-tax", title: "Sales tax", order: 10, slot: CreateQuestionsZone.slot) { _ in
+    NewStoreTaxQuestionWidget()
   }
   r.widget("commerce.to-ship", title: "To ship", order: 90, size: .half, requiresSite: true) { context in
     OrdersToShipWidget(context: context)

@@ -19,13 +19,14 @@
 import { TransferResumeImport } from '@aglyn/aglyn/app-utils/transfer-resume-import'
 import { pluginDocsHelp, useTransferLauncher } from '@aglyn/aglyn'
 import { mdiTrashCanOutline } from '@aglyn/shared-data-mdi'
-import { CardDisplay, MdiIcon } from '@aglyn/shared-ui-jsx'
+import { CardDisplay } from '@aglyn/shared-ui-jsx'
 import ListFilterChips from '@aglyn/shared-ui-jsx/components/list-filter-chips.component'
 import { ListPagination } from '@aglyn/shared-ui-jsx/components/list-pagination.component'
 import ListQueryNotices, {
   listQueryRefusals,
 } from '@aglyn/shared-ui-jsx/components/list-query-notices.component'
 import {
+  ListRowActions,
   ListTable,
   listActionsColumn,
   type ListTableProps,
@@ -35,7 +36,7 @@ import { useListGridFilter } from '@aglyn/shared-ui-jsx/hooks/use-list-grid-filt
 import { useListColumnSort } from '@aglyn/shared-ui-jsx/hooks/use-list-column-sort'
 import type { ListQuerySort } from '@aglyn/shared-ui-jsx/const/list-query-plan'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
-import { Button, Chip, IconButton, Stack, TextField, Typography } from '@mui/material'
+import { Button, Chip, Stack, TextField, Typography } from '@mui/material'
 import { useState } from 'react'
 import { OUTREACH_DO_NOT_CONTACT_TRANSFER_KEY } from '../constants/transfer-resources'
 import { normalizeOutreachDomain } from '../engine/do-not-contact-domain'
@@ -102,7 +103,10 @@ function addedOn(entry: OutreachDoNotContactDomainEntry): string {
   return new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' }).format(entry.addedAtMs)
 }
 
-/** The grid's columns; the remove button names its domain for a screen reader. */
+/**
+ * The grid's columns. A domain has no editor, so a row opens nothing; its ⋮
+ * menu, named for its domain, holds Remove.
+ */
 function domainColumns(
   busy: boolean,
   remove: (domain: string) => void,
@@ -146,16 +150,21 @@ function domainColumns(
       { field: 'detail', headerName: 'Detail', flex: 1, minWidth: 160 },
       listActionsColumn(
         (row) => (
-          <IconButton
-            size="small"
-            aria-label={DO_NOT_CONTACT_DOMAIN_LABELS.remove(row.domain)}
-            disabled={busy}
-            onClick={() => remove(row.domain)}
-          >
-            <MdiIcon path={mdiTrashCanOutline.path} fontSize="small" />
-          </IconButton>
+          <ListRowActions
+            label={row.domain}
+            items={[
+              {
+                key: 'remove',
+                label: 'Remove',
+                icon: { path: mdiTrashCanOutline.path },
+                destructive: true,
+                disabled: busy,
+                onClick: () => remove(row.domain),
+              },
+            ]}
+          />
         ),
-        { width: 72 },
+        { width: 64 },
       ),
     ],
     DOMAIN_FILTER_FIELDS,

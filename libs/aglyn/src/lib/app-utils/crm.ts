@@ -1334,6 +1334,48 @@ export interface CrmActivity extends CrmScoped {
    * AI on its own — see {@link CRM_ACTIVITY_TRANSCRIPT_MAX}.
    */
   transcript?: string
+  /**
+   * Everyone else on a call or a meeting: contacts besides the one **Name**
+   * holds (`contactId`). The entry shows on each of their timelines too, and
+   * still once on the company's and the deal's, because those list by their
+   * own fields. Never holds `contactId` itself; see
+   * {@link normalizeCrmActivityParticipantIds}. Absent on an entry with nobody
+   * else.
+   */
+  participantIds?: string[]
+}
+
+/*==========================================
+ * EVERYONE ON A CALL OR A MEETING (AGL-4258)
+ *=========================================*/
+
+/** The most other people one call or meeting names besides its **Name**. */
+export const CRM_ACTIVITY_PARTICIPANTS_MAX = 10
+
+/** Whether an activity of this kind can name more than one person: a call, and a meeting. */
+export function activityKindTakesParticipants(kind: unknown): boolean {
+  return activityKindTakesRecording(kind)
+}
+
+/**
+ * The others on a call as stored: ids only, each once, never the entry's own
+ * **Name** (it is on that timeline already), in the order given, capped.
+ */
+export function normalizeCrmActivityParticipantIds(
+  value: unknown,
+  contactId?: string | null,
+): string[] {
+  if (!Array.isArray(value)) return []
+  const primary = typeof contactId === 'string' ? contactId.trim() : ''
+  const seen = new Set<string>()
+  for (const raw of value) {
+    if (typeof raw !== 'string') continue
+    const id = raw.trim()
+    if (!id || id === primary || id.includes('/') || id.length > 128) continue
+    seen.add(id)
+    if (seen.size >= CRM_ACTIVITY_PARTICIPANTS_MAX) break
+  }
+  return [...seen]
 }
 
 /*==========================================

@@ -476,6 +476,20 @@ const MAX_DATA_BYTES = 256 * 1024
  * admin/editor, owning org not suspended. Quotas/entitlements ride the
  * owning org's doc (AGL-238); a plan-less org resolves as `free`.
  */
+/** Whether the document at `ref` was made by `uid`; false when it cannot be read. */
+async function madeBy(
+  ref: FirebaseFirestore.DocumentReference | undefined,
+  uid: string | undefined,
+): Promise<boolean> {
+  if (!ref || !uid) return false
+  try {
+    const stored = await ref.get()
+    return stored.exists && stored.get('createdBy') === uid
+  } catch {
+    return false
+  }
+}
+
 async function handler(request: Request): Promise<Response> {
   const { method, body, headers: rawHeaders } = await pluginRequestFromWeb(request)
   const headers = rawHeaders as Partial<Record<string, string>>
@@ -520,6 +534,9 @@ async function handler(request: Request): Promise<Response> {
     return Response.json({ error: 'Payload too large' }, { status: 413 })
   }
 
+  // The document a create aims at and who sends it, for the ALREADY_EXISTS answer below (AGL-4061).
+  let createdTarget: FirebaseFirestore.DocumentReference | undefined
+  let createdBy: string | undefined
   try {
     const decoded = await firebaseAdmin.app().auth().verifyIdToken(idToken)
     if (!decoded.email_verified && !isImpersonationSession(decoded)) {
@@ -803,7 +820,29 @@ async function handler(request: Request): Promise<Response> {
      * inside a body that can run several times would allocate one per attempt,
      * and — worse — reads as if the transaction were a place effects happen.
      */
+    /*
+     * THE SAME CREATE TWICE IS ONE CREATE (AGL-4061). The id is fixed before
+     * the transaction, so a body that runs again (Firestore retries one whose
+     * commit it could not confirm) finds the document its own first attempt
+     * wrote, and `tx.create` refused it: the console answered 409 "That id
+     * already exists" for a product it had just made, and the owner, told it
+     * had failed, made it again. A caller that sends its own `id` and repeats
+     * the request (a retry after a dropped answer) met the same wall. So the
+     * document at the id is read first: one this person made answers as made,
+     * `replayed` when this request did not write it, and nothing is written
+     * twice. Anyone else's document there is still refused below.
+     */
+    let attemptedCreate = false
+    const target = collectionRef.doc(id)
+    createdTarget = target
+    createdBy = decoded.uid
     const refusal = await firestore.runTransaction(async (tx) => {
+      const already = await tx.get(target)
+      if (already.exists && already.get('createdBy') === decoded.uid) {
+        // This request's own earlier attempt: the create below carries on
+        // as made (its activity row included). Another request's: replayed.
+        return { replayed: !attemptedCreate } as const
+      }
       // ONE scan of the screens collection, two answers (AGL-1440): the plan's
       // allowance below and the flat non-page cap after it read the same rows.
       const screenRows =
@@ -908,7 +947,8 @@ async function handler(request: Request): Promise<Response> {
           }
         }
       }
-      tx.create(collectionRef.doc(id), {
+      attemptedCreate = true
+      tx.create(target, {
         ...doc,
         ...listKeys,
         ...formListFields,
@@ -971,7 +1011,14 @@ async function handler(request: Request): Promise<Response> {
       })
       return null
     })
-    if (refusal) return Response.json(refusal, { status: 403 })
+    if (refusal && 'replayed' in refusal) {
+      // Made by an earlier send of this same create: saved, never an error.
+      if (refusal.replayed) {
+        return Response.json({ ok: true, id, replayed: true }, { status: 200 })
+      }
+    } else if (refusal) {
+      return Response.json(refusal, { status: 403 })
+    }
     // The audit entry, written HERE rather than by whoever called this route
     // (AGL-118). Three template surfaces created resources through this
     // endpoint and appended nothing, so the log reported sites nobody had
@@ -1032,6 +1079,13 @@ async function handler(request: Request): Promise<Response> {
     const unauthenticated = invalidIdTokenResponse(error)
     if (unauthenticated) return unauthenticated
     if (error?.code === 6 /* ALREADY_EXISTS */) {
+      // The transaction's own read above answers a replay; this catches a
+      // commit Firestore made but reported as refused. Still this person's
+      // document: saved, never an error (AGL-4061).
+      const made = await madeBy(createdTarget, createdBy)
+      if (made && createdTarget) {
+        return Response.json({ ok: true, id: createdTarget.id, replayed: true }, { status: 200 })
+      }
       return Response.json({ error: 'That id already exists' }, { status: 409 })
     }
     console.error(error)

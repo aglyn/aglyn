@@ -9,6 +9,74 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.34.0 — 2026-12-01
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.33.2...v1.34.0)
+
+### Added
+
+- **sites:** Create site asks a new store whether it charges sales tax ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **apps:** the apps' Create site asks a new store whether it charges sales tax ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos:** the register context and card readers status say whether the store has decided sales tax ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos:** the web register says the store has not decided sales tax before any sale ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos-ios:** Card readers lists Sales tax and the register says so before any sale ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos-android:** Card readers lists Sales tax and the register says so before any sale ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **commerce:** sell subscriptions in the shopper's currency ([AGL-4257](https://linear.app/aglyn/issue/AGL-4257))
+- **console:** every list row opens on click, with one ⋮ menu for its actions
+- **ai:** AI-built video entry templates lead with the player
+- **collections:** video entry pages lead with the player (watch pages)
+- **crm:** one call or meeting names several people: it shows on each person's timeline and once on the company and the deal ([AGL-4258](https://linear.app/aglyn/issue/AGL-4258))
+
+### Fixed
+
+- **pos:** Sales tax reads Ready only when the register can sell under the decision ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos:** read who may decide sales tax off the site, so an owner is offered Decide sales tax ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos:** the web register's sales tax notice sits over the products and keeps its action on one line ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos-apps:** the register's sales tax notice is opaque, and Sales tax says its whole sentence ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **console:** Create site keeps the sales tax answer past the guided start's first step ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **apps:** name the fixed-rate fields in the app's Create site ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **apps:** Create site refuses a sales tax answer it cannot save instead of dropping it ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **crm:** erasing a person who was one of the others on a call keeps its recording and transcript only while the call is filed on someone else or a company ([AGL-4258](https://linear.app/aglyn/issue/AGL-4258))
+- **commerce:** store photos load the resized copy, not the original upload
+- **native:** name built-in pages in the apps' Pages card ([AGL-4253](https://linear.app/aglyn/issue/AGL-4253))
+- **native:** name Top pages and the Top page tile by page ([AGL-4253](https://linear.app/aglyn/issue/AGL-4253))
+- **commerce:** serve commerce/currency on the console ([AGL-4256](https://linear.app/aglyn/issue/AGL-4256))
+- **pos:** the tap to pay on iphone announcement is remembered only once it is on screen ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **collections:** regenerate Assist docs index; keep vendor name out of runtime comment
+- **pos:** android lets another store's reader go as the register opens, console or not ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos:** the iphone's reader is let go on sign-out and store change, and tap to pay never reads ready while payments are not ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos:** a sale the store cannot take yet says why and stays until closed ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos:** closing apple's tap to pay sheet is a cancel, never a declined card ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **console:** a create the route already made answers as saved, never 409 ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **commerce:** the console payments card asks stripe on opening and keeps asking while it checks ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **native:** the payments screen keeps asking stripe while it checks, and asks once on opening ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos:** card readers keeps asking stripe while it checks, and asks once on opening ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **ios:** a tapped notification no longer crashes the app: the delegate answers on the main queue ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos:** card readers' status says whether the store has a stripe account to ask about ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos:** android card readers comes back from stripe's setup by itself and re-checks payments ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **native:** the payments screen comes back from stripe's setup and asks stripe again ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **android:** stripe's setup hands back to the app that opened it ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **commerce:** aglyn pos on android gets its own return from stripe's setup ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **auth:** a local stack's test address is no failed verification send ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos:** card readers comes back from stripe's setup by itself and re-checks payments ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos:** a new store's POS page shows Add a register at every width ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **commerce:** the console payments card reads the result from stripe on its return ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **commerce:** stripe onboarding returns to the app, and a status check mints nothing ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+
+### Changed
+
+- **pos:** drop the apple setup page call nothing but tests used ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+
+<details>
+<summary>Also in this release: 2 test</summary>
+
+- **console:** resource route doubles answer the read of the target document ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos:** a closed tap to pay sheet goes back to the tenders, never a declined receipt ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+
+</details>
+
+5 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
+
 ## v1.33.2 — 2026-12-01
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.33.1...v1.33.2)

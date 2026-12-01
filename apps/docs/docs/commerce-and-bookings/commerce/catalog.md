@@ -480,7 +480,8 @@ Review request**.
 ### Review moderation {#review-moderation}
 
 The **Review moderation** card, in the products hub's **Promotions**
-section, lists your reviews so you can publish, hide and reply to them:
+section, lists your reviews so you can publish, hide and reply to them.
+Each review's actions are in the ⋮ menu on its row:
 
 1. Verified reviews publish as soon as they are written, good or bad.
    You can **Hide** one only for a content reason: spam or advertising,

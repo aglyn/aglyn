@@ -85,6 +85,7 @@ import com.aglyn.ui.TextButton
 import com.aglyn.ui.WithTooltip
 import com.aglyn.ui.space
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -266,6 +267,39 @@ private fun SpecBodyContent(
   var exportDialog by remember { mutableStateOf<ExportRequest?>(null) }
   var refreshing by remember { mutableStateOf(false) }
   val context = model.context
+  // Pages someone else hosts that hand back to the app (`appReturn`), and the screen's `recheck` (AGL-4061). A secure
+  // browser tab does not say when it closes: the window coming back into focus does, as does the app coming back.
+  val window = androidx.compose.ui.platform.LocalWindowInfo.current
+  var returning by remember { mutableStateOf(false) }
+  var recheckJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+  fun startRecheck() {
+    recheckJob?.cancel()
+    recheckJob = scope.launch { model.recheck() }
+  }
+  if (model.spec.recheck != null) {
+    // Only while the app is in the foreground: leaving it ends the run, and coming back starts one.
+    LaunchedEffect(model, window) {
+      androidx.compose.runtime.snapshotFlow { window.isWindowFocused }
+        .drop(1)
+        .collect { focused ->
+          if (!focused && !returning) {
+            recheckJob?.cancel()
+          } else if (focused && !returning && model.phase == ScreenModel.Phase.Ready) {
+            startRecheck()
+          }
+        }
+    }
+  }
+  suspend fun openReturning(page: String): String? {
+    returning = true
+    try {
+      com.aglyn.core.HostedPageReturn.expect()
+      session.openHostedPage(page)
+      return com.aglyn.core.HostedPageReturn.await(androidx.compose.runtime.snapshotFlow { window.isWindowFocused })
+    } finally {
+      returning = false
+    }
+  }
 
   // A success reads and goes; a refusal or a warning stays until it is dismissed or the next action replaces it.
   fun show(text: String, tone: StatusTone) {
@@ -283,8 +317,12 @@ private fun SpecBodyContent(
     if (splitting && ScreenCatalog.spec(screen) != null) onSelect(Selection(screen, params)) else plugin.navigate(screen, params)
   }
 
-  suspend fun execute(action: ActionSpec, actionScope: JsonElement, afterGate: Boolean = false) {
+  suspend fun execute(action: ActionSpec, actionScope: JsonElement, afterGate: Boolean = false, refreshes: Int = 0) {
     notice = null
+    if (action.recheck) {
+      startRecheck()
+      return
+    }
     action.exportRequest(actionScope)?.let {
       exportDialog = it
       return
@@ -353,10 +391,13 @@ private fun SpecBodyContent(
         }
         val after = ScreenContext.with(actionScope, "response", outcome.response)
         val instead = action.insteadEntry(after)
+        // A page that hands back to the app (`appReturn`) is opened and waited for below, once the rest is shown.
+        var returningPage: String? = null
+        val openPage: (String) -> Unit = { page -> if (action.appReturn) returningPage = page else session.openHostedPage(page) }
         if (instead != null) {
           revealed = (instead.str("title")?.let { ScreenValues.render(it, after) } ?: ScreenValues.render(action.label, after)) to ScreenValues.render(instead.str("text") ?: "", after)
           // The entry may also open a page the route named (an invoice the bank has to confirm).
-          instead.str("open")?.let { key -> (ScreenValues.lookup(key, outcome.response ?: JsonNull) as? JsonPrimitive)?.content?.let(session.openHostedPage) }
+          instead.str("open")?.let { key -> (ScreenValues.lookup(key, outcome.response ?: JsonNull) as? JsonPrimitive)?.content?.let(openPage) }
         } else {
           outcome.message?.takeIf { it.isNotEmpty() }?.let { show(it, StatusTone.SUCCESS) }
         }
@@ -368,7 +409,17 @@ private fun SpecBodyContent(
             else if (exporter.export(name, file.type, text.encodeToByteArray())) show("Saved", StatusTone.SUCCESS)
           }
         }
-        action.openUrl?.let { path -> (ScreenValues.lookup(path, outcome.response ?: JsonNull) as? JsonPrimitive)?.content?.let(session.openHostedPage) }
+        action.openUrl?.let { path -> (ScreenValues.lookup(path, outcome.response ?: JsonNull) as? JsonPrimitive)?.content?.let(openPage) }
+        // Back from the page: a `refresh` return (its link had expired) opens a fresh one, a few times at most; then the
+        // screen asks again (`recheck`) rather than reading what it read before the page opened.
+        val handedBack = returningPage != null
+        returningPage?.let { page ->
+          val back = openReturning(page)
+          if (com.aglyn.core.HostedPageReturn.asksRefresh(back) && refreshes < APP_RETURN_REFRESHES) {
+            execute(action, actionScope, afterGate, refreshes + 1)
+            return
+          }
+        }
         action.impersonate?.let { impersonate ->
           // The route minted a custom token for the customer; the app signs in with it. The token goes to the session and is
           // shown, logged and kept nowhere else.
@@ -389,7 +440,7 @@ private fun SpecBodyContent(
         action.navigate?.let { nav -> plugin.navigate(nav.screen, nav.params.mapValues { ScreenValues.render(it.value, after) }) }
         model.followUp?.let { follow -> model.followUp = null; prompting = Pending(follow.action, follow.scope) }
         if (action.resume) gate?.resolve?.let { resolve -> resolve() }
-        if (action.back) { if (gate != null) gate.close() else session.back() } else if (action.reload) model.load()
+        if (action.back) { if (gate != null) gate.close() else session.back() } else if (handedBack) startRecheck() else if (action.reload) model.load()
       }
     }
   }
@@ -408,6 +459,14 @@ private fun SpecBodyContent(
   // there is anything to do (a link's `?notice=` that names a notice that cannot be reviewed does nothing).
   var started by remember(model) { mutableStateOf(false) }
   val ready = model.phase == ScreenModel.Phase.Ready
+  // And a screen's `recheck` asks once as it opens, when its `open` holds over what it read: what was stored may be older
+  // than what the other side says now (a Stripe account not ready yet, AGL-4061).
+  var openRechecked by remember(model) { mutableStateOf(false) }
+  LaunchedEffect(model, ready) {
+    if (!ready || openRechecked) return@LaunchedEffect
+    openRechecked = true
+    if (model.recheckOnOpen) startRecheck()
+  }
   LaunchedEffect(model, ready) {
     if (!ready || started) return@LaunchedEffect
     started = true

@@ -62,6 +62,11 @@ import {
   type HostStarterStart,
 } from '@aglyn/aglyn/app-utils/site-styles'
 import { resolveSiteStyleLooks } from '@aglyn/aglyn/plugin-manager/plugin-site-style-looks'
+import {
+  applySiteCreateAnswers,
+  readSiteCreateAnswers,
+} from '@aglyn/aglyn/plugin-manager/plugin-site-create-answers'
+import { resolveHostEnabledPlugins } from '@aglyn/aglyn/plugin-manager/enabled-plugins'
 import { sitePreviewForCreate } from '@aglyn/aglyn/app-utils/site-preview'
 import {
   readSiteStarterChoice,
@@ -511,6 +516,42 @@ async function handler(request: Request): Promise<Response> {
       }, { status: 403 })
     }
     const hostId = claim.hostId
+    // The products or posts the style's Home page lists (2026-12-01): a
+    // store's or a blog's starter writes them beside its pages, before the
+    // site is first seen. Never fails the create: what the plan or the site
+    // does not admit is left out, and the listing shows its empty state.
+    if (style?.starter && styleId !== null) {
+      await resolveSiteStyleLooks()
+        ?.records?.(styleId, {
+          orgId: orgMembership.orgId,
+          hostId,
+          uid: decoded.uid,
+          siteName: displayName,
+          org: (org ?? null) as Readonly<Record<string, unknown>> | null,
+          now: new Date(),
+        })
+        .catch((error: unknown) => {
+          console.error('[hosts/create] style records failed', error)
+        })
+    }
+    // The plugins' questions the person answered in Create site (AGL-4061):
+    // each handed to its plugin, where that plugin runs on the new site. The
+    // site exists already, so an answer that does not apply never fails the
+    // create; the plugin's own pages ask again.
+    const answers = readSiteCreateAnswers(body?.answers)
+    if (answers) {
+      await registerPluginServerDeclarations().catch((error: unknown) => {
+        console.error('[hosts/create] plugin declarations failed', error)
+      })
+      await applySiteCreateAnswers(
+        answers,
+        { orgId: orgMembership.orgId, hostId, uid: decoded.uid },
+        resolveHostEnabledPlugins(org as { enabledPlugins?: string[] } | null, {
+          enabledPlugins: [...NEW_SITE_ENABLED_PLUGINS],
+        }),
+        (pluginId, error) => console.error('[hosts/create] answer failed', pluginId, error),
+      )
+    }
     // The site's own first entry (AGL-118). Provisioning is exactly the class
     // of act the activity log never covered: the console's mutation points
     // wrote every save and delete, and nothing wrote the creates, so a site

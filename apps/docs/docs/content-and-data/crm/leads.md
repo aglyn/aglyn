@@ -17,8 +17,9 @@ contact or closes it with a reason.
 Leads live under the site that captured them, so each site's list is its own.
 Open **CRM → Leads** in the console, or open one lead from the Inbox: its
 **Site Members & Leads** section shows members or leads, one at a time, by
-the **Members | Leads** toggle above the table. Choose **Leads**, and a
-row's menu (⋮) has **Open in CRM**. Each side is its own list with its own
+the **Members | Leads** toggle above the table. Choose **Leads**, and
+clicking a row opens that lead in the CRM, as **Open in CRM** in the row's
+menu (⋮) does. Each side is its own list with its own
 filters and search, so a person who left their address and later signed up
 appears under both. On the organization's Inbox the section is **Leads**
 alone, every site's. See

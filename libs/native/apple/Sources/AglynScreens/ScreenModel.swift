@@ -194,6 +194,9 @@ public struct ScreenSession: Sendable {
       ],
       "app": [
         "origin": .string(origin), "passkeyRp": passkeyRelyingParty.map(JSONValue.string) ?? .null,
+        // What a page someone else hosts (Stripe's payments set-up) is asked to hand back to (AGL-4061): the connect
+        // route's `returnTo`. The secure browser hears `aglyn://` itself, in both apps.
+        "returnTo": "app",
         // The platform's name, for words the console prints with it ("Aglyn staff · support").
         "brand": .string(AglynConfig.defaultBrandName),
         // Whether this build may take or start a payment to Aglyn (off in a store build, the owner's decision of
@@ -323,12 +326,57 @@ public final class ScreenModel {
     self.spec = spec
     // A spec's fixed rows (`constants`) read as `const`.
     self.context = ScreenContext.with(
-      spec.raw["constants"].map { ScreenContext.with(context, "const", $0) } ?? context, "session",
-      Self.sessionValue(journal: [], armed: []))
+      ScreenContext.with(
+        spec.raw["constants"].map { ScreenContext.with(context, "const", $0) } ?? context, "session",
+        Self.sessionValue(journal: [], armed: [])),
+      "recheck", ["running": false, "waitedOut": false])
     self.api = api
     self.reader = reader
     self.writer = writer
     self.account = account
+  }
+
+  /// A `recheck` is asking now (`recheck.running`): its loads run, and the screen may say it is checking.
+  public private(set) var rechecking = false
+  /// The last run's waits ran out while its `again` still held (`recheck.waitedOut`): the screen says so, not "checking".
+  public private(set) var recheckWaitedOut = false
+
+  private func publishRecheck(_ running: Bool, waitedOut: Bool? = nil) {
+    rechecking = running
+    if let waitedOut { recheckWaitedOut = waitedOut }
+    context = ScreenContext.with(context, "recheck", ["running": .bool(running), "waitedOut": .bool(recheckWaitedOut)])
+    applyDerived()
+  }
+
+  /// Whether the screen's `recheck` asks once now that it has opened: its `open` and `when` hold over the first answer.
+  public var recheckOnOpen: Bool {
+    guard let recheck = spec.recheck, let open = recheck.open else { return false }
+    return ScreenValues.condition(open, in: context) && ScreenValues.condition(recheck.when, in: context)
+  }
+
+  /// The screen's `recheck` (AGL-4061): while its `when` holds, loads again with `recheck.running` set, and while `again`
+  /// holds over the answer, again after each of its waits (`RecheckSpec.waits`); waits that run out with `again` still
+  /// holding set `recheck.waitedOut`. A screen without one just loads again. Cancelling the task (the screen closing, the
+  /// app leaving the foreground) ends it; `sleep` is the wait, replaced in tests.
+  public func recheck(sleep: @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }) async {
+    guard let recheck = spec.recheck else {
+      await load()
+      return
+    }
+    guard ScreenValues.condition(recheck.when, in: context) else { return }
+    if recheckWaitedOut { publishRecheck(false, waitedOut: false) }
+    for wait in [0] + recheck.waits {
+      if wait > 0 {
+        do { try await sleep(wait) } catch { return }
+      }
+      if Task.isCancelled || !ScreenValues.condition(recheck.when, in: context) { return }
+      publishRecheck(true)
+      await load()
+      publishRecheck(false)
+      if Task.isCancelled { return }
+      guard let again = recheck.again, ScreenValues.condition(again, in: context) else { return }
+    }
+    publishRecheck(false, waitedOut: true)
   }
 
   /// Seeds data without a network (previews, snapshot tests).

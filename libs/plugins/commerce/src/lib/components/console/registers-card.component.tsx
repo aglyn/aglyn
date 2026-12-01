@@ -38,6 +38,8 @@ import {
 import { posReadersCall } from './pos/pos-api'
 import { POS_REGISTERS_ANCHOR } from './pos/pos-pairing.component'
 import { pluginDocsHelp } from '@aglyn/aglyn'
+import { OpenableListRow } from '@aglyn/shared-ui-jsx/components/openable-list-row.component'
+import { mdiDeleteOutline } from '@aglyn/shared-data-mdi'
 
 export interface RegistersCardProps {
   hostId: string
@@ -253,13 +255,23 @@ export function RegistersCard(props: RegistersCardProps) {
           registers.map((register: any) => {
             const overCap = !withinCap.has(register.$id)
             return (
-              <Stack
+              // A register has no editor here, so the row opens nothing and
+              // its one action sits in the ⋮ menu.
+              <OpenableListRow
                 key={register.$id}
-                direction="row"
-                spacing={1}
-                sx={{ alignItems: 'center', opacity: overCap ? 0.6 : 1 }}
+                label={register.name || 'Register'}
+                items={[
+                  {
+                    key: 'remove',
+                    label: 'Remove',
+                    icon: { path: mdiDeleteOutline.path },
+                    destructive: true,
+                    onClick: () => void handleDelete(register)(),
+                  },
+                ]}
+                sx={{ opacity: overCap ? 0.6 : 1 }}
               >
-                <Typography variant="body2" sx={{ flex: 1 }} noWrap>
+                <Typography variant="body2" sx={{ flex: 1, minWidth: 0 }} noWrap>
                   {register.name}
                   {register.locationId && locationName(register.locationId) ? (
                     <Typography component="span" variant="caption" color="text.secondary">
@@ -275,10 +287,7 @@ export function RegistersCard(props: RegistersCardProps) {
                     variant="outlined"
                   />
                 ) : null}
-                <Button size="small" color="error" onClick={handleDelete(register)}>
-                  {'Remove'}
-                </Button>
-              </Stack>
+              </OpenableListRow>
             )
           })
         )}

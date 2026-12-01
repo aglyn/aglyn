@@ -91,11 +91,75 @@ public struct TapToPayAnnouncement {
     return !store.seen(Self.key(uid: uid))
   }
 
-  /// Records that this person has seen it on this device (when it opens, so a closed app never shows it twice).
+  /// Records that this person has seen it on this device. Called once it is really on screen
+  /// (`TapToPayAnnouncementPresenter.appeared`), never when it is only asked for.
   public func markShown(uid: String) {
     guard !uid.isEmpty else { return }
     store.markSeen(Self.key(uid: uid))
   }
+}
+
+/*
+ * ASKED FOR IS NOT SHOWN (AGL-4061). The register used to remember the announcement as seen the moment it asked for
+ * the cover. On a fresh install the cover was asked for while iOS's own permission prompts were up, never appeared,
+ * and the register never asked again: an eligible person who never saw it, against Apple's "every eligible user sees
+ * it at least once". So it is remembered only once it is on screen, and an ask that never appeared is given up and
+ * made again the next time the register is clear (back in the foreground, the register shown again, the sale over).
+ */
+
+/// One register's attempts to put the announcement on screen, around the show-once rule.
+public struct TapToPayAnnouncementPresenter {
+  public enum State: Equatable {
+    /// Nothing asked for.
+    case idle
+    /// The cover was asked for and has not appeared yet.
+    case requested
+    /// On screen now.
+    case onScreen
+  }
+
+  /// How long an ask may go without the cover appearing before it counts as refused.
+  public static let appearanceWindow: Duration = .milliseconds(1500)
+
+  public private(set) var state: State = .idle
+  private var requestedAt: ContinuousClock.Instant?
+  private let announcement: TapToPayAnnouncement
+
+  public init(announcement: TapToPayAnnouncement = TapToPayAnnouncement()) { self.announcement = announcement }
+
+  /// Whether to ask for the cover now: the show-once rule holds, the app is in the foreground, and nothing is already
+  /// on screen or freshly asked for. An ask older than `appearanceWindow` that never appeared counts as refused, so a
+  /// watcher that was cancelled before it could say so never leaves the register unable to ask again. Remembers nothing.
+  public mutating func request(
+    offered: Bool, uid: String?, saleInProgress: Bool, active: Bool, now: ContinuousClock.Instant = .now
+  ) -> Bool {
+    if state == .requested, let requestedAt, now - requestedAt >= Self.appearanceWindow { refused() }
+    guard state == .idle, active, announcement.shouldShow(offered: offered, uid: uid, saleInProgress: saleInProgress)
+    else { return false }
+    state = .requested
+    requestedAt = now
+    return true
+  }
+
+  /// The cover is on screen: only now is it remembered as seen for this person on this device.
+  public mutating func appeared(uid: String?) {
+    state = .onScreen
+    requestedAt = nil
+    if let uid { announcement.markShown(uid: uid) }
+  }
+
+  /// The ask did not put it on screen (another prompt or cover was up): nothing is remembered, and it may be asked again.
+  /// Returns whether the ask was still waiting, so the caller lowers its own presentation flag.
+  @discardableResult
+  public mutating func refused() -> Bool {
+    guard state == .requested else { return false }
+    state = .idle
+    requestedAt = nil
+    return true
+  }
+
+  /// Closed by the person (or by the system after it appeared).
+  public mutating func dismissed() { state = .idle }
 }
 
 /// The screen that sets Tap to Pay on iPhone up, named by the plugin that owns it (Commerce's Card readers), so a

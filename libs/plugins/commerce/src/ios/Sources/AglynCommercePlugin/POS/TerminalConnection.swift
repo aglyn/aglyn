@@ -24,7 +24,28 @@ struct TerminalReadiness: Equatable {
   let testMode: Bool
   let merchantReady: Bool
   let locationReady: Bool
+  /// The store has a Stripe account, ready or not (AGL-4061): one not ready yet is worth asking Stripe about.
+  let merchantAccount: Bool
+  /// Whether the store has decided sales tax, and whether this person may (AGL-4061): the "Sales tax" row only.
+  let tax: SalesTaxStanding
+  /// Card readiness: sales tax is never part of it.
   var ready: Bool { available && merchantReady && locationReady }
+
+  init(
+    available: Bool, testMode: Bool, merchantReady: Bool, locationReady: Bool, merchantAccount: Bool = false,
+    tax: SalesTaxStanding = SalesTaxStanding()
+  ) {
+    self.available = available
+    self.testMode = testMode
+    self.merchantReady = merchantReady
+    self.locationReady = locationReady
+    self.merchantAccount = merchantAccount
+    self.tax = tax
+  }
+
+  /// Opening Card readers on a store that is not ready but has a Stripe account asks Stripe once (AGL-4061): the
+  /// stored answer may be older than Stripe's.
+  var asksStripeOnOpen: Bool { !merchantReady && merchantAccount }
 }
 
 /// The route's 409 as a setup error the screen can act on, no answer at all
@@ -82,9 +103,16 @@ struct CommerceTerminalConnection: CardReaderSessionSource {
   func readiness(hostID: String) async throws -> TerminalReadiness {
     let body = try await api.request(
       terminalTokenRoute, method: .post, body: ["hostId": .string(hostID), "action": "status"])
-    func flag(_ key: String) -> Bool { body?[key] == .bool(true) }
-    return TerminalReadiness(
-      available: flag("available"), testMode: flag("testMode"), merchantReady: flag("merchantReady"),
-      locationReady: flag("locationReady"))
+    return readTerminalReadiness(body)
   }
+}
+
+/// The readers route's `status` answer. `taxDecided` absent (an older console) reads as not saying.
+func readTerminalReadiness(_ body: JSONValue?) -> TerminalReadiness {
+  func flag(_ key: String) -> Bool { body?[key] == .bool(true) }
+  return TerminalReadiness(
+    available: flag("available"), testMode: flag("testMode"), merchantReady: flag("merchantReady"),
+    locationReady: flag("locationReady"), merchantAccount: flag("merchantAccount"),
+    tax: SalesTaxStanding(
+      decided: body?["taxDecided"]?.boolValue, canDecide: flag("canDecideTax"), refusal: body?["taxRefusal"]?.stringValue))
 }

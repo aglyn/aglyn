@@ -16,8 +16,8 @@
  */
 'use client'
 
-import { dealContactRolesOf } from '@aglyn/aglyn'
-import { Box, FormHelperText, Stack } from '@mui/material'
+import { CRM_ACTIVITY_PARTICIPANTS_MAX, dealContactRolesOf } from '@aglyn/aglyn'
+import { Box, Chip, FormHelperText, Stack } from '@mui/material'
 import { useMemo } from 'react'
 import { useCrmRecordNames } from '../hooks/use-crm-record-names'
 import type { CrmActivityPicks } from '../model/crm-activity-link'
@@ -35,6 +35,12 @@ export interface ActivityLinkFieldsProps {
   /** The deal page's own document, whose contact roles lead **Name**. */
   deal?: { contactId?: unknown; contactRoles?: unknown } | null
   disabled?: boolean
+  /**
+   * Everyone else on the call, for a kind that takes them (a call, a
+   * meeting); `undefined` hides the field.
+   */
+  participantIds?: readonly string[]
+  onParticipantIdsChange?: (ids: string[]) => void
 }
 
 /**
@@ -52,6 +58,7 @@ export interface ActivityLinkFieldsProps {
  */
 export function ActivityLinkFields(props: ActivityLinkFieldsProps) {
   const { scope, picks, onChange, link, deal, disabled } = props
+  const { participantIds, onParticipantIdsChange } = props
   const { dataScope, orgId, readTokens, consentGroup, org } = scope
   const groupId = consentGroup?.groupId ?? null
   const { contactId, related } = picks
@@ -66,6 +73,7 @@ export function ActivityLinkFields(props: ActivityLinkFieldsProps) {
     records: [
       ...roleIds.map((id) => ({ kind: 'contact' as const, id })),
       ...(contactId ? [{ kind: 'contact' as const, id: contactId }] : []),
+      ...(participantIds ?? []).map((id) => ({ kind: 'contact' as const, id })),
       ...(related ? [related] : []),
     ],
   })
@@ -109,6 +117,48 @@ export function ActivityLinkFields(props: ActivityLinkFieldsProps) {
           />
         </Box>
       </Stack>
+      {participantIds && onParticipantIdsChange ? (
+        <Stack spacing={0.75} sx={{ pt: 1 }}>
+          {participantIds.length ? (
+            <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: 'wrap' }}>
+              {participantIds.map((id) => (
+                <Chip
+                  key={id}
+                  size="small"
+                  label={names('contact', id) ?? 'Contact'}
+                  onDelete={
+                    disabled
+                      ? undefined
+                      : () => onParticipantIdsChange(participantIds.filter((other) => other !== id))
+                  }
+                />
+              ))}
+            </Stack>
+          ) : null}
+          {participantIds.length < CRM_ACTIVITY_PARTICIPANTS_MAX ? (
+            <CrmRecordPicker
+              kind="contact"
+              label="Also on the call"
+              scope={dataScope}
+              readTokens={readTokens}
+              groupId={groupId}
+              org={org}
+              // Always empty: a pick adds a person and the field is ready for the next.
+              value={null}
+              onChange={(id) => {
+                if (!id || id === contactId || participantIds.includes(id)) return
+                onParticipantIdsChange([...participantIds, id])
+              }}
+              excludeId={contactId ?? undefined}
+              pinned={pinned.filter((row) => row.id !== contactId && !participantIds.includes(row.id))}
+              pinnedLabel="On this deal"
+              disabled={disabled}
+              helperText="The call shows on each person's timeline, and once on the company and the deal."
+              lazy
+            />
+          ) : null}
+        </Stack>
+      ) : null}
       {contactId || related ? null : (
         <FormHelperText error>{'Name a contact, or what this is related to.'}</FormHelperText>
       )}
