@@ -31,6 +31,9 @@ struct AglynPOSApp: App {
   var body: some Scene {
     WindowGroup {
       RootView { navigation in POSShell(navigation: navigation) }
+        #if os(iOS) && canImport(StripeTerminal)
+          .modifier(ReaderFollowsScope())
+        #endif
         .environment(model)
         .environment(\.aglynStoreBilling, model.storeBilling)
     }
@@ -55,3 +58,19 @@ struct AglynPOSApp: App {
     #endif
   }
 }
+
+#if os(iOS) && canImport(StripeTerminal)
+  /// The device reader belongs to the signed-in person and the store they sell for (AGL-4061). Reported from the root,
+  /// which stays on screen through a sign-out, so signing out, Switch store and another account each let the reader
+  /// go at once, rather than leave the previous store's connection (and its Tap to Pay "Ready") to the next one.
+  private struct ReaderFollowsScope: ViewModifier {
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+      content.task(id: ReaderScope(uid: model.auth?.user?.uid, hostID: model.workspace?.site?.id)) {
+        await StripeTerminalCollector.shared.follow(
+          ReaderScope(uid: model.auth?.user?.uid, hostID: model.workspace?.site?.id))
+      }
+    }
+  }
+#endif

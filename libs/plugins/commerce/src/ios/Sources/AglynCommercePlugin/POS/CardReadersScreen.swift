@@ -235,7 +235,7 @@ struct CardReadersScreen: View {
           TapToPaySection(
             collector: collector, controls: controls, hostID: hostID,
             sessions: CommerceTerminalConnection(api: context.api), ready: readiness.value?.ready == true,
-            startSetUp: startTapToPaySetUp)
+            paymentsReady: readiness.value?.merchantReady, startSetUp: startTapToPaySetUp)
         }
         DeviceReaderSection(
           collector: collector, controls: controls, hostID: hostID,
@@ -267,6 +267,15 @@ struct CardReadersScreen: View {
       }
     }
     .task(id: refresh) { await load(fresh: refresh > 0) }
+    // A reader still connected while this store's payments are not ready is let go (AGL-4061): nothing can be charged
+    // on it, and the Stripe account it was connected under no longer stands.
+    .task(id: readiness.value?.merchantReady) {
+      if deviceReaderLetGoForPayments(
+        connected: collector?.state.isConnected == true, paymentsReady: readiness.value?.merchantReady)
+      {
+        await collector?.deviceReaders?.letGo()
+      }
+    }
     // Stripe's answer, asked again whenever the owner may have just finished its form, and for as long as Stripe is
     // still checking while the screen is on view in the foreground: leaving the screen or the app ends it, and coming
     // back to the app starts it again.
@@ -844,6 +853,8 @@ private struct TapToPaySection: View {
   let hostID: String
   let sessions: CardReaderSessionSource
   let ready: Bool
+  /// The store's payments (its Stripe account) are ready; nil while they load. Tap to Pay never reads Ready without.
+  let paymentsReady: Bool?
   /// Start the setup as soon as the store is ready, as a press of Set up Tap to Pay on iPhone does (the announcement's
   /// "Enable now").
   var startSetUp = false
@@ -861,9 +872,15 @@ private struct TapToPaySection: View {
     return controls.update?.progress ?? 0
   }
 
+  /// What the row shows: never Ready while this store's payments are not ready (`tapToPayRow`).
+  private var row: TapToPayRow {
+    tapToPayRow(connected: connected, progress: progress, paymentsReady: paymentsReady, storeReady: ready)
+  }
+
   var body: some View {
     Section {
-      if connected {
+      switch row {
+      case .ready:
         AglynRow(
           TapToPayIPhone.title, subtitle: "Customers tap a card or phone on this iPhone.",
           systemImage: TapToPayIPhone.symbol
@@ -871,7 +888,7 @@ private struct TapToPaySection: View {
           StatusChip("Ready", tone: .success)
         }
         .accessibilityIdentifier("tap-to-pay-ready")
-      } else if let progress {
+      case .preparing(let progress):
         AglynRow(
           TapToPayIPhone.title, subtitle: "Setting up this iPhone to take cards…", systemImage: TapToPayIPhone.symbol
         ) {
@@ -879,7 +896,16 @@ private struct TapToPaySection: View {
         }
         ProgressView(value: progress)
           .accessibilityIdentifier("tap-to-pay-preparing")
-      } else {
+      case .checking:
+        AglynRow(TapToPayIPhone.title, subtitle: DeviceCardCollector.detail(.tapToPay), systemImage: TapToPayIPhone.symbol) {
+          StatusChip("Checking…", tone: .info)
+        }
+        .accessibilityIdentifier("tap-to-pay-checking")
+      case .needsPayments:
+        AglynRow(
+          TapToPayIPhone.title, subtitle: "Not available until payments are set up.", systemImage: TapToPayIPhone.symbol)
+          .accessibilityIdentifier("tap-to-pay-needs-payments")
+      case .setUp(let enabled):
         if let notice = controls.tapToPayNotice {
           AglynNotice(notice.message, tone: .warning)
         }
@@ -891,7 +917,7 @@ private struct TapToPaySection: View {
             systemImage: TapToPayIPhone.symbol)
         }
         .buttonStyle(.aglynRow)
-        .disabled(busy || !ready)
+        .disabled(busy || !enabled)
         .accessibilityIdentifier("device-reader-tap-to-pay")
       }
       #if os(iOS) && canImport(ProximityReader)
@@ -908,7 +934,7 @@ private struct TapToPaySection: View {
       Text(TapToPayIPhone.title)
     } footer: {
       Text(
-        connected
+        row == .ready
           ? "Apple’s own guide opens from How to accept payments. \(TapToPayIPhone.title) needs iOS \(TapToPayIPhone.minimumOSMajor) or later."
           : "\(TapToPayIPhone.title) is ready to take cards as soon as setup finishes. Keep the app open.")
     }

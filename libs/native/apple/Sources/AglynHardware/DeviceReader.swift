@@ -349,10 +349,18 @@ public protocol DeviceReaderControls: AnyObject {
   /// The store's card reader setup changed (its reader address was just added): a failure that asked for it goes, and
   /// the store is read again, silently, so this device's reader is ready to set up without another Find or Set up press.
   func storeSetupChanged(hostID: String, sessions: CardReaderSessionSource) async
+  /// The signed-in person and the store this device sells for, whenever either changes. A change after the first
+  /// (`readerScopeResets`: sign-out, Switch store, another account) lets the reader go (`letGo`).
+  func follow(_ scope: ReaderScope) async
+  /// Lets the reader go: disconnects it, clears the SDK's cached connection token, and forgets every per-store state
+  /// (the store, its Location, Tap to Pay's last notice and terms accepted), so the next store starts from the truth.
+  func letGo() async
 }
 
 extension DeviceReaderControls {
   public func storeSetupChanged(hostID: String, sessions: CardReaderSessionSource) async {}
+  public func follow(_ scope: ReaderScope) async {}
+  public func letGo() async {}
   public func warmUp(hostID: String, sessions: CardReaderSessionSource) async {
     await reconnectRemembered(hostID: hostID, sessions: sessions)
   }
