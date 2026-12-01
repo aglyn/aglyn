@@ -143,6 +143,13 @@ export interface MeteredBackfillDecision {
     | 'already-metered'
     | 'no-metered-price'
     | 'mid-period'
+    /**
+     * A YEARLY Custom contract that bills usage (AGL-4233): its usage
+     * invoices monthly on a separate monthly subscription
+     * (`ensureContractUsageSubscription`), never on the yearly plan
+     * subscription, so nothing is attached here.
+     */
+    | 'contract-usage-subscription'
   /** Set when the configuration is asymmetric — one interval priced, not the other. */
   warning?: string
 }
@@ -156,6 +163,12 @@ export interface MeteredBackfillInput {
   canceled: boolean
   /** `current_period_start`, in SECONDS (Stripe's unit). */
   currentPeriodStart: number | null | undefined
+  /**
+   * Whether the workspace is a Custom contract that bills usage past its
+   * contract (AGL-4233, `readOrgContract(org)?.usageBilling`). Custom is not
+   * a catalog plan, so without this its subscription is never metered.
+   */
+  contractUsageBilling?: boolean
   mode?: MeteredBackfillMode
   /** Milliseconds, injectable so the boundary rule is testable. */
   now?: number
@@ -206,7 +219,8 @@ export function meteredBackfillDecision(
   const plan = (input.plan ||
     planFromPriceId(planItem?.price?.id) ||
     'free') as OrgPlan
-  if (!PAID_PLANS.includes(plan)) return no('not-a-paid-plan')
+  const contractMetered = plan === 'enterprise' && input.contractUsageBilling === true
+  if (!PAID_PLANS.includes(plan) && !contractMetered) return no('not-a-paid-plan')
 
   // Interval-agnostic on purpose: an item on the OTHER interval still means
   // this subscription meters, and a webhook is the wrong place to re-price it
@@ -215,6 +229,12 @@ export function meteredBackfillDecision(
   if (items.some((item: any) => isMeteredPriceId(item?.price?.id))) {
     return no('already-metered')
   }
+
+  // A yearly contract's usage bills MONTHLY on its own invoice (decided
+  // 2026-11-30): the yearly metered price would hold a year of usage until
+  // renewal, and Stripe refuses a monthly item on a yearly subscription. The
+  // caller ensures the separate monthly usage subscription instead.
+  if (contractMetered && interval === 'year') return no('contract-usage-subscription')
 
   const priceId = meteredPriceId(interval)
   if (!priceId) {
