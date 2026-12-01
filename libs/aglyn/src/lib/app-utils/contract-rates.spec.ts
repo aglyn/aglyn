@@ -44,6 +44,7 @@ import {
   contractAdditionFloor,
   describeContractRateFailures,
   settleContractRateCheck,
+  type ContractRateVerdict,
 } from './full-use-cost'
 import { parseContractTerms } from './contract-terms'
 
@@ -392,7 +393,7 @@ describe('below the floor: warn, and save only when staff accept it (AGL-4233)',
   })
 
   it('an unbounded unit cost cannot be accepted: there is no figure to accept', () => {
-    const verdict = {
+    const verdict: ContractRateVerdict = {
       ok: false,
       checks: [],
       failures: [
