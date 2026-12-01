@@ -313,27 +313,53 @@ struct TapToPayAnnouncementOnRegister: ViewModifier {
   let context: NativePluginContext
   /// Anything else over the register (a sheet, the lock): it waits until the register is clear.
   let covered: Bool
-  var announcement = TapToPayAnnouncement()
+  @Environment(\.scenePhase) private var scenePhase
+  /// The show-once rule and this register's asks: seen is saved only once the cover is on screen (AGL-4061).
+  @State private var presenter = TapToPayAnnouncementPresenter()
   @State private var showing = false
   @State private var enableAfterClose = false
 
   func body(content: Content) -> some View {
     content
-      .task(id: model.saleInProgress || covered) {
-        // A moment for the register to settle before anything covers it.
-        try? await Task.sleep(for: .milliseconds(600))
-        guard !Task.isCancelled, !showing,
-          announcement.shouldShow(
-            offered: model.offersTapToPay, uid: context.uid, saleInProgress: model.saleInProgress || covered)
-        else { return }
-        announcement.markShown(uid: context.uid)
-        showing = true
+      // Runs again when the register is shown again, when the sale or cover clears, and back in the foreground.
+      .task(id: Trigger(blocked: model.saleInProgress || covered, active: scenePhase == .active)) {
+        // A moment for the register to settle before anything covers it, and again after an ask that never appeared.
+        var pause: Duration = .milliseconds(600)
+        while !Task.isCancelled {
+          try? await Task.sleep(for: pause)
+          guard !Task.isCancelled,
+            presenter.request(
+              offered: model.offersTapToPay, uid: context.uid, saleInProgress: model.saleInProgress || covered,
+              active: scenePhase == .active)
+          else { return }
+          if showing {
+            // A stale ask left the flag up with nothing on screen: lower it first, or raising it again changes nothing.
+            showing = false
+            try? await Task.sleep(for: .milliseconds(100))
+          }
+          showing = true
+          try? await Task.sleep(for: TapToPayAnnouncementPresenter.appearanceWindow)
+          // On screen (or cancelled while it opens): nothing more to do here.
+          guard !Task.isCancelled, presenter.refused() else { return }
+          // Asked for and never shown (a system prompt or another cover was up): lower the flag and ask again.
+          showing = false
+          pause = .seconds(3)
+        }
+      }
+      .onDisappear {
+        // Leaving the register drops an ask that never appeared, so the next visit asks again.
+        if presenter.refused() { showing = false }
       }
       #if os(iOS)
-        .fullScreenCover(isPresented: $showing, onDismiss: enableIfAsked) { view }
+        .fullScreenCover(isPresented: $showing, onDismiss: closed) { view }
       #else
-        .sheet(isPresented: $showing, onDismiss: enableIfAsked) { view }
+        .sheet(isPresented: $showing, onDismiss: closed) { view }
       #endif
+  }
+
+  private struct Trigger: Equatable {
+    let blocked: Bool
+    let active: Bool
   }
 
   private var view: some View {
@@ -343,6 +369,12 @@ struct TapToPayAnnouncementOnRegister: ViewModifier {
     } close: {
       showing = false
     }
+    .onAppear { presenter.appeared(uid: context.uid) }
+  }
+
+  private func closed() {
+    presenter.dismissed()
+    enableIfAsked()
   }
 
   private func enableIfAsked() {
