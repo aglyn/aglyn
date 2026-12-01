@@ -607,6 +607,20 @@ The **Taxes** card, on **Products → Taxes**, decides how your store charges
 sales tax: rates you enter, Stripe Tax, or none at all. Checkout stays off until you choose an option and save, so no order
 is taken that cannot be taxed correctly.
 
+You can answer it before your first sale in three places:
+
+- **Create site** asks **Do you charge sales tax?** when you make a site. **No** saves
+  **Don't collect sales tax**, **A fixed rate** saves **Manual rates** with your rate for
+  your country (and state), and **Stripe Tax** saves **Stripe Tax (automatic)**. Leave it,
+  and you decide here later.
+- The register, in the console and in the Aglyn POS app, shows **This store has not set up
+  sales tax yet, so the register can’t take a sale.** above **Charge** until you decide.
+  A person who may change the store's settings (the **Edit the site** permission) gets
+  **Decide sales tax**, which opens this card; everyone else is asked to fetch the store
+  owner. It goes away once you save.
+- **Card readers** in the Aglyn POS app lists **Sales tax** under **This store**:
+  **Ready** once decided, **Needed** before, with the same **Decide sales tax**.
+
 1. Choose the **Calculation**:
    - **Manual rates** — you enter the rates.
    - **Stripe Tax (automatic)** — Stripe works out the tax for each buyer's
