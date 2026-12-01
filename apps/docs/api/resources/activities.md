@@ -45,6 +45,7 @@ Scopes and the site rule are shared with every CRM resource — see
   "direction": "outbound",
   "mediaIds": ["m_4e1a"],
   "transcript": "Thanks for making the time…",
+  "participantIds": ["k9a3e1c207"],
   "siteId": "site_a1b2c3",
   "created": "2026-09-05T18:23:23.941Z",
   "updated": "2026-09-05T18:23:23.941Z"
@@ -66,6 +67,7 @@ Scopes and the site rule are shared with every CRM resource — see
 | `direction` | string \| null | Which way it went: a `call` takes `outbound`, `inbound` or `internal` (Salesforce's Call Type); an `email` and every message kind (`text`, `whatsapp`, `messenger`, `instagram`, `linkedin`) take `outbound` or `inbound`. Any other kind takes none. Optional. |
 | `mediaIds` | string[] | A `call`'s or a `meeting`'s recordings: [media library](media.md) files by id, at most 5. `[]` when none. Any other kind takes none. |
 | `transcript` | string \| null | What was said, as text, for a `call` or a `meeting`; at most 200,000 characters. Searched with the body in the console. |
+| `participantIds` | string[] | Everyone else on a `call` or a `meeting`: contact ids besides `contactId`, at most 10, each of which must exist. The activity shows on each of their timelines in the console, and once on the company's and the deal's. `[]` when nobody else. Any other kind takes none. |
 | `siteId` | string | The site the activity was logged from. **Read-only.** |
 | `created` / `updated` | string \| null | ISO 8601. |
 
@@ -78,7 +80,7 @@ ordered by activity id unless `updatedAfter` is given.
 
 | Param | Notes |
 | --- | --- |
-| `dealId`, `contactId`, `companyId` | Activities about that record. `companyId` includes every activity that rolled up to the company. |
+| `dealId`, `contactId`, `companyId` | Activities about that record. `companyId` includes every activity that rolled up to the company. `contactId` matches the activity's own `contactId`, not its `participantIds`. |
 | `kind` | One of the five kinds. Anything else is a `400`. |
 | `updatedAfter` | Activities updated after this instant — the [sync filter](../conventions.md#updated-after). An activity is written once, so this is when it was logged. |
 | `limit`, `cursor` | [Standard pagination](../conventions.md#pagination). |
@@ -119,8 +121,8 @@ Returns **`201`**, or **`200`** with the original when an `Idempotency-Key` repl
 ### Attach a recording {#attach-a-recording}
 
 `PATCH /v1/activities/{activityId}` — scope `crm:write`. Attaches a call's or a
-meeting's recording and transcript after it was logged. It takes `mediaIds` and
-`transcript` and nothing else; every other field of the activity stays as it was
+meeting's recording and transcript after it was logged, and who else was on it.
+It takes `mediaIds`, `transcript` and `participantIds` and nothing else; every other field of the activity stays as it was
 logged. `null` or `[]` removes a field. Accepts an
 [`Idempotency-Key`](../conventions.md#idempotency).
 
@@ -150,7 +152,7 @@ Returns the activity.
 
 | Status | `type` | When |
 | --- | --- | --- |
-| `400` | `bad_request` | `code: "validation_failed"` — a missing `body`, a missing `consentSiteId` where the organization keeps its sites apart, no `contactId`, `companyId` or `dealId` at all (`fields.contactId` explains), a `kind` outside its list, an `at` that is not an ISO 8601 instant, a `byUid` who is not a member, a reference that does not exist, a `durationMinutes` that is not a whole number `0` or more, a `direction` the kind does not take, or `mediaIds` or `transcript` on a kind other than `call` or `meeting`. On a `PATCH`, any field other than `mediaIds` and `transcript`. On the list, a `?kind=` outside the list or a malformed `?updatedAfter=`. |
+| `400` | `bad_request` | `code: "validation_failed"` — a missing `body`, a missing `consentSiteId` where the organization keeps its sites apart, no `contactId`, `companyId` or `dealId` at all (`fields.contactId` explains), a `kind` outside its list, an `at` that is not an ISO 8601 instant, a `byUid` who is not a member, a reference that does not exist, a `durationMinutes` that is not a whole number `0` or more, a `direction` the kind does not take, or `mediaIds`, `transcript` or `participantIds` on a kind other than `call` or `meeting`, more than 10 `participantIds`, or one that is not a contact. On a `PATCH`, any field other than `mediaIds`, `transcript` and `participantIds`. On the list, a `?kind=` outside the list or a malformed `?updatedAfter=`. |
 | `403` | `insufficient_scope` | Key lacks `crm:read` / `crm:write`. |
 | `404` | `not_found` | `"No such activity"`. |
 | `405` | `method_not_allowed` | `Allow`: `GET, POST` on `/v1/activities`, `GET, PATCH, DELETE` on one activity. |

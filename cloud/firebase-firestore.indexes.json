@@ -2113,6 +2113,20 @@
       "queryScope": "COLLECTION",
       "fields": [
         {
+          "fieldPath": "participantIds",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "atMs",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "crmActivities",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
           "fieldPath": "visibleTo",
           "arrayConfig": "CONTAINS"
         },

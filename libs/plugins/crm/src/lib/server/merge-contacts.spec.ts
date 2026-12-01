@@ -360,6 +360,15 @@ describe('mergeContacts', () => {
     expect(docs.get(`${ORG}/leads/${personKey('jo@example.net')}`)?.convertedContactId).toBe('c-other')
   })
 
+  it('moves the merged record’s place on somebody else’s call to the survivor, once (AGL-4258)', async () => {
+    docs.set(`${ORG}/crmActivities/a-3way`, { kind: 'call', contactId: 'c-other', participantIds: ['c-gone', 'c-keep'] })
+    docs.set(`${ORG}/crmActivities/a-swap`, { kind: 'call', contactId: 'c-keep', participantIds: ['c-gone'] })
+    await merge()
+    expect(docs.get(`${ORG}/crmActivities/a-3way`)?.participantIds).toEqual(['c-keep'])
+    // The survivor is that call's own Name already: nobody else is left on it.
+    expect(docs.get(`${ORG}/crmActivities/a-swap`)).not.toHaveProperty('participantIds')
+  })
+
   it('moves the merged record’s contact roles, keeping one row on a deal that named both (AGL-3521)', async () => {
     docs.set(`${ORG}/deals/d-roles`, {
       title: 'Committee',
