@@ -70,7 +70,10 @@ In the Besigner, add **Calendar** from the element list to any page. In its attr
 
 Visitors move between dates with **Today** and the arrows, switch views, filter by
 category, and search the events by their words. Phones always get the list, grouped by
-day, because a month grid is too small to read on a phone.
+day, because a month grid is too small to read on a phone. An event that runs over
+several days, such as a Thursday-to-Sunday race weekend, shows on each of its days; its
+start time shows on the first. While the next dates load, the calendar dims under a
+progress bar.
 
 Selecting an event opens its details: the date and time, how it repeats, the place, the
 description, its categories, the **Tickets** button, **Add to calendar**, and its next
