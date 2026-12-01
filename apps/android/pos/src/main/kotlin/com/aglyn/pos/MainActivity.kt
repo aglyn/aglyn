@@ -19,6 +19,7 @@ import com.aglyn.camera.CameraXBarcodeScanner
 import com.aglyn.ui.LocalCameraScanner
 import com.aglyn.shell.AglynMessagingService
 import com.aglyn.shell.handleConsoleHandoffReturn
+import com.aglyn.shell.handleHostedPageReturn
 import com.aglyn.pos.terminal.PermissionGate
 import com.aglyn.shell.PosShell
 import kotlinx.coroutines.CompletableDeferred
@@ -66,8 +67,9 @@ class MainActivity : ComponentActivity() {
       com.aglyn.core.StoreBilling.overrideForDebug(intent.getBooleanExtra(com.aglyn.core.StoreBilling.STORE_BUILD_EXTRA, false), debuggable = true)
     }
     AglynMessagingService.ensureChannel(this)
-    // Single sign-on's console page hands its code back to `aglyn-pos://auth/handoff`.
-    services.handleConsoleHandoffReturn(intent?.dataString, lifecycleScope)
+    // Single sign-on's console page hands its code back to `aglyn-pos://auth/handoff`; Stripe's payments set-up comes back
+    // to `aglyn-pos://payments/setup` (AGL-4061).
+    if (!services.handleConsoleHandoffReturn(intent?.dataString, lifecycleScope)) services.handleHostedPageReturn(intent?.dataString)
     setContent {
       // The intro moves once the splash has gone; if the system removed it without telling the app, it moves anyway shortly
       // after the first frame (SPLASH_HAND_OVER_LIMIT_MS).
@@ -94,7 +96,8 @@ class MainActivity : ComponentActivity() {
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
-    (application as AglynPosApplication).services.handleConsoleHandoffReturn(intent.dataString, lifecycleScope)
+    val services = (application as AglynPosApplication).services
+    if (!services.handleConsoleHandoffReturn(intent.dataString, lifecycleScope)) services.handleHostedPageReturn(intent.dataString)
   }
 
   override fun onDestroy() {

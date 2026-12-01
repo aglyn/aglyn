@@ -22,6 +22,7 @@ import com.aglyn.shell.handOverToIntro
 import androidx.lifecycle.lifecycleScope
 import com.aglyn.shell.handBackWebOnlyLink
 import com.aglyn.shell.handleConsoleHandoffReturn
+import com.aglyn.shell.handleHostedPageReturn
 import com.aglyn.core.AuthState
 import com.aglyn.shell.AglynMessagingService
 import com.aglyn.shell.EXTRA_LINK
@@ -59,8 +60,9 @@ class MainActivity : ComponentActivity() {
     // Removing the splash restores the post-splash theme's system bars, which undoes edge to edge for a frame (a black status
     // bar, the window laid out under it, the mark shifted): edge to edge goes back on in the same step, before that frame.
     if (playIntro) splash.handOverToIntro { enableEdgeToEdge(); splashGone = true } else splash.handOver(services)
-    // Single sign-on's console page handing the code back finishes the sign-in here; anything else opens in the shell.
-    openLink(intent, linkOf(intent)?.takeUnless { services.handleConsoleHandoffReturn(it, lifecycleScope) })
+    // Single sign-on's console page handing the code back finishes the sign-in here, and Stripe's payments set-up coming back
+    // (AGL-4061) goes to the screen that opened it; anything else opens in the shell.
+    openLink(intent, linkOf(intent)?.takeUnless { services.handleConsoleHandoffReturn(it, lifecycleScope) || services.handleHostedPageReturn(it) })
     // Debug builds only: `adb shell am start … --ez autoSignIn true` signs the seeded member in.
     val autoSignIn = BuildConfig.DEBUG && intent.getBooleanExtra("autoSignIn", false)
     // Debug builds only: `--es assistSettledAnswer <exchangeId>` opens the AI panel on one settled answer, so its
@@ -116,7 +118,7 @@ class MainActivity : ComponentActivity() {
     super.onNewIntent(intent)
     if (handBackWebOnlyLink(intent)) return
     val services = (application as AglynApplication).services
-    linkOf(intent)?.takeUnless { services.handleConsoleHandoffReturn(it, lifecycleScope) }?.let { openLink(intent, it) }
+    linkOf(intent)?.takeUnless { services.handleConsoleHandoffReturn(it, lifecycleScope) || services.handleHostedPageReturn(it) }?.let { openLink(intent, it) }
   }
 
   /** A tapped push sent to another signed-in account brings that account on screen first; its link then opens there. */

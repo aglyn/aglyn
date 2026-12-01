@@ -39,6 +39,8 @@ object AndroidShell {
     appVersion: String? = null,
   ): ShellServices {
     val config = AglynConfig.read(env, if (app == NativeApp.POS) AglynAppId.POS else AglynAppId.AGLYN)
+    // Stripe's payments set-up hands back to this app's own scheme, which its manifest claims (AGL-4061).
+    com.aglyn.core.HostedPageReturn.app = config.app
     config.problems().forEach { android.util.Log.w("Aglyn", it) }
     // Whether this build may take a payment to Aglyn: off in a store build (the owner's decision of 2026-11-19).
     com.aglyn.core.StoreBilling.configure(config)
