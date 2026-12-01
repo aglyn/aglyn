@@ -142,7 +142,10 @@ category) — drop it on any page in the Besigner and set:
 - **Show** — *Upcoming* (default) or *Past events*.
 - **Max items** — how many to render (default 10).
 
-Upcoming lists the next events by start time; past lists the most recent first. The
+Upcoming lists the next events by start time, with an event that is under way first;
+past lists the most recent first. A [repeating event](calendar.md#repeating-events) is
+listed once, on its next date (or, under *Past events*, the last date it has finished),
+so a weekly practice stays on the list until its last week. The
 list is served through the public events API and cached briefly at the CDN, so a newly
 published event can take about a minute to appear.
 

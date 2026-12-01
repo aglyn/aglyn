@@ -297,6 +297,39 @@ function* walkSeries(
 }
 
 /**
+ * The occurrence a one-line listing shows for an event at `nowMs`: the one
+ * running now or the next to start, or `null` when the series is over. A
+ * one-off event answers itself until it ends.
+ */
+export function nextEventOccurrence(
+  event: EventSchedule,
+  nowMs: number,
+): EventOccurrence | null {
+  return (
+    expandEventOccurrences(event, {
+      fromMs: nowMs,
+      toMs: EVENT_SERIES_OPEN_END_MS,
+      limit: 1,
+    })[0] ?? null
+  )
+}
+
+/**
+ * The latest occurrence that has started before `nowMs` and is over by it,
+ * for a "past events" listing, or `null` when none has finished yet.
+ */
+export function lastEventOccurrenceBefore(
+  event: EventSchedule,
+  nowMs: number,
+): EventOccurrence | null {
+  const before = expandEventOccurrences(event, {
+    fromMs: Number(event.startsAtMs),
+    toMs: nowMs,
+  }).filter((occurrence) => occurrence.endsAtMs <= nowMs)
+  return before[before.length - 1] ?? null
+}
+
+/**
  * When the series' last occurrence ends, for a range read to find a series
  * that began before the range: the event's own end when it does not repeat,
  * {@link EVENT_SERIES_OPEN_END_MS} when it repeats with no end.
@@ -349,7 +382,11 @@ export function eventRecurrenceText(
         ? [firstWeekday]
         : []
     if (days.length) {
-      const names = days.map((day) => WEEKDAY_NAMES[day])
+      // Read Monday first, so a weekend reads "Saturday and Sunday" (the
+      // stored rule keeps 0 = Sunday).
+      const names = [...days]
+        .sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
+        .map((day) => WEEKDAY_NAMES[day])
       text += ` on ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]}`
     }
   }

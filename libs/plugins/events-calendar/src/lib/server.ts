@@ -36,6 +36,11 @@ import { dispatchHostAutomation } from '@aglyn/tenant-runtime'
 import { registerPluginConfigSchema } from '@aglyn/aglyn/plugin-manager/plugin-config'
 import { EVENTS_CONFIG_SCHEMA } from './plugin-config'
 import {
+  eventRecurrenceOf,
+  lastEventOccurrenceBefore,
+  nextEventOccurrence,
+} from './model/event-recurrence'
+import {
   eventsEventHandler,
   eventsIcsHandler,
   eventsOccurrencesHandler,
@@ -47,6 +52,18 @@ registerPluginConfigSchema(EVENTS_CONFIG_SCHEMA)
 
 /** How many events one listing returns. */
 const EVENTS_LIST_LIMIT = 50
+/**
+ * How many still-running events an upcoming listing reads beside the next
+ * fifty to start: repeating series and events already under way, ordered by
+ * when they finish, so a series with no end sorts last and needs the room.
+ */
+const EVENTS_LIST_RUNNING_LIMIT = 200
+
+/** The date one listed event is shown on. */
+interface ListedDate {
+  startsAtMs: number
+  endsAtMs: number
+}
 
 /**
  * Public event listing (AGL-145): published events for the Event List canvas
@@ -90,16 +107,33 @@ const eventsListHandler: PluginApiHandler = async (req, res) => {
     const published = hostRef
       .collection('events')
       .where('status', '==', 'published')
-    const eventsQuery =
+    /*
+     * A repeating event stores its FIRST date, so a start-time read alone
+     * lists a weekly practice once and drops it the day after it began
+     * (AGL-4252). Upcoming therefore also reads what is still running now
+     * (`seriesEndsAtMs`, written by every save since calendar v2; the
+     * `events (status, seriesEndsAtMs)` composite) and lists each event on
+     * the date that is next for it. Past lists a series on the last date it
+     * has finished.
+     */
+    const reads =
       mode === 'past'
-        ? published
-            .where('startsAtMs', '<', nowMs)
-            .orderBy('startsAtMs', 'desc')
-            .limit(EVENTS_LIST_LIMIT)
-        : published
-            .where('startsAtMs', '>=', nowMs)
-            .orderBy('startsAtMs', 'asc')
-            .limit(EVENTS_LIST_LIMIT)
+        ? [
+            published
+              .where('startsAtMs', '<', nowMs)
+              .orderBy('startsAtMs', 'desc')
+              .limit(EVENTS_LIST_LIMIT),
+          ]
+        : [
+            published
+              .where('startsAtMs', '>=', nowMs)
+              .orderBy('startsAtMs', 'asc')
+              .limit(EVENTS_LIST_LIMIT),
+            published
+              .where('seriesEndsAtMs', '>=', nowMs)
+              .orderBy('seriesEndsAtMs', 'asc')
+              .limit(EVENTS_LIST_RUNNING_LIMIT),
+          ]
     // The site's own identity, for absolutizing the cover below (AGL-1351).
     // The host doc is already in hand — this costs no read.
     const host = {
@@ -108,16 +142,50 @@ const eventsListHandler: PluginApiHandler = async (req, res) => {
       subdomain: hostSnapshot.get('subdomain') ?? null,
     }
 
-    const snapshot = await eventsQuery.get()
-    const events = snapshot.docs
+    const snapshots = await Promise.all(reads.map((read) => read.get()))
+    const seen = new Set<string>()
+    const events = snapshots
+      .flatMap((snapshot) => snapshot.docs)
+      .filter((doc) => {
+        if (seen.has(doc.id)) return false
+        seen.add(doc.id)
+        return true
+      })
       // An event deleted before its delete also wrote `status` still reads
       // `published`; its `deletedAt` keeps it off the page.
       .filter((doc) => !doc.get('deletedAt'))
-      .map((doc) => ({
+      .flatMap((doc): Array<{ doc: typeof doc; date: ListedDate }> => {
+        const schedule = {
+          startsAtMs: Number(doc.get('startsAtMs') ?? 0),
+          endsAtMs: Number(doc.get('endsAtMs') ?? 0),
+          timeZone: doc.get('timeZone') ?? null,
+          recurrence: doc.get('recurrence') ?? null,
+        }
+        if (mode === 'upcoming') {
+          const next = nextEventOccurrence(schedule, nowMs)
+          return next ? [{ doc, date: next }] : []
+        }
+        if (eventRecurrenceOf(schedule.recurrence)) {
+          const last = lastEventOccurrenceBefore(schedule, nowMs)
+          return last ? [{ doc, date: last }] : []
+        }
+        // Still under way: the upcoming listing shows it.
+        if (Number(doc.get('seriesEndsAtMs') ?? 0) > nowMs) return []
+        return [{ doc, date: schedule }]
+      })
+      .sort((a, b) =>
+        mode === 'past'
+          ? b.date.startsAtMs - a.date.startsAtMs
+          : a.date.startsAtMs - b.date.startsAtMs,
+      )
+      .slice(0, EVENTS_LIST_LIMIT)
+      .map(({ doc, date }) => ({
         $id: doc.id,
         title: doc.get('title') ?? '',
-        startsAtMs: Number(doc.get('startsAtMs') ?? 0),
-        endsAtMs: Number(doc.get('endsAtMs') ?? 0),
+        // The date this listing shows it on: the next (or, past, the last)
+        // of a repeating event's dates; a one-off event's own.
+        startsAtMs: date.startsAtMs,
+        endsAtMs: date.endsAtMs,
         location: doc.get('location') ?? null,
         organizer: doc.get('organizer') ?? null,
         description: doc.get('description') ?? null,

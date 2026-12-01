@@ -23,6 +23,8 @@ import {
   eventSeriesEndsAtMs,
   expandEventOccurrences,
   isEventDayKey,
+  lastEventOccurrenceBefore,
+  nextEventOccurrence,
 } from './event-recurrence'
 
 const ZONE = 'America/Chicago'
@@ -271,7 +273,7 @@ describe('eventRecurrenceText', () => {
     )
     expect(
       eventRecurrenceText({ freq: 'weekly', weekdays: [0, 6], interval: 2 }),
-    ).toBe('Every 2 weeks on Sunday and Saturday')
+    ).toBe('Every 2 weeks on Saturday and Sunday')
     expect(eventRecurrenceText({ freq: 'daily', count: 5 })).toBe(
       'Every day, 5 times',
     )
@@ -279,5 +281,42 @@ describe('eventRecurrenceText', () => {
       eventRecurrenceText({ freq: 'monthly', untilDayKey: '2027-03-01' }),
     ).toBe('Every month, until Mar 1, 2027')
     expect(eventRecurrenceText(null)).toBe('')
+  })
+})
+
+describe('the date a one-line listing shows', () => {
+  // Thursdays at 6 PM from 11/05 through 12/17, skipping 11/26.
+  const series = {
+    startsAtMs: at('2026-11-05'),
+    endsAtMs: at('2026-11-05', 21),
+    timeZone: ZONE,
+    recurrence: {
+      freq: 'weekly',
+      untilDayKey: '2026-12-17',
+      exceptDayKeys: ['2026-11-26'],
+    },
+  }
+
+  it('is the next date of a series that began weeks ago', () => {
+    expect(nextEventOccurrence(series, at('2026-11-20', 9))?.dayKey).toBe(
+      '2026-12-03',
+    )
+  })
+
+  it('is the date running now, while it runs', () => {
+    expect(nextEventOccurrence(series, at('2026-11-19', 19))?.dayKey).toBe(
+      '2026-11-19',
+    )
+  })
+
+  it('is nothing once the series is over', () => {
+    expect(nextEventOccurrence(series, at('2026-12-18'))).toBeNull()
+  })
+
+  it('is the last finished date for a past listing', () => {
+    expect(
+      lastEventOccurrenceBefore(series, at('2026-11-27', 9))?.dayKey,
+    ).toBe('2026-11-19')
+    expect(lastEventOccurrenceBefore(series, at('2026-11-05', 19))).toBeNull()
   })
 })

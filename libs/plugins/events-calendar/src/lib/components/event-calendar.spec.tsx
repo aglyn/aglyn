@@ -199,6 +199,74 @@ describe('the Calendar element', () => {
     window.removeEventListener('aglyn:cart-updated', notified)
   })
 
+  it('draws a race weekend on every day it runs, the time on its first day only', async () => {
+    mount(
+      answer({
+        occurrences: [
+          occurrence({
+            id: 'race:2026-11-26',
+            eventId: 'race',
+            title: 'Championship weekend',
+            startsAtMs: at(26, 8),
+            // Ends at midnight: Sunday is its last day, not Monday.
+            endsAtMs: Date.UTC(2026, 10, 30, 0),
+            dayKey: '2026-11-26',
+            repeatText: '',
+          }),
+        ],
+      }),
+    )
+    await waitFor(() => expect(screen.getByText('November 2026')).toBeTruthy())
+    for (const name of [
+      'Thursday, November 26',
+      'Friday, November 27',
+      'Saturday, November 28',
+      'Sunday, November 29',
+    ]) {
+      const cell = screen.getByRole('gridcell', { name })
+      expect(within(cell).getByText('Championship weekend')).toBeTruthy()
+    }
+    expect(
+      within(
+        screen.getByRole('gridcell', { name: 'Monday, November 30' }),
+      ).queryByText('Championship weekend'),
+    ).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Week' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await waitFor(() =>
+      expect(screen.getByText(/8:00 AM Championship weekend/)).toBeTruthy(),
+    )
+    // Friday and Saturday; Sunday falls in the next week.
+    expect(screen.getAllByText('Championship weekend')).toHaveLength(2)
+  })
+
+  it('dims the dates under a progress bar while the next range is read', async () => {
+    mount(answer())
+    await waitFor(() =>
+      expect(screen.getByText('Thursday night training')).toBeTruthy(),
+    )
+    let release: (value: unknown) => void = () => undefined
+    global.fetch = jest.fn(
+      () =>
+        new Promise((resolve) => {
+          release = resolve
+        }),
+    ) as any
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByText('December 2026')).toBeTruthy()
+    expect(
+      await screen.findByRole('progressbar', { name: 'Loading events' }),
+    ).toBeTruthy()
+    release({ ok: true, json: async () => answer({ occurrences: [] }) })
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('progressbar', { name: 'Loading events' }),
+      ).toBeNull(),
+    )
+    expect(screen.queryByText('Thursday night training')).toBeNull()
+  })
+
   it('renders nothing where calendar v2 is off', async () => {
     const { container } = mount({
       enabled: false,
