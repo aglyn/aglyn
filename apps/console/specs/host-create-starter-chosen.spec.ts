@@ -51,6 +51,7 @@ const mockClaim = jest.fn(async (_input: Record<string, unknown>) => ({
   starterChoice: { listingId: null, version: null, kind: 'trades', mode: 'base', start: 'starter' },
 }))
 const mockLook = jest.fn(async (_style: string): Promise<Record<string, unknown> | null> => null)
+const mockStyleStarter = jest.fn(async (_style: string): Promise<Record<string, unknown> | null> => null)
 let mockLooksRegistered = true
 const mockGuidedStart = jest.fn(async () => true)
 const mockFlagOn = jest.fn(async (_flag: string, _orgId: string) => true)
@@ -98,7 +99,10 @@ jest.mock('../constants/plugins.declarations.server.generated', () => ({
   registerPluginServerDeclarations: () => mockRegisterDeclarations(),
 }))
 jest.mock('@aglyn/aglyn/plugin-manager/plugin-site-style-looks', () => ({
-  resolveSiteStyleLooks: () => (mockLooksRegistered ? { look: (style: string) => mockLook(style) } : null),
+  resolveSiteStyleLooks: () =>
+    mockLooksRegistered
+      ? { look: (style: string) => mockLook(style), starter: (style: string) => mockStyleStarter(style) }
+      : null,
 }))
 jest.mock('@aglyn/aglyn/plugin-manager/plugin-site-starters', () => ({
   resolveSiteStarterSource: () =>
@@ -156,6 +160,7 @@ beforeEach(() => {
   mockSourceRegistered = true
   mockLooksRegistered = true
   mockLook.mockResolvedValue(null)
+  mockStyleStarter.mockResolvedValue(null)
   mockStaff = false
   mockOrg = { plan: 'pro', slug: 'acme' }
 })
@@ -411,6 +416,35 @@ describe('POST /api/hosts/create with a style (AGL-4049)', () => {
     })
     // Staff hear which style it was.
     expect(mockAnnounceNewSite).toHaveBeenCalledWith(expect.objectContaining({ style: 'Home services & trades' }))
+  })
+
+  it('gives a site born with the starter the site its style pictures (2026-12-01)', async () => {
+    const SITE = { mode: 'base', facets: { kind: 'trades' }, theme: { kind: 'full', theme: {} }, screens: [{ slug: '/' }], layout: null }
+    mockLook.mockResolvedValue(LOOK)
+    mockStyleStarter.mockResolvedValue(SITE)
+    const response = await create({ start: 'starter', style: 'trades' })
+    expect(response.status).toBe(200)
+    expect(mockStyleStarter).toHaveBeenCalledWith('trades')
+    expect(mockClaim).toHaveBeenCalledWith(
+      expect.objectContaining({ starter: true, style: { id: 'trades', theme: LOOK, starter: SITE }, start: 'starter' }),
+    )
+    // Still recorded as the style, never as a listing.
+    await expect(response.json()).resolves.toMatchObject({
+      starterChoice: { listingId: null, kind: 'trades', mode: 'base', start: 'starter' },
+    })
+  })
+
+  it('creates the site in the style\'s look when its own site cannot be read', async () => {
+    mockLook.mockResolvedValue(LOOK)
+    mockStyleStarter.mockRejectedValue(new Error('chunk failed'))
+    const response = await create({ start: 'starter', style: 'trades' })
+    expect(response.status).toBe(200)
+    expect(mockClaim).toHaveBeenCalledWith(expect.objectContaining({ style: { id: 'trades', theme: LOOK } }))
+  })
+
+  it('asks no style site for a guided start, which builds its own pages', async () => {
+    await create({ style: 'auto' })
+    expect(mockStyleStarter).not.toHaveBeenCalled()
   })
 
   it('keeps the default theme and records the style when no plugin has looks', async () => {

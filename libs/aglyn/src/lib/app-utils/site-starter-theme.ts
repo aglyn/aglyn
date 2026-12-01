@@ -187,6 +187,8 @@ function starterOverride(theme: BuiltinStarterTheme, base: HostTheme): unknown {
  *
  * - a full theme is installed, as the marketplace installs a theme, its
  *   entry named after the starter and its provenance the starter's listing;
+ *   one from no listing (`listingId` empty: a style's own site) is saved as
+ *   the site's own custom theme under that name instead;
  * - a built-in theme is picked as a preset, with the brand and fonts as the
  *   override over it;
  * - the `starter` base, or a base this deployment has no built-in for, is
@@ -205,6 +207,27 @@ export function planSiteStarterTheme(input: {
   const plan = (action: ThemeLibraryAction) => {
     const planned = planThemeLibraryAction({ host: {}, entries: {}, newId, action })
     return planned.ok === false ? null : planned
+  }
+
+  // A full theme that came from no listing (a style's own site, 2026-12-01)
+  // is the site's own custom theme, named after the style, as if its owner
+  // had saved it: there is no listing for it to have been installed from.
+  if (theme?.kind === 'full' && isRecord(theme.theme) && !source.listingId) {
+    const planned = planThemeLibraryAction({
+      host: { theme: themeArtifactContent(theme.theme) },
+      entries: {},
+      newId,
+      action: { action: 'save-as', name: `${source.displayName} theme` },
+    })
+    if (planned.ok !== false) {
+      // Only the saved theme: the empty host had no theme of its own to keep
+      // beside it, so the "theme it started from" entry would be the same one.
+      const selected = (planned.host['themeSelection'] as { id?: unknown } | undefined)?.id
+      return {
+        host: creatable(planned.host),
+        entries: planned.entries.filter((entry) => entry.id === selected),
+      }
+    }
   }
 
   if (theme?.kind === 'full' && isRecord(theme.theme)) {

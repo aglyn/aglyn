@@ -62,6 +62,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { stylePreviewRun, stylePreviewSeed } from './site-style-preview-run.mts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../../..')
 const require = createRequire(join(ROOT, 'package.json'))
@@ -131,24 +132,6 @@ async function cropped(photo: Dict): Promise<Dict> {
   return { src: `data:image/jpeg;base64,${jpeg.toString('base64')}`, ...out, alt: photo['alt'] }
 }
 
-/** A section as the page tool writes it: every field present. */
-function section(raw: Dict): Dict {
-  return {
-    band: raw['band'] ?? 'plain',
-    cols: raw['cols'] ?? [],
-    align: raw['align'] ?? 'start',
-    blocks: (raw['blocks'] as Dict[]).map((block) => ({
-      kind: block['kind'],
-      col: block['col'] ?? -1,
-      text: block['text'] ?? '',
-      to: block['to'] ?? '',
-      style: block['style'] ?? 'none',
-      icon: block['icon'] ?? '',
-      items: ((block['items'] ?? []) as Dict[]).map((item) => ({ title: item['title'] ?? '', text: item['text'] ?? '', to: item['to'] ?? '', icon: item['icon'] ?? '' })),
-    })),
-  }
-}
-
 async function main(): Promise<void> {
   const argv = process.argv.slice(2)
   const onlyAt = argv.indexOf('--only')
@@ -178,61 +161,11 @@ async function main(): Promise<void> {
     if (only && !only.has(kind.id)) continue
     const page = fixture.kinds[kind.id]
     if (!page) throw new Error(`site-style-previews.json has no page for ${kind.id}`)
-    // A style card shows the kind's signature hero, the first its signature names (AGL-3985).
-    const signature = design.aiLayoutKindSignature(kind.id) as Dict
-    if (page['hero'] && page['hero'] !== signature['heroes'][0] && !page['opensOnGrid']) {
-      throw new Error(`${kind.id}'s stand-in page is written for a ${page['hero']} hero; its style opens on ${signature['heroes'][0]}`)
-    }
-    // The first seed that draws this kind with the hero (and any other design
-    // choice), and the look (its header's arrangement), the page is written for.
-    const wanted: Dict = { ...(page['choices'] ?? {}), hero: page['hero'] }
-    const wantedLook: Dict = page['look'] ?? {}
-    let seed = 0
-    for (let attempt = 0; attempt < 4000; attempt += 1) {
-      const candidate = look.aiSiteSeed(`style-preview:${kind.id}:${attempt}`)
-      const style = look.aiSiteStyleFor({ kind, answer: look.aiReadSiteLook({}), seed: candidate })
-      const choices = design.aiLayoutDesignChoices({ kind: kind.id, seed: style.seed, home: true }) as Dict
-      if (Object.entries(wanted).every(([name, value]) => choices[name] === value) && Object.entries(wantedLook).every(([name, value]) => style[name] === value)) {
-        seed = candidate
-        break
-      }
-    }
-    if (!seed) throw new Error(`no seed draws ${kind.id} with ${JSON.stringify({ ...wanted, ...wantedLook })}`)
+    const seed = stylePreviewSeed(kind, page, { look, design })
     const photos = await Promise.all(((page['photos'] ?? []) as (string | Dict)[]).map((photo) => (typeof photo === 'string' ? photo : cropped(photo))))
     // A preview with no photo reads as one that failed to load (AGL-3985).
     if (!photos.length || photos[0] === 'none') throw new Error(`${kind.id}'s stand-in page opens on no photo`)
-    const sections = page['sections'] as Dict[]
-    // The site's other pages, which its header links (AGL-3985); the header's button goes to the last, or to the one it names.
-    const nav = ((page['nav'] ?? []) as string[]).map((title) => ({ id: `nav-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, title, slug: `/${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` }))
-    const ctaTo = nav.find((entry) => entry.title === page['ctaTo']) ?? nav[nav.length - 1]
-    const run = {
-      seed,
-      look: {},
-      photos,
-      nav,
-      frame: {
-        header: section({ blocks: page['cta'] && ctaTo ? [{ kind: 'button', text: page['cta'], to: `page:${ctaTo.id}`, style: 'primary' }] : [] }),
-        footer: section({ band: 'soft', cols: [2, 1], blocks: [{ kind: 'text', col: 0, text: `${page['name']}.` }, { kind: 'list', col: 1, items: [{ title: 'Home', to: 'page:Home' }] }] }),
-      },
-      plans: [
-        {
-          reuse: [],
-          create: [],
-          screens: [
-            {
-              title: 'Home',
-              slug: '/',
-              seoTitle: `${page['name']} | ${kind.label}`,
-              seoDescription: [kind.blurb, page['facts']].filter(Boolean).join('. '),
-              sections: sections.map((entry) => ({ name: entry['name'], uses: [], items: entry['items'] ?? ((entry['blocks'] as Dict[]).find((block) => block['items'])?.['items'] ?? []).length })),
-            },
-          ],
-        },
-      ],
-      forms: [],
-      pages: [{ sections: sections.map(section) }],
-      ...(page['posts'] ? { posts: page['posts'] } : {}),
-    }
+    const run = stylePreviewRun(kind, page, { seed, photos })
     const runFile = join(work, `${kind.id}.json`)
     writeFileSync(runFile, JSON.stringify(run))
     const args = [join(ROOT, 'libs/plugins/ai/scripts/compile-recorded-sites.mts'), '--out', compiled, '--kind', kind.id, '--name', page['name']]
