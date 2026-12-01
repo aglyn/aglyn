@@ -209,7 +209,9 @@ func readPosContext(_ body: JSONValue?) -> PosContext {
       return PosCreditProvider(providerID: id, label: credit["label"].text ?? "Store credit", lookup: credit["lookup"].flag)
     },
     publishableKey: record["publishableKey"].text ?? "",
-    tax: SalesTaxStanding(decided: record["taxDecided"]?.boolValue, canDecide: record["canDecideTax"].flag))
+    tax: SalesTaxStanding(
+      decided: record["taxDecided"]?.boolValue, canDecide: record["canDecideTax"].flag,
+      refusal: record["taxRefusal"]?.stringValue))
 }
 
 /// The readers route's `list` answer (`commerce/pos-readers`).

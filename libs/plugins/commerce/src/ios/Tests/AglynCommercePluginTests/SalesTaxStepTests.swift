@@ -59,10 +59,37 @@ final class SalesTaxStepTests: XCTestCase {
       "This store has not set up sales tax yet, so the register can’t take a sale. Ask the store owner to set up sales tax.")
   }
 
+  /// Decided, but the register refuses it in person (AGL-2145): Needed, in the server's refusal words, with the action
+  /// for someone who may decide; Ready only when the register can sell.
+  func testADecisionTheRegisterRefusesIsNotReady() throws {
+    let refusal = "This store uses automatic tax, which the register can’t calculate for an in-person sale."
+    let readiness = readTerminalReadiness(
+      try body(#"{"available":true,"taxDecided":true,"canDecideTax":true,"taxRefusal":"\#(refusal)"}"#))
+    XCTAssertEqual(readiness.tax, SalesTaxStanding(decided: true, canDecide: true, refusal: refusal))
+    XCTAssertTrue(readiness.tax.needsDeciding)
+    let row = SalesTaxRow(readiness.tax)
+    XCTAssertEqual(row?.chip, "Needed")
+    XCTAssertEqual(row?.detail, refusal)
+    XCTAssertEqual(row?.decides, true)
+    XCTAssertEqual(RegisterTaxNotice(readiness.tax), RegisterTaxNotice(SalesTaxStanding(decided: true, canDecide: true, refusal: refusal)))
+    XCTAssertEqual(RegisterTaxNotice(readiness.tax)?.text, refusal)
+    let cashier = RegisterTaxNotice(SalesTaxStanding(decided: true, canDecide: false, refusal: refusal))
+    XCTAssertEqual(cashier?.decides, false)
+    XCTAssertEqual(SalesTaxRow(SalesTaxStanding(decided: true, canDecide: false, refusal: refusal))?.decides, false)
+    // A null refusal is a register that can sell.
+    let ready = readTerminalReadiness(try body(#"{"taxDecided":true,"taxRefusal":null}"#))
+    XCTAssertFalse(ready.tax.needsDeciding)
+    XCTAssertEqual(SalesTaxRow(ready.tax)?.chip, "Ready")
+    XCTAssertNil(RegisterTaxNotice(ready.tax))
+  }
+
   func testTheRegisterContextCarriesTheTaxAnswer() throws {
     let context = readPosContext(
       try body(#"{"settings":{},"terminal":{"available":true},"taxDecided":false,"canDecideTax":false}"#))
     XCTAssertEqual(context.tax, SalesTaxStanding(decided: false, canDecide: false))
+    let refused = readPosContext(
+      try body(#"{"settings":{},"terminal":{},"taxDecided":true,"canDecideTax":false,"taxRefusal":"No address."}"#))
+    XCTAssertEqual(refused.tax, SalesTaxStanding(decided: true, canDecide: false, refusal: "No address."))
     XCTAssertNil(readPosContext(try body(#"{"settings":{},"terminal":{}}"#)).tax.decided)
   }
 

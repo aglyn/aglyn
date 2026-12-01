@@ -113,5 +113,6 @@ func readTerminalReadiness(_ body: JSONValue?) -> TerminalReadiness {
   return TerminalReadiness(
     available: flag("available"), testMode: flag("testMode"), merchantReady: flag("merchantReady"),
     locationReady: flag("locationReady"), merchantAccount: flag("merchantAccount"),
-    tax: SalesTaxStanding(decided: body?["taxDecided"]?.boolValue, canDecide: flag("canDecideTax")))
+    tax: SalesTaxStanding(
+      decided: body?["taxDecided"]?.boolValue, canDecide: flag("canDecideTax"), refusal: body?["taxRefusal"]?.stringValue))
 }

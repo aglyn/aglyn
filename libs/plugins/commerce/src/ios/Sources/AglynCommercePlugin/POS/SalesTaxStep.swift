@@ -28,11 +28,18 @@ struct SalesTaxStanding: Equatable {
   var decided: Bool?
   /// This person may decide it ("Edit the site", the permission that writes the store's tax settings).
   var canDecide: Bool
+  /// Decided, but the register refuses every sale anyway (AGL-2145: Stripe Tax, or Manual with no store address), in
+  /// the server's refusal words; nil when the register can take a sale.
+  var refusal: String?
 
-  init(decided: Bool? = nil, canDecide: Bool = false) {
+  init(decided: Bool? = nil, canDecide: Bool = false, refusal: String? = nil) {
     self.decided = decided
     self.canDecide = canDecide
+    self.refusal = refusal?.isEmpty == true ? nil : refusal
   }
+
+  /// Not yet one the register can sell under: undecided, or decided on something it refuses. Worth asking again.
+  var needsDeciding: Bool { decided == false || (decided == true && refusal != nil) }
 }
 
 /// The Card readers screen's "Sales tax" row. Information only: card readiness and Tap to Pay never read it.
@@ -48,7 +55,11 @@ struct SalesTaxRow: Equatable {
   /// Nil while the server does not say.
   init?(_ standing: SalesTaxStanding) {
     guard let decided = standing.decided else { return nil }
-    if decided {
+    if decided, let refusal = standing.refusal {
+      ready = false
+      detail = refusal
+      decides = standing.canDecide
+    } else if decided {
       ready = true
       detail = nil
       decides = false
@@ -71,6 +82,11 @@ struct RegisterTaxNotice: Equatable {
   let decides: Bool
 
   init?(_ standing: SalesTaxStanding) {
+    if standing.decided == true, let refusal = standing.refusal {
+      text = refusal
+      decides = standing.canDecide
+      return
+    }
     guard standing.decided == false else { return nil }
     decides = standing.canDecide
     text =

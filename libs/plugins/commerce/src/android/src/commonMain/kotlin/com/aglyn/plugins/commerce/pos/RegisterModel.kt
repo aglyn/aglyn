@@ -305,7 +305,7 @@ class RegisterModel(
    * from the Taxes screen, so the notice goes away by itself once the decision is saved.
    */
   suspend fun recheckTax() {
-    if (context?.tax?.decided != false) return
+    if (context?.tax?.needsDeciding != true) return
     try {
       context = api.context()
     } catch (error: Throwable) {

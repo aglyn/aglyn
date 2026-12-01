@@ -84,6 +84,30 @@ class SalesTaxStepTest {
     )
   }
 
+  /**
+   * Decided, but the register refuses it in person (AGL-2145): Needed, in the server's refusal words, with the action for
+   * someone who may decide; Ready only when the register can sell.
+   */
+  @Test
+  fun aDecisionTheRegisterRefusesIsNotReady() {
+    val refusal = "This store uses automatic tax, which the register can’t calculate for an in-person sale."
+    val readiness = readTerminalReadiness(
+      Json.parseToJsonElement("""{"available":true,"taxDecided":true,"canDecideTax":true,"taxRefusal":"$refusal"}"""),
+    )
+    assertEquals(SalesTaxStanding(decided = true, canDecide = true, refusal = refusal), readiness.tax)
+    assertTrue(readiness.tax.needsDeciding)
+    assertEquals(SalesTaxRow(ready = false, detail = refusal, decides = true), SalesTaxRow.of(readiness.tax))
+    assertEquals(RegisterTaxNotice(refusal, decides = true), RegisterTaxNotice.of(readiness.tax))
+    val cashier = SalesTaxStanding(decided = true, canDecide = false, refusal = refusal)
+    assertEquals(RegisterTaxNotice(refusal, decides = false), RegisterTaxNotice.of(cashier))
+    assertEquals(false, SalesTaxRow.of(cashier)?.decides)
+    // A null refusal is a register that can sell.
+    val ready = readTerminalReadiness(Json.parseToJsonElement("""{"taxDecided":true,"taxRefusal":null}"""))
+    assertEquals(false, ready.tax.needsDeciding)
+    assertEquals("Ready", SalesTaxRow.of(ready.tax)?.chip)
+    assertNull(RegisterTaxNotice.of(ready.tax))
+  }
+
   @Test
   fun theRegisterContextCarriesTheTaxAnswer() {
     val context = readPosContext(

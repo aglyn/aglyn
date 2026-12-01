@@ -161,7 +161,7 @@ fun CardReadersScreen(context: NativePluginContext) {
   // again, which reads the store again.
   LaunchedEffect(hostId, window) {
     snapshotFlow { window.isWindowFocused }.drop(1)
-      .filter { it && (readiness as? Load.Ready)?.value?.tax?.decided == false }
+      .filter { it && (readiness as? Load.Ready)?.value?.tax?.needsDeciding == true }
       .collect { refresh++ }
   }
   val device by (collector?.state ?: remember { MutableStateFlow<CardCollectorState?>(null) }).collectAsState()

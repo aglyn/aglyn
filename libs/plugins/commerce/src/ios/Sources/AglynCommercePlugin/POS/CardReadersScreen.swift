@@ -307,7 +307,7 @@ struct CardReadersScreen: View {
     .onChange(of: scenePhase) { _, phase in
       if phase == .active, !settingUpPayments, readiness.value?.merchantReady == false { paymentsRecheck += 1 }
       // Sales tax may have been decided elsewhere meanwhile.
-      if phase == .active, readiness.value?.tax.decided == false { refresh += 1 }
+      if phase == .active, readiness.value?.tax.needsDeciding == true { refresh += 1 }
     }
     .onAppear {
       guard decidingTax else { return }
