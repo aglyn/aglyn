@@ -823,6 +823,13 @@ export function registerCommerceConsoleApi(): void {
     web: async (request) =>
       (await import('./server/pos-hardware-admin')).posHardwareAdminOrders(request),
   })
+  // Apple's Tap to Pay on iPhone launch email and push (AGL-4061): staff
+  // only, a dry run unless asked to send, and a send refused until the
+  // deployment says Tap to Pay on iPhone is released.
+  registerPluginApiRoute('commerce/admin/tap-to-pay-launch', {
+    web: async (request) =>
+      (await import('./server/tap-to-pay-launch-admin')).tapToPayLaunchAdmin(request),
+  })
   // The self-service kiosk (AGL-3623): a register's paired screen where the
   // customer orders and pays. Its device token, never a staff session; the
   // register's queue of "pay at counter" orders is gated like a sale.

@@ -139,6 +139,9 @@ fun registerCommerceNative(r: NativePluginRegistrar) {
   r.deepLink("commerce.shipping-page", path = "/products/shipping", screen = "commerce.settingsShipping")
   // Products › Point of sale, and the hardware emails' `#pos-hardware` (AGL-4038): the Hardware screen.
   r.deepLink("commerce.pos-page", path = "/products/pos", screen = COMMERCE_HARDWARE_SCREEN)
+  // The Tap to Pay on iPhone launch link (AGL-4061), registered here too so both apps resolve the same declared links:
+  // Card readers. The launch push is never sent to Android.
+  r.deepLink("commerce.tap-to-pay-link", path = "/products/pos?setUp=:setUp", screen = COMMERCE_CARD_READERS_SCREEN)
   r.deepLink("commerce.notifications-page", path = "/products/notifications", screen = "commerce.settingsNotifications")
 
   r.tab("commerce.orders-tab", title = "Orders", icon = "receipt", screen = COMMERCE_ORDERS_SCREEN, order = 100)
