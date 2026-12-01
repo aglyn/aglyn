@@ -292,7 +292,7 @@ function featuredVideoProps(
     // resolves to, so the page's `VideoObject` carries `duration`.
     ...(durationSeconds ? { durationSeconds } : {}),
     width: '100%',
-    // This page exists to show this one film, so a Wistia player loads with
+    // This page exists to show this one film, so a hosted player loads with
     // the page (where the visitor's consent allows it) instead of waiting
     // behind its poster, and search engines can find the player itself.
     // A library film already renders a `<video>`; the option changes nothing
