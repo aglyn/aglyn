@@ -155,6 +155,7 @@ export function ActivityLinkFields(props: ActivityLinkFieldsProps) {
               disabled={disabled}
               helperText="The call shows on each person's timeline, and once on the company and the deal."
               lazy
+              clearOnPick
             />
           ) : null}
         </Stack>
