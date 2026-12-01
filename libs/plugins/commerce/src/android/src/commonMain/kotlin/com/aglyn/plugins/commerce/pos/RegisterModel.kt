@@ -18,6 +18,7 @@ import com.aglyn.hardware.OfflineCardCollector
 import com.aglyn.hardware.OfflineCardOutcome
 import com.aglyn.hardware.Peripherals
 import com.aglyn.hardware.SystemPrintResult
+import com.aglyn.hardware.deviceReaders
 import com.aglyn.hardware.renderText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -297,6 +298,8 @@ class RegisterModel(
   }
 
   suspend fun loadContext() {
+    // Another store's reader connection is let go first, reachable console or not (AGL-4061).
+    cardCollector?.deviceReaders?.leaveOtherStore(hostId)
     try {
       val loaded = api.context()
       context = loaded

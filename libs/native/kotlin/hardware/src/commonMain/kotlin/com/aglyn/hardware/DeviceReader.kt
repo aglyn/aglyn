@@ -82,7 +82,20 @@ interface DeviceReaderControls {
    * the store is read again, silently, so this device's reader is ready to set up without another Find or Set up press.
    */
   suspend fun storeSetupChanged(hostId: String, sessions: CardReaderSessionSource) = Unit
+
+  /**
+   * The register is now selling for [hostId] (AGL-4061). A reader still readied for another store ([readerLeavesStore])
+   * is let go at once: disconnected and the SDK's cached connection token cleared, before anything else, so the next
+   * store never finds the previous store's connection, even while the console cannot be reached.
+   */
+  suspend fun leaveOtherStore(hostId: String) = Unit
 }
+
+/**
+ * Whether a reader readied for [current] (null: none yet) is let go when the register sells for [next]: the reader
+ * SDK's connection belongs to one store's Stripe account and Location, and the SDK is one per process (AGL-4061).
+ */
+fun readerLeavesStore(current: String?, next: String): Boolean = current != null && current != next
 
 /** The controls of a collector that has none (simulated, desktop). */
 object NoDeviceReaderControls : DeviceReaderControls {

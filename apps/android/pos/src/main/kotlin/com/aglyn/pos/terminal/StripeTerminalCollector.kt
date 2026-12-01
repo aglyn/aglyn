@@ -11,8 +11,6 @@ import com.aglyn.hardware.CardCollector
 import com.aglyn.hardware.CardCollectorKind
 import com.aglyn.hardware.CardCollectorState
 import com.aglyn.hardware.CardReaderSessionSource
-import com.aglyn.hardware.RememberedReaderSite
-import com.aglyn.hardware.TerminalReaderMode
 import com.aglyn.hardware.CardReaderSetupCode
 import com.aglyn.hardware.CardReaderSetupError
 import com.aglyn.hardware.DeviceReader
@@ -21,14 +19,17 @@ import com.aglyn.hardware.OfflineCardCollector
 import com.aglyn.hardware.OfflineCardForwardLedger
 import com.aglyn.hardware.OfflineCardOutcome
 import com.aglyn.hardware.OfflineCardRequest
-import com.aglyn.hardware.collectOfflineCardPayment
 import com.aglyn.hardware.ReaderDiscovery
 import com.aglyn.hardware.ReaderUpdate
+import com.aglyn.hardware.RememberedReaderSite
+import com.aglyn.hardware.TerminalReaderMode
 import com.aglyn.hardware.collectCardPayment
+import com.aglyn.hardware.collectOfflineCardPayment
 import com.aglyn.hardware.deviceReaderLabel
 import com.aglyn.hardware.friendlyConnectError
 import com.aglyn.hardware.friendlyDiscoveryError
 import com.aglyn.hardware.readerInputPrompt
+import com.aglyn.hardware.readerLeavesStore
 import com.aglyn.hardware.readerPrompt
 import com.stripe.stripeterminal.Terminal
 import com.stripe.stripeterminal.external.callable.Callback
@@ -381,18 +382,7 @@ class StripeTerminalCollector(
       }
     }
     if (this.hostId != hostId) {
-      if (Terminal.isInitialized()) {
-        if (Terminal.getInstance().connectedReader != null) {
-          suspendCancellableCoroutine { done ->
-            Terminal.getInstance().disconnectReader(object : Callback {
-              override fun onSuccess() = done.resume(Unit)
-              override fun onFailure(e: TerminalException) = done.resume(Unit)
-            })
-          }
-        }
-        Terminal.getInstance().clearCachedCredentials()
-      }
-      markDisconnected()
+      letGoLocked()
       this.hostId = hostId
       this.sessions = sessions
       locationId = null
@@ -504,6 +494,34 @@ class StripeTerminalCollector(
     mutableConnected.value = device
     mutableState.value = CardCollectorState.Connected(device.label, device.kind, testMode = reader.isSimulated || reader.livemode == false)
     reader.availableUpdate?.let { mutableUpdate.value = ReaderUpdate(required = it.requiredAtMs in 1..System.currentTimeMillis()) }
+  }
+
+  override suspend fun leaveOtherStore(hostId: String) {
+    lock.withLock {
+      if (!readerLeavesStore(this.hostId, hostId)) return
+      letGoLocked()
+      this.hostId = null
+      sessions = null
+      locationId = null
+      testMode = null
+    }
+  }
+
+  /** Disconnects the SDK's reader and clears its cached connection token (it refuses while connected), under [lock]. */
+  private suspend fun letGoLocked() {
+    if (Terminal.isInitialized()) {
+      if (Terminal.getInstance().connectedReader != null) {
+        suspendCancellableCoroutine { done ->
+          Terminal.getInstance().disconnectReader(object : Callback {
+            override fun onSuccess() = done.resume(Unit)
+            override fun onFailure(e: TerminalException) = done.resume(Unit)
+          })
+        }
+      }
+      Terminal.getInstance().clearCachedCredentials()
+    }
+    found.clear()
+    markDisconnected()
   }
 
   private fun markDisconnected() {
