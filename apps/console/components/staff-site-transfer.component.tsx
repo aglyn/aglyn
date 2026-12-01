@@ -23,6 +23,7 @@ import type { HostTransferPlan } from '@aglyn/aglyn/app-utils/host-transfer'
 import {
   Alert,
   Autocomplete,
+  Box,
   Button,
   Checkbox,
   Dialog,
@@ -248,14 +249,28 @@ export function StaffSiteTransfer(props: {
             <Stack spacing={2}>
               <Typography variant="body2">
                 {`${plan.siteName ?? plan.hostId} moves from ${plan.fromOrgName ?? plan.fromOrgId ?? 'no organization'} ` +
-                  `to ${plan.toOrgName ?? plan.toOrgId}. Its pages, forms, members and orders go with it; ` +
-                  'its access list becomes the new organization’s roster.'}
+                  `to ${plan.toOrgName ?? plan.toOrgId}. Its access list becomes the new organization’s roster.`}
               </Typography>
-              {plan.holds.map((hold) => (
-                <Alert key={hold.code} severity="error">
+              {plan.holds.map((hold, index) => (
+                <Alert key={`${hold.code}-${index}`} severity="error">
                   {hold.message}
                 </Alert>
               ))}
+              {plan.moves?.length ? (
+                <Stack spacing={0.5}>
+                  <Typography variant="subtitle2">{'Moves with it'}</Typography>
+                  <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+                    {plan.moves.map((line) => (
+                      <Typography key={line} component="li" variant="body2">
+                        {line}
+                      </Typography>
+                    ))}
+                  </Box>
+                </Stack>
+              ) : null}
+              {plan.warnings.length ? (
+                <Typography variant="subtitle2">{'What stays behind, and what to know'}</Typography>
+              ) : null}
               {plan.warnings.map((warning) => (
                 <Alert key={warning} severity="warning">
                   {warning}

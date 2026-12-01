@@ -79,7 +79,8 @@ import { datasetsSitePackage } from './site-bundle/datasets-package'
  *
  * And a deleted site's own datasets (AGL-4003): the ones shared with that site
  * alone go with it, records included, and the ones it shares with others lose
- * it. The Delete site card lists them first through the same eraser.
+ * it. The Delete site card lists them first through the same eraser. Moving
+ * the site to another organization takes the same ones along (AGL-4260).
  */
 export function registerDataServerDeclarations(): void {
   registerRepeatRowReader(
@@ -161,10 +162,19 @@ export function registerDataServerDeclarations(): void {
   // A deleted site's own datasets (AGL-4003); the reads load with the first
   // site delete.
   const siteErasure = () => import('./server/dataset-site-erasure')
+  // And a moved site's own datasets (AGL-4260): the ones shared with that site
+  // alone move with it to its new organization, ids and records intact.
+  const siteMove = () => import('./server/dataset-site-move')
   registerPluginSiteResourceEraser(
     {
       preview: async (request) => (await siteErasure()).previewSiteDatasets(request),
       erase: async (request) => (await siteErasure()).eraseSiteDatasets(request),
+      move: {
+        preview: async (request) => (await siteMove()).previewSiteDatasetsMove(request),
+        copy: async (request) => (await siteMove()).copySiteDatasets(request),
+        finish: async (request) => (await siteMove()).finishSiteDatasetsMove(request),
+        undo: async (request) => (await siteMove()).undoSiteDatasetsCopy(request),
+      },
     },
     { pluginId: BUNDLE_ID },
   )
