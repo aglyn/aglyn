@@ -15,6 +15,11 @@ class CreateQuestionsZone(
   val disabled: Boolean,
   /** This plugin's answer, or null for none to send (unanswered, or not yet one that can be saved). The last call wins. */
   val answer: (pluginId: String, value: JsonElement?) -> Unit,
+  /**
+   * What is wrong with an answer the person gave and that cannot be saved as it stands (a rate still being typed), in the
+   * question's words, or null. Create site refuses the create with it rather than make the site without the answer.
+   */
+  val problem: (pluginId: String, problem: String?) -> Unit = { _, _ -> },
 ) {
   companion object {
     /** The zone's name, the console's. */

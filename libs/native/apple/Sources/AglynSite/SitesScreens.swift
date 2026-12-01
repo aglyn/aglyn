@@ -602,6 +602,8 @@ struct CreateSiteSheet: View {
   @State private var startInPreview = sitePreviewStartsOn("starter")
   /// The plugins' questions (AGL-4061): each widget's answer, by its plugin, sent with the create. None is required.
   @State private var answers: [String: JSONValue] = [:]
+  /// An answer that cannot be saved as it stands, by plugin: the create is refused with its sentence (AGL-4061).
+  @State private var answerProblems: [String: String] = [:]
 
   private var usingStarters: Bool { startersOffered == true && pickerShown != false }
 
@@ -815,9 +817,10 @@ struct CreateSiteSheet: View {
       SlotWidgets(context: context, slot: CreateQuestionsZone.slot)
         .environment(
           \.createQuestionsZone,
-          CreateQuestionsZone(orgID: orgID, disabled: runner.busy) { pluginID, value in
-            answers[pluginID] = value
-          })
+          CreateQuestionsZone(
+            orgID: orgID, disabled: runner.busy,
+            answer: { pluginID, value in answers[pluginID] = value },
+            problem: { pluginID, problem in answerProblems[pluginID] = problem }))
     }
   }
 
@@ -934,6 +937,11 @@ struct CreateSiteSheet: View {
     } else {
       guard let style else { return }
       start = .style(style)
+    }
+    // A question answered in a way that cannot be saved: said, rather than the site made without the answer given.
+    if let problem = answerProblems.values.sorted().first {
+      runner.error = problem
+      return
     }
     let (name, subdomain, files, preview, answers) = (name, subdomain, brandFiles, startInPreview, answers)
     runner.run {

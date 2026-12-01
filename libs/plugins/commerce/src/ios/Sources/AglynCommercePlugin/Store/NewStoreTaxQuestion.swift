@@ -140,8 +140,14 @@ struct NewStoreTaxQuestionWidget: View {
         }
       }
       .accessibilityIdentifier("new-store-tax-question")
-      .onChange(of: answer, initial: true) { _, next in zone.answer(commercePluginID, next?.json) }
-      .onDisappear { zone.answer(commercePluginID, nil) }
+      .onChange(of: answer, initial: true) { _, next in
+        zone.answer(commercePluginID, next?.json)
+        zone.problem(commercePluginID, next?.problem)
+      }
+      .onDisappear {
+        zone.answer(commercePluginID, nil)
+        zone.problem(commercePluginID, nil)
+      }
     }
   }
 

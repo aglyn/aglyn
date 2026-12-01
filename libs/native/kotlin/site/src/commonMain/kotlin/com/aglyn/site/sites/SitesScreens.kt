@@ -502,6 +502,8 @@ private fun CreateSiteDialog(context: NativePluginContext, orgId: String, close:
   var startInPreview by remember { mutableStateOf(sitePreviewStartsOn("starter")) }
   // The plugins' questions (AGL-4061): each widget's answer, by its plugin, sent with the create. None is required.
   var answers by remember { mutableStateOf(emptyMap<String, kotlinx.serialization.json.JsonElement>()) }
+  // An answer that cannot be saved as it stands, by plugin: the create is refused with its sentence (AGL-4061).
+  var answerProblems by remember { mutableStateOf(emptyMap<String, String>()) }
   val usingStarters = offered == true && pickerShown != false
   val usingStyles = offered == false || pickerShown == false
   LaunchedEffect(starterSearch) {
@@ -548,6 +550,11 @@ private fun CreateSiteDialog(context: NativePluginContext, orgId: String, close:
         onClick = {
           val start = if (usingStarters) pick?.let { SiteStart.Starter(it.listingId) } else style?.let { SiteStart.Style(it) }
           if (start == null) return@Button
+          // A question answered in a way that cannot be saved: said, rather than the site made without the answer given.
+          answerProblems.values.sorted().firstOrNull()?.let { problem ->
+            runner.error = problem
+            return@Button
+          }
           runner.run {
             when (val result = createSite(context.api, orgId, name, subdomain, start, startInPreview, answers)) {
               is CreateSiteResult.Created -> {
@@ -645,9 +652,13 @@ private fun CreateSiteDialog(context: NativePluginContext, orgId: String, close:
       if (context.slotWidgets(CreateQuestionsZone.SLOT).isNotEmpty()) {
         Column(Modifier.padding(top = space(1f)).testTag("site-create-questions")) {
           CompositionLocalProvider(
-            LocalCreateQuestionsZone provides CreateQuestionsZone(orgId, runner.busy) { pluginId, value ->
-              answers = if (value == null) answers - pluginId else answers + (pluginId to value)
-            },
+            LocalCreateQuestionsZone provides CreateQuestionsZone(
+              orgId, runner.busy,
+              answer = { pluginId, value -> answers = if (value == null) answers - pluginId else answers + (pluginId to value) },
+              problem = { pluginId, problem ->
+                answerProblems = if (problem == null) answerProblems - pluginId else answerProblems + (pluginId to problem)
+              },
+            ),
           ) { SlotWidgets(context, CreateQuestionsZone.SLOT) }
         }
       }

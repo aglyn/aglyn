@@ -18,11 +18,18 @@ public struct CreateQuestionsZone {
   public let disabled: Bool
   /// This plugin's answer, or nil for none to send (unanswered, or not yet one that can be saved). The last call wins.
   public let answer: @MainActor (_ pluginID: String, _ value: JSONValue?) -> Void
+  /// What is wrong with an answer the person gave and that cannot be saved as it stands (a rate still being typed), in
+  /// the question's words, or nil. Create site refuses the create with it rather than make the site without the answer.
+  public let problem: @MainActor (_ pluginID: String, _ problem: String?) -> Void
 
-  public init(orgID: String, disabled: Bool, answer: @escaping @MainActor (_ pluginID: String, _ value: JSONValue?) -> Void) {
+  public init(
+    orgID: String, disabled: Bool, answer: @escaping @MainActor (_ pluginID: String, _ value: JSONValue?) -> Void,
+    problem: @escaping @MainActor (_ pluginID: String, _ problem: String?) -> Void = { _, _ in }
+  ) {
     self.orgID = orgID
     self.disabled = disabled
     self.answer = answer
+    self.problem = problem
   }
 }
 

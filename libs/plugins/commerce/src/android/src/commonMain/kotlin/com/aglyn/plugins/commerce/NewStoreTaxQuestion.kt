@@ -111,8 +111,16 @@ fun NewStoreTaxQuestionWidget() {
   var state by remember { mutableStateOf("") }
   var touched by remember { mutableStateOf(false) }
   val answer = choice?.let { NewStoreTaxAnswer(it, pct, country, state) }
-  LaunchedEffect(answer) { zone.answer(COMMERCE_PLUGIN_ID, answer?.json) }
-  DisposableEffect(Unit) { onDispose { zone.answer(COMMERCE_PLUGIN_ID, null) } }
+  LaunchedEffect(answer) {
+    zone.answer(COMMERCE_PLUGIN_ID, answer?.json)
+    zone.problem(COMMERCE_PLUGIN_ID, answer?.problem)
+  }
+  DisposableEffect(Unit) {
+    onDispose {
+      zone.answer(COMMERCE_PLUGIN_ID, null)
+      zone.problem(COMMERCE_PLUGIN_ID, null)
+    }
+  }
   val quiet = MaterialTheme.colorScheme.onSurfaceVariant
   Column(Modifier.fillMaxWidth().testTag("new-store-tax-question"), verticalArrangement = Arrangement.spacedBy(space(0.5f))) {
     Text(NewStoreTaxCopy.QUESTION, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
