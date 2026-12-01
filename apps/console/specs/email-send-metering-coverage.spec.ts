@@ -102,6 +102,8 @@ const METERS = [
  * not that the list is short.
  */
 const EXEMPT: Record<string, string> = {
+  'libs/plugins/commerce/src/lib/server/tap-to-pay-launch.ts':
+    'Calls the INJECTED `deps.sendEmail`, never the mailer: the launch logic is pure so its spec can run it. The real sender is `tap-to-pay-launch-admin.ts`, which sends and meters with `meterPlatformEmail` (a platform announcement, not a store send), and this sweep checks it as a metered sender.',
   'libs/shared/util/email/src/lib/send-email.ts':
     'Defines `sendEmail`. Metering here rather than at the call sites would look tidier and be wrong: this module is `scope:shared` and cannot reach Firestore, and it has no idea WHICH host or org a message belongs to — the attribution is the whole point of the meter.',
 }
