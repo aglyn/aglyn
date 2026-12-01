@@ -262,7 +262,8 @@ type AglynNodeEntry = [string, Aglyn.AglynNodeSchema]
  * is passed only when the cover's own scheme rule would render it, so this
  * page never shows a still as a poster that it refuses as a cover.
  *
- * The film takes the cover's whole slot in the reading column, whose stock
+ * The film leads the page, above the title, and takes the whole width of the
+ * reading column, whose stock
  * `md` container bounds it; the column is the width limit rather than a pixel
  * cap (AGL-1298).
  */
@@ -291,6 +292,12 @@ function featuredVideoProps(
     // resolves to, so the page's `VideoObject` carries `duration`.
     ...(durationSeconds ? { durationSeconds } : {}),
     width: '100%',
+    // This page exists to show this one film, so a Wistia player loads with
+    // the page (where the visitor's consent allows it) instead of waiting
+    // behind its poster, and search engines can find the player itself.
+    // A library film already renders a `<video>`; the option changes nothing
+    // for it.
+    loadPlayer: true,
   }
 }
 
@@ -313,13 +320,45 @@ export function buildCollectionEntryFallbackNodes(
   /** The site's zone (AGL-3237); UTC when a site has not named one. */
   timeZone?: string,
 ): NodesMap {
-  const entries: AglynNodeEntry[] = [
+  // The cover, through the ONE shared resolver (AGL-1407). A `media:`
+  // reference becomes the site-relative CDN path; a raw storage URL, an
+  // AGL-175 CDN path and an author's own hotlinked URL all pass through
+  // untouched, which is the documented precedence in `media-ref.ts`.
+  const coverImage = Aglyn.resolveMediaSrc(entry.coverImage, { hostId })
+  const coverRenders = Boolean(
+    coverImage && RENDERABLE_COVER_URL.test(coverImage),
+  )
+  // A featured video takes the cover's place, with the cover as its poster
+  // (AGL-2956); see `featuredVideoProps` for when an entry has one to play.
+  const video = featuredVideoProps(entry, {
+    hostId,
+    posterRenders: coverRenders,
+  })
+  const entries: AglynNodeEntry[] = []
+  if (video) {
+    // A video entry is a watch page: the player comes first, above the
+    // title, so it is the first thing on a phone's screen. Google indexes a
+    // video only where it is the page's main content, and calls one below a
+    // title, summary and byline "supplementary" (aglyn.com, Search Console
+    // 2026-12-01: 13 videos refused as "Video isn't on a watch page").
+    entries.push([
+      id('video'),
+      {
+        $id: id('video'),
+        componentId: Aglyn.VIDEO_COMPONENT_ID,
+        pluginId: 'mui',
+        parentId: id('stack'),
+        props: video,
+      },
+    ])
+  }
+  entries.push(
     typography('title', {
       variant: 'h3',
       component: 'h1',
       children: entry.title ?? '',
     }),
-  ]
+  )
   const date = formatDate(entry.publishedAt, timeZone)
   const tags = (entry.tags ?? []).filter(Boolean)
   // Category name resolves against the collection's taxonomy (AGL-582):
@@ -343,32 +382,7 @@ export function buildCollectionEntryFallbackNodes(
       },
     ])
   }
-  // The cover, through the ONE shared resolver (AGL-1407). A `media:`
-  // reference becomes the site-relative CDN path; a raw storage URL, an
-  // AGL-175 CDN path and an author's own hotlinked URL all pass through
-  // untouched, which is the documented precedence in `media-ref.ts`.
-  const coverImage = Aglyn.resolveMediaSrc(entry.coverImage, { hostId })
-  const coverRenders = Boolean(
-    coverImage && RENDERABLE_COVER_URL.test(coverImage),
-  )
-  // A featured video takes the cover's slot, with the cover as its poster
-  // (AGL-2956); see `featuredVideoProps` for when an entry has one to play.
-  const video = featuredVideoProps(entry, {
-    hostId,
-    posterRenders: coverRenders,
-  })
-  if (video) {
-    entries.push([
-      id('video'),
-      {
-        $id: id('video'),
-        componentId: Aglyn.VIDEO_COMPONENT_ID,
-        pluginId: 'mui',
-        parentId: id('stack'),
-        props: video,
-      },
-    ])
-  } else if (coverRenders) {
+  if (!video && coverRenders) {
     // Rendered as a background image on a plain stack, NOT through the
     // first-party `image` component — that component crashes tenant SSR
     // (AGL-579); the background-image approach is proven safe.
