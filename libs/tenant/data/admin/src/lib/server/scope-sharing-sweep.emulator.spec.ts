@@ -29,6 +29,7 @@
  */
 
 import { sharingFromChoice } from '@aglyn/aglyn/app-utils/scope-tokens'
+import { registerPluginSiteResourceEraser } from '@aglyn/aglyn/plugin-manager/plugin-site-resources'
 import {
   listScopeSharingCollections,
   registerPluginScopeSharingPatch,
@@ -264,6 +265,30 @@ describeEmulated('keeping all sites except current, on a real Firestore (AGL-404
 
     it('moving a site in and out brings both workspaces level', async () => {
       const { transferHost } = await import('./transfer-host')
+      // A move refuses when no plugin answers what goes with the site
+      // (AGL-4260); this spec is about the sweep, so a mover that moves nothing
+      // stands in for the data plugin's, which core cannot import.
+      const nothing = {
+        noun: ['dataset', 'datasets'] as const,
+        itemNoun: ['record', 'records'] as const,
+        moving: [],
+        staying: [],
+        refusals: [],
+        notes: [],
+      }
+      registerPluginSiteResourceEraser(
+        {
+          preview: async () => ({ noun: nothing.noun, itemNoun: nothing.itemNoun, going: [], staying: 0 }),
+          erase: async () => 0,
+          move: {
+            preview: async () => nothing,
+            copy: async () => 0,
+            finish: async () => undefined,
+            undo: async () => undefined,
+          },
+        },
+        { pluginId: 'stand-in' },
+      )
       await db.collection('orgs').doc(OTHER_ORG).set({ name: 'Other', hosts: { [NEW_HOST]: true } })
       await db.collection('hosts').doc(C).set({ orgId: ORG, subdomain: 'e2e-sweep-c', displayName: 'C' })
       await org().collection('media').doc('from').set(marked([B, C], [A]))
