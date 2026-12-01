@@ -271,7 +271,7 @@ describe('erase', () => {
     expect(docs.has(`orgs/${ORG}/media/rec4`)).toBe(true)
   })
 
-  it('keeps a recording on a call still filed on a company, and destroys one left to nobody (AGL-4258)', async () => {
+  it('keeps a recording on a call still filed on a company, and destroys one left to nobody with its transcript (AGL-4258)', async () => {
     docs.set(`orgs/${ORG}/crmActivities/a5`, {
       kind: 'meeting',
       body: 'Site visit',
@@ -297,10 +297,11 @@ describe('erase', () => {
     const report = await erase()
     expect(docs.get(`orgs/${ORG}/crmActivities/a5`)).toMatchObject({ participantIds: [], mediaIds: ['rec5'] })
     expect(docs.has(`orgs/${ORG}/media/rec5`)).toBe(true)
-    // Left on no Name, no other participant and no company: the recording goes,
-    // the entry stays on the deal.
+    // Left on no Name, no other participant and no company: the recording and
+    // the transcript go, the entry stays on the deal.
     expect(docs.get(`orgs/${ORG}/crmActivities/a6`)).toMatchObject({ body: 'Voicemail back', participantIds: [] })
     expect(docs.get(`orgs/${ORG}/crmActivities/a6`)).not.toHaveProperty('mediaIds')
+    expect(docs.get(`orgs/${ORG}/crmActivities/a6`)).not.toHaveProperty('transcript')
     expect(docs.has(`orgs/${ORG}/media/rec6`)).toBe(false)
     expect(deletedObjects).toContain(`orgs/${ORG}/media/crm/calls/rec6`)
     expect(report).toMatchObject({ recordings: 1 })
