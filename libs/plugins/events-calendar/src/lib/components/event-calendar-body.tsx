@@ -25,7 +25,10 @@ import CircularProgress from '@mui/material/CircularProgress'
 import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
+import IconButton from '@mui/material/IconButton'
+import LinearProgress from '@mui/material/LinearProgress'
 import Stack from '@mui/material/Stack'
+import SvgIcon from '@mui/material/SvgIcon'
 import TextField from '@mui/material/TextField'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
@@ -40,6 +43,7 @@ import {
   viewTitle,
   weekDays,
   dayKeyDate,
+  spannedDayKeys,
   type CalendarView,
 } from '../model/calendar-grid'
 import type {
@@ -124,6 +128,9 @@ const EventCalendar = forwardRef<HTMLDivElement, EventCalendarProps>(
     const [data, setData] = useState<CalendarRangeResponse | null>(null)
     const [categories, setCategories] = useState<EventCategory[]>([])
     const [open, setOpen] = useState<CalendarOccurrence | null>(null)
+    // True while a new range or filter is being read: the dates on screen
+    // are dimmed under a progress bar until the answer replaces them.
+    const [loading, setLoading] = useState(false)
     const [linked] = useState(linkedEvent)
 
     useEffect(() => {
@@ -146,6 +153,7 @@ const EventCalendar = forwardRef<HTMLDivElement, EventCalendarProps>(
       })
       if (category) params.set('category', category)
       if (query) params.set('q', query)
+      setLoading(true)
       void fetch(`/api/events/occurrences?${params.toString()}`)
         .then((response) => response.json())
         .then((payload: CalendarRangeResponse) => {
@@ -171,6 +179,9 @@ const EventCalendar = forwardRef<HTMLDivElement, EventCalendarProps>(
               categories: [],
               occurrences: [],
             })
+        })
+        .finally(() => {
+          if (active) setLoading(false)
         })
       return () => {
         active = false
@@ -203,10 +214,20 @@ const EventCalendar = forwardRef<HTMLDivElement, EventCalendarProps>(
     const byDay = useMemo(() => {
       const map = new Map<string, CalendarOccurrence[]>()
       for (const occurrence of data?.occurrences ?? []) {
-        const key = zonedDayKey(occurrence.startsAtMs, timeZone)
-        const list = map.get(key) ?? []
-        list.push(occurrence)
-        map.set(key, list)
+        // Drawn on every day it runs, so a Thursday-to-Sunday race weekend
+        // fills all four days. An end at exactly midnight ends the day before.
+        const days = spannedDayKeys(
+          zonedDayKey(occurrence.startsAtMs, timeZone),
+          zonedDayKey(
+            Math.max(occurrence.startsAtMs, occurrence.endsAtMs - 1),
+            timeZone,
+          ),
+        )
+        for (const key of days) {
+          const list = map.get(key) ?? []
+          list.push(occurrence)
+          map.set(key, list)
+        }
       }
       return map
     }, [data, timeZone])
@@ -268,9 +289,14 @@ const EventCalendar = forwardRef<HTMLDivElement, EventCalendarProps>(
     const dot = (occurrence: CalendarOccurrence) =>
       occurrenceColor(occurrence, categories) ?? theme.palette.primary.main
 
+    /** Whether `day` is a later day of an occurrence that began earlier. */
+    const continues = (occurrence: CalendarOccurrence, day: string) =>
+      zonedDayKey(occurrence.startsAtMs, timeZone) < day
+
     const occurrenceLine = (
       occurrence: CalendarOccurrence,
       compact: boolean,
+      day: string,
     ) => (
       <ButtonBase
         key={occurrence.id}
@@ -300,12 +326,20 @@ const EventCalendar = forwardRef<HTMLDivElement, EventCalendarProps>(
           }}
         />
         <Typography variant="caption" noWrap sx={{ minWidth: 0 }}>
-          {compact
+          {compact || continues(occurrence, day)
             ? occurrence.title
             : `${new Date(occurrence.startsAtMs).toLocaleTimeString('en-US', { timeZone, hour: 'numeric', minute: '2-digit' })} ${occurrence.title}`}
         </Typography>
       </ButtonBase>
     )
+
+    // Outlined so the arrows read on a dark band as well as a light one.
+    const stepButtonSx = {
+      border: 1,
+      borderColor: 'divider',
+      borderRadius: 1,
+      color: 'text.primary',
+    } as const
 
     const weekdayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -385,7 +419,7 @@ const EventCalendar = forwardRef<HTMLDivElement, EventCalendarProps>(
                 <Stack spacing={0.25}>
                   {list
                     .slice(0, CELL_MAX)
-                    .map((occurrence) => occurrenceLine(occurrence, true))}
+                    .map((occurrence) => occurrenceLine(occurrence, true, day))}
                   {list.length > CELL_MAX ? (
                     <ButtonBase
                       onClick={() => {
@@ -432,7 +466,7 @@ const EventCalendar = forwardRef<HTMLDivElement, EventCalendarProps>(
               })}
             </Typography>
             {(byDay.get(day) ?? []).map((occurrence) =>
-              occurrenceLine(occurrence, false),
+              occurrenceLine(occurrence, false, day),
             )}
           </Stack>
         ))}
@@ -530,24 +564,30 @@ const EventCalendar = forwardRef<HTMLDivElement, EventCalendarProps>(
             >
               {'Today'}
             </Button>
-            <Button
+            <IconButton
               size="small"
               aria-label="Previous"
               onClick={() =>
                 setAnchor((current) => stepAnchor(view, current, -1, listDays))
               }
+              sx={stepButtonSx}
             >
-              {'‹'}
-            </Button>
-            <Button
+              <SvgIcon fontSize="small">
+                <path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z" />
+              </SvgIcon>
+            </IconButton>
+            <IconButton
               size="small"
               aria-label="Next"
               onClick={() =>
                 setAnchor((current) => stepAnchor(view, current, 1, listDays))
               }
+              sx={stepButtonSx}
             >
-              {'›'}
-            </Button>
+              <SvgIcon fontSize="small">
+                <path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" />
+              </SvgIcon>
+            </IconButton>
             <Typography
               variant="subtitle1"
               component="h2"
@@ -646,11 +686,27 @@ const EventCalendar = forwardRef<HTMLDivElement, EventCalendarProps>(
             })}
           </Stack>
         )}
-        {view === 'month'
-          ? monthView()
-          : view === 'week'
-            ? weekView()
-            : listView()}
+        <Box aria-busy={loading} sx={{ position: 'relative' }}>
+          {loading ? (
+            <LinearProgress
+              aria-label="Loading events"
+              sx={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 }}
+            />
+          ) : null}
+          <Box
+            sx={{
+              opacity: loading ? 0.45 : 1,
+              transition: 'opacity 120ms',
+              pointerEvents: loading ? 'none' : undefined,
+            }}
+          >
+            {view === 'month'
+              ? monthView()
+              : view === 'week'
+                ? weekView()
+                : listView()}
+          </Box>
+        </Box>
         {hideSubscribe || !subscribeHref ? null : (
           <Box>
             <Button size="small" href={subscribeHref}>

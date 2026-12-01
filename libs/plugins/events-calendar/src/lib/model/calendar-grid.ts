@@ -110,6 +110,28 @@ export function stepAnchor(
   return addDays(anchor, Math.max(1, Math.min(listDays, 366)) * direction)
 }
 
+/** The most days one occurrence is drawn across. */
+export const CALENDAR_SPAN_MAX_DAYS = 62
+
+/**
+ * Every day from `startDayKey` through `lastDayKey`, so an event that runs
+ * Thursday to Sunday is drawn on all four days. A last day before the start
+ * draws the start only; a span is capped at {@link CALENDAR_SPAN_MAX_DAYS}.
+ */
+export function spannedDayKeys(
+  startDayKey: string,
+  lastDayKey: string,
+): string[] {
+  const days = [startDayKey]
+  let day = startDayKey
+  while (days.length < CALENDAR_SPAN_MAX_DAYS) {
+    day = addDays(day, 1)
+    if (day > lastDayKey) break
+    days.push(day)
+  }
+  return days
+}
+
 /** A day key as a UTC-noon `Date`, for formatting its calendar fields in UTC. */
 export function dayKeyDate(dayKey: string): Date {
   const [year, month, day] = parse(dayKey)

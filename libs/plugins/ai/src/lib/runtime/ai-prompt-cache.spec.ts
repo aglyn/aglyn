@@ -905,7 +905,9 @@ describe('the ledger: what each request caches, against its model’s minimum', 
       // 10 at AGL-3886, the List Item Text's secondary text color, which the
       // page section's catalog carries too.
       layout: { prefixTokens: 4_452, minimum: 512, caches: true, toolsStable: true },
-      template: { prefixTokens: 5_064, minimum: 512, caches: true, toolsStable: true },
+      // Up 52 for the template step's watch-page rule: a template that plays
+      // the entry's video leads with it, above the h1, with loadPlayer on.
+      template: { prefixTokens: 5_116, minimum: 512, caches: true, toolsStable: true },
       component: { prefixTokens: 5_064, minimum: 512, caches: true, toolsStable: true },
       // 2,901 before AGL-3287 gave the email palette its Header and Footer,
       // which the catalog names as blocks to imitate. Up 74 at AGL-3676, which

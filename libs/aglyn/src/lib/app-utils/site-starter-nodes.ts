@@ -87,10 +87,17 @@ export const SITE_STARTER_COMPONENT_IDS: readonly string[] = [
 /** The node marking where a page's content grafts into its layout. */
 export const SITE_STARTER_LAYOUT_SLOT_ID = 'layoutSlot'
 
-/** A starter's layout may hold the same, plus the slot its pages render in. */
+/**
+ * A starter's layout may hold the same, plus the slot its pages render in and
+ * the phone menu a built header carries: the drawer and the button that opens
+ * it, which act on the page they are on and nothing else. Each style's own
+ * starter (2026-12-01) is the header the AI site build writes, menu and all.
+ */
 export const SITE_STARTER_LAYOUT_COMPONENT_IDS: readonly string[] = [
   ...SITE_STARTER_COMPONENT_IDS,
   SITE_STARTER_LAYOUT_SLOT_ID,
+  'muiDrawer',
+  'muiDrawerToggle',
 ].sort()
 
 /**

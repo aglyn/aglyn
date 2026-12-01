@@ -18,6 +18,7 @@
 import {
   addDays,
   monthGridDays,
+  spannedDayKeys,
   stepAnchor,
   viewRange,
   viewTitle,
@@ -118,5 +119,29 @@ describe('where an event link opens', () => {
     )
     expect(eventHref({ calendarPath: '/events', eventPagePath: '/event' }, 'e1')).toBe('/event?event=e1')
     expect(normalizeEventsPath('//evil', '/events')).toBe('/events')
+  })
+})
+
+describe('the days one event is drawn on', () => {
+  it('is every day from its first to its last', () => {
+    expect(spannedDayKeys('2026-11-26', '2026-11-29')).toEqual([
+      '2026-11-26',
+      '2026-11-27',
+      '2026-11-28',
+      '2026-11-29',
+    ])
+  })
+
+  it('is the start alone for a one-day event or a bad end', () => {
+    expect(spannedDayKeys('2026-11-26', '2026-11-26')).toEqual(['2026-11-26'])
+    expect(spannedDayKeys('2026-11-26', '2026-11-20')).toEqual(['2026-11-26'])
+  })
+
+  it('crosses a month end and stops at the cap', () => {
+    expect(spannedDayKeys('2026-11-30', '2026-12-01')).toEqual([
+      '2026-11-30',
+      '2026-12-01',
+    ])
+    expect(spannedDayKeys('2026-01-01', '2027-01-01')).toHaveLength(62)
   })
 })
