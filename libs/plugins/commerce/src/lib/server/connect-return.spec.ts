@@ -18,6 +18,10 @@
  */
 
 import {
+  CONNECT_APP_RETURNS,
+  connectAppCallback,
+  connectAppReturn,
+  connectAppReturnUrls,
   connectRequestOrigin,
   connectReturnHandler,
   connectReturnResult,
@@ -67,6 +71,65 @@ describe("Stripe's onboarding hands back to the app (AGL-4061)", () => {
       expect(res.location).toMatch(/^aglyn:\/\/payments\/setup\?connect=(done|refresh)$/)
     }
     expect(connectReturnResult('https://evil.example')).toBe('done')
+  })
+
+  it('sends Aglyn POS on Android to its own scheme, which its Custom Tab hands over to', async () => {
+    for (const [connect, expected] of [
+      ['done', 'aglyn-pos://payments/setup?connect=done'],
+      ['refresh', 'aglyn-pos://payments/setup?connect=refresh'],
+    ]) {
+      const res = makeRes()
+      await connectReturnHandler(
+        { method: 'GET', query: { connect, app: 'pos' }, headers: {} } as any,
+        res,
+      )
+      expect(res.statusCode).toBe(302)
+      expect(res.location).toBe(expected)
+    }
+  })
+
+  it('redirects to the two fixed addresses only, whatever app value is sent', async () => {
+    const seen = new Set<string>()
+    for (const app of [
+      undefined,
+      '',
+      'pos',
+      ['pos', 'x'],
+      'POS',
+      'pos-app',
+      'aglyn-pos',
+      'https://evil.example',
+      'evil://payments/setup',
+      'javascript:alert(1)',
+      ['https://evil.example'],
+      { pos: true },
+    ]) {
+      const res = makeRes()
+      await connectReturnHandler(
+        { method: 'GET', query: { connect: 'done', app }, headers: {} } as any,
+        res,
+      )
+      expect(res.statusCode).toBe(302)
+      seen.add(String(res.location).split('?')[0])
+    }
+    expect([...seen].sort()).toEqual(['aglyn-pos://payments/setup', 'aglyn://payments/setup'])
+    expect(connectAppCallback('https://evil.example')).toBe('aglyn://payments/setup')
+  })
+
+  it('accepts exactly the two returnTo values, and mints links only from them', () => {
+    expect(Object.keys(CONNECT_APP_RETURNS).sort()).toEqual(['app', 'pos-app'])
+    for (const value of ['app', 'pos-app']) expect(connectAppReturn(value)).toBe(value)
+    for (const value of [undefined, null, '', 'pos', 'APP', 'https://evil.example', ['app'], true]) {
+      expect(connectAppReturn(value)).toBeNull()
+    }
+    expect(connectAppReturnUrls('https://c.example')).toEqual({
+      return_url: 'https://c.example/api/commerce/connect-return?connect=done',
+      refresh_url: 'https://c.example/api/commerce/connect-return?connect=refresh',
+    })
+    expect(connectAppReturnUrls('https://c.example', 'pos-app')).toEqual({
+      return_url: 'https://c.example/api/commerce/connect-return?connect=done&app=pos',
+      refresh_url: 'https://c.example/api/commerce/connect-return?connect=refresh&app=pos',
+    })
   })
 
   it('answers GET only', async () => {

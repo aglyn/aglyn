@@ -891,6 +891,16 @@ describe('the apps: back to the app, and a status check that mints nothing (AGL-
     )
   })
 
+  it('names Aglyn POS on Android in its links, so the return opens that app', async () => {
+    await connectHandler(appReq({ returnTo: 'pos-app' }, { 'x-forwarded-proto': 'https' }), makeRes())
+    expect(linkCall()?.params.get('return_url')).toBe(
+      'https://console.aglyn.com/api/commerce/connect-return?connect=done&app=pos',
+    )
+    expect(linkCall()?.params.get('refresh_url')).toBe(
+      'https://console.aglyn.com/api/commerce/connect-return?connect=refresh&app=pos',
+    )
+  })
+
   it('returns over http on a local stack that serves http', async () => {
     await connectHandler(appReq({ returnTo: 'app' }, { host: 'mac.local:4610' }), makeRes())
     expect(linkCall()?.params.get('return_url')).toBe(
@@ -906,7 +916,16 @@ describe('the apps: back to the app, and a status check that mints nothing (AGL-
   })
 
   it('refuses any other returnTo or sync value', async () => {
-    for (const body of [{ returnTo: 'https://evil.example' }, { returnTo: true }, { sync: 'yes' }]) {
+    for (const body of [
+      { returnTo: 'https://evil.example' },
+      { returnTo: 'aglyn-pos://payments/setup' },
+      { returnTo: 'pos' },
+      { returnTo: 'APP' },
+      { returnTo: ['app'] },
+      { returnTo: true },
+      { returnTo: null },
+      { sync: 'yes' },
+    ]) {
       const res = makeRes()
       await connectHandler(appReq(body), res)
       expect(res.statusCode).toBe(400)

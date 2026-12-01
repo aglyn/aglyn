@@ -36,7 +36,7 @@ import {
   stripeAccountPrefill,
   type StripePrefillHost,
 } from './connect-prefill'
-import { connectAppReturnUrls, connectRequestOrigin } from './connect-return'
+import { connectAppReturn, connectAppReturnUrls, connectRequestOrigin } from './connect-return'
 
 /** A Stripe refusal, carrying the HTTP status so a caller can tell a bad parameter from an outage. */
 class StripeRequestError extends Error {
@@ -100,9 +100,10 @@ export function stripeIsVerifying(account: unknown): boolean {
  *    Stripe and mints no link. An app asks it whenever the owner may have
  *    just finished Stripe's form, so a store's readiness never waits on the
  *    `account.updated` webhook.
- *  - `returnTo: 'app'` mints the onboarding link with this route's app
- *    return (`connect-return.ts`), which closes the app's secure browser,
- *    instead of the console's Payments page.
+ *  - `returnTo: 'app'` (or `'pos-app'`, Aglyn POS on Android) mints the
+ *    onboarding link with this route's app return (`connect-return.ts`),
+ *    which closes the app's secure browser, instead of the console's
+ *    Payments page.
  */
 export const connectHandler: PluginApiHandler = async (req, res) => {
   if (req.method !== 'POST') {
@@ -125,11 +126,11 @@ export const connectHandler: PluginApiHandler = async (req, res) => {
   if (body.sync !== undefined && body.sync !== true) {
     return res.status(400).json({ error: 'Unknown sync' })
   }
-  if (body.returnTo !== undefined && body.returnTo !== 'app') {
+  const returnTo = connectAppReturn(body.returnTo)
+  if (body.returnTo !== undefined && !returnTo) {
     return res.status(400).json({ error: 'Unknown returnTo' })
   }
   const sync = body.sync === true
-  const returnToApp = body.returnTo === 'app'
 
   try {
     const decoded = await firebaseAdmin.app().auth().verifyIdToken(idToken)
@@ -431,8 +432,8 @@ export const connectHandler: PluginApiHandler = async (req, res) => {
         new URLSearchParams({
           account: accountId as string,
           type: 'account_onboarding',
-          ...(returnToApp
-            ? connectAppReturnUrls(origin)
+          ...(returnTo
+            ? connectAppReturnUrls(origin, returnTo)
             : {
                 refresh_url: `${paymentsUrl}?${CONNECT_RETURN_PARAM}=refresh`,
                 return_url: `${paymentsUrl}?${CONNECT_RETURN_PARAM}=done`,
