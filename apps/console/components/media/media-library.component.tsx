@@ -4883,7 +4883,11 @@ export function MediaLibraryComponent(props: MediaLibraryComponentProps) {
             <Box key={`folder-${folder.$id}`} sx={{ minWidth: 0 }}>
               <MediaFolderCard
                 folder={folder}
-                count={folderCounts[folder.$id] ?? 0}
+                count={
+                  (folderCounts[folder.$id] ?? 0) +
+                  folderList.filter((child) => child.parentId === folder.$id)
+                    .length
+                }
                 onOpen={() => setCurrentFolder(folder.$id)}
                 readOnly={Boolean(onSelect)}
                 onNewSubfolder={() =>
