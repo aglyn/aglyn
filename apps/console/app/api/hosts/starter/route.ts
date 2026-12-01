@@ -166,23 +166,30 @@ async function handler(request: Request): Promise<Response> {
       pagesAllowed: checkQuota((org ?? {}) as never, 'screensPerHost', 0).limit,
     })
 
-    // The chosen style's look, from the plugin that designed the looks; no
-    // plugin, and the starter keeps the site's theme with the style recorded.
-    // An AI starter brings its own look, so none is read for it.
+    // The chosen style's look, from the plugin that designed the looks, and
+    // the site it starts (2026-12-01): the page its card pictures. No plugin,
+    // and the starter keeps the site's theme with the style recorded. An AI
+    // starter brings its own pages and look, so neither is read for it.
     let theme = null
+    let styleStarter = null
     if (styleId !== null && !starter) {
       await registerPluginServerDeclarations().catch((error: unknown) => {
         console.error('[hosts/starter] plugin declarations failed', error)
       })
-      theme = await (resolveSiteStyleLooks()?.look(styleId) ?? Promise.resolve(null)).catch(
-        (error: unknown) => {
+      const looks = resolveSiteStyleLooks()
+      ;[theme, styleStarter] = await Promise.all([
+        (looks?.look(styleId) ?? Promise.resolve(null)).catch((error: unknown) => {
           console.error('[hosts/starter] style look failed', error)
           return null
-        },
-      )
+        }),
+        (looks?.starter?.(styleId) ?? Promise.resolve(null)).catch((error: unknown) => {
+          console.error('[hosts/starter] style starter failed', error)
+          return null
+        }),
+      ])
     }
     const result = await provisionStarterSite(firestore, hostId, {
-      ...(styleId === null ? {} : { style: { id: styleId, theme } }),
+      ...(styleId === null ? {} : { style: { id: styleId, theme, ...(styleStarter ? { starter: styleStarter } : {}) } }),
       ...(starter ? { starter } : {}),
       actor: { uid: decoded.uid, via: 'system:starter' },
     })

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import type { SiteStarterTheme } from '../app-utils/site-starter'
+import type { SiteStarterPayload, SiteStarterTheme } from '../app-utils/site-starter'
 import {
   definePluginServiceContract,
   registerPluginService,
@@ -32,6 +32,9 @@ import {
  * AI plugin's, which designed the 21 looks. So the core names the one
  * question the create asks and one plugin answers it. With none registered,
  * a site still starts in the default theme, and its style is still recorded.
+ *
+ * It may also answer the whole site a style starts (`starter`), so the site a
+ * person gets is the one the style's picture showed them.
  */
 
 /** A built-in theme with a brand and fonts over it: the shape a style's look takes. */
@@ -40,6 +43,14 @@ export type SiteStyleLook = Extract<SiteStarterTheme, { kind: 'builtin' }>
 export interface PluginSiteStyleLookSource {
   /** The look a style starts a site in, or `null` for a style this source has none for. */
   look(styleId: string): Promise<SiteStyleLook | null>
+  /**
+   * The site a style starts (2026-12-01): the home page its card's picture
+   * shows, its header and footer and its theme, as a starter carries them.
+   * `null` for a style this source has none for, and absent on a source that
+   * builds none: the site then starts as the default starter in the style's
+   * {@link look}.
+   */
+  starter?(styleId: string): Promise<SiteStarterPayload | null>
 }
 
 export const PLUGIN_SITE_STYLE_LOOKS = definePluginServiceContract<PluginSiteStyleLookSource>(

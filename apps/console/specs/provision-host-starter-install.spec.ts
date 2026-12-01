@@ -41,7 +41,8 @@
  * as a starter's built-in theme is.
  */
 
-import { DEFAULT_SITE_THEME, defaultSiteSeo } from '@aglyn/aglyn/app-utils/default-site'
+import { DEFAULT_SITE_THEME, defaultHomeDescription, defaultSiteSeo } from '@aglyn/aglyn/app-utils/default-site'
+import { decodeStoredNodes } from '@aglyn/aglyn/app-utils/stored-nodes'
 import { registerPluginThemePresets } from '@aglyn/aglyn/plugin-manager/plugin-theme-presets'
 import { resetPluginServicesForTests } from '@aglyn/aglyn/plugin-manager/plugin-services'
 
@@ -347,6 +348,55 @@ describe('claimHostForOrg: what the site was created with (AGL-4049)', () => {
       'hosts/uid-1/layouts/uid-4/versions/uid-5',
       'orgs/org-1',
     ])
+  })
+
+  it('gives a style that has its own site that site, its theme the site\'s own, recording only the style (2026-12-01)', async () => {
+    const SITE = {
+      mode: 'base',
+      facets: { kind: 'trades', base: 'bootstrap', fonts: null, pages: 1, mode: 'base' },
+      theme: { kind: 'full', theme: { colorSchemes: { light: { primary: { main: '#B3261E' } } } } },
+      screens: [
+        {
+          displayName: 'Home',
+          slug: '/',
+          seo: { title: 'Home', description: 'An example' },
+          nodes: { a: { componentId: 'text', props: { children: 'Roofs fixed right, the first time' } } },
+        },
+      ],
+      layout: {
+        displayName: 'Site header and footer',
+        nodes: {
+          'canvas-root': { componentId: 'box', props: {}, nodes: ['brand', 'slot'] },
+          brand: { componentId: 'link', props: { screenSlug: '/', children: '{{host.businessName}}' } },
+          slot: { componentId: 'layoutSlot', props: {} },
+        },
+      },
+    }
+    const { writes, starterChoice } = await claim(true, { style: { id: 'trades', theme: LOOK, starter: SITE } })
+    expect(writes.map(([path]) => path)).toEqual([
+      'hosts/uid-1',
+      'hosts/uid-1/screens/uid-2',
+      'hosts/uid-1/screens/uid-2/versions/uid-3',
+      'hosts/uid-1/layouts/uid-4',
+      'hosts/uid-1/layouts/uid-4/versions/uid-5',
+      'hosts/uid-1/themes/uid-6',
+      'orgs/org-1',
+    ])
+    const host = writes[0][1] as Record<string, unknown>
+    expect(host['screens']).toEqual({ 'uid-2': '/' })
+    expect(host['defaultHomeScreenId']).toBe('uid-2')
+    // The style's full theme, saved as the site's own under the style's name, never "installed" from a listing.
+    expect(host['themeSelection']).toEqual({ kind: 'custom', id: 'uid-6', name: 'Home services & trades theme' })
+    expect(host['theme']).toEqual(expect.objectContaining({ colorSchemes: expect.anything() }))
+    expect(host).not.toHaveProperty('themeInstalledFrom')
+    expect(writes[5][1]).toMatchObject({ kind: 'custom', name: 'Home services & trades theme' })
+    // The page is the style's; its search title and description are the site's.
+    expect(writes[1][1]).toMatchObject({ seo: { title: 'Royal Styles', description: defaultHomeDescription('Royal Styles') } })
+    expect(decodeStoredNodes((writes[2][1] as { nodes: unknown }).nodes)).toEqual({
+      a: { componentId: 'text', props: { children: 'Roofs fixed right, the first time' } },
+    })
+    expect(host['seo']).toEqual(defaultSiteSeo('Royal Styles'))
+    expect(starterChoice).toEqual(choice({ kind: 'trades' }))
   })
 
   it('keeps the default theme for a style no plugin has a look for, and still records it', async () => {

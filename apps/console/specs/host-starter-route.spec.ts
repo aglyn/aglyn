@@ -41,12 +41,16 @@ const mockHosts = new Map<string, Record<string, unknown>>()
 
 const mockRegisterDeclarations = jest.fn(async () => undefined)
 const mockLook = jest.fn(async (_style: string): Promise<Record<string, unknown> | null> => null)
+const mockStyleStarter = jest.fn(async (_style: string): Promise<Record<string, unknown> | null> => null)
 let mockLooksRegistered = true
 jest.mock('../constants/plugins.declarations.server.generated', () => ({
   registerPluginServerDeclarations: () => mockRegisterDeclarations(),
 }))
 jest.mock('@aglyn/aglyn/plugin-manager/plugin-site-style-looks', () => ({
-  resolveSiteStyleLooks: () => (mockLooksRegistered ? { look: (style: string) => mockLook(style) } : null),
+  resolveSiteStyleLooks: () =>
+    mockLooksRegistered
+      ? { look: (style: string) => mockLook(style), starter: (style: string) => mockStyleStarter(style) }
+      : null,
 }))
 
 const mockResolve = jest.fn()
@@ -123,6 +127,8 @@ beforeEach(() => {
   mockLooksRegistered = true
   mockLook.mockReset()
   mockLook.mockResolvedValue(null)
+  mockStyleStarter.mockReset()
+  mockStyleStarter.mockResolvedValue(null)
   mockRegisterDeclarations.mockClear()
   mockProvision.mockReset()
   mockDropCache.mockClear()
@@ -193,6 +199,20 @@ describe('POST /api/hosts/starter with a style (AGL-4049)', () => {
     expect(mockProvision).toHaveBeenCalledWith(expect.anything(), 'host-1', {
       actor: STARTER_ACTOR,
       style: { id: 'trades', theme: LOOK },
+    })
+  })
+
+  it('gives the site the one its style pictures, when the plugin has it (2026-12-01)', async () => {
+    const SITE = { mode: 'base', facets: { kind: 'trades' }, theme: { kind: 'full', theme: {} }, screens: [{ slug: '/' }], layout: null }
+    mockLook.mockResolvedValue(LOOK)
+    mockStyleStarter.mockResolvedValue(SITE)
+    mockProvision.mockResolvedValue({ provisioned: true, screenId: 'scrHome' })
+    const response = await ask({ hostId: 'host-1', style: 'trades' })
+    expect(response.status).toBe(200)
+    expect(mockStyleStarter).toHaveBeenCalledWith('trades')
+    expect(mockProvision).toHaveBeenCalledWith(expect.anything(), 'host-1', {
+      actor: STARTER_ACTOR,
+      style: { id: 'trades', theme: LOOK, starter: SITE },
     })
   })
 
