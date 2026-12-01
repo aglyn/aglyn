@@ -25,9 +25,9 @@ enum class AglynAppId(val wire: String) {
   ;
 
   /**
-   * Whether the server sends this app any push. Aglyn carries every workspace notification; the register is pushed
-   * only the types in the server's `POS_PUSH_TYPES` (`push-delivery.ts`), which lists none, so Aglyn POS neither asks
-   * for notification permission nor registers a device.
+   * Whether this Android app registers for push. Aglyn carries every workspace notification. Aglyn POS on Android
+   * registers nothing: the server's one POS type (`POS_PUSH_TYPES`, `push-delivery.ts`) is the Tap to Pay on iPhone
+   * launch, sent to Aglyn POS on iPhone and iPad only (AGL-4061).
    */
   val receivesPushes: Boolean get() = this == AGLYN
 }

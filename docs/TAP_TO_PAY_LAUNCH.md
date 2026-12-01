@@ -27,7 +27,9 @@ it sells in US dollars and it has at least one register (not a banned or
 sign-up canary workspace). Of each such workspace:
 
 - **Email:** the owner and admins, and everyone who has opened a shift on one
-  of its registers. Never a staff, disabled, canary or `.test` account, an
+  of its registers. Having opened a register shift stands in for "has signed in
+  to Aglyn POS", which is not stored (and also counts the console's own
+  register). Never a staff, disabled, canary or `.test` account, an
   address on the suppression list, or anyone who said No to product email
   (Manage account → Emails). It carries the preferences link and
   `List-Unsubscribe`.
@@ -41,10 +43,13 @@ never repeats a send.
 
 ## Before launch day
 
-1. **Aglyn POS must register for push.** Today it does not
-   (`AglynAppID.receivesPushes` is false for Aglyn POS), so the push's
-   audience is empty until a build that asks for notification permission is in
-   people's hands. The dry run's `push.skipped["no-pos-iphone"]` shows it.
+1. **Aglyn POS must be registered for push.** Aglyn POS on iPhone and iPad
+   registers its device after sign-in (`AglynAppID.registersForPush`), without
+   asking; the push shows once the person has allowed notifications, which
+   Aglyn POS asks when Tap to Pay on iPhone is set up. Only installs of a build
+   with this change, opened and signed in since, are reached, so ship it to the
+   App Store well before launch day. The dry run's `push.due` and
+   `push.skipped["no-pos-iphone"]` show how many are registered.
 2. **Host Apple's image** (optional; the email is complete without it) and set
    its `https` address as `TAP_TO_PAY_LAUNCH_IMAGE_URL` on the console's
    Vercel project. Only Apple's own visual, unaltered. The dry run's `image`

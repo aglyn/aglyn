@@ -10,9 +10,20 @@ public enum AglynAppID: String, Sendable, CaseIterable {
 
   /// Whether the server sends this app any push. Aglyn carries every
   /// workspace notification; the register is pushed only the types in the
-  /// server's `POS_PUSH_TYPES` (`push-delivery.ts`), which lists none, so
-  /// Aglyn POS neither asks for notification permission nor registers a device.
-  public var receivesPushes: Bool { self == .aglyn }
+  /// server's `POS_PUSH_TYPES` (`push-delivery.ts`): the Tap to Pay on iPhone
+  /// launch push (AGL-4061), and nothing else.
+  public var receivesPushes: Bool { true }
+
+  /// Whether this install registers its device for push: Aglyn everywhere; Aglyn POS on iPhone and iPad only, since
+  /// its one push is about Tap to Pay on iPhone (AGL-4061). Aglyn POS on the Mac registers nothing.
+  public func registersForPush(onMac: Bool) -> Bool {
+    receivesPushes && (self == .aglyn || !onMac)
+  }
+
+  /// Whether the app asks for notification permission itself once someone signs in. Aglyn does; Aglyn POS does not:
+  /// its one ask stays where it was, when Tap to Pay on iPhone is set up (`PosCardNotifier.askPermission`), and it
+  /// registers with APNs without asking, which shows nothing until that permission is granted.
+  public var asksPushPermissionAtSignIn: Bool { self == .aglyn }
 }
 
 /// The public Firebase web config the console builds with. None of it is a secret.
