@@ -95,6 +95,12 @@ function stripComments(source: string): string {
  */
 const ALLOWED: Array<{ file: string; count: number; reason: string }> = [
   {
+    file: 'libs/plugins/phone/src/lib/server/platform.ts',
+    count: 1,
+    reason:
+      "AGL-4251. DEFAULT_CONSOLE_ORIGIN is only the `||` fallback of `NEXT_PUBLIC_CONSOLE_URL`, the origin Twilio's webhooks are pointed at; a self-host operator sets that variable to their own console, and Phone reaches Twilio only with the operator's own TWILIO_* credentials set.",
+  },
+  {
     file: 'apps/console/utils/server/email-health.ts',
     count: 1,
     reason:

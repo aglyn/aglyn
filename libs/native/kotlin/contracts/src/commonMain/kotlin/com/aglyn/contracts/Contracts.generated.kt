@@ -311,6 +311,17 @@ data class BookingWindow(
     val start: Long,
 )
 
+/** A newer server value decodes as [UNKNOWN], so an older app never fails on it. */
+@Serializable(with = BuyerNotificationChannelSerializer::class)
+enum class BuyerNotificationChannel(val raw: String) {
+    EMAIL("email"),
+    SMS("sms"),
+    UNKNOWN(""),
+}
+
+internal object BuyerNotificationChannelSerializer :
+    RawEnumSerializer<BuyerNotificationChannel>("com.aglyn.contracts.BuyerNotificationChannel", BuyerNotificationChannel.entries, BuyerNotificationChannel.UNKNOWN, { it.raw })
+
 @Serializable
 data class CheckInCustomer(
     val contactId: String? = null,
@@ -578,19 +589,45 @@ data class EntryStatusOptionsItem(
     val value: String,
 )
 
+@Serializable
+data class EventRecurrence(
+    val count: Double? = null,
+    val exceptDayKeys: List<String>? = null,
+    val freq: EventRepeatFrequency,
+    val interval: Double? = null,
+    val untilDayKey: String? = null,
+    val weekdays: List<Double>? = null,
+)
+
 /** A newer server value decodes as [UNKNOWN], so an older app never fails on it. */
 @Serializable(with = EventRemovableFieldSerializer::class)
 enum class EventRemovableField(val raw: String) {
+    CATEGORY_IDS("categoryIds"),
     COVER_IMAGE("coverImage"),
     COVER_IMAGE_ALT("coverImageAlt"),
     DESCRIPTION("description"),
     LOCATION("location"),
     ORGANIZER("organizer"),
+    RECURRENCE("recurrence"),
+    TICKET("ticket"),
+    TIME_ZONE("timeZone"),
     UNKNOWN(""),
 }
 
 internal object EventRemovableFieldSerializer :
     RawEnumSerializer<EventRemovableField>("com.aglyn.contracts.EventRemovableField", EventRemovableField.entries, EventRemovableField.UNKNOWN, { it.raw })
+
+/** A newer server value decodes as [UNKNOWN], so an older app never fails on it. */
+@Serializable(with = EventRepeatFrequencySerializer::class)
+enum class EventRepeatFrequency(val raw: String) {
+    DAILY("daily"),
+    MONTHLY("monthly"),
+    WEEKLY("weekly"),
+    UNKNOWN(""),
+}
+
+internal object EventRepeatFrequencySerializer :
+    RawEnumSerializer<EventRepeatFrequency>("com.aglyn.contracts.EventRepeatFrequency", EventRepeatFrequency.entries, EventRepeatFrequency.UNKNOWN, { it.raw })
 
 /** A newer server value decodes as [UNKNOWN], so an older app never fails on it. */
 @Serializable(with = EventStatusSerializer::class)
@@ -605,16 +642,39 @@ internal object EventStatusSerializer :
 
 @Serializable
 data class EventStoredFields(
+    val categoryIds: List<String>? = null,
     val coverImage: String? = null,
     val coverImageAlt: String? = null,
     val description: String? = null,
     val endsAtMs: Long,
     val location: String? = null,
     val organizer: String? = null,
+    val recurrence: EventRecurrence? = null,
+    val seriesEndsAtMs: Double? = null,
     val startsAtMs: Long,
     val status: EventStatus,
+    val ticket: EventTicket? = null,
+    val timeZone: String? = null,
     val title: String,
 )
+
+@Serializable
+data class EventTicket(
+    val id: String,
+    val kind: EventTicketKind,
+    val label: String? = null,
+)
+
+/** A newer server value decodes as [UNKNOWN], so an older app never fails on it. */
+@Serializable(with = EventTicketKindSerializer::class)
+enum class EventTicketKind(val raw: String) {
+    PRODUCT("product"),
+    SERVICE("service"),
+    UNKNOWN(""),
+}
+
+internal object EventTicketKindSerializer :
+    RawEnumSerializer<EventTicketKind>("com.aglyn.contracts.EventTicketKind", EventTicketKind.entries, EventTicketKind.UNKNOWN, { it.raw })
 
 @Serializable
 data class EventWrite(
@@ -624,14 +684,18 @@ data class EventWrite(
 
 @Serializable
 data class EventWriteInput(
+    val categoryIds: List<String>? = null,
     val coverImage: String? = null,
     val coverImageAlt: String? = null,
     val description: String? = null,
     val endsAtMs: Long? = null,
     val location: String? = null,
     val organizer: String? = null,
+    val recurrence: JsonElement? = null,
     val startsAtMs: Long,
     val status: EventStatus,
+    val ticket: JsonElement? = null,
+    val timeZone: String? = null,
     val title: String,
 )
 
@@ -905,6 +969,8 @@ data class HostFunctionVariable(
 @Serializable
 data class HostOrder(
     val amountCents: Double? = null,
+    val baseCurrency: String? = null,
+    val baseTotals: OrderTotals? = null,
     val billingAddress: OrderAddress? = null,
     val buyerNotifications: Map<String, HostOrderBuyerNotificationsValue>? = null,
     val cashierId: String? = null,
@@ -914,6 +980,7 @@ data class HostOrder(
     val couponCode: String? = null,
     val createdAtMs: Double? = null,
     val credits: List<OrderCredit>? = null,
+    val currency: String? = null,
     val customerEmail: String? = null,
     val customerId: String? = null,
     val customerName: String? = null,
@@ -929,6 +996,7 @@ data class HostOrder(
     val feeCents: Double? = null,
     val fulfillmentMethod: OrderFulfillmentMethod? = null,
     val fulfillments: List<OrderFulfillment>? = null,
+    val fxRate: Double? = null,
     val giftCardRedeemedCents: Double? = null,
     val hardwareBuyer: OrderHardwareBuyer? = null,
     val hardwareOrderId: String? = null,
@@ -975,20 +1043,9 @@ data class HostOrder(
 @Serializable
 data class HostOrderBuyerNotificationsValue(
     val atMs: Double,
-    val channel: HostOrderBuyerNotificationsValueChannel,
+    val channel: BuyerNotificationChannel,
     val state: HostOrderBuyerNotificationsValueState,
 )
-
-/** A newer server value decodes as [UNKNOWN], so an older app never fails on it. */
-@Serializable(with = HostOrderBuyerNotificationsValueChannelSerializer::class)
-enum class HostOrderBuyerNotificationsValueChannel(val raw: String) {
-    EMAIL("email"),
-    SMS("sms"),
-    UNKNOWN(""),
-}
-
-internal object HostOrderBuyerNotificationsValueChannelSerializer :
-    RawEnumSerializer<HostOrderBuyerNotificationsValueChannel>("com.aglyn.contracts.HostOrderBuyerNotificationsValueChannel", HostOrderBuyerNotificationsValueChannel.entries, HostOrderBuyerNotificationsValueChannel.UNKNOWN, { it.raw })
 
 /** A newer server value decodes as [UNKNOWN], so an older app never fails on it. */
 @Serializable(with = HostOrderBuyerNotificationsValueStateSerializer::class)
@@ -1517,6 +1574,7 @@ internal object MobilePushTransportSerializer :
 data class ModifierSelection(
     val groupId: String,
     val optionId: String,
+    val text: String? = null,
 )
 
 @Serializable
@@ -2024,8 +2082,10 @@ data class OrderLineModifier(
     val group: String,
     val groupId: String,
     val name: String,
+    val nameOnOrder: Boolean? = null,
     val optionId: String,
     val priceCents: Double,
+    val text: String? = null,
 )
 
 @Serializable
@@ -3268,16 +3328,21 @@ data class ProductLabel(
 
 @Serializable
 data class ProductModifierGroup(
+    val digitsOnly: Boolean? = null,
     val id: String,
+    val kind: String? = null,
     val max: Double,
+    val maxLength: Double? = null,
     val min: Double,
     val name: String,
+    val nameOnOrder: Boolean? = null,
     val online: Boolean? = null,
     val options: List<ProductModifierOption>,
 )
 
 @Serializable
 data class ProductModifierOption(
+    val fixedPriceCents: Map<String, Double>? = null,
     val id: String,
     val imageUrl: String? = null,
     val includes: List<String>? = null,
@@ -3331,6 +3396,7 @@ data class ProductVariant(
     val barcode: String? = null,
     val checkIn: ProductCheckIn? = null,
     val compareAtPriceUsd: Double? = null,
+    val fixedPrices: Map<String, Double>? = null,
     val id: String? = null,
     val imageUrl: String? = null,
     val inventory: Double? = null,
@@ -4490,6 +4556,7 @@ internal data class ContractValuesPart8(
     @SerialName("STARRED_FIELD") val starredField: String,
     @SerialName("STARRED_MAX") val starredMax: Long,
     @SerialName("STAY_CHECK_IN_MODES") val stayCheckInModes: List<StayCheckInMode>,
+    @SerialName("STRIPE_SHIPPING_COUNTRY_CODES") val stripeShippingCountryCodes: List<String>,
     @SerialName("SUBMISSION_FILTER_HEADERS") val submissionFilterHeaders: Map<String, String>,
     @SerialName("SUBMISSION_LIST_QUERY") val submissionListQuery: ListQueryDeclaration,
     @SerialName("SUBMISSION_READ_OPTIONS") val submissionReadOptions: List<ListFilterOption>,
@@ -4510,11 +4577,11 @@ internal data class ContractValuesPart8(
     @SerialName("THEME_CONSOLE_FIELDS") val themeConsoleFields: List<String>,
     @SerialName("THEME_DARK_RAIL_SEEDS") val themeDarkRailSeeds: Map<String, String>,
     @SerialName("THEME_DENSITIES") val themeDensities: List<ThemeDensity>,
-    @SerialName("THEME_FIGMA_BASE") val themeFigmaBase: ThemeColorsPair,
 )
 
 @Serializable
 internal data class ContractValuesPart9(
+    @SerialName("THEME_FIGMA_BASE") val themeFigmaBase: ThemeColorsPair,
     @SerialName("THEME_NON_TEXT_CONTRAST") val themeNonTextContrast: Long,
     @SerialName("THEME_PALETTES") val themePalettes: List<ThemePalette>,
     @SerialName("THEME_PHONE_AGLYN") val themePhoneAglyn: ThemeColorsPair,
@@ -4910,6 +4977,7 @@ class ContractValues internal constructor(
     val starredField: String get() = part8.starredField
     val starredMax: Long get() = part8.starredMax
     val stayCheckInModes: List<StayCheckInMode> get() = part8.stayCheckInModes
+    val stripeShippingCountryCodes: List<String> get() = part8.stripeShippingCountryCodes
     val submissionFilterHeaders: Map<String, String> get() = part8.submissionFilterHeaders
     val submissionListQuery: ListQueryDeclaration get() = part8.submissionListQuery
     val submissionReadOptions: List<ListFilterOption> get() = part8.submissionReadOptions
@@ -4930,7 +4998,7 @@ class ContractValues internal constructor(
     val themeConsoleFields: List<String> get() = part8.themeConsoleFields
     val themeDarkRailSeeds: Map<String, String> get() = part8.themeDarkRailSeeds
     val themeDensities: List<ThemeDensity> get() = part8.themeDensities
-    val themeFigmaBase: ThemeColorsPair get() = part8.themeFigmaBase
+    val themeFigmaBase: ThemeColorsPair get() = part9.themeFigmaBase
     val themeNonTextContrast: Long get() = part9.themeNonTextContrast
     val themePalettes: List<ThemePalette> get() = part9.themePalettes
     val themePhoneAglyn: ThemeColorsPair get() = part9.themePhoneAglyn

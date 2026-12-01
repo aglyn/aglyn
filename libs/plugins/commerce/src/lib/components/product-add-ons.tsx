@@ -26,8 +26,11 @@ import MenuItem from '@mui/material/MenuItem'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import {
+  modifierGroupIsWriteIn,
   modifierGroupRequired,
   modifierOptionPriceCents,
+  writeInMaxLength,
+  writeInProblem,
   type ModifierSelection,
   type ProductModifierGroup,
   type ProductModifierOption,
@@ -42,6 +45,11 @@ export interface ProductAddOnsProps {
   onChange: (next: ModifierSelection[]) => void
   /** The store's money, e.g. `$1,250.00`. */
   formatCents: (cents: number) => string
+  /**
+   * What a choice adds, in the shopper's currency (AGL-4248): its fixed
+   * amount there when it has one. Absent: `formatCents` of its store price.
+   */
+  formatAddOn?: (option: ProductModifierOption, variantId?: string | null) => string
   disabled?: boolean
 }
 
@@ -57,6 +65,81 @@ export function withGroupAnswer(
   const order = new Map(groups.map((group, index) => [group.id, index]))
   return [...others, ...answer].sort(
     (a, b) => (order.get(a.groupId) ?? 0) - (order.get(b.groupId) ?? 0),
+  )
+}
+
+/**
+ * The picks with a write-in's answer replaced (write-ins): the
+ * text as typed so far, kept while it is being typed; an empty answer leaves
+ * the group unanswered. The server cleans and checks it.
+ */
+export function withWriteInAnswer(
+  groups: readonly ProductModifierGroup[],
+  value: readonly ModifierSelection[],
+  group: ProductModifierGroup,
+  text: string,
+): ModifierSelection[] {
+  const option = group.options[0]
+  const others = value.filter((pick) => pick.groupId !== group.id)
+  const answer = option && text.trim() ? [{ groupId: group.id, optionId: option.id, text }] : []
+  const order = new Map(groups.map((entry, index) => [entry.id, index]))
+  return [...others, ...answer].sort((x, y) => (order.get(x.groupId) ?? 0) - (order.get(y.groupId) ?? 0))
+}
+
+export interface ProductWriteInFieldProps {
+  group: ProductModifierGroup
+  groups: readonly ProductModifierGroup[]
+  variantId?: string
+  value: readonly ModifierSelection[]
+  onChange: (next: ModifierSelection[]) => void
+  formatCents: (cents: number) => string
+  formatAddOn?: (option: ProductModifierOption, variantId?: string | null) => string
+  disabled?: boolean
+}
+
+/** What a choice adds, as money: the shopper's formatter when given, else the store's. */
+export function addOnMoney(
+  option: ProductModifierOption,
+  variantId: string | null | undefined,
+  formatCents: (cents: number) => string,
+  formatAddOn?: (option: ProductModifierOption, variantId?: string | null) => string,
+): string {
+  return formatAddOn ? formatAddOn(option, variantId) : formatCents(modifierOptionPriceCents(option, variantId))
+}
+
+/**
+ * One write-in on a product's page: a text field named after the group, with
+ * the merchant's note, what a filled answer adds and a count of characters
+ * under it, or what is wrong with what was typed.
+ */
+export function ProductWriteInField(props: ProductWriteInFieldProps) {
+  const { group, groups, variantId, value, onChange, formatCents, formatAddOn, disabled } = props
+  const option = group.options[0]
+  const text = value.find((pick) => pick.groupId === group.id)?.text ?? ''
+  const limit = writeInMaxLength(group)
+  const problem = writeInProblem(group, text)
+  const cents = option ? modifierOptionPriceCents(option, variantId) : 0
+  const hint = [option?.note, cents > 0 && option ? `Adds ${addOnMoney(option, variantId, formatCents, formatAddOn)}` : null, `${Array.from(text).length}/${limit}`]
+    .filter(Boolean)
+    .join(' · ')
+  return (
+    <TextField
+      size="small"
+      fullWidth
+      required={modifierGroupRequired(group)}
+      disabled={disabled}
+      label={group.name}
+      value={text}
+      error={Boolean(problem)}
+      onChange={(event) => onChange(withWriteInAnswer(groups, value, group, event.target.value))}
+      helperText={problem ?? hint}
+      slotProps={{
+        htmlInput: {
+          maxLength: limit,
+          ...(group.digitsOnly ? { inputMode: 'numeric', pattern: '[0-9]*' } : {}),
+        },
+      }}
+    />
   )
 }
 
@@ -76,14 +159,31 @@ export function addOnGroupHint(group: Pick<ProductModifierGroup, 'min' | 'max'>)
  * product that has add-ons on the website.
  */
 export function ProductAddOns(props: ProductAddOnsProps) {
-  const { groups, variantId, value, onChange, formatCents, disabled } = props
+  const { groups, variantId, value, onChange, formatCents, formatAddOn, disabled } = props
   const priceLabel = (option: ProductModifierOption) => {
     const cents = modifierOptionPriceCents(option, variantId)
-    return cents > 0 ? `${option.name} (+${formatCents(cents)})` : option.name
+    return cents > 0
+      ? `${option.name} (+${addOnMoney(option, variantId, formatCents, formatAddOn)})`
+      : option.name
   }
   return (
     <Stack spacing={1.5} sx={{ mb: 1.5 }}>
       {groups.map((group) => {
+        if (modifierGroupIsWriteIn(group)) {
+          return (
+            <ProductWriteInField
+              key={group.id}
+              group={group}
+              groups={groups}
+              variantId={variantId}
+              value={value}
+              onChange={onChange}
+              formatCents={formatCents}
+              formatAddOn={formatAddOn}
+              disabled={disabled}
+            />
+          )
+        }
         const chosen = value
           .filter((pick) => pick.groupId === group.id)
           .map((pick) => pick.optionId)

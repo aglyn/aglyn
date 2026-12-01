@@ -57,12 +57,17 @@ describe('a plugin declares the meters it contributes to the cost model (AGL-308
       'apiRequests',
       'contacts',
       'emailSends',
+      // Phone (AGL-4251): minutes priced for the margin, texts for the meter.
+      'phoneMinutes',
+      'phoneTexts',
       'assist',
       'runs',
     ])
     expect(Object.fromEntries(pluginCostAxes().map((axis) => [axis.id, axis.pluginId]))).toEqual({
       formSubmissions: 'forms',
       contacts: 'crm',
+      phoneMinutes: 'business-phone',
+      phoneTexts: 'business-phone',
       assist: 'ai',
       runs: 'workflows',
     })
@@ -77,6 +82,8 @@ describe('a plugin declares the meters it contributes to the cost model (AGL-308
       'dataStorageMb',
       'apiRequests',
       'contactsCount',
+      'phoneMinutes',
+      'phoneTexts',
       'emailSends',
       'assistCredits',
       'workflowRuns',
@@ -85,6 +92,8 @@ describe('a plugin declares the meters it contributes to the cost model (AGL-308
     expect(Object.fromEntries(pluginUsageBands().map((band) => [band.id, band.pluginId]))).toEqual({
       formSubmissions: 'forms',
       contactsCount: 'crm',
+      phoneMinutes: 'business-phone',
+      phoneTexts: 'business-phone',
       assistCredits: 'ai',
       workflowRuns: 'workflows',
       actionRuns: 'workflows',
@@ -114,8 +123,12 @@ describe('a band billed as an infrastructure meter, and a band only counted', ()
   it('bills the forms plugin’s submissions and counts the workflows plugin’s runs', () => {
     expect(meteredPluginBands().map((band) => [band.pluginId, band.id])).toEqual([
       ['forms', 'formSubmissions'],
+      // Phone's texts past the add-on's pool (AGL-4251).
+      ['business-phone', 'phoneTexts'],
     ])
     expect(countedPluginBands().map((band) => [band.pluginId, band.id, band.hostCounter])).toEqual([
+      // Phone's minutes are counted for the margin, never billed (AGL-4251).
+      ['business-phone', 'phoneMinutes', 'phoneMinutes'],
       ['workflows', 'workflowRuns', 'workflowRuns'],
     ])
   })

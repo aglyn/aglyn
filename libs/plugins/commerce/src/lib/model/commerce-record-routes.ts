@@ -18,6 +18,13 @@ import {
   registerPluginRecordRoute,
   type PluginRecordRouteContext,
 } from '@aglyn/aglyn/plugin-manager/plugin-record-routes'
+import { hostCollectionKind } from '@aglyn/aglyn/app-utils/collection-kind'
+import {
+  registerSiteBuiltInPage,
+  registerSitePathKind,
+} from '@aglyn/aglyn/plugin-manager/site-path-kinds'
+import { QUOTE_PAGE_PATH } from '../constants/quote-page'
+import { RETURN_REQUEST_PATH } from '../constants/return-request'
 import { BUNDLE_ID } from '../constants/bundle-common'
 import { COMMERCE_SETTINGS_PAGE_ZONES } from '../components/commerce-console-sections'
 
@@ -33,13 +40,32 @@ import { COMMERCE_SETTINGS_PAGE_ZONES } from '../components/commerce-console-sec
  *
  * Both are a site's, so only a site has an address. The catalog has no page
  * per product — a product opens in the hub's editor — so the record answers
- * the catalog a caller would find it in. An order opens as a dialog over the
+ * the Catalog with {@link PRODUCTS_PRODUCT_PARAM}, which opens that product's
+ * editor on arrival. An order opens as a dialog over the
  * Orders list, which reads {@link ORDERS_ORDER_PARAM} on arrival; the list
  * narrowed to one buyer reads {@link ORDERS_CUSTOMER_PARAM}.
  */
 
 /** The nav slug the shell resolves the catalog by. */
 export const PRODUCTS_SLUG = 'products'
+
+/** The Catalog section of the products hub, where the product editor opens. */
+export const PRODUCTS_CATALOG_SECTION = 'catalog'
+
+/** The query key the Catalog opens one product's editor by. */
+export const PRODUCTS_PRODUCT_PARAM = 'product'
+
+/**
+ * One product's editor, as a path under the site's console dashboard: the
+ * form the admin edit bar takes a record's address in (it prefixes the
+ * console origin and org path itself), so the tenant server can link a
+ * product page to its product without building console routes.
+ */
+export function productEditPath(productId: string): string {
+  return `/${PRODUCTS_SLUG}/${PRODUCTS_CATALOG_SECTION}?${new URLSearchParams({
+    [PRODUCTS_PRODUCT_PARAM]: productId,
+  }).toString()}`
+}
 
 /** The query key the Orders list opens one order's dialog by. */
 export const ORDERS_ORDER_PARAM = 'order'
@@ -67,6 +93,15 @@ function orders(context: PluginRecordRouteContext, key?: string, value?: string)
   return key && value
     ? `${list}/orders?${new URLSearchParams({ [key]: value }).toString()}`
     : `${list}/orders`
+}
+
+/** One product's address: the Catalog, opening that product's editor. */
+function product(context: PluginRecordRouteContext, id: string): string | null {
+  const list = catalog(context)
+  if (!list || !id) return list
+  return `${list}/${PRODUCTS_CATALOG_SECTION}?${new URLSearchParams({
+    [PRODUCTS_PRODUCT_PARAM]: id,
+  }).toString()}`
 }
 
 /**
@@ -102,7 +137,7 @@ function settings(context: PluginRecordRouteContext, page?: string): string | nu
 export function registerCommerceRecordRoutes(): void {
   registerPluginRecordRoute(
     'product',
-    { list: catalog, record: catalog },
+    { list: catalog, record: product },
     { pluginId: BUNDLE_ID },
   )
   registerPluginRecordRoute(
@@ -119,4 +154,45 @@ export function registerCommerceRecordRoutes(): void {
     },
     { pluginId: BUNDLE_ID },
   )
+  /*
+   * The addresses this plugin composes, for the site's Analytics page
+   * (AGL-4253): `/products/{slug}` and `/collections/{slug}` each render
+   * through ONE template screen, so without these every product counted as
+   * one `cr-product` row. Declared, so the page names each visited product
+   * and store collection itself without naming this plugin.
+   */
+  registerSitePathKind(
+    {
+      segment: 'products',
+      groupLabel: 'Products',
+      noun: 'product',
+      collection: 'products',
+      editHref: product,
+    },
+    { pluginId: BUNDLE_ID },
+  )
+  registerSitePathKind(
+    {
+      segment: 'collections',
+      groupLabel: 'Collections',
+      noun: 'collection',
+      collection: 'collections',
+      // Content collections share the collection and a slug is unique only
+      // within a kind (AGL-954), as the storefront resolver reads it.
+      accepts: (data) => hostCollectionKind(data) === 'catalog',
+      // Store collections are organized on the catalog page; there is no
+      // page of one collection's own to open.
+      editHref: (context) => catalog(context),
+    },
+    { pluginId: BUNDLE_ID },
+  )
+  /*
+   * The fixed pages the storefront resolver serves (AGL-4253), so Analytics
+   * names a visit there instead of filing it under "Other addresses". The
+   * order status address is `ORDER_STATUS_PATH`, which lives with its server
+   * token code; spelled here so the console bundle does not pull that in.
+   */
+  registerSiteBuiltInPage({ path: 'order-status', title: 'Order status' }, { pluginId: BUNDLE_ID })
+  registerSiteBuiltInPage({ path: RETURN_REQUEST_PATH, title: 'Start a return' }, { pluginId: BUNDLE_ID })
+  registerSiteBuiltInPage({ path: QUOTE_PAGE_PATH, title: 'Pay a quote' }, { pluginId: BUNDLE_ID })
 }

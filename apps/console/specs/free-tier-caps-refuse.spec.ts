@@ -341,6 +341,13 @@ const DIMENSIONS: Record<string, Dimension> = {
  * completeness check is that "we decided" is written down.
  */
 const NOT_A_CAP: Record<string, string> = {
+  // AGL-4251: calls within the US and Canada are unlimited with the Phone
+  // add-on, and nothing calls without it (the `phone` feature gates every
+  // route), so the minutes band is counted for cost and never a wall.
+  phoneMinutesPerMonth:
+    'unlimited on every plan, counted for the cost model only; the Phone add-on and its `phone` feature are what gate calls, and Free cannot buy it.',
+  phoneTextsPerMonth:
+    'the Phone add-on’s texts pool, 0 on every plan and raised only by the add-on, which Free cannot buy; past the pool texts are metered, never refused.',
   // AGL-4226: Free has no API, so its `apiRequestsPerMonth` of 0 is the wall
   // and neither of these is ever reached on it.
   apiRequestsPerMinutePerOrg:

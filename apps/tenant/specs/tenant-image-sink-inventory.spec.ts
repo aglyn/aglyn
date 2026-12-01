@@ -225,7 +225,7 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
   'apps/tenant/app/[host]/[scheme]/search/search-results.component.tsx': {
     markers: 1,
     guard: 'projection',
-    why: 'A product result\'s photo on the site search page. The URL is resolved by resolveMediaSrc in apps/tenant/utils/search-content.ts (with the host id) from the product card\'s imageUrl or first mediaUrls entry, which the merchant set in the product editor.',
+    why: 'A product result\'s photo on the site search page. The URL is resolved by resolveMediaSrc in libs/tenant/runtime/src/lib/site-search.ts (with the host id) from the product card\'s imageUrl or first mediaUrls entry, which the merchant set in the product editor.',
   },
   'apps/tenant/app/[host]/[scheme]/[[...slug]]/catch-all-client.tsx': {
     markers: 2,
@@ -507,6 +507,11 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     guard: 'scheme-guard',
     why: "A FOURTH raw-CSS surface, never in the issue's inventory: a marketplace plugin's own stylesheet, rendered unlayered into the published document. registerPluginStyles and capturePluginStyles both run sanitizeAuthorCss, so it carries the same scheme rule — but the actor pair is AGL-1701 case #4 (a publisher's host in front of another org's visitors), not this issue's.",
   },
+  'libs/plugins/ai/src/lib/components/site-chat-panel.tsx': {
+    markers: 1,
+    guard: 'projection',
+    why: 'A card photo in the AI chat panel (AGL-4250): a product, stay or listing image the server resolved with resolveMediaSrc for the site the chat answers on (commerce site-chat-tools.ts, ai site-chat-platform.ts candidates), from the photo the merchant set on that product or stay. The model never writes a card: cards come only from the site\'s own tools and search sources.',
+  },
   'libs/plugins/commerce/src/lib/components/cart.tsx': {
     markers: 1,
     guard: 'media-ref',
@@ -663,9 +668,9 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     why: 'Wishlist tile through siteRelativeMediaSrc (9a517e5ec). Resolution only; no scheme refusal.',
   },
   'libs/plugins/commerce/src/lib/server/site-page-resolver.ts': {
-    markers: 2,
+    markers: 3,
     guard: 'raw',
-    why: 'The product.image and collection.image page tokens substitute the stored string straight into a merchant\'s own page copy, with no resolver between the store and the render.',
+    why: 'The product.image and collection.image page tokens substitute the stored string straight into a merchant\'s own page copy, with no resolver between the store and the render. The third, `shareCard`, is a projection: it puts the product or collection image into the composed screen SEO, which page.tsx hands to resolveSocialImage like any screen image.',
   },
   'libs/plugins/crm/src/lib/components/record-files-card.tsx': {
     markers: 1,
@@ -686,6 +691,21 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     markers: 1,
     guard: 'scheme-guard',
     why: "The sending site's logo on the unsubscribe and preference pages. NOT off-tenant: the reader is an email recipient, so the IP at risk is a visitor's, exactly this issue's actor pair. `safeLogoUrl` resolves the stored `logo` token through absoluteMediaSrc and then keeps the result only if it matches https:, so http: and every unknown scheme are dropped to the wordmark; the host stays open, as everywhere else under AGL-1725. The page additionally carries `<meta name=\"referrer\" content=\"no-referrer\">` and the img carries referrerpolicy=\"no-referrer\", because THIS URL names the recipient and carries the HMAC that authorizes acting on it — so the image host learns an IP and not the link.",
+  },
+  'libs/plugins/events-calendar/src/lib/components/calendar-parts.tsx': {
+    markers: 1,
+    guard: 'scheme-guard',
+    why: "The events calendar v2 event detail's cover (AGL-4252): rendered only when isRefusedAuthorImageSrc lets occurrence.coverImage through, so http: and unknown schemes render no image; the host stays open, as everywhere else under AGL-1725. The occurrence comes from the calendar door, which resolved the stored reference (event-calendar.server.ts).",
+  },
+  'libs/plugins/events-calendar/src/lib/model/event-calendar-feed.ts': {
+    markers: 1,
+    guard: 'projection',
+    why: "The Event JSON-LD the calendar v2 builds (AGL-4252) carries the `image` it is handed, which is the occurrence's cover as event-calendar.server.ts's coverOf resolved it through resolveSocialImage. Nothing here resolves or fetches; a crawler reads the result, so no browser policy applies.",
+  },
+  'libs/plugins/events-calendar/src/lib/server/event-calendar.server.ts': {
+    markers: 1,
+    guard: 'media-ref',
+    why: "The calendar v2 door's coverOf (AGL-4252) hands the stored coverImage to resolveSocialImage, which absolutizes a media: reference against the site and passes any other string through, the same as the Event List's door in server.ts.",
   },
   'libs/plugins/events-calendar/src/lib/components/event-list.tsx': {
     markers: 3,

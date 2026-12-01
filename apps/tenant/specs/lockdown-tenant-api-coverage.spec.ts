@@ -730,6 +730,11 @@ const JOB_SITES: JobSite[] = JOB_ROOTS.flatMap((root) =>
  * than left as a stale entry.
  */
 const PLATFORM_JOBS: Record<string, string> = {
+  'libs/plugins/commerce/src/lib/server.ts#fx-rates-refresh':
+    'Fetches the European Central Bank daily reference rates and writes the ' +
+    'one platform document platform/fxRates (AGL-4248). It reads and writes ' +
+    'no host: a store reads the rates when it prices, so a locked site sells ' +
+    'nothing at them because the lock stops the selling.',
   'libs/plugins/crm/src/lib/server.ts#continue-sharing-runs':
     'The CRM twin of the scope sweep (AGL-4047): rewrites which sites an ' +
     'org-owned CRM record names, for its grants shared with all sites except ' +
@@ -782,6 +787,7 @@ describe('AGL-2495 · every background job that writes for a host asks the lock'
     ).toEqual([
       'abandoned-checkout-recovery',
       'back-in-stock-alerts',
+      'fx-rates-refresh',
       'offline-card-unsynced',
       'payment-method-domains',
       'pos-cellular-billing',

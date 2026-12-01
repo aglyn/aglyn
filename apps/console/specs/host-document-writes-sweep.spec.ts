@@ -208,6 +208,8 @@ describe("plugins: a console card's write of something a page renders carries th
     bookings: 'Appointments; the booking widget asks its API per visit.',
     services: 'Read only by the booking widget’s API, fetched from the browser.',
     events: 'Read only by the events API, fetched from the browser (60s CDN cache).',
+    eventCategories:
+      'Read with the events, only by the events API fetched from the browser (AGL-4252).',
     coupons: 'Read only at checkout.',
     discounts: 'Read only at checkout.',
     orders: 'The order book; never on a page.',
@@ -295,6 +297,7 @@ describe("plugins: a console card's write of something a page renders carries th
    */
   const CONSTANT_SEGMENTS: Record<string, string> = {
     AI_SITE_MEMORY_SUBCOLLECTION: 'aiMemory',
+    EVENT_CATEGORIES_COLLECTION: 'eventCategories',
   }
   const segmentOf = (match: RegExpMatchArray): string =>
     match[1] ?? (match[2] ? (CONSTANT_SEGMENTS[match[2]] ?? match[2]) : '(host)')

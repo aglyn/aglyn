@@ -9,6 +9,140 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.32.0 — 2026-11-26
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/ad8a5f8a9...v1.32.0)
+
+### Added
+
+- **phone:** business number with texts, calls and voicemail ([AGL-4251](https://linear.app/aglyn/issue/AGL-4251))
+- **phone:** unlimited US/Canada calls and voicemail, texts metered past 300 ([AGL-4251](https://linear.app/aglyn/issue/AGL-4251))
+- **phone:** voicemail transcripts filed on the CRM call activity ([AGL-4251](https://linear.app/aglyn/issue/AGL-4251))
+- **media:** move a file between a site's library and the organization library; every use is rewritten and the old address forwards ([AGL-4254](https://linear.app/aglyn/issue/AGL-4254))
+- **native:** move a file to the other library on iOS, macOS and Android ([AGL-4254](https://linear.app/aglyn/issue/AGL-4254))
+- **ai:** an AI chat on published sites, behind release_ai_site_chat ([AGL-4250](https://linear.app/aglyn/issue/AGL-4250))
+- **events:** calendar v2 with categories, repeats, tickets, feed and search sources ([AGL-4252](https://linear.app/aglyn/issue/AGL-4252))
+- **core:** site offers seam, events calendar v2 flag, any-flag verdict for plugin pages ([AGL-4252](https://linear.app/aglyn/issue/AGL-4252))
+- **commerce:** reports count orders in store currency; refunds name the currency ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **native:** orders show the currency they were paid in ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** currencies card gets manual rates, price adjustment and opt-in rounding ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** currency model follows Shopify Markets ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** per-currency shipping prices and free-over thresholds ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** fixed prices in other currencies on products and add-ons ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** a currency selector element for storefronts ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** currency rates follow Shopify Markets ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248), [AGL-4253](https://linear.app/aglyn/issue/AGL-4253))
+- **commerce:** storefront blocks print prices in the shopper currency ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** cart read prices in the shopper currency ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** a currencies card beside store settings, and its guide ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** shopper currency hook for storefront blocks ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **aglyn:** visitor country lookup moves to the lib for every site block ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** currency setup helpers and the console's setup answer ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **native:** order currency fields reach the native contracts ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** checkout charges in the shopper's currency ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** multi-currency core: rates, conversion, rounding, fixed prices ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+
+- **native:** the Pages table names each visited product, post and collection ([AGL-4253](https://linear.app/aglyn/issue/AGL-4253))
+
+### Fixed
+
+- **phone:** platform brand name in Twilio labels, lib versions at 1.31.0 ([AGL-4251](https://linear.app/aglyn/issue/AGL-4251))
+- **media:** the library move route names its lockdown door ([AGL-4254](https://linear.app/aglyn/issue/AGL-4254))
+- **commerce:** declare the rates job, the ECB host and the currency selector ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **events:** release guards for calendar v2, phone cards, media move and site chat docs ([AGL-4252](https://linear.app/aglyn/issue/AGL-4252))
+- **ai:** the element palette lists the currency selector ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **phone:** plans cost Phone only where the add-on is on; billing specs follow phone ([AGL-4251](https://linear.app/aglyn/issue/AGL-4251))
+- **phone:** release guards follow the Phone plugin: contracts, docs, specs ([AGL-4251](https://linear.app/aglyn/issue/AGL-4251))
+- **phone:** route gate classifies refused tokens; export discloses Phone indexes ([AGL-4251](https://linear.app/aglyn/issue/AGL-4251))
+- **billing:** the plan quote's total carries the proposal's build fee before a quote lands ([AGL-4244](https://linear.app/aglyn/issue/AGL-4244))
+- **events:** theme the category chip text, record the element icon tints ([AGL-4252](https://linear.app/aglyn/issue/AGL-4252))
+- **events:** one recorded icon tint for every events element ([AGL-4252](https://linear.app/aglyn/issue/AGL-4252))
+- **media:** a private upload is stored, not answered with a 500 ([AGL-4249](https://linear.app/aglyn/issue/AGL-4249))
+- **commerce:** currency selector icon uses a theme colour; docs spell gray ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** shopper currency asks the converter whether a currency can be priced ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+
+- **native:** the Pages table fits a phone, and a page row opens on iPhone ([AGL-4253](https://linear.app/aglyn/issue/AGL-4253))
+- **analytics:** built-in pages are named, not filed as dead addresses ([AGL-4253](https://linear.app/aglyn/issue/AGL-4253))
+
+### Performance
+
+- **media:** the library move walk reads sites and versions concurrently ([AGL-4254](https://linear.app/aglyn/issue/AGL-4254))
+- **commerce:** the currency model loads only for a store selling in several currencies ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+
+### Documentation
+
+- **events:** calendar v2 page, release-flag disclosure, native parity rows ([AGL-4252](https://linear.app/aglyn/issue/AGL-4252))
+- **commerce:** say what stays in the store currency ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+
+## v1.31.0 — 2026-11-26
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/eea45c8c8...v1.31.0)
+
+### Added
+
+- **crm:** a call recording asks no consent answer and stays private ([AGL-4249](https://linear.app/aglyn/issue/AGL-4249))
+- **crm:** call recordings and transcripts on activities ([AGL-4249](https://linear.app/aglyn/issue/AGL-4249))
+- **commerce:** checkout ships to the countries a store's zones name ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248), [AGL-1721](https://linear.app/aglyn/issue/AGL-1721))
+- **analytics:** the Pages table names each visited product, post and collection ([AGL-4253](https://linear.app/aglyn/issue/AGL-4253))
+- **search:** site search into tenant-runtime, per-site section index ([AGL-4250](https://linear.app/aglyn/issue/AGL-4250))
+
+### Fixed
+
+- **commerce:** cart line choices wrap in full; long choices reach the payment page
+- **commerce:** product rows open the editor, one ⋮ menu, Duplicate copies all
+
+## v1.30.0 — 2026-11-26
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.29.3...v1.30.0)
+
+### Added
+
+- **android:** write-in add-ons in the register, kiosk, product editor, orders and quotes
+- **ios:** write-in add-ons in the register, kiosk, product editor, orders and quotes
+- **commerce:** write-ins on the product page, web register, kiosk, quotes and add-ons editor
+- **commerce:** write-in add-ons carry a typed answer on the order line
+
+### Fixed
+
+- **redirects:** a site enforces every redirect rule, not the first 100
+- **commerce:** write-ins and the 100-variant message speak for any product, not one kind
+
+### Documentation
+
+- **commerce:** write-ins, naming a group on the order, and setting up a gear set
+
+<details>
+<summary>Also in this release: 1 chore</summary>
+
+- **native:** regenerate contracts and keep write-in answers when a quote line is re-edited
+
+</details>
+
+## v1.29.3 — 2026-11-25
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.29.2...v1.29.3)
+
+### Fixed
+
+- **commerce:** product and collection pages share their own image
+- **mui:** grid keeps a per-breakpoint spacing instead of dropping it
+- **pricing-tables:** the free plan publishes a dash in the fee ladder, like the page ([AGL-4245](https://linear.app/aglyn/issue/AGL-4245))
+- **tenant:** admin bar names a product page and links its template and product
+
+### Changed
+
+- **pricing:** remove the retired plans Business, Scale, Advanced and Agency ([AGL-4245](https://linear.app/aglyn/issue/AGL-4245))
+
+<details>
+<summary>Also in this release: 3 test, 2 chore</summary>
+
+- product admin link and product share card specs match main
+- **marketing:** re-extract solutions copy from the current Figma frames ([AGL-4245](https://linear.app/aglyn/issue/AGL-4245))
+- **pricing:** fee parity rows equal the published page; record the 11-25 publish ([AGL-4245](https://linear.app/aglyn/issue/AGL-4245))
+- **marketing:** re-extract pricing copy from Figma, drop fee stale declarations ([AGL-4245](https://linear.app/aglyn/issue/AGL-4245))
+- **pricing:** rules and decision-log fixtures no longer lean on a removed plan id ([AGL-4245](https://linear.app/aglyn/issue/AGL-4245))
+
+</details>
+
 ## v1.29.2 — 2026-11-24
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.29.1...v1.29.2)
