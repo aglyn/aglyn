@@ -34,6 +34,12 @@ import {
   getOrgForHost,
   sendGa4SitePublished,
 } from '@aglyn/tenant-data-admin'
+import {
+  contentEditStamp,
+  parentPublishStamp,
+  versionPublishStamp,
+  type ContentWriteActor,
+} from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 
 /** Parent chains deeper than `composeScreenRoutePath` accepts are invalid. */
@@ -313,10 +319,19 @@ export async function applyDuePublishSchedule(options: {
     }
   }
 
+  // Who published: the person who set the schedule, applied by the platform.
+  const scheduledBy = (schedule as { createdBy?: unknown }).createdBy
+  const writer: ContentWriteActor = {
+    uid: typeof scheduledBy === 'string' && scheduledBy ? scheduledBy : 'system:publish-schedule',
+    via: 'system:publish-schedule',
+  }
+  const now = Timestamp.now()
   try {
     const applied = {
       versionId: schedule.versionId,
       'publishSchedule.status': 'applied',
+      ...contentEditStamp(writer, now),
+      ...parentPublishStamp(writer, now),
     }
     if (routePath || publishesPlaceholder) {
       // ONE atomic commit, and the order matters more than the write count:
@@ -342,7 +357,7 @@ export async function applyDuePublishSchedule(options: {
       if (releasedPlaceholder) {
         batch.set(
           hostRef.collection('screens').doc(releasedPlaceholder),
-          { publishedAt: FieldValue.delete() },
+          { publishedAt: FieldValue.delete(), ...contentEditStamp(writer, now) },
           { merge: true },
         )
       }
@@ -367,6 +382,15 @@ export async function applyDuePublishSchedule(options: {
     } else {
       await docRef.update(applied)
     }
+    // The version that went live, after the commit and apart from it: a
+    // missing version must not hold up the publish that already happened.
+    await docRef
+      .collection('versions')
+      .doc(schedule.versionId)
+      // No `updatedAt`: its content did not change, and an editor open on
+      // it compares that stamp to tell its own save from somebody else's.
+      .update({ ...versionPublishStamp(writer, now) })
+      .catch((error: unknown) => console.warn('[publish schedule] the version stamp was not written', error))
   } catch (error) {
     console.error(error)
   }

@@ -22,6 +22,7 @@ import {
 } from '@aglyn/aglyn'
 import { runTransaction, type DocumentReference } from 'firebase/firestore'
 import isEqual from 'lodash-es/isEqual.js'
+import { clientEditActorForPath } from './content-write-actor'
 
 /**
  * What the editor believes the stored document looked like when it last
@@ -108,7 +109,12 @@ export async function saveNodesGuarded<T>(
         throw new ConcurrentEditError()
       }
     }
-    transaction.set(ref, data, { merge: true })
+    // The writer rides the same write as the nodes (see `content-write-stamp`).
+    transaction.set(
+      ref,
+      { ...data, ...clientEditActorForPath(ref.firestore, ref.path) } as Partial<T>,
+      { merge: true },
+    )
   })
 }
 

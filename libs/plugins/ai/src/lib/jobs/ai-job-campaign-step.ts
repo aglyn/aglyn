@@ -241,7 +241,7 @@ export function createAiJobCampaignStep(deps: AiJobCampaignStepDeps = {}): AiJob
     if (!aiCampaignPlanAllows(org)) {
       return aiUnspentOutcome(model, { review: aiLimitReview(AI_CAMPAIGN_PLAN_REFUSAL) })
     }
-    const context = { orgId: job.orgId, hostId, uid: job.createdBy, org, now }
+    const context = { orgId: job.orgId, hostId, uid: job.createdBy, via: `ai-job:${job.$id}`, org, now }
 
     // Who it is for and when to send it: read from the site, told to the
     // person, and never sent to the model.

@@ -25,6 +25,7 @@ import {
   type FormRouting,
 } from '@aglyn/aglyn/app-utils/forms'
 import { artifactCreateListKeys } from '@aglyn/aglyn/app-utils/artifact-list-keys'
+import { contentEditStamp, type ContentWriteActor } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import type { HostTokenSource } from '@aglyn/aglyn/app-utils/host-tokens'
 import {
   checkDatasetQuota,
@@ -48,7 +49,13 @@ import {
   type AiPlanCapabilities,
   type AiPlanCreation,
 } from '../model/ai-plan-capabilities'
+import type { AiJob } from '../model/ai-jobs.types'
 import type { AiJobAdmissionRefusal } from './ai-job-admission'
+
+/** Who a job's write to a site's pages is for: the person who started it, by way of the job. */
+export function aiJobContentActor(job: Pick<AiJob, '$id' | 'createdBy'>): ContentWriteActor {
+  return { uid: job.createdBy, via: `ai-job:${job.$id}` }
+}
 
 /**
  * Where a generation job's layout, page template, form, reusable component
@@ -657,6 +664,8 @@ export interface AiDraftInput {
    * names the site job, not the unit's derived id.
    */
   aiJobId?: string | null
+  /** Who the write is for, stamped on a layout, page or component and its first version. */
+  actor: ContentWriteActor
   now: Date
 }
 
@@ -740,6 +749,8 @@ export async function writeAiDraft(firestore: Firestore, input: AiDraftInput): P
       rows.filter((row) => !row.deleted && !replacesPlaceholder(row)).map((row) => row.name),
     )
     const stamps = { createdAt: input.now, updatedAt: input.now, createdBy: input.uid }
+    // Layouts, pages and components carry who wrote them; templates and forms do not.
+    const tracked = { ...stamps, ...contentEditStamp(input.actor, input.now) }
     const marker = input.aiJobId ? { aiJobId: input.aiJobId } : {}
     const nodes = Buffer.from(packed)
     let versionId: string | null = null
@@ -748,7 +759,7 @@ export async function writeAiDraft(firestore: Firestore, input: AiDraftInput): P
       tx.create(draftRef, {
         ...allowListed('layout', { displayName: name, versionId }),
         ...artifactCreateListKeys('layouts', { displayName: name }),
-        ...stamps,
+        ...tracked,
         ...marker,
       })
       tx.create(draftRef.collection('versions').doc(versionId), {
@@ -756,7 +767,7 @@ export async function writeAiDraft(firestore: Firestore, input: AiDraftInput): P
         hostId: input.hostId,
         displayName: AI_DRAFT_VERSION_NAME,
         nodes,
-        ...stamps,
+        ...tracked,
         ...marker,
       })
     } else if (input.kind === 'screen') {
@@ -767,7 +778,7 @@ export async function writeAiDraft(firestore: Firestore, input: AiDraftInput): P
         // Not on the create route's list: the console sets it after, with the
         // page's Access setting, and this writer sets the same field at once.
         ...(input.visibility === HostScreenVisibility.UNLISTED ? { visibility: HostScreenVisibility.UNLISTED } : {}),
-        ...stamps,
+        ...tracked,
         ...marker,
       })
       tx.create(draftRef.collection('versions').doc(versionId), {
@@ -776,7 +787,7 @@ export async function writeAiDraft(firestore: Firestore, input: AiDraftInput): P
         displayName: AI_DRAFT_VERSION_NAME,
         nodes,
         ...(input.layoutId ? { layoutId: input.layoutId } : {}),
-        ...stamps,
+        ...tracked,
         ...marker,
       })
     } else if (input.kind === 'template') {
@@ -804,7 +815,7 @@ export async function writeAiDraft(firestore: Firestore, input: AiDraftInput): P
           props: input.props?.length ? [...input.props] : undefined,
         }),
         ...artifactCreateListKeys('components', { displayName: name }),
-        ...stamps,
+        ...tracked,
       })
     } else {
       const form = input.form as AiFormDraftDeclaration
@@ -853,6 +864,7 @@ export async function updateAiDraftNodes(
     kind: AiVersionedDraftKind
     hostId: string
     id: string
+    actor: ContentWriteActor
     now: Date
     update: (nodes: NodesMap) => NodesMap | null
   },
@@ -872,7 +884,7 @@ export async function updateAiDraftNodes(
     if (!next) return { ok: true, changed: false }
     const packed = encodeStoredNodes(next)
     if (!packed) throw new Error('an AI draft needs a node map')
-    tx.update(versionRef, { nodes: Buffer.from(packed), updatedAt: input.now })
+    tx.update(versionRef, { nodes: Buffer.from(packed), ...contentEditStamp(input.actor, input.now) })
     return { ok: true, changed: true }
   })
 }
@@ -887,6 +899,7 @@ export async function writeAiDraftScreenSeo(
     hostId: string
     id: string
     seo: { title?: string | null; description?: string | null }
+    actor: ContentWriteActor
     now: Date
   },
 ): Promise<void> {
@@ -899,7 +912,7 @@ export async function writeAiDraftScreenSeo(
       const value = String(input.seo[key] ?? '').trim()
       if (value && !String(screen.get(`seo.${key}`) ?? '').trim()) patch[`seo.${key}`] = value
     }
-    if (Object.keys(patch).length) tx.update(ref, { ...patch, updatedAt: input.now })
+    if (Object.keys(patch).length) tx.update(ref, { ...patch, ...contentEditStamp(input.actor, input.now) })
   })
 }
 

@@ -148,7 +148,7 @@ describe('the privacy write (AGL-4033)', () => {
     ...overrides,
   })
   const write = (firestore: FirebaseFirestore.Firestore, asked: ReturnType<typeof request>, contentGating = true) =>
-    writeAiSitePrivacy(firestore, { hostId: 'host-1', uid: 'uid-1', request: asked, contentGating, now: NOW })
+    writeAiSitePrivacy(firestore, { hostId: 'host-1', uid: 'uid-1', actor: { uid: 'uid-1', via: 'ai-job:job-1' }, request: asked, contentGating, now: NOW })
 
   it('turns maintenance on for an admin, as the Error pages card writes it, with a site-wide outbox entry', async () => {
     const { firestore, state } = transactionalFirestore({ memberRoles: { 'uid-1': 'admin' }, errorScreens: { unavailable: 'scr-503' } })
@@ -206,8 +206,8 @@ describe('the privacy write (AGL-4033)', () => {
     ])
     expect(written.ok && written.notDone).toHaveLength(2)
     expect(state.updates).toEqual([
-      { target: 'page:about', data: { visibility: HostScreenVisibility.UNLISTED, protection: FieldValue.delete(), updatedAt: NOW } },
-      { target: 'page:pricing', data: { visibility: HostScreenVisibility.AUTHENTICATED, updatedAt: NOW } },
+      { target: 'page:about', data: { visibility: HostScreenVisibility.UNLISTED, protection: FieldValue.delete(), updatedAt: NOW, updatedBy: 'uid-1', updatedVia: 'ai-job:job-1' } },
+      { target: 'page:pricing', data: { visibility: HostScreenVisibility.AUTHENTICATED, updatedAt: NOW, updatedBy: 'uid-1', updatedVia: 'ai-job:job-1' } },
     ])
   })
 
@@ -303,6 +303,7 @@ describe('the privacy step (AGL-4033)', () => {
     expect(write).toHaveBeenCalledWith(firestore, {
       hostId: 'host-1',
       uid: 'uid-1',
+      actor: { uid: 'uid-1', via: 'ai-job:job-privacy-1' },
       request: { maintenance: true, discourageSearchEngines: true, pages: [] },
       // Free has no content gating.
       contentGating: false,

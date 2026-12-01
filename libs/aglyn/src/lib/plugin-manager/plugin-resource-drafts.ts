@@ -73,6 +73,12 @@ export interface PluginDraftContext {
   hostId: string
   /** The member the draft is made for: the owner applies its rules to them and records them as the author. */
   uid: string
+  /**
+   * How the draft arrived when it was not the member's own console, as the
+   * content write stamp's `updatedVia` names it (`ai-job:<jobId>`,
+   * `api-key:<name>`, …). Absent or `null`: the member's own console.
+   */
+  via?: string | null
   /** The org document the caller already read, for the owner's entitlement and allowance reads. */
   org: Readonly<Record<string, unknown>> | null
   now: Date

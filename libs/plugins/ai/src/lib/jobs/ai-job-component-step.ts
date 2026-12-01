@@ -48,6 +48,7 @@ import {
   aiSiteSubdomain,
   readAiDraft,
   readAiDraftComponentProps,
+  aiJobContentActor,
   writeAiDraft,
   type AiDraftRecord,
 } from './ai-job-drafts'
@@ -342,6 +343,7 @@ export function createAiJobComponentStep(deps: AiJobComponentStepDeps = {}): AiJ
       hostId,
       id: draftId,
       uid: job.createdBy,
+      actor: aiJobContentActor(job),
       org,
       name,
       nodes: result.value.nodes,

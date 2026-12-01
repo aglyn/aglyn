@@ -32,6 +32,8 @@
  */
 
 const mockProvision = jest.fn()
+/** The writer the starter's pages record: the editor, through the platform's starter. */
+const STARTER_ACTOR = { uid: 'editor-1', via: 'system:starter' }
 const mockDropCache = jest.fn(async () => undefined)
 const mockLockdown = jest.fn(async () => null as Response | null)
 const mockVerify = jest.fn()
@@ -142,7 +144,7 @@ describe('POST /api/hosts/starter (AGL-3594)', () => {
     const response = await ask({ hostId: 'host-1' })
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ provisioned: true, screenId: 'scrHome' })
-    expect(mockProvision).toHaveBeenCalledWith(expect.anything(), 'host-1', {})
+    expect(mockProvision).toHaveBeenCalledWith(expect.anything(), 'host-1', { actor: STARTER_ACTOR })
     // No style asked, so no look is read.
     expect(mockRegisterDeclarations).not.toHaveBeenCalled()
     expect(mockDropCache).toHaveBeenCalledTimes(1)
@@ -189,6 +191,7 @@ describe('POST /api/hosts/starter with a style (AGL-4049)', () => {
     expect(response.status).toBe(200)
     expect(mockLook).toHaveBeenCalledWith('trades')
     expect(mockProvision).toHaveBeenCalledWith(expect.anything(), 'host-1', {
+      actor: STARTER_ACTOR,
       style: { id: 'trades', theme: LOOK },
     })
   })
@@ -199,6 +202,7 @@ describe('POST /api/hosts/starter with a style (AGL-4049)', () => {
     const response = await ask({ hostId: 'host-1', style: 'yoga' })
     expect(response.status).toBe(200)
     expect(mockProvision).toHaveBeenCalledWith(expect.anything(), 'host-1', {
+      actor: STARTER_ACTOR,
       style: { id: 'yoga', theme: null },
     })
   })
@@ -249,6 +253,7 @@ describe('POST /api/hosts/starter for a site born from an AI starter (AGL-4049 p
     // Red before: the default starter, in the style's look.
     expect(mockResolve).toHaveBeenCalledWith({ listingId: 'fp-starter-restaurant-ai' }, { orgId: 'org-1', uid: 'editor-1' })
     expect(mockProvision).toHaveBeenCalledWith(expect.anything(), 'host-1', {
+      actor: STARTER_ACTOR,
       style: { id: 'yoga', theme: null },
       starter: {
         payload: PAYLOAD(),
@@ -271,6 +276,7 @@ describe('POST /api/hosts/starter for a site born from an AI starter (AGL-4049 p
       { orgId: 'org-1', uid: 'editor-1' },
     )
     expect(mockProvision).toHaveBeenCalledWith(expect.anything(), 'host-1', {
+      actor: STARTER_ACTOR,
       starter: expect.objectContaining({ listing: expect.objectContaining({ version: '3', displayName: 'Starter' }) }),
     })
   })
@@ -286,7 +292,10 @@ describe('POST /api/hosts/starter for a site born from an AI starter (AGL-4049 p
     arrange()
     const response = await ask({ hostId: 'host-1', style: 'yoga' })
     expect(response.status).toBe(200)
-    expect(mockProvision).toHaveBeenCalledWith(expect.anything(), 'host-1', { style: { id: 'yoga', theme: LOOK } })
+    expect(mockProvision).toHaveBeenCalledWith(expect.anything(), 'host-1', {
+      actor: STARTER_ACTOR,
+      style: { id: 'yoga', theme: LOOK },
+    })
     quiet.mockRestore()
   })
 
@@ -300,6 +309,6 @@ describe('POST /api/hosts/starter for a site born from an AI starter (AGL-4049 p
     mockHosts.set('host-1', { orgId: 'org-1', memberRoles: { 'editor-1': 'editor' } })
     await ask({ hostId: 'host-1' })
     expect(mockResolve).not.toHaveBeenCalled()
-    expect(mockProvision.mock.calls.map(([, , options]) => options)).toEqual([{}, {}])
+    expect(mockProvision.mock.calls.map(([, , options]) => options)).toEqual([{ actor: STARTER_ACTOR }, { actor: STARTER_ACTOR }])
   })
 })

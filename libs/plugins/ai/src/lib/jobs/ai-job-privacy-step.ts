@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { contentEditStamp, type ContentWriteActor } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { createResourceUid } from '@aglyn/aglyn/app-utils/create-resource-uid'
 import { holdsSiteKey } from '@aglyn/aglyn/app-utils/host-permissions'
 import { orgPermissionLabel } from '@aglyn/aglyn/app-utils/org-permissions'
@@ -258,7 +259,7 @@ export type AiPrivacyWrite =
  */
 export async function writeAiSitePrivacy(
   firestore: Firestore,
-  input: { hostId: string; uid: string; request: AiPrivacyRequest; contentGating: boolean; now: Date },
+  input: { hostId: string; uid: string; actor: ContentWriteActor; request: AiPrivacyRequest; contentGating: boolean; now: Date },
 ): Promise<AiPrivacyWrite> {
   const hostRef = firestore.collection('hosts').doc(input.hostId)
   const screens = hostRef.collection('screens')
@@ -321,7 +322,7 @@ export async function writeAiSitePrivacy(
       if ((page.get('visibility') ?? HostScreenVisibility.PUBLIC) !== value) update['visibility'] = value
       const hadPassword = !!(page.get('protection') as Record<string, unknown> | undefined)?.['passwordHash']
       if (hadPassword) update['protection'] = FieldValue.delete()
-      if (Object.keys(update).length) pageUpdates.push({ ref: page.ref, update: { ...update, updatedAt: input.now } })
+      if (Object.keys(update).length) pageUpdates.push({ ref: page.ref, update: { ...update, ...contentEditStamp(input.actor, input.now) } })
       const extra = hadPassword ? ' Its page password was removed.' : ''
       done.push({ output: 'pages', said: `“${name}” is now ${VISIBILITY_LABELS[asked.visibility]}.${extra}` })
     })
@@ -400,6 +401,7 @@ export function createAiJobPrivacyStep(deps: AiJobPrivacyStepDeps = {}): AiJobSt
     const written = await write(firestore, {
       hostId,
       uid: job.createdBy,
+      actor: { uid: job.createdBy, via: `ai-job:${job.$id}` },
       request: read.request,
       contentGating: checkEntitlement(orgData as never, 'contentGating'),
       now,
