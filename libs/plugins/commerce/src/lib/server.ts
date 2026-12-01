@@ -579,6 +579,11 @@ export function registerCommerceConsoleApi(): void {
   registerPluginApiRoute('commerce/product', storefrontReadOnly(productHandler))
   registerPluginApiRoute('commerce/catalog', storefrontReadOnly(catalogHandler))
   registerPluginApiRoute('commerce/related', storefrontReadOnly(relatedHandler))
+  // Which currencies a store sells in and the day's rates (AGL-4256). The
+  // console's Currencies card and product editor preview prices with it, and
+  // Preview's Currency selector reads it; registered for the tenant alone,
+  // the card said "no daily rate yet" for every currency.
+  registerPluginApiRoute('commerce/currency', storefrontReadOnly(currencyHandler))
   // What a product looks like to a surface that is not this plugin's — a
   // campaign email that features one asks here rather than importing the model.
   registerProductCardReader()
