@@ -30,7 +30,8 @@ A **zone** owns countries; **Rest of world** covers every country no other
 zone names. Checkout collects an address only in the countries your zones
 name, so to sell to New Zealand, the UK or the EU, add a zone for them (or a
 rest-of-world zone) with a rate. A **rate** belongs to
-one zone and prices a parcel in one of four ways:
+one zone and prices a parcel in one of four ways, and can be limited to some
+orders with [conditions](#rate-conditions):
 
 | Rate type | What the shopper pays |
 | -- | -- |
@@ -48,6 +49,28 @@ ready-for-pickup email, turn on pickup for the location instead: see
 If you [sell in other currencies](./currencies.md), a **Flat** or **Free over
 subtotal** rate can also carry its own price, and free-over subtotal, in each
 of them. Leave those blank to convert from your store currency.
+
+### Rate conditions {#rate-conditions}
+
+Any rate except a carrier rate can carry a condition, so it is offered only to
+some orders. Under the rate, select **Add conditions**, then choose:
+
+- **Based on order price**: a **Minimum order price** and/or a **Maximum
+  order price**. The order price is the items before discounts.
+- **Based on item weight**: a **Minimum weight** and/or a **Maximum weight**,
+  in grams.
+
+Leave either figure blank for no limit; both limits count as inside. If you
+sell in other currencies, an order-price condition can carry its own figures in
+each of them, and a blank one converts from your store currency.
+
+Checkout offers the shopper every rate of their zone whose condition the order
+meets, cheapest first. If the order meets none, checkout says shipping is not
+available for it. For example, to offer free shipping over $150 beside rates
+by weight, keep your **Weight tiers** rate and add a **Flat** rate at $0 named
+"Free shipping" with a minimum order price of $150: orders of $150 or more see
+it first, and smaller orders never see it. Select **Remove conditions** to
+offer a rate to every order again.
 
 Checkout charges only the rates of the zone the destination falls in, and
 narrows the address it collects to that destination, so a shopper cannot pick

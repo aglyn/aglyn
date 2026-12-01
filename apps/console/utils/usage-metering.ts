@@ -24,6 +24,7 @@ import type { AglynOrgBilling } from '@aglyn/aglyn/foundation'
 import {
   INCLUDED_EMAIL_SENDS_BY_PLAN,
   PAGE_VIEW_CDN_REQUEST_COST_USD,
+  contractInfraBilledRatesUsd,
   publishedMeteredPrice,
   resolveEffectivePlan,
   bandwidthGbFromPageViews,
@@ -704,16 +705,23 @@ export function estimateMonthlyUsageCost(
     ? priced(billableStorageGb, billablePageViews, billableMeters)
     : 0
   // What the excess is CHARGED: each unit at its published billed rate, so
-  // the invoice and the page name the same round figure.
+  // the invoice and the page name the same round figure — or, on a Custom
+  // contract that negotiated its own (AGL-4233), at the deal's rate.
+  const negotiated: Readonly<Record<string, number | undefined>> =
+    contractInfraBilledRatesUsd(org)
+  const billedRate = (rate: string, published: number): number =>
+    negotiated[rate] ?? published
   const billed = (
     storage: number,
     views: number,
     units: Readonly<Record<string, number>>,
   ): number =>
-    storage * METERED_BILLED_RATES_USD.storagePerGbMonth +
-    views * METERED_BILLED_RATES_USD.perPageView +
+    storage * billedRate('storagePerGbMonth', METERED_BILLED_RATES_USD.storagePerGbMonth) +
+    views * billedRate('perPageView', METERED_BILLED_RATES_USD.perPageView) +
     bands.reduce(
-      (sum, band) => sum + (units[band.id] ?? 0) * meteredBilledRateUsd(band),
+      (sum, band) =>
+        sum +
+        (units[band.id] ?? 0) * billedRate(band.metered.rate, meteredBilledRateUsd(band)),
       0,
     )
   // One meter's share of the charge, from the SAME `billed` call the total

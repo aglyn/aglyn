@@ -25,6 +25,7 @@ import {
   createResourceUid,
   encodeStoredNodes,
 } from '@aglyn/aglyn/server'
+import { contentEditStamp, withoutVersionPublishStamp } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { pageContentRootId } from '@aglyn/aglyn/app-utils/page-markdown'
 import { decodeStoredNodes } from '@aglyn/aglyn/app-utils/stored-nodes'
 import { lockdownRefusal } from '@aglyn/tenant-data-admin/server/lockdown'
@@ -163,12 +164,13 @@ export async function applyAiSeoAudit(
       .collection('versions')
       .doc(versionId)
       .create({
-        ...sourceData,
+        // A new version beside the live one: not published by anyone yet.
+        ...withoutVersionPublishStamp(sourceData),
         nodes: packed ? Buffer.from(packed) : result.nodes,
         displayName: 'SEO fixes',
         createdAt: now,
-        updatedAt: now,
         createdBy: input.uid,
+        ...contentEditStamp({ uid: input.uid, via: `ai-job:${input.job.$id}` }, now),
       })
     opened[screenId] = versionId
     versions.push({ screenId, versionId, name, fixes: result.applied.length })

@@ -974,6 +974,20 @@ const CONSOLE_DAILY_CRONS = {
     schedule: '40 7 * * *',
     route: '/api/admin/ad-audience-sync',
   },
+  /*
+   * Daily at 14:15 UTC (09:15 America/Chicago), AGL-3959: each Site Care
+   * request's billed hours against its Stripe invoice item and each month's
+   * total against its statement; a difference raises
+   * `billing.siteCareReconciliation`. On GitHub Actions until 2026-12-01,
+   * when that entry had been firing seven to eleven hours late for two weeks
+   * and dropped 2026-11-30 altogether, redding `/api/health/crons`. The
+   * route only reads and alerts, deduped per workspace-month, so a manual
+   * dispatch beside this tick raises nothing new.
+   */
+  'site-care-reconcile': {
+    schedule: '15 14 * * *',
+    route: '/api/admin/site-care/reconcile',
+  },
 } as const
 
 /**
@@ -1048,6 +1062,7 @@ export const consoleUsageEmail = consoleDailyCron('usage-email')
 export const consoleWebRiskRecheck = consoleDailyCron('web-risk-recheck')
 export const consoleRetentionEmails = consoleDailyCron('retention-emails')
 export const consoleAdAudienceSync = consoleDailyCron('ad-audience-sync')
+export const consoleSiteCareReconcile = consoleDailyCron('site-care-reconcile')
 
 /*==============================================================
  * THE SIGNUPS LOCK, AT ACCOUNT CREATION (AGL-1531)

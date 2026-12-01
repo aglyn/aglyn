@@ -640,6 +640,12 @@ export interface CoreOrgEntitlements {
    * it. Read through `readOrgPlanComp`, never directly.
    */
   planComp?: OrgPlanComp
+  /**
+   * A Custom deal's CONTRACT TERMS (AGL-4233) — see `OrgContractTerms`. Not a
+   * quota: the resolver's numeric loop skips it. Read through
+   * `readOrgContract`, never directly.
+   */
+  contract?: OrgContractTerms
 }
 
 /**
@@ -713,6 +719,109 @@ export interface OrgEntitlements
  * an `OrgOverrideReasonCode` (`app-utils/org-override-reason`), narrowed by
  * `readOrgPlanComp`.
  */
+/**
+ * The rates a Custom deal sells its additions and its usage past the
+ * contracted amounts at (AGL-4233). Every key is optional: an absent key is
+ * the public Pro rate read from code (`defaultContractRates`), so a deal
+ * stores only what it negotiated. `null` means "not sold on this deal".
+ */
+export interface OrgContractRates {
+  /** Monthly USD per extra site. */
+  extraHostMonthlyUsd?: number | null
+  /** Monthly USD per extra team (manager) seat. */
+  extraSeatMonthlyUsd?: number | null
+  /** Monthly USD per extra site collaborator seat. */
+  extraCollaboratorMonthlyUsd?: number | null
+  /** Monthly USD per extra dataset. */
+  extraDatasetMonthlyUsd?: number | null
+  /** Monthly USD per extra POS register. */
+  posRegisterMonthlyUsd?: number | null
+  /** Monthly USD per AI credit block (`AI_CREDITS_PER_BLOCK` credits). */
+  aiCreditBlockMonthlyUsd?: number | null
+  /** USD per GB-month of stored data past the contract. */
+  extraDataGbMonthlyUsd?: number | null
+  /** USD per 1,000 API requests past the contract. */
+  extraApiRequestsUsdPer1k?: number | null
+  /** USD per 1,000 AI credits past the contract. */
+  extraAssistCreditsUsdPer1k?: number | null
+  /** USD per 1,000 CRM records past the contract. */
+  extraContactsUsdPer1k?: number | null
+  /** USD per 1,000 marketing emails past the contract. */
+  extraEmailSendsUsdPer1k?: number | null
+  /** USD per 1,000 workflow and action runs past the contract. */
+  extraRunsUsdPer1k?: number | null
+  /**
+   * USD per GB-month of media storage past the contract. Absent or `null`
+   * is the published pass-through rate (cost + 30%). Billed only while
+   * `meteredInfraPassThrough` is on.
+   */
+  mediaStorageGbMonthlyUsd?: number | null
+  /** USD per 1,000 page views past the contract; absent or `null` is cost + 30%. */
+  pageViewsUsdPer1k?: number | null
+  /** USD per 1,000 form submissions past the contract; absent or `null` is cost + 30%. */
+  extraFormSubmissionsUsdPer1k?: number | null
+  /**
+   * Page views, media storage and form submissions past the contract,
+   * billed at cost + 30% (the same meter Pro carries) unless the three rates
+   * above name a negotiated figure. Off, they are hard caps.
+   */
+  meteredInfraPassThrough?: boolean
+}
+
+/**
+ * A rate card staff saved under the cost + 30% floor on purpose
+ * (AGL-4233): who accepted it, when, and each rate below its floor as it
+ * stood then. A customer addition is not held for review over a rate listed
+ * here; it is rated as though that rate sat at its floor.
+ */
+export interface OrgContractBelowFloorAcknowledgement {
+  /** The staff uid that accepted the rates. */
+  byUid: string
+  /** When, in epoch milliseconds. */
+  atMs: number
+  /** Each rate under its floor, keyed by `OrgContractRates` key. */
+  rates: Partial<
+    Record<
+      keyof OrgContractRates,
+      { rateUsd: number; floorUsd: number; unitCostUsd: number }
+    >
+  >
+}
+
+/**
+ * A Custom deal's contract terms (AGL-4233), stored at
+ * `orgs/{orgId}.entitlements.contract` and written only by the staff
+ * enterprise doors. Its presence is what makes a Custom workspace sell
+ * add-ons and (with `usageBilling`) bill usage past its contracted amounts;
+ * without it a Custom workspace sells nothing and refuses past its bands,
+ * exactly as before.
+ */
+export interface OrgContractTerms {
+  /** Per-deal rates; absent keys are the public Pro rates. */
+  rates?: OrgContractRates
+  /** Whether usage past the contracted amounts bills automatically. */
+  usageBilling?: boolean
+  /**
+   * The most usage billing one calendar month may add, in USD. At it, usage
+   * stops billing and the hard caps return until the month turns. Absent or
+   * `null` is NO ceiling, the default: usage bills uncapped.
+   */
+  usageCeilingMonthlyUsd?: number | null
+  /** First month (`YYYY-MM`, UTC) usage billing applies to. */
+  usageBillingFrom?: string
+  /** The month (`YYYY-MM`, UTC) usage reached the ceiling, written by the rollup. */
+  ceilingReachedMonth?: string | null
+  /**
+   * Present when staff saved rates under the cost + 30% floor on purpose;
+   * absent when every rate clears it. Rewritten on every save.
+   */
+  belowFloorAcknowledged?: OrgContractBelowFloorAcknowledgement
+  /** The staff uid that last set the terms. */
+  setBy?: string
+  /** When the terms were last set, in epoch milliseconds. */
+  setAtMs?: number
+}
+
 export interface OrgPlanComp {
   /** The plan granted. A paid plan; a comp of `free` is not a comp. */
   plan: OrgPlan

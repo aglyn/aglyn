@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { contentEditStamp, withoutVersionPublishStamp } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { decodeStoredNodes, encodeStoredNodes } from '@aglyn/aglyn/app-utils/stored-nodes'
 import type { Firestore } from 'firebase-admin/firestore'
 import { aiLayoutWithStoreLinks, type AiStoreLayoutLinks } from '../model/ai-layout-store-links'
@@ -82,15 +83,15 @@ export async function writeAiStoreLinksLayoutDraft(
   const recognized = result.header && result.footer
   const packed = result.nodes ? encodeStoredNodes(result.nodes as never) : null
   if (!packed) return recognized ? { status: 'present', layoutId: input.layoutId } : { status: 'unrecognized', layoutId: input.layoutId, versionId: null, name }
-  const copy = { ...(current.data() as Record<string, unknown>) }
+  const copy = withoutVersionPublishStamp({ ...(current.data() as Record<string, unknown>) })
   delete copy['aiEditJobId']
   await draftRef.create({
     ...copy,
     nodes: Buffer.from(packed),
     displayName: AI_STORE_LINKS_VERSION_NAME,
     createdAt: input.now,
-    updatedAt: input.now,
     createdBy: input.uid,
+    ...contentEditStamp({ uid: input.uid, via: `ai-job:${input.aiJobId}` }, input.now),
     aiJobId: input.aiJobId,
     [AI_STORE_LINKS_SOURCE_FIELD]: currentVersionId,
   })

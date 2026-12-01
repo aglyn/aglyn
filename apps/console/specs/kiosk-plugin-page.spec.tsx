@@ -75,7 +75,6 @@ jest.mock('../components/document-subject', () => ({
   useDeclareDocumentSubject: jest.fn(),
 }))
 
-// eslint-disable-next-line import/first
 import { KioskPluginPage, kioskRouteDeclared } from '../components/kiosk-plugin-page.component'
 
 /** Renders, and reports a `notFound()` thrown during render as such. */

@@ -569,3 +569,55 @@ describe('the metered bands plugins declare', () => {
     )
   })
 })
+
+describe('a Custom contract bills the pass-through meters at its own rates (AGL-4233)', () => {
+  /** A live Custom deal billing usage, with finite media and bandwidth bands. */
+  const contractOrg = (rates: Record<string, number> = {}) =>
+    ({
+      plan: 'enterprise',
+      subscription: { status: 'active', interval: 'month', customMonthlyUsd: 5000 },
+      entitlements: {
+        bandwidthGb: 1,
+        storagePerHostMb: 1024,
+        contract: { usageBilling: true, usageBillingFrom: '2000-01', rates },
+      },
+    }) as any
+
+  const usage = (org: any) => {
+    const included = meteredIncludedAllowance(org)
+    return estimateMonthlyUsageCost(
+      [{ storageBytes: (included.storageGb + 3) * GB, pageViews: included.pageViews + 4_000 }],
+      org,
+    )
+  }
+
+  it('empty is cost + 30%: the published rate', () => {
+    const estimate = usage(contractOrg())
+    expect(estimate.included.metered).toBe(true)
+    expect(estimate.billableUsdByMeter.pageViews).toBeCloseTo(
+      4_000 * METERED_BILLED_RATES_USD.perPageView,
+      10,
+    )
+    expect(estimate.billableUsdByMeter.storage).toBeCloseTo(
+      3 * METERED_BILLED_RATES_USD.storagePerGbMonth,
+      10,
+    )
+  })
+
+  it('a negotiated rate replaces only its own meter', () => {
+    const estimate = usage(contractOrg({ pageViewsUsdPer1k: 2 }))
+    expect(estimate.billableUsdByMeter.pageViews).toBeCloseTo(4_000 * 0.002, 10)
+    expect(estimate.billableUsdByMeter.storage).toBeCloseTo(
+      3 * METERED_BILLED_RATES_USD.storagePerGbMonth,
+      10,
+    )
+    const shares = Object.values(estimate.billableUsdByMeter).reduce((sum, usd) => sum + usd, 0)
+    expect(Math.round(shares * 100)).toBe(estimate.billedCents)
+  })
+
+  it('the pass-through off is a hard cap again, whatever the rate', () => {
+    const org = contractOrg({ pageViewsUsdPer1k: 2 })
+    org.entitlements.contract.rates.meteredInfraPassThrough = false
+    expect(usage(org).billedCents).toBe(0)
+  })
+})

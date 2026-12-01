@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { contentActorFromActivity } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { createResourceUid } from '@aglyn/aglyn/app-utils/create-resource-uid'
 import { runPluginDeclarationsRepair } from '@aglyn/aglyn/plugin-manager/plugin-declarations-repair'
 import {
@@ -28,6 +29,7 @@ import type { dropPluginSiteCache } from '@aglyn/aglyn/plugin-manager/plugin-sit
 import { ApiErrors, apiJson } from './api-http'
 import {
   type ApiV1Context,
+  apiActorFields,
   apiActorLabel,
   claimWrite,
   readJsonBody,
@@ -323,7 +325,11 @@ export async function handlePageContent(
       pageId,
       edits: parsed.edits,
       ...(parsed.ifRevision !== undefined ? { ifRevision: parsed.ifRevision } : {}),
-      actor: { uid: ctx.uid ?? null, label: apiActorLabel(ctx) },
+      actor: {
+        uid: ctx.uid ?? null,
+        label: apiActorLabel(ctx),
+        via: contentActorFromActivity({ uid: ctx.uid ?? 'api', ...apiActorFields(ctx) }).via ?? null,
+      },
       editId: (deps.editId ?? createResourceUid)(),
       mediaScopes: pageContentMediaScopes(ctx.orgId, hostId),
     })

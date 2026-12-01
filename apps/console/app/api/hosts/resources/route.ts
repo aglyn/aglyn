@@ -18,6 +18,7 @@
 // The leaf module, not the server barrel: specs stage that barrel as a
 // closed world, and the list keys every create stamps (AGL-3321) are
 // nothing they have reason to name.
+import { contentEditStamp } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { holdsSiteKey, siteKeyRefusal } from '@aglyn/aglyn/app-utils/host-permissions'
 import { artifactCreateListKeys } from '@aglyn/aglyn/app-utils/artifact-list-keys'
 import { pluginRequestFromWeb } from '@aglyn/aglyn/server'
@@ -966,6 +967,7 @@ async function handler(request: Request): Promise<Response> {
         // the `externalDestinationApprovedBy` discipline exactly: provenance
         // the caller supplies is provenance the caller chose.
         createdBy: decoded.uid,
+        ...contentEditStamp({ uid: decoded.uid }, Timestamp.now()),
       })
       return null
     })

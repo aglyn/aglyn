@@ -44,7 +44,7 @@ describe('writePageSeo (AGL-4235)', () => {
       'hosts/host-1': { screens: { about: 'company/about' } },
       [PAGE]: { displayName: 'About', kind: 'page', seo: { breadcrumb: 'About', imageWidth: 1200 } },
     })
-    const written = await writePageSeo(double.firestore, { hostId: 'host-1', pageId: 'about', edits: { title: 'About us' }, now: NOW })
+    const written = await writePageSeo(double.firestore, { hostId: 'host-1', pageId: 'about', edits: { title: 'About us' }, now: NOW, actor: { uid: 'user-1' } })
     expect(written).toEqual(expect.objectContaining({ ok: true, changed: true, routePath: 'company/about', outboxId: expect.any(String) }))
     expect(double.read(PAGE)?.['seo']).toEqual({ breadcrumb: 'About', imageWidth: 1200, title: 'About us' })
     expect(double.read(PAGE)?.['seo']).not.toHaveProperty('image')
@@ -55,15 +55,15 @@ describe('writePageSeo (AGL-4235)', () => {
 
   it('deletes the field when nothing is left, and owes no announce for a page with no address', async () => {
     const double = settingsFirestoreDouble({ 'hosts/host-1': {}, [PAGE]: { kind: 'page', seo: { title: 'Old' } } })
-    const written = await writePageSeo(double.firestore, { hostId: 'host-1', pageId: 'about', edits: { title: '' }, now: NOW })
+    const written = await writePageSeo(double.firestore, { hostId: 'host-1', pageId: 'about', edits: { title: '' }, now: NOW, actor: { uid: 'user-1' } })
     expect(written).toEqual(expect.objectContaining({ ok: true, changed: true, routePath: null, outboxId: null }))
-    expect(double.read(PAGE)).toEqual({ kind: 'page', updatedAt: NOW })
+    expect(double.read(PAGE)).toEqual({ kind: 'page', updatedAt: NOW, updatedBy: 'user-1', updatedVia: null })
     expect(double.outbox()).toEqual([])
   })
 
   it('answers with the date it wrote as an ISO string, not an empty object (AGL-4235)', async () => {
     const double = settingsFirestoreDouble({ 'hosts/host-1': {}, [PAGE]: { displayName: 'About', kind: 'page' } })
-    const written = await writePageSeo(double.firestore, { hostId: 'host-1', pageId: 'about', edits: { title: 'About us' }, now: NOW })
+    const written = await writePageSeo(double.firestore, { hostId: 'host-1', pageId: 'about', edits: { title: 'About us' }, now: NOW, actor: { uid: 'user-1' } })
     if (!written.ok) throw new Error('expected the write to land')
     const view = pageView('about', written.page, {})
     expect(view.updated).toBe(NOW.toISOString())
@@ -72,7 +72,7 @@ describe('writePageSeo (AGL-4235)', () => {
 
   it('writes nothing when nothing differs', async () => {
     const double = settingsFirestoreDouble({ 'hosts/host-1': {}, [PAGE]: { seo: { title: 'Same' } } })
-    expect(await writePageSeo(double.firestore, { hostId: 'host-1', pageId: 'about', edits: { title: 'Same' }, now: NOW })).toEqual(
+    expect(await writePageSeo(double.firestore, { hostId: 'host-1', pageId: 'about', edits: { title: 'Same' }, now: NOW, actor: { uid: 'user-1' } })).toEqual(
       expect.objectContaining({ ok: true, changed: false, outboxId: null }),
     )
     expect(double.writes).toEqual([])
@@ -81,7 +81,7 @@ describe('writePageSeo (AGL-4235)', () => {
   it('refuses a page that is missing, deleted, or not a page of the site', async () => {
     for (const page of [undefined, { deletedAt: NOW }, { kind: 'email' }, { kind: 'template' }, { kind: 'error' }, { kind: 'group' }]) {
       const double = settingsFirestoreDouble({ 'hosts/host-1': {}, ...(page ? { [PAGE]: page } : {}) })
-      expect(await writePageSeo(double.firestore, { hostId: 'host-1', pageId: 'about', edits: { title: 'X' }, now: NOW })).toEqual({ ok: false, missing: true })
+      expect(await writePageSeo(double.firestore, { hostId: 'host-1', pageId: 'about', edits: { title: 'X' }, now: NOW, actor: { uid: 'user-1' } })).toEqual({ ok: false, missing: true })
       expect(double.writes).toEqual([])
     }
   })

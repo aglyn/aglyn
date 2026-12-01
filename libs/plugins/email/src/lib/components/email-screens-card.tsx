@@ -58,7 +58,8 @@ import { useListColumnSort } from '@aglyn/shared-ui-jsx/hooks/use-list-column-so
 import type { ListQuerySort } from '@aglyn/shared-ui-jsx/const/list-query-plan'
 import { Button, Chip, Stack, Typography } from '@mui/material'
 import type { GridColDef } from '@mui/x-data-grid'
-import { collection, doc, updateDoc } from 'firebase/firestore'
+import { updateContentDoc } from '@aglyn/tenant-feature-instance/hooks/helpers/content-write-actor'
+import { collection, doc } from 'firebase/firestore'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import {
@@ -236,7 +237,7 @@ export function EmailScreensCard(props: {
       .then(() => true)
       .catch(() => false)
     if (!confirmed) return
-    await updateDoc(
+    await updateContentDoc(
       doc(firestore, 'hosts', hostId, 'screens', screen.$id),
       emailTemplateSoftDelete(),
     )

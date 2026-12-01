@@ -121,17 +121,13 @@ on:
     # for the same reason the CRM digest is not: the route beats on every
     # POST, so the row is added once a beat exists.
     - cron: '0 13 * * 1' # weekly-summary — Mondays 13:00 UTC (08:00 America/Chicago)
-    # The Site Care reconciliation (AGL-3959): daily at 14:15 UTC (09:15
-    # America/Chicago), each Site Care request's billed hours against its
-    # Stripe invoice item and each month's total against its statement; a
-    # difference raises `billing.siteCareReconciliation`. Daily on this runner
-    # for the CRM digest's reasons: an hour of drift costs nothing to a check
-    # of yesterday's charges, and the route only reads and alerts, deduped per
-    # workspace-month, so a manual re-dispatch raises nothing new. Watched by
-    # `/api/health/crons` as `site-care-reconcile` (AGL-4030), added once the
-    # route had a beat to judge, with a twelve-hour grace because GitHub
-    # dispatches this entry three to four and a half hours late every day.
-    - cron: '15 14 * * *' # site-care-reconcile — daily 14:15 UTC (09:15 America/Chicago)
+    # ⛔ The daily Site Care reconciliation (AGL-3959) is NOT here any more;
+    # it runs on Cloud Scheduler as `consoleSiteCareReconcile`. GitHub
+    # dispatched this `15 14 * * *` entry seven to eleven hours late every
+    # day from 2026-11-16 and dropped 2026-11-30 entirely, which redded
+    # `/api/health/crons` (`site-care-reconcile=job-silent`) against its
+    # twelve-hour grace. The route stays in the `workflow_dispatch` list for
+    # a manual run.
     # ⛔ The hourly CRM task reminders (AGL-2659) are NOT here any more; they
     # run on Cloud Scheduler as `consoleCrmTaskReminders`. GitHub delivered
     # this `0 * * * *` entry about once every six hours — 00:12 and 06:12 on
@@ -380,7 +376,6 @@ jobs:
           case "$FIRED_SCHEDULE" in
             '0 13 * * *') path=/api/crm/daily-digest ;;
             '0 13 * * 1') path=/api/admin/weekly-summary ;;
-            '15 14 * * *') path=/api/admin/site-care/reconcile ;;
             '0 5 * * 1') path=/api/admin/firestore-export ;;
             '30 5 * * 1') path=/api/admin/reap-plugin-artifacts ;;
             '0 6 * * 1') path=/api/admin/reverify-plugin-versions ;;

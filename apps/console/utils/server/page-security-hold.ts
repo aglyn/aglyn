@@ -34,9 +34,10 @@
  *  - the SITE, `security` with `enforcement: 'takedown'`, so the page stays
  *    down through a store outage that would otherwise fail an ordinary lock
  *    open;
- *  - the ACCOUNT that published the page: the version's `createdBy`, else the
- *    screen's, else the workspace owner — and only a uid that IS a member of
- *    the workspace, so a forged `createdBy` cannot lock a stranger.
+ *  - the ACCOUNT that published the page: whoever the version and screen
+ *    name as their last publisher or writer (`publishedBy`, `updatedBy`),
+ *    else their `createdBy`, else the workspace owner — and only a uid that
+ *    IS a member of the workspace, so a forged id cannot lock a stranger.
  *
  * What it does NOT do is cancel the subscription or pause the sites' money:
  * those are flags the staff route never infers from a reason, and a cancel
@@ -185,10 +186,16 @@ function text(value: unknown): string | null {
 }
 
 /**
- * The account that published the page: the version's `createdBy`, else the
- * screen's, else the workspace owner — the first that is a MEMBER of the
- * workspace. A version written from the browser may carry any `createdBy`, so
- * membership is what stops a forged one from locking somebody else.
+ * The account that published the page, the first of these that is a MEMBER
+ * of the workspace: the version's `publishedBy`, then its `updatedBy`, then
+ * the screen's, then either one's `createdBy`, then the workspace owner.
+ *
+ * The writer fields come first because they name the account behind the
+ * content that tripped the screen; `createdBy` names whoever made the version
+ * first, who may never have touched what is live. The rules hold a browser's
+ * `updatedBy` to its own uid, but `createdBy` and older documents carry no
+ * such guarantee, and a platform job writes a `system:` id, so membership is
+ * still what stops a forged or non-person id from locking somebody else.
  */
 export async function resolveHoldAccount(
   firestore: AdminFirestore,
@@ -206,6 +213,10 @@ export async function resolveHoldAccount(
   ])
   const owner = text(org['ownerUid'])
   const candidates = [
+    text(version?.get('publishedBy')),
+    text(version?.get('updatedBy')),
+    text(screen?.get('publishedBy')),
+    text(screen?.get('updatedBy')),
     text(version?.get('createdBy')),
     text(screen?.get('createdBy')),
     owner,

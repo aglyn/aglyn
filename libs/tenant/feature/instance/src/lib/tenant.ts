@@ -30,6 +30,7 @@ export * from './hooks/helpers/use-doc'
 export * from './hooks/helpers/use-modify-doc-callback'
 export * from './hooks/helpers/besigner-nodes-converter'
 export * from './hooks/helpers/guarded-nodes-save'
+export * from './hooks/helpers/content-write-actor'
 export * from './hooks/helpers/guarded-seed-write'
 export * from './hooks/use-seed-edits'
 

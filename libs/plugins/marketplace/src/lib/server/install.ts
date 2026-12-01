@@ -21,6 +21,7 @@
 import { holdsStampedSiteKey } from '@aglyn/aglyn/app-utils/host-permissions'
 import { MARKETPLACE_SITE_ROLE_PRESET, marketplaceSitePermissionRefusal } from '../model/marketplace-site-permissions'
 import { artifactCreateListKeys } from '@aglyn/aglyn/app-utils/artifact-list-keys'
+import { contentEditStamp } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import {
   checkQuota,
   createResourceUid,
@@ -287,7 +288,7 @@ export const installHandler: PluginApiHandler = async (req, res) => {
         },
         installedFrom: provenance.installedFrom,
         ...(existing.empty && { createdAt: now }),
-        updatedAt: now,
+        ...contentEditStamp({ uid: decoded.uid, via: 'system:marketplace-install' }, now),
       },
       { merge: true },
     )

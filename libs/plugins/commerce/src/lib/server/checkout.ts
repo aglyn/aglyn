@@ -944,6 +944,11 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
             totalGrams:
               Math.max(0, Number(variant.weightGrams ?? 0)) * quantity,
             ...(quantity === 1 ? { parcel: CommerceModel.productParcelDimensions(lifted) } : {}),
+            // A rate's own order-price bound in the shopper's currency is
+            // judged against what they are charged there (AGL-4255).
+            ...(checkoutCurrency
+              ? { shopperSubtotal: { code: checkoutCurrency.code, minor: chargeListUnit * quantity } }
+              : {}),
           },
           destination: {
             country: body.shippingCountry,

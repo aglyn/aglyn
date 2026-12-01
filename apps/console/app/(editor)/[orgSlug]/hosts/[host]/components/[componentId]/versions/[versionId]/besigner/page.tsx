@@ -73,7 +73,11 @@ import revalidateLivePages, {
 import resolveComponentDefinition, {
   isComponentDefinitionRefusal,
 } from '../../../../../../../../../../utils/component-definition-write'
-import { Bytes, collection, doc, limit, query, updateDoc } from 'firebase/firestore'
+import { Bytes, collection, doc, limit, query } from 'firebase/firestore'
+import {
+  recordClientPublish,
+  updateContentDoc,
+} from '@aglyn/tenant-feature-instance/hooks/helpers/content-write-actor'
 import { useFirestore } from '@aglyn/tenant-feature-instance'
 import { observer } from 'mobx-react-lite'
 import dynamic from 'next/dynamic'
@@ -576,7 +580,7 @@ function ComponentBesignerPage(props) {
           allowDuplicate: true,
         })
       }
-      await updateDoc(
+      await updateContentDoc(
         doc(firestore, 'hosts', hostId, 'components', componentId),
         {
           // Compressed at rest (AGL-1151), like the version this promotes
@@ -591,6 +595,10 @@ function ComponentBesignerPage(props) {
           updatedAt: Timestamp.now(),
         },
       )
+      await recordClientPublish({
+        parent: doc(firestore, 'hosts', hostId, 'components', componentId),
+        version: doc(firestore, 'hosts', hostId, 'components', componentId, 'versions', versionId),
+      })
       setSavedSincePublish(false)
       enqueueSnackbar(
         isEmailBlock
