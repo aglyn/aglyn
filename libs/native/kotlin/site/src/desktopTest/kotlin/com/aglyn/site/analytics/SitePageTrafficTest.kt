@@ -40,6 +40,22 @@ class SitePageTrafficTest {
   }
 
   @Test
+  fun aBuiltInPageIsNamedTheCoresAheadOfTheRoutingMap() {
+    val routed = context.copy(routes = mapOf("mine" to "signin"))
+    assertEquals(PagePathClass.BuiltIn("Sign in"), classifyPagePath("/signin", routed))
+    assertEquals(PagePathClass.BuiltIn("Reset password"), classifyPagePath("/recover/", context))
+    assertEquals(PagePathClass.BuiltIn("Search"), classifyPagePath("/search", context))
+    assertEquals(PagePathClass.BuiltIn("Order status"), classifyPagePath("/order-status", context))
+    val label = sitePageLabel(
+      "/search", PagePathClass.BuiltIn("Search"), SitePageFacts(emptyMap(), "https://a.aglyn.app", emptyList()), SitePageFound(),
+    )
+    assertEquals(SitePageGroup.BUILT_IN, label.group)
+    assertEquals("Search", label.title)
+    assertNull(label.note)
+    assertEquals("https://a.aglyn.app/search", label.liveUrl)
+  }
+
+  @Test
   fun anythingElseIsNotAPageOfTheSiteNow() {
     assertEquals(PagePathClass.Other, classifyPagePath("/wp-admin", context))
     assertEquals(PagePathClass.Other, classifyPagePath("/products/a/b", context))
