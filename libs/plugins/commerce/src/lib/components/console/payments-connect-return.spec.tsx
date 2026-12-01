@@ -137,6 +137,25 @@ describe('PaymentsSettingsCard after Stripe (AGL-4245)', () => {
     await waitFor(() => expect(navigations()).toBe(1))
   })
 
+  it('done: asks Stripe once for the result, never a link (AGL-4061)', async () => {
+    mockSearch = 'connect=done'
+    profile.data = { stripeAccountId: 'acct_1', stripeChargesEnabled: false, stripeDetailsSubmitted: true }
+    const { rerender } = render(<PaymentsSettingsCard hostId="host-1" />)
+    await waitFor(() => expect((globalThis as any).fetch).toHaveBeenCalledTimes(1))
+    const [url, init] = (globalThis as any).fetch.mock.calls[0]
+    expect(url).toBe('/api/commerce/connect')
+    expect(JSON.parse(init.body)).toEqual({ hostId: 'host-1', sync: true })
+    rerender(<PaymentsSettingsCard hostId="host-1" />)
+    expect((globalThis as any).fetch).toHaveBeenCalledTimes(1)
+    expect(navigations()).toBe(0)
+  })
+
+  it('CONTROL: no return asks nothing of Stripe by itself', () => {
+    profile.data = ready
+    render(<PaymentsSettingsCard hostId="host-1" />)
+    expect((globalThis as any).fetch).not.toHaveBeenCalled()
+  })
+
   it('refresh: mints a new link and continues by itself, once', async () => {
     mockSearch = 'connect=refresh'
     profile.data = { stripeAccountId: 'acct_1', stripeChargesEnabled: false }

@@ -282,6 +282,25 @@ export function PaymentsSettingsCard(props: PaymentsSettingsCardProps) {
     void handleConnect('continue')
   }, [connectReturn, ready, isOwner, handleConnect])
 
+  /**
+   * BACK FROM STRIPE, THE RESULT IS READ FROM STRIPE (AGL-4061). The result
+   * below follows the live profile, which the `account.updated` webhook
+   * keeps; a webhook that is late, or missing on a local stack, left it
+   * saying Stripe still needed details the owner had just given. One status
+   * check (`sync`) records what Stripe says now, mints nothing, and the
+   * profile listen redraws the result. Quiet: the webhook still lands.
+   */
+  const doneSynced = useRef(false)
+  useEffect(() => {
+    if (connectReturn !== 'done' || !ready || !isOwner || doneSynced.current) return
+    doneSynced.current = true
+    void authorizedFetch(user, '/api/commerce/connect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hostId, sync: true }),
+    }).catch((error) => console.warn('Payments status check after Stripe failed', error))
+  }, [connectReturn, ready, isOwner, user, hostId])
+
   /** What Stripe still needs, as a standing notice (AGL-4245). */
   const requirementsNotice =
     stripeState === 'loaded' && !modeMismatch && !modeUnverified
