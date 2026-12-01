@@ -217,6 +217,11 @@ export function registerAiServerDeclarations(): void {
         const { siteStyleStarter } = await import('./site-style-starters')
         return siteStyleStarter(styleId)
       },
+      // The products and posts a store's or a blog's starter lists.
+      records: async (styleId, site) => {
+        const { writeSiteStyleStarterRecords } = await import('./site-style-starters/records.server')
+        return writeSiteStyleStarterRecords(styleId, site)
+      },
     },
     { pluginId: AI_PLUGIN_ID },
   )

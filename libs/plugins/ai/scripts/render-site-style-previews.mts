@@ -68,7 +68,6 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../../..')
 const require = createRequire(join(ROOT, 'package.json'))
 const OUT = join(ROOT, 'apps/console/public/_static/starter/styles')
 const FIXTURE = join(ROOT, 'libs/plugins/ai/scripts/site-style-previews.json')
-const MUG = join(ROOT, 'tools/ai-eval/fixtures/product/stoneware-mug.jpg')
 /** The starter photos (`default-site.ts`), by the keys `AI_LAYOUT_STARTER_PHOTOS` names them. */
 const STARTERS = join(ROOT, 'apps/tenant/public/_static/starter')
 const STARTER_FILES: Readonly<Record<string, string>> = {
@@ -150,7 +149,6 @@ async function main(): Promise<void> {
   const look = await load('libs/plugins/ai/src/lib/model/ai-site-look.ts')
   const design = await load('libs/plugins/ai/src/lib/layout-language/ai-layout-design.ts')
   const fixture = JSON.parse(readFileSync(FIXTURE, 'utf8')) as { kinds: Record<string, Dict> }
-  const mug = `data:image/jpeg;base64,${readFileSync(MUG).toString('base64')}`
 
   const work = join(tmpdir(), `aglyn-ai-style-previews-${process.pid}`)
   const compiled = join(work, 'compiled')
@@ -171,7 +169,13 @@ async function main(): Promise<void> {
     const args = [join(ROOT, 'libs/plugins/ai/scripts/compile-recorded-sites.mts'), '--out', compiled, '--kind', kind.id, '--name', page['name']]
     if (page['products']) {
       const recordsFile = join(work, `${kind.id}-records.json`)
-      const products = (page['products'] as Dict[]).map((product) => ({ ...product, imageUrl: product['imageUrl'] === 'mug' ? mug : product['imageUrl'] }))
+      // A product's photo is a served path, or a credited photo given as a page's are (cropped here).
+      const products = await Promise.all(
+        (page['products'] as Dict[]).map(async (product) => ({
+          ...product,
+          imageUrl: typeof product['imageUrl'] === 'string' ? product['imageUrl'] : (await cropped(product['imageUrl'] as Dict))['src'],
+        })),
+      )
       writeFileSync(recordsFile, JSON.stringify({ products }))
       args.push('--records', recordsFile)
     }
