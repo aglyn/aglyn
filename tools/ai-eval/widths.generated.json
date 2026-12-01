@@ -1358,6 +1358,72 @@
       "rows": []
     },
     {
+      "caseId": "template-film-watch-page",
+      "of": "candidate 0",
+      "answer": "eea141c5141f099b",
+      "devices": [
+        {
+          "device": "XS",
+          "width": 390,
+          "overflow": []
+        },
+        {
+          "device": "SM",
+          "width": 600,
+          "overflow": []
+        },
+        {
+          "device": "MD",
+          "width": 900,
+          "overflow": []
+        },
+        {
+          "device": "LG",
+          "width": 1200,
+          "overflow": []
+        },
+        {
+          "device": "XL",
+          "width": 1536,
+          "overflow": []
+        }
+      ],
+      "rows": []
+    },
+    {
+      "caseId": "template-film-watch-page",
+      "of": "control 0",
+      "answer": "6dc082b52ea925ef",
+      "devices": [
+        {
+          "device": "XS",
+          "width": 390,
+          "overflow": []
+        },
+        {
+          "device": "SM",
+          "width": 600,
+          "overflow": []
+        },
+        {
+          "device": "MD",
+          "width": 900,
+          "overflow": []
+        },
+        {
+          "device": "LG",
+          "width": 1200,
+          "overflow": []
+        },
+        {
+          "device": "XL",
+          "width": 1536,
+          "overflow": []
+        }
+      ],
+      "rows": []
+    },
+    {
       "caseId": "template-insights-article",
       "of": "candidate 0",
       "answer": "b2c6bd8dd8ef07e3",
