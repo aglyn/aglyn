@@ -56,7 +56,12 @@ import type {
   SystemEmailTemplateDefinition,
 } from './system-email-catalog'
 
-/** The app Tap to Pay on iPhone is available with: Apple's "[partner product]". */
+/**
+ * The app Tap to Pay on iPhone is available with: Apple's "[partner product]".
+ * A literal on purpose: it is the App Store app's own name, which Apple's
+ * approved copy must quote exactly, and this library may not import the
+ * configured brand. Everything else here reads this constant.
+ */
 export const TAP_TO_PAY_PARTNER_APP = 'Aglyn POS'
 
 /**
@@ -219,7 +224,7 @@ function tokens(origin: string): SystemEmailMergeToken[] {
     { name: 'org.name', description: 'The workspace whose store can take Tap to Pay on iPhone', sample: 'Test Org' },
     {
       name: 'ttp.ctaUrl',
-      description: 'Where the button opens: the store’s Point of sale page, which opens Card readers in Aglyn POS',
+      description: `Where the button opens: the store’s Point of sale page, which opens Card readers in ${TAP_TO_PAY_PARTNER_APP}`,
       // The console route's own form: a page a link opens, not storage.
       sample: `${origin}/[orgSlug]/hosts/[host]/products/pos?setUp=tapToPay`,
     },
@@ -266,7 +271,7 @@ export function tapToPayLaunchSystemEmailTemplates(origin: string): SystemEmailT
       key: TAP_TO_PAY_LAUNCH_EMAIL_KEY,
       name: 'Tap to Pay on iPhone: launch',
       description:
-        'Sent once, on the day Tap to Pay on iPhone is released in Aglyn POS, to the people who can use it: ' +
+        `Sent once, on the day Tap to Pay on iPhone is released in ${TAP_TO_PAY_PARTNER_APP}, to the people who can use it: ` +
         'the owner and admins of a workspace whose US store can take card payments at a register, and the ' +
         'members who have run its register. Apple’s Launch email, in Apple’s approved words. Staff send it ' +
         'from the launch command (docs/TAP_TO_PAY_LAUNCH.md); it is never sent on its own.',
