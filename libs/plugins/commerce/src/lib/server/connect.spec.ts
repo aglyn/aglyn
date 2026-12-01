@@ -868,3 +868,121 @@ describe('Stripe setup prefill, return and requirements (AGL-4245)', () => {
     expect(updateCalls()).toHaveLength(0)
   })
 })
+
+describe('the apps: back to the app, and a status check that mints nothing (AGL-4061)', () => {
+  const appReq = (body: Record<string, unknown>, headers: Record<string, string> = {}) =>
+    ({
+      method: 'POST',
+      // An app sends no Origin: the host it addressed is the console's.
+      headers: { authorization: 'Bearer token', host: 'console.aglyn.com', ...headers },
+      body: { hostId: 'host-1', ...body },
+    }) as any
+  const linkCall = () => stripeCalls.find((call) => call.url.includes('/account_links'))
+
+  it("sends an app's onboarding back through the app return route", async () => {
+    const res = makeRes()
+    await connectHandler(appReq({ returnTo: 'app' }, { 'x-forwarded-proto': 'https' }), res)
+    expect(res.statusCode).toBe(200)
+    expect(linkCall()?.params.get('return_url')).toBe(
+      'https://console.aglyn.com/api/commerce/connect-return?connect=done',
+    )
+    expect(linkCall()?.params.get('refresh_url')).toBe(
+      'https://console.aglyn.com/api/commerce/connect-return?connect=refresh',
+    )
+  })
+
+  it('returns over http on a local stack that serves http', async () => {
+    await connectHandler(appReq({ returnTo: 'app' }, { host: 'mac.local:4610' }), makeRes())
+    expect(linkCall()?.params.get('return_url')).toBe(
+      'http://mac.local:4610/api/commerce/connect-return?connect=done',
+    )
+  })
+
+  it('CONTROL: the web console still returns to its Payments section', async () => {
+    await connectHandler(makeReq(), makeRes())
+    expect(linkCall()?.params.get('return_url')).toBe(
+      'https://console.aglyn.com/acme/shop/products/payments?connect=done',
+    )
+  })
+
+  it('refuses any other returnTo or sync value', async () => {
+    for (const body of [{ returnTo: 'https://evil.example' }, { returnTo: true }, { sync: 'yes' }]) {
+      const res = makeRes()
+      await connectHandler(appReq(body), res)
+      expect(res.statusCode).toBe(400)
+    }
+    expect(stripeCalls).toHaveLength(0)
+  })
+
+  it('a sync re-reads the account, records it, and mints nothing', async () => {
+    state.profile = { stripeAccountId: 'acct_new' }
+    accountState = { charges_enabled: true, payouts_enabled: false, details_submitted: true }
+    const res = makeRes()
+    await connectHandler(appReq({ sync: true }), res)
+    expect(res.statusCode).toBe(200)
+    expect(res.body).toEqual({
+      accountId: 'acct_new',
+      chargesEnabled: true,
+      payoutsEnabled: false,
+      needsDetails: false,
+      detailsSubmitted: true,
+      verifying: false,
+    })
+    expect(state.profile?.['stripeChargesEnabled']).toBe(true)
+    expect(stripeCalls.every((call) => call.method === 'GET')).toBe(true)
+    expect(linkCall()).toBeUndefined()
+  })
+
+  it('a sync says when Stripe is still checking, and what is still due', async () => {
+    state.profile = { stripeAccountId: 'acct_new' }
+    accountState = {
+      charges_enabled: false,
+      payouts_enabled: false,
+      details_submitted: true,
+      requirements: {
+        currently_due: [],
+        past_due: [],
+        pending_verification: ['individual.id_number'],
+        disabled_reason: 'requirements.pending_verification',
+      },
+    }
+    const checking = makeRes()
+    await connectHandler(appReq({ sync: true }), checking)
+    expect(checking.body).toMatchObject({ chargesEnabled: false, verifying: true, needsDetails: false })
+
+    accountState = {
+      ...accountState,
+      requirements: { currently_due: ['individual.dob.day'], past_due: [] },
+    }
+    const due = makeRes()
+    await connectHandler(appReq({ sync: true }), due)
+    expect(due.body).toMatchObject({ chargesEnabled: false, verifying: false, needsDetails: true })
+    expect(linkCall()).toBeUndefined()
+  })
+
+  it('a sync with no account yet creates none', async () => {
+    const res = makeRes()
+    await connectHandler(appReq({ sync: true }), res)
+    expect(res.statusCode).toBe(200)
+    expect(res.body).toMatchObject({ accountId: null, chargesEnabled: false })
+    expect(creationCall()).toBeUndefined()
+    expect(stripeCalls.every((call) => call.method === 'GET')).toBe(true)
+    expect(state.profileWrites).toHaveLength(0)
+  })
+
+  it('a sync never writes the business profile to Stripe mid-onboarding', async () => {
+    state.profile = { stripeAccountId: 'acct_new' }
+    state.host = { name: 'Acme Bikes' }
+    accountState = { charges_enabled: false, payouts_enabled: false, details_submitted: false }
+    await connectHandler(appReq({ sync: true }), makeRes())
+    expect(stripeCalls.every((call) => call.method === 'GET')).toBe(true)
+  })
+
+  it('CONTROL: a sync is still the owner only', async () => {
+    state.ownerUid = 'someone-else'
+    const res = makeRes()
+    await connectHandler(appReq({ sync: true }), res)
+    expect(res.statusCode).toBe(403)
+    expect(stripeCalls).toHaveLength(0)
+  })
+})

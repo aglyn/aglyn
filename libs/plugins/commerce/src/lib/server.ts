@@ -89,6 +89,7 @@ import { streamHandler } from './server/stream'
 import { subscriptionPortalHandler } from './server/subscription-portal'
 import { reviewsHandler } from './server/reviews'
 import { connectHandler } from './server/connect'
+import { connectReturnHandler } from './server/connect-return'
 import { cancelOrderHandler } from './server/cancel-order'
 import { carrierRatesAvailabilityHandler } from './server/carrier-rates-availability'
 import { collectionMembershipHandler } from './server/collection-membership'
@@ -633,6 +634,9 @@ export function registerCommerceConsoleApi(): void {
   // Whether live carrier rates can be offered on this site (AGL-3612).
   registerPluginApiRoute('commerce/shipping/carrier-rates', carrierRatesAvailabilityHandler)
   registerPluginApiRoute('commerce/connect', connectHandler)
+  // Where Stripe returns an app's onboarding: on to the app's own scheme,
+  // which closes its secure browser (AGL-4061).
+  registerPluginApiRoute('commerce/connect-return', connectReturnHandler)
   registerPluginApiRoute('commerce/draft-order', draftOrderHandler)
   // Quotes (AGL-4093): create, edit and delete a quote, and find the customer
   // it is for, under "Create and edit quotes". Loaded on first call.
