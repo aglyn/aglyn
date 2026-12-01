@@ -108,6 +108,10 @@ struct RegisterScreen: View {
                 // On a phone Charge is in the basket sheet: the notice stands over the basket bar, before any tap.
                 if let notice = model.taxNotice {
                   RegisterTaxNoticeView(notice: notice, onDecide: decideTax)
+                    // Over the product grid, as the refusal toast: an opaque card under the notice's tint, so a tile
+                    // scrolled beneath never shows through the words.
+                    .background(.background, in: RoundedRectangle(cornerRadius: AglynRadius.control, style: .continuous))
+                    .shadow(color: .black.opacity(0.18), radius: 8, y: 2)
                     .padding(.horizontal, AglynSpace.two)
                 }
                 if !model.cart.isEmpty { basketBar }

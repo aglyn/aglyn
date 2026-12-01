@@ -233,8 +233,10 @@ struct CardReadersScreen: View {
           // Whether the store has decided sales tax (AGL-4061): beside the payments rows, read from the same answer,
           // and never part of card readiness.
           if let tax = SalesTaxRow(value.tax) {
+            // The whole sentence: a refusal says what the owner has to change, and two lines cut it before it does.
             AglynRow(
-              "Sales tax", subtitle: tax.detail, systemImage: tax.ready ? "checkmark.circle" : "exclamationmark.triangle"
+              "Sales tax", subtitle: tax.detail, systemImage: tax.ready ? "checkmark.circle" : "exclamationmark.triangle",
+              subtitleLines: nil
             ) {
               StatusChip(tax.chip, tone: tax.tone)
             }

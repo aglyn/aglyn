@@ -250,6 +250,8 @@ fun CardReadersScreen(context: NativePluginContext) {
               AglynListItem(
                 title = "Sales tax",
                 supporting = tax.detail,
+                // The whole sentence: a refusal says what the owner has to change, and two lines cut it before it does.
+                supportingMaxLines = Int.MAX_VALUE,
                 icon = AglynIcons.named(if (tax.ready) "check_circle" else "warning"),
                 trailing = { StatusChip(tax.chip, tax.tone) },
                 modifier = Modifier.testTag("sales-tax-status"),
