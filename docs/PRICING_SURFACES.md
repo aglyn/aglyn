@@ -697,7 +697,7 @@ doors `/api/admin/enterprise-contract` and `/api/admin/enterprise-billing`
   when `meteredInfraPassThrough` is on (it is by default), at cost + 30% —
   the published `METERED_BILLED_RATES_USD` — unless the deal negotiated a
   per-unit rate (`pageViewsUsdPer1k`, `mediaStorageGbMonthlyUsd`,
-  `formSubmissionsUsdPer1k`; empty is cost + 30%), which the rollup prices
+  `extraFormSubmissionsUsdPer1k`; empty is cost + 30%), which the rollup prices
   instead (`contractInfraBilledRatesUsd`). Off, those three stay hard caps.
 - **The guard**: every rate is rated against cost + 30%
   (`FULL_USE_QUOTE_MULTIPLE`) net of Stripe's percentage fee, against what one

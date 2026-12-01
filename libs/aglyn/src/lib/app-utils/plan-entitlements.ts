@@ -1605,7 +1605,7 @@ export const CONTRACT_USAGE_RATE_KEYS = [
 export const CONTRACT_INFRA_RATE_KEYS = [
   'pageViewsUsdPer1k',
   'mediaStorageGbMonthlyUsd',
-  'formSubmissionsUsdPer1k',
+  'extraFormSubmissionsUsdPer1k',
 ] as const satisfies ReadonlyArray<keyof OrgContractRates>
 
 export type ContractInfraRateKey = (typeof CONTRACT_INFRA_RATE_KEYS)[number]
@@ -1673,7 +1673,7 @@ export function defaultContractRates(): ResolvedContractRates {
     // until a deal negotiates its own: `null` is that published rate.
     pageViewsUsdPer1k: null,
     mediaStorageGbMonthlyUsd: null,
-    formSubmissionsUsdPer1k: null,
+    extraFormSubmissionsUsdPer1k: null,
     meteredInfraPassThrough: pro.meteredInfraPassThrough,
   }
 }
@@ -1914,8 +1914,8 @@ export function contractInfraBilledRatesUsd(
   const out: Partial<Record<'storagePerGbMonth' | 'perPageView' | 'perFormSubmission', number>> = {}
   if (rates.mediaStorageGbMonthlyUsd != null) out.storagePerGbMonth = rates.mediaStorageGbMonthlyUsd
   if (rates.pageViewsUsdPer1k != null) out.perPageView = rates.pageViewsUsdPer1k / 1000
-  if (rates.formSubmissionsUsdPer1k != null) {
-    out.perFormSubmission = rates.formSubmissionsUsdPer1k / 1000
+  if (rates.extraFormSubmissionsUsdPer1k != null) {
+    out.perFormSubmission = rates.extraFormSubmissionsUsdPer1k / 1000
   }
   return out
 }
