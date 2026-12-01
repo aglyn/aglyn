@@ -352,6 +352,24 @@ describe('the back-fill decision (AGL-1352)', () => {
     ).toMatchObject({ attach: false, reason: 'not-billable' })
   })
 
+  it('a Custom contract that bills usage: monthly meters on its plan subscription, yearly on its own (AGL-4233)', () => {
+    const { meteredBackfillDecision } = loadDecision()
+    expect(
+      meteredBackfillDecision({ ...base, plan: 'enterprise', contractUsageBilling: true }),
+    ).toMatchObject({ attach: true, priceId: 'price_metered_usage', reason: 'attach' })
+    // A yearly contract's usage invoices MONTHLY, on a separate monthly
+    // subscription — never on the yearly metered price, which would hold a
+    // year of usage until renewal.
+    expect(
+      meteredBackfillDecision({
+        ...base,
+        plan: 'enterprise',
+        contractUsageBilling: true,
+        items: [PLAN_ITEM_YEARLY],
+      }),
+    ).toMatchObject({ attach: false, priceId: null, reason: 'contract-usage-subscription' })
+  })
+
   it('warns only when the configuration is ASYMMETRIC', () => {
     const onlyMonthly = loadDecision({ STRIPE_PRICE_METERED_YEARLY: '' })
     const asymmetric = onlyMonthly.meteredBackfillDecision({

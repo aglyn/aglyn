@@ -290,42 +290,49 @@ export function destinationFolders(options: { from: MediaScope; to: MediaScope }
     return names
   }
 
+  // The destination's folders, read once. Every level is created through
+  // `ensure`, which keeps ONE promise per (parent, name): files moving at the
+  // same time from `Gear/NOVA` and `Gear/SURGE` both need `Gear`, and without
+  // the shared promise each would create its own.
+  const levels = new Map<string, Promise<string>>()
+  const ensure = (parentId: string | null, name: string): Promise<string> => {
+    const key = `${parentId ?? ''}\u0000${name.trim().toLowerCase()}`
+    let level = levels.get(key)
+    if (!level) {
+      level = (async () => {
+        destination ??= to.scopeRef.collection('mediaFolders').limit(1000).get()
+        const match = (await destination).docs.find(
+          (doc) =>
+            ((doc.get('parentId') as string | null) ?? null) === parentId &&
+            String(doc.get('name') ?? '').trim().toLowerCase() === name.trim().toLowerCase(),
+        )
+        if (match) return match.id
+        const ref = to.scopeRef.collection('mediaFolders').doc(createResourceUid())
+        await ref.set(
+          newMediaFolderDoc({
+            name,
+            parentId,
+            createdAt: firebaseAdmin.firestore.FieldValue.serverTimestamp(),
+            // A folder in the organization library is shared with every site,
+            // like the files a move puts in it; a site library's folders carry
+            // no sharing.
+            visibleTo: to.collection === 'orgs' ? [ORG_SCOPE_TOKEN] : undefined,
+          } as Parameters<typeof newMediaFolderDoc>[0]),
+        )
+        return ref.id
+      })()
+      levels.set(key, level)
+      // A failed write is not remembered, so the next file can try again.
+      level.catch(() => levels.delete(key))
+    }
+    return level
+  }
+
   const resolve = async (folderId: string | null): Promise<string | null> => {
     if (!folderId) return null
     const names = await sourceChain(folderId)
-    if (!names.length) return null
-    destination ??= to.scopeRef.collection('mediaFolders').limit(1000).get()
-    const existing = (await destination).docs.map((doc) => ({
-      id: doc.id,
-      name: String(doc.get('name') ?? ''),
-      parentId: (doc.get('parentId') as string | null) ?? null,
-    }))
     let parentId: string | null = null
-    for (const name of names) {
-      const match = existing.find(
-        (folder) =>
-          folder.parentId === parentId &&
-          folder.name.trim().toLowerCase() === name.trim().toLowerCase(),
-      )
-      if (match) {
-        parentId = match.id
-        continue
-      }
-      const ref = to.scopeRef.collection('mediaFolders').doc(createResourceUid())
-      await ref.set(
-        newMediaFolderDoc({
-          name,
-          parentId,
-          createdAt: firebaseAdmin.firestore.FieldValue.serverTimestamp(),
-          // A folder in the organization library is shared with every site,
-          // like the files a move puts in it; a site library's folders carry
-          // no sharing.
-          visibleTo: to.collection === 'orgs' ? [ORG_SCOPE_TOKEN] : undefined,
-        } as Parameters<typeof newMediaFolderDoc>[0]),
-      )
-      existing.push({ id: ref.id, name, parentId })
-      parentId = ref.id
-    }
+    for (const name of names) parentId = await ensure(parentId, name)
     return parentId
   }
 

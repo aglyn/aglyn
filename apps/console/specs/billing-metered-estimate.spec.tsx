@@ -605,3 +605,71 @@ describe('each metered dimension names its overage rate', () => {
     expect(screen.queryByText(/billable/)).toBeNull()
   })
 })
+
+/**
+ * A CUSTOM CONTRACT'S OWN RATES (AGL-4233).
+ *
+ * A deal that negotiated a page-view, media-storage or form-submission rate
+ * is charged that rate, so the card prints it. A customer on a negotiated
+ * deal must never read a published rate that is not what they are charged.
+ * Its usage invoices monthly even on a yearly deal, so the annual
+ * "settles on your renewal invoice" sentence must not appear either.
+ */
+describe('a Custom contract prints the rates it is charged', () => {
+  const contractOrg = (rates: Record<string, number>) =>
+    ({
+      $id: 'org-1',
+      plan: 'enterprise',
+      subscription: { status: 'active', interval: 'year', customMonthlyUsd: 5000 },
+      entitlements: {
+        bandwidthGb: 1,
+        storagePerHostMb: 1024,
+        contract: { usageBilling: true, usageBillingFrom: '2000-01', rates },
+      },
+    }) as any
+
+  it('quotes the negotiated rates, and none of the published ones', async () => {
+    const org = contractOrg({
+      pageViewsUsdPer1k: 0.9,
+      mediaStorageGbMonthlyUsd: 0.04,
+      formSubmissionsUsdPer1k: 0.1,
+    })
+    mockUsageConfig({ orgLibraryBilledFrom: MONTH })
+    const usage: Seed = { hostMediaBytes: 3 * GB, hostMonthViews: 10, hostFormSubmissions: 3 }
+    seed(usage)
+    render(<BillingMeteredEstimateComponent org={org} hosts={HOSTS} />)
+    await waitFor(() => {
+      expect(screen.getByText(/\$0\.04\/GB-month/)).toBeTruthy()
+    })
+    expect(screen.getByText(/\$0\.90 per 1,000/)).toBeTruthy()
+    expect(screen.getByText(/\$0\.10 per 1,000/)).toBeTruthy()
+    expect(screen.queryByText(/\$0\.0349\/GB-month/)).toBeNull()
+    expect(screen.queryByText(/\$0\.83 per 1,000/)).toBeNull()
+    expect(screen.queryByText(/\$0\.083 per 1,000/)).toBeNull()
+    // The total is what the rollup charges at those rates.
+    const charged = estimateMonthlyUsageCost(
+      [
+        { storageBytes: 3 * GB, pageViews: 10, meters: { formSubmissions: 3 } },
+        { storageBytes: 0, pageViews: 0 },
+      ],
+      org,
+    )
+    expect(screen.getByText(dollars(charged))).toBeTruthy()
+    expect(screen.getByText(/at the rates in your agreement/)).toBeTruthy()
+    expect(screen.getByText(/invoiced monthly/)).toBeTruthy()
+    expect(screen.queryByText(/renewal invoice/)).toBeNull()
+  })
+
+  it('a meter the deal did not negotiate keeps the published rate', async () => {
+    mockUsageConfig({ orgLibraryBilledFrom: MONTH })
+    seed({ hostMonthViews: 10 })
+    render(
+      <BillingMeteredEstimateComponent org={contractOrg({ pageViewsUsdPer1k: 0.9 })} hosts={HOSTS} />,
+    )
+    await waitFor(() => {
+      expect(screen.getByText(/\$0\.90 per 1,000/)).toBeTruthy()
+    })
+    expect(screen.getByText(/\$0\.0349\/GB-month/)).toBeTruthy()
+    expect(screen.getByText(/\$0\.083 per 1,000/)).toBeTruthy()
+  })
+})

@@ -639,10 +639,10 @@ moved:
 `PLAN_ENTITLEMENTS.enterprise` is a row of **finite fallbacks** — set at
 twice the band of the old top self-serve tier (Agency, removed 2026-11-24) on
 every axis it bounded, and `UNLIMITED` only where it already was (2026-09-07
-decision). Enterprise meters nothing and every rate on
-it is the "not for sale" sentinel, so the fallbacks are **caps**: past one the
-quota gates refuse, exactly as Free's do. They are what an agreement gets
-before its numbers are written down.
+decision). Every rate on `PLAN_PRICING.enterprise` is the "not for sale"
+sentinel, so for a Custom deal **without a rate card** the fallbacks are
+**caps**: past one the quota gates refuse, exactly as Free's do, and no add-on
+is sold. They are what an agreement gets before its numbers are written down.
 
 The numbers are written as a **per-org `entitlements.*` override** on the org
 document — `resolveOrgEntitlements` honors a numeric override on every axis,
@@ -651,6 +651,73 @@ an Enterprise deal therefore has two halves: the plan, and the overrides its
 agreement names. A deal provisioned with the plan alone runs at the fallbacks,
 and the console's Enterprise card reads "does not currently enable everything
 Enterprise can include" for anything an override set below them.
+
+### A Custom deal with a rate card sells additions and meters usage (AGL-4233)
+
+Since 2026-11-16 a Custom deal can carry a **rate card**, stored at
+`org.entitlements.contract` (`OrgContractTerms`) and written only by the staff
+doors `/api/admin/enterprise-contract` and `/api/admin/enterprise-billing`
+(its optional `contract` body). With one:
+
+- **Additions** — extra site, team seat, collaborator, dataset, POS register,
+  AI credit block — are sold self-serve from Billing → Add-ons, as items on
+  the deal's own subscription, at the contract's rates. Each rate defaults to
+  the public Pro rate **read from code** (`defaultContractRates`:
+  `PLAN_PRICING.pro`, `POS_REGISTER_ADDON_MONTHLY_USD`,
+  `AI_CREDIT_BLOCK_MONTHLY_USD`), and the contract stores only the rates the
+  deal negotiated, so an unnegotiated rate follows the Pro price list. The
+  prices are per workspace (`aglyn_contract_{org}_{kind}_{interval}_{cents}`
+  lookup keys, tagged `metadata.aglynAddonKind`), minted on first purchase.
+  A card deal is charged now and granted once paid, as Pro is; an invoice
+  (net-terms) deal is prorated onto its next invoice and granted now.
+- **Usage past the contracted amounts** bills automatically when the card
+  turns `usageBilling` on: `resolvePlanPricing` returns the contract's usage
+  rates, so every quota gate meters instead of refusing, and the daily
+  rollup reports it on the metered item. It starts the calendar month after
+  it is turned on. **No ceiling is the default** (decided 2026-11-30): usage
+  bills uncapped. Staff may set `usageCeilingMonthlyUsd` per deal; with one, a
+  month never bills more than it, and when a month reaches it
+  `ceilingReachedMonth` is written, the hard caps return until the month
+  turns, and staff get a `billing.contractUsageCeiling` alert.
+- **Usage invoices monthly, on its own invoice, whatever the contract's
+  interval** (decided 2026-11-30). A monthly contract carries the shared
+  monthly metered item on its plan subscription, like Pro. A YEARLY contract
+  does not take the yearly metered price (which would hold a year of usage
+  until renewal), and Stripe refuses a monthly item on a yearly
+  subscription, so its usage rides a separate monthly subscription on the
+  same customer carrying only the monthly metered price
+  (`ensureContractUsageSubscription`, tagged `metadata.contractUsageOrgId`
+  and deliberately without `metadata.orgId`, so the webhook's plan mirror
+  skips it). The meter is keyed by customer, so the rollup's one event a
+  month lands on it unchanged. It is created when staff turn usage billing
+  on and re-checked on every plan-subscription event; it ends at its
+  period's close when usage billing is turned off, the card is removed, or
+  the contract ends.
+- **Page views, media storage and form submissions** past the contract bill
+  when `meteredInfraPassThrough` is on (it is by default), at cost + 30% —
+  the published `METERED_BILLED_RATES_USD` — unless the deal negotiated a
+  per-unit rate (`pageViewsUsdPer1k`, `mediaStorageGbMonthlyUsd`,
+  `formSubmissionsUsdPer1k`; empty is cost + 30%), which the rollup prices
+  instead (`contractInfraBilledRatesUsd`). Off, those three stay hard caps.
+- **The guard**: every rate is rated against cost + 30%
+  (`FULL_USE_QUOTE_MULTIPLE`) net of Stripe's percentage fee, against what one
+  unit costs at full use on that deal's own bands (`checkContractRates`). A
+  rate under it **warns but is allowed** (decided 2026-11-30): the save is
+  answered `contract_rate_floor` with the figures, and the same save with
+  `acknowledgeBelowFloor: true` stores it with `belowFloorAcknowledged` (who,
+  when, and each rate with its floor and unit cost), also in the audit entry.
+  A rate whose unit cost is unbounded cannot be acknowledged.
+- **The customer-side hold**: a customer's addition re-runs the whole
+  contract against the quote floor (`contractAdditionFloor`) and is held for
+  staff, with a `billing.contractAdditionHeld` alert, when it would miss it.
+  A rate staff acknowledged is rated AT its floor there, so an addition at an
+  accepted rate is never held because of that rate; it is still held for a
+  shortfall staff did not accept — a base under the quote floor, a band or a
+  cost that moved, a default rate that fell under its floor, or a rate
+  changed since it was accepted.
+
+Without a rate card nothing above applies: `readOrgContract` is null, and the
+deal sells nothing and refuses past its bands, as before.
 
 Workflow and action runs carry a cost since the same day —
 `ORG_COGS_UNIT_RATES_USD.perRun`, derived in its docblock — and reach
