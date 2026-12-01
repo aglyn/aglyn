@@ -42,6 +42,31 @@ public struct WorkspaceSite: Equatable, Hashable, Identifiable, Sendable {
     self.cname = cname
   }
 
+  /// The picture a site shows, as the console's `HostIcon` picks it (`seo.favicon || favicon`): the host's own
+  /// `seo.favicon` when it has one, else the membership row's copy, else nil (the caller draws the initials). The
+  /// membership row is a mirror that can lag or miss the host's favicon (a site whose favicon was written without the
+  /// mirror route), so the Sites list, which reads the host, showed the picture while the site's own header did not.
+  public static func icon(hostFavicon: String?, mirrored: String?) -> String? {
+    func text(_ value: String?) -> String? {
+      value.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
+    }
+    return text(hostFavicon) ?? text(mirrored)
+  }
+
+  /// A host document's `seo.favicon`, as the console stores it: a reference, a CDN path or an address.
+  public static func hostFavicon(_ data: [String: Any]?) -> String? {
+    ((data?["seo"] as? [String: Any])?["favicon"] as? String).flatMap {
+      $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0
+    }
+  }
+
+  /// This site with the picture its own document gives it (`icon(hostFavicon:mirrored:)`).
+  public func withHostFavicon(_ hostFavicon: String?) -> WorkspaceSite {
+    WorkspaceSite(
+      id: id, orgID: orgID, name: name, subdomain: subdomain, role: role,
+      favicon: Self.icon(hostFavicon: hostFavicon, mirrored: favicon), cname: cname)
+  }
+
   /// The address a person knows the site by: its custom domain, else its platform address (the Sites list's rule).
   public var shownAddress: String { cname ?? HostStatus.siteAddress(subdomain) ?? subdomain }
 
@@ -178,6 +203,8 @@ public final class WorkspaceStore {
   public private(set) var error: String?
   /// The shown site's own plugin choices (`disabledPlugins`, `enabledPlugins`), read live; nil until read.
   public private(set) var sitePlugins: SitePluginChoices?
+  /// The shown site's own `seo.favicon`, read live with its plugin choices; nil until read.
+  private var shownHostFavicon: (hostID: String, favicon: String?)?
   /// False until the org list (and, with an org, its sites) has arrived once.
   public var ready: Bool { orgsLoaded && (orgs.isEmpty || sitesLoaded) }
 
@@ -187,7 +214,13 @@ public final class WorkspaceStore {
       : WorkspacePick(orgID: nil, hostID: nil)
   }
   public var org: WorkspaceOrg? { orgs.first { $0.id == effective.orgID } }
-  public var site: WorkspaceSite? { sites.first { $0.id == effective.hostID } }
+  /// The shown site, wearing its own document's favicon once that is read (the Sites list's source), so every header
+  /// that draws it (the sidebar's title row, the phone's scope button, Home) shows the picture the list row shows.
+  public var site: WorkspaceSite? {
+    guard let site = sites.first(where: { $0.id == effective.hostID }) else { return nil }
+    guard let shown = shownHostFavicon, shown.hostID == site.id else { return site }
+    return site.withHostFavicon(shown.favicon)
+  }
 
   public let uid: String
   @ObservationIgnored private let reader: FirestoreReader
@@ -300,6 +333,7 @@ public final class WorkspaceStore {
     siteDocListener?.remove()
     siteDocListener = nil
     watchedHostID = nil
+    shownHostFavicon = nil
     orgReads.values.forEach { $0.remove() }
     orgReads = [:]
     orgListener?.remove()
@@ -447,11 +481,16 @@ public final class WorkspaceStore {
     siteDocListener?.remove()
     siteDocListener = nil
     sitePlugins = nil
+    shownHostFavicon = nil
     guard let hostID else { return }
     siteDocListener = reader.listenDocument(["hosts", hostID]) { [weak self] result in
       guard let self, self.watchedHostID == hostID, case .success(let doc) = result else { return }
       func ids(_ key: String) -> [String]? { (doc?.data[key] as? [Any])?.compactMap { $0 as? String } }
       self.sitePlugins = SitePluginChoices(disabled: ids("disabledPlugins"), enabled: ids("enabledPlugins"))
+      let favicon = WorkspaceSite.hostFavicon(doc?.data)
+      if self.shownHostFavicon?.hostID != hostID || self.shownHostFavicon?.favicon != favicon {
+        self.shownHostFavicon = (hostID, favicon)
+      }
     }
   }
 
