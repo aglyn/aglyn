@@ -19,6 +19,7 @@ content on the marketing site and is written separately.
 - **console:** every list row opens on click, with one ⋮ menu for its actions
 - **ai:** AI-built video entry templates lead with the player
 - **collections:** video entry pages lead with the player (watch pages)
+- **crm:** one call or meeting names several people: it shows on each person's timeline and once on the company and the deal ([AGL-4258](https://linear.app/aglyn/issue/AGL-4258))
 
 ### Fixed
 
