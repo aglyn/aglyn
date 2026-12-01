@@ -203,22 +203,33 @@ describe('/admin/coupons promotion code activate/deactivate', () => {
   it('offers Activate on an inactive code', async () => {
     render(<AdminCoupons />)
     expect(await screen.findByText('AGLYNSMOKELIVE')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Activate' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Deactivate' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Activate' })).toBeNull()
+    expect(rowAction('Activate')).toBeTruthy()
+    expect(rowAction('Deactivate')).toBeNull()
   })
 
   it('offers Deactivate on a live code', async () => {
     mockApi({ percentOff: 10, active: true })
     render(<AdminCoupons />)
     expect(await screen.findByText('AGLYNSMOKELIVE')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Deactivate' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Activate' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Deactivate' })).toBeNull()
+    expect(rowAction('Deactivate')).toBeTruthy()
+    expect(rowAction('Activate')).toBeNull()
+  })
+
+  it('gives the row one ⋮ menu, no inline button, and opens nothing on a click', async () => {
+    render(<AdminCoupons />)
+    await screen.findByText('AGLYNSMOKELIVE')
+    expect(screen.getAllByRole('button', { name: /^More actions for / })).toHaveLength(1)
+    fireEvent.click(screen.getByText('AGLYNSMOKELIVE'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('menu')).toBeNull()
   })
 
   it('confirms before writing — the row click alone sends nothing', async () => {
     render(<AdminCoupons />)
     await screen.findByText('AGLYNSMOKELIVE')
-    fireEvent.click(screen.getByRole('button', { name: 'Activate' }))
+    fireEvent.click(rowAction('Activate')!)
 
     expect(await screen.findByRole('dialog')).toBeTruthy()
     expect(writes).toEqual([])
@@ -227,7 +238,7 @@ describe('/admin/coupons promotion code activate/deactivate', () => {
   it('sends the activate action for the code the row names', async () => {
     render(<AdminCoupons />)
     await screen.findByText('AGLYNSMOKELIVE')
-    fireEvent.click(screen.getByRole('button', { name: 'Activate' }))
+    fireEvent.click(rowAction('Activate')!)
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(within(dialog, 'Activate'))
 
@@ -242,7 +253,7 @@ describe('/admin/coupons promotion code activate/deactivate', () => {
     mockApi({ percentOff: 10, active: true })
     render(<AdminCoupons />)
     await screen.findByText('AGLYNSMOKELIVE')
-    fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }))
+    fireEvent.click(rowAction('Deactivate')!)
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(within(dialog, 'Deactivate'))
 
@@ -256,22 +267,21 @@ describe('/admin/coupons promotion code activate/deactivate', () => {
   it('re-reads the list, so the row shows the state that was written', async () => {
     render(<AdminCoupons />)
     await screen.findByText('AGLYNSMOKELIVE')
-    fireEvent.click(screen.getByRole('button', { name: 'Activate' }))
+    fireEvent.click(rowAction('Activate')!)
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(within(dialog, 'Activate'))
 
     // The control flips to the opposite direction only because the page went
     // back to the server; nothing here reloads the document.
-    expect(
-      await screen.findByRole('button', { name: 'Deactivate' }),
-    ).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(rowAction('Deactivate')).toBeTruthy())
   })
 
   it('will not re-arm a deep discount without the sign-off', async () => {
     mockApi({ percentOff: 60, active: false })
     render(<AdminCoupons />)
     await screen.findByText('AGLYNSMOKELIVE')
-    fireEvent.click(screen.getByRole('button', { name: 'Activate' }))
+    fireEvent.click(rowAction('Activate')!)
     const dialog = await screen.findByRole('dialog')
 
     expect(within(dialog, 'Activate').hasAttribute('disabled')).toBe(true)
@@ -289,13 +299,24 @@ describe('/admin/coupons promotion code activate/deactivate', () => {
     mockApi({ percentOff: 60, active: true })
     render(<AdminCoupons />)
     await screen.findByText('AGLYNSMOKELIVE')
-    fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }))
+    fireEvent.click(rowAction('Deactivate')!)
     const dialog = await screen.findByRole('dialog')
 
     expect(dialog.querySelector('input[type="checkbox"]')).toBeNull()
     expect(within(dialog, 'Deactivate').hasAttribute('disabled')).toBe(false)
   })
 })
+
+/**
+ * The coupon's ⋮ menu item that flips its code, by direction. The menu is
+ * opened first; each item names the code it flips.
+ */
+function rowAction(direction: 'Activate' | 'Deactivate'): HTMLElement | null {
+  if (!screen.queryByRole('menu')) {
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Smoke test' }))
+  }
+  return screen.queryByRole('menuitem', { name: `${direction} AGLYNSMOKELIVE` })
+}
 
 /** The dialog's own button with this label, not the row button behind it. */
 function within(dialog: HTMLElement, label: string): HTMLElement {

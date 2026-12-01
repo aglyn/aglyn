@@ -412,8 +412,7 @@ describe('the Data card head-counts are server aggregates (AGL-1716)', () => {
     // Turns on the RECORD aggregate — the prompt quotes `recordCount`.
     await bothCountsAnswered()
 
-    // The toolbar's collection-level Delete; the per-row buttons carry the
-    // same label and follow it in the DOM.
+    // The toolbar's collection-level Delete; a row's Delete is in its ⋮ menu.
     fireEvent.click(screen.getAllByText('Delete')[0])
 
     await waitFor(() => expect(confirm).toHaveBeenCalled())
@@ -456,7 +455,8 @@ describe('the Data card head-counts are server aggregates (AGL-1716)', () => {
     // Row-level delete is client-direct, so nothing else would tell the
     // one-shot aggregate that the collection shrank; it would sit stale for
     // the rest of the session, which is the bug wearing its own fix.
-    fireEvent.click(screen.getAllByText('Delete')[1])
+    fireEvent.click(screen.getAllByRole('button', { name: /^More actions for / })[0])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
 
     await waitFor(() => expect(countSpy).toHaveBeenCalled())
     expect(

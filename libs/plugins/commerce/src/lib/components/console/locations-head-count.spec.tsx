@@ -230,7 +230,8 @@ describe('the inventory-locations cap is a server aggregate (AGL-1716)', () => {
     // Unlike every other card in this sweep, locations are hard-deleted, so
     // a removal genuinely lowers the number on both sides. A one-shot that
     // missed it would keep refusing an add the API would now allow.
-    fireEvent.click(screen.getAllByText('Remove')[0])
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Warehouse 00' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove' }))
 
     await waitFor(() => expect(countSpy).toHaveBeenCalledWith('locations'))
   })

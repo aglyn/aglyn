@@ -63,10 +63,11 @@ The open dataset fills the right: its name with **Add record**, **Schema**, **Im
 created date), and its records table. **Add dataset** and **Add join collection** are at
 the top of the page.
 
-Choose **View** on a record, or the record's row, to open it on its own page
+Click a record's row, or choose **View** in its **⋮** menu, to open it on its own page
 (`…/data/<dataset id>/records/<record id>`): a link back to its dataset, its record ID
 and dataset, every field with its value, and **Edit record** and **Delete**. Deleting it
-takes you back to the dataset.
+takes you back to the dataset. The same **⋮** menu holds **Edit** and **Delete**,
+so you can change or remove a record without opening it.
 
 ## Model builder
 

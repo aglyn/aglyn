@@ -50,10 +50,12 @@ Open **CRM → Fields**, pick the tab for the record the field describes — **C
 Each tab is the console's list table: it pages, sorts by **Field**, **Key** or **Type**,
 filters by **Type** and **Required** from its **Filters** panel, and searches a field's
 name and key. It opens in the order fields appear on a record and in the list's columns,
-numbered under **Order**; the arrows on each row move a field up or down. The order is
-the record's, not a view of the list, so the arrows are live only while the list shows
-it — with a sort, a filter or a search in force they wait, and say **Clear sorting and
-filters to reorder**.
+numbered under **Order**. Click a row to edit its field. The ⋮ menu at the end of each
+row holds **Edit field**, **Move up** and **Move down**, and **Retire** (or **Restore**
+and **Delete** on a retired field). The order is the record's, not a view of the list,
+so **Move up** and **Move down** are live only while the list shows it — with a sort, a
+filter or a search in force they wait, and say **Clear sorting and filters to
+reorder**.
 
 :::note
 How many records carry a value under each field is not counted. That would read every

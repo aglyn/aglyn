@@ -66,10 +66,14 @@ times, and a booking for it is refused, even through a link that names it.
 - A service set up for you elsewhere in Aglyn, rather than added on this page,
   starts as a draft, so nothing goes live before you have looked at it. If no
   price was given, it is set to **Contact for price**.
-- On the Bookings page a draft carries a **Draft** label and an **Activate**
-  button. **Activate** puts it on your site straight away.
-- **Deactivate** turns an active service back into a draft: it stops taking
-  bookings without being deleted, and the bookings it already has stay.
+- On the Bookings page a draft carries a **Draft** label, and the **⋮** menu on
+  its row offers **Activate**. **Activate** puts it on your site straight away.
+- **Deactivate**, in the same menu on an active service, turns it back into a
+  draft: it stops taking bookings without being deleted, and the bookings it
+  already has stay.
+
+Click a service's row to open it for editing. Its **⋮** menu holds **Edit**, the
+status change and **Delete**.
 
 A draft counts toward your plan's service allowance, like an active service.
 
@@ -196,7 +200,7 @@ still to come, with the customer and the time each one holds.
 **Export** in its header downloads your bookings as a file — see
 [Export bookings](#export-bookings).
 
-Each upcoming booking carries **View in CRM**, which opens the booker's contact — the
+Each upcoming booking's **⋮** menu holds **View in CRM**, which opens the booker's contact — the
 [CRM's](../../content-and-data/crm/overview.md) Contacts list asked for their
 address, moving straight on to the record when exactly one person matches. A booking
 taken without an address has no link. A contact's timeline links back to this page
@@ -232,7 +236,8 @@ page narrowed to every booking taken with their address, upcoming and past.
 
 ### Canceling and refunding {#canceling-and-refunding}
 
-Canceling a booking reopens the slot. For a **paid** booking, canceling also
+Open the **⋮** menu on a booking and choose **Cancel booking**. Canceling reopens
+the slot. For a **paid** booking, canceling also
 **refunds the visitor through Stripe** — the button reads **Cancel and refund**
 and tells you the amount before you confirm.
 
