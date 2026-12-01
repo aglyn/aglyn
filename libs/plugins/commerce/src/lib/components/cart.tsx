@@ -82,6 +82,7 @@ import { CART_UPDATED_EVENT } from '../constants/cart-events'
 import { generatePresetId } from '../utils/generate-preset-id'
 import { useStorefrontPurchaseEvent } from '../utils/use-storefront-purchase-event'
 import { useShopperCurrency, type ShopperCurrency } from './shopper-currency'
+import { storeImageSizing } from './store-image-sizing'
 
 // Component ids are persisted in screen documents; never rename.
 export const ID: Aglyn.ComponentId = 'cart'
@@ -604,6 +605,7 @@ function CartLines(props: {
             <Box
               component="img"
               src={imageUrl}
+              {...storeImageSizing(imageUrl, '48px')}
               alt=""
               sx={{
                 width: 48,

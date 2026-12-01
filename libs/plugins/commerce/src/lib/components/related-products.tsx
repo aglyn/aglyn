@@ -35,6 +35,7 @@ import {
   type ProductPhotoFit,
 } from './product-photo-fit'
 import { PRODUCT_NAME_SX } from './product-name-lines'
+import { gridImageSizes, storeImageSizing } from './store-image-sizing'
 
 // Component ids are persisted in screen documents; never rename.
 export const ID: Aglyn.ComponentId = 'related-products'
@@ -197,6 +198,10 @@ const RelatedProducts = forwardRef<HTMLDivElement, RelatedProductsProps>(
                       image={imageUrl}
                       alt={item.name}
                       sx={{ ...mediaSx, ...photoFitSx }}
+                      {...storeImageSizing(
+                        imageUrl,
+                        grid ? gridImageSizes(4, 2) : '200px',
+                      )}
                       // Deferred (AGL-2486). A related-products rail sits at
                       // the BOTTOM of a product page by construction, and it
                       // was fetching eagerly against the gallery hero above
