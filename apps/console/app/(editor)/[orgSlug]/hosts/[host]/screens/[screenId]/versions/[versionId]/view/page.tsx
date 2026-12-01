@@ -111,8 +111,12 @@ import {
   limit,
   orderBy,
   query,
-  updateDoc,
 } from 'firebase/firestore'
+import {
+  recordClientPublish,
+  signedInUid,
+  updateContentDoc,
+} from '@aglyn/tenant-feature-instance/hooks/helpers/content-write-actor'
 import { useParams, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
@@ -585,7 +589,7 @@ function ScreenDetails() {
           displayName: detailsDraft.displayName,
           description: detailsDraft.description,
         })
-        await updateDoc(screenRef, { ...details, updatedAt: Timestamp.now() })
+        await updateContentDoc(screenRef, { ...details, updatedAt: Timestamp.now() })
           .then(() => {
             enqueueSnackbar('Page updated', {
               variant: 'success',
@@ -670,7 +674,7 @@ function ScreenDetails() {
     const dequeue = queueLoading()
     try {
       await Promise.all([
-        updateDoc(screenRef, { deletedAt: Timestamp.now() }),
+        updateContentDoc(screenRef, { deletedAt: Timestamp.now() }),
         unpublishScreenRoute(firestore, { hostId, screenId, user }),
       ])
       enqueueSnackbar('Page deleted', { variant: 'success', persist: false })
@@ -875,8 +879,14 @@ function ScreenDetails() {
               screen?.slug ?? publishedPath,
               publishedPath,
             )
-          : updateDoc(screenRef, { versionId: id, updatedAt: Timestamp.now() })
+          : updateContentDoc(screenRef, { versionId: id, updatedAt: Timestamp.now() })
       )
+        .then(() =>
+          recordClientPublish({
+            parent: screenRef,
+            version: doc(firestore, 'hosts', hostId, 'screens', screenId, 'versions', id),
+          }),
+        )
         .then(() => {
           enqueueSnackbar('Version is now live', {
             variant: 'success',
@@ -957,7 +967,7 @@ function ScreenDetails() {
       })
     }
     if (scheduler.action === 'publish' && !scheduler.versionId) return
-    await updateDoc(screenRef, {
+    await updateContentDoc(screenRef, {
       publishSchedule: {
         action: scheduler.action,
         ...(scheduler.action === 'publish'
@@ -966,6 +976,8 @@ function ScreenDetails() {
         publishAt: Timestamp.fromDate(publishAt),
         status: 'pending',
         createdAt: Timestamp.now(),
+        // Who scheduled it: the publish the platform applies later names them.
+        createdBy: signedInUid(firestore),
       },
     })
       .then(() => {
@@ -984,7 +996,7 @@ function ScreenDetails() {
       )
   }, [scheduler, screenRef, enqueueSnackbar, displayName, logActivity, screenId])
   const handleScheduleCancel = useCallback(async () => {
-    await updateDoc(screenRef, { publishSchedule: deleteField() })
+    await updateContentDoc(screenRef, { publishSchedule: deleteField() })
       .then(() =>
         enqueueSnackbar('Schedule canceled', {
           variant: 'success',
@@ -1009,7 +1021,7 @@ function ScreenDetails() {
       ) {
         update.protection = deleteField()
       }
-      await updateDoc(screenRef, update)
+      await updateContentDoc(screenRef, update)
         .then(() => {
           enqueueSnackbar('Page access updated', {
             variant: 'success',
@@ -1123,7 +1135,7 @@ function ScreenDetails() {
           listen: screenListen,
         },
         async () => {
-          await updateDoc(screenRef, {
+          await updateContentDoc(screenRef, {
             [containerMembershipField('campaign')]: containerMembershipValue(next),
             updatedAt: Timestamp.now(),
           })
@@ -1177,7 +1189,7 @@ function ScreenDetails() {
         .join('')
       update = { protection: { passwordHash } }
     }
-    await updateDoc(screenRef, update)
+    await updateContentDoc(screenRef, update)
       .then(() => {
         enqueueSnackbar(
           value ? 'Password protection enabled' : 'Password protection removed',
@@ -1343,7 +1355,7 @@ function ScreenDetails() {
         listen: screenListen,
       },
       async () => {
-        await updateDoc(
+        await updateContentDoc(
           screenRef,
           seo
             ? { seo, updatedAt: Timestamp.now() }

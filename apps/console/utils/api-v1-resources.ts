@@ -26,6 +26,7 @@
  * `handleSites`).
  */
 import { mediaFilterKeys } from '@aglyn/aglyn/app-utils/media-metadata'
+import { contentActorFromActivity } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { MEDIA_CDN_ROUTE } from '@aglyn/aglyn/app-utils/media-ref'
 import {
   API_BILLING_UNIT_BYTES,
@@ -299,6 +300,7 @@ async function createSite(request: Request, ctx: ApiV1Context): Promise<Response
       // A program, not a person choosing (AGL-4049): the default starter, no
       // style, recorded as made through the API.
       start: 'api',
+      actor: contentActorFromActivity({ uid: ctx.uid ?? 'api', ...apiActorFields(ctx) }),
     })
     // Lost the subdomain to a concurrent create between the pre-check above
     // and the transaction's commit (AGL-2465). Same 409 the pre-check answers,

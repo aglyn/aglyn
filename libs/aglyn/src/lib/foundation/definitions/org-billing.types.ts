@@ -759,7 +759,7 @@ export interface OrgContractRates {
   /** USD per 1,000 page views past the contract; absent or `null` is cost + 30%. */
   pageViewsUsdPer1k?: number | null
   /** USD per 1,000 form submissions past the contract; absent or `null` is cost + 30%. */
-  formSubmissionsUsdPer1k?: number | null
+  extraFormSubmissionsUsdPer1k?: number | null
   /**
    * Page views, media storage and form submissions past the contract,
    * billed at cost + 30% (the same meter Pro carries) unless the three rates

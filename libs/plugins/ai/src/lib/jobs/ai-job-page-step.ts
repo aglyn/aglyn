@@ -59,6 +59,7 @@ import {
   readAiDraft,
   readAiDraftNodes,
   readAiPlanCapabilities,
+  aiJobContentActor,
   updateAiDraftNodes,
   writeAiDraft,
   writeAiDraftScreenSeo,
@@ -790,6 +791,7 @@ export function createAiJobPageStep(deps: AiJobPageStepDeps = {}): AiJobStepRunn
           kind: 'screen',
           hostId,
           id: draftId,
+          actor: aiJobContentActor(job),
           now,
           update: (nodes) => {
             const tree = { rootId: CANVAS_ROOT_ELEMENT_ID, nodes: nodes as unknown as AiDoctrineTree['nodes'] }
@@ -907,7 +909,7 @@ export function createAiJobPageStep(deps: AiJobPageStepDeps = {}): AiJobStepRunn
         }
         // Never written once the job is canceled (AGL-3616).
         throwIfAiJobCanceled(signal)
-        await writeAiDraftScreenSeo(firestore, { hostId, id: draftId, seo: values, now })
+        await writeAiDraftScreenSeo(firestore, { hostId, id: draftId, seo: values, actor: aiJobContentActor(job), now })
       }
       return { ...spent, outputs: reports }
     }
@@ -1019,6 +1021,7 @@ export function createAiJobPageStep(deps: AiJobPageStepDeps = {}): AiJobStepRunn
           hostId,
           id: draftId,
           uid: job.createdBy,
+          actor: aiJobContentActor(job),
           org,
           name,
           nodes: pictured,
@@ -1039,6 +1042,7 @@ export function createAiJobPageStep(deps: AiJobPageStepDeps = {}): AiJobStepRunn
           kind: 'screen',
           hostId,
           id: draftId,
+          actor: aiJobContentActor(job),
           now,
           update: () => pictured,
         })
@@ -1111,6 +1115,7 @@ export function createAiJobPageStep(deps: AiJobPageStepDeps = {}): AiJobStepRunn
         hostId,
         id: draftId,
         uid: job.createdBy,
+        actor: aiJobContentActor(job),
         org,
         name,
         nodes: aiPageWithSection(aiEmptyPage(), section, sectionIds),
@@ -1130,6 +1135,7 @@ export function createAiJobPageStep(deps: AiJobPageStepDeps = {}): AiJobStepRunn
         kind: 'screen',
         hostId,
         id: draftId,
+        actor: aiJobContentActor(job),
         now,
         // A pass run again after its write finds its section and changes nothing.
         update: (nodes) =>

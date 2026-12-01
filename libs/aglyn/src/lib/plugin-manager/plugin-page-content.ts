@@ -178,7 +178,8 @@ export interface PageContentEditInput {
   /** Refuse with a 409 when the base tree's revision is no longer this one. */
   ifRevision?: string
   /** Who the edit is made for, for the page's history: a person's uid, or `null` for a key. */
-  actor: { uid: string | null; label: string }
+  /** `via` is stamped as the page's `updatedVia`: `api-key:<name>` or `connected-app:<name>`. */
+  actor: { uid: string | null; label: string; via?: string | null }
   /** A caller-chosen id for the batch, so a replay saves it once. */
   editId: string
   /** The media scopes the caller holds, for edits that name a media file. */

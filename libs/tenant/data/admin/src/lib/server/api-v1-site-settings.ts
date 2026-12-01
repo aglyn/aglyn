@@ -15,10 +15,12 @@
  * limitations under the License.
  */
 
+import { contentActorFromActivity } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { isScreenGroup, screenRoutePathToUrl } from '@aglyn/aglyn/app-utils/screen-route'
 import type { dropPluginSiteCache } from '@aglyn/aglyn/plugin-manager/plugin-site-cache'
 import { ApiErrors, apiJson, listResponse } from './api-http'
 import {
+  apiActorFields,
   type ApiV1Context,
   paginate,
   readJsonBody,
@@ -234,6 +236,7 @@ export async function handleSitePages(
       pageId,
       edits: read.edits,
       now: (deps.now ?? (() => new Date()))(),
+      actor: contentActorFromActivity({ uid: ctx.uid ?? 'api', ...apiActorFields(ctx) }),
     })
     if (!written.ok) return ApiErrors.notFound({ message: 'No such page', headers: ctx.headers })
     if (written.outboxId && written.routePath !== null) {

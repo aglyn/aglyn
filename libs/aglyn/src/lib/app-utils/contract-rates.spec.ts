@@ -44,6 +44,7 @@ import {
   contractAdditionFloor,
   describeContractRateFailures,
   settleContractRateCheck,
+  type ContractRateVerdict,
 } from './full-use-cost'
 import { parseContractTerms } from './contract-terms'
 
@@ -81,7 +82,7 @@ describe('the default rate card is the public Pro rates, read from code (AGL-423
       // The pass-through meters: `null` is the published cost + 30% rate.
       pageViewsUsdPer1k: null,
       mediaStorageGbMonthlyUsd: null,
-      formSubmissionsUsdPer1k: null,
+      extraFormSubmissionsUsdPer1k: null,
       meteredInfraPassThrough: pro.meteredInfraPassThrough,
     })
   })
@@ -297,7 +298,7 @@ describe('the contract rate guard: cost + 30% at full use (AGL-4233)', () => {
       ...defaultContractRates(),
       pageViewsUsdPer1k: 0.1,
       mediaStorageGbMonthlyUsd: 0.05,
-      formSubmissionsUsdPer1k: 0.2,
+      extraFormSubmissionsUsdPer1k: 0.2,
     }
     const verdict = checkContractRates(custom({}), rates)
     expect(verdict.failures.map((check) => check.key)).toEqual(['pageViewsUsdPer1k'])
@@ -328,7 +329,7 @@ describe('page views, media storage and form submissions: cost + 30%, or the dea
       contractInfraBilledRatesUsd(
         custom({
           usageBilling: true,
-          rates: { pageViewsUsdPer1k: 0.9, mediaStorageGbMonthlyUsd: 0.04, formSubmissionsUsdPer1k: 0.1 },
+          rates: { pageViewsUsdPer1k: 0.9, mediaStorageGbMonthlyUsd: 0.04, extraFormSubmissionsUsdPer1k: 0.1 },
         }),
       ),
     ).toEqual({ perPageView: 0.0009, storagePerGbMonth: 0.04, perFormSubmission: 0.0001 })
@@ -338,7 +339,7 @@ describe('page views, media storage and form submissions: cost + 30%, or the dea
 
   it('staff input stores a typed rate, and empty or null as nothing', () => {
     const parsed = parseContractTerms(
-      { rates: { pageViewsUsdPer1k: '0.9', mediaStorageGbMonthlyUsd: '', formSubmissionsUsdPer1k: null } },
+      { rates: { pageViewsUsdPer1k: '0.9', mediaStorageGbMonthlyUsd: '', extraFormSubmissionsUsdPer1k: null } },
       { setBy: 'staff-1' },
     )
     expect(parsed.terms?.rates).toEqual({ pageViewsUsdPer1k: 0.9 })
@@ -392,7 +393,7 @@ describe('below the floor: warn, and save only when staff accept it (AGL-4233)',
   })
 
   it('an unbounded unit cost cannot be accepted: there is no figure to accept', () => {
-    const verdict = {
+    const verdict: ContractRateVerdict = {
       ok: false,
       checks: [],
       failures: [

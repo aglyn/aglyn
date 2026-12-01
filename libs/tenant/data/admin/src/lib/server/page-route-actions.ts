@@ -16,6 +16,12 @@
  */
 
 import type { HostActivityActor } from '@aglyn/aglyn/app-utils/activity-presenter'
+import {
+  contentActorFromActivity,
+  contentEditStamp,
+  parentPublishStamp,
+  type ContentEditStamp,
+} from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { createResourceUid } from '@aglyn/aglyn/app-utils/create-resource-uid'
 import { PUBLISH_OUTBOX_COLLECTION } from '@aglyn/aglyn/app-utils/publish-outbox'
 import {
@@ -244,6 +250,7 @@ function stageRouteEntries(
   entries: Record<string, string | null>,
   plan: ReturnType<typeof planScreenRouteWrite>,
   hostUpdates: Record<string, unknown>,
+  stamp: ContentEditStamp<unknown>,
 ): void {
   for (const [id, path] of Object.entries(entries)) {
     hostUpdates[`screens.${id}`] = path === null ? FieldValue.delete() : path
@@ -252,7 +259,7 @@ function stageRouteEntries(
   if (plan.placeholderUnpublished) {
     batch.set(
       hostRef.collection('screens').doc(plan.placeholderUnpublished),
-      { publishedAt: FieldValue.delete() },
+      { publishedAt: FieldValue.delete(), ...stamp },
       { merge: true },
     )
   }
@@ -284,6 +291,8 @@ export async function applyPageRouteAction(
   const screenRef = hostRef.collection('screens').doc(screenId)
   const batch = firestore.batch()
   const hostUpdates: Record<string, unknown> = {}
+  const writer = contentActorFromActivity(input.actor)
+  const stamp = contentEditStamp(writer, Timestamp.now())
   let entries: Record<string, string | null> = {}
   let published: string | undefined
   let answer: PageRouteActionSuccess['answer'] = { ok: true }
@@ -317,13 +326,17 @@ export async function applyPageRouteAction(
         entries = { [screenId]: path }
       }
       published = screenId
-      batch.set(screenRef, { slug, publishedAt: Timestamp.now() }, { merge: true })
+      batch.set(
+        screenRef,
+        { slug, publishedAt: Timestamp.now(), ...stamp, ...parentPublishStamp(writer, Timestamp.now()) },
+        { merge: true },
+      )
       answer = { ok: true, path: screenRoutePathToUrl(path) }
       activity = `Published route ${screenRoutePathToUrl(path)}`
     } else if (action === 'unpublish' || action === 'delete') {
       if (isScreenGroup(screen)) throw new Refusal('Use delete-group for a group', 400)
       entries = { [screenId]: null }
-      batch.set(screenRef, { publishedAt: FieldValue.delete() }, { merge: true })
+      batch.set(screenRef, { publishedAt: FieldValue.delete(), ...stamp }, { merge: true })
       if (action === 'delete') batch.update(screenRef, { deletedAt: Timestamp.now() })
       activity = action === 'delete' ? 'Deleted screen' : 'Unpublished screen'
     } else if (action === 'move') {
@@ -339,7 +352,7 @@ export async function applyPageRouteAction(
       siblings.forEach((row, at) => {
         const ref = hostRef.collection('screens').doc(row.id)
         if (row.id === screenId) {
-          batch.update(ref, { parentId: parentId ?? FieldValue.delete(), order: at, updatedAt: Timestamp.now() })
+          batch.update(ref, { parentId: parentId ?? FieldValue.delete(), order: at, ...stamp })
         } else if (row.order !== at) {
           batch.update(ref, { order: at })
         }
@@ -372,12 +385,12 @@ export async function applyPageRouteAction(
       ordered.forEach((row, index) => {
         const ref = hostRef.collection('screens').doc(row.id)
         if (row.parentId === screenId) {
-          batch.update(ref, { parentId: groupParent ?? FieldValue.delete(), order: index, updatedAt: Timestamp.now() })
+          batch.update(ref, { parentId: groupParent ?? FieldValue.delete(), order: index, ...stamp })
         } else if (row.order !== index) {
           batch.update(ref, { order: index })
         }
       })
-      batch.update(screenRef, { deletedAt: Timestamp.now() })
+      batch.update(screenRef, { deletedAt: Timestamp.now(), ...stamp })
       activity = 'Deleted group'
     }
   } catch (error) {
@@ -386,7 +399,7 @@ export async function applyPageRouteAction(
   }
 
   const plan = planScreenRouteWrite(state, entries, published)
-  stageRouteEntries(batch, hostRef, entries, plan, hostUpdates)
+  stageRouteEntries(batch, hostRef, entries, plan, hostUpdates, stamp)
   const outboxRef = stageOutbox(firestore, batch, hostId, plan.paths)
   if (activity) {
     const target = {
@@ -612,10 +625,11 @@ export async function applyPageUpdate(firestore: Firestore, input: PageUpdateInp
         }
       })
     }
-    batch.update(hostRef.collection('screens').doc(screenId), { ...own, updatedAt: now })
+    const stamp = contentEditStamp(contentActorFromActivity(input.actor), now)
+    batch.update(hostRef.collection('screens').doc(screenId), { ...own, ...stamp })
 
     const plan = planScreenRouteWrite(state, entries)
-    stageRouteEntries(batch, hostRef, entries, plan, {})
+    stageRouteEntries(batch, hostRef, entries, plan, {}, stamp)
     // A published page's head shows its name and description: announced at
     // the address it has once this write lands.
     const announced = Boolean(details && !group && impact.published)

@@ -146,6 +146,7 @@ describeEmulated('moving files between libraries (emulator)', () => {
       movedIds: new Set(['PHOTO', 'CARD']),
       rewriter,
       hostIds: new Set([SITE]),
+      uid: 'mover-1',
     })
     expect(result.failed).toBe(0)
     expect(result.documents).toBe(4)

@@ -22,6 +22,12 @@ import {
   rewriteBindingTokensDeep,
   type BindingDocRef,
 } from '@aglyn/aglyn/app-utils/binding-tokens'
+import {
+  contentActorFromActivity,
+  contentEditStamp,
+  parentPublishStamp,
+  versionPublishStamp,
+} from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { createResourceUid } from '@aglyn/aglyn/app-utils/create-resource-uid'
 import { formsOffPublishViolation } from '@aglyn/aglyn/app-utils/form-contract'
 import { hasConcurrentWrite, versionStamp } from '@aglyn/aglyn/app-utils/guarded-version-save'
@@ -558,12 +564,23 @@ export async function commitPagePublish(
         FieldValue.delete(),
       )
       const packed = encodeStoredNodes(read.prepared.storedNodes)
+      const writer = contentActorFromActivity(input.actor)
       tx.set(
         read.versionRef,
         {
           nodes: packed ? Buffer.from(packed) : read.prepared.storedNodes,
           ...(overridesWrite === undefined ? {} : { layoutStyleOverrides: overridesWrite }),
-          updatedAt: FieldValue.serverTimestamp(),
+          ...contentEditStamp(writer, FieldValue.serverTimestamp()),
+          ...versionPublishStamp(writer, FieldValue.serverTimestamp()),
+        },
+        { merge: true },
+      )
+      // Who made the page's content live, on the page as well as its version.
+      tx.set(
+        refs(firestore, hostId, pageId).page,
+        {
+          ...contentEditStamp(writer, FieldValue.serverTimestamp()),
+          ...parentPublishStamp(writer, FieldValue.serverTimestamp()),
         },
         { merge: true },
       )

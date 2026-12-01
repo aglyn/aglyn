@@ -181,6 +181,7 @@ function screenInput(patch: Partial<AiDraftInput> = {}): AiDraftInput {
     nodes: NODES,
     slug: 'pricing',
     layoutId: 'lay-site',
+    actor: { uid: 'uid-1', via: 'ai-job:job-1' },
     now: NOW,
     ...patch,
   }
@@ -236,6 +237,8 @@ describe('the screen draft’s document', () => {
       createdAt: NOW,
       updatedAt: NOW,
       createdBy: 'uid-1',
+      updatedBy: 'uid-1',
+      updatedVia: 'ai-job:job-1',
     })
     const screen = mockDocs.get('hosts/host-1/screens/job-page') ?? {}
     const stamps = new Set([
@@ -243,12 +246,14 @@ describe('the screen draft’s document', () => {
       'createdAt',
       'updatedAt',
       'createdBy',
+      'updatedBy',
+      'updatedVia',
     ])
     for (const key of Object.keys(screen)) {
       expect([key, AI_DRAFT_FIELDS.screen.includes(key) || stamps.has(key)]).toEqual([key, true])
     }
     const version = mockDocs.get(`hosts/host-1/screens/job-page/versions/${result.versionId}`) ?? {}
-    expect(Object.keys(version).sort()).toEqual([...AI_DRAFT_SCREEN_VERSION_FIELDS, 'createdAt', 'updatedAt', 'createdBy'].sort())
+    expect(Object.keys(version).sort()).toEqual([...AI_DRAFT_SCREEN_VERSION_FIELDS, 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'updatedVia'].sort())
     expect(version).toMatchObject({ screenId: 'job-page', hostId: 'host-1', displayName: AI_DRAFT_VERSION_NAME, layoutId: 'lay-site' })
     expect(Buffer.isBuffer(version['nodes'])).toBe(true)
     expect(decodeStoredNodes(version['nodes'])).toEqual(NODES)
@@ -315,7 +320,7 @@ describe('the screen draft serves nothing until a member publishes it', () => {
     const publisher = readFileSync(join(REPO_ROOT, 'apps/console/constants/screen-publishing.ts'), 'utf8')
     const publish = publisher.slice(publisher.indexOf('export async function publishScreenRoute('), publisher.indexOf('export async function syncScreenRouteEntries('))
     expect(publish).toContain('[`screens.${screenId}`]: path')
-    expect(publish).toContain('{ slug, publishedAt: Timestamp.now() }')
+    expect(publish).toContain('{ slug, publishedAt: Timestamp.now()')
 
     mockDocs.set('hosts/host-1', { ...mockDocs.get('hosts/host-1'), screens: { ...routingMap(), 'job-page': slug } })
     expect(findScreenIdByRoutePath(routingMap(), slug)).toBe('job-page')
@@ -436,6 +441,7 @@ describe('a later pass, and the listing', () => {
       kind: 'screen',
       hostId: 'host-1',
       id: 'job-page',
+      actor: { uid: 'uid-1', via: 'ai-job:job-1' },
       now: LATER,
       update: (nodes) => {
         const root = (nodes as Record<string, { nodes: string[] }>)[CANVAS_ROOT_ELEMENT_ID]
@@ -449,8 +455,12 @@ describe('a later pass, and the listing', () => {
     expect(added).toEqual({ ok: true, changed: true })
     const stored = await readAiDraftNodes(firestore, { kind: 'screen', hostId: 'host-1', id: 'job-page' })
     expect((stored?.nodes as unknown as Record<string, { nodes: string[] }>)[CANVAS_ROOT_ELEMENT_ID].nodes).toEqual(['s1', 's2'])
-    expect(mockDocs.get(`hosts/host-1/screens/job-page/versions/${stored?.versionId}`)?.['updatedAt']).toBe(LATER)
-    expect(await updateAiDraftNodes(firestore, { kind: 'screen', hostId: 'host-1', id: 'job-page', now: LATER, update: () => null })).toEqual({ ok: true, changed: false })
+    expect(mockDocs.get(`hosts/host-1/screens/job-page/versions/${stored?.versionId}`)).toMatchObject({
+      updatedAt: LATER,
+      updatedBy: 'uid-1',
+      updatedVia: 'ai-job:job-1',
+    })
+    expect(await updateAiDraftNodes(firestore, { kind: 'screen', hostId: 'host-1', id: 'job-page', actor: { uid: 'uid-1', via: 'ai-job:job-1' }, now: LATER, update: () => null })).toEqual({ ok: true, changed: false })
   })
 
   it('adds nothing to a draft a member deleted', async () => {
@@ -458,12 +468,12 @@ describe('a later pass, and the listing', () => {
     await writeAiDraft(firestore, screenInput())
     mockDocs.set('hosts/host-1/screens/job-page', { ...mockDocs.get('hosts/host-1/screens/job-page'), deletedAt: LATER })
     commits = []
-    expect(await updateAiDraftNodes(firestore, { kind: 'screen', hostId: 'host-1', id: 'job-page', now: LATER, update: (nodes) => nodes })).toEqual({
+    expect(await updateAiDraftNodes(firestore, { kind: 'screen', hostId: 'host-1', id: 'job-page', actor: { uid: 'uid-1', via: 'ai-job:job-1' }, now: LATER, update: (nodes) => nodes })).toEqual({
       ok: false,
       status: 404,
       error: 'The draft is no longer on the site',
     })
-    await writeAiDraftScreenSeo(firestore, { hostId: 'host-1', id: 'job-page', seo: { title: 'A title' }, now: LATER })
+    await writeAiDraftScreenSeo(firestore, { hostId: 'host-1', id: 'job-page', seo: { title: 'A title' }, actor: { uid: 'uid-1', via: 'ai-job:job-1' }, now: LATER })
     expect(commits).toEqual([])
     expect((await readAiDraft(firestore, { kind: 'screen', hostId: 'host-1', id: 'job-page' }))?.deleted).toBe(true)
   })
@@ -476,6 +486,7 @@ describe('a later pass, and the listing', () => {
       hostId: 'host-1',
       id: 'job-page',
       seo: { title: 'Generated title', description: 'Generated description.' },
+      actor: { uid: 'uid-1', via: 'ai-job:job-1' },
       now: LATER,
     })
     expect(mockDocs.get('hosts/host-1/screens/job-page')?.['seo']).toEqual({

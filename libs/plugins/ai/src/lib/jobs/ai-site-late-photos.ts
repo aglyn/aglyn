@@ -42,7 +42,7 @@ import {
 } from '../model/ai-site-photos'
 import { AI_DATASET_DRAFT_RESOURCE } from './ai-build-unit-outcome'
 import { aiOriginJobId } from './ai-job-draft-ids'
-import { readAiDraftNodes, updateAiDraftNodes } from './ai-job-drafts'
+import { aiJobContentActor, readAiDraftNodes, updateAiDraftNodes } from './ai-job-drafts'
 import { aiSiteProductPhotoSrc } from './ai-job-site-content'
 import { aiSiteDatasetPlacedPhotoDetails, aiSiteDatasetRecordsFromOwn } from './ai-job-site-datasets'
 import {
@@ -399,6 +399,7 @@ export async function aiSiteLatePhotos(
             kind: 'screen',
             hostId,
             id: page.screen,
+            actor: aiJobContentActor(job),
             now: input.now,
             update: (current) => aiSitePageWithPhotos(current, plan),
           })
