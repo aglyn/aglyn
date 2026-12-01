@@ -16,6 +16,7 @@
  */
 
 import type { HostActivityActor } from './activity-presenter'
+import { PLATFORM_BRAND_NAME } from './platform-brand'
 
 /*
  * WHO CHANGED A PAGE, ON THE PAGE ITSELF.
@@ -185,19 +186,19 @@ export function contentViaLabel(via: string | null | undefined): string | null {
     case 'connected-app':
       return name ? `via ${name}` : 'via a connected app'
     case 'ai-job':
-      return 'via Aglyn AI'
+      return `via ${PLATFORM_BRAND_NAME} AI`
     case 'assistant':
       return 'via the assistant'
     case 'system':
-      return 'by Aglyn'
+      return `by ${PLATFORM_BRAND_NAME}`
     default:
       return `via ${via}`
   }
 }
 
 /**
- * A stored writer as a history list prints it after "by": `you`, an address, `Aglyn`
- * for the platform's own jobs, the raw id when nothing better is known,
+ * A stored writer as a history list prints it after "by": `you`, an address, the platform's
+ * name (`PLATFORM_BRAND_NAME`) for its own jobs, the raw id when nothing better is known,
  * followed by the channel (`… via API key Zapier`). `null` when nobody is
  * recorded, which a list shows as no attribution rather than a guess.
  */
@@ -208,7 +209,7 @@ export function contentWriterLabel(
   if (!writer.by) return null
   const via = contentViaLabel(writer.via)
   let who: string
-  if (writer.by.startsWith('system:')) return 'Aglyn'
+  if (writer.by.startsWith('system:')) return PLATFORM_BRAND_NAME
   if (writer.by === 'api') {
     who = 'an integration'
   } else if (context.selfUid && writer.by === context.selfUid) {
