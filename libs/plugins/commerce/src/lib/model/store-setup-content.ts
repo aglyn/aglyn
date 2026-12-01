@@ -19,6 +19,7 @@ import { invalidOpeningHoursLines } from '@aglyn/aglyn/app-utils/local-business'
 import { COMMERCE_MAX_PRICE_USD } from './commerce'
 import {
   summarizeShippingCoverage,
+  describeRateConditions,
   type ShippingRate,
   type ShippingSettings,
   type ShippingTier,
@@ -549,6 +550,11 @@ function findLocation(
 }
 
 function rateSummary(rate: ShippingRate): string {
+  const conditions = describeRateConditions(rate)
+  return conditions ? `${rateKindSummary(rate)} (${conditions.toLowerCase()})` : rateKindSummary(rate)
+}
+
+function rateKindSummary(rate: ShippingRate): string {
   switch (rate.kind) {
     case 'flat':
       return rate.amountCents ? `${usd(rate.amountCents)} flat` : 'free'
@@ -562,6 +568,17 @@ function rateSummary(rate: ShippingRate): string {
       return rate.kind
   }
 }
+
+const RATE_KEPT_FIELDS = [
+  'minSubtotalCents',
+  'maxSubtotalCents',
+  'minSubtotalByCurrency',
+  'maxSubtotalByCurrency',
+  'minGrams',
+  'maxGrams',
+  'amountsByCurrency',
+  'freeOverByCurrency',
+] as const satisfies readonly (keyof ShippingRate)[]
 
 function applyShipping(state: StoreSetupState, change: StoreShippingChange, ids: StoreSetupIds): StoreSetupApplied {
   const current = (state.settings['shipping'] ?? {}) as ShippingSettings
@@ -610,7 +627,15 @@ function applyShipping(state: StoreSetupState, change: StoreShippingChange, ids:
     return fail(409, `"${existing.name}" is a carrier rate; change it in Shipping settings`)
   }
   const kind = change.kind as StoreShippingAiKind
+  // What this change does not speak to stays as the merchant set it: the
+  // rate's conditions (AGL-4255) and its figures in other currencies
+  // (AGL-4248).
+  const kept: Partial<ShippingRate> = {}
+  for (const key of RATE_KEPT_FIELDS) {
+    if (existing?.[key] !== undefined) (kept as Record<string, unknown>)[key] = existing[key]
+  }
   const rate: ShippingRate = {
+    ...kept,
     id: existing?.id ?? ids.rateId,
     zoneId,
     name: change.rateName as string,

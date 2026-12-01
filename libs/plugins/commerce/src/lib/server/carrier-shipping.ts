@@ -54,6 +54,8 @@ import * as CommerceModel from '../model'
 export interface CarrierShippingCart {
   subtotalCents: number
   totalGrams: number
+  /** The items subtotal in the shopper's currency, for a rate's own bound there (AGL-4255). */
+  shopperSubtotal?: CommerceModel.ShippingCart['shopperSubtotal']
   /** One parcel's dimensions, when the cart is one product that has them. */
   parcel?: Omit<PluginShippingParcel, 'weightGrams'>
 }
@@ -102,7 +104,11 @@ export async function planCheckoutShippingWithCarriers(input: {
   const tablePlan = () =>
     CommerceModel.planCheckoutShipping(
       settings,
-      { subtotalCents: cart.subtotalCents, totalGrams: cart.totalGrams },
+      {
+        subtotalCents: cart.subtotalCents,
+        totalGrams: cart.totalGrams,
+        ...(cart.shopperSubtotal ? { shopperSubtotal: cart.shopperSubtotal } : {}),
+      },
       input.destination.country,
     )
   if (!CommerceModel.hasCarrierRates(settings)) return tablePlan()
@@ -180,7 +186,11 @@ export async function planCheckoutShippingWithCarriers(input: {
   const table = CommerceModel.resolveCheckoutShippingOptions(
     settings,
     [country],
-    { subtotalCents: cart.subtotalCents, totalGrams: cart.totalGrams },
+    {
+      subtotalCents: cart.subtotalCents,
+      totalGrams: cart.totalGrams,
+      ...(cart.shopperSubtotal ? { shopperSubtotal: cart.shopperSubtotal } : {}),
+    },
   ).filter((option) => !hidden.has(option.rateId))
   // One option per name: two carrier rates quoting the same service keep the
   // cheaper, so a shopper never sees the same service twice.
