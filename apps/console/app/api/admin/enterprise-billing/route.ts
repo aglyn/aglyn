@@ -36,7 +36,7 @@ import { addAdminAudit } from '@aglyn/tenant-data-admin/server/admin-audit-write
 import { parseContractTerms } from '@aglyn/aglyn/app-utils/contract-terms'
 import {
   checkContractRates,
-  describeContractRateFailures,
+  settleContractRateCheck,
 } from '@aglyn/aglyn/app-utils/full-use-cost'
 import type { OrgContractTerms } from '@aglyn/aglyn/foundation'
 
@@ -284,8 +284,10 @@ async function handler(request: Request): Promise<Response> {
 
     // THE CONTRACT'S RATE CARD (AGL-4233), when the deal is provisioned with
     // one: the rates its additions and its usage past the contract sell at,
-    // each held to cost + 30% at full use. Refused here, before anything is
-    // created, exactly like the quote floor above.
+    // each rated against cost + 30% at full use. A rate under it is refused
+    // here, before anything is created, unless staff acknowledge it
+    // (`acknowledgeBelowFloor`, decided 2026-11-30), which records who
+    // accepted which rates on the terms.
     let contractTerms: OrgContractTerms | null = null
     if (plan === 'enterprise' && body?.contract && typeof body.contract === 'object') {
       const parsed = parseContractTerms(body.contract, {
@@ -306,17 +308,22 @@ async function handler(request: Request): Promise<Response> {
         } as never,
         parsed.rates,
       )
-      if (!rateCheck.ok) {
+      const settled = settleContractRateCheck(parsed.terms, rateCheck, {
+        acknowledge: body?.acknowledgeBelowFloor === true,
+        byUid: decoded.uid,
+      })
+      if (!settled.ok) {
         return Response.json(
           {
-            error: `These rates are under the contract floor: ${describeContractRateFailures(rateCheck)}.`,
-            code: 'contract_rate_floor',
+            error: settled.error,
+            code: settled.code,
+            acknowledgeable: settled.acknowledgeable,
             check: rateCheck,
           },
           { status: 400 },
         )
       }
-      contractTerms = parsed.terms
+      contractTerms = settled.terms
     }
 
     // POINT OF NO RETURN (AGL-1714). Everything above is a deterministic
@@ -580,6 +587,7 @@ async function handler(request: Request): Promise<Response> {
         priceId,
         customerId,
         ...(contractTerms ? { contract: contractTerms } : {}),
+        ...(contractTerms?.belowFloorAcknowledged ? { contractBelowFloorAcknowledged: true } : {}),
       },
       at: firebaseAdmin.firestore.FieldValue.serverTimestamp(),
     })

@@ -90,6 +90,10 @@ import {
   backfillMeteredItem,
   meteredBackfillDecision,
 } from '../../../../utils/server/metered-backfill'
+import {
+  endContractUsageSubscription,
+  ensureContractUsageSubscription,
+} from '../../../../utils/server/contract-billing'
 import { refreshScheduleTargetPhase } from '../../../../utils/server/billing-schedule'
 import {
   heldUpdateApplied,
@@ -1376,6 +1380,34 @@ async function handler(request: Request): Promise<Response> {
               priceId: decision.priceId,
               orgId: String(orgId),
             })
+          }
+          // A Custom contract's usage subscription (AGL-4233). A yearly
+          // contract that bills usage invoices it monthly on its own
+          // subscription; when the contract ends, stops billing usage or is
+          // monthly (its plan subscription carries the metered item), that
+          // subscription ends at its period's close. Both best effort,
+          // and both re-run on the plan subscription's next event.
+          const storedContract = orgSnapshot?.get('entitlements')?.contract
+          const customer = typeof object?.customer === 'string' ? object.customer : null
+          if (storedContract && customer) {
+            if (decision.reason === 'contract-usage-subscription') {
+              await ensureContractUsageSubscription({
+                secretKey: process.env.STRIPE_SECRET_KEY,
+                orgId: String(orgId),
+                customerId: customer,
+                planSubscription: object,
+              })
+            } else if (
+              canceled ||
+              storedContract.usageBilling !== true ||
+              decision.interval === 'month'
+            ) {
+              await endContractUsageSubscription({
+                secretKey: process.env.STRIPE_SECRET_KEY,
+                orgId: String(orgId),
+                customerId: customer,
+              })
+            }
           }
         }
 

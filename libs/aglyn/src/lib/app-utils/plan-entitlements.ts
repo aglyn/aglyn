@@ -1595,15 +1595,37 @@ export const CONTRACT_USAGE_RATE_KEYS = [
   'extraRunsUsdPer1k',
 ] as const satisfies ReadonlyArray<keyof OrgContractRates>
 
+/**
+ * The negotiable rates for the three pass-through meters (page views, media
+ * storage, form submissions), in the order the staff panel shows them. Unlike
+ * every other rate, `null` here is NOT "not sold": it is the published
+ * cost + 30% rate, and whether the three bill at all is
+ * `meteredInfraPassThrough`.
+ */
+export const CONTRACT_INFRA_RATE_KEYS = [
+  'pageViewsUsdPer1k',
+  'mediaStorageGbMonthlyUsd',
+  'formSubmissionsUsdPer1k',
+] as const satisfies ReadonlyArray<keyof OrgContractRates>
+
+export type ContractInfraRateKey = (typeof CONTRACT_INFRA_RATE_KEYS)[number]
+
 export type ContractNumericRateKey =
   | (typeof CONTRACT_ADDITION_RATE_KEYS)[number]
   | (typeof CONTRACT_USAGE_RATE_KEYS)[number]
+  | ContractInfraRateKey
 
 /** Every numeric rate key a contract carries. */
 export const CONTRACT_RATE_KEYS: readonly ContractNumericRateKey[] = [
   ...CONTRACT_ADDITION_RATE_KEYS,
   ...CONTRACT_USAGE_RATE_KEYS,
+  ...CONTRACT_INFRA_RATE_KEYS,
 ]
+
+/** Whether a rate key is one of the three pass-through meters'. */
+export function isContractInfraRateKey(key: string): key is ContractInfraRateKey {
+  return (CONTRACT_INFRA_RATE_KEYS as readonly string[]).includes(key)
+}
 
 /** A contract's rates with every default filled in. */
 export type ResolvedContractRates = {
@@ -1647,26 +1669,24 @@ export function defaultContractRates(): ResolvedContractRates {
     extraContactsUsdPer1k: pro.extraContactsUsdPer1k,
     extraEmailSendsUsdPer1k: pro.extraEmailSendsUsdPer1k,
     extraRunsUsdPer1k: pro.extraRunsUsdPer1k,
+    // The three pass-through meters bill at the published cost + 30% rate
+    // until a deal negotiates its own: `null` is that published rate.
+    pageViewsUsdPer1k: null,
+    mediaStorageGbMonthlyUsd: null,
+    formSubmissionsUsdPer1k: null,
     meteredInfraPassThrough: pro.meteredInfraPassThrough,
   }
 }
-
-/**
- * The default monthly ceiling on usage billing, as a share of the contract's
- * base monthly price (AGL-4233): 1 means usage can add at most one more
- * month's base price to a month's bill. A DEFAULT, not a decision — staff set
- * a figure per deal, and this one constant moves every deal that did not.
- */
-export const DEFAULT_CONTRACT_USAGE_CEILING_SHARE_OF_BASE = 1
 
 /** A contract's terms with every default filled in. */
 export interface ResolvedOrgContract {
   rates: ResolvedContractRates
   usageBilling: boolean
-  /** The month's ceiling in USD; 0 when there is none to bill under. */
-  usageCeilingMonthlyUsd: number
-  /** Whether the ceiling is the default rather than a figure staff set. */
-  usageCeilingIsDefault: boolean
+  /**
+   * The month's ceiling in USD, or `null` for none — the default (decided
+   * 2026-11-30): usage bills uncapped unless staff set a figure for the deal.
+   */
+  usageCeilingMonthlyUsd: number | null
   usageBillingFrom: string | null
   ceilingReachedMonth: string | null
 }
@@ -1719,19 +1739,13 @@ export function readOrgContract(
   if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return null
   if (resolvePlanComp(org)) return null
   if (!isCustomPricedPlan(resolveEffectivePlan(org))) return null
-  const base = Number(org?.subscription?.customMonthlyUsd ?? 0)
   const set = Number(stored.usageCeilingMonthlyUsd)
-  const hasSet = Number.isFinite(set) && set >= 0 && stored.usageCeilingMonthlyUsd != null
-  const ceiling = hasSet
-    ? set
-    : Number.isFinite(base) && base > 0
-      ? Math.round(base * DEFAULT_CONTRACT_USAGE_CEILING_SHARE_OF_BASE * 100) / 100
-      : 0
+  const ceiling =
+    stored.usageCeilingMonthlyUsd != null && Number.isFinite(set) && set > 0 ? set : null
   return {
     rates: resolveContractRates(stored.rates),
     usageBilling: stored.usageBilling === true,
     usageCeilingMonthlyUsd: ceiling,
-    usageCeilingIsDefault: !hasSet,
     usageBillingFrom:
       typeof stored.usageBillingFrom === 'string' && /^\d{4}-\d{2}$/.test(stored.usageBillingFrom)
         ? stored.usageBillingFrom
@@ -1742,8 +1756,8 @@ export function readOrgContract(
 }
 
 /**
- * Whether a contract bills usage for `month` at all: usage billing on, a
- * ceiling above zero, and the month at or after the one billing starts.
+ * Whether a contract bills usage for `month` at all: usage billing on, and
+ * the month at or after the one billing starts.
  * The ceiling being REACHED is not asked here — see
  * `contractUsageBillingOpen` — because a month that hit its ceiling still
  * bills up to it.
@@ -1753,7 +1767,6 @@ export function contractUsageBillsMonth(
   month: string = contractMonth(),
 ): boolean {
   if (!contract?.usageBilling) return false
-  if (!(contract.usageCeilingMonthlyUsd > 0)) return false
   return !contract.usageBillingFrom || month >= contract.usageBillingFrom
 }
 
@@ -1828,8 +1841,8 @@ export function contractAddonsMonthlyUsd(
 export interface ContractUsageBill {
   /** The cents that reach the invoice. */
   billedCents: number
-  /** The ceiling in cents; 0 when the month bills no usage. */
-  ceilingCents: number
+  /** The ceiling in cents; `null` when the deal has none (or bills no usage this month). */
+  ceilingCents: number | null
   /** Whether the month's measured usage reached the ceiling. */
   ceilingReached: boolean
 }
@@ -1837,7 +1850,7 @@ export interface ContractUsageBill {
 /**
  * Hold a month's measured usage cents to a contract's terms (AGL-4233): zero
  * for a month the contract does not bill (usage billing off, or not started
- * yet), and never more than the ceiling. A workspace with no contract is
+ * yet), and never more than the ceiling when the deal sets one. A workspace with no contract is
  * returned unchanged — this is only ever a contract's limit.
  */
 export function contractUsageBill(
@@ -1847,9 +1860,13 @@ export function contractUsageBill(
 ): ContractUsageBill {
   const contract = readOrgContract(org)
   const cents = Math.max(0, Math.round(Number(measuredCents) || 0))
-  if (!contract) return { billedCents: cents, ceilingCents: 0, ceilingReached: false }
+  if (!contract) return { billedCents: cents, ceilingCents: null, ceilingReached: false }
   if (!contractUsageBillsMonth(contract, month)) {
-    return { billedCents: 0, ceilingCents: 0, ceilingReached: false }
+    return { billedCents: 0, ceilingCents: null, ceilingReached: false }
+  }
+  // No ceiling (the default): every cent measured bills.
+  if (contract.usageCeilingMonthlyUsd === null) {
+    return { billedCents: cents, ceilingCents: null, ceilingReached: false }
   }
   const ceilingCents = Math.round(contract.usageCeilingMonthlyUsd * 100)
   return {
@@ -1878,6 +1895,29 @@ export function withoutContractCeilingFlag<T extends Partial<AglynOrgBilling> | 
       contract: { ...contract, ceilingReachedMonth: null },
     },
   } as T
+}
+
+/**
+ * A contract's NEGOTIATED per-unit rates for the three pass-through meters
+ * (AGL-4233), keyed by the metered rate name the usage estimate prices each
+ * unit under (`storagePerGbMonth`, `perPageView`, `perFormSubmission`), in
+ * USD per single unit (per GB-month for storage). Only the rates the deal
+ * negotiated are present: a missing key bills at the published cost + 30%
+ * rate. Empty for every workspace without a contract.
+ */
+export function contractInfraBilledRatesUsd(
+  org: Partial<AglynOrgBilling> | null | undefined,
+): Partial<Record<'storagePerGbMonth' | 'perPageView' | 'perFormSubmission', number>> {
+  const contract = readOrgContract(org)
+  if (!contract) return {}
+  const rates = contract.rates
+  const out: Partial<Record<'storagePerGbMonth' | 'perPageView' | 'perFormSubmission', number>> = {}
+  if (rates.mediaStorageGbMonthlyUsd != null) out.storagePerGbMonth = rates.mediaStorageGbMonthlyUsd
+  if (rates.pageViewsUsdPer1k != null) out.perPageView = rates.pageViewsUsdPer1k / 1000
+  if (rates.formSubmissionsUsdPer1k != null) {
+    out.perFormSubmission = rates.formSubmissionsUsdPer1k / 1000
+  }
+  return out
 }
 
 /**

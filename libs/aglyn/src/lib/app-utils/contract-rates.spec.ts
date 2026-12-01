@@ -18,12 +18,14 @@
 import { AI_CREDIT_BLOCK_MONTHLY_USD, AI_CREDITS_PER_BLOCK } from './ai-credit-blocks'
 import {
   ORG_COGS_UNIT_RATES_USD,
+  PAGE_VIEW_CDN_REQUEST_COST_USD,
   PLAN_PRICING,
   POS_REGISTER_ADDON_MONTHLY_USD,
   aiCreditsQuotaPerUnit,
   checkApiRequestQuota,
   checkDataStorageQuota,
   checkSeatQuota,
+  contractInfraBilledRatesUsd,
   contractMonth,
   contractUsageBill,
   defaultContractRates,
@@ -41,6 +43,7 @@ import {
   checkContractRates,
   contractAdditionFloor,
   describeContractRateFailures,
+  settleContractRateCheck,
 } from './full-use-cost'
 import { parseContractTerms } from './contract-terms'
 
@@ -75,6 +78,10 @@ describe('the default rate card is the public Pro rates, read from code (AGL-423
       extraContactsUsdPer1k: pro.extraContactsUsdPer1k,
       extraEmailSendsUsdPer1k: pro.extraEmailSendsUsdPer1k,
       extraRunsUsdPer1k: pro.extraRunsUsdPer1k,
+      // The pass-through meters: `null` is the published cost + 30% rate.
+      pageViewsUsdPer1k: null,
+      mediaStorageGbMonthlyUsd: null,
+      formSubmissionsUsdPer1k: null,
       meteredInfraPassThrough: pro.meteredInfraPassThrough,
     })
   })
@@ -105,7 +112,7 @@ describe('a Custom workspace WITHOUT a rate card is unchanged (AGL-4233)', () =>
     expect(orgListPriceMonthlyUsd({ ...(org as object), seatAddons: { hosts: 3 } } as never)).toBe(5000)
     expect(contractUsageBill(org, THIS_MONTH, 12_345)).toEqual({
       billedCents: 12_345,
-      ceilingCents: 0,
+      ceilingCents: null,
       ceilingReached: false,
     })
     expect(orgSellsAiCreditBlocks(org)).toBe(false)
@@ -218,6 +225,17 @@ describe('usage past the contract bills automatically, up to the ceiling (AGL-42
     expect(contractUsageBill(priced, THIS_MONTH, 90_000).billedCents).toBe(40_000)
   })
 
+  it('with no ceiling set (the default), a month bills every cent it measured', () => {
+    const org = custom({ usageBilling: true, usageBillingFrom: THIS_MONTH })
+    expect(readOrgContract(org)?.usageCeilingMonthlyUsd).toBeNull()
+    expect(contractUsageBill(org, THIS_MONTH, 9_000_000)).toEqual({
+      billedCents: 9_000_000,
+      ceilingCents: null,
+      ceilingReached: false,
+    })
+    expect(resolvePlanPricing(org).extraApiRequestsUsdPer1k).toBe(0.5)
+  })
+
   it('usage billing off keeps today’s hard caps exactly', () => {
     const org = custom({ usageBilling: false, usageCeilingMonthlyUsd: 400 })
     expect(contractUsageBill(org, THIS_MONTH, 10_000).billedCents).toBe(0)
@@ -274,6 +292,25 @@ describe('the contract rate guard: cost + 30% at full use (AGL-4233)', () => {
     expect(verdict.checks.map((check) => check.key)).not.toContain('posRegisterMonthlyUsd')
   })
 
+  it('a negotiated page-view, media-storage or form rate is rated like any other', () => {
+    const rates = {
+      ...defaultContractRates(),
+      pageViewsUsdPer1k: 0.1,
+      mediaStorageGbMonthlyUsd: 0.05,
+      formSubmissionsUsdPer1k: 0.2,
+    }
+    const verdict = checkContractRates(custom({}), rates)
+    expect(verdict.failures.map((check) => check.key)).toEqual(['pageViewsUsdPer1k'])
+    expect(verdict.failures[0].unitCostUsd).toBeCloseTo(
+      (ORG_COGS_UNIT_RATES_USD.perPageView + PAGE_VIEW_CDN_REQUEST_COST_USD) * 1000,
+      6,
+    )
+    // Empty (cost + 30%) is never rated: it IS the floor's own rate.
+    expect(checkContractRates(custom({}), defaultContractRates()).checks.map((c) => c.key)).not.toContain(
+      'pageViewsUsdPer1k',
+    )
+  })
+
   it('an addition re-rates the whole contract against the quote floor', () => {
     expect(contractAdditionFloor(custom({}), { hosts: 1 }).ok).toBe(true)
     const thin = {
@@ -284,10 +321,139 @@ describe('the contract rate guard: cost + 30% at full use (AGL-4233)', () => {
   })
 })
 
+describe('page views, media storage and form submissions: cost + 30%, or the deal’s rate (AGL-4233)', () => {
+  it('bill at the published rate unless the deal negotiated one', () => {
+    expect(contractInfraBilledRatesUsd(custom({ usageBilling: true }))).toEqual({})
+    expect(
+      contractInfraBilledRatesUsd(
+        custom({
+          usageBilling: true,
+          rates: { pageViewsUsdPer1k: 0.9, mediaStorageGbMonthlyUsd: 0.04, formSubmissionsUsdPer1k: 0.1 },
+        }),
+      ),
+    ).toEqual({ perPageView: 0.0009, storagePerGbMonth: 0.04, perFormSubmission: 0.0001 })
+    // No contract, no negotiated rate.
+    expect(contractInfraBilledRatesUsd(custom())).toEqual({})
+  })
+
+  it('staff input stores a typed rate, and empty or null as nothing', () => {
+    const parsed = parseContractTerms(
+      { rates: { pageViewsUsdPer1k: '0.9', mediaStorageGbMonthlyUsd: '', formSubmissionsUsdPer1k: null } },
+      { setBy: 'staff-1' },
+    )
+    expect(parsed.terms?.rates).toEqual({ pageViewsUsdPer1k: 0.9 })
+  })
+})
+
+describe('below the floor: warn, and save only when staff accept it (AGL-4233)', () => {
+  const NOW = Date.UTC(2026, 10, 30, 12)
+  const below = () => {
+    const rates = { ...defaultContractRates(), extraHostMonthlyUsd: 0.5 }
+    return checkContractRates(custom({}), rates)
+  }
+
+  it('a rate card that clears saves as it is, and drops an earlier acceptance', () => {
+    const verdict = checkContractRates(custom({}), defaultContractRates())
+    const settled = settleContractRateCheck(
+      { rates: {}, belowFloorAcknowledged: { byUid: 'x', atMs: 1, rates: {} } },
+      verdict,
+      { acknowledge: false, byUid: 'staff-1' },
+    )
+    expect(settled.ok).toBe(true)
+    expect(settled.belowFloor).toBe(false)
+    expect(settled.terms).toEqual({ rates: {} })
+  })
+
+  it('under the floor without acceptance: a warning with the figures, nothing saved', () => {
+    const settled = settleContractRateCheck({ rates: { extraHostMonthlyUsd: 0.5 } }, below(), {
+      acknowledge: false,
+      byUid: 'staff-1',
+    })
+    expect(settled.ok).toBe(false)
+    expect(settled.code).toBe('contract_rate_floor')
+    expect(settled.acknowledgeable).toBe(true)
+    expect(settled.error).toMatch(/Extra site \(per month\) at \$0\.50 is under \$3\.\d+/)
+  })
+
+  it('accepted: saved, naming who, when, and each rate under its floor', () => {
+    const settled = settleContractRateCheck({ rates: { extraHostMonthlyUsd: 0.5 } }, below(), {
+      acknowledge: true,
+      byUid: 'staff-1',
+      nowMs: NOW,
+    })
+    expect(settled.ok).toBe(true)
+    expect(settled.belowFloor).toBe(true)
+    const accepted = settled.terms?.belowFloorAcknowledged
+    expect(accepted?.byUid).toBe('staff-1')
+    expect(accepted?.atMs).toBe(NOW)
+    expect(Object.keys(accepted?.rates ?? {})).toEqual(['extraHostMonthlyUsd'])
+    expect(accepted?.rates.extraHostMonthlyUsd?.rateUsd).toBe(0.5)
+    expect(accepted?.rates.extraHostMonthlyUsd?.floorUsd).toBeGreaterThan(0.5)
+  })
+
+  it('an unbounded unit cost cannot be accepted: there is no figure to accept', () => {
+    const verdict = {
+      ok: false,
+      checks: [],
+      failures: [
+        {
+          key: 'extraHostMonthlyUsd' as const,
+          rateUsd: 10,
+          unitCostUsd: Number.POSITIVE_INFINITY,
+          floorUsd: Number.POSITIVE_INFINITY,
+          ok: false,
+        },
+      ],
+    }
+    const settled = settleContractRateCheck({}, verdict, { acknowledge: true, byUid: 'staff-1' })
+    expect(settled.ok).toBe(false)
+    expect(settled.acknowledgeable).toBe(false)
+  })
+
+  it('a customer addition at an ACCEPTED rate is not held; the same rate unaccepted is', () => {
+    // A base that clears the quote floor with a little to spare, and enough
+    // sites at $0.50 to spend that spare many times over.
+    const base = { status: 'active', interval: 'month', customMonthlyUsd: 2600 }
+    const contract = { rates: { extraHostMonthlyUsd: 0.5 } }
+    const unaccepted = { ...(custom(contract) as object), subscription: base } as never
+    expect(contractAdditionFloor(unaccepted, { hosts: 60 }).ok).toBe(false)
+
+    const settled = settleContractRateCheck(contract, below(), {
+      acknowledge: true,
+      byUid: 'staff-1',
+      nowMs: NOW,
+    })
+    const accepted = { ...(custom(settled.terms as never) as object), subscription: base } as never
+    expect(contractAdditionFloor(accepted, { hosts: 60 }).ok).toBe(true)
+  })
+
+  it('an accepted rate does not cover a base under the quote floor', () => {
+    const contract = { rates: { extraHostMonthlyUsd: 0.5 } }
+    const settled = settleContractRateCheck(contract, below(), { acknowledge: true, byUid: 'staff-1' })
+    const thin = {
+      ...(custom(settled.terms as never) as object),
+      subscription: { status: 'active', interval: 'month', customMonthlyUsd: 10 },
+    } as never
+    expect(contractAdditionFloor(thin, { hosts: 1 }).ok).toBe(false)
+  })
+
+  it('a rate changed since it was accepted is held again', () => {
+    const settled = settleContractRateCheck({ rates: { extraHostMonthlyUsd: 0.5 } }, below(), {
+      acknowledge: true,
+      byUid: 'staff-1',
+    })
+    const moved = {
+      ...(custom({ ...settled.terms, rates: { extraHostMonthlyUsd: 0.25 } }) as object),
+      subscription: { status: 'active', interval: 'month', customMonthlyUsd: 2600 },
+    } as never
+    expect(contractAdditionFloor(moved, { hosts: 60 }).ok).toBe(false)
+  })
+})
+
 describe('staff input becomes stored terms (AGL-4233)', () => {
   const NOW = Date.UTC(2026, 10, 16, 12)
 
-  it('stores only the rates that differ from Pro, and the ceiling as a figure', () => {
+  it('stores only the rates that differ from Pro, and no ceiling by default', () => {
     const parsed = parseContractTerms(
       {
         rates: { extraSeatMonthlyUsd: '3', extraHostMonthlyUsd: 20, posRegisterMonthlyUsd: null },
@@ -299,7 +465,7 @@ describe('staff input becomes stored terms (AGL-4233)', () => {
     expect(parsed.terms).toEqual({
       rates: { extraSeatMonthlyUsd: 3, posRegisterMonthlyUsd: null },
       usageBilling: true,
-      usageCeilingMonthlyUsd: 5000,
+      usageCeilingMonthlyUsd: null,
       usageBillingFrom: '2026-12',
       ceilingReachedMonth: null,
       setBy: 'staff-1',
@@ -320,12 +486,31 @@ describe('staff input becomes stored terms (AGL-4233)', () => {
     expect(parsed.terms?.usageCeilingMonthlyUsd).toBe(250)
   })
 
-  it('refuses a negative rate, and usage billing with no ceiling to bill under', () => {
+  it('an absent ceiling keeps the deal’s figure; null or empty clears it', () => {
+    const previous = { usageBilling: true, usageCeilingMonthlyUsd: 300, usageBillingFrom: '2026-09' }
+    const kept = parseContractTerms({ usageBilling: true }, { previous, setBy: 'staff-1' })
+    expect(kept.terms?.usageCeilingMonthlyUsd).toBe(300)
+    for (const cleared of [null, '']) {
+      const parsed = parseContractTerms(
+        { usageBilling: true, usageCeilingMonthlyUsd: cleared },
+        { previous, setBy: 'staff-1' },
+      )
+      expect(parsed.ok).toBe(true)
+      expect(parsed.terms?.usageCeilingMonthlyUsd).toBeNull()
+    }
+  })
+
+  it('refuses a negative rate, and a ceiling of zero or less', () => {
     expect(
       parseContractTerms({ rates: { extraSeatMonthlyUsd: -1 } }, { setBy: 'staff-1' }).ok,
     ).toBe(false)
-    const noCeiling = parseContractTerms({ usageBilling: true }, { baseMonthlyUsd: 0, setBy: 'staff-1' })
-    expect(noCeiling.ok).toBe(false)
-    expect(noCeiling.error).toMatch(/ceiling/)
+    for (const ceiling of [0, -5, 'abc']) {
+      const parsed = parseContractTerms(
+        { usageBilling: true, usageCeilingMonthlyUsd: ceiling },
+        { setBy: 'staff-1' },
+      )
+      expect(parsed.ok).toBe(false)
+      expect(parsed.error).toMatch(/ceiling/)
+    }
   })
 })

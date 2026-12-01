@@ -751,10 +751,41 @@ export interface OrgContractRates {
   /** USD per 1,000 workflow and action runs past the contract. */
   extraRunsUsdPer1k?: number | null
   /**
+   * USD per GB-month of media storage past the contract. Absent or `null`
+   * is the published pass-through rate (cost + 30%). Billed only while
+   * `meteredInfraPassThrough` is on.
+   */
+  mediaStorageGbMonthlyUsd?: number | null
+  /** USD per 1,000 page views past the contract; absent or `null` is cost + 30%. */
+  pageViewsUsdPer1k?: number | null
+  /** USD per 1,000 form submissions past the contract; absent or `null` is cost + 30%. */
+  formSubmissionsUsdPer1k?: number | null
+  /**
    * Page views, media storage and form submissions past the contract,
-   * passed through at cost + 30% — the same meter Pro carries.
+   * billed at cost + 30% (the same meter Pro carries) unless the three rates
+   * above name a negotiated figure. Off, they are hard caps.
    */
   meteredInfraPassThrough?: boolean
+}
+
+/**
+ * A rate card staff saved under the cost + 30% floor on purpose
+ * (AGL-4233): who accepted it, when, and each rate below its floor as it
+ * stood then. A customer addition is not held for review over a rate listed
+ * here; it is rated as though that rate sat at its floor.
+ */
+export interface OrgContractBelowFloorAcknowledgement {
+  /** The staff uid that accepted the rates. */
+  byUid: string
+  /** When, in epoch milliseconds. */
+  atMs: number
+  /** Each rate under its floor, keyed by `OrgContractRates` key. */
+  rates: Partial<
+    Record<
+      keyof OrgContractRates,
+      { rateUsd: number; floorUsd: number; unitCostUsd: number }
+    >
+  >
 }
 
 /**
@@ -772,13 +803,19 @@ export interface OrgContractTerms {
   usageBilling?: boolean
   /**
    * The most usage billing one calendar month may add, in USD. At it, usage
-   * stops billing and the hard caps return until the month turns.
+   * stops billing and the hard caps return until the month turns. Absent or
+   * `null` is NO ceiling, the default: usage bills uncapped.
    */
-  usageCeilingMonthlyUsd?: number
+  usageCeilingMonthlyUsd?: number | null
   /** First month (`YYYY-MM`, UTC) usage billing applies to. */
   usageBillingFrom?: string
   /** The month (`YYYY-MM`, UTC) usage reached the ceiling, written by the rollup. */
   ceilingReachedMonth?: string | null
+  /**
+   * Present when staff saved rates under the cost + 30% floor on purpose;
+   * absent when every rate clears it. Rewritten on every save.
+   */
+  belowFloorAcknowledged?: OrgContractBelowFloorAcknowledgement
   /** The staff uid that last set the terms. */
   setBy?: string
   /** When the terms were last set, in epoch milliseconds. */

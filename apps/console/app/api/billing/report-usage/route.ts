@@ -1111,7 +1111,8 @@ async function handler(request: Request): Promise<Response> {
       /*
        * A CUSTOM CONTRACT'S USAGE, HELD TO ITS TERMS (AGL-4233). Its usage
        * past the contract bills only for a month its contract bills (usage
-       * billing on, and started), and never past its monthly ceiling. The POS
+       * billing on, and started), and never past its monthly ceiling when the
+       * deal sets one (none is the default, so it bills uncapped). The POS
        * fee above is not usage past a contract and is left out of the hold.
        * A workspace with no contract passes through unchanged.
        */
@@ -1138,7 +1139,7 @@ async function handler(request: Request): Promise<Response> {
               orgId,
               orgName: String(orgData?.name ?? orgData?.displayName ?? '').trim(),
               month,
-              ceiling: formatOperatorAlertAmount(contractBill.ceilingCents),
+              ceiling: formatOperatorAlertAmount(contractBill.ceilingCents ?? 0),
             },
             orgId,
           })
@@ -1442,8 +1443,8 @@ async function handler(request: Request): Promise<Response> {
           screensOverCapHostIds: screenCaps.overCapHostIds,
           billedCents,
           // A Custom contract's measured usage before its hold, and the
-          // ceiling it was held to (AGL-4233), so the audit doc shows what the
-          // ceiling withheld.
+          // ceiling it was held to (AGL-4233; `null` when the deal has none), so
+          // the audit doc shows what the ceiling withheld.
           ...(readOrgContract(orgData)
             ? {
                 contractMeasuredCents: Math.max(0, measuredCents - offlinePosFeeCents),

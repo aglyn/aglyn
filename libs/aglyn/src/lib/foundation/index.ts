@@ -77,6 +77,7 @@ export type {
   OrgBrandingProfile,
   OrgCrmAssignmentRule,
   OrgCrmHostSettings,
+  OrgContractBelowFloorAcknowledgement,
   OrgContractRates,
   OrgContractTerms,
   OrgCrmRoundRobin,

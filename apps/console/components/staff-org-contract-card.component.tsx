@@ -48,6 +48,8 @@ interface ContractState {
   defaults: ResolvedContractRates
   additionKeys: ContractNumericRateKey[]
   usageKeys: ContractNumericRateKey[]
+  /** Page views, media storage, form submissions: empty is cost + 30%. */
+  infraKeys: ContractNumericRateKey[]
   active: boolean
   usageCeilingMonthlyUsd: number | null
   baseMonthlyUsd: number | null
@@ -85,9 +87,11 @@ export interface StaffOrgContractCardProps {
 /**
  * A Custom contract's rate card (AGL-4233): what its additions and its usage
  * past the contract sell at, the contracted amounts they sit on top of, and
- * whether usage bills automatically up to a monthly ceiling. Empty fields are
- * the public Pro rates; a rate under cost + 30% at full use is refused by the
- * route with the figures, which this card shows.
+ * whether usage bills automatically, uncapped or up to a monthly ceiling.
+ * Empty fields are the public Pro rates (cost + 30% for page views, media
+ * storage and form submissions); an empty ceiling is none. A rate under
+ * cost + 30% at full use WARNS with the route's figures, and saves only once
+ * staff confirm it below the floor.
  */
 export default function StaffOrgContractCard({ orgId }: StaffOrgContractCardProps) {
   const { data: user } = useUser()
@@ -95,9 +99,12 @@ export default function StaffOrgContractCard({ orgId }: StaffOrgContractCardProp
   const [state, setState] = useState<ContractState | null>(null)
   const [rates, setRates] = useState<Record<string, string>>({})
   const [usageBilling, setUsageBilling] = useState(true)
+  const [infraPassThrough, setInfraPassThrough] = useState(true)
   const [ceiling, setCeiling] = useState('')
   const [busy, setBusy] = useState(false)
   const [refusal, setRefusal] = useState<string | null>(null)
+  /** The route's below-floor warning, waiting on staff to confirm it. */
+  const [belowFloor, setBelowFloor] = useState<string | null>(null)
 
   const call = useCallback(
     async (payload: Record<string, unknown>) => {
@@ -119,13 +126,14 @@ export default function StaffOrgContractCard({ orgId }: StaffOrgContractCardProp
     const negotiated = (next.stored?.rates ?? {}) as Record<string, number | null>
     setRates(
       Object.fromEntries(
-        [...next.additionKeys, ...next.usageKeys].map((key) => [
+        [...next.additionKeys, ...next.usageKeys, ...(next.infraKeys ?? [])].map((key) => [
           key,
           key in negotiated ? (negotiated[key] === null ? '' : String(negotiated[key])) : '',
         ]),
       ),
     )
     setUsageBilling(next.stored ? next.stored.usageBilling === true : true)
+    setInfraPassThrough(next.rates.meteredInfraPassThrough)
     setCeiling(
       next.stored?.usageCeilingMonthlyUsd != null
         ? String(next.stored.usageCeilingMonthlyUsd)
@@ -137,26 +145,41 @@ export default function StaffOrgContractCard({ orgId }: StaffOrgContractCardProp
     if (user) void load()
   }, [load, user])
 
-  const save = async () => {
+  const save = async (acknowledgeBelowFloor = false) => {
     if (busy) return
     setBusy(true)
     setRefusal(null)
     try {
       const { ok, body } = await call({
         action: 'set',
+        ...(acknowledgeBelowFloor ? { acknowledgeBelowFloor: true } : {}),
         contract: {
-          rates: Object.fromEntries(
-            Object.entries(rates).filter(([, value]) => value.trim() !== ''),
-          ),
+          rates: {
+            ...Object.fromEntries(
+              Object.entries(rates).filter(([, value]) => value.trim() !== ''),
+            ),
+            meteredInfraPassThrough: infraPassThrough,
+          },
           usageBilling,
+          // Empty is no ceiling, the default.
           usageCeilingMonthlyUsd: ceiling.trim() === '' ? null : ceiling,
         },
       })
       if (!ok) {
+        // Under the floor is a WARNING staff may accept, not a refusal.
+        if (body?.code === 'contract_rate_floor' && body?.acknowledgeable) {
+          setBelowFloor(String(body?.error ?? 'Some rates are under the contract floor'))
+          return
+        }
+        setBelowFloor(null)
         setRefusal(String(body?.error ?? 'The rate card was not saved'))
         return
       }
-      enqueueSnackbar('Contract rates saved', { variant: 'success' })
+      setBelowFloor(null)
+      enqueueSnackbar(
+        body?.belowFloor ? 'Contract rates saved below the floor' : 'Contract rates saved',
+        { variant: body?.belowFloor ? 'warning' : 'success' },
+      )
       await load()
     } finally {
       setBusy(false)
@@ -179,6 +202,7 @@ export default function StaffOrgContractCard({ orgId }: StaffOrgContractCardProp
     }
   }
 
+  const isInfra = (key: ContractNumericRateKey) => Boolean(state?.infraKeys?.includes(key))
   const rateField = (key: ContractNumericRateKey) => (
     <TextField
       key={key}
@@ -187,12 +211,18 @@ export default function StaffOrgContractCard({ orgId }: StaffOrgContractCardProp
       label={CONTRACT_RATE_LABELS[key]}
       value={rates[key] ?? ''}
       placeholder={
-        state?.defaults[key] == null ? 'Not sold' : `$${state.defaults[key]} (Pro)`
+        isInfra(key)
+          ? 'Cost + 30%'
+          : state?.defaults[key] == null
+            ? 'Not sold'
+            : `$${state.defaults[key]} (Pro)`
       }
       helperText={
         state && state.rates[key] !== state.defaults[key]
           ? `Negotiated: ${state.rates[key] === null ? 'not sold' : `$${state.rates[key]}`}`
-          : 'Pro rate'
+          : isInfra(key)
+            ? 'Cost + 30%'
+            : 'Pro rate'
       }
       slotProps={{ inputLabel: { shrink: true } }}
       onChange={(event) =>
@@ -261,12 +291,10 @@ export default function StaffOrgContractCard({ orgId }: StaffOrgContractCardProp
               type="number"
               label="Monthly ceiling on usage billing (USD)"
               value={ceiling}
-              placeholder={
-                state.baseMonthlyUsd ? `$${state.baseMonthlyUsd} (the base price)` : ''
-              }
+              placeholder="No ceiling"
               helperText={
-                'At the ceiling, usage stops billing and the hard caps apply until the month turns. ' +
-                'Staff get an alert.'
+                'Empty is no ceiling: usage bills uncapped. With a figure, usage stops billing ' +
+                'at it and the hard caps apply until the month turns. Staff get an alert.'
               }
               slotProps={{ inputLabel: { shrink: true } }}
               onChange={(event) => setCeiling(event.target.value)}
@@ -277,10 +305,54 @@ export default function StaffOrgContractCard({ orgId }: StaffOrgContractCardProp
               </Alert>
             ) : null}
             <Stack spacing={1.5}>{state.usageKeys.map(rateField)}</Stack>
-            {!state.check.ok ? (
-              <Alert severity="error">
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={infraPassThrough}
+                  onChange={(event) => setInfraPassThrough(event.target.checked)}
+                />
+              }
+              label="Bill page views, media storage and form submissions past the contract"
+            />
+            {infraPassThrough ? (
+              <>
+                <Typography variant="caption" color="text.secondary">
+                  {'Leave a field empty to bill at cost + 30%.'}
+                </Typography>
+                <Stack spacing={1.5}>{(state.infraKeys ?? []).map(rateField)}</Stack>
+              </>
+            ) : null}
+            {state.stored?.belowFloorAcknowledged ? (
+              <Alert severity="info">
+                {`Saved below the contract floor on ${new Date(
+                  state.stored.belowFloorAcknowledged.atMs,
+                ).toLocaleDateString()}: ` +
+                  Object.keys(state.stored.belowFloorAcknowledged.rates)
+                    .map((key) => CONTRACT_RATE_LABELS[key as ContractNumericRateKey] ?? key)
+                    .join(', ') +
+                  '. Customer additions at these rates are not held for review.'}
+              </Alert>
+            ) : !state.check.ok ? (
+              <Alert severity="warning">
                 {'Under the contract floor (cost + 30% at full use): ' +
                   state.check.failures.map((check) => CONTRACT_RATE_LABELS[check.key]).join(', ')}
+              </Alert>
+            ) : null}
+            {belowFloor ? (
+              <Alert
+                severity="warning"
+                action={
+                  <Button
+                    color="inherit"
+                    size="small"
+                    disabled={busy}
+                    onClick={() => void save(true)}
+                  >
+                    {'Save below floor'}
+                  </Button>
+                }
+              >
+                {belowFloor}
               </Alert>
             ) : null}
             {refusal ? <Alert severity="error">{refusal}</Alert> : null}

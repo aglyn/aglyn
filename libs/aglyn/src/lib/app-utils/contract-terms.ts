@@ -20,7 +20,6 @@
 import type { OrgContractRates, OrgContractTerms } from '../foundation'
 import {
   CONTRACT_RATE_KEYS,
-  DEFAULT_CONTRACT_USAGE_CEILING_SHARE_OF_BASE,
   contractMonth,
   defaultContractRates,
   nextContractMonth,
@@ -31,7 +30,9 @@ import {
 /**
  * Staff input for a Custom contract's terms (AGL-4233), as the staff panel
  * and the provisioning door post it. Every field is optional: an absent rate
- * is the public Pro rate, an absent ceiling is the default.
+ * is the public Pro rate (cost + 30% for the three pass-through meters); an
+ * absent ceiling keeps the deal's previous one, and `null` or `''` is no
+ * ceiling.
  */
 export interface ContractTermsInput {
   rates?: Record<string, unknown> | null
@@ -49,22 +50,16 @@ export type ParsedContractTerms =
   | { ok: true; terms: OrgContractTerms; rates: ResolvedContractRates; error?: undefined }
   | { ok: false; error: string; terms?: undefined; rates?: undefined }
 
-/** The default monthly ceiling for a deal at `baseMonthlyUsd` a month. */
-export function defaultContractUsageCeilingUsd(baseMonthlyUsd: number): number {
-  const base = Number(baseMonthlyUsd)
-  if (!Number.isFinite(base) || base <= 0) return 0
-  return Math.round(base * DEFAULT_CONTRACT_USAGE_CEILING_SHARE_OF_BASE * 100) / 100
-}
-
 /**
  * Turn staff input into the stored terms (AGL-4233).
  *
  * - A rate is stored ONLY where it differs from the public Pro rate, so a
  *   deal that negotiated nothing keeps tracking the Pro price list. `null`
- *   is stored: it means "not sold on this deal".
- * - The ceiling is always stored as a figure, the default when none was
- *   given, because the org document the rollup reads does not carry the
- *   negotiated base it is derived from.
+ *   is stored: it means "not sold on this deal". For the three pass-through
+ *   meters `null` is the default (cost + 30%), so it is never stored.
+ * - No ceiling is the default (decided 2026-11-30): usage bills uncapped.
+ *   A ceiling staff type is stored as a figure; an absent one keeps the
+ *   previous figure, and `null` / `''` clears it.
  * - Turning usage billing ON starts it the calendar month after (UTC):
  *   usage already accrued this month was never quoted as billable. Leaving
  *   it on keeps the month it started.
@@ -88,7 +83,9 @@ export function parseContractTerms(
     const raw = rawRates[key]
     if (raw === undefined || raw === '') continue
     if (raw === null) {
-      stored[key] = null
+      // `null` is "not sold" — except where it is already the default (the
+      // pass-through meters' cost + 30%), which is never stored.
+      if (defaults[key] !== null) stored[key] = null
       continue
     }
     const value = Number(raw)
@@ -105,29 +102,28 @@ export function parseContractTerms(
   }
 
   const usageBilling = input?.usageBilling === true
-  let ceiling: number
+  let ceiling: number | null
   const rawCeiling = input?.usageCeilingMonthlyUsd
-  if (rawCeiling === undefined || rawCeiling === null || rawCeiling === '') {
+  if (rawCeiling === undefined) {
+    // Not posted: keep the deal's figure, if it has one. None is the default.
     const previous = Number(context.previous?.usageCeilingMonthlyUsd)
     ceiling =
-      context.previous?.usageCeilingMonthlyUsd != null && Number.isFinite(previous)
+      context.previous?.usageCeilingMonthlyUsd != null && Number.isFinite(previous) && previous > 0
         ? previous
-        : defaultContractUsageCeilingUsd(Number(context.baseMonthlyUsd ?? 0))
+        : null
+  } else if (rawCeiling === null || rawCeiling === '') {
+    ceiling = null
   } else {
     ceiling = Number(rawCeiling)
-    if (!Number.isFinite(ceiling) || ceiling < 0 || ceiling > CONTRACT_USAGE_CEILING_MAX_USD) {
+    if (!Number.isFinite(ceiling) || ceiling <= 0 || ceiling > CONTRACT_USAGE_CEILING_MAX_USD) {
       return {
         ok: false,
-        error: `The monthly ceiling must be a number from 0 to ${CONTRACT_USAGE_CEILING_MAX_USD}`,
+        error:
+          `The monthly ceiling must be a number above 0 and at most ${CONTRACT_USAGE_CEILING_MAX_USD}, ` +
+          'or empty for no ceiling',
       }
     }
     ceiling = Math.round(ceiling * 100) / 100
-  }
-  if (usageBilling && !(ceiling > 0)) {
-    return {
-      ok: false,
-      error: 'Set a monthly ceiling above $0 to bill usage past the contract',
-    }
   }
 
   const nowMs = context.nowMs ?? Date.now()

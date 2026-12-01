@@ -18,9 +18,12 @@
 import {
   CONTRACT_ADDON_KIND_METADATA,
   contractAddonLookupKey,
+  isMeteredPriceId,
+  meteredPriceId,
   type AddonKind,
   type BillingInterval,
 } from '@aglyn/tenant-data-admin/server/billing-addons'
+import { isLiveSubscriptionStatus } from '@aglyn/aglyn/app-utils/org-billing-doc'
 import type { StripeCall } from './immediate-charge'
 
 /**
@@ -118,4 +121,173 @@ export function contractBillsOnNextInvoice(subscription: {
   collection_method?: string | null
 } | null | undefined): boolean {
   return subscription?.collection_method === 'send_invoice'
+}
+
+/*==========================================================================
+ * A YEARLY CONTRACT'S USAGE BILLS MONTHLY (AGL-4233, decided 2026-11-30)
+ *
+ * Usage past a contract invoices every month, on its own invoice, whatever
+ * the contract's own interval. A monthly contract carries the shared monthly
+ * metered item on its plan subscription, like Pro. A yearly one cannot: Stripe
+ * refuses mixed intervals on one subscription, and the yearly metered price
+ * would hold a year of usage until renewal. So a yearly contract's usage rides
+ * a SEPARATE monthly subscription on the same customer, carrying only the
+ * monthly metered price. The meter is keyed by customer, so the rollup's one
+ * event per month lands on it unchanged and invoices at that month's close.
+ *
+ * The usage subscription carries no `metadata.orgId`, so the webhook's plan
+ * mirror skips it (it is not the plan); its invoices still resolve to the
+ * workspace by customer, so tax records, receipts and dunning treat them as
+ * any other Aglyn invoice. It is tagged `metadata.contractUsageOrgId`, which
+ * is how it is found again.
+ *=========================================================================*/
+
+/** The metadata key that marks a contract's monthly usage subscription. */
+export const CONTRACT_USAGE_SUBSCRIPTION_METADATA = 'contractUsageOrgId'
+
+/** Whether a contract on this plan interval bills its usage on its own monthly subscription. */
+export function contractUsageBillsOnOwnSubscription(planInterval: string | null | undefined): boolean {
+  return planInterval === 'year'
+}
+
+async function stripeFetch(
+  secretKey: string,
+  method: 'GET' | 'POST',
+  path: string,
+  body?: URLSearchParams,
+  idempotencyKey?: string,
+): Promise<any> {
+  const response = await fetch(`https://api.stripe.com/v1/${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${secretKey}`,
+      ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+    },
+    ...(body ? { body: body.toString() } : {}),
+  })
+  const payload = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(payload?.error?.message ?? `Stripe ${path} failed`)
+  return payload
+}
+
+async function liveSubscriptions(secretKey: string, customerId: string): Promise<any[]> {
+  const list = await stripeFetch(
+    secretKey,
+    'GET',
+    `subscriptions?customer=${encodeURIComponent(customerId)}&status=all&limit=100`,
+  )
+  return (list?.data ?? []).filter((subscription: any) =>
+    isLiveSubscriptionStatus(subscription?.status),
+  )
+}
+
+const isUsageSubscriptionOf = (orgId: string) => (subscription: any) =>
+  subscription?.metadata?.[CONTRACT_USAGE_SUBSCRIPTION_METADATA] === orgId
+
+/**
+ * Make sure a yearly contract's usage has a monthly subscription to invoice
+ * on. Resumes one that was set to end, creates one when there is none, and
+ * creates nothing when ANY live subscription on the customer already carries
+ * a metered item: two metered items on one customer would bill every event
+ * twice. Best effort: errors are logged and answered `'not-attached'`, and
+ * the webhook asks again on the plan subscription's next event.
+ */
+export async function ensureContractUsageSubscription(options: {
+  secretKey: string
+  orgId: string
+  customerId: string
+  /** The contract's (yearly) plan subscription, whose collection terms it copies. */
+  planSubscription: any
+}): Promise<'present' | 'resumed' | 'created' | 'not-attached'> {
+  const { secretKey, orgId, customerId, planSubscription } = options
+  const priceId = meteredPriceId('month')
+  if (!priceId) {
+    console.warn('[contract-usage] no monthly metered price is configured', { orgId })
+    return 'not-attached'
+  }
+  try {
+    const live = await liveSubscriptions(secretKey, customerId)
+    const own = live.find(isUsageSubscriptionOf(orgId))
+    if (own) {
+      if (!own.cancel_at_period_end) return 'present'
+      await stripeFetch(
+        secretKey,
+        'POST',
+        `subscriptions/${encodeURIComponent(String(own.id))}`,
+        new URLSearchParams({ cancel_at_period_end: 'false' }),
+      )
+      return 'resumed'
+    }
+    const metered = live.some((subscription: any) =>
+      (subscription?.items?.data ?? []).some((item: any) => isMeteredPriceId(item?.price?.id)),
+    )
+    if (metered) return 'present'
+
+    const collection =
+      planSubscription?.collection_method === 'send_invoice' ? 'send_invoice' : 'charge_automatically'
+    const params = new URLSearchParams({
+      customer: customerId,
+      'items[0][price]': priceId,
+      collection_method: collection,
+      description: 'Usage past your agreement, billed monthly',
+      proration_behavior: 'none',
+      [`metadata[${CONTRACT_USAGE_SUBSCRIPTION_METADATA}]`]: orgId,
+    })
+    if (collection === 'send_invoice') {
+      params.set('days_until_due', String(Number(planSubscription?.days_until_due) || 30))
+    }
+    const paymentMethod = planSubscription?.default_payment_method
+    const paymentMethodId = typeof paymentMethod === 'string' ? paymentMethod : paymentMethod?.id
+    if (collection === 'charge_automatically' && paymentMethodId) {
+      params.set('default_payment_method', String(paymentMethodId))
+    }
+    if (planSubscription?.automatic_tax?.enabled === true) {
+      params.set('automatic_tax[enabled]', 'true')
+    }
+    await stripeFetch(
+      secretKey,
+      'POST',
+      'subscriptions',
+      params,
+      // Two deliveries racing must not mint two usage subscriptions: that
+      // would invoice every meter event twice.
+      `contract-usage:${orgId}:${String(planSubscription?.id ?? '')}`,
+    )
+    return 'created'
+  } catch (error) {
+    console.error('[contract-usage] usage subscription not ensured', { orgId, error })
+    return 'not-attached'
+  }
+}
+
+/**
+ * End a contract's monthly usage subscription when usage billing stops or
+ * the contract ends: at the period's end, so the usage already reported in
+ * it still invoices. Answers how many were set to end. Best effort.
+ */
+export async function endContractUsageSubscription(options: {
+  secretKey: string
+  orgId: string
+  customerId: string
+}): Promise<number> {
+  const { secretKey, orgId, customerId } = options
+  try {
+    const live = await liveSubscriptions(secretKey, customerId)
+    let ended = 0
+    for (const subscription of live.filter(isUsageSubscriptionOf(orgId))) {
+      if (subscription.cancel_at_period_end) continue
+      await stripeFetch(
+        secretKey,
+        'POST',
+        `subscriptions/${encodeURIComponent(String(subscription.id))}`,
+        new URLSearchParams({ cancel_at_period_end: 'true' }),
+      )
+      ended += 1
+    }
+    return ended
+  } catch (error) {
+    console.error('[contract-usage] usage subscription not ended', { orgId, error })
+    return 0
+  }
 }

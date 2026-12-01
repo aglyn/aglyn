@@ -356,6 +356,44 @@ describe('a Custom contract sells its additions at its own rates (AGL-4233)', ()
   })
 })
 
+describe('a rate staff accepted below the floor is not held again (AGL-4233)', () => {
+  // A base that clears its quote floor with a little to spare, and enough
+  // sites at $0.50 to spend that spare many times over.
+  const thinBase = () => {
+    mockBillingDoc = {
+      ...mockBillingDoc,
+      subscription: { status: 'active', interval: 'month', customMonthlyUsd: 2600 },
+    }
+  }
+
+  it('unaccepted, the same addition is held for staff', async () => {
+    thinBase()
+    customOrg({ rates: { extraHostMonthlyUsd: 0.5 } })
+    const post = loadAddons()
+    const response = await call(post, { action: 'set', kind: 'hosts', quantity: 60 })
+    expect(response.status).toBe(409)
+    expect((await response.json()).code).toBe('contract_review')
+  })
+
+  it('accepted by staff, the addition is sold at that rate', async () => {
+    thinBase()
+    customOrg({
+      rates: { extraHostMonthlyUsd: 0.5 },
+      belowFloorAcknowledged: {
+        byUid: 'staff-1',
+        atMs: 1,
+        rates: { extraHostMonthlyUsd: { rateUsd: 0.5, floorUsd: 3.8435, unitCostUsd: 2.8708 } },
+      },
+    })
+    const post = loadAddons()
+    const response = await call(post, { action: 'set', kind: 'hosts', quantity: 60 })
+    expect(response.status).toBe(200)
+    expect(mockAlerts).toEqual([])
+    const [price] = posts('/v1/prices')
+    expect(price.get('unit_amount')).toBe('50')
+  })
+})
+
 describe('a Custom deal WITHOUT a rate card is unchanged (AGL-4233)', () => {
   it('sells no contract kind, and a purchase is refused before Stripe is asked for a price', async () => {
     customOrg()

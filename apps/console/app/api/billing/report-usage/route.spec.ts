@@ -1400,6 +1400,17 @@ describe('a Custom contract bills usage past it, held to its terms (AGL-4233)', 
     expect(event?.get('payload[value]')).toBe('100')
   })
 
+  it('with no ceiling (the default), a closed month bills every cent it measured', async () => {
+    seedContract({ usageBilling: true, usageBillingFrom: CLOSED })
+    mockDocs.set(`orgs/org-1/apiUsage/${CLOSED}`, { count: 1_000_000 })
+    expect((await runSweep(loadRoute())).status).toBe(200)
+    const rollup = mockDocs.get(`orgs/org-1/usage/${CLOSED}`)!
+    expect(rollup['contractMeasuredCents']).toBeGreaterThan(100)
+    expect(rollup['contractCeilingCents']).toBeNull()
+    expect(rollup['billedCents']).toBe(rollup['contractMeasuredCents'])
+    expect(mockAlertCalls.map((call) => call.type)).not.toContain('billing.contractUsageCeiling')
+  })
+
   it('a month before usage billing started bills nothing', async () => {
     seedContract({ usageBilling: true, usageCeilingMonthlyUsd: 1000, usageBillingFrom: OPEN })
     mockDocs.set(`orgs/org-1/apiUsage/${CLOSED}`, { count: 1_000_000 })

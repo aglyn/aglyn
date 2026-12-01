@@ -18,8 +18,16 @@
 // Imported from BOTH graphs — the staff pages (client) and the App Routes
 // that refuse a quote or a discount — so it may import neither entry barrel,
 // for the reason `margin-utilization.ts` states at its own head.
-import type { AglynOrgBilling, OrgDiscount, OrgPlan, OrgSeatAddons } from '../foundation'
+import type {
+  AglynOrgBilling,
+  OrgContractBelowFloorAcknowledgement,
+  OrgContractTerms,
+  OrgDiscount,
+  OrgPlan,
+  OrgSeatAddons,
+} from '../foundation'
 import {
+  CONTRACT_ADDITION_RATE_KEYS,
   CONTRACT_ADDON_RATE_KEY,
   CONTRACT_RATE_KEYS,
   STRIPE_PROCESSOR_FEE_PCT,
@@ -39,6 +47,7 @@ import {
   netOfProcessorFee,
   orgListPriceMonthlyUsd,
   resolveCollaboratorSeatPool,
+  resolveContractRates,
   resolveOrgEntitlements,
   type OrgDiscountTerms,
   type ResolvedOrgEntitlements,
@@ -714,8 +723,10 @@ export function couponCaseLabel(one: Pick<CouponFullUseCase, 'plan' | 'interval'
  * A Custom deal's additions and usage past its contract sell at the rates
  * its rate card names. Each must clear what a quote clears: cost + 30%
  * (`FULL_USE_QUOTE_MULTIPLE`) after Stripe's percentage fee, against what ONE
- * unit of it costs at full use. A rate below that is refused for staff with
- * the figures, the same way `orgFullUseFloor` refuses a quote.
+ * unit of it costs at full use. A rate below that WARNS staff with the
+ * figures and saves only when staff acknowledge it (decided 2026-11-30):
+ * `settleContractRateCheck` records who accepted which rates, and
+ * `contractAdditionFloor` then stops holding customer additions over them.
  *
  * The fixed 30¢ of Stripe's fee is not spread over a per-unit rate: it is
  * charged once per invoice, and the quote floor already carries it.
@@ -757,6 +768,15 @@ function usageUnitCostUsd(key: ContractNumericRateKey): number | null {
       return rates.perEmailSend * 1000
     case 'extraRunsUsdPer1k':
       return rates.perRun * 1000
+    // The three pass-through meters, at what a unit PAST the band costs:
+    // a billed page view carries its CDN requests as well as its weight,
+    // exactly as the published cost + 30% rate prices it.
+    case 'mediaStorageGbMonthlyUsd':
+      return rates.storagePerGbMonth
+    case 'pageViewsUsdPer1k':
+      return (rates.perPageView + PAGE_VIEW_CDN_REQUEST_COST_USD) * 1000
+    case 'formSubmissionsUsdPer1k':
+      return rates.perFormSubmission * 1000
     case 'extraAssistCreditsUsdPer1k': {
       // Read from the AI plugin's declared band, never restated here: core
       // does not import a plugin. Unregistered, the rate cannot be costed,
@@ -871,16 +891,27 @@ export const CONTRACT_RATE_LABELS: Readonly<Record<ContractNumericRateKey, strin
   extraContactsUsdPer1k: 'CRM records (per 1,000)',
   extraEmailSendsUsdPer1k: 'Marketing email (per 1,000)',
   extraRunsUsdPer1k: 'Workflow and action runs (per 1,000)',
+  pageViewsUsdPer1k: 'Page views (per 1,000)',
+  mediaStorageGbMonthlyUsd: 'Media storage (per GB-month)',
+  formSubmissionsUsdPer1k: 'Form submissions (per 1,000)',
 }
 
-/** The staff sentence a refused rate card states. Staff-facing: it names Aglyn's cost. */
+/** A per-unit rate in USD, to the cent, or to four places under a dollar. */
+function rateText(value: number): string {
+  if (!Number.isFinite(value)) return 'unbounded'
+  if (Math.abs(value) >= 1) return `$${value.toFixed(2)}`
+  // Four places, trimmed back to no fewer than two: $0.10, $0.0349.
+  return `$${value.toFixed(4).replace(/0{1,2}$/, '')}`
+}
+
+/** The staff sentence a below-floor rate card states. Staff-facing: it names Aglyn's cost. */
 export function describeContractRateFailures(verdict: ContractRateVerdict): string {
   return verdict.failures
     .map((check) =>
       Number.isFinite(check.floorUsd)
-        ? `${CONTRACT_RATE_LABELS[check.key]} at ${usd(check.rateUsd)} is under ` +
-          `${usd(check.floorUsd)} (${FULL_USE_QUOTE_MULTIPLE.toFixed(2)}× a unit's full-use cost of ` +
-          `${usd(check.unitCostUsd)}, net of Stripe)`
+        ? `${CONTRACT_RATE_LABELS[check.key]} at ${rateText(check.rateUsd)} is under ` +
+          `${rateText(check.floorUsd)} (${FULL_USE_QUOTE_MULTIPLE.toFixed(2)}× a unit's full-use cost of ` +
+          `${rateText(check.unitCostUsd)}, net of Stripe)`
         : `${CONTRACT_RATE_LABELS[check.key]} cannot be rated — a unit's full-use cost is unbounded. ` +
           'Bound its band with an entitlement override first',
     )
@@ -888,9 +919,118 @@ export function describeContractRateFailures(verdict: ContractRateVerdict): stri
 }
 
 /**
+ * What a staff save does with the guard's verdict (AGL-4233, decided
+ * 2026-11-30: WARN BUT ALLOW).
+ *
+ * - Every rate clears: saved, and any earlier acknowledgement is dropped.
+ * - Some rate is under its floor and staff did not acknowledge it: refused
+ *   with the figures (`contract_rate_floor`, `acknowledgeable: true`), so the
+ *   panel can show the warning and ask again.
+ * - Staff acknowledged it: saved, with `belowFloorAcknowledged` naming who,
+ *   when, and each rate under its floor as it stood.
+ * - A rate whose unit cost is UNBOUNDED cannot be acknowledged: there is no
+ *   figure to accept, and the fix is bounding that band first.
+ */
+export type SettledContractRateCheck =
+  | {
+      ok: true
+      terms: OrgContractTerms
+      belowFloor: boolean
+      error?: undefined
+      code?: undefined
+      acknowledgeable?: undefined
+    }
+  | {
+      ok: false
+      error: string
+      code: 'contract_rate_floor'
+      acknowledgeable: boolean
+      check: ContractRateVerdict
+      terms?: undefined
+      belowFloor?: undefined
+    }
+
+export function settleContractRateCheck(
+  terms: OrgContractTerms,
+  check: ContractRateVerdict,
+  options: { acknowledge: boolean; byUid: string; nowMs?: number },
+): SettledContractRateCheck {
+  const rest: OrgContractTerms = { ...terms }
+  delete rest.belowFloorAcknowledged
+  if (check.ok) return { ok: true, terms: rest, belowFloor: false }
+  const acknowledgeable = check.failures.every((failure) => Number.isFinite(failure.floorUsd))
+  if (!options.acknowledge || !acknowledgeable) {
+    return {
+      ok: false,
+      code: 'contract_rate_floor',
+      acknowledgeable,
+      check,
+      error: acknowledgeable
+        ? `These rates are under the contract floor: ${describeContractRateFailures(check)}. ` +
+          'Save again to accept them below the floor.'
+        : `These rates cannot be rated: ${describeContractRateFailures(check)}.`,
+    }
+  }
+  const acknowledgement: OrgContractBelowFloorAcknowledgement = {
+    byUid: options.byUid,
+    atMs: options.nowMs ?? Date.now(),
+    rates: Object.fromEntries(
+      check.failures.map((failure) => [
+        failure.key,
+        {
+          rateUsd: failure.rateUsd,
+          floorUsd: Math.round(failure.floorUsd * 10_000) / 10_000,
+          unitCostUsd: Math.round(failure.unitCostUsd * 10_000) / 10_000,
+        },
+      ]),
+    ),
+  }
+  return { ok: true, terms: { ...rest, belowFloorAcknowledged: acknowledgement }, belowFloor: true }
+}
+
+/**
+ * The org as the addition hold rates it: every addition rate staff accepted
+ * below its floor is lifted TO that floor, so the margin staff knowingly gave
+ * up is not counted against the customer. A rate that has moved since it was
+ * accepted is not lifted.
+ */
+function withAcknowledgedRatesAtFloor(
+  org: Partial<AglynOrgBilling> | null | undefined,
+): Partial<AglynOrgBilling> | null | undefined {
+  const contract = org?.entitlements?.contract as OrgContractTerms | undefined
+  const accepted = contract?.belowFloorAcknowledged?.rates
+  if (!org || !contract || !accepted) return org
+  const rates: Record<string, unknown> = { ...(contract.rates ?? {}) }
+  // Compared on the RESOLVED rate: a Pro default accepted below its floor
+  // is not stored on the card, and is lifted all the same.
+  const resolved = resolveContractRates(contract.rates)
+  let lifted = false
+  for (const key of CONTRACT_ADDITION_RATE_KEYS) {
+    const entry = accepted[key]
+    if (!entry || !Number.isFinite(entry.floorUsd)) continue
+    if (resolved[key] !== entry.rateUsd) continue
+    rates[key] = entry.floorUsd
+    lifted = true
+  }
+  if (!lifted) return org
+  return {
+    ...org,
+    entitlements: {
+      ...org.entitlements,
+      contract: { ...contract, rates: rates as OrgContractTerms['rates'] },
+    },
+  } as Partial<AglynOrgBilling>
+}
+
+/**
  * The whole contract after an addition, against the quote floor (AGL-4233):
  * the negotiated base plus every addition at the contract's rates, against
  * `FULL_USE_QUOTE_MULTIPLE` × the full-use cost of everything it then sells.
+ *
+ * A rate staff saved below its floor on purpose is rated AT its floor here
+ * (`withAcknowledgedRatesAtFloor`), so an addition is held only for a
+ * shortfall staff did not accept: a base under the quote floor, a band or a
+ * cost that moved, or a default rate that fell under its floor since.
  */
 export function contractAdditionFloor(
   org: Partial<AglynOrgBilling> | null | undefined,
@@ -898,7 +1038,7 @@ export function contractAdditionFloor(
 ): FullUseFloorResult {
   return orgFullUseFloor(
     {
-      ...(org ?? {}),
+      ...(withAcknowledgedRatesAtFloor(org) ?? {}),
       seatAddons,
     },
     { multiple: FULL_USE_QUOTE_MULTIPLE },
