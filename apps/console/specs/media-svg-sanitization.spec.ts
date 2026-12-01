@@ -167,6 +167,13 @@ const storageFile = () => ({
 })
 
 jest.mock('@aglyn/tenant-data-admin', () => ({
+  // The original optimizer as a pass-through: these cases are about other
+  // gates. `media-original-at-upload.spec.ts` covers its wiring.
+  optimizeMediaOriginal: async ({ buffer }: { buffer: Buffer }) => ({ buffer }),
+  optimizeStoredMediaOriginal: async () => null,
+  mediaOriginalWantsDisplayCopy: (from: unknown) => !from,
+  uploadedOriginalQuarantineKeys: () => null,
+  quarantinedUploadedOriginalRefusal: async () => null,
   // The REAL document fields and derived paths (AGL-3486): pure helpers the
   // routes spread into the media document and drop objects by.
   mediaVariantDocFields: jest.requireActual(

@@ -607,8 +607,15 @@ Image optimization is automatic, with nothing to set:
   position a phone records — are left out of every copy a visitor receives.
 - An image larger than **2560 pixels** on its long edge is delivered at 2560, in its own
   format, so a phone photo pasted into a page does not cost visitors several megabytes.
-- Your original is kept exactly as you uploaded it. **Download file** always gives it
-  back byte for byte, and [File info](#file-info) still reads its details.
+- A JPEG, PNG or WebP is optimized when you upload it, so your library stores a lighter
+  file and your storage goes further: it is turned upright, kept to at most 2560 pixels
+  on its long edge, and compressed again in its own format (a PNG without losing a
+  single pixel, transparency included). Its title, caption, keywords, creator,
+  copyright, credit and camera stay in the file and show in
+  [File info](#file-info); its GPS position does not. When compressing again would not
+  make the file smaller, it is kept exactly as you uploaded it. GIFs, SVGs, video,
+  audio and documents are always kept exactly as uploaded.
+- **Download file** gives back the file your library stores.
 - Images already in your library pick up improvements to this on their own, the first
   time each one is viewed after the change.
 
@@ -948,14 +955,17 @@ width the asset does not have is not an error and not a resize — the URL's pla
 is served instead, so a `?w=200` request answers with the full-size image. Check the
 drawer's [delivery line](#delivery-line) to see which widths a given file has.
 
-The plain URL, with no `?w=`, serves the image itself — except for a JPEG, PNG or WebP
-that is larger than 2560 pixels on its long edge, carries details such as a GPS position,
-or relies on a camera's rotation flag. Those are served as a copy in the same format:
-upright, at most 2560 pixels on the long edge, with the details removed. Only the
-original counts toward your storage; the copies are rebuilt from it whenever needed.
+The plain URL, with no `?w=`, serves the image itself. An image uploaded since originals
+are optimized at upload is already upright, at most 2560 pixels on its long edge and free
+of its GPS position, so that is what is served. An older JPEG, PNG or WebP — or one that
+compressing again could not make smaller — that is larger than 2560 pixels on its long
+edge, carries details such as a GPS position, or relies on a camera's rotation flag is
+served as a copy in the same format: upright, at most 2560 pixels on the long edge, with
+the details removed. Only the stored file counts toward your storage; the copies are
+rebuilt from it whenever needed.
 
 `?download=1` on the same URL makes the response save rather than open in a tab, and it
-always serves the original file exactly as uploaded. Both parameters are read after
+always serves the stored file. Both parameters are read after
 every access check, so neither widens what is served, and both are part of the cache
 key, so they cannot bleed into each other.
 
