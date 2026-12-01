@@ -57,6 +57,10 @@ let mockUidSeq = 0
 /** Objects written to the storage bucket, by path. */
 let mockObjects = new Map<string, { bytes: number; contentType: string }>()
 let mockQuarantined = false
+/** Each `enabled` the v1 create handed the optimizer (AGL-4259). */
+let mockOptimizeEnabled: unknown[] = []
+/** The member who created the API key, as the workspace holds them now. */
+let mockKeyMaker: Record<string, unknown> | null = null
 
 class MockIncrement {
   mockBy = 0
@@ -194,12 +198,31 @@ jest.mock('@aglyn/tenant-data-admin', () => {
     ...apiHttp,
     // The original optimizer as a pass-through: these cases are about other
     // gates. `media-original-at-upload.spec.ts` covers its wiring.
-    optimizeMediaOriginal: async ({ buffer }: { buffer: Buffer }) => ({ buffer }),
+    optimizeMediaOriginal: async ({ buffer, enabled }: { buffer: Buffer; enabled?: boolean }) => {
+      mockOptimizeEnabled.push(enabled)
+      return { buffer }
+    },
     optimizeStoredMediaOriginal: async () => null,
     mediaOriginalWantsDisplayCopy: (from: unknown) => !from,
     uploadedOriginalQuarantineKeys: () => null,
     quarantinedUploadedOriginalRefusal: async () => null,
-    verifyApiKey: async () => ({ orgId: 'org-1', keyId: 'key-1', scopes: mockScopes }),
+    verifyApiKey: async () => ({
+      orgId: 'org-1',
+      keyId: 'key-1',
+      scopes: mockScopes,
+      createdBy: 'key-maker',
+    }),
+    // The key's creator, and the REAL permission catalog (AGL-4259): the
+    // preset, a custom role's map and their own permissions decide, never a
+    // role compared by name.
+    resolveOrgMembership: async (uid: string, orgId: string) =>
+      mockKeyMaker && uid === 'key-maker'
+        ? { orgId, member: { $id: uid, ...mockKeyMaker } }
+        : null,
+    memberHasOrgPermission: async (_orgId: string, member: unknown, key: string) =>
+      jest
+        .requireActual('../../../libs/aglyn/src/lib/app-utils/org-permissions')
+        .resolveOrgPermissions(member)[key] === true,
     // The REAL document fields (AGL-3486): a pure helper the route spreads
     // into the media document.
     mediaVariantDocFields: jest.requireActual(
@@ -402,6 +425,8 @@ beforeEach(() => {
   mockScopes = ['media:read', 'media:write']
   mockUidSeq = 0
   mockQuarantined = false
+  mockOptimizeEnabled = []
+  mockKeyMaker = null
   process.env['NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET'] = 'test-bucket'
 })
 
@@ -754,5 +779,40 @@ describe('POST /v1/media refuses a video while uploads are paused (AGL-2830)', (
 
     expect(retried.status).toBe(201)
     expect(originals()).toHaveLength(1)
+  })
+})
+
+describe('POST /v1/media `optimize` (AGL-4259)', () => {
+  it('follows the workspace setting when left out: compressed by default', async () => {
+    expect((await upload(png())).status).toBe(201)
+    expect(mockOptimizeEnabled).toEqual([true])
+  })
+
+  it('follows a workspace that turned compression off', async () => {
+    mockOrg = { ...mockOrg, compressImagesOnUpload: false }
+    expect((await upload(png())).status).toBe(201)
+    expect(mockOptimizeEnabled).toEqual([false])
+  })
+
+  it('honours false when the key was created by a member holding the permission', async () => {
+    mockKeyMaker = { role: 'admin' }
+    expect((await upload({ ...png(), optimize: false })).status).toBe(201)
+    expect(mockOptimizeEnabled).toEqual([false])
+  })
+
+  it('honours false for a custom grant to an editor', async () => {
+    mockKeyMaker = { role: 'editor', permissions: { 'org.uploadUncompressedMedia': true } }
+    expect((await upload({ ...png(), optimize: false })).status).toBe(201)
+    expect(mockOptimizeEnabled).toEqual([false])
+  })
+
+  it('ignores false — compresses, never refuses — for a default member, a removed grant or a departed creator', async () => {
+    mockKeyMaker = { role: 'editor' }
+    expect((await upload({ ...png(), optimize: false })).status).toBe(201)
+    mockKeyMaker = { role: 'admin', permissions: { 'org.uploadUncompressedMedia': false } }
+    expect((await upload({ ...png(), optimize: false })).status).toBe(201)
+    mockKeyMaker = null
+    expect((await upload({ ...png(), optimize: false })).status).toBe(201)
+    expect(mockOptimizeEnabled).toEqual([true, true, true])
   })
 })

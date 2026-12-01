@@ -199,6 +199,15 @@ export interface AglynOrganization extends AglynDocument {
    * two were split.
    */
   defaultMediaScope?: 'org' | 'host'
+  /**
+   * Compress images on upload (AGL-4259). Absent or `true`: a JPEG, PNG or
+   * WebP is stored optimized — upright, at most 2560 px on its long edge,
+   * re-encoded, its location removed. `false`: every upload is stored exactly
+   * as it arrived, using more storage. Server-written through
+   * `/api/orgs/settings`, by a member holding `org.settings` and
+   * `org.uploadUncompressedMedia`; read with `compressesImagesOnUpload`.
+   */
+  compressImagesOnUpload?: boolean
   /** The CRM's organization-wide settings (AGL-2613) — see `OrgCrmSettings`. */
   crm?: OrgCrmSettings
   /** The plan staff asked the workspace to move to (AGL-3466). */

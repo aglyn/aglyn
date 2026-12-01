@@ -303,6 +303,17 @@ export const CORE_ORG_PERMISSION_ENTRIES: readonly OrgPermissionEntry[] = [
     label: 'Edit the workspace media library',
     description: 'Upload, change, move and remove the files in the media library every site shares.',
   },
+  // Compress images on upload (AGL-4259): images are stored optimized unless
+  // a member holding this key says otherwise, for one upload or, with
+  // `org.settings` as well, for the whole workspace. Owners and admins only by
+  // default, because an uncompressed image costs the workspace storage.
+  {
+    key: 'org.uploadUncompressedMedia',
+    group: 'datasets',
+    label: 'Upload images without compression',
+    description:
+      'Upload an image exactly as it is, without resizing or compressing it, and, with Organization settings, turn off Compress images on upload for the workspace. Uncompressed images use more storage.',
+  },
   {
     key: 'org.eraseRecords',
     group: 'datasets',

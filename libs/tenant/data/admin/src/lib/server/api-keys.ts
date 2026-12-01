@@ -270,6 +270,13 @@ export interface VerifiedApiKey {
    * for a document written before the field was required.
    */
   name: string
+  /**
+   * The member who created the key. A key acts for the workspace, not for
+   * them; this is read only where a call's effect is a member's permission
+   * rather than a scope — `optimize: false` on a media upload (AGL-4259),
+   * honoured while they still hold "Upload images without compression".
+   */
+  createdBy?: string
 }
 
 // ── Pure helpers (unit-tested; no I/O) ──────────────────────────────────────
@@ -440,6 +447,7 @@ export async function verifyApiKey(
     keyId: data.keyId,
     scopes: data.scopes ?? [],
     name: String(data.name ?? ''),
+    ...(data.createdBy ? { createdBy: String(data.createdBy) } : {}),
   }
 }
 

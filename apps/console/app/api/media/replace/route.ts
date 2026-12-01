@@ -85,6 +85,7 @@ import {
   scheduleMediaDeliveryCopies,
 } from '../../../../utils/server/media-delivery-copies'
 import { createHash, randomUUID } from 'crypto'
+import { uploadCompresses } from '../../../../utils/server/media-compression'
 import { invalidIdTokenResponse } from '../../_lib/invalid-id-token-response'
 
 const SIGNED_URL_TTL_MS = 15 * 60 * 1000
@@ -436,6 +437,7 @@ async function handler(request: Request): Promise<Response> {
       original = await optimizeStoredMediaOriginal({
         contentType,
         sizeBytes: uploadedBytes,
+        enabled: await uploadCompresses(scope, body?.['optimize']),
         readSource: async () => (await staged.download())[0],
         save: (bytes) => staged.save(bytes, { contentType }).then(() => undefined),
       })
@@ -541,6 +543,7 @@ async function handler(request: Request): Promise<Response> {
       original = await optimizeMediaOriginal({
         buffer: svg ? svg.buffer : uploaded,
         contentType,
+        enabled: await uploadCompresses(scope, body?.['optimize']),
       })
       buffer = original.buffer
       uploadedBytes = buffer.length

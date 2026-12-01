@@ -205,10 +205,17 @@ function describe(error: unknown): string {
 export async function optimizeMediaOriginal(options: {
   buffer: Buffer
   contentType: string
+  /**
+   * The upload's compression decision (`resolveUploadCompression`). `false`
+   * stores the upload exactly as it came, with no `optimizedFrom`, so the
+   * display copy covers its delivery as it did before. Default `true`.
+   */
+  enabled?: boolean
   /** Injected by specs; resolved with `loadSharp` otherwise. */
   sharp?: SharpFactory
 }): Promise<MediaOriginalOutcome> {
   const { buffer, contentType } = options
+  if (options.enabled === false) return { buffer }
   if (!MEDIA_ORIGINAL_TYPES.has(contentType) || !buffer.length) return { buffer }
   try {
     const sharp = options.sharp ?? (await loadSharp())
@@ -277,8 +284,11 @@ export async function optimizeStoredMediaOriginal(options: {
   readSource: () => Promise<Buffer>
   /** Overwrites the uploaded object with the optimized bytes. */
   save: (bytes: Buffer) => Promise<void>
+  /** As on {@link optimizeMediaOriginal}; `false` reads nothing and returns null. */
+  enabled?: boolean
   sharp?: SharpFactory
 }): Promise<MediaOriginalOutcome | null> {
+  if (options.enabled === false) return null
   if (!MEDIA_ORIGINAL_TYPES.has(options.contentType)) return null
   if (!options.sizeBytes || options.sizeBytes > MEDIA_VARIANT_SOURCE_MAX_BYTES) return null
   let source: Buffer

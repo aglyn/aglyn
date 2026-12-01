@@ -90,6 +90,13 @@ export interface PluginMediaIngestRequest {
    * reads it back by its key, so one picture is stored once per site.
    */
   importedFrom?: Omit<AglynHostMediaImportSource, 'importedAt'>
+  /**
+   * Compress the picture before it is stored (AGL-4259). Absent follows the
+   * workspace's "Compress images on upload"; `false` is honoured only when
+   * {@link uid} holds "Upload images without compression"
+   * (`org.uploadUncompressedMedia`), and is ignored otherwise.
+   */
+  optimize?: boolean
 }
 
 /** A stored asset, as a page names it. */

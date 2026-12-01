@@ -45,6 +45,7 @@ import {
   storageObjectReader,
 } from '../../../../utils/server/media-embedded'
 import { videoUploadPausedRefusal } from '../../../../utils/server/video-uploads'
+import { uploadCompresses } from '../../../../utils/server/media-compression'
 import {
   emailUnverifiedResponse,
   firebaseAdmin,
@@ -493,6 +494,10 @@ async function handler(request: Request): Promise<Response> {
     const original = await optimizeStoredMediaOriginal({
       contentType,
       sizeBytes: declaredBytes,
+      // Off for this upload when the workspace setting says so, or the
+      // caller may and did ask (AGL-4259). Read from the FINALIZE body: it is
+      // the request that decides what is stored.
+      enabled: await uploadCompresses(scope, body?.['optimize']),
       readSource: async () => (await file.download())[0],
       save: (bytes) => file.save(bytes, { contentType }).then(() => undefined),
     })

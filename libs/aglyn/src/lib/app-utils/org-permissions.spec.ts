@@ -107,12 +107,14 @@ describe('org permissions (AGL-243)', () => {
     // gates on the site role, each enforced by the rules, and TWENTY-FOUR
     // since five workspace acts that asked for roles (export, sending
     // domains, business profile, the media library, deleting records) became
-    // keys of their own. Asserted exactly
+    // keys of their own, and TWENTY-FIVE since AGL-4259's "Upload images
+    // without compression", enforced at every media upload door and the
+    // compression setting. Asserted exactly
     // rather than as a floor: the point of
     // AGL-2444 is that a key nobody enforces must not sit here quietly, and a
     // `>` bound is exactly the assertion an unenforced addition would slip
     // past.
-    expect(ORG_PERMISSION_KEYS.length).toBe(24)
+    expect(ORG_PERMISSION_KEYS.length).toBe(25)
     expect(ORG_PERMISSION_KEYS).not.toContain('marketing.manage')
   })
 })

@@ -207,6 +207,11 @@ describe('the workspace keys’ controls ask the keys their routes and rules che
     ['app/api/email/sending-domains/route.ts', 'org.sendingDomains'],
     ['app/api/resources/erase/route.ts', 'org.eraseRecords'],
     ['utils/server/media-scope.ts', 'org.media'],
+    // Compress images on upload (AGL-4259): the media scope's per-upload
+    // opt-out, the workspace setting's writer and the v1 media create.
+    ['utils/server/media-scope.ts', 'org.uploadUncompressedMedia'],
+    ['app/api/orgs/settings/route.ts', 'org.uploadUncompressedMedia'],
+    ['utils/api-v1-resources.ts', 'org.uploadUncompressedMedia'],
   ])('%s asks "%s" through memberHasOrgPermission', (route, key) => {
     expect(read(route)).toMatch(new RegExp(`memberHasOrgPermission\\([^)]*'${key.replace('.', '\\.')}'`))
   })

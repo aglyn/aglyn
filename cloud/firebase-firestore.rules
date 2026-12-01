@@ -723,6 +723,15 @@ service cloud.firestore {
              // through /api/orgs/settings, Admin SDK, so denying the direct
              // client write costs the product nothing.
              'defaultResourceScope', 'defaultMediaScope',
+             // AGL-4259. "Compress images on upload": `false` stores every later
+             // upload uncompressed, at the workspace's storage cost.
+             // `compressesImagesOnUpload` reads it in `libs/aglyn/src/lib/app-utils`,
+             // so it is a resolver input and server-owned by the AGL-3237
+             // argument. Its writer, /api/orgs/settings, asks the PERMISSION
+             // `org.uploadUncompressedMedia` (with `org.settings`), never a
+             // role; denying the direct client write is what makes that route
+             // the only door, for an owner as much as a member.
+             'compressImagesOnUpload',
              // AGL-2501. The SEARCH KEYS behind the staff organization list.
              // Derived from `name` by `nameSearchFields` on every writer, so
              // there is no state in which a client should set one — and a

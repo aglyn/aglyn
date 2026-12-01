@@ -211,6 +211,10 @@ const ENFORCED_AS: Record<OrgPermission, readonly string[]> = {
   'org.businessProfile': ["'org.businessProfile'"],
   'org.media': ["'org.media'"],
   'org.eraseRecords': ["'org.eraseRecords'"],
+  // Compress images on upload (AGL-4259): the media scope's
+  // `mayUploadUncompressed`, the v1 media create and `/api/orgs/settings`'s
+  // compression setting ask it through `memberHasOrgPermission`.
+  'org.uploadUncompressedMedia': ["'org.uploadUncompressedMedia'"],
   'commerce.giftCards': ["'commerce.giftCards'"],
   // Commerce's store settings (AGL-4047): the payment methods route asks
   // "Manage payment methods" and the shipping connectors route "Connect
@@ -356,7 +360,7 @@ describe('every advertised org permission is enforced server-side (AGL-2444)', (
     expect([...CATALOG].sort()).toEqual(
       Object.keys(ENFORCED_AS).sort(),
     )
-    expect(CATALOG.length).toBe(98)
+    expect(CATALOG.length).toBe(99)
   })
 
   it('the search really searches — a key nobody uses finds nothing', () => {

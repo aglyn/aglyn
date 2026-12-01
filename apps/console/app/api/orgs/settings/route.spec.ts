@@ -913,3 +913,59 @@ describe('a changed workspace logo is raised to the plugins after the save (AGL-
     ])
   })
 })
+
+describe('set-compress-images-on-upload asks the permission, never the role (AGL-4259)', () => {
+  const asMember = (uid: string, member: Record<string, unknown>) => {
+    seedOrg()
+    mockDocs.set(`orgs/${ORG}/members/${uid}`, member)
+    mockVerifyIdToken.mockResolvedValue({ uid, email: `${uid}@example.com`, email_verified: true })
+  }
+  const turnOff = () =>
+    POST(post({ orgId: ORG, action: 'set-compress-images-on-upload', compressImagesOnUpload: false }))
+
+  it('lets an admin turn it off, written by the server and logged', async () => {
+    asMember('admin-1', { role: 'admin', allHosts: true })
+    const response = await turnOff()
+    expect(response.status).toBe(200)
+    expect(mockDocs.get(`orgs/${ORG}`)?.['compressImagesOnUpload']).toBe(false)
+    expect(JSON.stringify(mockActivity)).toContain('Compress images on upload')
+  })
+
+  it('refuses an admin whose "Upload images without compression" was removed', async () => {
+    asMember('admin-2', {
+      role: 'admin',
+      allHosts: true,
+      permissions: { 'org.uploadUncompressedMedia': false },
+    })
+    expect((await turnOff()).status).toBe(403)
+    expect(mockDocs.get(`orgs/${ORG}`)?.['compressImagesOnUpload']).toBeUndefined()
+  })
+
+  it('refuses a member holding the permission without Organization settings', async () => {
+    asMember('editor-1', {
+      role: 'editor',
+      allHosts: true,
+      permissions: { 'org.uploadUncompressedMedia': true },
+    })
+    expect((await turnOff()).status).toBe(403)
+    expect(mockDocs.get(`orgs/${ORG}`)?.['compressImagesOnUpload']).toBeUndefined()
+  })
+
+  it('lets a member granted both permissions change it, whatever their role', async () => {
+    asMember('editor-2', {
+      role: 'editor',
+      allHosts: true,
+      permissions: { 'org.settings': true, 'org.uploadUncompressedMedia': true },
+    })
+    expect((await turnOff()).status).toBe(200)
+    expect(mockDocs.get(`orgs/${ORG}`)?.['compressImagesOnUpload']).toBe(false)
+  })
+
+  it('refuses a value that is not a boolean', async () => {
+    asMember('admin-3', { role: 'admin', allHosts: true })
+    const response = await POST(
+      post({ orgId: ORG, action: 'set-compress-images-on-upload', compressImagesOnUpload: 'no' }),
+    )
+    expect(response.status).toBe(400)
+  })
+})

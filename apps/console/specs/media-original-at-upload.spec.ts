@@ -48,7 +48,17 @@ const mockQuarantine = jest.fn()
 const mockState: {
   objectBytes: Buffer
   objectType: string
-} = { objectBytes: Buffer.alloc(0), objectType: 'image/jpeg' }
+  /** The workspace document the scope carries. */
+  billing: Record<string, unknown>
+  /** Whether the caller holds `org.uploadUncompressedMedia`. */
+  mayUploadUncompressed: boolean
+} = {
+  objectBytes: Buffer.alloc(0),
+  objectType: 'image/jpeg',
+  billing: { plan: 'pro' },
+  mayUploadUncompressed: false,
+}
+const mockPermissionAsked = jest.fn()
 
 const md5 = (bytes: Buffer) => createHash('md5').update(new Uint8Array(bytes)).digest('base64')
 const sha256 = (bytes: Buffer) => createHash('sha256').update(new Uint8Array(bytes)).digest('hex')
@@ -197,10 +207,15 @@ jest.mock('../utils/server/media-scope', () => ({
       scopeId: 'org-1',
       orgId: 'org-1',
       scopeRef: mockScopeRef,
-      billing: { plan: 'pro' },
+      billing: mockState.billing,
       cdnScope: 'org:org-1',
       viewerTokens: ['org'],
       viewerOrgWide: true,
+      // The permission, as `resolveMediaScope` answers it (AGL-4259).
+      mayUploadUncompressed: async () => {
+        mockPermissionAsked()
+        return mockState.mayUploadUncompressed
+      },
     },
   }),
   folderStoragePath: async () => '',
@@ -212,6 +227,7 @@ jest.mock('../utils/server/media-scope', () => ({
 
 import { POST as upload } from '../app/api/media/upload/route'
 import { PATCH as finalize } from '../app/api/media/upload-url/route'
+import { POST as replace } from '../app/api/media/replace/route'
 
 /** A camera JPEG: quality 95, a GPS position, wider than the delivery edge. */
 async function cameraJpeg(width: number, height: number): Promise<Buffer> {
@@ -265,6 +281,8 @@ beforeAll(async () => {
 
 beforeEach(() => {
   jest.clearAllMocks()
+  mockState.billing = { plan: 'pro' }
+  mockState.mayUploadUncompressed = false
   mockVerifyIdToken.mockResolvedValue({ uid: 'user-1', email_verified: true })
 })
 
@@ -357,6 +375,110 @@ describe('the signed upload finalize stores the optimized original', () => {
     expect(generated.display).toBe(false)
     expect(mockQuarantine).toHaveBeenCalledWith(
       expect.objectContaining({ contentSha256: sha256(photo) }),
+    )
+  })
+})
+
+describe('compress on upload: the workspace setting and the per-upload switch (AGL-4259)', () => {
+  const uploadPhoto = (extra: Record<string, unknown> = {}) =>
+    upload(
+      request('/api/media/upload', 'POST', {
+        fileName: 'dock.jpg',
+        contentType: 'image/jpeg',
+        data: photo.toString('base64'),
+        ...extra,
+      }),
+    )
+
+  it('compresses by default, without asking the permission', async () => {
+    expect((await uploadPhoto()).status).toBe(200)
+    expect(storedOriginal()!.length).toBeLessThan(photo.length)
+    expect(mockPermissionAsked).not.toHaveBeenCalled()
+  })
+
+  it('stores the upload byte for byte when the workspace turned it off, and keeps the display copy', async () => {
+    mockState.billing = { plan: 'pro', compressImagesOnUpload: false }
+    expect((await uploadPhoto()).status).toBe(200)
+    expect(storedOriginal()!.equals(photo)).toBe(true)
+    const document = writtenDocument()
+    expect(document['optimizedFrom']).toBeUndefined()
+    expect(document['sizeBytes']).toBe(photo.length)
+    expect(counterIncrement()).toBe(photo.length)
+    expect((mockGenerate.mock.calls[0]?.[0] as { display: boolean }).display).toBe(true)
+  })
+
+  it('honours optimize: false from a caller holding the permission, over an on workspace', async () => {
+    mockState.mayUploadUncompressed = true
+    expect((await uploadPhoto({ optimize: false })).status).toBe(200)
+    expect(storedOriginal()!.equals(photo)).toBe(true)
+    expect(writtenDocument()['optimizedFrom']).toBeUndefined()
+    expect(counterIncrement()).toBe(photo.length)
+    expect((mockGenerate.mock.calls[0]?.[0] as { display: boolean }).display).toBe(true)
+  })
+
+  it('ignores optimize: false from a caller without it: compressed, and still a 200', async () => {
+    const response = await uploadPhoto({ optimize: false })
+    expect(response.status).toBe(200)
+    expect(mockPermissionAsked).toHaveBeenCalled()
+    expect(storedOriginal()!.length).toBeLessThan(photo.length)
+    expect(writtenDocument()['optimizedFrom']).toBeDefined()
+  })
+
+  it('compresses for anyone who asks, even with the workspace setting off', async () => {
+    mockState.billing = { plan: 'pro', compressImagesOnUpload: false }
+    expect((await uploadPhoto({ optimize: true })).status).toBe(200)
+    expect(storedOriginal()!.length).toBeLessThan(photo.length)
+  })
+
+  it('the signed finalize honours it too, and leaves the object the browser PUT untouched', async () => {
+    mockState.objectBytes = photo
+    mockState.objectType = 'image/jpeg'
+    mockState.mayUploadUncompressed = true
+    const response = await finalize(
+      request('/api/media/upload-url', 'PATCH', {
+        mediaId: 'media-1',
+        fileName: 'dock.jpg',
+        optimize: false,
+      }),
+    )
+    expect(response.status).toBe(200)
+    expect(storedOriginal()).toBeUndefined()
+    expect(mockState.objectBytes).toBe(photo)
+    expect(writtenDocument()['sizeBytes']).toBe(photo.length)
+    expect(writtenDocument()['optimizedFrom']).toBeUndefined()
+  })
+
+  it('replace honours it from a caller holding the permission, and ignores it from one without', async () => {
+    mockState.mayUploadUncompressed = true
+    const kept = await replace(
+      request('/api/media/replace', 'POST', {
+        mediaId: 'media-1',
+        contentType: 'image/jpeg',
+        fileName: 'dock.jpg',
+        data: photo.toString('base64'),
+        optimize: false,
+      }),
+    )
+    expect(kept.status).toBe(200)
+    expect(storedOriginal()!.equals(photo)).toBe(true)
+    expect(writtenDocument()['sizeBytes']).toBe(photo.length)
+    expect(writtenDocument()['optimizedFrom']).toEqual({ __delete: true })
+
+    jest.clearAllMocks()
+    mockState.mayUploadUncompressed = false
+    const compressed = await replace(
+      request('/api/media/replace', 'POST', {
+        mediaId: 'media-1',
+        contentType: 'image/jpeg',
+        fileName: 'dock.jpg',
+        data: photo.toString('base64'),
+        optimize: false,
+      }),
+    )
+    expect(compressed.status).toBe(200)
+    expect(storedOriginal()!.length).toBeLessThan(photo.length)
+    expect(writtenDocument()['optimizedFrom']).toEqual(
+      expect.objectContaining({ sizeBytes: photo.length }),
     )
   })
 })

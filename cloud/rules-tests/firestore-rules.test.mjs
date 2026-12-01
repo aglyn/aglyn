@@ -851,6 +851,29 @@ describe('org docs', () => {
   })
 
   /**
+   * Compress images on upload (AGL-4259). Its only writer is
+   * /api/orgs/settings, which asks the PERMISSIONS `org.settings` and
+   * `org.uploadUncompressedMedia`; no client may set it directly, so an owner
+   * cannot route around the permission check and a member lacking it cannot
+   * write it at all.
+   */
+  it('the compression setting is server-only, for an owner as for a member (AGL-4259)', async () => {
+    await assertFails(
+      updateDoc(doc(authed(OWNER), 'orgs', ORG), { compressImagesOnUpload: false }),
+    )
+    await assertFails(
+      updateDoc(doc(authed(EDITOR), 'orgs', ORG), { compressImagesOnUpload: false }),
+    )
+    await assertFails(
+      updateDoc(doc(authed(VIEWER), 'orgs', ORG), { compressImagesOnUpload: false }),
+    )
+    // Denying the key must not deny the branch: an owner still renames.
+    await assertSucceeds(
+      updateDoc(doc(authed(OWNER), 'orgs', ORG), { name: 'Acme Co' }),
+    )
+  })
+
+  /**
    * The entitlement-bearing keys the org doc carries besides `plan` and
    * `entitlements` (AGL-1354). Each is written ONLY by an Admin-SDK route
    * that checks something first, and each was missing from the key diff

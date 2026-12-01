@@ -66,6 +66,13 @@ export interface MediaScope {
   viewerTokens: string[]
   /** Whether the caller's reach is the whole org rather than named sites. */
   viewerOrgWide: boolean
+  /**
+   * Whether the caller holds "Upload images without compression"
+   * (`org.uploadUncompressedMedia`, AGL-4259) in the owning workspace. Asked
+   * lazily — only an upload that requests `optimize: false` spends the read —
+   * and answered by the permission, never the role. Absent reads as no.
+   */
+  mayUploadUncompressed?: () => Promise<boolean>
 }
 
 /** Whether the caller behind a resolved scope may see one asset/folder. */
@@ -209,6 +216,9 @@ export async function resolveMediaScope(
         // `hostAccess` being rewritten. One rule, one helper.
         viewerTokens: memberScopeTokens(membership?.member),
         viewerOrgWide: isOrgWideMember(membership?.member),
+        mayUploadUncompressed: async () =>
+          options?.staff === true ||
+          memberHasOrgPermission(orgId, membership.member, 'org.uploadUncompressedMedia'),
       },
     }
   }
@@ -256,6 +266,15 @@ export async function resolveMediaScope(
       // no `visibleTo`; the memberRoles check above is the whole gate.
       viewerTokens: [ORG_SCOPE_TOKEN, hostScopeToken(hostId)],
       viewerOrgWide: true,
+      // The WORKSPACE permission, read for the caller's workspace membership:
+      // a site collaborator who is not a member of the workspace holds none.
+      mayUploadUncompressed: async () => {
+        if (options?.staff === true) return true
+        const owner = resolvedOrg?.orgId
+        if (!owner) return false
+        const member = (await resolveOrgMembership(uid, owner))?.member
+        return memberHasOrgPermission(owner, member, 'org.uploadUncompressedMedia')
+      },
     },
   }
 }

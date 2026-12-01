@@ -8038,6 +8038,7 @@
         "site.manage",
         "data.manage",
         "org.media",
+        "org.uploadUncompressedMedia",
         "org.eraseRecords",
         "marketplace.publish",
         "plugins.install",
@@ -8230,6 +8231,7 @@
         "site.manage",
         "data.manage",
         "org.media",
+        "org.uploadUncompressedMedia",
         "org.eraseRecords",
         "marketplace.publish",
         "plugins.install",
@@ -8629,6 +8631,12 @@
         "group": "datasets",
         "key": "org.media",
         "label": "Edit the workspace media library"
+      },
+      {
+        "description": "Upload an image exactly as it is, without resizing or compressing it, and, with Organization settings, turn off Compress images on upload for the workspace. Uncompressed images use more storage.",
+        "group": "datasets",
+        "key": "org.uploadUncompressedMedia",
+        "label": "Upload images without compression"
       },
       {
         "description": "Delete a whole dataset or list the workspace shares, with everything in it. Deleting one row of a dataset asks “Manage data”.",

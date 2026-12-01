@@ -49,6 +49,7 @@ import { Timestamp } from 'firebase-admin/firestore'
 import { directUploadMaxBytes, normalizeUploadContentType } from '../media-upload-limits'
 import { mediaStorageGate, scopeBillsStorageOverage } from '../storage-overage'
 import { embeddedMetadataAtIngress } from './media-embedded'
+import { uploadCompresses } from './media-compression'
 import { resolveOrgMediaBand } from './media-storage-band'
 import { folderStoragePath, mediaCdnPathUpdate, mediaObjectPath, resolveMediaScope } from './media-scope'
 import { resolveUploadSite } from './media-upload-site'
@@ -140,7 +141,13 @@ export async function ingestMedia(request: PluginMediaIngestRequest): Promise<Pl
 
   // The stored original is the optimized file, as on the upload route
   // (`optimizeMediaOriginal`); the digest, the band and the counter are its.
-  const original = await optimizeMediaOriginal({ buffer: uploaded, contentType })
+  const original = await optimizeMediaOriginal({
+    buffer: uploaded,
+    contentType,
+    // `optimize: false` is honoured for a member holding "Upload images
+    // without compression", as on the upload route (AGL-4259).
+    enabled: await uploadCompresses(scope, request.optimize),
+  })
   const buffer = original.buffer
   const contentSha256 = createHash('sha256').update(new Uint8Array(buffer)).digest('hex')
   const contentHash = contentSha256.slice(0, 16)
