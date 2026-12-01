@@ -152,12 +152,15 @@ struct NewStoreTaxQuestionWidget: View {
           .keyboardType(.decimalPad)
         #endif
         .accessibilityIdentifier("new-store-tax-rate")
+        .aglynFieldLabel(NewStoreTaxCopy.rate, value: pct, prompt: "8.25")
       TextField(NewStoreTaxCopy.country, text: Binding(get: { country }, set: { country = String($0.uppercased().prefix(2)) }), prompt: Text("US"))
         .autocorrectionDisabled()
         .accessibilityIdentifier("new-store-tax-country")
+        .aglynFieldLabel(NewStoreTaxCopy.country, value: country, prompt: "US")
       TextField(NewStoreTaxCopy.state, text: Binding(get: { state }, set: { state = String($0.uppercased().prefix(3)) }), prompt: Text("TX"))
         .autocorrectionDisabled()
         .accessibilityIdentifier("new-store-tax-state")
+        .aglynFieldLabel(NewStoreTaxCopy.state, value: state, prompt: "TX")
     }
     .textFieldStyle(.roundedBorder)
     .disabled(zone.disabled)
