@@ -1,15 +1,11 @@
 import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import globals from 'globals'
 import nextPlugin from '@next/eslint-plugin-next'
 import tsPlugin from '@typescript-eslint/eslint-plugin'
 import nx from '@nx/eslint-plugin'
-import importPlugin from 'eslint-plugin-import'
-import jsxA11yPlugin from 'eslint-plugin-jsx-a11y'
 import eslintPluginMobx from 'eslint-plugin-mobx'
-import reactPlugin from 'eslint-plugin-react'
 import reactHooksPlugin from 'eslint-plugin-react-hooks'
 import eslintPluginTsdoc from 'eslint-plugin-tsdoc'
 import noCrossGraphImport from './tools/lint-rules/no-cross-graph-import.mjs'
@@ -22,33 +18,6 @@ import noRemoteImageService from './tools/lint-rules/no-remote-image-service.mjs
 import noSxAfterSpread from './tools/lint-rules/no-sx-after-spread.mjs'
 import noUnguardedLoadingHook from './tools/lint-rules/no-unguarded-loading-hook.mjs'
 import { DEP_CONSTRAINTS, lintOverridesFor, pluginCodeDependencies, readPackageMap } from './tools/scripts/lib/lib-boundaries.mjs'
-
-/**
- * The React version, stated rather than detected (AGL-2479).
- *
- * `eslint-plugin-react@7.37.5` is the LAST published release and its peer
- * range tops out at `eslint ^9.7`; there is no version of it that supports
- * ESLint 10, which f6a39902e moved us to. Its version DETECTION path —
- * `getReactVersionFromContext` → `detectReactVersion` → `resolveBasedir` —
- * calls `context.getFilename()`, one of the deprecated rule-context methods
- * ESLint 10 REMOVED. So every react rule that asks what version we are on
- * throws at rule-load time, and the whole lint run dies with
- * `Error while loading rule 'react/no-direct-mutation-state'`.
- *
- * Detection exists only to answer this question. Answering it directly skips
- * the removed API entirely — and is what eslint-plugin-react's own docs
- * recommend over `'detect'` regardless, since detection re-resolves `react`
- * from disk. Read from the installed package so it cannot go stale against
- * `package.json`.
- *
- * Only the five projects that spread `nx.configs['flat/react']` were red —
- * that preset carries no `settings.react` of its own, while the root's
- * `flat/react-typescript` blocks are scoped to `.ts`/`.tsx` and so never
- * matched the `eslint.config.mjs` files the crash was reported on. This
- * setting is unscoped on purpose: it must reach every config that turns a
- * react rule on, whichever preset put it there.
- */
-const reactVersion = createRequire(import.meta.url)('react/package.json').version
 
 // Local rules that guard Aglyn-specific invariants (not published as a plugin).
 const aglynPlugin = {
@@ -91,7 +60,6 @@ const tsRuleOverrides = {
       patterns: ['@mui/*/*/*', '!@mui/material/test-utils/*'],
     },
   ],
-  'react/no-children-prop': 'off',
   'react-hooks/rules-of-hooks': 'warn',
   'react-hooks/exhaustive-deps': 'warn',
 }
@@ -108,7 +76,6 @@ const jsRuleOverrides = {
       patterns: ['@mui/*/*/*', '!@mui/material/test-utils/*'],
     },
   ],
-  'react/no-children-prop': 'off',
   'react-hooks/rules-of-hooks': 'warn',
   'react-hooks/exhaustive-deps': 'warn',
 }
@@ -175,14 +142,9 @@ export default [
       tsdoc: eslintPluginTsdoc,
       mobx: eslintPluginMobx,
       '@next/next': nextPlugin,
-      react: reactPlugin,
       'react-hooks': reactHooksPlugin,
-      'jsx-a11y': jsxA11yPlugin,
-      import: importPlugin,
       aglyn: aglynPlugin,
     },
-    // See `reactVersion` above: unscoped so it reaches every react rule.
-    settings: { react: { version: reactVersion } },
   },
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'],

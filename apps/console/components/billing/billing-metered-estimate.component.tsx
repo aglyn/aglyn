@@ -17,7 +17,11 @@
 'use client'
 
 import type { AglynOrgBilling } from '@aglyn/aglyn'
-import { checkEntitlement } from '@aglyn/aglyn/app-utils/plan-entitlements'
+import {
+  checkEntitlement,
+  contractInfraBilledRatesUsd,
+  readOrgContract,
+} from '@aglyn/aglyn/app-utils/plan-entitlements'
 import { analyticsBandwidthReading } from '@aglyn/aglyn/app-utils/media-bandwidth'
 import { ORIGIN_MEDIA_BANDWIDTH_WEIGHT } from '@aglyn/aglyn/app-utils/plan-entitlements'
 import {
@@ -353,6 +357,20 @@ export function BillingMeteredEstimateComponent(
   // only the monthly one puts this caption back in the position of promising
   // annual customers a settlement that never arrives.
   const annual = (org as any)?.subscription?.interval === 'year'
+  /*
+   * A Custom contract's own terms (AGL-4233). A deal that negotiated a
+   * page-view, media-storage or form-submission rate is CHARGED that rate, so
+   * every label below prints it: a customer must never read a published rate
+   * that is not the one on their invoice. And a contract's usage invoices
+   * monthly on its own invoice, yearly deal or not, so the annual sentence
+   * does not apply to it.
+   */
+  const contract = readOrgContract(org)
+  const negotiated: Readonly<Record<string, number | undefined>> =
+    contractInfraBilledRatesUsd(org)
+  const negotiatedAny = Object.keys(negotiated).length > 0
+  const chargedRate = (rate: string, published: number): number =>
+    negotiated[rate] ?? published
   /** Every meter in running prose: "storage, bandwidth and form submissions". */
   // The meters this workspace can run up: a band behind a feature it lacks
   // (AGL-4251, Phone's texts without the Phone add-on) is not its meter.
@@ -434,7 +452,9 @@ export function BillingMeteredEstimateComponent(
             `${band(included.storageGb, 2)} GB`,
             billedEstimate.billableStorageGb,
             `${billedEstimate.billableStorageGb.toFixed(2)} GB`,
-            `${rateText(METERED_BILLED_RATES_USD.storagePerGbMonth)}/GB-month`,
+            `${rateText(
+              chargedRate('storagePerGbMonth', METERED_BILLED_RATES_USD.storagePerGbMonth),
+            )}/GB-month`,
             // From `billedEstimate`, not `estimate`: what is called billable
             // must be exactly what the dollars at the top of the card price,
             // and those two differ whenever the org library is measured but
@@ -454,7 +474,9 @@ export function BillingMeteredEstimateComponent(
             Math.ceil(billedEstimate.billablePageViews).toLocaleString(),
             // Per 1,000, not per view: the per-view price is $0.00036, which
             // reads as zero at any precision a customer would trust.
-            `${rateText(METERED_BILLED_RATES_USD.perPageView * 1000)} per 1,000`,
+            `${rateText(
+              chargedRate('perPageView', METERED_BILLED_RATES_USD.perPageView) * 1000,
+            )} per 1,000`,
             billedEstimate.billableUsdByMeter.pageViews,
           )}
           {estimate.mediaBandwidthBytes > 0 ? (
@@ -482,7 +504,8 @@ export function BillingMeteredEstimateComponent(
                   billedEstimate.billableMeters[metered.id] ?? 0,
                 ).toLocaleString(),
                 `${rateText(
-                  meteredBilledRateUsd(metered) * metered.metered.quotedPer,
+                  chargedRate(metered.metered.rate, meteredBilledRateUsd(metered)) *
+                    metered.metered.quotedPer,
                 )} per ${metered.metered.quotedPer.toLocaleString()}`,
                 billedEstimate.billableUsdByMeter[metered.id] ?? 0,
               )}
@@ -493,9 +516,15 @@ export function BillingMeteredEstimateComponent(
       <Typography variant="caption" color="text.secondary">
         {included.metered
           ? `Only usage beyond your plan's included ${meteredNouns} is ` +
-            `metered, at our cost + ${Math.round((METERED_MARKUP - 1) * 100)}% ` +
-            'after card fees. ' +
-            (annual
+            (negotiatedAny
+              ? 'metered, at the rates in your agreement where it names one ' +
+                `and otherwise at our cost + ${Math.round((METERED_MARKUP - 1) * 100)}% ` +
+                'after card fees. '
+              : `metered, at our cost + ${Math.round((METERED_MARKUP - 1) * 100)}% ` +
+                'after card fees. ') +
+            (contract
+              ? 'Usage past your agreement is invoiced monthly.'
+              : annual
               ? 'Your subscription is annual, so usage accrues across the ' +
                 'year and settles on your renewal invoice.'
               : 'Metered charges settle on the same invoice as your ' +

@@ -2269,10 +2269,10 @@ describe('Entry Meta byline (AGL-1459)', () => {
       '<span class="MuiTypography-root MuiTypography-caption ' +
       'css-1374baf-MuiTypography-root">1/1/2026 · Guides</span>' +
       '<div class="MuiChip-root MuiChip-outlined MuiChip-sizeSmall ' +
-      'MuiChip-colorDefault css-9bqyez-MuiChip-root">' +
+      'MuiChip-colorDefault css-9l6jzq-MuiChip-root">' +
       '<span class="MuiChip-label css-19m61dl-MuiChip-label">nextjs</span>' +
       '</div><div class="MuiChip-root MuiChip-outlined MuiChip-sizeSmall ' +
-      'MuiChip-colorDefault css-9bqyez-MuiChip-root">' +
+      'MuiChip-colorDefault css-9l6jzq-MuiChip-root">' +
       '<span class="MuiChip-label css-19m61dl-MuiChip-label">seo</span>' +
       '</div></div>'
 

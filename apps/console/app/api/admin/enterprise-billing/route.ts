@@ -33,6 +33,12 @@ import {
   orgFullUseFloor,
 } from '@aglyn/aglyn/app-utils/full-use-cost'
 import { addAdminAudit } from '@aglyn/tenant-data-admin/server/admin-audit-write'
+import { parseContractTerms } from '@aglyn/aglyn/app-utils/contract-terms'
+import {
+  checkContractRates,
+  settleContractRateCheck,
+} from '@aglyn/aglyn/app-utils/full-use-cost'
+import type { OrgContractTerms } from '@aglyn/aglyn/foundation'
 
 /**
  * Enterprise custom-billing provisioning (AGL-1110) — the staff door that
@@ -276,6 +282,50 @@ async function handler(request: Request): Promise<Response> {
       )
     }
 
+    // THE CONTRACT'S RATE CARD (AGL-4233), when the deal is provisioned with
+    // one: the rates its additions and its usage past the contract sell at,
+    // each rated against cost + 30% at full use. A rate under it is refused
+    // here, before anything is created, unless staff acknowledge it
+    // (`acknowledgeBelowFloor`, decided 2026-11-30), which records who
+    // accepted which rates on the terms.
+    let contractTerms: OrgContractTerms | null = null
+    if (plan === 'enterprise' && body?.contract && typeof body.contract === 'object') {
+      const parsed = parseContractTerms(body.contract, {
+        previous: (orgData?.entitlements?.contract ?? null) as OrgContractTerms | null,
+        baseMonthlyUsd: amountMonthlyUsd,
+        setBy: decoded.uid,
+      })
+      if (!parsed.ok) {
+        return Response.json({ error: parsed.error, code: 'invalid_contract' }, { status: 400 })
+      }
+      const rateCheck = checkContractRates(
+        {
+          ...orgData,
+          ...billing,
+          plan,
+          entitlements: { ...(orgData?.entitlements ?? {}), contract: parsed.terms },
+          subscription: { status: 'active', interval, customMonthlyUsd: amountMonthlyUsd },
+        } as never,
+        parsed.rates,
+      )
+      const settled = settleContractRateCheck(parsed.terms, rateCheck, {
+        acknowledge: body?.acknowledgeBelowFloor === true,
+        byUid: decoded.uid,
+      })
+      if (!settled.ok) {
+        return Response.json(
+          {
+            error: settled.error,
+            code: settled.code,
+            acknowledgeable: settled.acknowledgeable,
+            check: rateCheck,
+          },
+          { status: 400 },
+        )
+      }
+      contractTerms = settled.terms
+    }
+
     // POINT OF NO RETURN (AGL-1714). Everything above is a deterministic
     // refusal — bad plan, bad amount, no such org, not staff, already
     // subscribed — and staff fixes those and presses the same button, so none
@@ -516,6 +566,14 @@ async function handler(request: Request): Promise<Response> {
       }
     }
 
+    // The rate card rides the deal (AGL-4233). Written in either mode: it is
+    // in force only once the workspace is on Custom with a live subscription
+    // (`readOrgContract`), which checkout mode reaches through the webhook.
+    if (contractTerms) {
+      await orgRef.update({ 'entitlements.contract': contractTerms })
+      result = { ...result, contract: contractTerms }
+    }
+
     await addAdminAudit(firestore, {
       actorUid: decoded.uid,
       action: 'org.enterprise.provision',
@@ -528,6 +586,8 @@ async function handler(request: Request): Promise<Response> {
         mode,
         priceId,
         customerId,
+        ...(contractTerms ? { contract: contractTerms } : {}),
+        ...(contractTerms?.belowFloorAcknowledged ? { contractBelowFloorAcknowledged: true } : {}),
       },
       at: firebaseAdmin.firestore.FieldValue.serverTimestamp(),
     })
