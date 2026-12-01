@@ -42,6 +42,7 @@ const mockHosts = new Map<string, Record<string, unknown>>()
 const mockRegisterDeclarations = jest.fn(async () => undefined)
 const mockLook = jest.fn(async (_style: string): Promise<Record<string, unknown> | null> => null)
 const mockStyleStarter = jest.fn(async (_style: string): Promise<Record<string, unknown> | null> => null)
+const mockStyleRecords = jest.fn(async (_style: string, _site: Record<string, unknown>) => ({ products: 0, posts: 0 }))
 let mockLooksRegistered = true
 jest.mock('../constants/plugins.declarations.server.generated', () => ({
   registerPluginServerDeclarations: () => mockRegisterDeclarations(),
@@ -49,7 +50,11 @@ jest.mock('../constants/plugins.declarations.server.generated', () => ({
 jest.mock('@aglyn/aglyn/plugin-manager/plugin-site-style-looks', () => ({
   resolveSiteStyleLooks: () =>
     mockLooksRegistered
-      ? { look: (style: string) => mockLook(style), starter: (style: string) => mockStyleStarter(style) }
+      ? {
+          look: (style: string) => mockLook(style),
+          starter: (style: string) => mockStyleStarter(style),
+          records: (style: string, site: Record<string, unknown>) => mockStyleRecords(style, site),
+        }
       : null,
 }))
 
@@ -129,9 +134,12 @@ beforeEach(() => {
   mockLook.mockResolvedValue(null)
   mockStyleStarter.mockReset()
   mockStyleStarter.mockResolvedValue(null)
+  mockStyleRecords.mockReset()
+  mockStyleRecords.mockResolvedValue({ products: 0, posts: 0 })
   mockRegisterDeclarations.mockClear()
   mockProvision.mockReset()
-  mockDropCache.mockClear()
+  mockDropCache.mockReset()
+  mockDropCache.mockResolvedValue(undefined)
   mockLockdown.mockReset()
   mockLockdown.mockResolvedValue(null)
   mockVerify.mockReset()
@@ -214,6 +222,37 @@ describe('POST /api/hosts/starter with a style (AGL-4049)', () => {
       actor: STARTER_ACTOR,
       style: { id: 'trades', theme: LOOK, starter: SITE },
     })
+  })
+
+  it('writes the records its style site lists before the cache is dropped, and never fails on them', async () => {
+    const order: string[] = []
+    mockHosts.set('host-1', { orgId: 'org-1', displayName: 'Wren Shop', memberRoles: { 'editor-1': 'editor' } })
+    mockStyleStarter.mockResolvedValue({ mode: 'base', facets: { kind: 'store' }, theme: null, screens: [{ slug: '/' }], layout: null })
+    mockStyleRecords.mockImplementation(async () => {
+      order.push('records')
+      throw new Error('firestore down')
+    })
+    mockDropCache.mockImplementation(async () => {
+      order.push('cache')
+    })
+    mockProvision.mockResolvedValue({ provisioned: true, screenId: 'scrHome' })
+    const response = await ask({ hostId: 'host-1', style: 'store' })
+    expect(response.status).toBe(200)
+    expect(mockStyleRecords).toHaveBeenCalledWith(
+      'store',
+      expect.objectContaining({ orgId: 'org-1', hostId: 'host-1', uid: 'editor-1', siteName: 'Wren Shop' }),
+    )
+    expect(order).toEqual(['records', 'cache'])
+  })
+
+  it('writes no records when the site already had a page, or had no style site', async () => {
+    mockStyleStarter.mockResolvedValue({ mode: 'base', facets: { kind: 'store' }, theme: null, screens: [{ slug: '/' }], layout: null })
+    mockProvision.mockResolvedValue({ provisioned: false })
+    await ask({ hostId: 'host-1', style: 'store' })
+    mockStyleStarter.mockResolvedValue(null)
+    mockProvision.mockResolvedValue({ provisioned: true, screenId: 'scrHome' })
+    await ask({ hostId: 'host-1', style: 'store' })
+    expect(mockStyleRecords).not.toHaveBeenCalled()
   })
 
   it('records the style with no look when no plugin answers it', async () => {

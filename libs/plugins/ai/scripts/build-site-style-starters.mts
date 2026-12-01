@@ -79,6 +79,30 @@ const PHOTO_MAX = 1600
 const SITE_NAME_TOKEN = '{{host.businessName}}'
 type Dict = Record<string, any>
 
+/**
+ * The listings a starter may carry (`pluginId:componentId`): the shop's grid,
+ * the cart a selling site's header carries,
+ * and the blog's posts, each listing the site's OWN records, which the
+ * starter writes beside its pages (`site-style-starters/records`).
+ */
+const SITE_LISTINGS: ReadonlySet<string> = new Set(['commerce:product-grid', 'commerce:cart', 'mui:collectionEntries'])
+/** The blog a blog starter writes its posts in (`AI_SITE_BLOG_SLUGS[0]`). */
+const STARTER_BLOG_SLUG = 'blog'
+
+/**
+ * A listing that names a record of the example's (an id, a picked product, a
+ * collection other than the blog the starter writes) cannot be a new site's.
+ */
+function listingRefusal(what: string, node: Dict): void {
+  const props = (node['props'] ?? {}) as Dict
+  if (node['bindings'] || node['data']) throw new Error(`${what}: a listing is bound to data of its own`)
+  if (Object.keys(props).some((key) => /Ids?$/.test(key))) throw new Error(`${what}: a listing names records`)
+  if (node['componentId'] === 'product-grid' && props['source'] !== 'all') throw new Error(`${what}: the grid lists ${props['source']}, not the site's products`)
+  if (node['componentId'] === 'collectionEntries' && props['collectionSlug'] !== STARTER_BLOG_SLUG) {
+    throw new Error(`${what}: the posts listed are ${props['collectionSlug']}'s, not the blog's`)
+  }
+}
+
 function readAliases(): Record<string, string> {
   const base = JSON.parse(readFileSync(join(ROOT, 'tsconfig.base.json'), 'utf8'))
   const alias: Record<string, string> = {}
@@ -108,6 +132,8 @@ function photoFile(photo: Dict): string {
  */
 async function servedPhoto(photo: string | Dict): Promise<string | Dict> {
   if (typeof photo === 'string') return photo
+  // A whole starter photo is served already.
+  if (photo['photo'] && !photo['crop'] && STARTER_FILES[photo['photo']]) return { src: `/_static/starter/${STARTER_FILES[photo['photo']]}`, alt: photo['alt'] }
   const sharp = require('sharp')
   const file = photoFile(photo)
   const meta = await sharp(file).metadata()
@@ -204,6 +230,43 @@ function stableIds(nodes: Dict, prefix: string, also: ReadonlyMap<string, string
   return { nodes: JSON.parse(renamed), ids }
 }
 
+/**
+ * The products and posts a store's or a blog's starter writes (`SiteStyleStarterRecords`):
+ * the example's, as its card shows them, with the words a product's page and
+ * a post's page need, each post with a cover of its own.
+ */
+async function starterRecords(products: Dict[] | null, entries: Dict[] | null, page: Dict): Promise<Dict | null> {
+  const posts = (page['posts'] ?? null) as Dict[] | null
+  if (!products?.length && !posts?.length) return null
+  return {
+    ...(products?.length
+      ? {
+          products: products.map((product) => ({
+            name: product['name'],
+            description: product['description'],
+            seoDescription: product['seoDescription'],
+            priceUsd: product['priceUsd'],
+            photo: product['imageUrl'],
+          })),
+        }
+      : {}),
+    ...(posts?.length
+      ? {
+          posts: await Promise.all(
+            posts.map(async (post, index) => ({
+              title: post['title'],
+              excerpt: post['excerpt'],
+              body: post['body'],
+              seoDescription: post['seoDescription'],
+              // Its own credited photo where the example names one, else the cover the page drew it with.
+              cover: post['cover'] ? (await servedPhoto(post['cover'] as Dict))['src'] : (entries?.[index]?.['coverImage'] ?? null),
+            })),
+          ),
+        }
+      : {}),
+  }
+}
+
 async function main(): Promise<void> {
   const argv = process.argv.slice(2)
   const onlyAt = argv.indexOf('--only')
@@ -234,14 +297,37 @@ async function main(): Promise<void> {
   mkdirSync(compiled, { recursive: true })
   mkdirSync(OUT, { recursive: true })
 
-  /** A page's or layout's nodes through the starter rule, every node kept. */
+  /**
+   * A page's or layout's nodes through the starter rule, every node kept. The
+   * rule is a marketplace listing's, which may carry no plugin element and
+   * nothing bound to the site's data; a listing of the site's OWN records
+   * (`SITE_LISTINGS`: the shop's grid, the blog's posts with the card each
+   * post is shown in) is the platform's, and is kept whole, as compiled, once
+   * it is shown to name no record of the example's.
+   */
   const whole = (what: string, nodes: Dict, options: Dict): Dict => {
     const rootId = Object.keys(nodes).find((id) => !nodes[id]?.['parentId']) ?? ''
-    const sanitized = starterNodes.sanitizeSiteStarterNodes({ rootId, nodes }, options)
+    const listingIds = Object.keys(nodes).filter((id) => SITE_LISTINGS.has(`${nodes[id]['pluginId']}:${nodes[id]['componentId']}`))
+    for (const id of listingIds) listingRefusal(`${what} ${id}`, nodes[id])
+    const listed = new Set<string>()
+    for (const id of listingIds) subtree(nodes, id, listed)
+    const rest = Object.fromEntries(
+      Object.entries(nodes)
+        .filter(([id]) => !listed.has(id))
+        .map(([id, node]) => [id, { ...(node as Dict), nodes: (((node as Dict)['nodes'] ?? []) as string[]).filter((child) => !listed.has(child)) }]),
+    )
+    const sanitized = starterNodes.sanitizeSiteStarterNodes({ rootId, nodes: rest }, options)
     if (sanitized.ok === false) throw new Error(`${what}: ${sanitized.error}`)
-    const dropped = Object.keys(nodes).filter((id) => !(id in sanitized.nodes))
+    const dropped = Object.keys(rest).filter((id) => !(id in sanitized.nodes))
     if (dropped.length) throw new Error(`${what}: the starter rule dropped ${dropped.join(', ')}`)
-    return sanitized.nodes
+    const kept: Dict = { ...sanitized.nodes }
+    // Each listing goes back where it was, among its siblings in their order.
+    for (const [id, node] of Object.entries(kept)) {
+      const children = (nodes[id]?.['nodes'] ?? []) as string[]
+      if (children.some((child) => listed.has(child))) kept[id] = { ...(node as Dict), nodes: children }
+    }
+    for (const id of listed) kept[id] = nodes[id]
+    return kept
   }
 
   for (const kind of kinds.AI_SITE_KINDS as Dict[]) {
@@ -252,14 +338,24 @@ async function main(): Promise<void> {
     const photos = await Promise.all(((page['photos'] ?? []) as (string | Dict)[]).map(servedPhoto))
     // The example's records are the example's: a new site lists its own.
     const run = stylePreviewRun(kind, page, { seed, photos })
-    delete run['posts']
     const runFile = join(work, `${kind.id}.json`)
     writeFileSync(runFile, JSON.stringify(run))
-    execFileSync(
-      process.execPath,
-      [join(ROOT, 'libs/plugins/ai/scripts/compile-recorded-sites.mts'), '--out', compiled, '--kind', kind.id, '--name', page['name'], runFile],
-      { stdio: 'inherit', cwd: ROOT },
-    )
+    const args = [join(ROOT, 'libs/plugins/ai/scripts/compile-recorded-sites.mts'), '--out', compiled, '--kind', kind.id, '--name', page['name']]
+    // A product's photo is a served path, or a credited photo written next to the page's.
+    const products = page['products']
+      ? await Promise.all(
+          (page['products'] as Dict[]).map(async (product) => ({
+            ...product,
+            imageUrl: typeof product['imageUrl'] === 'string' ? product['imageUrl'] : (await servedPhoto(product['imageUrl'] as Dict))['src'],
+          })),
+        )
+      : null
+    if (products) {
+      const recordsFile = join(work, `${kind.id}-records.json`)
+      writeFileSync(recordsFile, JSON.stringify({ products }))
+      args.push('--records', recordsFile)
+    }
+    execFileSync(process.execPath, [...args, runFile], { stdio: 'inherit', cwd: ROOT })
     const outFile = join(compiled, `${kind.id}-home.json`)
     if (!existsSync(outFile)) throw new Error(`the page check refused ${kind.id}'s stand-in page`)
     const site = JSON.parse(readFileSync(outFile, 'utf8')) as Dict
@@ -301,6 +397,13 @@ async function main(): Promise<void> {
     const refusal = siteStarter.siteStarterRefusal(payload)
     if (refusal) throw new Error(`${kind.id}: ${refusal}`)
     writeFileSync(join(OUT, `${kind.id}.json`), `${JSON.stringify(payload)}\n`)
+    // The records its listings list, which the create writes beside its pages.
+    const records = await starterRecords(products, (site['records']?.['posts']?.['entries'] ?? null) as Dict[] | null, page)
+    const recordsFile = join(OUT, 'records', `${kind.id}.json`)
+    if (records) {
+      mkdirSync(dirname(recordsFile), { recursive: true })
+      writeFileSync(recordsFile, `${JSON.stringify(records, null, 2)}\n`)
+    }
     console.log(`STARTER   ${kind.id}.json  ${Object.keys(pageOut).length} page nodes, ${Object.keys(layoutOut).length} layout nodes`)
   }
 }

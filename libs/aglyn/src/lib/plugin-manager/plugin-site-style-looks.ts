@@ -34,7 +34,8 @@ import {
  * a site still starts in the default theme, and its style is still recorded.
  *
  * It may also answer the whole site a style starts (`starter`), so the site a
- * person gets is the one the style's picture showed them.
+ * person gets is the one the style's picture showed them, and write the
+ * records that site's listings show (`records`).
  */
 
 /** A built-in theme with a brand and fonts over it: the shape a style's look takes. */
@@ -51,6 +52,33 @@ export interface PluginSiteStyleLookSource {
    * {@link look}.
    */
   starter?(styleId: string): Promise<SiteStarterPayload | null>
+  /**
+   * Writes the records a style's {@link starter} lists (2026-12-01): a store's
+   * products and a blog's posts, which its Home page's listings show, on the
+   * site just created from it. Asked once, after the create, and never
+   * refuses the create: what the plan, the role or the site's allowance does
+   * not admit is left out, and the listing shows its empty state.
+   */
+  records?(styleId: string, site: SiteStyleRecordsSite): Promise<SiteStyleRecordsWritten>
+}
+
+/** The site a style's records are written on, and who for. */
+export interface SiteStyleRecordsSite {
+  orgId: string
+  hostId: string
+  /** The member who created the site: the records are theirs. */
+  uid: string
+  /** The site's name, the byline its posts carry. */
+  siteName: string
+  /** The org document the create read, for the plan and allowance checks. */
+  org: Readonly<Record<string, unknown>> | null
+  now: Date
+}
+
+/** What a style's records wrote: how many of each. */
+export interface SiteStyleRecordsWritten {
+  products: number
+  posts: number
 }
 
 export const PLUGIN_SITE_STYLE_LOOKS = definePluginServiceContract<PluginSiteStyleLookSource>(

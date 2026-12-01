@@ -511,6 +511,24 @@ async function handler(request: Request): Promise<Response> {
       }, { status: 403 })
     }
     const hostId = claim.hostId
+    // The products or posts the style's Home page lists (2026-12-01): a
+    // store's or a blog's starter writes them beside its pages, before the
+    // site is first seen. Never fails the create: what the plan or the site
+    // does not admit is left out, and the listing shows its empty state.
+    if (style?.starter && styleId !== null) {
+      await resolveSiteStyleLooks()
+        ?.records?.(styleId, {
+          orgId: orgMembership.orgId,
+          hostId,
+          uid: decoded.uid,
+          siteName: displayName,
+          org: (org ?? null) as Readonly<Record<string, unknown>> | null,
+          now: new Date(),
+        })
+        .catch((error: unknown) => {
+          console.error('[hosts/create] style records failed', error)
+        })
+    }
     // The site's own first entry (AGL-118). Provisioning is exactly the class
     // of act the activity log never covered: the console's mutation points
     // wrote every save and delete, and nothing wrote the creates, so a site
