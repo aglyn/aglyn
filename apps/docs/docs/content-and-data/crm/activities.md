@@ -174,8 +174,10 @@ Only a teammate who can see every site lists an entry on the timeline of someone
 timeline of the person in **Name**, the company's and the deal's.
 
 Merging two contacts moves the merged one's place on a call to the one that stays.
-Erasing a person takes them off the calls they were one of the others on; those
-entries, and their recordings, belong to the person in **Name** and are kept.
+Erasing a person takes them off the calls they were one of the others on, and the
+entries stay. A call's recording stays too while the call is still filed on someone
+else (its **Name** or another person on it) or on a company. A call left filed on
+nobody else and no company loses its recording with the person.
 
 ### A call's recording and transcript {#call-recordings}
 
