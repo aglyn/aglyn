@@ -57,6 +57,18 @@ import {
 import { mintMediaSignature } from './media-signing'
 import { invalidateMediaCdnLockCache, serveMediaCdn } from './serve-media-cdn'
 
+/**
+ * Noon on the 10th of the REAL current month. The suites that fake Date pin it
+ * mid-month so the 72-hour grace never outlasts the month, and it has to be
+ * THIS month: month keys computed before the clock is faked (`MONTH`, the
+ * planted analytics documents) would otherwise name a different month than the
+ * code under test, which is what redded these on 2026-12-01.
+ */
+function midThisMonth(): number {
+  const now = new Date()
+  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 10, 12)
+}
+
 const FILM = Buffer.from('FILM-BYTES')
 const PICTURE = Buffer.from('PNG-BYTES')
 const GIB = 1024 * 1024 * 1024
@@ -588,7 +600,7 @@ describe('video alone engages the Free cap (AGL-3474)', () => {
   // the year; only Date is faked, so every timer and promise runs as before.
   beforeAll(() => {
     jest.useFakeTimers({
-      now: Date.UTC(2026, 10, 10, 12),
+      now: midThisMonth(),
       doNotFake: [
         'nextTick',
         'setImmediate',
