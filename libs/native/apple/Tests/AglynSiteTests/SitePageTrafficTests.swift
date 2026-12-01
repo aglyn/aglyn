@@ -45,6 +45,17 @@ final class SitePageTrafficTests: XCTestCase {
     XCTAssertEqual(label.liveURL?.absoluteString, "https://a.aglyn.app/search")
   }
 
+  func testTopPagesNameThePathTheWayTheConsoleDoes() {
+    let product = SitePageLabel(path: "/products/nova", group: SitePageGroup(id: "record:products", label: "Products"), title: "Nova")
+    XCTAssertEqual(topPageName("/products/nova", product, withKind: true), "Nova · Products")
+    XCTAssertEqual(topPageName("/products/nova", product, withKind: false), "Nova")
+    XCTAssertEqual(topPageName("products/nova", nil, withKind: true), "/products/nova")
+    let gone = SitePageLabel(path: "/wp-admin", group: .other, title: "/wp-admin", note: "No page answers this address now")
+    XCTAssertEqual(topPageName("/wp-admin", gone, withKind: true), "/wp-admin")
+    let removed = SitePageLabel(path: "/products/old", group: SitePageGroup(id: "record:products", label: "Products"), title: "/products/old")
+    XCTAssertEqual(topPageName("/products/old", removed, withKind: true), "/products/old")
+  }
+
   func testAnythingElseIsNotAPageOfTheSiteNow() {
     XCTAssertEqual(classifyPagePath("/wp-admin", context), .other)
     XCTAssertEqual(classifyPagePath("/products/a/b", context), .other)

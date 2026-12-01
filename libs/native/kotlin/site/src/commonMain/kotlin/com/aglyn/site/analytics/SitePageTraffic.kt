@@ -306,3 +306,12 @@ fun sitePageGroups(rows: List<SitePageRow>): List<SitePageGroupTally> {
   }
   return tally.values.sortedWith(compareBy<SitePageGroupTally> { it.group == SitePageGroup.OTHER }.thenByDescending { it.views })
 }
+
+/**
+ * A top path as the console's Top pages names it (`TopListName`): the page, product or post by name, with its kind
+ * (`Home · Pages`), or its address while the name is unread or nothing answers it.
+ */
+fun topPageName(path: String, label: SitePageLabel?, withKind: Boolean): String {
+  if (label == null || label.group == SitePageGroup.OTHER || label.title == label.path) return displayCountedPath(path)
+  return if (withKind) "${label.title} · ${label.group.label}" else label.title
+}
