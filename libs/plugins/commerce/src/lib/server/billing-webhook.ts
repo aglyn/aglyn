@@ -1419,6 +1419,19 @@ async function resolveInvoiceChargeId(
  * so the same subscription's first and second cycles reported fees computed on
  * different bases.
  */
+/**
+ * A subscription record's currency fields (AGL-4257): the order's, plus the
+ * difference to the store currency the subscriptions card sums for its
+ * monthly recurring figure.
+ */
+function subscriptionCurrencyFields<T extends { totalCents?: number; taxCents?: number }>(
+  fields: ReturnType<typeof CommerceModel.orderCurrencyFields<T>>,
+  totals: T,
+): Record<string, unknown> {
+  const delta = CommerceModel.subscriptionBaseTotalsDelta(totals, fields.baseTotals)
+  return { ...fields, ...(delta ? { baseTotalsDelta: delta } : {}) }
+}
+
 async function chargeSubscriptionFeeOnItemsOnly(
   invoice: any,
   hostId: string,
@@ -2623,6 +2636,8 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
               // ambiguous — $50 a month and $50 a year are the same number.
               lineItems: subLineItems,
               totals: subTotals,
+              // The currency it is billed in, and the store-currency figures (AGL-4257).
+              ...subscriptionCurrencyFields(CommerceModel.orderCurrencyFields(object, subTotals), subTotals),
               ...(liftedForSnapshot.subscription?.interval
                 ? { interval: liftedForSnapshot.subscription.interval }
                 : {}),
@@ -2685,7 +2700,7 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
         })
         if (!recorded) return
         const subscriptionCents = Number(subTotals.totalCents ?? 0)
-        const subscriptionPrice = `$${(subscriptionCents / 100).toFixed(2)}${
+        const subscriptionPrice = `${CommerceModel.saleMoneyText(subscriptionCents, object?.currency)}${
           liftedForSnapshot.subscription?.interval
             ? `/${liftedForSnapshot.subscription.interval}`
             : ''
@@ -2735,7 +2750,7 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
           interaction: {
             source: 'order',
             refId: String(object.subscription),
-            summary: `Started a subscription ($${(subscriptionCents / 100).toFixed(2)})`,
+            summary: `Started a subscription (${CommerceModel.saleMoneyText(subscriptionCents, object?.currency)})`,
           },
         })
       }
@@ -2952,6 +2967,14 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
           ...computedInvoiceTotals,
           feeCents: feeCentsInForce,
         }
+        // The cycle's currency, and its store-currency figures at the rate
+        // locked when the subscription was sold (AGL-4257), from the
+        // subscription's own metadata. A store-currency subscription carries
+        // no rate and records its currency alone, as before.
+        const invoiceCurrencyFields = CommerceModel.orderCurrencyFields(
+          { currency: object?.currency ?? 'usd', metadata: subscriptionMeta },
+          invoiceTotals,
+        )
         const paidCents = Math.max(0, Math.round(Number(object?.amount_paid ?? 0)))
         const billingReason = String(object?.billing_reason ?? '')
         // The subscription's FIRST invoice is also a paid invoice, and
@@ -3030,6 +3053,13 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
             billingReason,
             ...(object?.number ? { number: String(object.number) } : {}),
             currency: String(object?.currency ?? 'usd'),
+            ...(invoiceCurrencyFields.baseCurrency
+              ? {
+                  baseCurrency: invoiceCurrencyFields.baseCurrency,
+                  fxRate: invoiceCurrencyFields.fxRate,
+                  baseTotals: invoiceCurrencyFields.baseTotals,
+                }
+              : {}),
             paidCents,
             /** Stripe's own total, which a credit balance can exceed. */
             invoiceTotalCents: Math.max(
@@ -3121,6 +3151,8 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
                   status: 'active',
                   lineItems: invoiceLineItems,
                   totals: invoiceTotals,
+                  // The currency it is billed in, and the store-currency figures (AGL-4257).
+                  ...subscriptionCurrencyFields(invoiceCurrencyFields, invoiceTotals),
                   ...(interval ? { interval } : {}),
                   // NOT `Date.now()`. This subscription began before Aglyn knew
                   // about it, and stamping "now" would date the sale to
@@ -3188,6 +3220,8 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
               channel: 'subscription',
               lineItems: invoiceLineItems,
               totals: invoiceTotals,
+              // The currency it was paid in, and the store-currency figures (AGL-4257).
+              ...invoiceCurrencyFields,
               // WHICH TAX THIS CYCLE CARRIED (AGL-2451), from the invoice's own
               // `automatic_tax.enabled` and never from its tax lines. This is
               // the door the distinction matters most at: a MANUAL-mode
