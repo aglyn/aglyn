@@ -13,6 +13,13 @@ import SwiftUI
 
 let posReadersRoute = "/api/commerce/pos-readers"
 
+/// One run of Card readers' payments re-checks, and whether the app is in the foreground: the run starts again when the
+/// app comes back, and ends when it leaves.
+private struct PaymentsRecheckRun: Equatable {
+  let run: Int
+  let foreground: Bool
+}
+
 /// A smart reader as the readers route lists it.
 struct PosReaderRow: Equatable, Identifiable {
   let id: String
@@ -151,6 +158,10 @@ struct CardReadersScreen: View {
   @State private var paymentsStatus: PaymentsSetupStatus?
   @State private var checkingPayments = false
   @State private var paymentsRecheck = 0
+  /// A run of re-checks is going (it may be waiting between asks), and whether the last one ran out while Stripe was
+  /// still checking.
+  @State private var paymentsRechecking = false
+  @State private var paymentsWaitedOut = false
   @State private var offerTapToPayWhenReady = false
   @Environment(\.webAuthenticationSession) private var webAuthentication
   @Environment(\.scenePhase) private var scenePhase
@@ -170,7 +181,8 @@ struct CardReadersScreen: View {
         case .ready(let value):
           check("Card payments offered here", value.available, value.testMode ? "Test mode: no real cards are charged." : nil)
           let payments = PaymentsSetupLine(
-            merchantReady: value.merchantReady, status: paymentsStatus, checking: checkingPayments)
+            merchantReady: value.merchantReady, status: paymentsStatus, checking: checkingPayments,
+            waitedOut: paymentsWaitedOut)
           AglynRow(
             "Payments set up", subtitle: payments.detail,
             systemImage: value.merchantReady ? "checkmark.circle" : "exclamationmark.triangle"
@@ -178,6 +190,16 @@ struct CardReadersScreen: View {
             StatusChip(payments.chip, tone: payments.tone)
           }
           .accessibilityIdentifier("payments-status")
+          if payments.offersCheckAgain {
+            Button {
+              paymentsRecheck += 1
+            } label: {
+              AglynRow("Check again", systemImage: "arrow.clockwise")
+            }
+            .buttonStyle(.aglynRow)
+            .disabled(paymentsRechecking)
+            .accessibilityIdentifier("payments-check-again")
+          }
           if payments.offersSetUp {
             Button {
               Task { await setUpPayments() }
@@ -245,9 +267,11 @@ struct CardReadersScreen: View {
       }
     }
     .task(id: refresh) { await load(fresh: refresh > 0) }
-    // Stripe's answer, asked again whenever the owner may have just finished its form; leaving the screen ends it.
-    .task(id: paymentsRecheck) {
-      if paymentsRecheck > 0 { await recheckPayments() }
+    // Stripe's answer, asked again whenever the owner may have just finished its form, and for as long as Stripe is
+    // still checking while the screen is on view in the foreground: leaving the screen or the app ends it, and coming
+    // back to the app starts it again.
+    .task(id: PaymentsRecheckRun(run: paymentsRecheck, foreground: scenePhase == .active)) {
+      if paymentsRecheck > 0, scenePhase == .active { await recheckPayments() }
     }
     .onChange(of: scenePhase) { _, phase in
       if phase == .active, !settingUpPayments, readiness.value?.merchantReady == false { paymentsRecheck += 1 }
@@ -393,26 +417,25 @@ struct CardReadersScreen: View {
   }
 
   /// Asks Stripe for the store's account now (so readiness never waits on Stripe's webhook), then reads readiness
-  /// again. While Stripe is still checking details already sent, asks again a few times, waiting longer each time.
+  /// again; while Stripe is still checking details already sent, keeps asking (`recheckPayments`) until it answers or
+  /// the waits run out, when the row says Stripe is still checking and offers Check again.
   private func recheckPayments() async {
     let setup = PaymentsSetupAPI(api: context.api, hostID: hostID)
-    for delay in [Duration.zero] + paymentsRecheckDelays {
-      if delay > .zero {
-        do { try await Task.sleep(for: delay) } catch { return }
-      }
-      checkingPayments = true
-      // The owner's check; anyone else is refused, and readiness is still read again below.
-      if let status = try? await setup.sync() { paymentsStatus = status }
-      if let value = try? await CommerceTerminalConnection(api: context.api).readiness(hostID: hostID) {
-        readiness = .ready(value)
-      }
-      checkingPayments = false
-      if Task.isCancelled { return }
-      if readiness.value?.merchantReady == true {
-        offerTapToPayIfReady()
-        return
-      }
-      guard paymentsStatus?.stripeChecking == true else { return }
+    let connection = CommerceTerminalConnection(api: context.api)
+    paymentsRechecking = true
+    paymentsWaitedOut = false
+    defer { paymentsRechecking = false }
+    let end = await AglynCommercePlugin.recheckPayments(
+      // The owner's check; anyone else is refused, and readiness is still read.
+      sync: { try await setup.sync() },
+      readiness: { try await connection.readiness(hostID: hostID) },
+      onChecking: { checkingPayments = $0 },
+      onStatus: { paymentsStatus = $0 },
+      onReadiness: { readiness = .ready($0) })
+    switch end {
+    case .ready: offerTapToPayIfReady()
+    case .waitedOut: paymentsWaitedOut = true
+    case .answered, .cancelled: break
     }
   }
 
@@ -425,7 +448,14 @@ struct CardReadersScreen: View {
   private func load(fresh: Bool) async {
     if readiness.value == nil { readiness = .loading }
     do {
-      readiness = .ready(try await CommerceTerminalConnection(api: context.api).readiness(hostID: hostID))
+      let value = try await CommerceTerminalConnection(api: context.api).readiness(hostID: hostID)
+      // Not ready, with a Stripe account: what was stored may be older than what Stripe says now, so Stripe is asked
+      // once (the row says Checking… meanwhile, never a stale Needed), and kept asking while it is still checking.
+      if value.asksStripeOnOpen, !paymentsRechecking, !settingUpPayments, scenePhase == .active {
+        checkingPayments = true
+        paymentsRecheck += 1
+      }
+      readiness = .ready(value)
     } catch {
       let message =
         (error as? CardReaderSetupError)?.message

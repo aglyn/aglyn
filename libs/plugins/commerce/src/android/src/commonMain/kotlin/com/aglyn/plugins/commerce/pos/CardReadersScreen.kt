@@ -81,10 +81,25 @@ fun CardReadersScreen(context: NativePluginContext) {
   var refresh by remember { mutableIntStateOf(0) }
   var readiness by remember { mutableStateOf<Load<TerminalReadiness>>(Load.Loading) }
   var pos by remember { mutableStateOf<PosContext?>(null) }
+  // Back from Stripe (AGL-4061): what Stripe said last, whether it is being asked now, the run that asks, whether a run is
+  // going (it may be waiting between asks), and whether the last one ran out while Stripe was still checking.
+  var paymentsStatus by remember { mutableStateOf<PaymentsSetupStatus?>(null) }
+  var checkingPayments by remember { mutableStateOf(false) }
+  var paymentsRecheck by remember { mutableIntStateOf(0) }
+  var paymentsRechecking by remember { mutableStateOf(false) }
+  var paymentsWaitedOut by remember { mutableStateOf(false) }
+  var settingUpPayments by remember { mutableStateOf(false) }
   LaunchedEffect(hostId, refresh) {
     readiness = Load.Loading
     readiness = try {
-      Load.Ready(CommerceTerminalConnection(context.api).readiness(hostId))
+      val value = CommerceTerminalConnection(context.api).readiness(hostId)
+      // Not ready, with a Stripe account: what was stored may be older than what Stripe says now, so Stripe is asked once
+      // (the row says Checking… meanwhile, never a stale Needed), and kept asking while it is still checking.
+      if (value.asksStripeOnOpen && !paymentsRechecking && !settingUpPayments) {
+        checkingPayments = true
+        paymentsRecheck++
+      }
+      Load.Ready(value)
     } catch (error: Throwable) {
       if (error is CancellationException) throw error
       Load.Failed(
@@ -108,25 +123,33 @@ fun CardReadersScreen(context: NativePluginContext) {
   val uri = LocalUriHandler.current
   val scope = rememberCoroutineScope()
   var addingAddress by remember { mutableStateOf(false) }
-  var settingUpPayments by remember { mutableStateOf(false) }
   var paymentsSetupError by remember { mutableStateOf<String?>(null) }
-  // Back from Stripe (AGL-4061): what Stripe said last, whether it is being asked again now, and the run that asks.
-  var paymentsStatus by remember { mutableStateOf<PaymentsSetupStatus?>(null) }
-  var checkingPayments by remember { mutableStateOf(false) }
-  var paymentsRecheck by remember { mutableIntStateOf(0) }
   val window = LocalWindowInfo.current
-  // Stripe's answer, asked again whenever the owner may have just finished its form; leaving the screen ends it.
-  LaunchedEffect(hostId, paymentsRecheck) {
-    if (paymentsRecheck == 0) return@LaunchedEffect
+  val focused = window.isWindowFocused
+  // Stripe's answer, asked again whenever the owner may have just finished its form, and for as long as Stripe is still
+  // checking while the screen is on view in the foreground: leaving the screen or the app ends it, and coming back to the
+  // app starts it again.
+  LaunchedEffect(hostId, paymentsRecheck, focused) {
+    if (paymentsRecheck == 0 || !focused || settingUpPayments) {
+      checkingPayments = false
+      return@LaunchedEffect
+    }
     val setup = PaymentsSetupApi(context.api, hostId)
     val connection = CommerceTerminalConnection(context.api)
-    recheckPayments(
-      sync = { setup.sync() },
-      readiness = { connection.readiness(hostId) },
-      onChecking = { checkingPayments = it },
-      onStatus = { paymentsStatus = it },
-      onReadiness = { readiness = Load.Ready(it) },
-    )
+    paymentsRechecking = true
+    paymentsWaitedOut = false
+    try {
+      val end = recheckPayments(
+        sync = { setup.sync() },
+        readiness = { connection.readiness(hostId) },
+        onChecking = { checkingPayments = it },
+        onStatus = { paymentsStatus = it },
+        onReadiness = { readiness = Load.Ready(it) },
+      )
+      paymentsWaitedOut = end == PaymentsRecheckEnd.WAITED_OUT
+    } finally {
+      paymentsRechecking = false
+    }
   }
   // The app back in the foreground with payments not ready: the owner may have finished Stripe's form elsewhere.
   LaunchedEffect(hostId, window) {
@@ -148,7 +171,7 @@ fun CardReadersScreen(context: NativePluginContext) {
           is Load.Ready -> {
             val value = ready.value
             Check("Card payments offered here", value.available, if (value.testMode) "Test mode: no real cards are charged." else null)
-            val payments = PaymentsSetupLine.of(value.merchantReady, paymentsStatus, checkingPayments)
+            val payments = PaymentsSetupLine.of(value.merchantReady, paymentsStatus, checkingPayments, paymentsWaitedOut)
             AglynListItem(
               title = "Payments set up",
               supporting = payments.detail,
@@ -156,6 +179,14 @@ fun CardReadersScreen(context: NativePluginContext) {
               trailing = { StatusChip(payments.chip, payments.tone) },
               modifier = Modifier.testTag("payments-status"),
             )
+            if (payments.offersCheckAgain) {
+              AglynListItem(
+                title = "Check again",
+                icon = AglynIcons.named("refresh"),
+                onClick = if (paymentsRechecking) null else { { paymentsRecheck++ } },
+                modifier = Modifier.testTag("payments-check-again"),
+              )
+            }
             if (payments.offersSetUp) {
               // As the Apple app's row: Stripe's onboarding, on this device, for the store's owner (the route refuses anyone else).
               AglynListItem(

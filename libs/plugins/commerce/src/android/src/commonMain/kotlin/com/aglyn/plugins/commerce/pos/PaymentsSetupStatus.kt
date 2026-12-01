@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 // Coming back from Stripe's payments setup (AGL-4061). Twin of the Apple app's POS/PaymentsSetupStatus.swift: the same
@@ -46,8 +47,54 @@ data class PaymentsSetupStatus(
 /** How many fresh links one press follows after `refresh`, so a link that keeps failing never loops. */
 const val PAYMENTS_SETUP_REFRESH_LIMIT = 2
 
-/** How long to wait before each re-check while Stripe checks the owner's details: about a minute and a half in all. */
+/**
+ * How long to wait before each of the first re-checks while Stripe checks the owner's details: about a minute and a half
+ * in all, which is usually enough.
+ */
 val PAYMENTS_RECHECK_DELAYS: List<Duration> = listOf(3.seconds, 6.seconds, 12.seconds, 24.seconds, 48.seconds)
+
+/** After those, how often to ask again while Stripe is still checking (it can take a few minutes more). */
+val PAYMENTS_RECHECK_EVERY: Duration = 30.seconds
+
+/**
+ * How long one run of re-checks keeps asking in all; after it the row says Stripe is still checking and offers Check
+ * again, rather than claiming to check.
+ */
+val PAYMENTS_RECHECK_CEILING: Duration = 15.minutes
+
+/** Every wait of one run of re-checks: the fast start, then every [every], while the waits stay within [ceiling]. */
+fun paymentsRecheckWaits(
+  fast: List<Duration> = PAYMENTS_RECHECK_DELAYS,
+  every: Duration = PAYMENTS_RECHECK_EVERY,
+  ceiling: Duration = PAYMENTS_RECHECK_CEILING,
+): List<Duration> = buildList {
+  var total = Duration.ZERO
+  for (wait in fast) {
+    if (total + wait > ceiling) return@buildList
+    add(wait)
+    total += wait
+  }
+  if (every <= Duration.ZERO) return@buildList
+  while (total + every <= ceiling) {
+    add(every)
+    total += every
+  }
+}
+
+/** How a run of re-checks ended (leaving the screen or the app cancels it instead). */
+enum class PaymentsRecheckEnd {
+  /** The store can take cards. */
+  READY,
+
+  /**
+   * Stripe answered something other than "still checking" (it needs details, or there is nothing to check), or the person
+   * may not ask (only the owner may).
+   */
+  ANSWERED,
+
+  /** Stripe was still checking when the waits ran out: the row says so and offers Check again. */
+  WAITED_OUT,
+}
 
 /** Payments setup for one site: the Stripe page that finishes it, and Stripe's answer now. Only the store's owner may; the route says so to anyone else. */
 class PaymentsSetupApi(private val api: ConsoleApiClient, private val hostId: String) {
@@ -70,17 +117,34 @@ class PaymentsSetupApi(private val api: ConsoleApiClient, private val hostId: St
     PaymentsSetupStatus.of(api.request(COMMERCE_CONNECT_ROUTE, ApiMethod.POST, buildJsonObject { put("hostId", hostId); put("sync", true) }))
 }
 
-/** The "Payments set up" row's chip and sentence, and whether it offers Set up payments. */
-data class PaymentsSetupLine(val chip: String, val tone: StatusTone, val detail: String?, val offersSetUp: Boolean) {
+/**
+ * The "Payments set up" row's chip and sentence, whether it offers Set up payments, and whether it offers Check again
+ * (Stripe was still checking when the re-checks ran out).
+ */
+data class PaymentsSetupLine(
+  val chip: String,
+  val tone: StatusTone,
+  val detail: String?,
+  val offersSetUp: Boolean,
+  val offersCheckAgain: Boolean = false,
+) {
   companion object {
     /**
      * From the store's readiness (the one source of truth: the readers route's `merchantReady`), what Stripe last said,
-     * and whether it is being asked again right now.
+     * whether it is being asked again right now, and whether the re-checks ran out while Stripe was still checking.
      */
-    fun of(merchantReady: Boolean, status: PaymentsSetupStatus?, checking: Boolean): PaymentsSetupLine = when {
+    fun of(merchantReady: Boolean, status: PaymentsSetupStatus?, checking: Boolean, waitedOut: Boolean = false): PaymentsSetupLine = when {
       merchantReady -> PaymentsSetupLine("Ready", StatusTone.SUCCESS, null, offersSetUp = false)
       status?.needsDetails == true ->
         PaymentsSetupLine("Needed", StatusTone.WARNING, "Stripe needs a few more details. Continue with Set up payments.", offersSetUp = true)
+      status?.stripeChecking == true && waitedOut && !checking ->
+        PaymentsSetupLine(
+          "Pending",
+          StatusTone.INFO,
+          "Stripe is still checking your details. Check again in a few minutes.",
+          offersSetUp = false,
+          offersCheckAgain = true,
+        )
       status?.stripeChecking == true ->
         PaymentsSetupLine("Checking…", StatusTone.INFO, "Stripe is checking your details. This usually takes a minute.", offersSetUp = false)
       checking -> PaymentsSetupLine("Checking…", StatusTone.INFO, null, offersSetUp = false)
@@ -91,8 +155,10 @@ data class PaymentsSetupLine(val chip: String, val tone: StatusTone, val detail:
 
 /**
  * Asks Stripe for the store's account now (so readiness never waits on Stripe's webhook), then reads readiness again.
- * While Stripe is still checking details already sent, asks again after each of [delays]. [sync] is the owner's check;
- * anyone else is refused, and readiness is still read. Stops once the store is ready.
+ * While Stripe is still checking details already sent, asks again after each of [waits]. [sync] is the owner's check;
+ * anyone else is refused, and readiness is still read. A check that does not get through keeps what Stripe said last,
+ * so one dropped request never ends the wait. Stops once the store is ready; cancelling the caller (the screen or the
+ * app going away) ends it too. Twin of the Apple app's `recheckPayments`.
  */
 suspend fun recheckPayments(
   sync: suspend () -> PaymentsSetupStatus,
@@ -100,23 +166,27 @@ suspend fun recheckPayments(
   onChecking: (Boolean) -> Unit,
   onStatus: (PaymentsSetupStatus) -> Unit,
   onReadiness: (TerminalReadiness) -> Unit,
-  delays: List<Duration> = PAYMENTS_RECHECK_DELAYS,
+  waits: List<Duration> = paymentsRecheckWaits(),
   sleep: suspend (Duration) -> Unit = { delay(it) },
-) {
-  for (wait in listOf(Duration.ZERO) + delays) {
+): PaymentsRecheckEnd {
+  var known: PaymentsSetupStatus? = null
+  for (wait in listOf(Duration.ZERO) + waits) {
     if (wait > Duration.ZERO) sleep(wait)
     onChecking(true)
-    var status: PaymentsSetupStatus? = null
     var ready: TerminalReadiness? = null
     try {
-      status = quietly { sync() }?.also(onStatus)
+      quietly { sync() }?.let { status ->
+        known = status
+        onStatus(status)
+      }
       ready = quietly { readiness() }?.also(onReadiness)
     } finally {
       onChecking(false)
     }
-    if (ready?.merchantReady == true) return
-    if (status?.stripeChecking != true) return
+    if (ready?.merchantReady == true) return PaymentsRecheckEnd.READY
+    if (known?.stripeChecking != true) return PaymentsRecheckEnd.ANSWERED
   }
+  return PaymentsRecheckEnd.WAITED_OUT
 }
 
 private suspend fun <T> quietly(block: suspend () -> T): T? = try {

@@ -37,8 +37,16 @@ data class TerminalReadiness(
   val testMode: Boolean,
   val merchantReady: Boolean,
   val locationReady: Boolean,
+  /** The store has a Stripe account, ready or not (AGL-4061): one not ready yet is worth asking Stripe about. */
+  val merchantAccount: Boolean = false,
 ) {
   val ready: Boolean get() = available && merchantReady && locationReady
+
+  /**
+   * Opening Card readers on a store that is not ready but has a Stripe account asks Stripe once (AGL-4061): the stored
+   * answer may be older than Stripe's.
+   */
+  val asksStripeOnOpen: Boolean get() = !merchantReady && merchantAccount
 }
 
 /**
@@ -103,6 +111,7 @@ class CommerceTerminalConnection(private val api: ConsoleApiClient) : CardReader
       testMode = body["testMode"].bool(),
       merchantReady = body["merchantReady"].bool(),
       locationReady = body["locationReady"].bool(),
+      merchantAccount = body["merchantAccount"].bool(),
     )
   }
 }

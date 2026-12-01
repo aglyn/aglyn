@@ -89,6 +89,132 @@ final class PaymentsSetupStatusTests: XCTestCase {
     XCTAssertLessThanOrEqual(total, .seconds(120))
   }
 
+  func testAfterTheFastStartTheRechecksKeepAskingEveryThirtySecondsForUpToFifteenMinutes() {
+    let waits = paymentsRecheckWaits()
+    XCTAssertEqual(Array(waits.prefix(paymentsRecheckDelays.count)), paymentsRecheckDelays)
+    XCTAssertGreaterThan(waits.count, paymentsRecheckDelays.count)
+    XCTAssertTrue(waits.dropFirst(paymentsRecheckDelays.count).allSatisfy { $0 == .seconds(30) })
+    let total = waits.reduce(Duration.zero, +)
+    XCTAssertLessThanOrEqual(total, .seconds(15 * 60))
+    XCTAssertGreaterThan(total + .seconds(30), .seconds(15 * 60))
+    XCTAssertEqual(paymentsRecheckWaits(fast: [.seconds(3)], every: .seconds(5), ceiling: .seconds(14)), [.seconds(3), .seconds(5), .seconds(5)])
+  }
+
+  /// One run of re-checks against a Stripe that answers `answers` in turn (the last one again after that).
+  @MainActor
+  private final class Run {
+    var answers: [Result<PaymentsSetupStatus, Error>]
+    var calls: [String] = []
+    var waits: [Duration] = []
+    var shown: [Bool] = []
+    var status: PaymentsSetupStatus?
+    var cancelAfter: Int?
+
+    init(_ answers: [Result<PaymentsSetupStatus, Error>]) { self.answers = answers }
+
+    func go(waits planned: [Duration] = paymentsRecheckWaits()) async -> PaymentsRecheckEnd {
+      var synced = 0
+      return await recheckPayments(
+        sync: {
+          self.calls.append("sync")
+          let answer = self.answers[min(synced, self.answers.count - 1)]
+          synced += 1
+          return try answer.get()
+        },
+        readiness: {
+          self.calls.append("readiness")
+          return TerminalReadiness(
+            available: true, testMode: true, merchantReady: self.status?.chargesEnabled == true, locationReady: true,
+            merchantAccount: true)
+        },
+        onChecking: { self.shown.append($0) },
+        onStatus: { self.status = $0 },
+        onReadiness: { _ in },
+        waits: planned,
+        sleep: { wait in
+          if let stop = self.cancelAfter, self.waits.count >= stop { throw CancellationError() }
+          self.waits.append(wait)
+        })
+    }
+  }
+
+  private static let stillChecking = PaymentsSetupStatus(detailsSubmitted: true, verifying: true)
+
+  @MainActor
+  func testALongWaitKeepsAskingPastTheFastStartUntilStripeSaysReady() async {
+    let run = Run(Array(repeating: .success(Self.stillChecking), count: 8) + [.success(PaymentsSetupStatus(chargesEnabled: true, detailsSubmitted: true))])
+    let end = await run.go()
+    XCTAssertEqual(end, .ready)
+    XCTAssertEqual(run.calls.filter { $0 == "sync" }.count, 9)
+    XCTAssertEqual(run.waits, paymentsRecheckDelays + [.seconds(30), .seconds(30), .seconds(30)])
+    XCTAssertEqual(run.shown.last, false)
+  }
+
+  @MainActor
+  func testAtTheCeilingTheRunStopsAndTheRowSaysStripeIsStillCheckingWithCheckAgain() async {
+    let run = Run([.success(Self.stillChecking)])
+    let end = await run.go()
+    XCTAssertEqual(end, .waitedOut)
+    XCTAssertEqual(run.waits, paymentsRecheckWaits())
+    XCTAssertEqual(run.calls.filter { $0 == "sync" }.count, paymentsRecheckWaits().count + 1)
+
+    let row = PaymentsSetupLine(merchantReady: false, status: run.status, checking: false, waitedOut: true)
+    XCTAssertEqual(row.chip, "Pending")
+    XCTAssertEqual(row.detail, "Stripe is still checking your details. Check again in a few minutes.")
+    XCTAssertTrue(row.offersCheckAgain)
+    XCTAssertFalse(row.offersSetUp)
+    // Check again asks at once, and says so.
+    let asking = PaymentsSetupLine(merchantReady: false, status: run.status, checking: true, waitedOut: true)
+    XCTAssertEqual(asking.chip, "Checking…")
+    XCTAssertFalse(asking.offersCheckAgain)
+  }
+
+  @MainActor
+  func testLeavingTheScreenEndsTheRun() async {
+    let run = Run([.success(Self.stillChecking)])
+    run.cancelAfter = 6
+    let end = await run.go()
+    XCTAssertEqual(end, .cancelled)
+    XCTAssertEqual(run.calls.filter { $0 == "sync" }.count, 7)
+    XCTAssertEqual(run.shown.last, false)
+  }
+
+  @MainActor
+  func testADroppedCheckKeepsWaitingOnWhatStripeSaidLast() async {
+    let run = Run([.success(Self.stillChecking), .failure(URLError(.notConnectedToInternet)), .success(PaymentsSetupStatus(chargesEnabled: true))])
+    let end = await run.go()
+    XCTAssertEqual(end, .ready)
+    XCTAssertEqual(run.calls.filter { $0 == "sync" }.count, 3)
+  }
+
+  @MainActor
+  func testStripeAnsweringAnythingButStillCheckingEndsTheRunAtOnce() async {
+    let run = Run([.success(PaymentsSetupStatus(needsDetails: true, detailsSubmitted: true))])
+    let end = await run.go()
+    XCTAssertEqual(end, .answered)
+    XCTAssertEqual(run.waits, [])
+    // Only the owner may ask: anyone else's run ends after the one refused ask.
+    let other = Run([.failure(ConsoleAPIError(status: 403, message: "Only the organization owner can set up payments"))])
+    let otherEnd = await other.go()
+    XCTAssertEqual(otherEnd, .answered)
+    XCTAssertEqual(other.calls, ["sync", "readiness"])
+  }
+
+  func testOpeningCardReadersAsksStripeOnlyForAStoreNotReadyThatHasAnAccount() async throws {
+    let transport = Answers(200, #"{"available":true,"testMode":true,"merchantReady":false,"merchantAccount":true,"locationReady":true}"#)
+    let api = ConsoleAPIClient(
+      origin: "https://console.test", getIDToken: { _ in "token" }, transport: transport, sleep: { _ in }, maxAttempts: 1)
+    let readiness = try await CommerceTerminalConnection(api: api).readiness(hostID: "h1")
+    XCTAssertTrue(readiness.merchantAccount)
+    XCTAssertTrue(readiness.asksStripeOnOpen)
+    XCTAssertFalse(
+      TerminalReadiness(available: true, testMode: true, merchantReady: true, locationReady: true, merchantAccount: true)
+        .asksStripeOnOpen)
+    XCTAssertFalse(
+      TerminalReadiness(available: true, testMode: true, merchantReady: false, locationReady: true, merchantAccount: false)
+        .asksStripeOnOpen)
+  }
+
   func testThePaymentsRowSaysWhatIsTrue() {
     let ready = PaymentsSetupLine(merchantReady: true, status: nil, checking: true)
     XCTAssertEqual(ready.chip, "Ready")
