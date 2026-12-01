@@ -19,7 +19,7 @@ func formatUTC(_ date: Date) -> String {
 }
 
 /// What the content screen's sheet is asking for.
-private enum ContentDialog: Identifiable {
+enum ContentDialog: Identifiable {
   case newCollection
   case settings(String)
   case categories(String)
@@ -44,16 +44,22 @@ private enum ContentDialog: Identifiable {
 }
 
 /// What the content screens share: who is asking, the writes, the one runner
-/// whose notice and refusals they all show.
-private struct ContentEnv {
+/// whose notice and refusals they all show. The permissions and the site's
+/// routing are read when a view asks, never kept: an entry pushed on a phone
+/// holds this value, and a permission or the site's document that arrives
+/// after the push (a cold start from a link) shows there at once.
+struct ContentEnv {
   let context: NativePluginContext
   let hostID: String
   let api: ContentAPI
   let runner: ActionRunner
-  let canWrite: Bool
-  let canPublish: Bool
-  let routing: SiteRouting
+  /// The site's own document, live.
+  let host: LiveDocument
   let open: (ContentDialog) -> Void
+
+  @MainActor var canWrite: Bool { context.can("site.edit") }
+  @MainActor var canPublish: Bool { context.can("site.publish") }
+  @MainActor var routing: SiteRouting { SiteRouting(host: host.state.value ?? nil) }
 }
 
 /// A site's content as the console's Content page shows it: pick a
@@ -132,8 +138,7 @@ struct ContentScreen: View {
     ContentEnv(
       context: context, hostID: hostID,
       api: ContentAPI(api: context.api, writer: context.writer, reader: context.firestore, hostID: hostID), runner: runner,
-      canWrite: context.can("site.edit"), canPublish: context.can("site.publish"),
-      routing: SiteRouting(host: host.state.value ?? nil), open: { dialog = $0 })
+      host: host, open: { dialog = $0 })
   }
 }
 
@@ -297,7 +302,8 @@ private struct EntryEditor: View {
         AglynEmptyState("This entry is gone", systemImage: "doc.richtext")
       case .ready(let doc?):
         EntryForm(
-          env: env, collection: collection, entry: ContentEntry(doc), fromCache: doc.fromCache,
+          env: env, collection: collection, entry: ContentEntry(doc), rawJSON: firestoreRawJSON(id: doc.id, data: doc.data),
+          fromCache: doc.fromCache,
           authors: (authors.state.value ?? []).map(ContentAuthor.init).sorted { $0.name.lowercased() < $1.name.lowercased() },
           model: model, openURL: { openURL($0) })
       }
@@ -315,6 +321,8 @@ private struct EntryForm: View {
   let env: ContentEnv
   let collection: ContentCollection
   let entry: ContentEntry
+  /// Every field the entry holds, exactly as saved (the console's Raw JSON card).
+  let rawJSON: String
   /// The entry is only the device cache's copy yet: Save is held until the server's is in (AGL-4047).
   let fromCache: Bool
   let authors: [ContentAuthor]
@@ -322,14 +330,16 @@ private struct EntryForm: View {
   let openURL: (URL) -> Void
   @State private var draft: EntryDraft
   @State private var saver = ActionRunner()
+  @State private var rawOpen = false
 
   init(
-    env: ContentEnv, collection: ContentCollection, entry: ContentEntry, fromCache: Bool, authors: [ContentAuthor],
+    env: ContentEnv, collection: ContentCollection, entry: ContentEntry, rawJSON: String, fromCache: Bool, authors: [ContentAuthor],
     model: EntryListModel, openURL: @escaping (URL) -> Void
   ) {
     self.env = env
     self.collection = collection
     self.entry = entry
+    self.rawJSON = rawJSON
     self.fromCache = fromCache
     self.authors = authors
     self.model = model
@@ -352,6 +362,21 @@ private struct EntryForm: View {
         AglynDetailRow("Updated", value: entry.updatedAt.map { relativeTime($0) })
         AglynDetailRow("Entry id", value: entry.id)
       }
+      // What the entry is doing, then who touched it (the console's entry page, AGL-2498): its traffic counted against
+      // its own address, never the template screen's, then its activity.
+      Section {
+        EntryTrafficCard(
+          reader: env.context.firestore, api: env.context.api, hostID: env.hostID,
+          path: entry.slug.isEmpty ? nil : "/\(collection.slug)/\(entry.slug)"
+        ) { env.context.navigate("core.billing.plans") }
+      }
+      .aglynBareFormRow()
+      Section {
+        SiteActivityCard(
+          reader: env.context.firestore, api: env.context.api, hostID: env.hostID, targetID: entry.id, title: "Entry activity")
+      }
+      .aglynBareFormRow()
+      RawJSONSection(json: rawJSON, open: $rawOpen)
     }
     .formStyle(.aglynGrouped)
     .environment(\.aglynFormChecking, fromCache ? formHold("entry") : nil)
@@ -409,7 +434,9 @@ private struct EntryForm: View {
         }
         .disabled(!env.canPublish || env.runner.busy)
         .accessibilityIdentifier("entry-unpublish")
-        if let url = livePageURL(env.routing, livePath: "/\(collection.slug)/\(entry.slug)").flatMap(URL.init(string:)) {
+        if let url = livePageURL(
+          env.routing, livePath: "/\(collection.slug)/\(entry.slug)", consoleOrigin: env.context.api.origin
+        ).flatMap(URL.init(string:)) {
           Button {
             openURL(url)
           } label: {
@@ -432,6 +459,25 @@ private struct EntryForm: View {
       .buttonStyle(.aglynProminent)
       .disabled(!env.canPublish || env.runner.busy || stored != draft)
       .accessibilityIdentifier("entry-publish")
+      // The other half of View on site (AGL-3205): an entry the site does not serve yet, as the site will render it,
+      // behind a signed two-hour link. Only for a saved entry with an address.
+      if !entry.slug.isEmpty && !collection.slug.isEmpty {
+        Button {
+          let (collectionSlug, entrySlug) = (collection.slug, entry.slug)
+          env.runner.run("Preview opened — link copied, and it works for 2 hours") {
+            guard let url = try await env.api.previewLink(collectionSlug: collectionSlug, entrySlug: entrySlug) else {
+              throw ConsoleAPIError(status: 0, message: "Could not create a preview link")
+            }
+            AglynPasteboard.copy(url.absoluteString)
+            openURL(url)
+          }
+        } label: {
+          Label("Preview on site", systemImage: "eye")
+        }
+        .buttonStyle(.aglynSecondary)
+        .disabled(env.runner.busy)
+        .accessibilityIdentifier("entry-preview-on-site")
+      }
     }
   }
 

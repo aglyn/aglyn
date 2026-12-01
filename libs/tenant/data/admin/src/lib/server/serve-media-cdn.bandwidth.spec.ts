@@ -162,6 +162,12 @@ jest.mock('./firebase-admin', () => {
         get: async (ref: any) => snapshotOf(ref.path),
         set: (ref: any, data: Data, options?: { merge?: boolean }) =>
           write(ref.path, data, options),
+        // A real `update` refuses a missing document; the grace stamp relies
+        // on that never to recreate a deleted site (AGL-4232).
+        update: (ref: any, data: Data) => {
+          if (mockStore[ref.path] === undefined) throw new Error(`no document at ${ref.path}`)
+          write(ref.path, data, { merge: true })
+        },
       }),
   }
   const file = (path: string) => ({
@@ -576,6 +582,30 @@ describe('Free stops at its band (AGL-3474)', () => {
 })
 
 describe('video alone engages the Free cap (AGL-3474)', () => {
+  // The one-time grace is 72 hours (BANDWIDTH_CAP_GRACE_MS), so in a month's
+  // last three days it outlasts the month and the notice says the month ends
+  // first. Pinned to mid-month so these read the grace wording every day of
+  // the year; only Date is faked, so every timer and promise runs as before.
+  beforeAll(() => {
+    jest.useFakeTimers({
+      now: Date.UTC(2026, 10, 10, 12),
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'clearImmediate',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'queueMicrotask',
+        'hrtime',
+        'performance',
+      ],
+    })
+  })
+  afterAll(() => {
+    jest.useRealTimers()
+  })
   /** A month of counted media, `overBand` bytes either side of the band. */
   const plantMonthOfMedia = (overBand: number) => {
     mockStore[`hosts/site-1/analytics/${MONTH}-01`] = {
@@ -584,8 +614,31 @@ describe('video alone engages the Free cap (AGL-3474)', () => {
     }
   }
 
+  it('the FIRST time over, grants the one-time grace: serves on, stamps the site, gives the deadline (AGL-4232)', async () => {
+    mockStore['orgs/org-1'] = freeOrg()
+    plantMonthOfMedia(1024 * 1024)
+    expect((await film()).statusCode).toBe(200)
+    const marker = mockStore['orgs/org-1']?.['bandwidthCap']
+    expect(marker.graceUntil).toBe(marker.engagedAt + 72 * 60 * 60 * 1000)
+    expect(mockStore['hosts/site-1']?.['bandwidthGraceUsedAt']).toBe(marker.engagedAt)
+    // Still serving after the verdict cache turns over: the grace runs.
+    invalidateMediaCdnLockCache()
+    expect((await film()).statusCode).toBe(200)
+    expect(mockNotices).toHaveLength(1)
+    expect(mockNotices[0]?.payload['title']).toMatch(/^Upgrade or \{site\} pauses on /)
+    expect(mockNotices[0]?.payload['body']).toContain('Nothing is charged')
+    expect(mockNotices[0]?.payload['body']).toContain(
+      `count ${ORIGIN_MEDIA_BANDWIDTH_WEIGHT}× toward it`,
+    )
+  })
+
   it('stamps the marker the beacon stamps, tells the site’s managers once, and refuses next', async () => {
     mockStore['orgs/org-1'] = freeOrg()
+    // This site had its one-time grace in an earlier month (AGL-4232).
+    mockStore['hosts/site-1'] = {
+      ...mockStore['hosts/site-1'],
+      bandwidthGraceUsedAt: Date.now() - 40 * 24 * 3_600_000,
+    }
     plantMonthOfMedia(1024 * 1024)
     // Served: the verdict this request read predates the stamp.
     expect((await film()).statusCode).toBe(200)

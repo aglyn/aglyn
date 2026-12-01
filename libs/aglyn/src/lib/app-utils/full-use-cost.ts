@@ -225,6 +225,13 @@ export function fullUseCogs(
     emailSends: termUsd(entitlements.emailSendsPerMonth * rates.perEmailSend),
   }
   for (const band of pluginUsageBands()) {
+    // A band behind a feature the org lacks is one it cannot use (AGL-4251):
+    // Phone's unlimited minutes belong to the Phone add-on, not to every plan.
+    const features = (entitlements as { features?: Record<string, boolean | undefined> }).features
+    if (band.feature && features?.[band.feature] !== true) {
+      breakdown[band.id] = 0
+      continue
+    }
     const units = quota(band.entitlement) * (band.perHost ? hosts : 1)
     breakdown[band.id] = termUsd(units * declaredBandUnitCostUsd(band))
   }

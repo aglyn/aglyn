@@ -65,10 +65,10 @@ export type { OrgUid } from './platform.types'
 
 /** Hosted in master catalog */
 /**
- * SaaS subscription tiers (Tenant Billing & SaaS Plans, AGL-38..41).
- * Pricing v3 (2026-07) inserted `scale` between business and advanced to
- * fill the $139→$399 gap, and added `agency` above advanced for
- * high-volume multi-site orgs — see the Pricing Decision Log.
+ * SaaS subscription tiers (Tenant Billing & SaaS Plans, AGL-38..41): Free,
+ * Starter, Pro and Custom (`enterprise`). The plans pricing v4 retired
+ * (Business, Scale, Advanced, Agency) were removed outright on 2026-11-24
+ * (AGL-4245); an old id read from storage goes through `normalizeStoredPlan`.
  *
  * `enterprise` (AGL-1118) is a REAL plan, not a display label: it tops the
  * ladder with unlimited capacity plus white-label and SSO, and it is the ONE
@@ -81,10 +81,6 @@ export type OrgPlan =
   | 'free'
   | 'starter'
   | 'pro'
-  | 'business'
-  | 'scale'
-  | 'advanced'
-  | 'agency'
   | 'enterprise'
 
 /**
@@ -860,6 +856,13 @@ export interface OrgSeatAddons {
    */
   siteCare?: number
   /**
+   * Aglyn Phone org-wide toggle, 0/1 (AGL-4251): a business number with texts
+   * and calls, flat at `PHONE_ADDON_MONTHLY_USD` on Starter and Pro. The
+   * phone plugin declares what a unit switches on (`features.phone`) and
+   * the minutes and texts it includes.
+   */
+  phone?: number
+  /**
    * Aglyn AI credit blocks, 0 to 30 (AGL-2896, AGL-4144). Org-wide: one
    * pool covers every host. `resolveOrgEntitlements` adds 5,000 credits a
    * block (`ai-credit-blocks.ts`) to `assistCreditsPerMonth`, on any paid
@@ -1171,6 +1174,19 @@ export interface OrgBandwidthCap {
   pageViews?: number
   /** The band those page views were measured against. Diagnostic. */
   includedPageViews?: number
+  /**
+   * The ONE-TIME grace (AGL-4232): epoch ms until which the org's sites stay
+   * online although the cap is engaged. Present only on the engagement that
+   * granted it, which is the first ever for the org's sites
+   * (`AglynHost.bandwidthGraceUsedAt`). Read through `bandwidthCapEngaged`.
+   */
+  graceUntil?: number
+  /**
+   * When the owner was told the grace above had ended and the sites are
+   * paused (AGL-4232). Written once by the daily sweep, which is where a
+   * grace's end is noticed, so the news goes out once.
+   */
+  pauseNotifiedAt?: number
 }
 
 /**
@@ -1339,6 +1355,14 @@ export interface AglynOrgBilling extends AglynDocument {
    */
   bandwidthCap?: OrgBandwidthCap
   /**
+   * When this workspace's sites were first given the free plan's ONE-TIME
+   * bandwidth grace (AGL-4232), epoch ms, written once by the cap's engage
+   * writer and never cleared. Beside each site's own stamp so deleting the
+   * site and making a new one does not give the workspace a second grace.
+   * Admin-SDK only; denied in the rules.
+   */
+  bandwidthGraceUsedAt?: number
+  /**
    * The org's assist hard-cap switch (AGL-2653) — see `OrgAssistOverage`.
    * Admin-SDK-only, denied in the rules beside `storageOverage`; read
    * through `resolveAssistHardCap`.
@@ -1445,6 +1469,32 @@ export interface OrgUpgradeProposal {
    * a proposal made before the workspace bought anything.
    */
   forSubscriber?: boolean
+  /**
+   * A one-time website build fee charged with the plan (AGL-4244), on the
+   * first invoice of the subscription the proposal starts. Never on a
+   * proposal made to a workspace that already subscribes.
+   */
+  buildFee?: OrgBuildFee
+}
+
+/**
+ * A ONE-TIME WEBSITE BUILD FEE (AGL-4244): what staff charge a client for the
+ * site they built, added to the first invoice of the subscription a proposal
+ * or a staff bundle link starts, taxed like every Aglyn service. Only staff
+ * set it, through the Admin SDK; Stripe's webhook records it paid.
+ */
+export interface OrgBuildFee {
+  /** Before tax, in cents: $1 to $50,000. */
+  amountCents: number
+  /** The line the owner sees, "Website build" unless staff named it. */
+  label: string
+  /** The first invoice that carried it, stamped when the subscription was made. */
+  invoiceId?: string
+  subscriptionId?: string
+  /** The paid invoice, once Stripe reports it paid: the fee is then no longer due. */
+  paidInvoiceId?: string
+  /** Epoch millis it was recorded paid. */
+  paidAt?: number
 }
 
 /**

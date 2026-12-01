@@ -36,10 +36,11 @@ import type { PickupLocationSettings } from './order-local-fulfillment'
  * (AGL-2295).
  *
  * `COMMERCE_PLATFORM_FEE_PERCENT = 2` lived here with ZERO call sites. It
- * asserted a flat 2% that agrees with the plan table for exactly one cell
- * (Starter, physical) and disagrees with the other fifteen — Starter digital
- * is 5%, Pro digital 3%, Business 2%, Scale 1%, and every physical rate above
- * Starter is 0%. Nothing was wrong while nothing read it; the cost was that
+ * asserted a flat 2% that agreed with the plan table of the time for exactly
+ * one cell (Starter, physical) and disagreed with the other fifteen — Starter
+ * digital was 5%, Pro digital 3%, Business 2%, Scale 1%, and every physical
+ * rate above Starter 0%. (The ladder has moved since; the table is the
+ * answer, which is the point.) Nothing was wrong while nothing read it; the cost was that
  * the next reader wiring it up would silently re-price every plan, and a
  * constant sitting in the model beside the types reads like the answer.
  *
@@ -85,6 +86,12 @@ export interface ProductVariant {
   sku?: string
   barcode?: string
   priceUsd: number
+  /**
+   * Fixed prices in other currencies the store sells in (AGL-4248), major
+   * units keyed by ISO code: `{ NZD: 449 }`. A currency not listed converts
+   * from `priceUsd` at the daily rate.
+   */
+  fixedPrices?: Record<string, number>
   /** Strike-through price; a sale badge shows when > priceUsd. */
   compareAtPriceUsd?: number
   weightGrams?: number
@@ -614,8 +621,9 @@ export function variantMatrixProblem(options: ProductOption[] | undefined): stri
   if (count <= COMMERCE_MAX_VARIANTS) return null
   return (
     `These options make ${count.toLocaleString('en-US')} combinations, and a product holds at most ` +
-    `${COMMERCE_MAX_VARIANTS}. Remove some values, or move choices that don’t need their own stock ` +
-    '(walls, printing, extras) to Add-ons, priced by option where they cost more on a larger size.'
+    `${COMMERCE_MAX_VARIANTS}. Keep as options only what you stock separately, and move the rest to ` +
+    'Add-ons: they combine without a limit, can be required, and can cost more on some options. A ' +
+    'choice the customer types, such as a name to print, is a write-in.'
   )
 }
 
@@ -959,6 +967,23 @@ export function productPriceRange(
     .filter((price) => Number.isFinite(price) && price >= 0)
   if (prices.length === 0) return [0, 0]
   return [Math.min(...prices), Math.max(...prices)]
+}
+
+/**
+ * What a product's price says to a shopper: the price, "From" the lowest
+ * where variants differ, or "Price coming soon" for a product listed before
+ * any variant has one (AGL-3676) — never "$0". `{{product.price}}` on the
+ * product page, and the caption on a site search result.
+ */
+export function productPriceText(
+  product: Pick<HostProduct, 'variants'>,
+  minPrice: number,
+  maxPrice: number,
+): string {
+  if (!(product.variants ?? []).some((variant) => variantHasPrice(variant))) {
+    return 'Price coming soon'
+  }
+  return minPrice === maxPrice ? `$${minPrice}` : `From $${minPrice}`
 }
 
 /** Sum of tracked inventory; null when every variant is untracked. */

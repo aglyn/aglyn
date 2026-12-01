@@ -678,6 +678,40 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
     },
     presets: ['Author Profile'],
   },
+  'currency-selector': {
+    pluginId: 'commerce',
+    kind: 'element',
+    category: 'Commerce',
+    displayName: 'Currency selector',
+    summary:
+      'Lets shoppers pick the currency prices show in, from the currencies the store sells in.',
+    acceptsChildren: false,
+    propsSchema: {
+      type: 'object',
+      properties: {
+        label: {
+          type: 'string',
+          maxLength: 200,
+        },
+        showName: {
+          type: 'boolean',
+        },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {
+      label: 'text',
+    },
+    propFields: {
+      label: 'text-field',
+      showName: 'checkbox',
+    },
+    textLimits: {
+      label: 200,
+    },
+    presets: ['Currency selector'],
+  },
   'custom-html': {
     pluginId: 'mui',
     kind: 'element',
@@ -1157,6 +1191,90 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
       children: 2000,
     },
     presets: ['Email text'],
+  },
+  eventCalendar: {
+    pluginId: 'events-calendar',
+    kind: 'element',
+    category: 'Data Display',
+    displayName: 'Calendar',
+    summary:
+      'Your published events by month, week or list, with category filters, search, tickets and add to calendar.',
+    acceptsChildren: false,
+    propsSchema: {
+      type: 'object',
+      properties: {
+        heading: {
+          type: 'string',
+          maxLength: 200,
+        },
+        defaultView: {
+          type: 'string',
+          enum: ['week', 'list'],
+        },
+        listDays: {
+          type: 'string',
+          maxLength: 200,
+        },
+        hideCategories: {
+          type: 'boolean',
+        },
+        hideSearch: {
+          type: 'boolean',
+        },
+        hideSubscribe: {
+          type: 'boolean',
+        },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {
+      heading: 'text',
+      listDays: 'text',
+    },
+    propFields: {
+      heading: 'text-field',
+      defaultView: 'select',
+      listDays: 'text-field',
+      hideCategories: 'checkbox',
+      hideSearch: 'checkbox',
+      hideSubscribe: 'checkbox',
+    },
+    textLimits: {
+      heading: 200,
+      listDays: 200,
+    },
+    presets: ['Calendar'],
+  },
+  eventDetails: {
+    pluginId: 'events-calendar',
+    kind: 'element',
+    category: 'Data Display',
+    displayName: 'Event details',
+    summary:
+      'The event a calendar link opens: its date, place, tickets, add to calendar and next dates.',
+    acceptsChildren: false,
+    propsSchema: {
+      type: 'object',
+      properties: {
+        emptyText: {
+          type: 'string',
+          maxLength: 200,
+        },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {
+      emptyText: 'text',
+    },
+    propFields: {
+      emptyText: 'text-field',
+    },
+    textLimits: {
+      emptyText: 200,
+    },
+    presets: ['Event details'],
   },
   eventList: {
     pluginId: 'events-calendar',
@@ -3546,6 +3664,31 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
           type: 'string',
           enum: ['auto', 'wide', 'full'],
         },
+        renderAs: {
+          type: 'string',
+          enum: ['button', 'link'],
+        },
+        color: {
+          type: 'string',
+          enum: [
+            'inherit',
+            'primary',
+            'secondary',
+            'tertiary',
+            'success',
+            'error',
+            'info',
+            'warning',
+          ],
+        },
+        size: {
+          type: 'string',
+          enum: ['inherit', 'small', 'medium', 'large'],
+        },
+        variant: {
+          type: 'string',
+          enum: ['text', 'outlined', 'contained'],
+        },
       },
       required: [],
       additionalProperties: false,
@@ -3556,6 +3699,10 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
     propFields: {
       label: 'text-field',
       panelWidth: 'select',
+      renderAs: 'select',
+      color: 'select',
+      size: 'select',
+      variant: 'select',
     },
     textLimits: {
       label: 200,
@@ -3576,6 +3723,31 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
           type: 'string',
           maxLength: 200,
         },
+        renderAs: {
+          type: 'string',
+          enum: ['button', 'link'],
+        },
+        color: {
+          type: 'string',
+          enum: [
+            'inherit',
+            'primary',
+            'secondary',
+            'tertiary',
+            'success',
+            'error',
+            'info',
+            'warning',
+          ],
+        },
+        size: {
+          type: 'string',
+          enum: ['inherit', 'small', 'medium', 'large'],
+        },
+        variant: {
+          type: 'string',
+          enum: ['text', 'outlined', 'contained'],
+        },
       },
       required: [],
       additionalProperties: false,
@@ -3585,6 +3757,10 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
     },
     propFields: {
       label: 'text-field',
+      renderAs: 'select',
+      color: 'select',
+      size: 'select',
+      variant: 'select',
     },
     textLimits: {
       label: 200,
@@ -5316,6 +5492,10 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
           type: 'string',
           maxLength: 200,
         },
+        tiktok: {
+          type: 'string',
+          maxLength: 200,
+        },
         github: {
           type: 'string',
           maxLength: 200,
@@ -5330,6 +5510,7 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
       facebook: 'text',
       linkedin: 'text',
       youtube: 'text',
+      tiktok: 'text',
       github: 'text',
     },
     propFields: {
@@ -5338,6 +5519,7 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
       facebook: 'text-field',
       linkedin: 'text-field',
       youtube: 'text-field',
+      tiktok: 'text-field',
       github: 'text-field',
     },
     textLimits: {
@@ -5346,6 +5528,7 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
       facebook: 200,
       linkedin: 200,
       youtube: 200,
+      tiktok: 200,
       github: 200,
     },
     presets: ['Social Links'],

@@ -106,7 +106,12 @@ jest.mock('firebase-admin/firestore', () => ({
   Timestamp: { fromMillis: (ms: number) => ({ toMillis: () => ms }) },
 }))
 
-import { chargeApiV1Call, PREAUTH_LOOKUP_LIMIT, resetPreAuthLookupBudgetForTests } from '../utils/api-v1'
+import {
+  authenticateApiV1,
+  chargeApiV1Call,
+  PREAUTH_LOOKUP_LIMIT,
+  resetPreAuthLookupBudgetForTests,
+} from '../utils/api-v1'
 import { GET } from '../app/api/v1/[[...route]]/route'
 
 const GRANT = 'grant_AAAAAAAAAAAAAAAA'
@@ -159,7 +164,7 @@ beforeEach(() => {
     degraded: false,
     contended: false,
   })
-  mockGetOrgDoc.mockResolvedValue({ plan: 'business', billingStatus: 'active' })
+  mockGetOrgDoc.mockResolvedValue({ plan: 'pro', billingStatus: 'active' })
   mockLockdownRefusal.mockResolvedValue(null)
   mockResolveOrgMembership.mockResolvedValue({ orgId: 'org-1', member: { role: 'admin' } })
   mockMemberHasOrgPermission.mockResolvedValue(true)
@@ -186,9 +191,35 @@ describe('a connector token through the /api/v1 door (AGL-4225)', () => {
     expect(mockConsumeRateLimit).toHaveBeenCalledWith(`apiv1:${GRANT}`)
     // The person's own lock applies to their app.
     expect(mockLockdownRefusal).toHaveBeenCalledWith(
-      expect.objectContaining({ uid: 'user-1', org: { plan: 'business', billingStatus: 'active' } }),
+      expect.objectContaining({ uid: 'user-1', org: { plan: 'pro', billingStatus: 'active' } }),
     )
     expect(mockUsageWrites).toEqual([expect.stringMatching(/^orgs\/org-1\/apiUsage\//)])
+  })
+
+  it('carries the person the app acts for on the context, and a key carries none (AGL-4235)', async () => {
+    const credential = token('person')
+    storeConnection(credential)
+    const connected = await authenticateApiV1(
+      new Request('https://app.aglyn.com/api/v1/me', { headers: { authorization: `Bearer ${credential}` } }),
+    )
+    expect('context' in connected && connected.context).toMatchObject({ credential: 'connected_app', uid: 'user-1' })
+
+    const key = 'aglyn_sk_' + 'k'.repeat(32)
+    mockStore.set(`apiKeys/${hash(key)}`, {
+      keyId: 'key_1',
+      orgId: 'org-1',
+      name: 'Zapier',
+      scopes: ['sites:read'],
+      revokedAt: null,
+      expiresAt: null,
+      lastUsedAt: stamp(Date.now()),
+    })
+    const keyed = await authenticateApiV1(
+      new Request('https://app.aglyn.com/api/v1/me', { headers: { authorization: `Bearer ${key}` } }),
+    )
+    if (!('context' in keyed)) throw new Error(`the key was refused: ${keyed.status}`)
+    expect(keyed.context.credential).toBe('api_key')
+    expect('uid' in keyed.context).toBe(false)
   })
 
   it('gets the plan refusal a key gets', async () => {
@@ -269,7 +300,7 @@ describe('a connector token through the /api/v1 door (AGL-4225)', () => {
   })
 
   it('charges an extra call in a batch as its own request, and refuses it when the budget is spent', async () => {
-    const context = { orgId: 'org-1', keyId: GRANT, keyName: 'Claude', scopes: [], org: { plan: 'business', billingStatus: 'active' }, firestore: { collection: () => ({ doc: () => ({ collection: () => ({ doc: () => ({ set: async () => void mockUsageWrites.push('extra') }) }) }) }) }, headers: {} }
+    const context = { orgId: 'org-1', keyId: GRANT, keyName: 'Claude', scopes: [], org: { plan: 'pro', billingStatus: 'active' }, firestore: { collection: () => ({ doc: () => ({ collection: () => ({ doc: () => ({ set: async () => void mockUsageWrites.push('extra') }) }) }) }) }, headers: {} }
     expect((await chargeApiV1Call(context as never)).refusal).toBeNull()
     expect(mockConsumeRateLimit).toHaveBeenCalledWith(`apiv1:${GRANT}`)
     expect(mockUsageWrites).toEqual(['extra'])

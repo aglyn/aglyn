@@ -20,6 +20,28 @@ final class SitePagesModel {
   var search = ""
 
   var routing: SiteRouting { SiteRouting(host: host.state.value ?? nil) }
+  /// The site's held and flagged pages (AGL-3374); nil until read, and left nil when the read fails (the list shows no
+  /// chips rather than an error over pages that are fine).
+  var holds: PageHoldsAnswer?
+
+  /// The holds shown on one page.
+  func holds(on pageID: String) -> [PageHold] {
+    holdsForTarget(holds?.holds ?? [], HeldPageTarget(type: "screen", id: pageID))
+  }
+
+  func loadHolds(_ api: ConsoleAPIClient, hostID: String) async {
+    holds = try? await fetchPageHolds(api: api, hostID: hostID)
+  }
+
+  /// Who is in each page right now (AGL-2486), read every 30 seconds while the list is on screen.
+  var presence = PresenceSummary()
+
+  func pollPresence(_ api: ConsoleAPIClient, hostID: String) async {
+    while !Task.isCancelled {
+      presence = await fetchPresenceSummary(api: api, hostID: hostID)
+      try? await Task.sleep(nanoseconds: presenceSummaryPollSeconds * 1_000_000_000)
+    }
+  }
 
   /// Every page read so far.
   var pages: [PageNode] { tree.map { Array($0.nodes.values) } ?? [] }
@@ -58,7 +80,8 @@ final class SitePagesModel {
   /// After a change: the pages it touched read again and placed where they now belong.
   func reread(_ ids: [String?]) async {
     guard let tree, let reader else { return }
-    await tree.reread(ids.compactMap { $0 }) { path in try await reader.readOnce(path) }
+    // The server's copy: a route has just changed these pages, and a listener's first answer is the cache's old one.
+    await tree.reread(ids.compactMap { $0 }) { path in try await reader.readFromServer(path) }
   }
 
   /// A page a link names: read if it is not yet, and its parents opened so its row is on screen.
@@ -87,9 +110,12 @@ enum PageSheet: Identifiable {
   case fromTemplate
   case useTemplate(ArtifactRow)
   case saveTemplate(PageNode)
+  /// Schedule publication (a version, `versionID` preset from its row) or unpublish (AGL-113).
+  case schedule(PageNode, unpublish: Bool, versionID: String?)
 
   var id: String {
     switch self {
+    case .schedule(let page, let unpublish, let version): "schedule-\(page.id)-\(unpublish)-\(version ?? "")"
     case .fromTemplate: "from-template"
     case .useTemplate(let row): "use-template-\(row.id)"
     case .saveTemplate(let page): "save-template-\(page.id)"
@@ -131,6 +157,7 @@ struct PagesScreen: View {
   @State private var linkedPage: String?
   @State private var linkSeeded = false
   @State private var sheet: PageSheet?
+  @State private var quota = PagesQuotaModel()
   @Environment(\.aglynPhoneAreaHead) private var phoneHead
   @Environment(\.aglynWideChrome) private var wide
 
@@ -148,8 +175,7 @@ struct PagesScreen: View {
             } detail: {
               if let row = model.row(selection) {
                 PageDetail(
-                  context: context, hostID: hostID, pageID: row.id, model: model, api: api, runner: runner,
-                  canEdit: canEdit, canPublish: canPublish)
+                  context: context, hostID: hostID, pageID: row.id, model: model, api: api, runner: runner)
               } else {
                 AglynSelectionPlaceholder("No page selected", systemImage: SiteSymbols.page)
               }
@@ -165,9 +191,12 @@ struct PagesScreen: View {
         }
         .task(id: hostID) {
           if startNew && canEdit { sheet = .newPage }
+          async let holds: Void = model.loadHolds(context.api, hostID: hostID)
           await model.bind(context.firestore, hostID: hostID)
           if let initialPageID { await model.reveal(initialPageID) }
+          _ = await holds
         }
+        .task(id: "presence:\(hostID)") { await model.pollPresence(context.api, hostID: hostID) }
         .aglynSearchable(text: $model.search, prompt: "Search pages")
         .task(id: model.search) {
           // A search finds any page: the windows still unread are read, only while searching.
@@ -241,73 +270,85 @@ struct PagesScreen: View {
         SlotWidgets(context: context, slot: ListCreateZone.pages)
       }
     case .ready(let rows):
-      Group {
-        if selectable {
-          List {
-            ForEach(rows) { row in
-              PageListRow(row: row, expanded: model.tree?.expanded.contains(row.id) == true, onToggle: searching ? nil : {
-                Task { await model.toggle(row.id) }
-              })
-              .aglynSelectableRow(row.id, selection: $selection)
-              .accessibilityIdentifier("page-\(row.id)")
-            }
-            moreRow
+      VStack(spacing: 0) {
+        // The plan readout (AGL-2113): the count the create route refuses at, asked again as the list changes.
+        AglynQuotaReadout(ready: quota.ready, used: quota.count ?? rows.count, limit: quota.limit, noun: "page")
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .aglynContentEdges()
+          .padding(.vertical, AglynSpace.half)
+          .accessibilityIdentifier("page-quota")
+          .task(id: rows.map(\.id).joined(separator: ",")) { await quota.load(api: context.api, hostID: hostID) }
+        pagesList(rows, hostID: hostID, api: api, selectable: selectable)
+      }
+    }
+  }
+
+  @ViewBuilder
+  private func pagesList(_ rows: [PageTreeRow], hostID: String, api: PagesAPI, selectable: Bool) -> some View {
+    Group {
+      if selectable {
+        List {
+          ForEach(rows) { row in
+            PageListRow(row: row, holds: model.holds(on: row.id), people: model.presence.people("screen", row.id), expanded: model.tree?.expanded.contains(row.id) == true, onToggle: searching ? nil : {
+              Task { await model.toggle(row.id) }
+            })
+            .aglynSelectableRow(row.id, selection: $selection)
+            .accessibilityIdentifier("page-\(row.id)")
           }
-          .aglynSelectableListStyle()
-          .aglynSelectionKeys(rows.map(\.id), selection: $selection)
-          .onChange(of: rows, initial: true) { _, rows in
-            // The page a link named wins once it is listed, even when the first rows (from the cache) came without
-            // it, as a page a job has just drafted can.
-            if !linkSeeded, let initialPageID, rows.contains(where: { $0.id == initialPageID }) {
-              linkSeeded = true
-              selection = initialPageID
-            } else if selection == nil || !rows.contains(where: { $0.id == selection }) {
-              selection = rows.first { !$0.page.isGroup }?.id
-            }
+          moreRow
+        }
+        .aglynSelectableListStyle()
+        .aglynSelectionKeys(rows.map(\.id), selection: $selection)
+        .onChange(of: rows, initial: true) { _, rows in
+          // The page a link named wins once it is listed, even when the first rows (from the cache) came without
+          // it, as a page a job has just drafted can.
+          if !linkSeeded, let initialPageID, rows.contains(where: { $0.id == initialPageID }) {
+            linkSeeded = true
+            selection = initialPageID
+          } else if selection == nil || !rows.contains(where: { $0.id == selection }) {
+            selection = rows.first { !$0.page.isGroup }?.id
           }
-          .sensoryFeedback(.selection, trigger: selection)
-        } else {
-          List {
-            ForEach(rows) { row in
-              AglynPushLink {
-                PageDetail(
-                  context: context, hostID: hostID, pageID: row.id, model: model, api: api, runner: runner,
-                  canEdit: canEdit, canPublish: canPublish, pushed: true
-                )
-                .navigationTitle(row.page.name)
-                .aglynScreenTitle(row.page.name)
-              } label: {
-                PageListRow(row: row, expanded: model.tree?.expanded.contains(row.id) == true, onToggle: searching ? nil : {
-                  Task { await model.toggle(row.id) }
-                })
-              }
-              .aglynListRow()
-              .accessibilityIdentifier("page-\(row.id)")
-            }
-            moreRow
-          }
-          // A link to one page (a notification, a job's draft) opens it, as the wide layout selects it.
-          .aglynPushDestination(item: $linkedPage) { id in
-            if let row = rows.first(where: { $0.id == id }) {
+        }
+        .sensoryFeedback(.selection, trigger: selection)
+      } else {
+        List {
+          ForEach(rows) { row in
+            AglynPushLink {
               PageDetail(
-                context: context, hostID: hostID, pageID: id, model: model, api: api, runner: runner,
-                canEdit: canEdit, canPublish: canPublish, pushed: true
+                context: context, hostID: hostID, pageID: row.id, model: model, api: api, runner: runner, pushed: true
               )
               .navigationTitle(row.page.name)
               .aglynScreenTitle(row.page.name)
+            } label: {
+              PageListRow(row: row, holds: model.holds(on: row.id), people: model.presence.people("screen", row.id), expanded: model.tree?.expanded.contains(row.id) == true, onToggle: searching ? nil : {
+                Task { await model.toggle(row.id) }
+              })
             }
+            .aglynListRow()
+            .accessibilityIdentifier("page-\(row.id)")
           }
-          .onChange(of: rows, initial: true) { _, rows in
-            guard !linkSeeded, let initialPageID, rows.contains(where: { $0.id == initialPageID }) else { return }
-            linkSeeded = true
-            linkedPage = initialPageID
-          }
-          // The pushed list's look; the selectable one keeps its own (its rows already sit on the content edges).
-          .aglynListBackground()
+          moreRow
         }
+        // A link to one page (a notification, a job's draft) opens it, as the wide layout selects it.
+        .aglynPushDestination(item: $linkedPage) { id in
+          if let row = rows.first(where: { $0.id == id }) {
+            PageDetail(
+              context: context, hostID: hostID, pageID: id, model: model, api: api, runner: runner, pushed: true
+            )
+            .navigationTitle(row.page.name)
+            .aglynScreenTitle(row.page.name)
+          }
+        }
+        .onChange(of: rows, initial: true) { _, rows in
+          guard !linkSeeded, let initialPageID, rows.contains(where: { $0.id == initialPageID }) else { return }
+          linkSeeded = true
+          linkedPage = initialPageID
+        }
+        // The pushed list's look; the selectable one keeps its own (its rows already sit on the content edges).
+        .aglynListBackground()
       }
-      .accessibilityIdentifier("pages-list")
     }
+    .accessibilityIdentifier("pages-list")
   }
 
   private var searching: Bool { !model.search.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -324,6 +365,10 @@ struct PagesScreen: View {
 
 struct PageListRow: View {
   let row: PageTreeRow
+  /// Held or flagged by the page review (AGL-3374): a chip per status beside the page's own.
+  var holds: [PageHold] = []
+  /// Who is in this page right now, across its versions (AGL-2486): their faces beside its chips.
+  var people: [PresentPerson] = []
   var expanded = false
   var onToggle: (() -> Void)?
 
@@ -362,9 +407,18 @@ struct PageListRow: View {
         row.page.name, subtitle: subtitle,
         systemImage: row.page.isGroup ? SiteSymbols.group : row.home ? SiteSymbols.home : SiteSymbols.page
       ) {
-        HStack(spacing: AglynSpace.half) {
-          if row.home { StatusChip("Home", tone: .info) }
-          if !row.page.isGroup { StatusChip(status.label, tone: status.live ? .success : .neutral) }
+        // A hold's chip goes above the page's own, each at its own width: beside them on a phone it squeezed the chips
+        // to a letter a line.
+        VStack(alignment: .trailing, spacing: AglynSpace.half) {
+          if !holds.isEmpty {
+            HStack(spacing: AglynSpace.half) { PageHoldChips(holds: holds) }.fixedSize()
+          }
+          HStack(spacing: AglynSpace.half) {
+            DocumentPresenceChips(people: people)
+            if row.home { StatusChip("Home", tone: .info) }
+            if !row.page.isGroup { StatusChip(status.label, tone: status.live ? .success : .neutral) }
+          }
+          .fixedSize()
         }
       }
     }
@@ -400,14 +454,26 @@ struct PageDetail: View {
   let model: SitePagesModel
   let api: PagesAPI
   let runner: ActionRunner
-  let canEdit: Bool
-  let canPublish: Bool
+  /// Read when the body asks, never kept: a page pushed on a phone holds this view's value, and a permission that
+  /// arrives after the push (a cold start from a link) enables its controls at once.
+  var canEdit: Bool { context.can("site.edit") }
+  var canPublish: Bool { context.can("site.publish") }
   /// Pushed over the list on a phone: it shows the actions' banner itself, and a deleted page leaves.
   var pushed = false
   @Environment(\.openURL) private var openURL
   @Environment(\.dismiss) private var dismiss
   @State private var sheet: PageSheet?
   @State private var confirm: PageConfirm?
+  /// The page's own document, live: its access and its schedule (the tree reads a page once).
+  @State private var screen = LiveDocument()
+  /// The site's own document, read here as well as by the list: pushed on a phone, the list's task stops with the list
+  /// out of sight, so its copy would not show what this page's switches just wrote (Preview stayed off once saved).
+  @State private var siteHost = LiveDocument()
+  @State private var plan = SchedulingPlan()
+
+  private var settingsAPI: PageSettingsAPI {
+    PageSettingsAPI(api: context.api, writer: context.writer, reader: context.firestore, hostID: hostID)
+  }
 
   var body: some View {
     if let row = model.row(pageID) {
@@ -447,6 +513,19 @@ struct PageDetail: View {
         }
     } else {
       AglynEmptyState("This page is gone", systemImage: SiteSymbols.page, message: "It may have been deleted.")
+    }
+  }
+
+  /// Every sibling is read first, so the place counted is the level's whole order, then the move route rewrites it.
+  private func reorder(_ page: PageNode, up: Bool) {
+    runner.run(up ? "Moved up." : "Moved down.") {
+      await model.loadAll()
+      guard let tree = model.tree, let place = pageSiblingPlace(page.id, in: tree.nodes),
+        let index = up ? place.upIndex : place.downIndex
+      else { return }
+      try await api.move(page.id, parentID: place.parentID, index: index)
+      let level = tree.nodes.values.filter { pageSiblingPlace($0.id, in: tree.nodes)?.parentID == place.parentID }.map(\.id)
+      await model.reread(level)
     }
   }
 
@@ -497,7 +576,8 @@ struct PageDetail: View {
     if !page.isGroup {
       if primary?.id != edit.id { more.append(edit) }
       if primary?.id != publish.id { more.append(publish) }
-      if let live = row.livePath, let link = livePageURL(model.routing, livePath: live), let url = URL(string: link) {
+      if let live = row.livePath, let link = livePageURL(model.routing, livePath: live, consoleOrigin: context.api.origin),
+        let url = URL(string: link) {
         more.append(AglynRecordAction("page-open-live", "Open live page", systemImage: "arrow.up.right.square") { openURL(url) })
       }
     }
@@ -515,6 +595,16 @@ struct PageDetail: View {
           open(.saveTemplate(page))
         })
       more.append(AglynRecordAction("page-move", "Move", systemImage: "folder", enabled: canPublish) { open(.move(page)) })
+      // Order within its level (the console's drag to reorder, AGL-2501): one place up or down among its siblings.
+      let place = model.tree.flatMap { pageSiblingPlace(page.id, in: $0.nodes) }
+      more.append(
+        AglynRecordAction("page-move-up", "Move up", systemImage: "arrow.up", enabled: canPublish && place?.upIndex != nil) {
+          reorder(page, up: true)
+        })
+      more.append(
+        AglynRecordAction("page-move-down", "Move down", systemImage: "arrow.down", enabled: canPublish && place?.downIndex != nil) {
+          reorder(page, up: false)
+        })
       if row.livePath != nil {
         more.append(
           AglynRecordAction("page-unpublish", "Unpublish", systemImage: "eye.slash", enabled: canPublish) {
@@ -541,6 +631,21 @@ struct PageDetail: View {
         if let description = page.description {
           Text(description).font(AglynFont.subheadline).foregroundStyle(.secondary)
         }
+        // Who is in it right now, in the Besigner (AGL-2486): faces and the console's hedged sentence.
+        let people = model.presence.people("screen", page.id)
+        if !people.isEmpty {
+          HStack(spacing: AglynSpace.one) {
+            DocumentPresenceChips(people: people, size: 24)
+            Text(presenceChipSentence(people.map(\.displayName))).font(AglynFont.caption).foregroundStyle(.secondary)
+          }
+        }
+      }
+      // Held, flagged or not approved by the page review (AGL-3374): what happened, what visitors see, what to do.
+      if !model.holds(on: page.id).isEmpty {
+        Section {
+          PageHoldBanner(context: context, answer: model.holds, target: HeldPageTarget(type: "screen", id: page.id))
+        }
+        .aglynBareFormRow()
       }
       if !page.isGroup {
         Section("Details") {
@@ -551,7 +656,24 @@ struct PageDetail: View {
           AglynDetailRow("Page id", value: page.id)
         }
         PageVersionsSection(
-          context: context, hostID: hostID, page: page, model: model, api: api, runner: runner, canPublish: canPublish)
+          context: context, hostID: hostID, page: page, model: model, api: api, runner: runner, canPublish: canPublish,
+          schedulingLocked: plan.carried != true, open: open)
+        if page.kind != screenKindTemplate {
+          let settings = PageSettings(screen.state.value ?? nil)
+          PageScheduleSection(
+            context: context, page: page, live: row.livePath != nil, settings: settings, plan: plan, api: settingsAPI,
+            runner: runner, canPublish: canPublish, open: open)
+          PageAccessSection(
+            page: page, livePath: row.livePath, settings: settings, host: (siteHost.state.value ?? model.host.state.value)??.data, api: settingsAPI,
+            runner: runner, canEdit: canEdit, canPublish: canPublish)
+          PageSeoSection(
+            context: context, hostID: hostID, page: page, livePath: row.livePath, screen: screen.state.value??.data,
+            host: model.host.state.value??.data, api: settingsAPI, runner: runner, canEdit: canEdit
+          )
+          .id(page.id)
+        }
+        // What breaks if this page goes (AGL-703), on demand: the scan reads every page, layout and component.
+        PageUsedBySection(context: context, hostID: hostID, pageID: page.id)
         // What the page is doing, then who touched it (the console's page view, AGL-4011): its traffic above its activity.
         Section {
           PageTrafficCard(reader: context.firestore, api: context.api, hostID: hostID, screenID: page.id) {
@@ -563,9 +685,14 @@ struct PageDetail: View {
           SiteActivityCard(reader: context.firestore, api: context.api, hostID: hostID, targetID: page.id, title: "Page Activity")
         }
         .aglynBareFormRow()
+        // The stored document (the console's Raw JSON card), read only once it is opened.
+        PageRawJSONSection(reader: context.firestore, path: ["hosts", hostID, "screens", page.id])
       }
     }
     .formStyle(.aglynGrouped)
+    .task(id: pageID) { await screen.bind(context.firestore, ["hosts", hostID, "screens", pageID]) }
+    .task(id: hostID) { await siteHost.bind(context.firestore, ["hosts", hostID]) }
+    .task(id: context.orgID) { if let orgID = context.orgID { await plan.org.bind(context.firestore, ["orgs", orgID]) } }
     // Back from the Besigner: the tree reads a page once, so what its publish changed (Published, Updated, the
     // live version) is read again now rather than shown stale until the list is reopened.
     .onReceive(NotificationCenter.default.publisher(for: RestFirestoreReader.rereadNotification)) { _ in
@@ -588,6 +715,9 @@ struct PageVersionsSection: View {
   let api: PagesAPI
   let runner: ActionRunner
   let canPublish: Bool
+  /// The plan leaves scheduled publishing out (or is still being read).
+  var schedulingLocked = true
+  var open: (PageSheet) -> Void = { _ in }
   @State private var versions = LiveQuery()
 
   private var versionCount: Int? {
@@ -611,10 +741,10 @@ struct PageVersionsSection: View {
             subtitle: version.createdAt.map { "Saved \(relativeTime($0).lowercased())" },
             systemImage: "clock.arrow.circlepath"
           ) {
-            if version.id == page.versionID {
-              StatusChip("Current", tone: .success)
-            } else {
-              HStack(spacing: AglynSpace.one) {
+            HStack(spacing: AglynSpace.one) {
+              if version.id == page.versionID {
+                StatusChip("Current", tone: .success)
+              } else {
                 Button("Open") {
                   context.openBesigner(DeepLinks.besignerScreen(page.id, versionID: version.id), scope: .site)
                 }
@@ -626,8 +756,23 @@ struct PageVersionsSection: View {
                 }
                 .disabled(!canPublish || runner.busy)
               }
-              .buttonStyle(.borderless)
+              // The console's version row: Preview it (the page as it would look, with Publish / Open in Besigner), and
+              // Schedule it to go live (AGL-113).
+              Menu {
+                Button("Preview", systemImage: "eye") {
+                  context.openBesigner(DeepLinks.besignerScreen(page.id, versionID: version.id, preview: true), scope: .site)
+                }
+                Button("Schedule…", systemImage: "calendar") {
+                  open(.schedule(page, unpublish: false, versionID: version.id))
+                }
+                .disabled(version.id == page.versionID || schedulingLocked || !canPublish)
+              } label: {
+                Label("More for this version", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
+              }
+              .menuIndicator(.hidden)
+              .accessibilityIdentifier("page-version-more-\(version.id)")
             }
+            .buttonStyle(.borderless)
           }
           .accessibilityIdentifier("page-version-\(version.id)")
         }
@@ -657,12 +802,22 @@ struct PageSheetRouter: View {
   var body: some View {
     switch sheet {
     case .fromTemplate:
-      TemplateGallerySheet(context: context, hostID: hostID, kind: "page", onChoose: { open(.useTemplate($0)) }, close: close)
+      TemplateGallerySheet(
+        context: context, hostID: hostID, kind: "page", onChoose: { open(.useTemplate($0)) }, close: close,
+        onInstalled: { message in
+          close()
+          runner.notice = message
+        })
     case .useTemplate(let row):
       UseTemplateSheet(context: context, hostID: hostID, row: row, onDone: { _, id in
         close()
         context.navigate(sitePagesScreen, ["page": id])
       }, close: close)
+    case .schedule(let page, let unpublish, let versionID):
+      PageScheduleSheet(
+        context: context, hostID: hostID, page: page, unpublish: unpublish, presetVersionID: versionID,
+        api: PageSettingsAPI(api: context.api, writer: context.writer, reader: context.firestore, hostID: hostID),
+        runner: runner, close: close)
     case .saveTemplate(let page):
       SaveAsTemplateSheet(
         context: context, hostID: hostID, kind: "page", defaultName: page.name,
@@ -672,7 +827,11 @@ struct PageSheetRouter: View {
           close()
         }, close: close)
     default:
-      PageSheetView(sheet: sheet, model: model, api: api, runner: runner) { id in
+      PageSheetView(
+        sheet: sheet, model: model, api: api, runner: runner,
+        settings: PageSettingsAPI(api: context.api, writer: context.writer, reader: context.firestore, hostID: hostID),
+        canPublish: context.can("site.publish")
+      ) { id in
         context.navigate(sitePagesScreen, ["page": id])
       } close: {
         close()
@@ -686,12 +845,16 @@ struct PageSheetView: View {
   let model: SitePagesModel
   let api: PagesAPI
   let runner: ActionRunner
+  var settings: PageSettingsAPI?
+  var canPublish = false
   let onSelectNew: (String) -> Void
   let close: () -> Void
   @State private var name = ""
   @State private var text = ""
   @State private var parent: String?
   @State private var loaded = false
+  /// New page: once published, only the site's team sees it until it is made public (AGL-4086).
+  @State private var startInPreview = false
 
   var body: some View {
     form
@@ -708,7 +871,7 @@ struct PageSheetView: View {
           parent = page.parentID
           // The choice is over every page, so the windows still unread are read first.
           Task { await model.loadAll() }
-        case .newPage, .newGroup, .fromTemplate, .useTemplate, .saveTemplate: break
+        case .newPage, .newGroup, .fromTemplate, .useTemplate, .saveTemplate, .schedule: break
         }
       }
   }
@@ -731,9 +894,14 @@ struct PageSheetView: View {
         confirmLabel: "Create page", confirmEnabled: !name.trimmed.isEmpty, busy: runner.busy, error: runner.error,
         onCancel: close
       ) {
-        let (name, description) = (name, text)
-        runner.run("\(name.trimmed) was added as a draft.", onDone: close) {
+        let (name, description, preview) = (name, text, startInPreview && canPublish)
+        let done =
+          preview
+          ? "\(name.trimmed) was added as a draft. Once you publish it, only your team sees it until you make it public."
+          : "\(name.trimmed) was added as a draft."
+        runner.run(done, onDone: close) {
           let made = try await api.createPage(name: name, description: description)
+          if preview { try await settings?.setPreview(made.id, true) }
           await model.reread([made.id])
         }
       } fields: {
@@ -741,6 +909,16 @@ struct PageSheetView: View {
         TextField(
           "Description (optional)", text: Binding(get: { text }, set: { text = $0.capped(pageDescriptionMax) }),
           axis: .vertical)
+        if settings != nil {
+          Toggle("Start in preview", isOn: $startInPreview)
+            .disabled(!canPublish)
+            .accessibilityIdentifier("page-start-in-preview")
+          AglynHelperText(
+            canPublish
+              ? "Once you publish it, only you and your team can see the page until you make it public in its Page "
+                + "access section."
+              : "Your role on this site can edit content but not publish it, so it cannot choose who sees the page.")
+        }
       }
     case .newGroup:
       AglynActionSheet(
@@ -834,7 +1012,7 @@ struct PageSheetView: View {
           moveChoice(choice.name, systemImage: choice.isGroup ? SiteSymbols.group : SiteSymbols.page, id: choice.id)
         }
       }
-    case .fromTemplate, .useTemplate, .saveTemplate:
+    case .fromTemplate, .useTemplate, .saveTemplate, .schedule:
       EmptyView()
     }
   }

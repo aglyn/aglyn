@@ -118,6 +118,9 @@ struct MediaLibrary: View {
   @Environment(\.openURL) private var openURL
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var model = MediaListModel()
+  /// The workspace, for the video-uploads release flag (AGL-2830).
+  @State private var org = LiveDocument()
+  @State private var videoPausedOpen = false
   @State private var folders = LiveQuery()
   @State private var runner = ActionRunner()
   /// The files picked: one opens its details beside the grid, several the bulk panel.
@@ -136,6 +139,8 @@ struct MediaLibrary: View {
   @State private var undo: (ids: [String], names: [String])?
   @State private var folderSheet: FolderSheet?
   @State private var filtersSheet = false
+  /// Get photos from a phone (AGL-3957): a site library only.
+  @State private var photoLinks = false
   @State private var deletingFolder: MediaFolder?
   @State private var bulkTag: Bool?
   @State private var bulkDeleting = false
@@ -151,12 +156,22 @@ struct MediaLibrary: View {
   @AppStorage("aglyn.media.view") private var viewRaw = MediaViewMode.grid.rawValue
   /// Files staff have disabled among those on screen (AGL-1612), asked of the console after each change of the page.
   @State private var disabled: [String: MediaQuarantineNotice] = [:]
+  /// A move to the other library (site ↔ organization), from its confirmation to its report.
+  @State private var mover = MediaLibraryMover()
+  @State private var moveReport: MediaLibraryMoveReport?
 
   private var api: MediaAPI { MediaAPI(api: context.api, scope: scope) }
   private var origin: String { context.api.origin }
 
   private var canEdit: Bool {
     scope.isOrg ? context.can("org.media") : context.can("site.edit")
+  }
+
+  /// Where a file here can move to the other library: a site's media screen only (both libraries), and only for
+  /// someone who may edit both, as the route requires.
+  private var libraryMove: MediaLibraryMoveTarget? {
+    guard canEdit, context.can("org.media"), context.can("site.edit") else { return nil }
+    return scope.libraryMove(orgID: context.orgID)
   }
 
   private var folderList: [MediaFolder] { sortedFolders((folders.state.value ?? []).map(MediaFolder.init)) }
@@ -195,11 +210,45 @@ struct MediaLibrary: View {
     ) { startUpload() }
   }
 
+  /// Video ingress is behind a release flag on every plan (AGL-2830), so the console states it as a fact, once the
+  /// workspace has answered so a workspace the flag is on for never sees it flash.
+  private var videoUploadsPaused: Bool {
+    guard context.staff == nil else { return false }
+    guard case .ready(let doc) = org.state else { return false }
+    return !releaseFlagOn(videoUploadsReleaseFlag, org: doc?.data, orgID: context.orgID, staff: false)
+  }
+
+  private var videoPausedChip: some View {
+    VStack(alignment: .leading, spacing: AglynSpace.half) {
+      Button {
+        videoPausedOpen.toggle()
+      } label: {
+        StatusChip("Video uploads paused")
+      }
+      .buttonStyle(.plain)
+      .help(videoUploadsPausedMessage)
+      .accessibilityHint(videoUploadsPausedMessage)
+      .accessibilityIdentifier("media-video-paused")
+      if videoPausedOpen { AglynHelperText(videoUploadsPausedMessage) }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .aglynContentEdges()
+    .padding(.vertical, AglynSpace.half)
+  }
+
   var body: some View {
     VStack(spacing: 0) {
       if let head {
-        if wide { wideHead(head) } else { AglynListColumnHeader(head, primary: uploadAction) { newFolderButton(icon: true) } }
+        if wide {
+          wideHead(head)
+        } else {
+          AglynListColumnHeader(head, primary: uploadAction) {
+            photoLinkButton(icon: true)
+            newFolderButton(icon: true)
+          }
+        }
       }
+      if videoUploadsPaused { videoPausedChip }
       HStack(spacing: 0) {
         browser
         if wide && !selection.isEmpty {
@@ -212,7 +261,7 @@ struct MediaLibrary: View {
       .animation(reduceMotion ? nil : AglynShellMotion.drill, value: selection.isEmpty)
     }
     .background(AglynColor.paper)
-    .modifier(MediaShellActions(enabled: head == nil, upload: uploadAction, newFolder: newFolderButton(icon: false)))
+    .modifier(MediaShellActions(enabled: head == nil, upload: uploadAction, newFolder: shellExtras))
     .task(id: searchText) {
       try? await Task.sleep(nanoseconds: 300_000_000)
       if !Task.isCancelled { model.search = searchText }
@@ -231,6 +280,11 @@ struct MediaLibrary: View {
         let files = audioBatch ?? []
         audioBatch = nil
         if confirmed { upload(files, rightsConfirmed: true) }
+      }
+    }
+    .sheet(isPresented: $photoLinks) {
+      if case .site(let hostID) = scope {
+        PhotoLinksSheet(api: PhotoLinksAPI(api: context.api, hostID: hostID)) { photoLinks = false }
       }
     }
     .sheet(isPresented: $filtersSheet) {
@@ -266,8 +320,15 @@ struct MediaLibrary: View {
     } message: {
       Text("The files are removed from storage, and pages that show them stop showing them. You can undo this right after.")
     }
+    .sheet(
+      isPresented: Binding(
+        get: { mover.request.map { !$0.fromDetail } ?? false }, set: { if !$0 { mover.cancel() } })
+    ) {
+      MediaLibraryMoveSheet(mover: mover, api: api, finished: libraryMoved)
+    }
     .quickLookPreview($quickLook)
     .safeAreaInset(edge: .bottom) { banners }
+    .task(id: context.orgID) { if let orgID = context.orgID { await org.bind(context.firestore, ["orgs", orgID]) } }
     .task(id: scope) {
       if let initialFolder { model.folder = .one(initialFolder) }
       model.start(context.firestore, scope: scope, scopeTokens: scopeTokens)
@@ -305,8 +366,35 @@ struct MediaLibrary: View {
     } accessory: {
       head.star
       Spacer(minLength: AglynSpace.one)
+      photoLinkButton(icon: false).buttonStyle(AglynHeaderButtonStyle()).fixedSize()
       newFolderButton(icon: false).buttonStyle(AglynHeaderButtonStyle()).fixedSize()
       AglynPrimaryHeaderButton.blockable(uploadAction)
+    }
+  }
+
+  /// New folder, and Get a photo link before it on a site's library, where the shell draws the head.
+  private var shellExtras: some View {
+    HStack(spacing: AglynSpace.two) {
+      photoLinkButton(icon: true)
+      newFolderButton(icon: false)
+    }
+  }
+
+  /// Get a photo link, beside New folder on a site's own library; the workspace library takes no phone photos.
+  @ViewBuilder
+  private func photoLinkButton(icon: Bool) -> some View {
+    if case .site = scope, canEdit {
+      Button {
+        photoLinks = true
+      } label: {
+        if icon {
+          Label("Get a photo link", systemImage: "qrcode").labelStyle(.iconOnly)
+        } else {
+          Label("Get a photo link", systemImage: "qrcode").labelStyle(.titleAndIcon)
+        }
+      }
+      .help("Get photos from a phone")
+      .accessibilityIdentifier("media-photo-link")
     }
   }
 
@@ -622,6 +710,12 @@ struct MediaLibrary: View {
           Button(folderPath(folder, byID: foldersByID)) { move(dragIDs(item), to: folder.id) }
         }
       }
+      if let libraryMove {
+        Button(mediaLibraryMoveLabel(libraryMove.direction), systemImage: "arrow.left.arrow.right") {
+          startLibraryMove(dragIDs(item))
+        }
+        .disabled(runner.busy)
+      }
       Divider()
       Button("Delete…", systemImage: "trash", role: .destructive) {
         if !selection.contains(item.id) { selection = [item.id] }
@@ -734,6 +828,9 @@ struct MediaLibrary: View {
       MediaBulkPanel(
         items: selectedItems, origin: origin, folders: folderList, canEdit: canEdit, busy: runner.busy,
         move: { move(items.map(\.id).filter(selection.contains), to: $0) },
+        libraryMove: libraryMove.map { target in
+          (label: mediaLibraryMoveLabel(target.direction), run: { startLibraryMove(items.map(\.id).filter(selection.contains)) })
+        },
         tag: { add in
           runner.error = nil
           bulkTag = add
@@ -745,7 +842,10 @@ struct MediaLibrary: View {
   private func detail(_ id: String, inspector: Bool) -> some View {
     MediaDetail(
       context: context, scope: scope, mediaID: id, api: api, runner: runner, folders: folderList, canEdit: canEdit,
-      onDeleted: deleted, onClose: inspector ? { selection = [] } : nil)
+      onDeleted: deleted, onClose: inspector ? { selection = [] } : nil,
+      libraryMove: libraryMove.map { _ in
+        MediaDetailLibraryMove(mover: mover, start: { item in startLibraryMove([item.id], fromDetail: !inspector) }, finished: libraryMoved)
+      })
   }
 
   // MARK: Actions
@@ -781,6 +881,16 @@ struct MediaLibrary: View {
         )
         .accessibilityIdentifier("media-undo")
       }
+      if let moveReport {
+        // A full move reads like any success and goes; a partial one stays until it is read.
+        AglynNotice(moveReport.message, tone: moveReport.tone) { self.moveReport = nil }
+          .accessibilityIdentifier("media-library-moved")
+          .task(id: moveReport) {
+            guard case .success = moveReport else { return }
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            if self.moveReport == moveReport { self.moveReport = nil }
+          }
+      }
       if folderSheet == nil, bulkTag == nil, let error = runner.error {
         AglynNotice(error, tone: .error) { runner.clear() }
       } else if let notice = runner.notice {
@@ -808,6 +918,9 @@ struct MediaLibrary: View {
             folder in
             Button(folderPath(folder, byID: foldersByID)) { move(items.map(\.id).filter(selection.contains), to: folder.id) }
           }
+        }
+        if let libraryMove {
+          Button(mediaLibraryMoveLabel(libraryMove.direction)) { startLibraryMove(items.map(\.id).filter(selection.contains)) }
         }
         Button("Add tag…") { bulkTag = true }
         Button("Remove tag…") { bulkTag = false }
@@ -881,6 +994,27 @@ struct MediaLibrary: View {
       selection.subtract(ids)
       countsVersion += 1
     }
+  }
+
+  /// Opens the move-to-the-other-library confirmation for `ids` (it runs the preview first).
+  private func startLibraryMove(_ ids: [String], fromDetail: Bool = false) {
+    guard let libraryMove, !ids.isEmpty, !runner.busy else { return }
+    runner.clear()
+    moveReport = nil
+    let names = Dictionary(items.filter { ids.contains($0.id) }.map { ($0.id, $0.fileName) }) { first, _ in first }
+    mover.start(ids, names: names, target: libraryMove, api: api, fromDetail: fromDetail)
+  }
+
+  /// A move to the other library has run: what moved leaves the selection and this library, the rest stays selected.
+  private func libraryMoved(_ movedIDs: [String], _ report: MediaLibraryMoveReport) {
+    let moved = Set(movedIDs)
+    selection.subtract(moved)
+    if !moved.isEmpty {
+      model.drop(moved)
+      model.refresh()
+      countsVersion += 1
+    }
+    moveReport = report
   }
 
   private func upload(_ files: [PickedFile], rightsConfirmed: Bool) {
@@ -1118,6 +1252,8 @@ struct MediaDetail: View {
   let onDeleted: (String, String, Bool) -> Void
   /// Closes the details beside the grid; nil where they are pushed.
   var onClose: (() -> Void)? = nil
+  /// The move to the other library, on a site's media screen only.
+  var libraryMove: MediaDetailLibraryMove? = nil
   @State private var doc = LiveDocument()
 
   var body: some View {
@@ -1132,7 +1268,7 @@ struct MediaDetail: View {
         if let item = value.flatMap(MediaItem.init) {
           MediaDetailBody(
             context: context, scope: scope, item: item, api: api, runner: runner, folders: folders, canEdit: canEdit,
-            onDeleted: onDeleted, onClose: onClose)
+            onDeleted: onDeleted, onClose: onClose, libraryMove: libraryMove)
         } else {
           AglynEmptyState("This file is gone", systemImage: SiteSymbols.media, message: "It may have been deleted.")
         }
@@ -1144,6 +1280,36 @@ struct MediaDetail: View {
 }
 
 /// A field in the details (Figma Media inspector: the label over a bordered box).
+extension MediaDetailBody {
+  /// The console drawer's Custom metadata: Key / Value rows, Remove field, Add field, saved with the details.
+  @ViewBuilder
+  var customMetadataRows: some View {
+    VStack(alignment: .leading, spacing: AglynSpace.one) {
+      Text("Custom metadata").font(.system(size: AglynMediaMetrics.fieldLabel, weight: .medium))
+        .foregroundStyle(AglynColor.secondaryText)
+      ForEach($meta) { $row in
+        HStack(alignment: .bottom, spacing: AglynSpace.one) {
+          MediaDetailField(label: "Key", text: $row.key, enabled: canEdit, identifier: "media-meta-key")
+            .autocorrectionDisabled()
+          MediaDetailField(label: "Value", text: $row.value, enabled: canEdit, identifier: "media-meta-value")
+          Button {
+            meta.removeAll { $0.id == row.id }
+          } label: {
+            Label("Remove field", systemImage: "minus.circle").labelStyle(.iconOnly)
+          }
+          .buttonStyle(.borderless)
+          .disabled(!canEdit)
+          .padding(.bottom, AglynMediaMetrics.fieldPadding.bottom)
+        }
+      }
+      Button("Add field", systemImage: "plus") { meta.append(MetaRow(key: "", value: "")) }
+        .buttonStyle(.borderless)
+        .disabled(!canEdit)
+        .accessibilityIdentifier("media-meta-add")
+    }
+  }
+}
+
 private struct MediaDetailField: View {
   let label: String
   @Binding var text: String
@@ -1184,12 +1350,27 @@ struct MediaDetailBody: View {
   let canEdit: Bool
   let onDeleted: (String, String, Bool) -> Void
   var onClose: (() -> Void)? = nil
+  var libraryMove: MediaDetailLibraryMove? = nil
   @Environment(\.openURL) private var openURL
   @Environment(\.aglynWideChrome) private var wide
+  @Environment(\.dismiss) private var dismiss
   @State private var fileName = ""
   @State private var alt = ""
   @State private var details = ""
   @State private var tags = ""
+  /// The custom metadata rows as edited (the console drawer's Key / Value rows).
+  @State private var meta: [MetaRow] = []
+
+  struct MetaRow: Identifiable, Equatable {
+    let id = UUID()
+    var key: String
+    var value: String
+  }
+
+  /// The rows as the save sends them: trimmed keys, blank ones dropped (the console's `nextMeta`).
+  private var editedMeta: [String: String] {
+    Dictionary(meta.map { ($0.key.trimmed, $0.value) }.filter { !$0.0.isEmpty }) { first, _ in first }
+  }
   @State private var moving = false
   @State private var moveTarget: String?
   @State private var deleting = false
@@ -1206,10 +1387,12 @@ struct MediaDetailBody: View {
   private var parsedTags: [String] {
     tags.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
   }
-  private var dirty: Bool {
+  private var detailsDirty: Bool {
     fileName.trimmed != item.fileName || alt.trimmed != item.alt || details.trimmed != item.description
       || parsedTags.map { $0.lowercased() } != item.tags
   }
+  private var metaDirty: Bool { editedMeta != item.customMetadata }
+  private var dirty: Bool { detailsDirty || metaDirty }
   /// Privacy is a workspace-wide setting: an owner or admin sets it on a workspace file.
   private var orgWideEditor: Bool { !scope.isOrg || ["owner", "admin"].contains(context.orgRole ?? "") }
   /// The details' side margin: the inspector's 24, or the column's content edge where they are pushed.
@@ -1229,6 +1412,7 @@ struct MediaDetailBody: View {
     alt = item.alt
     details = item.description
     tags = item.tags.joined(separator: ", ")
+    meta = item.customMetadata.sorted { $0.key < $1.key }.map { MetaRow(key: $0.key, value: $0.value) }
   }
 
   private var facts: String {
@@ -1254,6 +1438,14 @@ struct MediaDetailBody: View {
         Label("Move to folder", systemImage: "folder")
       }
       .disabled(!canEdit)
+      if let libraryMove, let target = scope.libraryMove(orgID: context.orgID) {
+        Button {
+          libraryMove.start(item)
+        } label: {
+          Label(mediaLibraryMoveLabel(target.direction), systemImage: "arrow.left.arrow.right")
+        }
+        .disabled(!canEdit || runner.busy)
+      }
       Button(role: .destructive) {
         deleting = true
       } label: {
@@ -1364,6 +1556,7 @@ struct MediaDetailBody: View {
         MediaDetailField(label: "Description", text: $details, multiline: true, enabled: canEdit)
         MediaDetailField(label: "Tags, separated by commas", text: $tags, enabled: canEdit, identifier: "media-tags")
           .autocorrectionDisabled()
+        customMetadataRows
         Button {
           moveTarget = item.folderID
           runner.error = nil
@@ -1382,11 +1575,20 @@ struct MediaDetailBody: View {
         .buttonStyle(.plain)
         .disabled(!canEdit)
         .accessibilityIdentifier("media-folder")
+        if let libraryMove, let target = scope.libraryMove(orgID: context.orgID) {
+          Button(mediaLibraryMoveLabel(target.direction), systemImage: "arrow.left.arrow.right") { libraryMove.start(item) }
+            .buttonStyle(.borderless)
+            .font(.system(size: wide ? AglynMediaMetrics.detailText : AglynMediaMetrics.phoneDetailText, weight: .medium))
+            .disabled(!canEdit || runner.busy)
+            .accessibilityIdentifier("media-library-move-button")
+        }
         HStack(spacing: AglynSpace.one) {
           Button("Save") {
             let (name, alt, details, tags) = (fileName.trimmed, alt.trimmed, details.trimmed, parsedTags)
+            let (saveDetails, nextMeta) = (detailsDirty, metaDirty ? editedMeta : nil)
             runner.run("Details saved.") {
-              try await api.saveDetails(item.id, fileName: name, alt: alt, description: details, tags: tags)
+              if saveDetails { try await api.saveDetails(item.id, fileName: name, alt: alt, description: details, tags: tags) }
+              if let nextMeta { try await api.setCustomMetadata(item.id, nextMeta) }
             }
           }
           .buttonStyle(.aglynProminent)
@@ -1400,6 +1602,8 @@ struct MediaDetailBody: View {
         Text("The file name is a display name only — the link stays the same. Alt text describes the image for screen readers and search.")
           .font(.system(size: AglynMediaMetrics.note)).foregroundStyle(AglynColor.textTertiary)
           .fixedSize(horizontal: false, vertical: true)
+        AglynHairline()
+        MediaEmbeddedSection(item: item, api: api, canEdit: canEdit)
         AglynHairline()
         HStack {
           Text("Used on").font(.system(size: AglynMediaMetrics.groupLabel, weight: .semibold)).foregroundStyle(AglynColor.secondaryText)
@@ -1454,6 +1658,18 @@ struct MediaDetailBody: View {
       }
     }
     .sheet(isPresented: $moving) { moveSheet }
+    .sheet(
+      isPresented: Binding(
+        get: { libraryMove?.mover.request?.fromDetail ?? false }, set: { if !$0 { libraryMove?.mover.cancel() } })
+    ) {
+      if let libraryMove {
+        // Pushed on a phone, the details present the confirmation themselves and leave once their file has moved.
+        MediaLibraryMoveSheet(mover: libraryMove.mover, api: api) { movedIDs, report in
+          libraryMove.finished(movedIDs, report)
+          if movedIDs.contains(item.id) { dismiss() }
+        }
+      }
+    }
     .sheet(isPresented: $editingImage) { imageEditor }
     .confirmationDialog("Delete \(item.fileName)?", isPresented: $deleting, titleVisibility: .visible) {
       Button("Delete", role: .destructive) {

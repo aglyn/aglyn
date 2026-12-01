@@ -33,7 +33,7 @@ import {
 } from './carrier-shipping'
 import { resolveManualTaxRateId } from './manual-tax-rate'
 import {
-  SELLER_STRIPE_TAX_NOT_SET_UP_MESSAGE,
+  SELLER_STRIPE_TAX_NOT_SET_UP_MANAGER_MESSAGE,
   sellerStripeTaxActive,
 } from './seller-stripe-account'
 import { orderStatusUrl } from './order-status-token'
@@ -405,7 +405,9 @@ export const draftOrderHandler: PluginApiHandler = async (req, res) => {
       useStripeTax &&
       !(await sellerStripeTaxActive(String(accountId)))
     ) {
-      return res.status(409).json({ error: SELLER_STRIPE_TAX_NOT_SET_UP_MESSAGE })
+      // The manager making the link reads this, not a shopper (AGL-4245), so
+      // it says what to do rather than "try again later".
+      return res.status(409).json({ error: SELLER_STRIPE_TAX_NOT_SET_UP_MANAGER_MESSAGE })
     }
     const manualRate =
       taxDecision.kind === 'manual' &&
@@ -446,14 +448,14 @@ export const draftOrderHandler: PluginApiHandler = async (req, res) => {
         error: 'Enter the postal code this order ships to.',
         needsShippingCountry: true,
         needsShippingPostalCode: true,
-        shippingCountries: [...CommerceModel.CHECKOUT_SHIPPING_COUNTRIES],
+        shippingCountries: [...CommerceModel.checkoutShippingCountries(shippingSettings)],
       })
     }
     if (shippingPlan.refusal === 'destination-required') {
       return res.status(400).json({
         error: 'Choose where this order ships to.',
         needsShippingCountry: true,
-        shippingCountries: [...CommerceModel.CHECKOUT_SHIPPING_COUNTRIES],
+        shippingCountries: [...CommerceModel.checkoutShippingCountries(shippingSettings)],
       })
     }
     if (shippingPlan.refusal === 'destination-unserved') {
@@ -466,7 +468,7 @@ export const draftOrderHandler: PluginApiHandler = async (req, res) => {
           'that country'
         }.`,
         needsShippingCountry: true,
-        shippingCountries: [...CommerceModel.CHECKOUT_SHIPPING_COUNTRIES],
+        shippingCountries: [...CommerceModel.checkoutShippingCountries(shippingSettings)],
       })
     }
     // No rate of the merchant's reaches this order (AGL-2232). Above the

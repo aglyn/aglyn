@@ -696,6 +696,12 @@
               "help": "Read a site’s products, variants, prices and stock."
             },
             {
+              "key": "productsWrite",
+              "label": "Products — write",
+              "kind": "toggle",
+              "help": "Add, edit and delete a site’s products and their variants. A change to a product that is on sale shows on the live site right away."
+            },
+            {
               "key": "bookingsRead",
               "label": "Bookings — read",
               "kind": "toggle",
@@ -724,6 +730,48 @@
               "label": "CRM — write",
               "kind": "toggle",
               "help": "Add, edit and delete companies, deals and tasks, log activities, and work and convert leads, on behalf of a named site. Cannot edit a pipeline’s stages."
+            },
+            {
+              "key": "pagesRead",
+              "label": "Pages — read",
+              "kind": "toggle",
+              "help": "List a site’s pages and read each one: its name, address, whether it is published, its search listing and what is on it."
+            },
+            {
+              "key": "pagesWrite",
+              "label": "Pages — write",
+              "kind": "toggle",
+              "help": "Add, rename, move, reorder and delete a site’s pages and edit what is on them. Edits to a page are saved as a draft and show on the live site only once it is published. New pages start unpublished."
+            },
+            {
+              "key": "componentsRead",
+              "label": "Templates — read",
+              "kind": "toggle",
+              "help": "List a site’s page templates, the starting points a new page can be built from."
+            },
+            {
+              "key": "seoRead",
+              "label": "Search listing — read",
+              "kind": "toggle",
+              "help": "Read how a site and its pages are described to search engines: titles, descriptions and sharing images."
+            },
+            {
+              "key": "seoWrite",
+              "label": "Search listing — write",
+              "kind": "toggle",
+              "help": "Change how a site and its pages appear in search results. Changes show on the live site right away."
+            },
+            {
+              "key": "businessRead",
+              "label": "Business details — read",
+              "kind": "toggle",
+              "help": "Read a site’s business details: name, slogan, phone, email, address and social links."
+            },
+            {
+              "key": "businessWrite",
+              "label": "Business details — write",
+              "kind": "toggle",
+              "help": "Change a site’s business name, slogan, phone, email, address and social links. Changes show on the live site right away."
             }
           ],
           "body": {
@@ -744,11 +792,19 @@
                 "orders:read": "{form.ordersRead}",
                 "orders:write": "{form.ordersWrite}",
                 "products:read": "{form.productsRead}",
+                "products:write": "{form.productsWrite}",
                 "bookings:read": "{form.bookingsRead}",
                 "media:read": "{form.mediaRead}",
                 "media:write": "{form.mediaWrite}",
                 "crm:read": "{form.crmRead}",
-                "crm:write": "{form.crmWrite}"
+                "crm:write": "{form.crmWrite}",
+                "pages:read": "{form.pagesRead}",
+                "pages:write": "{form.pagesWrite}",
+                "components:read": "{form.componentsRead}",
+                "seo:read": "{form.seoRead}",
+                "seo:write": "{form.seoWrite}",
+                "business:read": "{form.businessRead}",
+                "business:write": "{form.businessWrite}"
               }
             }
           },
@@ -1768,7 +1824,7 @@
               "id": "update-payment-method",
               "label": "Update payment method",
               "icon": "creditcard|credit_card",
-              "when": "data.notices.notices[noticeId=params.noticeId].actions[id='update-payment-method']",
+              "when": "app.billing && data.notices.notices[noticeId=params.noticeId].actions[id='update-payment-method']",
               "route": "{data.notices.notices[noticeId=params.noticeId].actions[id='update-payment-method'].href}"
             },
             {
@@ -2022,6 +2078,10 @@
       "load": {
         "org": {
           "doc": "orgs/{org.id}"
+        },
+        "closure": {
+          "url": "/api/closure-notices?subject=workspace&orgId={org.id}",
+          "optional": true
         }
       },
       "blocks": [
@@ -2036,6 +2096,32 @@
           "tone": "warning",
           "when": "data.org.erasureRequestedAt",
           "text": "This organization is scheduled for deletion. After a 7-day hold, all of its sites, files, and data are permanently erased. Cancel now to keep it."
+        },
+        {
+          "type": "notice",
+          "tone": "info",
+          "when": "!data.closure || data.closure.unavailable",
+          "text": "Some details of what this changes could not be checked right now. Try again in a moment before you confirm."
+        },
+        {
+          "type": "list",
+          "when": "data.closure.notices",
+          "items": "data.closure.notices",
+          "primary": "{item.title}",
+          "secondary": "{item.body}",
+          "wrap": true,
+          "icon": "exclamationmark.triangle|warning"
+        },
+        {
+          "type": "list",
+          "when": "data.closure.notices",
+          "items": "data.closure.notices",
+          "flatten": "items",
+          "primary": "{item.primary}",
+          "secondary": "{item.secondary}",
+          "tertiary": "{item.$parent.title}",
+          "trailing": "{item.amount}",
+          "icon": "list.bullet|list"
         },
         {
           "type": "actions",
@@ -2313,6 +2399,20 @@
               "icon": "gearshape|settings",
               "screen": "core.pluginSettings.bookings",
               "when": "org.can[org.settings] && params.pluginId == bookings"
+            },
+            {
+              "title": "Waivers settings",
+              "subtitle": "How long a signed waiver is kept",
+              "icon": "gearshape|settings",
+              "screen": "core.pluginSettings.waivers",
+              "when": "org.can[org.settings] && params.pluginId == waivers"
+            },
+            {
+              "title": "Weglot settings",
+              "subtitle": "Your Weglot key, the languages and the switcher",
+              "icon": "gearshape|settings",
+              "screen": "core.pluginSettings.weglot",
+              "when": "org.can[org.settings] && params.pluginId == weglot"
             }
           ]
         },

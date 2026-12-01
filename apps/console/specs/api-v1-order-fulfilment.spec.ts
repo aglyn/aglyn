@@ -144,6 +144,12 @@ jest.mock('@aglyn/tenant-data-admin', () => {
 /** Calls the double received, in order. */
 const mockShipments: Array<Record<string, unknown>> = []
 
+// The site router's own lock verdict (AGL-4235) reads the lock module
+// directly; no site here is locked, as the pipeline's double above says.
+jest.mock('../../../libs/tenant/data/admin/src/lib/server/lockdown', () => ({
+  lockdownRefusal: async () => null,
+}))
+
 jest.mock('@aglyn/aglyn/server', () => ({
   __esModule: true,
   ...jest.requireActual('../../../libs/aglyn/src/lib/app-utils/api-idempotency'),
@@ -259,7 +265,7 @@ beforeEach(() => {
   mockShipments.length = 0
   mockScopes = ['orders:read', 'orders:write']
   mockEntitlements = { apiAccess: true, commerce: true }
-  mockOrg = { plan: 'business', hosts: { host_1: true } }
+  mockOrg = { plan: 'pro', hosts: { host_1: true } }
   mockDocs.set('hosts/host_1', { displayName: 'Bakery' })
   mockDocs.set('hosts/host_1/orders/ord_1', {
     number: 12,

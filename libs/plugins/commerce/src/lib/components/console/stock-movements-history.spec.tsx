@@ -174,7 +174,7 @@ jest.mock('@aglyn/tenant-feature-instance', () => ({
     status: 'success',
     fromCache: false,
   }),
-  useOrgPlan: () => ({ org: { plan: 'business' }, ready: true }),
+  useOrgPlan: () => ({ org: { plan: 'pro' }, ready: true }),
   useHostResourceApi: () => mockCreateResource,
   useUser: () => ({ data: { uid: 'uid-owner', getIdToken: jest.fn() } }),
   useFirestoreDoc: () => ({ data: undefined }),
@@ -230,7 +230,8 @@ beforeEach(() => {
  */
 async function adjustStockBy(change: string): Promise<Record<string, unknown>> {
   const view = render(<ProductsHubCard hostId="host-1" />)
-  fireEvent.click(screen.getAllByRole('button', { name: 'Stock' })[0])
+  fireEvent.click(screen.getAllByRole('button', { name: /^More actions for / })[0])
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Adjust stock' }))
   fireEvent.change(screen.getByLabelText('Change'), {
     target: { value: change },
   })

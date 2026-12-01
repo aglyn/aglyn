@@ -240,7 +240,14 @@ private fun MediaLibrary(context: NativePluginContext, scope: MediaScope, scopeT
   }.collectAsState(Live.Loading)
   val folderList = sortedFolders((folders as? Live.Ready)?.value?.map(::mediaFolderOf).orEmpty())
   val foldersById = folderList.associateBy { it.id }
-  val canEdit = if (scope is MediaScope.Org) com.aglyn.pluginhost.rememberMemberPermissions(context).can("org.media") else com.aglyn.pluginhost.rememberMemberPermissions(context).can("site.edit")
+  val permissions = com.aglyn.pluginhost.rememberMemberPermissions(context)
+  val canEdit = if (scope is MediaScope.Org) permissions.can("org.media") else permissions.can("site.edit")
+  // Moving to the other library (AGL-4254) needs a site and its workspace, so a site's Media page only, and both keys:
+  // editing the workspace library and editing the site.
+  val moveOrgId = context.orgId
+  val moveHostId = context.hostId
+  val libraryDirection = if (library != null && moveOrgId != null && moveHostId != null) mediaLibraryDirection(scope) else null
+  val canMoveLibrary = libraryDirection != null && permissions.can("org.media") && permissions.can("site.edit")
   val origin = context.api.origin
   val phone = currentWidthClass() == WidthClass.COMPACT && !LocalShellMetrics.current.compact
   val compact = LocalShellMetrics.current.compact
@@ -251,6 +258,8 @@ private fun MediaLibrary(context: NativePluginContext, scope: MediaScope, scopeT
   val windowInfo = LocalWindowInfo.current
   var dialog by remember { mutableStateOf<MediaDialog?>(null) }
   var filtersOpen by remember { mutableStateOf(false) }
+  /** Get photos from a phone (AGL-3957): a site library only. */
+  var photoLinksOpen by remember { mutableStateOf(false) }
   val picker = LocalMediaPicker.current
   var uploading by remember { mutableStateOf<Triple<Int, Int, String>?>(null) }
   var undo by remember { mutableStateOf<Pair<List<String>, List<String>>?>(null) }
@@ -267,6 +276,9 @@ private fun MediaLibrary(context: NativePluginContext, scope: MediaScope, scopeT
   var countsVersion by remember { mutableStateOf(0) }
   var bulkTag by remember { mutableStateOf<Boolean?>(null) }
   var bulkDeleting by remember { mutableStateOf(false) }
+  /** The files the move-to-the-other-library dialog is open for, and what the last move said. */
+  var libraryMoving by remember { mutableStateOf<List<String>?>(null) }
+  var libraryReport by remember(scope) { mutableStateOf<MediaLibraryMoveReport?>(null) }
   var columns by remember { mutableStateOf(4) }
   val focus = remember { FocusRequester() }
 
@@ -408,6 +420,11 @@ private fun MediaLibrary(context: NativePluginContext, scope: MediaScope, scopeT
     if (selecting) { selecting = false; selection = emptySet() } else open(crumbs.dropLast(1).lastOrNull()?.id)
   }
 
+  // Only when the action is allowed here: the label says which way it goes.
+  val moveLibraryLabel = libraryDirection?.takeIf { canMoveLibrary }?.let(::moveToOtherLibraryLabel)
+  val moveSelectionToLibrary: (() -> Unit)? = if (moveLibraryLabel != null) ({ runner.clear(); libraryMoving = items.map { it.id }.filter { it in selection } }) else null
+  val moveOneToLibrary: ((String) -> Unit)? = if (moveLibraryLabel != null) ({ id -> runner.clear(); libraryMoving = listOf(id) }) else null
+
   val onDeleted: (String, String, Boolean) -> Unit = { id, name, restorable ->
     model.drop(id)
     selection = selection - id
@@ -419,12 +436,23 @@ private fun MediaLibrary(context: NativePluginContext, scope: MediaScope, scopeT
   val phoneDetail = phoneFile
   if (phone && phoneDetail != null) {
     Column(Modifier.fillMaxSize()) {
-      Column(Modifier.padding(horizontal = edge), verticalArrangement = Arrangement.spacedBy(space(1f))) { RunnerBanners(runner) }
-      MediaDetail(context, scope, phoneDetail, api, runner, folderList, foldersById, canEdit, onDeleted = onDeleted, onChanged = { model.refresh() })
+      Column(Modifier.padding(horizontal = edge), verticalArrangement = Arrangement.spacedBy(space(1f))) {
+        RunnerBanners(runner)
+        libraryReport?.let { LibraryMoveReportBanner(it) { libraryReport = null } }
+      }
+      MediaDetail(
+        context, scope, phoneDetail, api, runner, folderList, foldersById, canEdit, onDeleted = onDeleted, onChanged = { model.refresh() },
+        moveLibraryLabel = moveLibraryLabel, onMoveLibrary = moveOneToLibrary?.let { move -> { move(phoneDetail) } },
+      )
     }
   } else {
     Column(Modifier.fillMaxSize().testTag("media-screen")) {
-      MediaHead(phone, compact, edge, canEdit && !runner.busy, onNewFolder = { runner.clear(); dialog = MediaDialog.NewFolder(currentFolderId) }, sources = picker?.sources.orEmpty(), onUpload = ::uploadFrom)
+      MediaHead(
+        phone, compact, edge, canEdit && !runner.busy, onNewFolder = { runner.clear(); dialog = MediaDialog.NewFolder(currentFolderId) },
+        sources = picker?.sources.orEmpty(), onUpload = ::uploadFrom,
+        onPhotoLink = if (scope is MediaScope.Site && canEdit) ({ photoLinksOpen = true }) else null,
+      )
+      VideoUploadsPausedChip(context, edge)
       Row(Modifier.weight(1f).fillMaxWidth()) {
         Column(Modifier.weight(1f).fillMaxHeight()) {
           MediaToolbar(model, edge, onMoreFilters = { filtersOpen = true }, filtering = filtering, onClear = { model.type(""); model.pick(null); model.filter(MediaFilters()) })
@@ -493,13 +521,14 @@ private fun MediaLibrary(context: NativePluginContext, scope: MediaScope, scopeT
               }
             }
           }
-          MediaBanners(runner, uploading, undo, dialogOpen = dialog != null || bulkTag != null, edge, onUndo = { ids, names ->
+          MediaBanners(runner, uploading, undo, dialogOpen = dialog != null || bulkTag != null || libraryMoving != null, edge, libraryReport, onDismissReport = { libraryReport = null }, onUndo = { ids, names ->
             undo = null
             runner.run(mediaRestoredMessage(names), onDone = { model.refresh() }) { ids.forEach { api.restore(it) } }
           }, onDismissUndo = { undo = null })
           if (phone && selecting && selection.isNotEmpty()) {
             PhoneBulkBar(selection.size, folderList, foldersById, enabled = canEdit && !runner.busy, edge,
-              onMove = { move(items.map { it.id }.filter { id -> id in selection }, it) }, onTag = { bulkTag = it }, onDelete = { bulkDeleting = true })
+              onMove = { move(items.map { it.id }.filter { id -> id in selection }, it) }, onTag = { bulkTag = it }, onDelete = { bulkDeleting = true },
+              moveLibraryLabel = moveLibraryLabel, onMoveLibrary = moveSelectionToLibrary)
           }
         }
         if (!phone && selection.isNotEmpty()) {
@@ -510,6 +539,7 @@ private fun MediaLibrary(context: NativePluginContext, scope: MediaScope, scopeT
                 MediaDetail(
                   context, scope, selection.first(), api, runner, folderList, foldersById, canEdit, onDeleted = onDeleted,
                   onChanged = { model.refresh() }, onClose = { selection = emptySet() },
+                  moveLibraryLabel = moveLibraryLabel, onMoveLibrary = moveOneToLibrary?.let { move -> { move(selection.first()) } },
                 )
               }
             } else {
@@ -517,6 +547,7 @@ private fun MediaLibrary(context: NativePluginContext, scope: MediaScope, scopeT
                 selectedItems, origin, folderList, foldersById, enabled = canEdit && !runner.busy,
                 onMove = { move(items.map { it.id }.filter { id -> id in selection }, it) },
                 onTag = { runner.clear(); bulkTag = it }, onDelete = { bulkDeleting = true }, onClear = { selection = emptySet() },
+                moveLibraryLabel = moveLibraryLabel, onMoveLibrary = moveSelectionToLibrary,
               )
             }
           }
@@ -526,6 +557,10 @@ private fun MediaLibrary(context: NativePluginContext, scope: MediaScope, scopeT
   }
 
   MediaDialogs(dialog, api, runner, foldersById, onChanged = { model.refresh(); countsVersion++ }) { dialog = null }
+  if (photoLinksOpen && scope is MediaScope.Site) {
+    val photoLinksApi = remember(scope, context.api) { PhotoLinksApi(context.api, scope.hostId) }
+    PhotoLinksDialog(photoLinksApi, onCopy = { clipboard.setText(AnnotatedString(it)) }) { photoLinksOpen = false }
+  }
   if (filtersOpen) {
     MediaFiltersDialog(context, model.filters, scoped = scopeTokens != null, onApply = { model.filter(it); filtersOpen = false }, onDismiss = { filtersOpen = false })
   }
@@ -563,14 +598,63 @@ private fun MediaLibrary(context: NativePluginContext, scope: MediaScope, scopeT
       if (confirmed) sendFiles(files, true)
     }
   }
+  val movingIds = libraryMoving
+  if (movingIds != null && libraryDirection != null && moveOrgId != null && moveHostId != null) {
+    val names = remember(movingIds) { items.filter { it.id in movingIds }.associate { it.id to it.fileName } }
+    MediaLibraryMoveDialog(
+      api, runner, moveOrgId, moveHostId, libraryDirection, movingIds, nameOf = { names[it] ?: it },
+      onDismiss = { libraryMoving = null },
+      onFinished = { movedIds, report ->
+        libraryMoving = null
+        // Moved files leave this library and the selection; the rest stay selected. A detail whose file moved closes.
+        val moved = movedIds.toSet()
+        model.drop(moved)
+        selection = selection - moved
+        if (phoneFile in moved) phoneFile = null
+        libraryReport = report
+        model.refresh()
+        countsVersion++
+      },
+    )
+  }
 }
 
 /**
  * The library's head (Figma Media 283:22621 / iPhone 285:7360): the title with its ☆, then New folder and the filled
- * Upload media; on a phone, both as 40 square buttons.
+ * Upload media; on a phone, both as 40 square buttons. [onPhotoLink] adds Get a photo link before New folder, on a site's
+ * own library only (the workspace library takes no phone photos).
+ */
+/**
+ * Video ingress is behind a release flag on every plan (AGL-2830), so the console states it as a fact, once the
+ * workspace has answered so a workspace the flag is on for never sees it flash; tapping it says what it means.
  */
 @Composable
-private fun MediaHead(phone: Boolean, compact: Boolean, edge: Dp, enabled: Boolean, onNewFolder: () -> Unit, sources: List<PickSource>, onUpload: (PickSource) -> Unit) {
+private fun VideoUploadsPausedChip(context: NativePluginContext, edge: Dp) {
+  val orgId = context.orgId ?: return
+  val org by androidx.compose.runtime.remember(orgId, context.firestore) { context.firestore.observeDoc("orgs/$orgId") }
+    .collectAsState(com.aglyn.core.Live.Loading)
+  val ready = org as? com.aglyn.core.Live.Ready ?: return
+  if (com.aglyn.core.releaseFlagOn(VIDEO_UPLOADS_RELEASE_FLAG, ready.value?.data, orgId, staff = false)) return
+  var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+  Column(Modifier.padding(horizontal = edge, vertical = space(0.5f)), verticalArrangement = Arrangement.spacedBy(space(0.5f))) {
+    androidx.compose.foundation.layout.Box(
+      Modifier.clickable(onClickLabel = VIDEO_UPLOADS_PAUSED_MESSAGE) { open = !open }.testTag("media-video-paused"),
+    ) { StatusChip("Video uploads paused") }
+    if (open) Text(VIDEO_UPLOADS_PAUSED_MESSAGE, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  }
+}
+
+@Composable
+private fun MediaHead(
+  phone: Boolean,
+  compact: Boolean,
+  edge: Dp,
+  enabled: Boolean,
+  onNewFolder: () -> Unit,
+  sources: List<PickSource>,
+  onUpload: (PickSource) -> Unit,
+  onPhotoLink: (() -> Unit)? = null,
+) {
   val star = LocalPageStar.current
   if (star != null) {
     DisposableEffect(star) {
@@ -600,12 +684,14 @@ private fun MediaHead(phone: Boolean, compact: Boolean, edge: Dp, enabled: Boole
     Box(Modifier.weight(1f))
     val upload = { if (sources.size == 1) onUpload(sources[0]) else sourcesOpen = true }
     if (phone) {
+      onPhotoLink?.let { SquareAction("qr_code", "Get a photo link", filled = false, enabled = enabled, onClick = it, modifier = Modifier.testTag("media-photo-link")) }
       SquareAction("create_new_folder", "New folder", filled = false, enabled = enabled, onClick = onNewFolder, modifier = Modifier.testTag("media-new-folder"))
       Box {
         SquareAction("upload", "Upload media", filled = true, enabled = enabled && sources.isNotEmpty(), onClick = upload, modifier = Modifier.testTag("media-upload"))
         UploadSources(sourcesOpen, sources, { sourcesOpen = false }, onUpload)
       }
     } else {
+      onPhotoLink?.let { CompactButton("Get a photo link", "qr_code", it, Modifier.testTag("media-photo-link"), enabled = enabled, tall = true) }
       CompactButton("New folder", "create_new_folder", onNewFolder, Modifier.testTag("media-new-folder"), enabled = enabled, tall = true)
       Box {
         CompactButton("Upload media", "upload", upload, Modifier.testTag("media-upload"), enabled = enabled && sources.isNotEmpty(), filled = true, tall = true)
@@ -1020,6 +1106,9 @@ private fun MediaBulkPanel(
   onTag: (Boolean) -> Unit,
   onDelete: () -> Unit,
   onClear: () -> Unit,
+  /** Move to the other library (AGL-4254), named by where the files go; null where it is not offered. */
+  moveLibraryLabel: String? = null,
+  onMoveLibrary: (() -> Unit)? = null,
 ) {
   var moving by remember { mutableStateOf(false) }
   val metrics = mediaMetrics(phone = false)
@@ -1046,6 +1135,11 @@ private fun MediaBulkPanel(
         }
       }
     }
+    if (moveLibraryLabel != null && onMoveLibrary != null) {
+      OutlinedButton(onClick = onMoveLibrary, enabled = enabled, shape = controlShape(), modifier = Modifier.fillMaxWidth().testTag("media-bulk-move-library")) {
+        Icon(AglynIcons.named("swap_horiz"), null, Modifier.size(metrics.icon)); Text("$moveLibraryLabel…", Modifier.padding(start = space(0.75f)))
+      }
+    }
     OutlinedButton(onClick = { onTag(true) }, enabled = enabled, shape = controlShape(), modifier = Modifier.fillMaxWidth().testTag("media-bulk-add-tag")) {
       Icon(AglynIcons.named("label"), null, Modifier.size(metrics.icon)); Text("Add tag…", Modifier.padding(start = space(0.75f)))
     }
@@ -1064,7 +1158,10 @@ private fun MediaBulkPanel(
 
 /** A phone's bulk actions while picking several: how many, and the console's actions in one menu. */
 @Composable
-private fun PhoneBulkBar(count: Int, folders: List<MediaFolder>, byId: Map<String, MediaFolder>, enabled: Boolean, edge: Dp, onMove: (String?) -> Unit, onTag: (Boolean) -> Unit, onDelete: () -> Unit) {
+private fun PhoneBulkBar(
+  count: Int, folders: List<MediaFolder>, byId: Map<String, MediaFolder>, enabled: Boolean, edge: Dp, onMove: (String?) -> Unit, onTag: (Boolean) -> Unit, onDelete: () -> Unit,
+  moveLibraryLabel: String? = null, onMoveLibrary: (() -> Unit)? = null,
+) {
   var open by remember { mutableStateOf(false) }
   var moving by remember { mutableStateOf(false) }
   val metrics = mediaMetrics(phone = true)
@@ -1078,6 +1175,9 @@ private fun PhoneBulkBar(count: Int, folders: List<MediaFolder>, byId: Map<Strin
         TextButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.testTag("media-bulk-menu")) { Text("Actions") }
         DropdownMenu(open, onDismissRequest = { open = false }) {
           DropdownMenuItem(text = { Text("Move to folder…") }, onClick = { open = false; moving = true })
+          if (moveLibraryLabel != null && onMoveLibrary != null) {
+            DropdownMenuItem(text = { Text("$moveLibraryLabel…") }, onClick = { open = false; onMoveLibrary() }, modifier = Modifier.testTag("media-bulk-move-library"))
+          }
           DropdownMenuItem(text = { Text("Add tag…") }, onClick = { open = false; onTag(true) })
           DropdownMenuItem(text = { Text("Remove tag…") }, onClick = { open = false; onTag(false) })
           HorizontalDivider()
@@ -1102,6 +1202,8 @@ private fun MediaBanners(
   undo: Pair<List<String>, List<String>>?,
   dialogOpen: Boolean,
   edge: Dp,
+  libraryReport: MediaLibraryMoveReport?,
+  onDismissReport: () -> Unit,
   onUndo: (List<String>, List<String>) -> Unit,
   onDismissUndo: () -> Unit,
 ) {
@@ -1128,6 +1230,7 @@ private fun MediaBanners(
       })
     }
     if (!dialogOpen) {
+      libraryReport?.let { LibraryMoveReportBanner(it, onDismissReport) }
       runner.error?.let { NoticeBanner(it, StatusTone.ERROR) }
       runner.notice?.let { NoticeBanner(it, StatusTone.SUCCESS, action = { TextButton(onClick = runner::clear) { Text("Dismiss") } }) }
     }
@@ -1314,6 +1417,9 @@ private fun MediaDetail(
   onChanged: () -> Unit,
   /** Closes the details beside the grid; null where they fill the screen. */
   onClose: (() -> Unit)? = null,
+  /** Move to the other library (AGL-4254), named by where the file goes; null where it is not offered. */
+  moveLibraryLabel: String? = null,
+  onMoveLibrary: (() -> Unit)? = null,
 ) {
   val live by remember(scope, mediaId, context.firestore) { context.firestore.observeDoc("${scope.path}/media/$mediaId") }.collectAsState(Live.Loading)
   // A deleted file closes its detail; the library already dropped it and offers the undo.
@@ -1326,7 +1432,7 @@ private fun MediaDetail(
       if (item == null) {
         EmptyState("This file is gone", body = "It may have been deleted.", icon = AglynIcons.named("photo_library"))
       } else {
-        MediaDetailBody(context, scope, item, api, runner, folders, foldersById, canEdit, onDeleted, onChanged, onClose)
+        MediaDetailBody(context, scope, item, api, runner, folders, foldersById, canEdit, onDeleted, onChanged, onClose, moveLibraryLabel, onMoveLibrary)
       }
     }
   }
@@ -1345,6 +1451,8 @@ private fun MediaDetailBody(
   onDeleted: (id: String, name: String, restorable: Boolean) -> Unit,
   onChanged: () -> Unit,
   onClose: (() -> Unit)? = null,
+  moveLibraryLabel: String? = null,
+  onMoveLibrary: (() -> Unit)? = null,
 ) {
   val origin = context.api.origin
   val clipboard = LocalClipboardManager.current
@@ -1357,19 +1465,25 @@ private fun MediaDetailBody(
   var alt by remember(item.id, item.alt) { mutableStateOf(item.alt) }
   var description by remember(item.id, item.description) { mutableStateOf(item.description) }
   var tags by remember(item.id, item.tags) { mutableStateOf(item.tags.joinToString(", ")) }
+  // The custom metadata rows as edited (the console drawer's Key / Value rows).
+  var meta by remember(item.id, item.customMetadata) { mutableStateOf(item.customMetadata.entries.sortedBy { it.key }.map { it.key to it.value }) }
+  val editedMeta = meta.map { it.first.trim() to it.second }.filter { it.first.isNotEmpty() }.distinctBy { it.first }.toMap()
+  val metaDirty = editedMeta != item.customMetadata
   var moving by remember(item.id) { mutableStateOf(false) }
   var audioReplacement by remember(item.id) { mutableStateOf<PickedFile?>(null) }
   var deleting by remember(item.id) { mutableStateOf(false) }
   var references by remember(item.id) { mutableStateOf<List<MediaReference>?>(null) }
   val altMax = Contracts.mediaAltMaxLength.toInt()
-  val dirty = fileName.trim() != item.fileName || alt.trim() != item.alt || description.trim() != item.description ||
+  val detailsDirty = fileName.trim() != item.fileName || alt.trim() != item.alt || description.trim() != item.description ||
     tags.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() } != item.tags
+  val dirty = detailsDirty || metaDirty
   val now = remember(item.updatedAt) { nowMillis() }
   val orgWideEditor = scope !is MediaScope.Org || context.orgRole in setOf("owner", "admin")
   val disabled by produceState<MediaQuarantineNotice?>(null, api, item.id) { value = api.quarantine(listOf(item.id))[item.id] }
 
-  val actions = listOf(
+  val actions = listOfNotNull(
     MenuAction("move", "Move to folder", "drive_file_move", enabled = canEdit) { moving = true },
+    if (moveLibraryLabel != null && onMoveLibrary != null) MenuAction("move-library", moveLibraryLabel, "swap_horiz", enabled = !runner.busy) { onMoveLibrary() } else null,
     MenuAction("delete", "Delete file", "delete", destructive = true, enabled = canEdit) { deleting = true },
   )
   // Beside the grid the details pad to the panel's 24; filling the screen, to the column's content edge.
@@ -1515,6 +1629,17 @@ private fun MediaDetailBody(
       OutlinedTextField(alt, { alt = it.take(altMax) }, label = { Text("Alt text") }, supportingText = { Text("Describes the image for screen readers and search. ${alt.length}/$altMax") }, enabled = canEdit, modifier = Modifier.fillMaxWidth().testTag("media-alt"))
       OutlinedTextField(description, { description = it }, label = { Text("Description") }, enabled = canEdit, modifier = Modifier.fillMaxWidth())
       OutlinedTextField(tags, { tags = it }, label = { Text("Tags") }, supportingText = { Text("Separate tags with commas.") }, singleLine = true, enabled = canEdit, modifier = Modifier.fillMaxWidth().testTag("media-tags"))
+      Text("Custom metadata", fontSize = metrics.groupLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      meta.forEachIndexed { index, (key, value) ->
+        Row(horizontalArrangement = Arrangement.spacedBy(space(1f)), verticalAlignment = Alignment.CenterVertically) {
+          OutlinedTextField(key, { next -> meta = meta.toMutableList().also { it[index] = next to value } }, label = { Text("Key") }, singleLine = true, enabled = canEdit, modifier = Modifier.weight(1f).testTag("media-meta-key"))
+          OutlinedTextField(value, { next -> meta = meta.toMutableList().also { it[index] = key to next } }, label = { Text("Value") }, singleLine = true, enabled = canEdit, modifier = Modifier.weight(1f).testTag("media-meta-value"))
+          androidx.compose.material3.IconButton(onClick = { meta = meta.filterIndexed { i, _ -> i != index } }, enabled = canEdit) {
+            Icon(AglynIcons.named("remove"), contentDescription = "Remove field")
+          }
+        }
+      }
+      TextButton(onClick = { meta = meta + ("" to "") }, enabled = canEdit, modifier = Modifier.testTag("media-meta-add")) { Text("Add field") }
       Row(
         Modifier.fillMaxWidth().clickable(enabled = canEdit) { moving = true }.padding(vertical = space(0.5f)).testTag("media-folder"),
         verticalAlignment = Alignment.CenterVertically,
@@ -1527,16 +1652,30 @@ private fun MediaDetailBody(
       Row(horizontalArrangement = Arrangement.spacedBy(space(1f))) {
         Button(
           onClick = {
+            val nextMeta = editedMeta.takeIf { metaDirty }
+            val saveDetails = detailsDirty
             runner.run("Details saved.") {
-              api.saveDetails(item.id, fileName.trim(), alt.trim(), description.trim(), tags.split(',').map { it.trim() }.filter { it.isNotEmpty() })
+              if (saveDetails) api.saveDetails(item.id, fileName.trim(), alt.trim(), description.trim(), tags.split(',').map { it.trim() }.filter { it.isNotEmpty() })
+              nextMeta?.let { api.setCustomMetadata(item.id, it) }
             }
           },
           enabled = canEdit && dirty && fileName.isNotBlank() && !runner.busy,
           modifier = Modifier.testTag("media-save"),
         ) { Text("Save") }
-        if (dirty) TextButton(onClick = { fileName = item.fileName; alt = item.alt; description = item.description; tags = item.tags.joinToString(", ") }) { Text("Discard") }
+        if (dirty) {
+          TextButton(onClick = {
+            fileName = item.fileName
+            alt = item.alt
+            description = item.description
+            tags = item.tags.joinToString(", ")
+            meta = item.customMetadata.entries.sortedBy { it.key }.map { it.key to it.value }
+          }) { Text("Discard") }
+        }
       }
     }
+    HorizontalDivider()
+    val embeddedApi = remember(scope, context.api) { MediaEmbeddedApi(context.api, scope) }
+    MediaEmbeddedSection(item, embeddedApi, canEdit)
     HorizontalDivider()
     Column(verticalArrangement = Arrangement.spacedBy(space(1f))) {
       Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1603,3 +1742,91 @@ private fun MediaDetailBody(
   }
 }
 
+
+/** What the last move to the other library said, in its tone, until it is dismissed. */
+@Composable
+private fun LibraryMoveReportBanner(report: MediaLibraryMoveReport, onDismiss: () -> Unit) {
+  NoticeBanner(report.message, report.tone, Modifier.testTag("media-library-move-report"), action = { TextButton(onClick = onDismiss) { Text("Dismiss") } })
+}
+
+/**
+ * Move to this site's library / Move to organization library (AGL-4254), as the console's dialog asks it: the preview
+ * runs first and says how many files will move, who will be able to use them and how many pages, products or settings
+ * are updated (the old address keeps working); the files that must stay are named with why; then Move N files runs the
+ * move, round after round, with its progress. [onFinished] gets the ids that moved and what to say.
+ */
+@Composable
+private fun MediaLibraryMoveDialog(
+  api: MediaApi,
+  runner: ActionRunner,
+  orgId: String,
+  hostId: String,
+  direction: MediaLibraryDirection,
+  ids: List<String>,
+  nameOf: (String) -> String,
+  onDismiss: () -> Unit,
+  onFinished: (movedIds: List<String>, report: MediaLibraryMoveReport) -> Unit,
+) {
+  val coroutines = rememberCoroutineScope()
+  var preview by remember(ids) { mutableStateOf<MediaLibraryPreview?>(null) }
+  var problem by remember(ids) { mutableStateOf<String?>(null) }
+  var progress by remember(ids) { mutableStateOf<Pair<Int, Int>?>(null) }
+  LaunchedEffect(ids, direction) {
+    try {
+      preview = api.previewLibraryMove(orgId, hostId, direction, ids)
+    } catch (error: Throwable) {
+      if (error is kotlinx.coroutines.CancellationException) throw error
+      problem = (error as? com.aglyn.core.ConsoleApiError)?.takeIf { it.status != 0 }?.message ?: "Could not check where these files are used"
+    }
+  }
+  val ready = preview
+  val busy = progress != null
+  ActionDialog(
+    title = moveToOtherLibraryLabel(direction),
+    icon = "swap_horiz",
+    confirmLabel = moveToOtherLibraryConfirm(ready?.movable?.size ?: 0),
+    confirmEnabled = !ready?.movable.isNullOrEmpty(),
+    busy = busy,
+    onDismiss = onDismiss,
+    onConfirm = confirm@{
+      val picked = ready ?: return@confirm
+      if (picked.movable.isEmpty() || busy) return@confirm
+      coroutines.launch {
+        progress = 0 to picked.movable.size
+        val outcome = try {
+          api.moveLibrary(orgId, hostId, direction, picked, nameOf) { done, total -> progress = done to total }
+        } finally {
+          progress = null
+        }
+        onFinished(outcome.movedIds, mediaLibraryMoveReport(direction, outcome, ids.size, runner::describe))
+      }
+    },
+    modifier = Modifier.testTag("media-library-move"),
+  ) {
+    Column(verticalArrangement = Arrangement.spacedBy(space(1.5f))) {
+      problem?.let { NoticeBanner(it, StatusTone.ERROR, Modifier.testTag("media-library-move-problem")) }
+      if (problem == null && ready == null) {
+        Text("Checking every page, product and setting that uses these files…", style = MaterialTheme.typography.bodyMedium)
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+      }
+      if (ready != null) {
+        Text(
+          if (ready.movable.isNotEmpty()) moveToOtherLibraryIntro(direction, ready.movable.size, ready.documents) else noneCanMoveToLibrary(direction),
+          style = MaterialTheme.typography.bodyMedium,
+          modifier = Modifier.testTag("media-library-move-intro"),
+        )
+        if (ready.refused.isNotEmpty()) {
+          Column(Modifier.testTag("media-library-move-refused"), verticalArrangement = Arrangement.spacedBy(space(0.5f))) {
+            Text(mediaLibraryRefusedHeading(ready.refused.size), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            ready.refused.take(8).forEach { Text(mediaLibraryRefusedLine(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (ready.refused.size > 8) Text("and ${ready.refused.size - 8} more", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+        }
+      }
+      progress?.let { (done, total) ->
+        Text("Moving $done of $total file${if (total == 1) "" else "s"}…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LinearProgressIndicator(progress = { done.toFloat() / total.coerceAtLeast(1) }, Modifier.fillMaxWidth())
+      }
+    }
+  }
+}

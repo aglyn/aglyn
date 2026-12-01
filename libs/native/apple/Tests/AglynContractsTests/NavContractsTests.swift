@@ -81,6 +81,49 @@ final class NavContractsTests: XCTestCase {
     }
   }
 
+  /// Site pins (AGL-4005, AGL-4165): as many a workspace as the person likes, one account-wide bound, never dropped quietly.
+  func testSitePinsReadPinAndReplaceAsTheConsoleDoes() throws {
+    func pins(_ value: Any) -> [PinnedHost] { readPinnedHosts(["pinnedHosts": value]) }
+    func pin(_ value: Any) -> PinnedHost {
+      let raw = value as? [String: Any] ?? [:]
+      return PinnedHost(hostId: raw["hostId"] as? String ?? "", orgId: raw["orgId"] as? String ?? "")
+    }
+    for item in cases("readPinnedHosts") {
+      XCTAssertEqual(readPinnedHosts(profile(item.args[0])), try decode([PinnedHost].self, item.result), item.label)
+    }
+    for item in cases("workspacePinnedHosts") {
+      XCTAssertEqual(
+        workspacePinnedHosts(pins(item.args[0]), orgID: item.args[1] as? String ?? ""), strings(item.result), item.label)
+    }
+    for item in cases("pinHost") {
+      XCTAssertEqual(pinHost(pins(item.args[0]), pin(item.args[1])), try decode(PinHostResult.self, item.result), item.label)
+    }
+    for item in cases("unpinHost") {
+      XCTAssertEqual(
+        unpinHost(pins(item.args[0]), item.args[1] as? String ?? ""), try decode([PinnedHost].self, item.result), item.label)
+    }
+    for item in cases("replacePinnedHost") {
+      XCTAssertEqual(
+        replacePinnedHost(pins(item.args[0]), replacing: item.args[1] as? String ?? "", with: pin(item.args[2])),
+        try decode([PinnedHost].self, item.result), item.label)
+    }
+  }
+
+  /// Past the account-wide bound the oldest pins of other workspaces give way; a workspace holding every pin is full.
+  func testSitePinsMakeRoomFromOtherWorkspacesOnly() {
+    let max = ContractValues.shared.pinnedHostsMax
+    let others = (0..<max).map { PinnedHost(hostId: "o\($0)", orgId: $0 == 0 ? "a" : "b") }
+    let made = pinHost(others, PinnedHost(hostId: "new", orgId: "b"))
+    XCTAssertEqual(made.outcome, .pinned)
+    XCTAssertEqual(made.pinnedHosts.count, max)
+    XCTAssertEqual(made.pinnedHosts.first?.hostId, "o1", "workspace a's pin gave way")
+    XCTAssertEqual(made.pinnedHosts.last?.hostId, "new")
+    let full = (0..<max).map { PinnedHost(hostId: "h\($0)", orgId: "a") }
+    let refused = pinHost(full, PinnedHost(hostId: "new", orgId: "a"))
+    XCTAssertEqual(refused.outcome, .full)
+    XCTAssertEqual(refused.pinnedHosts, full)
+  }
+
   /// The phone's tab bar (AGL-4006): pins per scope, the first-opened default, and where Create goes.
   func testThePhoneTabBarPinsAsTheConsoleRulesSay() throws {
     func bars(_ value: Any) -> [TabBarPins] { readTabBars(["tabBars": value]) }
@@ -225,10 +268,35 @@ final class NavContractsTests: XCTestCase {
   func testTheManifestResolvesPerScope() throws {
     for item in cases("resolveNavList") {
       let listID = NativeNavListId(rawValue: item.args[0] as? String ?? "") ?? .unknown
+      // A fourth argument is the reader's answers, which hold back a row the console's org tab strip drops.
+      let answers = item.args.count > 3 ? item.args[3] as? [String: Any] : nil
+      let access = answers.map {
+        NativeNavAccess(
+          permissions: $0["permissions"] as? [String: Bool] ?? [:], features: $0["features"] as? [String: Bool] ?? [:])
+      }
       XCTAssertEqual(
-        resolveNavList(listID, enabledPluginIds: strings(item.args[1]), hostAdmin: item.args[2] as? Bool ?? false),
-        try decode(ResolvedNavList.self, item.result), "resolveNavList \(item.args[0]) \(item.args[1])")
+        resolveNavList(
+          listID, enabledPluginIds: strings(item.args[1]), hostAdmin: item.args[2] as? Bool ?? false, access: access),
+        try decode(ResolvedNavList.self, item.result), "resolveNavList \(item.args[0]) \(item.args[1]) \(access as Any)")
     }
+  }
+
+  func testSequencesWaitsForItsPermissionAndItsGrant() {
+    let keys = navRowGateKeys()
+    XCTAssertTrue(keys.permissions.contains("outreach.use") && keys.features.contains("outreach"))
+    func shown(use: Bool, granted: Bool) -> Bool {
+      resolveNavList(
+        .workspace, enabledPluginIds: ["outreach"], hostAdmin: false,
+        access: NativeNavAccess(permissions: ["outreach.use": use], features: ["outreach": granted])
+      ).groups.flatMap(\.rows).contains { $0.id == "sequences" }
+    }
+    XCTAssertTrue(shown(use: true, granted: true))
+    XCTAssertFalse(shown(use: false, granted: true))
+    XCTAssertFalse(shown(use: true, granted: false))
+    // No answers: a deep link's path is never held back.
+    XCTAssertTrue(
+      resolveNavList(.workspace, enabledPluginIds: ["outreach"], hostAdmin: false).groups.flatMap(\.rows)
+        .contains { $0.id == "sequences" })
   }
 
   func testTheCreateMenuResolvesPerScope() throws {

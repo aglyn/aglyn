@@ -39,6 +39,8 @@ jest.mock('../utils/api-v1-resources', () => ({
   dispatchResource: jest.fn(),
 }))
 
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { ApiErrors } from '@aglyn/tenant-data-admin'
 import {
   connectorDiscoveryRoute,
@@ -48,6 +50,7 @@ import {
   mcpServerCardName,
 } from '@aglyn/aglyn/app-utils/connector-discovery'
 import { API_SCOPES } from '@aglyn/tenant-data-admin/server/api-keys'
+import { connectorScopeWords, describeConnectorAccess } from '@aglyn/tenant-data-admin/server/connector-oauth'
 import { GET as protectedResource } from '../app/api/oauth/metadata/protected-resource/route'
 import { GET as authorizationServer } from '../app/api/oauth/metadata/authorization-server/route'
 import { GET as serverCard, OPTIONS as serverCardPreflight, POST as serverCardPost } from '../app/api/mcp/server-card/route'
@@ -121,6 +124,26 @@ describe('the MCP discovery documents agree (AGL-4225)', () => {
     expect(server.code_challenge_methods_supported).toEqual(['S256'])
   })
 
+  it('declares the product, page, search listing and business scopes, each with words a person can approve (AGL-4235)', async () => {
+    const { resource, server, openapi } = await readAll()
+    const flowScopes = openapi.components.securitySchemes.connector.flows.authorizationCode.scopes as Record<string, string>
+    const added = ['products:write', 'pages:read', 'seo:read', 'seo:write', 'business:read', 'business:write']
+    for (const scope of added) {
+      expect({ scope, resource: resource.scopes_supported.includes(scope) }).toEqual({ scope, resource: true })
+      expect({ scope, server: server.scopes_supported.includes(scope) }).toEqual({ scope, server: true })
+      const words = connectorScopeWords(scope as never)
+      expect({ scope, words: flowScopes[scope] }).toEqual({ scope, words })
+      expect(words.length).toBeGreaterThan(15)
+      expect(words).not.toMatch(/scope|token|oauth/i)
+    }
+    expect(describeConnectorAccess(added).map((area) => area.area)).toEqual([
+      'Products',
+      'Pages',
+      'Search listing',
+      'Business details',
+    ])
+  })
+
   it('point a developer at the same sign-in documentation, and name the server alike', async () => {
     const { resource, server, card } = await readAll()
     expect(resource.resource_documentation).toMatch(/\/api\/authentication#apps-that-sign-in$/)
@@ -170,7 +193,8 @@ describe('GET /api/mcp/server-card (SEP-2127)', () => {
     expect(card.description.length).toBeGreaterThan(0)
     expect(card.description.length).toBeLessThanOrEqual(100)
     expect(card.title.length).toBeLessThanOrEqual(100)
-    expect(card.websiteUrl).toMatch(/\/api#mcp$/)
+    // The product's home, as the registry entry lists it.
+    expect(card.websiteUrl).toBe('https://aglyn.com')
     // No primitives, no capabilities, nothing secret.
     expect(card).not.toHaveProperty('tools')
     expect(card).not.toHaveProperty('capabilities')
@@ -219,6 +243,25 @@ describe('GET /api/mcp/server-card (SEP-2127)', () => {
     const wrong = serverCardPost(new Request(`${ORIGIN}${MCP_SERVER_CARD_PATH}`, { method: 'POST' }))
     expect(wrong.status).toBe(405)
     expect(wrong.headers.get('allow')).toBe('GET, OPTIONS')
+  })
+})
+
+describe('the MCP Registry entry is what the card says (AGL-4225)', () => {
+  it('shares the card’s name, title, description, website and remote, field for field', async () => {
+    // `integrations/mcp-registry/server.json` is a copy of what is published
+    // as com.aglyn.app/mcp; published versions are immutable, so a drift here
+    // is a listing that no longer describes the server.
+    const entry = JSON.parse(
+      readFileSync(join(__dirname, '../../../integrations/mcp-registry/server.json'), 'utf8'),
+    )
+    const card = await json(serverCard(new Request(`${ORIGIN}${MCP_SERVER_CARD_PATH}`)))
+    for (const field of ['name', 'title', 'description', 'websiteUrl']) {
+      expect({ field, value: entry[field] }).toEqual({ field, value: card[field] })
+    }
+    expect(entry.remotes).toEqual([
+      { type: card.remotes[0].type, url: card.remotes[0].url, headers: card.remotes[0].headers },
+    ])
+    expect(entry.title).toBe('Aglyn')
   })
 })
 

@@ -159,7 +159,7 @@ jest.mock('@aglyn/tenant-feature-instance', () => ({
   }),
   // Products hub only: a paying, settled plan, so nothing below is refused
   // for the AGL-1064 reason instead of the one under test.
-  useOrgPlan: () => ({ org: { plan: 'business' }, ready: true }),
+  useOrgPlan: () => ({ org: { plan: 'pro' }, ready: true }),
   useHostResourceApi: () => mockCreateResource,
   useUser: () => ({ data: { uid: 'uid-owner', getIdToken: jest.fn() } }),
   useFirestoreDoc: () => ({ data: undefined }),
@@ -500,7 +500,8 @@ describe('DiscountsCard Enable / Disable (AGL-3774)', () => {
  */
 describe('ProductsHubCard stock adjustment (AGL-1358)', () => {
   const openStockDialogAndApply = () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Stock' }))
+    fireEvent.click(screen.getByRole('button', { name: /^More actions for / }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Adjust stock' }))
     fireEvent.change(screen.getByLabelText('Change'), {
       target: { value: '5' },
     })

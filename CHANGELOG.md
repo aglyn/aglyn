@@ -9,6 +9,487 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.32.0 — 2026-11-26
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/ad8a5f8a9...v1.32.0)
+
+### Added
+
+- **phone:** business number with texts, calls and voicemail ([AGL-4251](https://linear.app/aglyn/issue/AGL-4251))
+- **phone:** unlimited US/Canada calls and voicemail, texts metered past 300 ([AGL-4251](https://linear.app/aglyn/issue/AGL-4251))
+- **phone:** voicemail transcripts filed on the CRM call activity ([AGL-4251](https://linear.app/aglyn/issue/AGL-4251))
+- **media:** move a file between a site's library and the organization library; every use is rewritten and the old address forwards ([AGL-4254](https://linear.app/aglyn/issue/AGL-4254))
+- **native:** move a file to the other library on iOS, macOS and Android ([AGL-4254](https://linear.app/aglyn/issue/AGL-4254))
+- **ai:** an AI chat on published sites, behind release_ai_site_chat ([AGL-4250](https://linear.app/aglyn/issue/AGL-4250))
+- **events:** calendar v2 with categories, repeats, tickets, feed and search sources ([AGL-4252](https://linear.app/aglyn/issue/AGL-4252))
+- **core:** site offers seam, events calendar v2 flag, any-flag verdict for plugin pages ([AGL-4252](https://linear.app/aglyn/issue/AGL-4252))
+- **commerce:** reports count orders in store currency; refunds name the currency ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **native:** orders show the currency they were paid in ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** currencies card gets manual rates, price adjustment and opt-in rounding ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** currency model follows Shopify Markets ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** per-currency shipping prices and free-over thresholds ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** fixed prices in other currencies on products and add-ons ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** a currency selector element for storefronts ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** currency rates follow Shopify Markets ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248), [AGL-4253](https://linear.app/aglyn/issue/AGL-4253))
+- **commerce:** storefront blocks print prices in the shopper currency ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** cart read prices in the shopper currency ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** a currencies card beside store settings, and its guide ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** shopper currency hook for storefront blocks ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **aglyn:** visitor country lookup moves to the lib for every site block ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** currency setup helpers and the console's setup answer ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **native:** order currency fields reach the native contracts ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** checkout charges in the shopper's currency ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** multi-currency core: rates, conversion, rounding, fixed prices ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+
+- **native:** the Pages table names each visited product, post and collection ([AGL-4253](https://linear.app/aglyn/issue/AGL-4253))
+
+### Fixed
+
+- **phone:** platform brand name in Twilio labels, lib versions at 1.31.0 ([AGL-4251](https://linear.app/aglyn/issue/AGL-4251))
+- **media:** the library move route names its lockdown door ([AGL-4254](https://linear.app/aglyn/issue/AGL-4254))
+- **commerce:** declare the rates job, the ECB host and the currency selector ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **events:** release guards for calendar v2, phone cards, media move and site chat docs ([AGL-4252](https://linear.app/aglyn/issue/AGL-4252))
+- **ai:** the element palette lists the currency selector ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **phone:** plans cost Phone only where the add-on is on; billing specs follow phone ([AGL-4251](https://linear.app/aglyn/issue/AGL-4251))
+- **phone:** release guards follow the Phone plugin: contracts, docs, specs ([AGL-4251](https://linear.app/aglyn/issue/AGL-4251))
+- **phone:** route gate classifies refused tokens; export discloses Phone indexes ([AGL-4251](https://linear.app/aglyn/issue/AGL-4251))
+- **billing:** the plan quote's total carries the proposal's build fee before a quote lands ([AGL-4244](https://linear.app/aglyn/issue/AGL-4244))
+- **events:** theme the category chip text, record the element icon tints ([AGL-4252](https://linear.app/aglyn/issue/AGL-4252))
+- **events:** one recorded icon tint for every events element ([AGL-4252](https://linear.app/aglyn/issue/AGL-4252))
+- **media:** a private upload is stored, not answered with a 500 ([AGL-4249](https://linear.app/aglyn/issue/AGL-4249))
+- **commerce:** currency selector icon uses a theme colour; docs spell gray ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+- **commerce:** shopper currency asks the converter whether a currency can be priced ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+
+- **native:** the Pages table fits a phone, and a page row opens on iPhone ([AGL-4253](https://linear.app/aglyn/issue/AGL-4253))
+- **analytics:** built-in pages are named, not filed as dead addresses ([AGL-4253](https://linear.app/aglyn/issue/AGL-4253))
+
+### Performance
+
+- **media:** the library move walk reads sites and versions concurrently ([AGL-4254](https://linear.app/aglyn/issue/AGL-4254))
+- **commerce:** the currency model loads only for a store selling in several currencies ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+
+### Documentation
+
+- **events:** calendar v2 page, release-flag disclosure, native parity rows ([AGL-4252](https://linear.app/aglyn/issue/AGL-4252))
+- **commerce:** say what stays in the store currency ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248))
+
+## v1.31.0 — 2026-11-26
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/eea45c8c8...v1.31.0)
+
+### Added
+
+- **crm:** a call recording asks no consent answer and stays private ([AGL-4249](https://linear.app/aglyn/issue/AGL-4249))
+- **crm:** call recordings and transcripts on activities ([AGL-4249](https://linear.app/aglyn/issue/AGL-4249))
+- **commerce:** checkout ships to the countries a store's zones name ([AGL-4248](https://linear.app/aglyn/issue/AGL-4248), [AGL-1721](https://linear.app/aglyn/issue/AGL-1721))
+- **analytics:** the Pages table names each visited product, post and collection ([AGL-4253](https://linear.app/aglyn/issue/AGL-4253))
+- **search:** site search into tenant-runtime, per-site section index ([AGL-4250](https://linear.app/aglyn/issue/AGL-4250))
+
+### Fixed
+
+- **commerce:** cart line choices wrap in full; long choices reach the payment page
+- **commerce:** product rows open the editor, one ⋮ menu, Duplicate copies all
+
+## v1.30.0 — 2026-11-26
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.29.3...v1.30.0)
+
+### Added
+
+- **android:** write-in add-ons in the register, kiosk, product editor, orders and quotes
+- **ios:** write-in add-ons in the register, kiosk, product editor, orders and quotes
+- **commerce:** write-ins on the product page, web register, kiosk, quotes and add-ons editor
+- **commerce:** write-in add-ons carry a typed answer on the order line
+
+### Fixed
+
+- **redirects:** a site enforces every redirect rule, not the first 100
+- **commerce:** write-ins and the 100-variant message speak for any product, not one kind
+
+### Documentation
+
+- **commerce:** write-ins, naming a group on the order, and setting up a gear set
+
+<details>
+<summary>Also in this release: 1 chore</summary>
+
+- **native:** regenerate contracts and keep write-in answers when a quote line is re-edited
+
+</details>
+
+## v1.29.3 — 2026-11-25
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.29.2...v1.29.3)
+
+### Fixed
+
+- **commerce:** product and collection pages share their own image
+- **mui:** grid keeps a per-breakpoint spacing instead of dropping it
+- **pricing-tables:** the free plan publishes a dash in the fee ladder, like the page ([AGL-4245](https://linear.app/aglyn/issue/AGL-4245))
+- **tenant:** admin bar names a product page and links its template and product
+
+### Changed
+
+- **pricing:** remove the retired plans Business, Scale, Advanced and Agency ([AGL-4245](https://linear.app/aglyn/issue/AGL-4245))
+
+<details>
+<summary>Also in this release: 3 test, 2 chore</summary>
+
+- product admin link and product share card specs match main
+- **marketing:** re-extract solutions copy from the current Figma frames ([AGL-4245](https://linear.app/aglyn/issue/AGL-4245))
+- **pricing:** fee parity rows equal the published page; record the 11-25 publish ([AGL-4245](https://linear.app/aglyn/issue/AGL-4245))
+- **marketing:** re-extract pricing copy from Figma, drop fee stale declarations ([AGL-4245](https://linear.app/aglyn/issue/AGL-4245))
+- **pricing:** rules and decision-log fixtures no longer lean on a removed plan id ([AGL-4245](https://linear.app/aglyn/issue/AGL-4245))
+
+</details>
+
+## v1.29.2 — 2026-11-24
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.29.1...v1.29.2)
+
+### Features
+
+- Billing: staff can add a one-time website build fee to Hand off and propose, Ask to upgrade and the bundle link; the owner pays it once on the subscription's first invoice, with sales tax on top (#2871, AGL-4244).
+- Payments: Stripe setup from Products → Payments prefills the business profile, returns to Payments when done, and warns before Stripe deadlines (#2872, AGL-4245).
+- Payments: the store is told when sales tax setup is blocking checkout (#2874, AGL-4245).
+- Site search finds the store's products (#2877).
+- Commerce: product import copies photos into the media library and reads Wix and Squarespace files (#2878, AGL-4245).
+- Billing: lower per-sale platform fees, Starter 1% / 3% and Pro 0% / 1% (#2876, AGL-4245).
+- Legal: pins Legal v27; the terms (4.24) say a hand-off website build is billed with the first plan invoice (#2875).
+
+- Contacts: contact and list imports read Shopify, Wix and Squarespace customer files, and a file's marketing "no" is always kept (#2879, AGL-4245).
+- Print on demand: link existing products to Printify, keeping labels, photos, send delay and shipping (#2880, AGL-3641).
+- AI: Bring my site redirects each old page address to its new page, also for pages published later; the redirects import reads Squarespace URL mappings (#2881, AGL-4245).
+- Guides: switching from Shopify, Wix or Squarespace (#2882, AGL-4245).
+
+### Fixes
+
+- Commerce: product photos show in the Edit product dialog again (#2873, AGL-4246).
+- Site search: product photos in search results resolve stored media references.
+- Page and email screen: a contact email address (Gmail, iCloud, Outlook and the like) no longer counts as naming that provider's brand, and Discord links count as ordinary social links, so a new business's contact, terms, sign-in and account pages are not held as phishing (#2869).
+- Site header: an App Bar set to Shrink when scrolled no longer pulses when the visitor scrolls just past the top (#2883).
+
+## v1.29.1 — 2026-11-24
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.29.0...v1.29.1)
+
+### Fixed
+
+- **besigner:** a closed Hierarchy sheet paints nothing over the canvas on a phone ([AGL-4243](https://linear.app/aglyn/issue/AGL-4243))
+- **besigner:** a new page starts with the site's shared layout ([AGL-4241](https://linear.app/aglyn/issue/AGL-4241))
+- **native:** on a phone, All workspaces and Staff console are one tap from your photo on every screen ([AGL-4242](https://linear.app/aglyn/issue/AGL-4242))
+
+## v1.29.0 — 2026-11-24
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.28.0...v1.29.0)
+
+### Added
+
+- **commerce:** scan a product barcode with the camera at the Apple register, as on Android ([AGL-4238](https://linear.app/aglyn/issue/AGL-4238))
+- **besigner:** Dropdown Menu and Mega Menu triggers can wear the Page Link button look ([AGL-4239](https://linear.app/aglyn/issue/AGL-4239))
+
+### Fixed
+
+- **besigner:** Save & publish on a page that was never published gives it its address, so it no longer 404s on the live site ([AGL-4240](https://linear.app/aglyn/issue/AGL-4240))
+- **pos-android:** Wi-Fi hardware is optional, so Google Play keeps devices without it
+- **pos:** a declined card on Android ends on Not paid, as on iPhone ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+
+<details>
+<summary>Also in this release: 6 chore</summary>
+
+- **commerce:** Apple register camera scan, drive notes in the PR ([AGL-4238](https://linear.app/aglyn/issue/AGL-4238))
+- **deps-dev:** bump the linters group across 1 directory with 7 updates
+- **deps:** bump the firebase group with 2 updates
+- **deps:** bump the mui-emotion group with 2 updates
+- **deps-dev:** bump the functions-minor-patch group
+- **deps:** bump firebase-admin
+
+</details>
+
+7 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
+
+## v1.28.0 — 2026-11-20
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.27.0...v1.28.0)
+
+### Added
+
+- **commerce:** native Hardware shop and Card readers to set up under Products › Point of sale ([AGL-4038](https://linear.app/aglyn/issue/AGL-4038))
+- **native:** leave Pay now and the invoice page out of store builds ([AGL-3667](https://linear.app/aglyn/issue/AGL-3667))
+- **native:** a store build shows a domain's Auto-renew switch only to turn it off, never on
+- **api:** a 422 in the one error envelope, and the page content edits refuse through it ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** get a page's content and edit its draft over /v1, described for the tools, with a link that opens the draft ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **ai:** read a page's elements whole and edit its draft strictly, through the edit rung, as the core page content contract ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **core:** the page content contract states its limits, an element's read-only fields and every inserted element's id ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** the pages list and page read include folders, as kind group with no address ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** create, update and delete a site's pages over /v1, never publishing, with the publish permission and sites:publish for what visitors see ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** list a site's page templates over /v1, under components:read ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **templates:** read the page templates a new page can start from on the server: the site's library, then the built-in starter pages ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **pages:** change a page's name, address, parent and position in one checked batch on the server, as the console's details card, slug edit and Pages hub do ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** publishSite given pages makes their drafts live before the refresh, all checked before any is written ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **pages:** read a site publish's optional list of pages, 1 to 25 distinct ids and nothing beside them ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **pages:** put a page's draft live on the server, as the page editor's Publish does, checked for every page before any is written ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** name the page create and page content edit idempotency kinds in the kit ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** route a page's content, the page writes and a site's templates to their own modules, not built yet and not described ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **pages:** create an unpublished page and its first version in one server transaction, under the plan's page allowance ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **core:** a core.page-content contract to read and draft-edit a page's elements, answered by one plugin ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** add pages:write and components:read, and pages:read now reads what is on a page ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **native:** store builds hide every control that takes a payment to Aglyn
+- **native:** Your Privacy Choices, a per-device switch for the apps' analytics
+- **native:** a domain's page switches auto-renew and says when a name expired or moved away, as the console does
+- **native:** a domain's page shows who it is registered to and edits it for the next renewal, as the console does
+- **native:** a domain's page connects it to a site, moves it to another or disconnects it, as the console's Domains page does
+- **native:** a site's Collaborators show each one's AI credits on the site this month, as the console's column does
+- **native:** check Weglot settings before a save as the console's card does ([AGL-3671](https://linear.app/aglyn/issue/AGL-3671))
+- **native:** Site activity searches, filters, orders and pages the log as the console's table does
+- **native:** Customize dashboard on a site's Home, the console's arrangement on both apps
+- **native:** refuse to turn Weglot on without its API key, as the console does ([AGL-3671](https://linear.app/aglyn/issue/AGL-3671))
+- **native:** say what deleting a workspace or closing an account will change ([AGL-3667](https://linear.app/aglyn/issue/AGL-3667), [AGL-4038](https://linear.app/aglyn/issue/AGL-4038))
+- **native:** filter the workspace picker by Plan, Your role and Pinned ([AGL-3667](https://linear.app/aglyn/issue/AGL-3667))
+- **native:** say Offline in the title bar when the device has no network ([AGL-3667](https://linear.app/aglyn/issue/AGL-3667), [AGL-1056](https://linear.app/aglyn/issue/AGL-1056))
+- **native:** Changes to this member on a member's page ([AGL-3667](https://linear.app/aglyn/issue/AGL-3667))
+- **native:** link Waivers and Weglot settings from their plugin pages ([AGL-3671](https://linear.app/aglyn/issue/AGL-3671))
+- **native:** ask again when the Terms move, as the console's banner does ([AGL-3667](https://linear.app/aglyn/issue/AGL-3667), [AGL-2316](https://linear.app/aglyn/issue/AGL-2316))
+- **native:** Outstanding invoices with Pay now on Billing ([AGL-3667](https://linear.app/aglyn/issue/AGL-3667))
+- **native:** Waivers and Weglot settings in the apps ([AGL-3671](https://linear.app/aglyn/issue/AGL-3671))
+- **native:** the Workspace URL field on Create an organization ([AGL-3667](https://linear.app/aglyn/issue/AGL-3667))
+- **native:** sort the notifications feed as the console's headers do ([AGL-3667](https://linear.app/aglyn/issue/AGL-3667))
+- **native:** search, filter and sort the Team roster as the console does ([AGL-3667](https://linear.app/aglyn/issue/AGL-3667))
+
+### Fixed
+
+- **api:** a write's answer gives its date as text, not an empty object ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **native:** commerce.hardware is a hand-written screen the Store hub opens, in the console's order ([AGL-4038](https://linear.app/aglyn/issue/AGL-4038))
+- **native:** review polish on Apple: not-in-app wording, iPad Visibility label and crumb, pushed page and entry read permissions live
+- **native:** store builds show no See plans on the marketplace publish screens and no Buy on a paid listing card
+- **api:** read a refresh's three documents in one transactional getAll ([AGL-4225](https://linear.app/aglyn/issue/AGL-4225))
+- **commerce:** Apple hardware screen compiles (order list parse, tuple labels, sequential loads) ([AGL-4038](https://linear.app/aglyn/issue/AGL-4038))
+- **ai:** a draft the server editor builds on the saved tree carries the page's layout style overrides on its root, as the editor opens the version ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** the publish's refresh stays in its handler, where the rendered-data sweep sees it announce ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **native:** keep Weglot's key and language codes as typed on phone keyboards ([AGL-3671](https://linear.app/aglyn/issue/AGL-3671))
+- **api:** a publish of pages stopped by an unexpected error says which pages went live, which one failed and what was saved for it ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **native:** Choose a plan needs app.billing, so no route reaches it in a store build; screen tests run on the main actor
+- **native:** Home's glance cards are filtered and ordered outside the view body, so the app target compiles
+- **native:** import the back_hand icon ([AGL-3667](https://linear.app/aglyn/issue/AGL-3667))
+- **native:** the Terms banner stacks above the phone's top bar instead of over it ([AGL-3667](https://linear.app/aglyn/issue/AGL-3667))
+- **native:** a spec list's search asks its route on Return in the kit's own field ([AGL-3667](https://linear.app/aglyn/issue/AGL-3667))
+- **native:** a store build's paid starter does not ask anyone to buy it
+- **native:** read the Terms status on a view that is always there, so the banner can show ([AGL-3667](https://linear.app/aglyn/issue/AGL-3667))
+- **native:** Site activity's When chip reads Any – now before a range is picked
+- **native:** Site activity's Clear uses an icon the Kotlin kit has
+- **native:** Visit site and Open live page reach the site the way the configured console does ([AGL-4086](https://linear.app/aglyn/issue/AGL-4086))
+
+### Changed
+
+- **pages:** one copy of the binding lookups' keying, in the core package, shared by the editor and the server's page publish ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **ai:** one walker for a stored page and one base rule, and the edit write takes a change built on the tree its transaction reads ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **ai:** one closed world and one validation for the edit rung's callers, with a strict mode that refuses every repair and media held to named scopes ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **pages:** one builder for a page's name and description save, shared by the page details card and the API ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **templates:** what a template asks for, its placeholder values and its filled-in tree move into the core package, shared by the Use dialog and the API ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **pages:** the billable page scan and the new page address rule move into the libs, one copy each ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **activity:** one builder for a host activity entry, so a write can stage its row in its own batch ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **pages:** one server implementation of a page's publish, unpublish, delete and move, shared by the native pages route, with an opt-in cascade publish ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **pages:** move the routing write plan and the publish outbox shape into the shared app utilities ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+
+### Documentation
+
+- **api:** a publish stopped partway or a failed refresh still says what went live, publish_from_editor is only a draft without the page's layout style overrides, and the root reads them as read-only ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** pages over the API: content read and draft edits, create, update, delete, folders, templates, and publishing chosen pages; the assistant guide and skill match ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** describe publishSite's optional pages, its request body and its promoted result, and mark it destructive ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+
+<details>
+<summary>Also in this release: 16 test, 1 chore</summary>
+
+- **shared-ui:** the store-build buying switch stays out of the published-page barrel
+- **commerce:** Aglyn POS lists the Hardware screen among its screens ([AGL-4038](https://linear.app/aglyn/issue/AGL-4038))
+- **commerce:** hardware shop Swift cases read values by pattern; parity row for the shop ([AGL-4038](https://linear.app/aglyn/issue/AGL-4038))
+- **native:** the hold notice and paid starter tests run in a build that may buy, and the hold notice also checks a store build (restack of #2822 onto main's tests)
+- **commerce:** hardware shop Swift cases typed for the compiler ([AGL-4038](https://linear.app/aglyn/issue/AGL-4038))
+- **pages:** a server-written draft shaped by the editor's own overrides injection publishes with them unchanged, and the refusal says what it still cannot decide ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** the site router hands a site's templates to their module, which asks components:read ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **pages:** a server-written draft without the layout style overrides is refused as the editor's own is, with why the stamp cannot decide it ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** the tool hints, counts, page content routing and screen-create sweep say what the page tools now do ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **pages:** keep one entry for the page search listing save in the page-creates inventory after the merge ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **activity:** the connected app label is written by the one host activity entry builder ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **native:** press the account sheet's Tab bar row through its click action, below the fold now ([AGL-3667](https://linear.app/aglyn/issue/AGL-3667))
+- **native:** scroll to the phone account sheet's Tab bar row, now below Your Privacy Choices ([AGL-3667](https://linear.app/aglyn/issue/AGL-3667))
+- **native:** read the column's zones through the optional list accessor
+- **native:** a dash cell is left off the collaborator's row line, as every column's is
+- **native:** the collaborators column test imports the console client
+- **native:** a bracketed IPv6 console host reads as the console reads it
+
+</details>
+
+66 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
+
+## v1.27.0 — 2026-11-19
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.26.6...v1.27.0)
+
+### Added
+
+- **commerce:** order view says when a sale was charged on the seller's own account ([AGL-3614](https://linear.app/aglyn/issue/AGL-3614))
+- **api:** read and change a site's search listing, its pages' listings and its business details over /v1 ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** server saves for a site's search listing, a page's search listing and business details ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** one server writer for site settings, shared with the AI settings step ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** create, update and delete a site's products and update a variant over /v1, through the editor's own save ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** admit a site named outside the site path as the site router does ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** carry the person and the site on the v1 context, with site permission and site lock helpers ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** add products:write, pages, seo and business scopes with their consent words ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+
+### Fixed
+
+- **accounting:** post own-account sales with their tax and Stripe's fees per payout ([AGL-3614](https://linear.app/aglyn/issue/AGL-3614))
+- **waivers:** deleting a site takes its waiver definitions ([AGL-4237](https://linear.app/aglyn/issue/AGL-4237))
+- **erase:** deleting a site takes its own import jobs ([AGL-4236](https://linear.app/aglyn/issue/AGL-4236))
+- **privacy:** the org export names the import jobs the site erasure now takes ([AGL-4236](https://linear.app/aglyn/issue/AGL-4236))
+- **api:** name search listings and business details in the consent words that grant them ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** save a product created without a price unpriced, not at the editor's placeholder ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **crm:** honor a site's lock and a connected app's site membership where leads, CRM creates and contacts name a site ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** mark createLead destructive and media uploads open-world in the tool hints ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** honor a site's lock and a connected app's site membership at the site router ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+
+### Changed
+
+- **api:** the site router admits a site through admitNamedSite, the one implementation ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** name the product create's idempotency kind in the kit ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **commerce:** one product save and delete for the app routes and the API, with the editor's grid rebuild in the model ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **seo:** move buildScreenSeoUpdate into the shared app utilities ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **seo:** one definition of the search listing and business details limits ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+
+### Documentation
+
+- **accounting:** help pages for own-account tax and Stripe fees ([AGL-3614](https://linear.app/aglyn/issue/AGL-3614))
+- **api:** say when a product write shows in the store, in the tool descriptions ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** live writes refresh the site right away every time, with no budget or header ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** what an assistant can now do with products, search listings, pages and business details, in the guide and the skills ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** product writes, search listing, pages and business details, and which sites a connected app can reach ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+
+<details>
+<summary>Also in this release: 6 test</summary>
+
+- **api:** declare the search listing views, their schema and the moved page SEO rebuild in the image-sink inventory, and the page SEO write as no screen create ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **native:** the key screen offers 23 permission switches, the six new ones included ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** pin 40 reading and 41 writing tools, and the new writes' open-world hints ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** the routing spec's transaction reads what its store holds, the site included ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** seed the site document the site router reads in the commerce and media reads spec ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+- **api:** pin the six new scopes in the discovery documents and the consent words ([AGL-4235](https://linear.app/aglyn/issue/AGL-4235))
+
+</details>
+
+22 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
+
+## v1.26.6 — 2026-11-19
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/f783fa58c...v1.26.6)
+
+### Fixed
+
+- **waivers:** name the storage bucket for signature files
+
+19 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
+
+## v1.26.5 — 2026-11-19
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.26.4...v1.26.5)
+
+### Fixed
+
+- **console:** preview fills site variables and functions as the published page does ([AGL-4234](https://linear.app/aglyn/issue/AGL-4234))
+
+<details>
+<summary>Also in this release: 1 test, 2 behind the scenes</summary>
+
+- **beacon:** a stackless NetworkError is labeled, and a DOMException is named ([AGL-4068](https://linear.app/aglyn/issue/AGL-4068))
+- **beacon:** the browser's own NetworkError with no stack is watched by rate instead of paging on each report, and a DOMException is reported under its type ([AGL-4068](https://linear.app/aglyn/issue/AGL-4068))
+- **firewall:** the sites project's declared posture names the tab icon paths it already admits ([AGL-4225](https://linear.app/aglyn/issue/AGL-4225))
+
+</details>
+
+2 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump; both are listed above.
+
+## v1.26.4 — 2026-11-18
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/a500536bf...v1.26.4)
+
+### Fixed
+
+- **push:** a failed or skipped native push leaves a log line ([AGL-4215](https://linear.app/aglyn/issue/AGL-4215))
+
+4 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
+
+## v1.26.3 — 2026-11-17
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.26.2...v1.26.3)
+
+### Fixed
+
+- **console:** auth-doors asks a silent identity toolkit call once more before going red
+- **native:** the Mac notification extension starts its service so macOS can reach it ([AGL-4215](https://linear.app/aglyn/issue/AGL-4215))
+
+## v1.26.2 — 2026-11-17
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.26.1...v1.26.2)
+
+### Fixed
+
+- **native:** the Mac plays the picked notification sound in the background and when quit ([AGL-4215](https://linear.app/aglyn/issue/AGL-4215))
+- **native:** the Mac plays the picked notification sound while the app is in front ([AGL-4215](https://linear.app/aglyn/issue/AGL-4215))
+
+## v1.26.1 — 2026-11-17
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.26.0...v1.26.1)
+
+1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
+
+## v1.26.0 — 2026-11-17
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.25.0...v1.26.0)
+
+### Added
+
+- **api:** the server card and initialize name the server as its MCP Registry entry does ([AGL-4225](https://linear.app/aglyn/issue/AGL-4225))
+- **api:** every MCP tool has a human title, plain description, docs link and all four hints ([AGL-4225](https://linear.app/aglyn/issue/AGL-4225))
+- **native:** filter and sort Billing invoices as the console does ([AGL-3667](https://linear.app/aglyn/issue/AGL-3667))
+- **native:** the one-time product-updates ask over the Sites list ([AGL-3667](https://linear.app/aglyn/issue/AGL-3667), [AGL-3185](https://linear.app/aglyn/issue/AGL-3185))
+- **native:** filter the workspace Activity log by Who, Where and When ([AGL-3667](https://linear.app/aglyn/issue/AGL-3667))
+- **billing:** the owner is told the grace deadline or the pause in the console and by email, with the way to upgrade ([AGL-4232](https://linear.app/aglyn/issue/AGL-4232))
+- **bandwidth:** a Free site's first time over its band gets a one-time 72-hour grace, and visitors see a neutral notice ([AGL-4232](https://linear.app/aglyn/issue/AGL-4232))
+- **native:** Sign-in records on Security, as the console's account page has them ([AGL-3667](https://linear.app/aglyn/issue/AGL-3667), [AGL-2119](https://linear.app/aglyn/issue/AGL-2119))
+- **native:** sites readout and Start in preview on Create site ([AGL-4086](https://linear.app/aglyn/issue/AGL-4086))
+- **native:** pin sites in the apps as the console does, and filter Sites by Created ([AGL-4005](https://linear.app/aglyn/issue/AGL-4005), [AGL-4165](https://linear.app/aglyn/issue/AGL-4165))
+- **native:** the workspace's Domains page in the apps, piece 1 ([AGL-4040](https://linear.app/aglyn/issue/AGL-4040))
+- **native:** Site Care's Request a change on a site's Home ([AGL-3959](https://linear.app/aglyn/issue/AGL-3959))
+- **native:** maintenance switch, Visit site as the team, approved image hosts
+
+### Fixed
+
+- **api:** the form entries list does not claim an order it does not have ([AGL-4225](https://linear.app/aglyn/issue/AGL-4225))
+- **docs:** the bandwidth page's example message uses plain words, so the docs build does not read it as code ([AGL-4232](https://linear.app/aglyn/issue/AGL-4232))
+- **legal:** the member session cookie's inventory entry names the builder that now holds it
+- **site-preview:** the team link reaches the site the way the minting console does ([AGL-4086](https://linear.app/aglyn/issue/AGL-4086))
+- **console:** the bandwidth pause banner shows beside the dunning notice and the quota rows, not instead of them ([AGL-4232](https://linear.app/aglyn/issue/AGL-4232))
+- **bandwidth:** review of the one-time grace — a real engage transaction, once per workspace, neutral ceiling notice, one notice per crossing, pause told when a grace ends ([AGL-4232](https://linear.app/aglyn/issue/AGL-4232))
+- **native:** Request a change loads on iOS (an empty Group never ran its task)
+- **site:** a member signed in before the sign-in hint existed sees "Account" ([AGL-4231](https://linear.app/aglyn/issue/AGL-4231))
+- **bandwidth:** a grace that outlasts the month names no pause date, since none comes; the banner's non-admin wording is pinned ([AGL-4232](https://linear.app/aglyn/issue/AGL-4232))
+- **native:** declare the Domains screens' deep links
+
+### Documentation
+
+- **bandwidth:** given once per workspace, a surge can still pause during the grace, one notice per crossing ([AGL-4232](https://linear.app/aglyn/issue/AGL-4232))
+- **claude:** the assistant guide is listed now that sign-in is live, and says it starts on Starter ([AGL-4225](https://linear.app/aglyn/issue/AGL-4225))
+- **bandwidth:** the one-time grace, the alerts a Free owner gets, and the neutral visitor notice ([AGL-4232](https://linear.app/aglyn/issue/AGL-4232))
+
+<details>
+<summary>Also in this release: 1 chore</summary>
+
+- **marketing:** pricing copy re-extracted from Figma now that the frames match live /pricing ([AGL-4226](https://linear.app/aglyn/issue/AGL-4226), [AGL-4227](https://linear.app/aglyn/issue/AGL-4227))
+
+</details>
+
+13 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
+
 ## v1.25.0 — 2026-11-17
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.24.0...v1.25.0)

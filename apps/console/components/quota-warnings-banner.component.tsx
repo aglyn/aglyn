@@ -29,8 +29,15 @@ import {
   type ResolvedPluginUsageBand,
 } from '@aglyn/aglyn/plugin-manager/plugin-usage-axes'
 import { AppLink } from '@aglyn/shared-ui-jsx'
+import { useBuyingHidden } from '@aglyn/shared-ui-jsx/contexts/buying-hidden.context'
 import { USAGE_METER_WARNING_PCT } from '@aglyn/shared-ui-jsx/components/usage-meter.component'
 import { Alert, Button } from '@mui/material'
+import {
+  bandwidthCapEngaged,
+  bandwidthCapGraceUntil,
+  bandwidthGraceOutlastsMonth,
+  formatBandwidthGraceDeadline,
+} from '@aglyn/aglyn/app-utils/bandwidth-cap'
 import { collection, getCountFromServer } from 'firebase/firestore'
 import { useParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
@@ -288,6 +295,11 @@ export function QuotaWarningsBanner(props: QuotaWarningsBannerProps) {
   // the action waits for "known org-wide" and the rewording waits for the
   // stronger "known scoped".
   const scopedViewer = scopeLoaded && !viewerOrgWide
+  // An app build for store review leaves out every button that buys or pays
+  // (Upgrade, Finish payment, Fix billing, Update payment method); the
+  // sentences and Dismiss stay.
+  const buyingHidden = useBuyingHidden()
+  const offersBuying = orgWideViewer && !buyingHidden
   const [quotas, setQuotas] = useState<QuotaState[]>([])
   const [dismissed, setDismissed] = useState(true)
 
@@ -557,6 +569,76 @@ export function QuotaWarningsBanner(props: QuotaWarningsBannerProps) {
     )
   }
 
+  /*
+   * THE FREE PLAN'S BANDWIDTH PAUSE (AGL-4232), independent of a `plan` field
+   * (a never-subscribed Free org has none): the one-time grace's deadline
+   * while it runs, else that the sites are paused. Not dismissible — it clears
+   * itself when the owner upgrades or the month turns. Visitors are told only
+   * that the site is temporarily unavailable; this is where the reason and the
+   * upgrade are.
+   *
+   * SHOWN BESIDE the banner below it, never instead of it: a workspace that
+   * lapsed to Free sees its dunning notice AND that its sites pause, and the
+   * quota rows still list what else is near its limit. Only the suspension
+   * above outranks it, because a suspended workspace's sites are offline
+   * already.
+   */
+  const bandwidthGraceUntil = bandwidthCapGraceUntil(org as never)
+  // A grace that outlasts the month brings no pause, so no date is named.
+  const graceOutlastsMonth =
+    bandwidthGraceUntil !== null &&
+    bandwidthGraceOutlastsMonth(
+      bandwidthGraceUntil,
+      String((org as { bandwidthCap?: { month?: string } } | undefined)?.bandwidthCap?.month ?? ''),
+    )
+  const pauseBanner =
+    bandwidthGraceUntil !== null || bandwidthCapEngaged(org as never) ? (
+      <Alert
+        severity={bandwidthGraceUntil !== null ? 'warning' : 'error'}
+        sx={{ borderRadius: 0 }}
+        action={
+          offersBuying ? (
+            <AppLink
+              componentVariant="button"
+              color="inherit"
+              size="small"
+              href={buildRoute(Route.MANAGE_BILLING, { orgSlug })}
+            >
+              {'Upgrade'}
+            </AppLink>
+          ) : undefined
+        }
+        data-testid="bandwidth-pause-banner"
+      >
+        {graceOutlastsMonth
+          ? "Your sites are past this month's included bandwidth and stay online: the " +
+            'month ends before their extra time would. This extra time is given once and ' +
+            `is now used, so next time they pause at the limit. ${
+              orgWideViewer ? 'Upgrade' : 'A workspace admin can upgrade'
+            } to keep them online whatever their traffic.`
+          : bandwidthGraceUntil !== null
+            ? `${orgWideViewer ? 'Upgrade' : 'A workspace admin needs to upgrade'} or ` +
+              `your sites pause on ${formatBandwidthGraceDeadline(bandwidthGraceUntil)}. ` +
+              "They have used this month's included bandwidth and stay online until " +
+              'then; after that, visitors see a "temporarily unavailable" notice until ' +
+              'the 1st. An unusually large surge of traffic can still pause them before ' +
+              'then. This extra time is given once.'
+            : "Your sites are paused for visitors until the 1st: they have used this month's " +
+              `included bandwidth. ${orgWideViewer ? 'Upgrade' : 'A workspace admin can upgrade'} ` +
+              'to bring them back within about a minute.'}
+      </Alert>
+    ) : null
+  /** The pause banner above another, when there is one to show. */
+  const withPause = (alert: JSX.Element): JSX.Element =>
+    pauseBanner ? (
+      <>
+        {pauseBanner}
+        {alert}
+      </>
+    ) : (
+      alert
+    )
+
   // Dunning (AGL-275): past_due is the grace window — entitlements keep
   // working, but the card needs fixing before the subscription dies.
   // Deliberately not dismissible; it clears when Stripe retries succeed.
@@ -616,12 +698,12 @@ export function QuotaWarningsBanner(props: QuotaWarningsBannerProps) {
   // started, and the workspace is not running on Free. Staff granted it
   // knowing the subscription's state; the invoices stay on Billing.
   if (billingStatus === 'incomplete' && !planComp) {
-    return (
+    return withPause(
       <Alert
         severity="warning"
         sx={{ borderRadius: 0 }}
         action={
-          orgWideViewer ? (
+          offersBuying ? (
             <AppLink
               componentVariant="button"
               color="inherit"
@@ -647,12 +729,12 @@ export function QuotaWarningsBanner(props: QuotaWarningsBannerProps) {
 
   const lapsed = billingStatus === 'unpaid' && !planComp
   if (billingStatus === 'past_due' || lapsed) {
-    return (
+    return withPause(
       <Alert
         severity={lapsed ? 'error' : 'warning'}
         sx={{ borderRadius: 0 }}
         action={
-          orgWideViewer ? (
+          offersBuying ? (
             // Past due, the sentence asks for a new payment method, so the
             // button is named for that and lands on the Billing button that
             // does it (AGL-3442). Lapsed, the plan has already stopped, and
@@ -690,7 +772,7 @@ export function QuotaWarningsBanner(props: QuotaWarningsBannerProps) {
     )
   }
 
-  if (!plan || dismissed) return null
+  if (!plan || dismissed) return pauseBanner
   const storage = storageQuota(storageBand, scopedViewer)
   // The same point every Billing meter turns amber at.
   const breached = [...quotas, ...(storage ? [storage] : [])].filter(
@@ -699,7 +781,7 @@ export function QuotaWarningsBanner(props: QuotaWarningsBannerProps) {
       quota.limit > 0 &&
       (quota.used / quota.limit) * 100 >= USAGE_METER_WARNING_PCT,
   )
-  if (!breached.length) return null
+  if (!breached.length) return pauseBanner
   const exceeded = breached.some((quota) => quota.used >= quota.limit)
   // A plugin band's row speaks for itself (AGL-2898); every other row shares
   // the one sentence below.
@@ -707,7 +789,7 @@ export function QuotaWarningsBanner(props: QuotaWarningsBannerProps) {
   const others = breached.filter((quota) => !quota.sentence)
   const names = others.map((quota) => quota.label).join(' and ')
 
-  return (
+  return withPause(
     <Alert
       severity={exceeded ? 'error' : 'warning'}
       sx={{ borderRadius: 0 }}
@@ -727,7 +809,7 @@ export function QuotaWarningsBanner(props: QuotaWarningsBannerProps) {
               {'Usage'}
             </AppLink>
           ) : null}
-          {orgWideViewer ? (
+          {offersBuying ? (
             <AppLink
               componentVariant="button"
               color="inherit"

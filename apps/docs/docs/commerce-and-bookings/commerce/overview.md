@@ -27,8 +27,8 @@ sequenceDiagram
 ```
 
 :::info Plan availability
-**Paid**. Starter sells up to 100 products (2% physical / 5% digital fee).
-Pro has no product limit and a lower fee: 0.5% on physical goods and 3% on digital
+**Paid**. Starter sells up to 100 products (1% physical / 3% digital and service fee).
+Pro has no product limit and a lower fee: no fee on physical goods and 1% on digital
 and service products. Custom carries no platform fee.
 :::
 
@@ -66,6 +66,9 @@ passed through at cost inside the platform fee (see
 and **View payouts in Stripe** opens the Express dashboard. The kind of account
 can't be changed once it is created.
 :::
+
+Moving a store from Shopify, Wix or Squarespace? See
+[Switching to Aglyn](../../guides/switching-to-aglyn/before-you-switch.md).
 
 ![The products hub](/img/commerce/products-page.png)
 
@@ -723,10 +726,13 @@ Two things the figures do not yet include, both stated on the card itself:
 
 ### Destination coverage
 
-Checkout collects a shipping address for six countries — **United States,
-Canada, United Kingdom, Australia, Germany and France** — and charges the
-rate that destination resolves to. It will not charge a rate belonging to
-another zone, so the zones you save decide what checkout can do:
+Checkout collects a shipping address in **the countries your zones name**.
+A rest-of-world zone opens it to every country Stripe can ship to, New
+Zealand and Ireland included. A store that has set up no shipping collects an
+address for the United States, Canada, United Kingdom, Australia, Germany and
+France, as before. Checkout charges the rate that destination resolves to and
+never a rate belonging to another zone, so the zones you save decide what
+checkout can do:
 
 - **A destination no rate reaches is refused.** The shopper is told the store
   does not ship there, rather than being posted a parcel you priced nothing
@@ -780,7 +786,9 @@ link and the receipt footer.
    [The product page template](../../guides/commerce-end-to-end.md#the-product-page-template).
 2. Choose the **Collection page template**, a page with a **Product grid**,
    rendered at `/collections/{slug}`.
-3. Leave **Currency** at USD; charges settle in USD.
+3. Leave **Currency** at USD; charges settle in USD. To show and charge
+   prices in other currencies too, use the **Currencies** card beside it: see
+   [Sell in other currencies](./currencies.md).
 4. Turn on **Allow guest checkout** to let buyers pay without an account.
 5. Optionally enter a **Terms URL**, linked from checkout, and a **Receipt
    footer**.
@@ -833,6 +841,7 @@ The [Storefront sales tax](#storefront-sales-tax) card sits beside it.
 ## Related
 
 - [Product catalog](catalog.md)
+- [Sell in other currencies](currencies.md)
 - [Use ShipStation with Aglyn](use-shipstation.md)
 - [Use ShippingEasy with Aglyn](use-shippingeasy.md)
 - [Use Pirate Ship with Aglyn](use-pirate-ship.md)

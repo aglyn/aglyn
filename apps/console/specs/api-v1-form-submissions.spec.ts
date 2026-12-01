@@ -157,7 +157,7 @@ jest.mock('@aglyn/tenant-data-admin', () => {
     }),
     // The site must be one the org owns, or `handleSites` 404s before the
     // sub-resource is reached at all.
-    getOrgDoc: async () => ({ plan: 'business', hosts: { 'host-1': true } }),
+    getOrgDoc: async () => ({ plan: 'pro', hosts: { 'host-1': true } }),
     lockdownRefusal: async () => null,
     consumeRateLimit: async () => ({
       allowed: true,
@@ -177,6 +177,12 @@ jest.mock('@aglyn/tenant-data-admin', () => {
     },
   }
 })
+
+// The site router's own lock verdict (AGL-4235) reads the lock module
+// directly; no site here is locked, as the pipeline's double above says.
+jest.mock('../../../libs/tenant/data/admin/src/lib/server/lockdown', () => ({
+  lockdownRefusal: async () => null,
+}))
 
 jest.mock('@aglyn/aglyn/server', () => ({
   __esModule: true,
@@ -298,6 +304,8 @@ function seed(id: string, extra: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   mockDocs.clear()
+  // The site the requests name, which the site router reads first (AGL-4235).
+  mockDocs.set('hosts/host-1', { displayName: 'Demo', subdomain: 'demo' })
   mockRemoved.length = 0
   resetPluginEventHandlersForTests()
   registerPluginEventHandler('host.records.removed', (payload) => {

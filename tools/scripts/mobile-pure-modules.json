@@ -74,6 +74,10 @@
       "why": "The CRM's vocabularies, scope tokens and list fields, read by the native contracts and the CRM's replayed function cases (AGL-3669)."
     },
     {
+      "path": "libs/aglyn/src/lib/app-utils/dashboard-widget-prefs.ts",
+      "why": "A person's site dashboard arrangement (users/{uid}.dashboardWidgets: hidden cards and their order per workspace) and its pure rules, so the native Home hides and orders the cards the console's Customize dashboard does; no imports."
+    },
+    {
       "path": "libs/aglyn/src/lib/app-utils/detect-template-placeholders.ts",
       "why": "The {{name}} placeholders a saved template asks for when it is used; the native Save as template declares the same (AGL-3668)."
     },
@@ -178,6 +182,10 @@
       "why": "Name-search token normalizers, so an app list search matches the console's search index (AGL-3621)."
     },
     {
+      "path": "libs/aglyn/src/lib/app-utils/native-store-billing.ts",
+      "why": "The line a native store build shows where a buying control is left out (the owner's decision of 2026-11-19): the web billing link's label and the no-link sentence, one wording for both apps; no imports at all."
+    },
+    {
       "path": "libs/aglyn/src/lib/app-utils/native-nav.ts",
       "why": "The native apps' navigation as data: the lists and groups, the core's own rows and the assembly that places each plugin's rows (AGL-3943); no imports at all."
     },
@@ -220,6 +228,10 @@
     {
       "path": "libs/aglyn/src/lib/app-utils/plugin-host-events.generated.ts",
       "why": "Reached by host-events: each plugin's declared host events, generated data with no imports."
+    },
+    {
+      "path": "libs/aglyn/src/lib/app-utils/privacy-choices.ts",
+      "why": "\"Your Privacy Choices\": the regulated title (CCPA regs §7015) and the native apps' panel words, read through the contracts so no app types a second copy (Console chrome row 3); no imports at all."
     },
     {
       "path": "libs/aglyn/src/lib/app-utils/published-legal-pages.ts",
@@ -288,6 +300,10 @@
     {
       "path": "libs/aglyn/src/lib/app-utils/site-list-query.ts",
       "why": "The Sites list query declaration (search and filters on the member's hostMemberships rows); the native Sites screens plan the same query (AGL-3668)."
+    },
+    {
+      "path": "libs/aglyn/src/lib/app-utils/site-live-url.ts",
+      "why": "Where a site's pages are live as the console reaches them (siteLiveUrlForSlug): the native Visit site and Open live page follow the console's origin rules, so a local or preview console opens its own tenant, never production (AGL-4086). Imports tenant-apex only."
     },
     {
       "path": "libs/aglyn/src/lib/app-utils/site-wide-outbox.ts",
@@ -480,6 +496,14 @@
     {
       "path": "libs/plugins/commerce/src/lib/model/commerce-pos-kiosk.ts",
       "why": "The self-service kiosk's catalog, cart, sale and context shapes and their pure checks (AGL-3623); imports only commerce-pos and product-modifiers. The native POS app reads the kiosk route through these."
+    },
+    {
+      "path": "libs/plugins/commerce/src/lib/model/pos-hardware.ts",
+      "why": "The card reader shop's model (AGL-4038): the order statuses and the words a merchant reads of them, the most of one item a line takes, the point of sale prompt and the money format, so the apps' Hardware screen says what the console's Hardware card does; imports only platform-brand and a type of pos-hardware-terms."
+    },
+    {
+      "path": "libs/plugins/commerce/src/lib/model/pos-hardware-shop.ts",
+      "why": "The Hardware card's and the Card readers to set up card's words and small rules (AGL-4038): the basket, Check out's reason, when a return is offered, a waiting reader's note; imports only pos-hardware-terms. The apps' Hardware screen reads them through the native contracts."
     },
     {
       "path": "libs/plugins/commerce/src/lib/model/pos-hardware-terms.ts",
@@ -818,6 +842,14 @@
       "why": "This plugin's rows in the native apps' navigation, assembled into the nav manifest by generate:native-contracts (AGL-3943); imports only the core's plain nav module."
     },
     {
+      "path": "libs/plugins/events-calendar/src/lib/model/event-categories.ts",
+      "why": "An event's categories and ticket link as stored (AGL-4252), read by event-write; no imports."
+    },
+    {
+      "path": "libs/plugins/events-calendar/src/lib/model/event-recurrence.ts",
+      "why": "How an event repeats and the dates it falls on (AGL-4252), read by event-write; imports only the shared zoned-time calendar math."
+    },
+    {
       "path": "libs/plugins/events-calendar/src/lib/model/event-write.ts",
       "why": "The one rule for what an event stores, shared by the Events page, the events import and the native editors (AGL-3670)."
     },
@@ -934,6 +966,10 @@
       "why": "Whether a listing is browsable and its artifact type, read by the native marketplace screens (AGL-3668); type-only imports."
     },
     {
+      "path": "libs/plugins/marketplace/src/lib/model/listing-verification.ts",
+      "why": "Whether a publisher may ask for the Verified badge (verificationRequestBlock), replayed by the native listing page's Verified publisher card (AGL-1217); no imports."
+    },
+    {
       "path": "libs/plugins/marketplace/src/lib/model/marketplace-catalog.ts",
       "why": "Artifact type labels, install targets, categories, a plugin's install state and each type's install route and message; the native marketplace screens install from it (AGL-3668); type-only imports."
     },
@@ -1026,6 +1062,10 @@
       "why": "The waivers plugin's permission keys and their tier defaults, assembled into the contracts' ORG_ROLE_GRANTS (AGL-4047); imports only its pure bundle-common and a type."
     },
     {
+      "path": "libs/plugins/phone/src/lib/constants/bundle-common.ts",
+      "why": "The Phone plugin's constants: its id, add-on key, feature, nav tab id and permission keys with their tier defaults, assembled into the contracts' ORG_ROLE_GRANTS (AGL-4251); imports only a type."
+    },
+    {
       "path": "libs/plugins/waivers/src/lib/native-nav.ts",
       "why": "Where this plugin's console tab sits for the native apps (AGL-4042), assembled into the nav manifest by generate:native-contracts; imports only the core's plain nav module."
     },
@@ -1048,6 +1088,10 @@
     {
       "path": "libs/shared/ui/email-campaigns/src/lib/model/send-report.ts",
       "why": "A send's stats shape, rates and link report (sendRate, sendLinkReport), replayed by the apps (AGL-3669)."
+    },
+    {
+      "path": "libs/plugins/outreach/src/lib/model/sequence-report.ts",
+      "why": "A sequence's Results (figures, rates, caveats and link table), replayed by the native sequence page (AGL-3668); imports send-report.ts and types."
     },
     {
       "path": "libs/shared/ui/jsx/src/lib/const/list-query-plan.ts",
@@ -1116,6 +1160,42 @@
     {
       "path": "libs/shared/util/tools/src/lib/list-query/list-query-refusals.ts",
       "why": "Reached by the CRM list declarations: the planner's refusal wording."
+    },
+    {
+      "path": "libs/plugins/commerce/src/lib/model/site-member-purchases.ts",
+      "why": "A site account's lifetime purchase total (computeLifetimePurchaseCents), the console drawer's Purchases figure: the native account screen's compute load replays it."
+    },
+    {
+      "path": "libs/aglyn/src/lib/app-utils/artifact-provenance.ts",
+      "why": "Where an installed copy came from (resolveProvenance), read by the native listing page to decide whether a copy is behind the listing and offer the update review (AGL-3668); no imports."
+    },
+    {
+      "path": "libs/plugins/marketplace/src/lib/model/artifact-merge.ts",
+      "why": "The words an update review uses for each change (describeChange, summarizeValue), replayed by the native update review of a copied listing (AGL-3668); imports only the pure artifact-provenance."
+    },
+    {
+      "path": "libs/plugins/fonts/src/lib/picker/font-preview-url.ts",
+      "why": "Where a font preview's stylesheet and files come from (Google's CSS2 API for a preview's letters), replayed by the native apps' shared font loaders (AGL-3668); no imports."
+    },
+    {
+      "path": "libs/plugins/fonts/src/lib/picker/font-choice.ts",
+      "why": "The font picker's labels, weight choices and catalog search, replayed by the native font picker (AGL-3668); type-only imports."
+    },
+    {
+      "path": "libs/plugins/fonts/src/lib/picker/font-pairings.ts",
+      "why": "The font picker's suggested pairings, replayed by the native font picker (AGL-3668); type-only imports."
+    },
+    {
+      "path": "libs/plugins/fonts/src/lib/catalog/google-fonts-catalog.ts",
+      "why": "How a Google Fonts catalog row reads (expandCatalogRow), replayed by the native font picker over the catalog route's answer (AGL-3668); type-only imports and the catalog JSON."
+    },
+    {
+      "path": "libs/plugins/fonts/src/lib/catalog/google-fonts.catalog.json",
+      "why": "The generated Google Fonts catalog (data only), which google-fonts-catalog.ts loads and the fonts catalog route serves to the native apps (AGL-3668)."
+    },
+    {
+      "path": "libs/plugins/fonts/src/lib/picker/site-sample-text.ts",
+      "why": "The words a font preview is drawn in (the site's name, search title and description), replayed by the native font picker (AGL-3668); no imports."
     }
   ]
 }

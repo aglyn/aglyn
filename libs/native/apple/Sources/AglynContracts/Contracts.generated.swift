@@ -445,6 +445,18 @@ public struct BookingWindow: Codable, Hashable, Sendable {
   }
 }
 
+/// A newer server value decodes as `.unknown`, so an older app never fails on it.
+public enum BuyerNotificationChannel: String, Codable, CaseIterable, Hashable, Sendable {
+  case email = "email"
+  case sms = "sms"
+  case unknown = ""
+
+  public init(from decoder: Decoder) throws {
+    let raw = try decoder.singleValueContainer().decode(String.self)
+    self = Self(rawValue: raw) ?? .unknown
+  }
+}
+
 public struct CheckInCustomer: Codable, Hashable, Sendable {
   public var contactId: String?
   public var customerKey: String
@@ -815,13 +827,48 @@ public struct EntryStatusOptionsItem: Codable, Hashable, Sendable {
   }
 }
 
+public struct EventRecurrence: Codable, Hashable, Sendable {
+  public var count: Double?
+  public var exceptDayKeys: [String]?
+  public var freq: EventRepeatFrequency
+  public var interval: Double?
+  public var untilDayKey: String?
+  public var weekdays: [Double]?
+
+  public init(count: Double? = nil, exceptDayKeys: [String]? = nil, freq: EventRepeatFrequency, interval: Double? = nil, untilDayKey: String? = nil, weekdays: [Double]? = nil) {
+    self.count = count
+    self.exceptDayKeys = exceptDayKeys
+    self.freq = freq
+    self.interval = interval
+    self.untilDayKey = untilDayKey
+    self.weekdays = weekdays
+  }
+}
+
 /// A newer server value decodes as `.unknown`, so an older app never fails on it.
 public enum EventRemovableField: String, Codable, CaseIterable, Hashable, Sendable {
+  case categoryIds = "categoryIds"
   case coverImage = "coverImage"
   case coverImageAlt = "coverImageAlt"
   case description = "description"
   case location = "location"
   case organizer = "organizer"
+  case recurrence = "recurrence"
+  case ticket = "ticket"
+  case timeZone = "timeZone"
+  case unknown = ""
+
+  public init(from decoder: Decoder) throws {
+    let raw = try decoder.singleValueContainer().decode(String.self)
+    self = Self(rawValue: raw) ?? .unknown
+  }
+}
+
+/// A newer server value decodes as `.unknown`, so an older app never fails on it.
+public enum EventRepeatFrequency: String, Codable, CaseIterable, Hashable, Sendable {
+  case daily = "daily"
+  case monthly = "monthly"
+  case weekly = "weekly"
   case unknown = ""
 
   public init(from decoder: Decoder) throws {
@@ -843,26 +890,60 @@ public enum EventStatus: String, Codable, CaseIterable, Hashable, Sendable {
 }
 
 public struct EventStoredFields: Codable, Hashable, Sendable {
+  public var categoryIds: [String]?
   public var coverImage: String?
   public var coverImageAlt: String?
   public var description: String?
   public var endsAtMs: Int
   public var location: String?
   public var organizer: String?
+  public var recurrence: EventRecurrence?
+  public var seriesEndsAtMs: Double?
   public var startsAtMs: Int
   public var status: EventStatus
+  public var ticket: EventTicket?
+  public var timeZone: String?
   public var title: String
 
-  public init(coverImage: String? = nil, coverImageAlt: String? = nil, description: String? = nil, endsAtMs: Int, location: String? = nil, organizer: String? = nil, startsAtMs: Int, status: EventStatus, title: String) {
+  public init(categoryIds: [String]? = nil, coverImage: String? = nil, coverImageAlt: String? = nil, description: String? = nil, endsAtMs: Int, location: String? = nil, organizer: String? = nil, recurrence: EventRecurrence? = nil, seriesEndsAtMs: Double? = nil, startsAtMs: Int, status: EventStatus, ticket: EventTicket? = nil, timeZone: String? = nil, title: String) {
+    self.categoryIds = categoryIds
     self.coverImage = coverImage
     self.coverImageAlt = coverImageAlt
     self.description = description
     self.endsAtMs = endsAtMs
     self.location = location
     self.organizer = organizer
+    self.recurrence = recurrence
+    self.seriesEndsAtMs = seriesEndsAtMs
     self.startsAtMs = startsAtMs
     self.status = status
+    self.ticket = ticket
+    self.timeZone = timeZone
     self.title = title
+  }
+}
+
+public struct EventTicket: Codable, Hashable, Sendable {
+  public var id: String
+  public var kind: EventTicketKind
+  public var label: String?
+
+  public init(id: String, kind: EventTicketKind, label: String? = nil) {
+    self.id = id
+    self.kind = kind
+    self.label = label
+  }
+}
+
+/// A newer server value decodes as `.unknown`, so an older app never fails on it.
+public enum EventTicketKind: String, Codable, CaseIterable, Hashable, Sendable {
+  case product = "product"
+  case service = "service"
+  case unknown = ""
+
+  public init(from decoder: Decoder) throws {
+    let raw = try decoder.singleValueContainer().decode(String.self)
+    self = Self(rawValue: raw) ?? .unknown
   }
 }
 
@@ -877,25 +958,33 @@ public struct EventWrite: Codable, Hashable, Sendable {
 }
 
 public struct EventWriteInput: Codable, Hashable, Sendable {
+  public var categoryIds: [String]?
   public var coverImage: String?
   public var coverImageAlt: String?
   public var description: String?
   public var endsAtMs: Int?
   public var location: String?
   public var organizer: String?
+  public var recurrence: ContractJSON?
   public var startsAtMs: Int
   public var status: EventStatus
+  public var ticket: ContractJSON?
+  public var timeZone: String?
   public var title: String
 
-  public init(coverImage: String? = nil, coverImageAlt: String? = nil, description: String? = nil, endsAtMs: Int? = nil, location: String? = nil, organizer: String? = nil, startsAtMs: Int, status: EventStatus, title: String) {
+  public init(categoryIds: [String]? = nil, coverImage: String? = nil, coverImageAlt: String? = nil, description: String? = nil, endsAtMs: Int? = nil, location: String? = nil, organizer: String? = nil, recurrence: ContractJSON? = nil, startsAtMs: Int, status: EventStatus, ticket: ContractJSON? = nil, timeZone: String? = nil, title: String) {
+    self.categoryIds = categoryIds
     self.coverImage = coverImage
     self.coverImageAlt = coverImageAlt
     self.description = description
     self.endsAtMs = endsAtMs
     self.location = location
     self.organizer = organizer
+    self.recurrence = recurrence
     self.startsAtMs = startsAtMs
     self.status = status
+    self.ticket = ticket
+    self.timeZone = timeZone
     self.title = title
   }
 }
@@ -1334,6 +1423,8 @@ public struct HostFunctionVariable: Codable, Hashable, Sendable {
 
 public struct HostOrder: Codable, Hashable, Sendable {
   public var amountCents: Double?
+  public var baseCurrency: String?
+  public var baseTotals: OrderTotals?
   public var billingAddress: OrderAddress?
   public var buyerNotifications: [String: HostOrderBuyerNotificationsValue]?
   public var cashierId: String?
@@ -1343,6 +1434,7 @@ public struct HostOrder: Codable, Hashable, Sendable {
   public var couponCode: String?
   public var createdAtMs: Double?
   public var credits: [OrderCredit]?
+  public var currency: String?
   public var customerEmail: String?
   public var customerId: String?
   public var customerName: String?
@@ -1358,6 +1450,7 @@ public struct HostOrder: Codable, Hashable, Sendable {
   public var feeCents: Double?
   public var fulfillmentMethod: OrderFulfillmentMethod?
   public var fulfillments: [OrderFulfillment]?
+  public var fxRate: Double?
   public var giftCardRedeemedCents: Double?
   public var hardwareBuyer: OrderHardwareBuyer?
   public var hardwareOrderId: String?
@@ -1400,8 +1493,10 @@ public struct HostOrder: Codable, Hashable, Sendable {
   public var unresolvedLines: [OrderUnresolvedLine]?
   public var useDayKeys: [String]?
 
-  public init(amountCents: Double? = nil, billingAddress: OrderAddress? = nil, buyerNotifications: [String: HostOrderBuyerNotificationsValue]? = nil, cashierId: String? = nil, channel: OrderChannel? = nil, channelSource: OrderChannelSource? = nil, checkoutSessionId: String? = nil, couponCode: String? = nil, createdAtMs: Double? = nil, credits: [OrderCredit]? = nil, customerEmail: String? = nil, customerId: String? = nil, customerName: String? = nil, customerPhone: String? = nil, customerRecord: HostOrderCustomerRecord? = nil, discountBy: String? = nil, discountId: String? = nil, discountPct: Double? = nil, dispute: OrderDispute? = nil, draftShipping: OrderDraftShipping? = nil, emailThread: QuoteEmailThread? = nil, extras: [OrderExtra]? = nil, feeCents: Double? = nil, fulfillmentMethod: OrderFulfillmentMethod? = nil, fulfillments: [OrderFulfillment]? = nil, giftCardRedeemedCents: Double? = nil, hardwareBuyer: OrderHardwareBuyer? = nil, hardwareOrderId: String? = nil, hardwareSalePending: Bool? = nil, hardwareSerials: [String]? = nil, hardwareTermsAcceptance: HostOrderHardwareTermsAcceptance? = nil, hardwareTermsRequest: HostOrderHardwareTermsRequest? = nil, invoiceId: String? = nil, invoiceSends: [OrderInvoiceSendRecord]? = nil, kioskDeviceId: String? = nil, kioskQueuedAtMs: Double? = nil, kioskQueueRegisterId: String? = nil, lineItems: [OrderLineItem]? = nil, localDelivery: OrderLocalDelivery? = nil, locationId: String? = nil, note: String? = nil, number: Double? = nil, offline: PosOfflineOrderStamp? = nil, payLink: OrderPayLink? = nil, paymentIntentId: String? = nil, paymentLinkUrl: String? = nil, paymentRisk: PaymentRisk? = nil, payments: [OrderPayment]? = nil, pickup: OrderPickup? = nil, posSource: String? = nil, productId: String? = nil, quote: OrderQuote? = nil, receiptRequest: HostOrderReceiptRequest? = nil, refundedCents: Double? = nil, refundedLineItemIds: [Double]? = nil, registerId: String? = nil, restockCheck: OrderRestockCheck? = nil, shiftId: String? = nil, shippingAddress: OrderAddress? = nil, status: OrderStatus? = nil, subscriptionId: String? = nil, taxMode: StorefrontTaxMode? = nil, timeline: [OrderTimelineEvent]? = nil, totals: OrderTotals? = nil, unresolvedLines: [OrderUnresolvedLine]? = nil, useDayKeys: [String]? = nil) {
+  public init(amountCents: Double? = nil, baseCurrency: String? = nil, baseTotals: OrderTotals? = nil, billingAddress: OrderAddress? = nil, buyerNotifications: [String: HostOrderBuyerNotificationsValue]? = nil, cashierId: String? = nil, channel: OrderChannel? = nil, channelSource: OrderChannelSource? = nil, checkoutSessionId: String? = nil, couponCode: String? = nil, createdAtMs: Double? = nil, credits: [OrderCredit]? = nil, currency: String? = nil, customerEmail: String? = nil, customerId: String? = nil, customerName: String? = nil, customerPhone: String? = nil, customerRecord: HostOrderCustomerRecord? = nil, discountBy: String? = nil, discountId: String? = nil, discountPct: Double? = nil, dispute: OrderDispute? = nil, draftShipping: OrderDraftShipping? = nil, emailThread: QuoteEmailThread? = nil, extras: [OrderExtra]? = nil, feeCents: Double? = nil, fulfillmentMethod: OrderFulfillmentMethod? = nil, fulfillments: [OrderFulfillment]? = nil, fxRate: Double? = nil, giftCardRedeemedCents: Double? = nil, hardwareBuyer: OrderHardwareBuyer? = nil, hardwareOrderId: String? = nil, hardwareSalePending: Bool? = nil, hardwareSerials: [String]? = nil, hardwareTermsAcceptance: HostOrderHardwareTermsAcceptance? = nil, hardwareTermsRequest: HostOrderHardwareTermsRequest? = nil, invoiceId: String? = nil, invoiceSends: [OrderInvoiceSendRecord]? = nil, kioskDeviceId: String? = nil, kioskQueuedAtMs: Double? = nil, kioskQueueRegisterId: String? = nil, lineItems: [OrderLineItem]? = nil, localDelivery: OrderLocalDelivery? = nil, locationId: String? = nil, note: String? = nil, number: Double? = nil, offline: PosOfflineOrderStamp? = nil, payLink: OrderPayLink? = nil, paymentIntentId: String? = nil, paymentLinkUrl: String? = nil, paymentRisk: PaymentRisk? = nil, payments: [OrderPayment]? = nil, pickup: OrderPickup? = nil, posSource: String? = nil, productId: String? = nil, quote: OrderQuote? = nil, receiptRequest: HostOrderReceiptRequest? = nil, refundedCents: Double? = nil, refundedLineItemIds: [Double]? = nil, registerId: String? = nil, restockCheck: OrderRestockCheck? = nil, shiftId: String? = nil, shippingAddress: OrderAddress? = nil, status: OrderStatus? = nil, subscriptionId: String? = nil, taxMode: StorefrontTaxMode? = nil, timeline: [OrderTimelineEvent]? = nil, totals: OrderTotals? = nil, unresolvedLines: [OrderUnresolvedLine]? = nil, useDayKeys: [String]? = nil) {
     self.amountCents = amountCents
+    self.baseCurrency = baseCurrency
+    self.baseTotals = baseTotals
     self.billingAddress = billingAddress
     self.buyerNotifications = buyerNotifications
     self.cashierId = cashierId
@@ -1411,6 +1506,7 @@ public struct HostOrder: Codable, Hashable, Sendable {
     self.couponCode = couponCode
     self.createdAtMs = createdAtMs
     self.credits = credits
+    self.currency = currency
     self.customerEmail = customerEmail
     self.customerId = customerId
     self.customerName = customerName
@@ -1426,6 +1522,7 @@ public struct HostOrder: Codable, Hashable, Sendable {
     self.feeCents = feeCents
     self.fulfillmentMethod = fulfillmentMethod
     self.fulfillments = fulfillments
+    self.fxRate = fxRate
     self.giftCardRedeemedCents = giftCardRedeemedCents
     self.hardwareBuyer = hardwareBuyer
     self.hardwareOrderId = hardwareOrderId
@@ -1472,25 +1569,13 @@ public struct HostOrder: Codable, Hashable, Sendable {
 
 public struct HostOrderBuyerNotificationsValue: Codable, Hashable, Sendable {
   public var atMs: Double
-  public var channel: HostOrderBuyerNotificationsValueChannel
+  public var channel: BuyerNotificationChannel
   public var state: HostOrderBuyerNotificationsValueState
 
-  public init(atMs: Double, channel: HostOrderBuyerNotificationsValueChannel, state: HostOrderBuyerNotificationsValueState) {
+  public init(atMs: Double, channel: BuyerNotificationChannel, state: HostOrderBuyerNotificationsValueState) {
     self.atMs = atMs
     self.channel = channel
     self.state = state
-  }
-}
-
-/// A newer server value decodes as `.unknown`, so an older app never fails on it.
-public enum HostOrderBuyerNotificationsValueChannel: String, Codable, CaseIterable, Hashable, Sendable {
-  case email = "email"
-  case sms = "sms"
-  case unknown = ""
-
-  public init(from decoder: Decoder) throws {
-    let raw = try decoder.singleValueContainer().decode(String.self)
-    self = Self(rawValue: raw) ?? .unknown
   }
 }
 
@@ -2259,10 +2344,12 @@ public enum MobilePushTransport: String, Codable, CaseIterable, Hashable, Sendab
 public struct ModifierSelection: Codable, Hashable, Sendable {
   public var groupId: String
   public var optionId: String
+  public var text: String?
 
-  public init(groupId: String, optionId: String) {
+  public init(groupId: String, optionId: String, text: String? = nil) {
     self.groupId = groupId
     self.optionId = optionId
+    self.text = text
   }
 }
 
@@ -2504,12 +2591,14 @@ public struct NativeNavRow: Codable, Hashable, Sendable {
   public var label: String
   public var order: Double?
   public var params: [String: String]?
+  public var permissions: [String]?
   public var pluginId: String?
+  public var requiresFeature: String?
   public var requiresHostAdmin: Bool?
   public var screen: String
   public var sections: [NativeNavSection]?
 
-  public init(actions: [NativeNavAction]? = nil, console: NativeNavConsoleRef, consoleLabel: String? = nil, description: String? = nil, docs: String? = nil, icon: NativeNavIcon, id: String, keywords: [String]? = nil, label: String, order: Double? = nil, params: [String: String]? = nil, pluginId: String? = nil, requiresHostAdmin: Bool? = nil, screen: String, sections: [NativeNavSection]? = nil) {
+  public init(actions: [NativeNavAction]? = nil, console: NativeNavConsoleRef, consoleLabel: String? = nil, description: String? = nil, docs: String? = nil, icon: NativeNavIcon, id: String, keywords: [String]? = nil, label: String, order: Double? = nil, params: [String: String]? = nil, permissions: [String]? = nil, pluginId: String? = nil, requiresFeature: String? = nil, requiresHostAdmin: Bool? = nil, screen: String, sections: [NativeNavSection]? = nil) {
     self.actions = actions
     self.console = console
     self.consoleLabel = consoleLabel
@@ -2521,7 +2610,9 @@ public struct NativeNavRow: Codable, Hashable, Sendable {
     self.label = label
     self.order = order
     self.params = params
+    self.permissions = permissions
     self.pluginId = pluginId
+    self.requiresFeature = requiresFeature
     self.requiresHostAdmin = requiresHostAdmin
     self.screen = screen
     self.sections = sections
@@ -3057,15 +3148,19 @@ public struct OrderLineModifier: Codable, Hashable, Sendable {
   public var group: String
   public var groupId: String
   public var name: String
+  public var nameOnOrder: Bool?
   public var optionId: String
   public var priceCents: Double
+  public var text: String?
 
-  public init(group: String, groupId: String, name: String, optionId: String, priceCents: Double) {
+  public init(group: String, groupId: String, name: String, nameOnOrder: Bool? = nil, optionId: String, priceCents: Double, text: String? = nil) {
     self.group = group
     self.groupId = groupId
     self.name = name
+    self.nameOnOrder = nameOnOrder
     self.optionId = optionId
     self.priceCents = priceCents
+    self.text = text
   }
 }
 
@@ -3683,6 +3778,26 @@ public struct PickupLocationSettings: Codable, Hashable, Sendable {
   }
 }
 
+public struct PinHostResult: Codable, Hashable, Sendable {
+  public var outcome: PinOrgOutcome
+  public var pinnedHosts: [PinnedHost]
+
+  public init(outcome: PinOrgOutcome, pinnedHosts: [PinnedHost]) {
+    self.outcome = outcome
+    self.pinnedHosts = pinnedHosts
+  }
+}
+
+public struct PinnedHost: Codable, Hashable, Sendable {
+  public var hostId: String
+  public var orgId: String
+
+  public init(hostId: String, orgId: String) {
+    self.hostId = hostId
+    self.orgId = orgId
+  }
+}
+
 /// A newer server value decodes as `.unknown`, so an older app never fails on it.
 public enum PinOrgOutcome: String, Codable, CaseIterable, Hashable, Sendable {
   case alreadyPinned = "alreadyPinned"
@@ -4122,6 +4237,88 @@ public struct PosDisplayStateTip: Codable, Hashable, Sendable {
   }
 }
 
+public struct PosHardwareShopText: Codable, Hashable, Sendable {
+  public var businessUse: String
+  public var buyKeyReason: String
+  public var canceled: String
+  public var checkout: String
+  public var checkoutFailed: String
+  public var columnItems: String
+  public var columnOrder: String
+  public var columnPlaced: String
+  public var columnReturn: String
+  public var columnStatus: String
+  public var columnTotal: String
+  public var columnTracking: String
+  public var header: String
+  public var historySubheader: String
+  public var intro: String
+  public var items: String
+  public var noOrders: String
+  public var ordersTitle: String
+  public var placed: String
+  public var quantity: String
+  public var returnAction: String
+  public var returnBody: String
+  public var returnCancel: String
+  public var returnFailed: String
+  public var returnField: String
+  public var returnSend: String
+  public var returnSent: String
+  public var shipping: String
+  public var shipsTo: String
+  public var subheader: String
+  public var tax: String
+  public var taxAtCheckout: String
+  public var termsAfter: String
+  public var termsBefore: String
+  public var termsLink: String
+  public var termsReason: String
+  public var total: String
+  public var totalBeforeTax: String
+
+  public init(businessUse: String, buyKeyReason: String, canceled: String, checkout: String, checkoutFailed: String, columnItems: String, columnOrder: String, columnPlaced: String, columnReturn: String, columnStatus: String, columnTotal: String, columnTracking: String, header: String, historySubheader: String, intro: String, items: String, noOrders: String, ordersTitle: String, placed: String, quantity: String, returnAction: String, returnBody: String, returnCancel: String, returnFailed: String, returnField: String, returnSend: String, returnSent: String, shipping: String, shipsTo: String, subheader: String, tax: String, taxAtCheckout: String, termsAfter: String, termsBefore: String, termsLink: String, termsReason: String, total: String, totalBeforeTax: String) {
+    self.businessUse = businessUse
+    self.buyKeyReason = buyKeyReason
+    self.canceled = canceled
+    self.checkout = checkout
+    self.checkoutFailed = checkoutFailed
+    self.columnItems = columnItems
+    self.columnOrder = columnOrder
+    self.columnPlaced = columnPlaced
+    self.columnReturn = columnReturn
+    self.columnStatus = columnStatus
+    self.columnTotal = columnTotal
+    self.columnTracking = columnTracking
+    self.header = header
+    self.historySubheader = historySubheader
+    self.intro = intro
+    self.items = items
+    self.noOrders = noOrders
+    self.ordersTitle = ordersTitle
+    self.placed = placed
+    self.quantity = quantity
+    self.returnAction = returnAction
+    self.returnBody = returnBody
+    self.returnCancel = returnCancel
+    self.returnFailed = returnFailed
+    self.returnField = returnField
+    self.returnSend = returnSend
+    self.returnSent = returnSent
+    self.shipping = shipping
+    self.shipsTo = shipsTo
+    self.subheader = subheader
+    self.tax = tax
+    self.taxAtCheckout = taxAtCheckout
+    self.termsAfter = termsAfter
+    self.termsBefore = termsBefore
+    self.termsLink = termsLink
+    self.termsReason = termsReason
+    self.total = total
+    self.totalBeforeTax = totalBeforeTax
+  }
+}
+
 /// A newer server value decodes as `.unknown`, so an older app never fails on it.
 public enum PosHardwareTermsMethod: String, Codable, CaseIterable, Hashable, Sendable {
   case display = "display"
@@ -4133,6 +4330,34 @@ public enum PosHardwareTermsMethod: String, Codable, CaseIterable, Hashable, Sen
   public init(from decoder: Decoder) throws {
     let raw = try decoder.singleValueContainer().decode(String.self)
     self = Self(rawValue: raw) ?? .unknown
+  }
+}
+
+public struct PosHardwareWaitingText: Codable, Hashable, Sendable {
+  public var choose: String
+  public var chosen: String
+  public var failed: String
+  public var header: String
+  public var marked: String
+  public var markSetUp: String
+  public var openDevices: String
+  public var planPrompt: String
+  public var planReason: String
+  public var subheader: String
+  public var whichStore: String
+
+  public init(choose: String, chosen: String, failed: String, header: String, marked: String, markSetUp: String, openDevices: String, planPrompt: String, planReason: String, subheader: String, whichStore: String) {
+    self.choose = choose
+    self.chosen = chosen
+    self.failed = failed
+    self.header = header
+    self.marked = marked
+    self.markSetUp = markSetUp
+    self.openDevices = openDevices
+    self.planPrompt = planPrompt
+    self.planReason = planReason
+    self.subheader = subheader
+    self.whichStore = whichStore
   }
 }
 
@@ -4909,24 +5134,33 @@ public struct ProductLabel: Codable, Hashable, Sendable {
 }
 
 public struct ProductModifierGroup: Codable, Hashable, Sendable {
+  public var digitsOnly: Bool?
   public var id: String
+  public var kind: String?
   public var max: Double
+  public var maxLength: Double?
   public var min: Double
   public var name: String
+  public var nameOnOrder: Bool?
   public var online: Bool?
   public var options: [ProductModifierOption]
 
-  public init(id: String, max: Double, min: Double, name: String, online: Bool? = nil, options: [ProductModifierOption]) {
+  public init(digitsOnly: Bool? = nil, id: String, kind: String? = nil, max: Double, maxLength: Double? = nil, min: Double, name: String, nameOnOrder: Bool? = nil, online: Bool? = nil, options: [ProductModifierOption]) {
+    self.digitsOnly = digitsOnly
     self.id = id
+    self.kind = kind
     self.max = max
+    self.maxLength = maxLength
     self.min = min
     self.name = name
+    self.nameOnOrder = nameOnOrder
     self.online = online
     self.options = options
   }
 }
 
 public struct ProductModifierOption: Codable, Hashable, Sendable {
+  public var fixedPriceCents: [String: Double]?
   public var id: String
   public var imageUrl: String?
   public var includes: [String]?
@@ -4935,7 +5169,8 @@ public struct ProductModifierOption: Codable, Hashable, Sendable {
   public var priceCents: Double
   public var priceCentsByVariant: [String: Double]?
 
-  public init(id: String, imageUrl: String? = nil, includes: [String]? = nil, name: String, note: String? = nil, priceCents: Double, priceCentsByVariant: [String: Double]? = nil) {
+  public init(fixedPriceCents: [String: Double]? = nil, id: String, imageUrl: String? = nil, includes: [String]? = nil, name: String, note: String? = nil, priceCents: Double, priceCentsByVariant: [String: Double]? = nil) {
+    self.fixedPriceCents = fixedPriceCents
     self.id = id
     self.imageUrl = imageUrl
     self.includes = includes
@@ -5002,6 +5237,7 @@ public struct ProductVariant: Codable, Hashable, Sendable {
   public var barcode: String?
   public var checkIn: ProductCheckIn?
   public var compareAtPriceUsd: Double?
+  public var fixedPrices: [String: Double]?
   public var id: String?
   public var imageUrl: String?
   public var inventory: Double?
@@ -5013,10 +5249,11 @@ public struct ProductVariant: Codable, Hashable, Sendable {
   public var sku: String?
   public var weightGrams: Double?
 
-  public init(barcode: String? = nil, checkIn: ProductCheckIn? = nil, compareAtPriceUsd: Double? = nil, id: String? = nil, imageUrl: String? = nil, inventory: Double? = nil, inventoryByLocation: [String: Double]? = nil, note: String? = nil, offerOnKiosk: Bool? = nil, options: [String: String]? = nil, priceUsd: Double? = nil, sku: String? = nil, weightGrams: Double? = nil) {
+  public init(barcode: String? = nil, checkIn: ProductCheckIn? = nil, compareAtPriceUsd: Double? = nil, fixedPrices: [String: Double]? = nil, id: String? = nil, imageUrl: String? = nil, inventory: Double? = nil, inventoryByLocation: [String: Double]? = nil, note: String? = nil, offerOnKiosk: Bool? = nil, options: [String: String]? = nil, priceUsd: Double? = nil, sku: String? = nil, weightGrams: Double? = nil) {
     self.barcode = barcode
     self.checkIn = checkIn
     self.compareAtPriceUsd = compareAtPriceUsd
+    self.fixedPrices = fixedPrices
     self.id = id
     self.imageUrl = imageUrl
     self.inventory = inventory
@@ -6243,6 +6480,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
   public let companyListDeclaration: ListQueryDeclaration
   public let componentListQuery: ListQueryDeclaration
   public let componentPropTokenPrefix: String
+  public let consentOptOutTitle: String
   public let contactLifecycleStageLabels: [String: String]
   public let contactListDeclaration: ListQueryDeclaration
   public let contentSchemaTypeDefault: ContentSchemaType
@@ -6252,6 +6490,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
   public let crmActivityDirectionLabels: [String: String]
   public let crmActivityKindLabels: [String: String]
   public let crmActivityKindNouns: [String: String]
+  public let crmDefaultViewsField: String
   public let crmEmailBodyMax: Int
   public let crmEmailSubjectMax: Int
   public let crmEmailTemplateKindLabels: [String: String]
@@ -6264,7 +6503,11 @@ public struct ContractValues: Codable, Hashable, Sendable {
   public let crmMergeFields: [CrmMergeFieldDefinition]
   public let crmReportPeriodLabels: [String: String]
   public let crmTaskKindLabels: [String: String]
+  public let crmViewMaxColumns: Int
+  public let crmViewMaxFilters: Int
+  public let crmViewNameMax: Int
   public let crossMaxDepth: Int
+  public let dashboardWidgetsField: String
   public let datasetAuthorableFieldTypes: [DatasetFieldType]
   public let datasetFieldTypeLabels: [String: String]
   public let datasetFieldTypes: [DatasetFieldType]
@@ -6277,9 +6520,14 @@ public struct ContractValues: Codable, Hashable, Sendable {
   public let dropOffMaxHours: Double
   public let dropOffWaitHours: [Double]
   public let dropOffWatchesMax: Int
+  public let duplicableResourceNouns: [String: String]
   public let duplicateActivityActionLabels: [String: String]
+  public let duplicateCopies: [String: [String]]
+  public let duplicateNameMax: Int
+  public let duplicateNamePrefix: String
   public let emailBlockStarterTreesJson: String
   public let emailListQuery: ListQueryDeclaration
+  public let emailStateLabels: [String: String]
   public let emailTemplateQuery: ListQueryDeclaration
   public let entryListFilterHeaders: [String: String]
   public let entryListQuery: ListQueryDeclaration
@@ -6313,6 +6561,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
   public let funnelStepTypeLabels: [String: String]
   public let funnelsMaxPerSite: Int
   public let heldLicenceQuery: ListQueryDeclaration
+  public let hostAnalyticsWidgetId: String
   public let hostEvents: [HostEventDeclaration]
   public let hostVariableTypeLabels: [String: String]
   public let imageEditAspectsJson: String
@@ -6371,15 +6620,23 @@ public struct ContractValues: Codable, Hashable, Sendable {
   public let nativeCrmFieldTypeLabels: [String: String]
   public let nativeCrmFieldTypes: [String]
   public let nativeCrmLeadOpenStatuses: [String]
+  public let nativeCrmLeadSourceDirections: [String]
   public let nativeCrmLeadStatuses: [String]
   public let nativeCrmPicklists: [NativeCrmPicklist]
   public let nativeCrmReportPeriods: [String]
   public let nativeCrmTaskKinds: [String]
   public let nativeCurrencyFractionDigits: [String: Double]
+  public let nativeEmailStateStatuses: [String]
   public let nativeNavManifest: NativeNavManifest
   public let nativeNavShellScreens: [String]
+  public let nativeNoInAppBillingNote: String
+  public let nativePrivacyChoicesAnalyticsDetail: String
+  public let nativePrivacyChoicesAnalyticsLabel: String
+  public let nativePrivacyChoicesIntro: String
+  public let nativePrivacyChoicesStrictlyNecessary: String
   public let nativeSiteCampaignsQuery: ListQueryDeclaration
   public let nativeSiteEmailsQuery: ListQueryDeclaration
+  public let nativeWebBillingLinkLabel: String
   public let nothingMoved: String
   public let notificationSoundField: String
   public let notificationSounds: [NotificationSound]
@@ -6425,6 +6682,8 @@ public struct ContractValues: Codable, Hashable, Sendable {
   public let phoneHomeSiteGroupLabel: String
   public let phoneHomeTeamLabel: String
   public let phoneHomeWorkspaceGroupLabel: String
+  public let pinnedHostsField: String
+  public let pinnedHostsMax: Int
   public let pinnedOrgsField: String
   public let pinnedOrgsMax: Int
   public let planCardAdvanceMs: Int
@@ -6445,6 +6704,12 @@ public struct ContractValues: Codable, Hashable, Sendable {
   public let posDisplayMaxLines: Int
   public let posDisplayPairingTtlMs: Double
   public let posDisplayThanksMs: Int
+  public let posHardwareAnchor: String
+  public let posHardwareMaxPerLine: Int
+  public let posHardwareReturnLabels: [String: String]
+  public let posHardwareShopText: PosHardwareShopText
+  public let posHardwareStatusLabels: [String: String]
+  public let posHardwareWaitingText: PosHardwareWaitingText
   public let posKioskCatalogLimit: Int
   public let posKioskDoneSeconds: Int
   public let posKioskIdleSecondsDefault: Int
@@ -6467,6 +6732,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
   public let posOfflineSaleMaxLines: Int
   public let posOfflineSyncBatchMax: Int
   public let posOfflineSyncRoute: String
+  public let posPlanAdds: String
   public let posTenderLabels: [String: String]
   public let priceRangeMaxLength: Int
   public let printerBrandLabels: [String: String]
@@ -6514,10 +6780,13 @@ public struct ContractValues: Codable, Hashable, Sendable {
   public let siteListDeclaration: ListQueryDeclaration
   public let siteMemberListQuery: ListQueryDeclaration
   public let siteSloganMaxLength: Int
+  public let siteTemplateShelfBase: [ListQueryFilter]
+  public let siteTemplateShelfQuery: ListQueryDeclaration
   public let starColors: [StarColor]
   public let starredField: String
   public let starredMax: Int
   public let stayCheckInModes: [StayCheckInMode]
+  public let stripeShippingCountryCodes: [String]
   public let submissionFilterHeaders: [String: String]
   public let submissionListQuery: ListQueryDeclaration
   public let submissionReadOptions: [ListFilterOption]
@@ -6612,6 +6881,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
     case companyListDeclaration = "COMPANY_LIST_DECLARATION"
     case componentListQuery = "COMPONENT_LIST_QUERY"
     case componentPropTokenPrefix = "COMPONENT_PROP_TOKEN_PREFIX"
+    case consentOptOutTitle = "CONSENT_OPT_OUT_TITLE"
     case contactLifecycleStageLabels = "CONTACT_LIFECYCLE_STAGE_LABELS"
     case contactListDeclaration = "CONTACT_LIST_DECLARATION"
     case contentSchemaTypeDefault = "CONTENT_SCHEMA_TYPE_DEFAULT"
@@ -6621,6 +6891,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
     case crmActivityDirectionLabels = "CRM_ACTIVITY_DIRECTION_LABELS"
     case crmActivityKindLabels = "CRM_ACTIVITY_KIND_LABELS"
     case crmActivityKindNouns = "CRM_ACTIVITY_KIND_NOUNS"
+    case crmDefaultViewsField = "CRM_DEFAULT_VIEWS_FIELD"
     case crmEmailBodyMax = "CRM_EMAIL_BODY_MAX"
     case crmEmailSubjectMax = "CRM_EMAIL_SUBJECT_MAX"
     case crmEmailTemplateKindLabels = "CRM_EMAIL_TEMPLATE_KIND_LABELS"
@@ -6633,7 +6904,11 @@ public struct ContractValues: Codable, Hashable, Sendable {
     case crmMergeFields = "CRM_MERGE_FIELDS"
     case crmReportPeriodLabels = "CRM_REPORT_PERIOD_LABELS"
     case crmTaskKindLabels = "CRM_TASK_KIND_LABELS"
+    case crmViewMaxColumns = "CRM_VIEW_MAX_COLUMNS"
+    case crmViewMaxFilters = "CRM_VIEW_MAX_FILTERS"
+    case crmViewNameMax = "CRM_VIEW_NAME_MAX"
     case crossMaxDepth = "CROSS_MAX_DEPTH"
+    case dashboardWidgetsField = "DASHBOARD_WIDGETS_FIELD"
     case datasetAuthorableFieldTypes = "DATASET_AUTHORABLE_FIELD_TYPES"
     case datasetFieldTypeLabels = "DATASET_FIELD_TYPE_LABELS"
     case datasetFieldTypes = "DATASET_FIELD_TYPES"
@@ -6646,9 +6921,14 @@ public struct ContractValues: Codable, Hashable, Sendable {
     case dropOffMaxHours = "DROP_OFF_MAX_HOURS"
     case dropOffWaitHours = "DROP_OFF_WAIT_HOURS"
     case dropOffWatchesMax = "DROP_OFF_WATCHES_MAX"
+    case duplicableResourceNouns = "DUPLICABLE_RESOURCE_NOUNS"
     case duplicateActivityActionLabels = "DUPLICATE_ACTIVITY_ACTION_LABELS"
+    case duplicateCopies = "DUPLICATE_COPIES"
+    case duplicateNameMax = "DUPLICATE_NAME_MAX"
+    case duplicateNamePrefix = "DUPLICATE_NAME_PREFIX"
     case emailBlockStarterTreesJson = "EMAIL_BLOCK_STARTER_TREES_JSON"
     case emailListQuery = "EMAIL_LIST_QUERY"
+    case emailStateLabels = "EMAIL_STATE_LABELS"
     case emailTemplateQuery = "EMAIL_TEMPLATE_QUERY"
     case entryListFilterHeaders = "ENTRY_LIST_FILTER_HEADERS"
     case entryListQuery = "ENTRY_LIST_QUERY"
@@ -6682,6 +6962,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
     case funnelStepTypeLabels = "FUNNEL_STEP_TYPE_LABELS"
     case funnelsMaxPerSite = "FUNNELS_MAX_PER_SITE"
     case heldLicenceQuery = "HELD_LICENCE_QUERY"
+    case hostAnalyticsWidgetId = "HOST_ANALYTICS_WIDGET_ID"
     case hostEvents = "HOST_EVENTS"
     case hostVariableTypeLabels = "HOST_VARIABLE_TYPE_LABELS"
     case imageEditAspectsJson = "IMAGE_EDIT_ASPECTS_JSON"
@@ -6740,15 +7021,23 @@ public struct ContractValues: Codable, Hashable, Sendable {
     case nativeCrmFieldTypeLabels = "NATIVE_CRM_FIELD_TYPE_LABELS"
     case nativeCrmFieldTypes = "NATIVE_CRM_FIELD_TYPES"
     case nativeCrmLeadOpenStatuses = "NATIVE_CRM_LEAD_OPEN_STATUSES"
+    case nativeCrmLeadSourceDirections = "NATIVE_CRM_LEAD_SOURCE_DIRECTIONS"
     case nativeCrmLeadStatuses = "NATIVE_CRM_LEAD_STATUSES"
     case nativeCrmPicklists = "NATIVE_CRM_PICKLISTS"
     case nativeCrmReportPeriods = "NATIVE_CRM_REPORT_PERIODS"
     case nativeCrmTaskKinds = "NATIVE_CRM_TASK_KINDS"
     case nativeCurrencyFractionDigits = "NATIVE_CURRENCY_FRACTION_DIGITS"
+    case nativeEmailStateStatuses = "NATIVE_EMAIL_STATE_STATUSES"
     case nativeNavManifest = "NATIVE_NAV_MANIFEST"
     case nativeNavShellScreens = "NATIVE_NAV_SHELL_SCREENS"
+    case nativeNoInAppBillingNote = "NATIVE_NO_IN_APP_BILLING_NOTE"
+    case nativePrivacyChoicesAnalyticsDetail = "NATIVE_PRIVACY_CHOICES_ANALYTICS_DETAIL"
+    case nativePrivacyChoicesAnalyticsLabel = "NATIVE_PRIVACY_CHOICES_ANALYTICS_LABEL"
+    case nativePrivacyChoicesIntro = "NATIVE_PRIVACY_CHOICES_INTRO"
+    case nativePrivacyChoicesStrictlyNecessary = "NATIVE_PRIVACY_CHOICES_STRICTLY_NECESSARY"
     case nativeSiteCampaignsQuery = "NATIVE_SITE_CAMPAIGNS_QUERY"
     case nativeSiteEmailsQuery = "NATIVE_SITE_EMAILS_QUERY"
+    case nativeWebBillingLinkLabel = "NATIVE_WEB_BILLING_LINK_LABEL"
     case nothingMoved = "NOTHING_MOVED"
     case notificationSoundField = "NOTIFICATION_SOUND_FIELD"
     case notificationSounds = "NOTIFICATION_SOUNDS"
@@ -6794,6 +7083,8 @@ public struct ContractValues: Codable, Hashable, Sendable {
     case phoneHomeSiteGroupLabel = "PHONE_HOME_SITE_GROUP_LABEL"
     case phoneHomeTeamLabel = "PHONE_HOME_TEAM_LABEL"
     case phoneHomeWorkspaceGroupLabel = "PHONE_HOME_WORKSPACE_GROUP_LABEL"
+    case pinnedHostsField = "PINNED_HOSTS_FIELD"
+    case pinnedHostsMax = "PINNED_HOSTS_MAX"
     case pinnedOrgsField = "PINNED_ORGS_FIELD"
     case pinnedOrgsMax = "PINNED_ORGS_MAX"
     case planCardAdvanceMs = "PLAN_CARD_ADVANCE_MS"
@@ -6814,6 +7105,12 @@ public struct ContractValues: Codable, Hashable, Sendable {
     case posDisplayMaxLines = "POS_DISPLAY_MAX_LINES"
     case posDisplayPairingTtlMs = "POS_DISPLAY_PAIRING_TTL_MS"
     case posDisplayThanksMs = "POS_DISPLAY_THANKS_MS"
+    case posHardwareAnchor = "POS_HARDWARE_ANCHOR"
+    case posHardwareMaxPerLine = "POS_HARDWARE_MAX_PER_LINE"
+    case posHardwareReturnLabels = "POS_HARDWARE_RETURN_LABELS"
+    case posHardwareShopText = "POS_HARDWARE_SHOP_TEXT"
+    case posHardwareStatusLabels = "POS_HARDWARE_STATUS_LABELS"
+    case posHardwareWaitingText = "POS_HARDWARE_WAITING_TEXT"
     case posKioskCatalogLimit = "POS_KIOSK_CATALOG_LIMIT"
     case posKioskDoneSeconds = "POS_KIOSK_DONE_SECONDS"
     case posKioskIdleSecondsDefault = "POS_KIOSK_IDLE_SECONDS_DEFAULT"
@@ -6836,6 +7133,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
     case posOfflineSaleMaxLines = "POS_OFFLINE_SALE_MAX_LINES"
     case posOfflineSyncBatchMax = "POS_OFFLINE_SYNC_BATCH_MAX"
     case posOfflineSyncRoute = "POS_OFFLINE_SYNC_ROUTE"
+    case posPlanAdds = "POS_PLAN_ADDS"
     case posTenderLabels = "POS_TENDER_LABELS"
     case priceRangeMaxLength = "PRICE_RANGE_MAX_LENGTH"
     case printerBrandLabels = "PRINTER_BRAND_LABELS"
@@ -6883,10 +7181,13 @@ public struct ContractValues: Codable, Hashable, Sendable {
     case siteListDeclaration = "SITE_LIST_DECLARATION"
     case siteMemberListQuery = "SITE_MEMBER_LIST_QUERY"
     case siteSloganMaxLength = "SITE_SLOGAN_MAX_LENGTH"
+    case siteTemplateShelfBase = "SITE_TEMPLATE_SHELF_BASE"
+    case siteTemplateShelfQuery = "SITE_TEMPLATE_SHELF_QUERY"
     case starColors = "STAR_COLORS"
     case starredField = "STARRED_FIELD"
     case starredMax = "STARRED_MAX"
     case stayCheckInModes = "STAY_CHECK_IN_MODES"
+    case stripeShippingCountryCodes = "STRIPE_SHIPPING_COUNTRY_CODES"
     case submissionFilterHeaders = "SUBMISSION_FILTER_HEADERS"
     case submissionListQuery = "SUBMISSION_LIST_QUERY"
     case submissionReadOptions = "SUBMISSION_READ_OPTIONS"

@@ -149,6 +149,9 @@ export const PLUGIN_DOCS_SECTION_EXCERPTS: {
   aiSite: {
     '#generate-for-several-sites-at-once': 'On the Sites page of your organization, Generate for several sites runs one brief across many of your sites, changing the business name, the city and the brand for each.',
   },
+  aiSiteChat: {
+    '#set-up-the-chat': 'Open your site\'s Setup page. Changing these settings takes the Manage site settings permission, which site admins hold by default.',
+  },
   aiSiteLooks: {
     '#choose-a-style': 'The Style step of Start your site offers these styles, each as a card with a picture of an example home page of that kind, drawn in its style.',
   },
@@ -412,6 +415,9 @@ export const PLUGIN_DOCS_SECTION_EXCERPTS: {
   events: {
     '#manage-events': 'The console Events page lists your site\'s events, newest start first.',
   },
+  eventsCalendar: {
+    '#categories': 'The Categories card sits under the Events card on the Events page.',
+  },
   forms: {
     '#after-someone-sends-it': 'Two switches decide what follows a submission. This form asks for a quote marks the form as a request.',
     '#every-sites-inbox-at-once': 'Your organization has an Inbox of its own, beside CRM and Marketing, for the people who span the whole organization — owners, admins, and members with access to every site.',
@@ -506,6 +512,19 @@ export const PLUGIN_DOCS_SECTION_EXCERPTS: {
   },
   ownShippingAccounts: {
     '#connect-an-account': 'Open your site\'s Products hub and choose Shipping & delivery.',
+  },
+  phone: {
+    '#business-hours': 'Set your Business hours in your time zone. During them, calls ring your team\'s cell phones; outside them, callers hear your closed message.',
+    '#call-settings': 'Ring these cell phones: up to five US or Canadian numbers.',
+    '#calls': 'During your business hours, a call rings the cell phones you list on Settings (US and Canadian numbers), all at once.',
+    '#choose-your-number': 'Open Phone → Setup. Pick Local or Toll-free. For a local number, type the area code you want and choose Find numbers.',
+    '#conversations': 'The Conversations card on Phone → Inbox lists every conversation with your number, newest first.',
+    '#keep-a-number-you-already-have': 'Under Move a number you already have, choose Move a number and enter the details exactly as your current carrier\'s bill shows them: the account holder, the account number, the transfer PIN and the service address.',
+    '#open-a-conversation': 'Pick a conversation in the list to open it beside the list. Until you pick one, the Conversation card asks you to.',
+    '#register-your-number-for-texting': 'US carriers only deliver business texts from a registered number.',
+    '#reply-to-a-customer': 'An open conversation shows the customer\'s name when they are in your CRM, or their number, with every text in it.',
+    '#saved-replies': 'Write the replies your team sends most, such as one with your booking page or waiver link.',
+    '#your-business-number': 'Once you have a number, the Business number card on Setup shows it, whether it is local or toll-free, its inbox name and the site it answers for.',
   },
   pickupAndDelivery: {
     '#set-up-local-delivery': 'The Local delivery card, on Products → Shipping & delivery, lets your own driver deliver orders: buyers enter their postal code at the cart, pay your fee and book a delivery time.',

@@ -233,6 +233,7 @@ struct ShellChrome: View {
             .disabled(!navigation.canGoForward)
           RecentPlacesMenu()
           Spacer(minLength: 0)
+          AglynOfflineIndicator(online: model.network.online, detail: NetworkStatus.detail)
           TitleBarButton(
             unread > 0 ? "Notifications, \(unread) unread" : "Notifications", systemImage: unread > 0 ? "bell.badge" : "bell",
             identifier: "titlebar-bell"
@@ -484,13 +485,20 @@ struct ShellFrame<Content: View>: View {
   @State private var shownSite = WorkspaceStore.ShownSiteWatch()
 
   var body: some View {
-    content()
+    // The Terms moved (or there is no record): asked above every screen, never a wall (AGL-2316). Stacked above the
+    // shell rather than inset into it: a phone's own top bar (workspace, search, bell) ignores an inset and was drawn
+    // under the banner's words.
+    VStack(spacing: 0) {
+      LegalReacceptanceBanner()
+      content()
+    }
       .sheet(item: $navigation.picker) { picker in
         ScopePickerSheet(start: picker, twoStep: compact).environment(model).environment(navigation)
       }
       .sheet(item: $navigation.pinFull) { PinnedFullSheet(pending: $0).environment(model) }
       .sheet(item: $navigation.colorFor) { WorkspaceColorSheet(target: $0).environment(model) }
       .sheet(isPresented: $navigation.showAddAccount) { AddAccountView().environment(model) }
+      .sheet(isPresented: $navigation.showPrivacyChoices) { PrivacyChoicesView() }
       .sheet(isPresented: $navigation.showAccount) { AccountSheet().environment(model).environment(navigation) }
       .sheet(isPresented: keepPinsShown) { KeepPinsSheet().environment(model) }
       #if os(iOS)
@@ -504,6 +512,7 @@ struct ShellFrame<Content: View>: View {
       }
       .sheet(isPresented: $navigation.showShortcuts) { KeyboardShortcutsSheet() }
       .environment(\.aglynScreenSession, model.screenSession)
+      .environment(\.aglynStoreBilling, model.storeBilling)
       .aglynAppTheme(nonce: navigation.themeNonce)
       .onAppear {
         tellNavigationItsShell()
@@ -1226,6 +1235,9 @@ struct Breadcrumbs: View {
       let owner = navigation.mode == .main ? (scope.site?.name ?? scope.org?.name) : scope.modeTitle
       // Every level but the place in use opens it (AGL-4058): the scope, then the group.
       let levels = navCrumbs(for: row, in: list, owner: owner, ownerOpens: navScopeRow(in: list))
+      // A record of the row's own screen, pushed over its list (a page a link opened over Pages), carries the row's
+      // title: the row's level is then the place in use, said once ("Website › Pages", never "Website › Pages › Pages").
+      let pushed = pushed.flatMap { $0.title == levels.last?.label ? nil : $0 }
       HStack(spacing: 6) {
         ForEach(Array(levels.enumerated()), id: \.offset) { index, level in
           if index > 0 {
@@ -1494,6 +1506,7 @@ struct PhoneTopBar: ViewModifier {
         // last of them into a "More" menu, and AI must stay one tap away (Figma Phone/Top bar 273:20194).
         ToolbarItem(placement: .topBarTrailing) {
           HStack(spacing: AglynSpace.one) {
+            AglynOfflineIndicator(online: model.network.online, detail: NetworkStatus.detail)
             Button {
               navigation.showOneBox = true
             } label: {
@@ -1525,14 +1538,7 @@ struct PhoneTopBar: ViewModifier {
             if AssistSlot.available(model) {
               PhoneAssistButton()
             }
-            Button {
-              navigation.showAccount = true
-            } label: {
-              let identity = AccountIdentity(model: model)
-              AglynAccountAvatar(initials: identity.initials, photoURL: identity.photoURL, size: 28)
-            }
-            .accessibilityLabel("Your account")
-            .accessibilityIdentifier("topbar-account")
+            PhoneAccountButton()
           }
           .labelStyle(.iconOnly)
         }
@@ -1548,8 +1554,8 @@ extension View {
   /// The phone's top bar, on a tab's first screen.
   func phoneTopBar() -> some View { modifier(PhoneTopBar()) }
 
-  /// Your AI on a phone's pushed screen (Figma Phone/Top bar, Pushed): on the navigation bar's trailing edge, after the
-  /// screen's own actions, so it is one tap away wherever you are.
+  /// Your AI and your photo on a phone's pushed screen (Figma Phone/Top bar, Pushed): on the navigation bar's trailing
+  /// edge, after the screen's own actions, so both are one tap away wherever you are.
   func phoneAssistOnPushed(_ route: Route) -> some View { modifier(PhoneAssistOnPushed(route: route)) }
 }
 
@@ -1586,24 +1592,49 @@ private struct PhoneAssistOnPushed: ViewModifier {
   #endif
   let route: Route
 
-  /// The in-app browser keeps its own bar (Figma 22:712): its page is not a screen the AI reads.
-  private var shown: Bool {
+  /// The in-app browser keeps its own bar (Figma 22:712), and the Besigner its own bars and back (AGL-4056, AGL-4057):
+  /// neither is a screen the AI reads, nor one that carries the shell's photo.
+  private var shellBar: Bool {
     if case .web = route { return false }
-    // The Besigner's own Assist is its AI, and it has no bar to hold the button (AGL-4056, AGL-4057).
-    if route.isBesigner { return false }
-    return AssistSlot.available(model)
+    return !route.isBesigner
   }
 
   func body(content: Content) -> some View {
     #if os(iOS)
       content.toolbar {
-        if sizeClass == .compact && shown {
-          ToolbarItem(placement: .topBarTrailing) { PhoneAssistButton() }
+        if sizeClass == .compact && shellBar {
+          // One item, as on a tab's first screen, so the bar never folds your photo into a "More" menu.
+          ToolbarItem(placement: .topBarTrailing) {
+            HStack(spacing: AglynSpace.one) {
+              if AssistSlot.available(model) { PhoneAssistButton() }
+              // Your photo on every pushed screen too, as Android's top app bar has it: your account sheet, with All
+              // workspaces and (for staff) Staff console, is one tap away wherever you are.
+              PhoneAccountButton()
+            }
+            .labelStyle(.iconOnly)
+          }
         }
       }
     #else
       content
     #endif
+  }
+}
+
+/// Your photo at the trailing end of a phone's top bar: opens your account sheet.
+struct PhoneAccountButton: View {
+  @Environment(AppModel.self) private var model
+  @Environment(ShellNavigation.self) private var navigation
+
+  var body: some View {
+    Button {
+      navigation.showAccount = true
+    } label: {
+      let identity = AccountIdentity(model: model)
+      AglynAccountAvatar(initials: identity.initials, photoURL: identity.photoURL, size: 28)
+    }
+    .accessibilityLabel("Your account")
+    .accessibilityIdentifier("topbar-account")
   }
 }
 
@@ -1778,6 +1809,15 @@ struct AccountSheet: View {
             }
           #endif
           row("Settings", "gearshape") { navigation.push(.settings) }
+          // The workspace directory, from your photo on every screen of a phone (the rail's All workspaces tile on iPad
+          // and the Mac): the switcher opens once this sheet has gone.
+          row(AllWorkspaces.title, AllWorkspaces.systemImage) {
+            Task { @MainActor in
+              try? await Task.sleep(nanoseconds: 350_000_000)
+              AllWorkspaces.open(navigation)
+            }
+          }
+          .accessibilityIdentifier("account-all-workspaces")
           if model.registry.screen(AccountPlaces.marketplaceScreen) != nil {
             row("Marketplace", "storefront") { navigation.push(.screen(AccountPlaces.marketplaceScreen, [:])) }
           }
@@ -1789,6 +1829,14 @@ struct AccountSheet: View {
           if model.registry.screen(AccountPlaces.reportScreen) != nil {
             row("Report an issue", "flag") { navigation.push(.screen(AccountPlaces.reportScreen, [:])) }
           }
+          // The console's user menu row of the same title (Console chrome row 3), opened once this sheet has gone.
+          row(ContractValues.shared.consentOptOutTitle, PrivacyChoicesView.systemImage) {
+            Task { @MainActor in
+              try? await Task.sleep(nanoseconds: 350_000_000)
+              navigation.showPrivacyChoices = true
+            }
+          }
+          .accessibilityIdentifier("account-privacy-choices")
         }
         if let auth = model.auth {
           Section("Accounts") {

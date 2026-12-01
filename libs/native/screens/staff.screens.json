@@ -472,22 +472,6 @@
             "label": "Pro"
           },
           {
-            "value": "business",
-            "label": "Business"
-          },
-          {
-            "value": "scale",
-            "label": "Scale"
-          },
-          {
-            "value": "advanced",
-            "label": "Advanced"
-          },
-          {
-            "value": "agency",
-            "label": "Agency"
-          },
-          {
             "value": "enterprise",
             "label": "Custom"
           }
@@ -982,6 +966,7 @@
           "type": "list",
           "title": "Usage by month",
           "items": "data.usage.months",
+          "columnsZone": "staffOrgUsageColumn",
           "primary": "{item.view.month}",
           "secondary": "{item.view.views} views · {item.view.storage} · {item.view.cost}",
           "tertiary": "{item.view.metered}",
@@ -8205,22 +8190,6 @@
             "label": "Pro"
           },
           {
-            "value": "business",
-            "label": "Business"
-          },
-          {
-            "value": "scale",
-            "label": "Scale"
-          },
-          {
-            "value": "advanced",
-            "label": "Advanced"
-          },
-          {
-            "value": "agency",
-            "label": "Agency"
-          },
-          {
             "value": "enterprise",
             "label": "Custom"
           }
@@ -9396,6 +9365,11 @@
               "sample": "Great meeting you at the booth."
             },
             {
+              "name": "proposal.buildFee",
+              "description": "The one-time website build fee charged with the first payment, with how it is taxed, or nothing when no fee was set",
+              "sample": "Website build, $350 one time, charged with your first payment. Sales tax is added from your billing address, and Billing shows the total due today before you pay."
+            },
+            {
               "name": "billingUrl",
               "description": "Billing page with the bundle preselected; signing in with this address joins the workspace first",
               "sample": "https://app.aglyn.com/test-org/billing?plan=starter&interval=year&addons=siteCare"
@@ -9530,6 +9504,11 @@
               "name": "proposal.summary",
               "description": "The plan with the add-ons, cadence and coupon proposed with it, or nothing when only a plan was proposed",
               "sample": "Starter with Site Care, billed yearly, code BOOTH25"
+            },
+            {
+              "name": "proposal.buildFee",
+              "description": "The one-time website build fee charged with the first payment, with how it is taxed, or nothing when no fee was set",
+              "sample": "Website build, $350 one time, charged with your first payment. Sales tax is added from your billing address, and Billing shows the total due today before you pay."
             },
             {
               "name": "billingUrl",
@@ -22647,22 +22626,6 @@
                   "label": "Pro"
                 },
                 {
-                  "value": "business",
-                  "label": "Business"
-                },
-                {
-                  "value": "scale",
-                  "label": "Scale"
-                },
-                {
-                  "value": "advanced",
-                  "label": "Advanced"
-                },
-                {
-                  "value": "agency",
-                  "label": "Agency"
-                },
-                {
                   "value": "enterprise",
                   "label": "Custom"
                 }
@@ -22693,22 +22656,6 @@
                 {
                   "value": "pro",
                   "label": "Pro"
-                },
-                {
-                  "value": "business",
-                  "label": "Business"
-                },
-                {
-                  "value": "scale",
-                  "label": "Scale"
-                },
-                {
-                  "value": "advanced",
-                  "label": "Advanced"
-                },
-                {
-                  "value": "agency",
-                  "label": "Agency"
                 },
                 {
                   "value": "enterprise",
@@ -22987,6 +22934,20 @@
               "label": "Limit: AI credits / mo",
               "kind": "number",
               "initial": "{item.entitlements.assistCreditsPerMonth}",
+              "help": "Empty inherits the plan default. 0 is a real limit of none."
+            },
+            {
+              "key": "quota.phoneMinutesPerMonth",
+              "label": "Limit: Phone min / mo (with Phone)",
+              "kind": "number",
+              "initial": "{item.entitlements.phoneMinutesPerMonth}",
+              "help": "Empty inherits the plan default. 0 is a real limit of none."
+            },
+            {
+              "key": "quota.phoneTextsPerMonth",
+              "label": "Limit: Phone texts / mo",
+              "kind": "number",
+              "initial": "{item.entitlements.phoneTextsPerMonth}",
               "help": "Empty inherits the plan default. 0 is a real limit of none."
             },
             {
@@ -23797,6 +23758,26 @@
               ]
             },
             {
+              "key": "feature.phone",
+              "label": "Feature: Phone",
+              "kind": "select",
+              "initial": "{item.entitlements.features.phone}",
+              "options": [
+                {
+                  "value": "",
+                  "label": "Inherit the plan"
+                },
+                {
+                  "value": "true",
+                  "label": "On"
+                },
+                {
+                  "value": "false",
+                  "label": "Off"
+                }
+              ]
+            },
+            {
               "key": "release.release_member_accounts",
               "label": "Early access: User Accounts",
               "kind": "select",
@@ -24149,6 +24130,28 @@
               "help": "Super staff only. Off by default for everyone: no."
             },
             {
+              "key": "release.release_phone",
+              "label": "Early access: Phone",
+              "kind": "select",
+              "initial": "{item.releaseFlags.release_phone}",
+              "when": "staff.super",
+              "options": [
+                {
+                  "value": "",
+                  "label": "Inherit the plan"
+                },
+                {
+                  "value": "true",
+                  "label": "On"
+                },
+                {
+                  "value": "false",
+                  "label": "Off"
+                }
+              ],
+              "help": "Super staff only. Off by default for everyone: yes."
+            },
+            {
               "key": "release.release_addon_store",
               "label": "Early access: Add-on store",
               "kind": "select",
@@ -24461,6 +24464,50 @@
               "label": "Early access: YouTube thumbnails as video posters",
               "kind": "select",
               "initial": "{item.releaseFlags.release_video_embed_posters}",
+              "when": "staff.super",
+              "options": [
+                {
+                  "value": "",
+                  "label": "Inherit the plan"
+                },
+                {
+                  "value": "true",
+                  "label": "On"
+                },
+                {
+                  "value": "false",
+                  "label": "Off"
+                }
+              ],
+              "help": "Super staff only. Off by default for everyone: yes."
+            },
+            {
+              "key": "release.release_events_calendar_v2",
+              "label": "Early access: Events calendar v2",
+              "kind": "select",
+              "initial": "{item.releaseFlags.release_events_calendar_v2}",
+              "when": "staff.super",
+              "options": [
+                {
+                  "value": "",
+                  "label": "Inherit the plan"
+                },
+                {
+                  "value": "true",
+                  "label": "On"
+                },
+                {
+                  "value": "false",
+                  "label": "Off"
+                }
+              ],
+              "help": "Super staff only. Off by default for everyone: yes."
+            },
+            {
+              "key": "release.release_ai_site_chat",
+              "label": "Early access: Aglyn AI chat on published sites",
+              "kind": "select",
+              "initial": "{item.releaseFlags.release_ai_site_chat}",
               "when": "staff.super",
               "options": [
                 {

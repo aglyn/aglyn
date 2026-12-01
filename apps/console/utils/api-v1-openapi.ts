@@ -73,6 +73,11 @@ import {
   stringListField as strList,
   SITE_ID_PATH_PARAM,
 } from '@aglyn/tenant-data-admin/server/api-v1-description'
+import { PAGE_PUBLISH_LIST_MAX } from '@aglyn/tenant-data-admin/server/page-publish'
+import { SITE_SETTINGS_DESCRIPTIONS } from '@aglyn/tenant-data-admin/server/api-v1-site-settings-description'
+import { PAGE_CONTENT_DESCRIPTION } from '@aglyn/tenant-data-admin/server/api-v1-page-content-description'
+import { PAGE_WRITES_DESCRIPTION } from '@aglyn/tenant-data-admin/server/api-v1-page-writes-description'
+import { SITE_TEMPLATES_DESCRIPTION } from '@aglyn/tenant-data-admin/server/api-v1-site-templates-description'
 
 /** A JSON Schema / OpenAPI fragment. Same shape the tenant builder uses. */
 type Schema = Record<string, unknown>
@@ -122,6 +127,16 @@ const CURSOR_PARAM: Schema = {
 }
 
 /**
+ * Appended to every list operation's description (AGL-4225): how to page, in
+ * the words a caller acts on.
+ */
+const LIST_NOTE =
+  'Returns one page of up to `limit` items (25 by default, 100 at most). ' +
+  'While `has_more` is true, call again with `cursor` set to the ' +
+  '`next_cursor` it returned; a page can hold fewer items than `limit` and ' +
+  'still not be the last.'
+
+/**
  * The platform's own resources. A resource a plugin serves is described by
  * the plugin, through its `/v1` registration, and handed to the builder
  * (`served`) after these.
@@ -129,6 +144,7 @@ const CURSOR_PARAM: Schema = {
 const RESOURCES: readonly ResourceSpec[] = [
   {
     tag: 'Sites',
+    docsPage: 'sites',
     description: 'The sites an organization publishes.',
     schemaName: 'Site',
     required: ['id', 'object', 'displayName'],
@@ -140,18 +156,31 @@ const RESOURCES: readonly ResourceSpec[] = [
       domain: nullable(str('Custom domain, when one is attached.')),
     },
     ops: [
-      { path: '/v1/sites', method: 'get', operationId: 'listSites', summary: 'List sites', list: true, returns: 'Site' },
-      { path: '/v1/sites', method: 'post', operationId: 'createSite', summary: 'Create a site', accepts: 'SiteWrite', returns: 'Site', creates: true, description: 'Limited to 10 per hour per organization, separately from the request budget.' },
-      { path: '/v1/sites/{siteId}', method: 'get', operationId: 'getSite', summary: 'Retrieve a site', returns: 'Site', pathParams: [SITE_ID_PATH_PARAM] },
+      { path: '/v1/sites', method: 'get', operationId: 'listSites', summary: 'List sites', description: 'Lists the workspace’s sites with each one’s id, name, subdomain and custom domain. A site’s `id` is the `siteId` other tools ask for.', list: true, returns: 'Site' },
+      // openWorld: it claims a public web address on the platform domain.
+      { path: '/v1/sites', method: 'post', operationId: 'createSite', summary: 'Create a site', accepts: 'SiteWrite', returns: 'Site', creates: true, description: 'Creates a new site with the given `displayName` and claims its `subdomain` on the platform’s domain, where the site can be visited. Returns the new site. A subdomain already in use is refused with suggestions. Limited to 10 an hour per workspace.', openWorld: true },
+      { path: '/v1/sites/{siteId}', method: 'get', operationId: 'getSite', summary: 'Get a site', description: 'Returns one site: its name, subdomain and custom domain. Needs `siteId` from List sites.', returns: 'Site', pathParams: [SITE_ID_PATH_PARAM] },
+      // openWorld: it changes what the public website shows to visitors.
+      // destructive: given `pages`, a page's draft replaces what that live
+      // page shows, and the version it replaces is not kept (AGL-4235).
+      // idempotent: a repeat finds no draft left, and changes nothing more.
       {
-        path: '/v1/sites/{siteId}/publish', method: 'post', operationId: 'publishSite', summary: 'Publish a site', returns: 'PublishResult',
-        description: 'Limited to 10 per site per hour, on top of — not instead of — the per-key limit. Sized to the work: one publish drops up to 250 cached pages, so minting extra keys does not raise it.',
-        pathParams: [SITE_ID_PATH_PARAM],
+        path: '/v1/sites/{siteId}/publish', method: 'post', operationId: 'publishSite', summary: 'Publish a site’s latest changes', returns: 'PublishResult',
+        accepts: 'PublishRequest', bodyOptional: true,
+        description:
+          'Refreshes the site’s live pages so what was saved, including records changed through this API, shows to visitors now instead of when the page cache next expires. ' +
+          'Given `pages`, it first makes each named page’s draft its live content, replacing what that page showed, and publishes a page that has no address yet at its own address. ' +
+          'A page is refused when its draft is out of date, it is too large, it carries a form on a site with Forms switched off, a scheduled publish is waiting on it, or its address is taken or under a page with no address; when any page is refused, nothing is published. ' +
+          'A live page with no draft is left as it is. Layouts and components are not published. ' +
+          'Needs `siteId` from List sites and page ids from List a site’s pages; with `pages`, a connected app’s person needs permission to publish the site. ' +
+          'Returns whether the refresh ran and how many pages it refreshed, and with `pages`, each page’s outcome in `promoted`. Limited to 10 an hour per site.',
+        pathParams: [SITE_ID_PATH_PARAM], idempotent: true, openWorld: true, destructive: true,
       },
     ],
   },
   {
     tag: 'Media',
+    docsPage: 'media',
     description: 'The organization library, and a site’s own files.',
     schemaName: 'MediaAsset',
     required: ['id', 'object', 'fileName', 'url'],
@@ -207,13 +236,24 @@ const RESOURCES: readonly ResourceSpec[] = [
       created: STAMPS.created,
     },
     ops: [
-      { path: '/v1/media', method: 'get', operationId: 'listOrgMedia', summary: 'List organization media', list: true, returns: 'MediaAsset', description: 'Rows deleted since they were written are dropped after the read, so pages can come back short.' },
-      { path: '/v1/media', method: 'post', operationId: 'uploadOrgMedia', summary: 'Upload to the organization library', accepts: 'MediaUpload', returns: 'MediaAsset', creates: true },
-      { path: '/v1/media/{mediaId}', method: 'get', operationId: 'getOrgMedia', summary: 'Retrieve an asset', returns: 'MediaAsset', pathParams: [{ name: 'mediaId', description: 'Asset id.' }] },
-      { path: '/v1/sites/{siteId}/media', method: 'get', operationId: 'listSiteMedia', summary: 'List a site’s media', list: true, returns: 'MediaAsset', pathParams: [SITE_ID_PATH_PARAM] },
-      { path: '/v1/sites/{siteId}/media', method: 'post', operationId: 'uploadSiteMedia', summary: 'Upload to a site', accepts: 'MediaUpload', returns: 'MediaAsset', creates: true, pathParams: [SITE_ID_PATH_PARAM] },
+      { path: '/v1/media', method: 'get', operationId: 'listOrgMedia', summary: 'List the workspace media library', list: true, returns: 'MediaAsset', description: 'Lists the files in the workspace’s shared media library: name, type, size, alt text and URLs.' },
+      // openWorld: unless `private` is true, the stored file gets a public CDN link (`cdnUrl`) anyone can open.
+      { path: '/v1/media', method: 'post', operationId: 'uploadOrgMedia', summary: 'Upload a file to the media library', description: 'Adds a file to the workspace’s shared media library, for files the whole workspace uses: its logo, brand marks and CRM files. A file only one site uses (a product photo, a page photo, a share card) belongs in that site’s library: use Upload a file to a site. Send the file’s bytes base64-encoded in `data`, with its `contentType`. Unless `private` is true, the file gets a public link that anyone can open. Returns the stored file and its URLs.', accepts: 'MediaUpload', returns: 'MediaAsset', creates: true, openWorld: true },
+      { path: '/v1/media/{mediaId}', method: 'get', operationId: 'getOrgMedia', summary: 'Get a media file', description: 'Returns one file from the workspace media library. Needs `mediaId` from List the workspace media library.', returns: 'MediaAsset', pathParams: [{ name: 'mediaId', description: 'Asset id.' }] },
+      { path: '/v1/sites/{siteId}/media', method: 'get', operationId: 'listSiteMedia', summary: 'List a site’s media', description: 'Lists the files that belong to one site’s own library. Needs `siteId` from List sites.', list: true, returns: 'MediaAsset', pathParams: [SITE_ID_PATH_PARAM] },
+      // openWorld: unless `private` is true, the stored file gets a public CDN link (`cdnUrl`) anyone can open.
+      { path: '/v1/sites/{siteId}/media', method: 'post', operationId: 'uploadSiteMedia', summary: 'Upload a file to a site', description: 'Adds a file to one site’s own library: product photos, page and section photos, team and review photos and share cards go here. Needs `siteId` from List sites. Send the file’s bytes base64-encoded in `data`, with its `contentType`. Unless `private` is true, the file gets a public link that anyone can open. Returns the stored file and its URLs.', accepts: 'MediaUpload', returns: 'MediaAsset', creates: true, openWorld: true, pathParams: [SITE_ID_PATH_PARAM] },
     ],
   },
+  // A site's search listing, its pages and its business details (AGL-4235),
+  // described by the data layer beside the handlers and limits they share.
+  ...SITE_SETTINGS_DESCRIPTIONS,
+  // What is on a page, adding, changing and removing pages, and a site's
+  // templates (AGL-4235). Each lists its operations only once its handler
+  // works; until then the builder below skips it.
+  PAGE_CONTENT_DESCRIPTION,
+  PAGE_WRITES_DESCRIPTION,
+  SITE_TEMPLATES_DESCRIPTION,
 ]
 
 /**
@@ -337,9 +377,20 @@ export function buildCustomerApiOpenApi(
   const tags: Schema[] = []
   const listItems = new Set<string>()
   const resources = [...RESOURCES, ...served]
+  const documentationUrl = options.documentationUrl.replace(/\/+$/, '')
+  /** Create-only copies of a write schema: name → [base schema, required]. */
+  const createBodies = new Map<string, readonly [string, readonly string[]]>()
 
   for (const resource of resources) {
-    tags.push({ name: resource.tag, description: resource.description })
+    // A resource that describes no operation yet publishes nothing — no tag,
+    // no schema — so a handler still being built is not advertised (AGL-4235).
+    if (!resource.ops.length) continue
+    // Several resources may file under one tag (a site's pages: reading them,
+    // what is on them, adding and changing them); the tag is listed once, in
+    // the words of the first.
+    if (!tags.some((tag) => tag['name'] === resource.tag)) {
+      tags.push({ name: resource.tag, description: resource.description })
+    }
     schemas[resource.schemaName] = {
       type: 'object',
       description: resource.description,
@@ -415,21 +466,42 @@ export function buildCustomerApiOpenApi(
         )
       }
 
+      // A create that needs members its update does not gets its own copy
+      // of the write schema with them required (AGL-4225), built after the
+      // resources' own components below so it copies the final shape.
+      const bodySchema =
+        op.accepts && op.bodyRequires?.length ? `${op.accepts}Create` : op.accepts
+      if (op.accepts && bodySchema !== op.accepts) {
+        createBodies.set(bodySchema as string, [op.accepts, op.bodyRequires ?? []])
+      }
+      // What a caller of a list must know, said once for every list rather
+      // than left to each description.
+      const description = [op.description, op.list ? LIST_NOTE : '']
+        .filter(Boolean)
+        .join(' ')
+
       const item = (paths[op.path] ??= {})
       ;(item as Record<string, unknown>)[op.method] = {
         operationId: op.operationId,
         summary: op.summary,
-        ...(op.description ? { description: op.description } : {}),
+        ...(description ? { description } : {}),
+        // The resource's page in the public docs (AGL-4225), from the same
+        // docs origin as the document's own link.
+        ...(resource.docsPage
+          ? { externalDocs: { url: `${documentationUrl}/resources/${resource.docsPage}` } }
+          : {}),
         ...(op.destructive ? { 'x-destructive': true } : {}),
+        ...(op.idempotent ? { 'x-idempotent': true } : {}),
+        ...(op.openWorld ? { 'x-open-world': true } : {}),
         tags: [resource.tag],
         ...(parameters.length ? { parameters } : {}),
         ...(op.accepts
           ? {
               requestBody: {
-                required: true,
+                required: !op.bodyOptional,
                 content: {
                   'application/json': {
-                    schema: { $ref: `#/components/schemas/${op.accepts}` },
+                    schema: { $ref: `#/components/schemas/${bodySchema}` },
                   },
                 },
               },
@@ -444,16 +516,26 @@ export function buildCustomerApiOpenApi(
   // A resource's own named schemas replace what the loop derived under the
   // same name — a body that is not the record's write shape.
   for (const resource of resources) Object.assign(schemas, resource.components ?? {})
+  for (const [name, [base, required]] of createBodies) {
+    const schema = schemas[base] ?? {}
+    const already = Array.isArray(schema['required']) ? (schema['required'] as string[]) : []
+    schemas[name] = {
+      ...schema,
+      required: [...new Set([...already, ...required])],
+    }
+  }
 
   // The service paths. Not resources: no ids, no collection, no scope.
   paths['/v1'] = {
     get: {
       operationId: 'getApiRoot',
-      summary: 'API root',
+      summary: 'Describe the API',
       description:
-        'Names the API, its version, the documentation URL and the top-level ' +
-        'resources. Sub-resources are deliberately absent — advertising a ' +
-        'path that 404s is worse than not advertising it.',
+        'Returns the API’s name and version, its documentation link, where ' +
+        'its OpenAPI description and MCP server are, and the top-level ' +
+        'resources it serves. Resources that belong to a site, such as ' +
+        'orders, are reached through the site and are not listed.',
+      externalDocs: { url: `${documentationUrl}#get-v1` },
       tags: ['Service'],
       responses: {
         '200': {
@@ -470,8 +552,9 @@ export function buildCustomerApiOpenApi(
   paths['/v1/me'] = {
     get: {
       operationId: 'getKeyIdentity',
-      summary: 'Introspect the calling credential',
-      description: 'Says what the calling credential is — an API key or a connected app — and which organization and scopes it carries. Never returns the secret.',
+      summary: 'See who this connection is',
+      description: 'Returns what is calling: an API key or an app connected by signing in, its name, the workspace it belongs to and the scopes it holds. Never returns a secret.',
+      externalDocs: { url: `${documentationUrl}#get-v1me` },
       tags: ['Service'],
       responses: {
         '200': {
@@ -485,8 +568,9 @@ export function buildCustomerApiOpenApi(
   paths['/v1/usage'] = {
     get: {
       operationId: 'getUsage',
-      summary: 'This month’s billed requests',
-      description: 'Every authenticated call is billed, including one that fails validation.',
+      summary: 'Check this month’s usage',
+      description: 'Returns this billing month’s use of the plan’s allowances: API requests, storage, campaign emails, and the records the workspace’s features count.',
+      externalDocs: { url: `${documentationUrl}#get-v1usage` },
       tags: ['Service'],
       responses: {
         '200': {
@@ -500,11 +584,9 @@ export function buildCustomerApiOpenApi(
   paths[CUSTOMER_API_OPENAPI_PATH.replace('/api', '')] = {
     get: {
       operationId: 'getApiDescription',
-      summary: 'This document',
-      description:
-        'Served WITHOUT a key. A description of how to authenticate that ' +
-        'requires authentication is useless at the only moment it is wanted, ' +
-        'and it carries nothing the public documentation does not.',
+      summary: 'Get the OpenAPI description',
+      description: 'Returns this OpenAPI 3.1 description of the API. Needs no key.',
+      externalDocs: { url: `${documentationUrl}#openapi` },
       tags: ['Service'],
       security: [],
       responses: {
@@ -588,13 +670,53 @@ export function buildCustomerApiOpenApi(
       },
       additionalProperties: true,
     },
+    PublishRequest: {
+      type: 'object',
+      description:
+        'What to make live before the site is refreshed. Leave the body out, or leave out `pages`, to only refresh what was saved.',
+      properties: {
+        pages: {
+          type: 'array',
+          items: { type: 'string' },
+          minItems: 1,
+          maxItems: PAGE_PUBLISH_LIST_MAX,
+          uniqueItems: true,
+          description:
+            `Ids of 1 to ${PAGE_PUBLISH_LIST_MAX} pages, from List a site’s pages. Each page’s draft becomes its live content; ` +
+            'a page with no address yet is published at its own. Nothing else may be sent beside it.',
+        },
+      },
+      additionalProperties: false,
+    },
     PublishResult: {
       type: 'object',
       description: 'The outcome of a publish.',
       properties: {
         object: { type: 'string', const: 'publish' },
-        siteId: { type: 'string' },
-        publishedAt: { type: 'string', format: 'date-time' },
+        site: { type: 'string', description: 'The site’s id.' },
+        published: { type: 'boolean', description: 'Whether the refresh of the live pages ran.' },
+        reason: {
+          type: ['string', 'null'],
+          description: 'Why the refresh did not run, or `null` when it did. `not_routed`: the site has no page at an address.',
+        },
+        pages: { type: 'integer', description: 'How many live pages were refreshed.' },
+        pagesDropped: { type: 'integer', description: 'Live pages left to refresh on their own when the cache next expires.' },
+        promoted: {
+          type: 'array',
+          description: 'Only when `pages` was sent: each page’s outcome, in the order sent.',
+          items: {
+            type: 'object',
+            properties: {
+              page: { type: 'string', description: 'The page’s id.' },
+              path: { type: 'string', description: 'The page’s address on the site, such as `/about`.' },
+              status: {
+                type: 'string',
+                enum: ['published', 'unchanged'],
+                description: '`published`: its draft or its address went live. `unchanged`: it had no draft, and nothing changed.',
+              },
+            },
+          },
+        },
       },
       additionalProperties: true,
     },
@@ -616,6 +738,19 @@ export function buildCustomerApiOpenApi(
         folderId: { type: 'string', description: 'The folder to put the file in, by id.' },
         alt: { type: 'string', description: 'Alt text.' },
         private: { type: 'boolean', description: '`true` stores it restricted: no `cdnUrl`, no public link.' },
+        rightsConfirmed: {
+          type: 'boolean',
+          description:
+            'Required `true` for an audio file other than a call recording: you own the audio or hold a license ' +
+            'to use it on your site. Stored on the file.',
+        },
+        purpose: {
+          type: 'string',
+          enum: ['callRecording'],
+          description:
+            'What an audio file is for when it is not music. `callRecording` is a recording of a call or a meeting, ' +
+            'attached to a CRM activity. It needs `private: true` and no `rightsConfirmed`.',
+        },
       },
       additionalProperties: true,
     },

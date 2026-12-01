@@ -45,7 +45,13 @@
  * dashboard) could be re-priced as if it were the plan.
  */
 
-import { RETIRED_PLANS, SELF_SERVE_PLANS, type OrgPlan } from '@aglyn/aglyn/server'
+import { SELF_SERVE_PLANS, type OrgPlan } from '@aglyn/aglyn/server'
+
+/**
+ * The plan ids removed on 2026-11-24 (AGL-4245). Not plans any more, so typed
+ * through `unknown`: what is held is that nothing reads or sells one.
+ */
+const RETIRED_PLANS = ['business', 'scale', 'advanced', 'agency'] as unknown as OrgPlan[]
 import {
   ADDON_KINDS,
   addonKindFromPriceId,
@@ -89,6 +95,8 @@ PRICE_ENV['STRIPE_PRICE_EVENT_CALENDAR'] = 'price_event_calendar'
 PRICE_ENV['STRIPE_PRICE_EVENT_CALENDAR_YEARLY'] = 'price_event_calendar_yearly'
 PRICE_ENV['STRIPE_PRICE_SITE_CARE'] = 'price_site_care'
 PRICE_ENV['STRIPE_PRICE_SITE_CARE_YEARLY'] = 'price_site_care_yearly'
+PRICE_ENV['STRIPE_PRICE_PHONE'] = 'price_phone'
+PRICE_ENV['STRIPE_PRICE_PHONE_YEARLY'] = 'price_phone_yearly'
 PRICE_ENV['STRIPE_PRICE_METERED'] = 'price_metered_usage'
 PRICE_ENV['STRIPE_PRICE_METERED_YEARLY'] = 'price_metered_usage_yearly'
 
@@ -125,7 +133,7 @@ describe('PAID_PLANS covers every plan that is actually sold (AGL-1340)', () => 
     // ladder, nor a plan v4 retired.
     expect(PAID_PLANS).not.toContain('free')
     expect(PAID_PLANS).not.toContain('enterprise')
-    for (const retired of ['business', 'scale', 'advanced', 'agency'] as OrgPlan[]) {
+    for (const retired of RETIRED_PLANS) {
       expect(PAID_PLANS).not.toContain(retired)
     }
   })
@@ -144,6 +152,7 @@ describe('PAID_PLANS covers every plan that is actually sold (AGL-1340)', () => 
         item('price_event_calendar', 1),
         item('price_ai_credits', 3),
         item('price_site_care', 1),
+        item('price_phone', 1),
       ]
       // The bug, precisely: every one of these was 0 before the fix, and the
       // webhook merged that onto the org doc as the truth.
@@ -156,6 +165,7 @@ describe('PAID_PLANS covers every plan that is actually sold (AGL-1340)', () => 
         eventCalendar: 1,
         aiAddon: 3,
         siteCare: 1,
+        phone: 1,
       })
     },
   )
@@ -175,8 +185,8 @@ describe('PAID_PLANS covers every plan that is actually sold (AGL-1340)', () => 
     },
   )
 
-  it.each(['business', 'scale', 'advanced', 'agency'] as OrgPlan[])(
-    'reads no %s add-on price, and sells none: the plan is retired (pricing v4)',
+  it.each(RETIRED_PLANS)(
+    'reads no %s add-on price, and sells none: the plan was removed (AGL-4245)',
     (plan) => {
       // Even with the env still set, a retired plan's per-plan prices are
       // neither sold nor read back as an add-on.
@@ -234,6 +244,7 @@ describe('the base plan item is identified explicitly (AGL-1340)', () => {
       eventCalendar: 0,
       aiAddon: 0,
       siteCare: 0,
+      phone: 0,
     })
   })
 
@@ -360,7 +371,7 @@ describe('Aglyn AI credits are a quantity kind, one flat block price on any paid
     )
     // A target that sells no blocks drops them: Free, and a retired plan.
     expect(addonTargetPriceId('aiAddon', 'free', 'month', 'price_ai_credits')).toBeNull()
-    expect(addonTargetPriceId('aiAddon', 'agency', 'year', 'price_ai_credits')).toBeNull()
+    expect(addonTargetPriceId('aiAddon', 'agency' as string as OrgPlan, 'year', 'price_ai_credits')).toBeNull()
   })
 
   it('caps at 30 on every paid plan and at zero on Free and Enterprise', () => {
@@ -401,7 +412,17 @@ describe('Site Care is sold on every paid plan and never on Free (AGL-3954)', ()
     expect(addonMaxForPlan('siteCare', 'enterprise')).toBe(0)
   })
 
-  it('is the last kind, so every list that mirrors ADDON_KINDS appends it', () => {
-    expect(ADDON_KINDS[ADDON_KINDS.length - 1]).toBe('siteCare')
+  it('sells Phone (AGL-4251) at $15 on Starter and Pro only, one per workspace', () => {
+    expect(addonPriceId('phone', 'starter', 'month')).toBe('price_phone')
+    expect(addonKindFromPriceId('price_phone_yearly')).toBe('phone')
+    expect(addonUnitUsd('phone', 'starter')).toBe(15)
+    expect(addonMaxForPlan('phone', 'pro')).toBe(1)
+    expect(addonMaxForPlan('phone', 'free')).toBe(0)
+    expect(addonMaxForPlan('phone', 'enterprise')).toBe(0)
+    expect(addonUnitUsd('phone', 'enterprise')).toBeNull()
+  })
+
+  it('comes before Phone (AGL-4251), the last kind, so every list that mirrors ADDON_KINDS appends them in order', () => {
+    expect(ADDON_KINDS.slice(-2)).toEqual(['siteCare', 'phone'])
   })
 })

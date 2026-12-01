@@ -80,6 +80,7 @@ export type {
   OrgContractRates,
   OrgContractTerms,
   OrgCrmRoundRobin,
+  OrgBuildFee,
   OrgCrmSettings,
   OrgDiscount,
   OrgEntitlements,

@@ -170,11 +170,14 @@ private struct WorkspacePickerRow: View {
 struct WorkspacePickerList: View {
   @Environment(AppModel.self) private var model
   @Environment(ShellNavigation.self) private var navigation
+  @Environment(\.dismiss) private var dismiss
   let twoStep: Bool
   let picked: (String) -> Void
   @State private var query = ""
   @State private var shown = pickerPage
   @State private var adding = false
+  /// The console's Plan, Your role and Pinned filters, over the workspaces loaded.
+  @State private var filter = WorkspacePickerFilter()
 
   var body: some View {
     Group {
@@ -189,7 +192,46 @@ struct WorkspacePickerList: View {
       }
     }
     .aglynSearchable(text: $query, prompt: "Find a workspace")
+    .toolbar {
+      ToolbarItem(placement: .primaryAction) { filterMenu }
+    }
     .sheet(isPresented: $adding) { AddWorkspaceSheet { adding = false } }
+  }
+
+  /// One Filter: Plan, Your role and Pinned (the console's workspace list filters).
+  private var filterMenu: some View {
+    Menu {
+      Picker(WorkspacePickerFilter.headers["plan"] ?? "Plan", selection: $filter.plan) {
+        Text("Any").tag(String?.none)
+        ForEach(WorkspacePickerFilter.plans) { Text($0.label).tag(String?.some($0.value)) }
+      }
+      Picker(WorkspacePickerFilter.headers["role"] ?? "Your role", selection: $filter.role) {
+        Text("Any").tag(String?.none)
+        ForEach(WorkspacePickerFilter.roles) { Text($0.label).tag(String?.some($0.value)) }
+      }
+      Picker(WorkspacePickerFilter.headers["pinned"] ?? "Pinned", selection: $filter.pinned) {
+        Text("Any").tag(Bool?.none)
+        Text("Pinned").tag(Bool?.some(true))
+        Text("Not pinned").tag(Bool?.some(false))
+      }
+      if filter.isOn {
+        Button("Clear filters", systemImage: "xmark") { filter = WorkspacePickerFilter() }
+      }
+    } label: {
+      Label(
+        filter.isOn ? "Filter · \(filter.count)" : "Filter",
+        systemImage: filter.isOn ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+    }
+    .accessibilityIdentifier("picker-workspace-filter")
+  }
+
+  /// The loaded workspaces the filters admit; nil with none on.
+  private func filtered(_ workspace: WorkspaceStore) -> [WorkspaceOrg]? {
+    guard filter.isOn else { return nil }
+    let pins = Set(model.preferences?.pinned ?? [])
+    return workspace.orgs.filter { org in
+      filter.admits(org, plan: workspace.orgLogos[org.id]?.plan, pinned: pins.contains(org.id))
+    }
   }
 
   private func content(_ workspace: WorkspaceStore) -> some View {
@@ -200,13 +242,38 @@ struct WorkspacePickerList: View {
     let listed = pinnedIDs.union(recent.map(\.id))
     let rest = workspace.orgs.filter { !listed.contains($0.id) }
     let total = workspace.orgCount ?? workspace.orgs.count
-    let matches = matching(workspace.orgs)
+    let matches = matching(filtered(workspace) ?? workspace.orgs)
+    let narrowed = filtered(workspace)
     return List {
+      // A phone's switcher is on every tab's top bar: for staff it also leads to the staff list (the rail's shield on
+      // iPad and the Mac), which opens over the screen you were on.
+      if twoStep && StaffConsole.offered(model.claims) && matches == nil {
+        Section {
+          Button {
+            dismiss()
+            StaffConsole.open(model: model, navigation: navigation)
+          } label: {
+            AglynRow(StaffConsole.title, systemImage: StaffConsole.systemImage) {
+              Image(systemName: "chevron.forward").font(.caption).foregroundStyle(.tertiary)
+            }
+          }
+          .buttonStyle(.aglynRow)
+          .accessibilityIdentifier("picker-staff-console")
+        }
+      }
       if let matches {
         Section(matches.isEmpty ? "No workspace matches" : "Workspaces") {
           ForEach(matches) { row($0) }
           if workspace.hasMoreOrgs {
             Text("Searching the \(workspace.orgs.count) workspaces loaded so far.")
+              .font(AglynFont.caption).foregroundStyle(.secondary)
+          }
+        }
+      } else if let narrowed {
+        Section(narrowed.isEmpty ? "No workspace matches these filters" : "Workspaces · \(narrowed.count)") {
+          ForEach(narrowed) { row($0) }
+          if workspace.hasMoreOrgs {
+            Text("Filtering the \(workspace.orgs.count) workspaces loaded so far.")
               .font(AglynFont.caption).foregroundStyle(.secondary)
           }
         }
@@ -260,8 +327,8 @@ struct WorkspacePickerList: View {
   }
 }
 
-/// The site step: search, Recent (sites opened lately), every site A to Z, the whole workspace, View all sites and
-/// Create site.
+/// The site step: search, Pinned (the sites the person pinned here, in the order pinned, as the console's site switcher
+/// lists them first), Recent (sites opened lately), every site A to Z, the whole workspace, View all sites and Create site.
 struct SitePickerList: View {
   @Environment(AppModel.self) private var model
   @Environment(ShellNavigation.self) private var navigation
@@ -278,9 +345,11 @@ struct SitePickerList: View {
   }
 
   private func content(_ workspace: WorkspaceStore) -> some View {
-    let recentIDs = recentSiteIDs(workspace)
+    let pinnedIDs = model.pinnedSiteIDs(in: workspace)
+    let pinned = pinnedIDs.compactMap { id in workspace.sites.first { $0.id == id } }
+    let recentIDs = recentSiteIDs(workspace).filter { !pinnedIDs.contains($0) }
     let recent = recentIDs.compactMap { id in workspace.sites.first { $0.id == id } }
-    let others = workspace.sites.filter { !recentIDs.contains($0.id) }
+    let others = workspace.sites.filter { !recentIDs.contains($0.id) && !pinnedIDs.contains($0.id) }
     let text = query.trimmingCharacters(in: .whitespaces)
     let matches = text.isEmpty
       ? nil
@@ -295,9 +364,10 @@ struct SitePickerList: View {
         if workspace.ready && workspace.sites.isEmpty {
           Text("This workspace has no \(siteNoun.lowercased())s you can open.").foregroundStyle(.secondary)
         }
+        if !pinned.isEmpty { Section("Pinned") { ForEach(pinned) { row($0) } } }
         if !recent.isEmpty { Section("Recent") { ForEach(recent) { row($0) } } }
         if !others.isEmpty {
-          Section(recent.isEmpty ? "\(siteNoun)s" : "All \(siteNoun.lowercased())s") {
+          Section(recent.isEmpty && pinned.isEmpty ? "\(siteNoun)s" : "All \(siteNoun.lowercased())s") {
             ForEach(Array(others.prefix(shown))) { row($0) }
             if others.count > shown {
               AglynLoadMoreRow("Show more") { shown += pickerPage }
@@ -343,6 +413,10 @@ struct SitePickerList: View {
         site.name, subtitle: site.shownAddress, systemImage: "globe",
         imageURL: model.mediaURL(site.favicon, hostID: site.id)
       ) {
+        if model.pinnedSiteIDs(in: model.workspace).contains(site.id) {
+          Image(systemName: "pin.fill").font(AglynFont.caption).foregroundStyle(AglynColor.secondaryText)
+            .accessibilityLabel("Pinned")
+        }
         if site.id == model.scopedSite(navigation)?.id {
           Image(systemName: "checkmark").foregroundStyle(AglynColor.tint).fontWeight(.semibold).accessibilityHidden(true)
         }
@@ -357,6 +431,12 @@ struct SitePickerList: View {
 }
 
 extension AppModel {
+  /// The sites the person pinned in this workspace, in the order pinned (`users/{uid}.pinnedHosts`, AGL-4005).
+  func pinnedSiteIDs(in workspace: WorkspaceStore?) -> [String] {
+    guard let orgID = workspace?.org?.id else { return [] }
+    return preferences?.pinnedHosts(in: orgID) ?? []
+  }
+
   /// The sites opened most lately, newest first: the one open, then the account's recents (`recents` with a site).
   func recentSiteIDs(in workspace: WorkspaceStore, limit: Int = 3) -> [String] {
     var seen = Set<String>()

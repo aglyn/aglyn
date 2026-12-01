@@ -89,6 +89,19 @@ public enum FirestoreSentinel: Sendable {
   case delete
 }
 
+/// An array field changed by its elements alone, without reading the list first: the web SDK's `arrayUnion` (adds each
+/// element the array lacks) and `arrayRemove` (removes every equal element). Two devices changing different elements
+/// never overwrite each other's list.
+public struct FirestoreArrayChange: @unchecked Sendable {
+  public enum Kind: Sendable { case union, remove }
+  public let kind: Kind
+  /// Plain values (String, NSNumber, maps of them).
+  public let elements: [Any]
+
+  public static func union(_ elements: [Any]) -> FirestoreArrayChange { .init(kind: .union, elements: elements) }
+  public static func remove(_ elements: [Any]) -> FirestoreArrayChange { .init(kind: .remove, elements: elements) }
+}
+
 /// Writes the console makes straight to Firestore (no route), made the same
 /// way under the same security rules, as the signed-in person (the Kotlin
 /// kit's `FirestoreWriter`). `merge` is the web SDK's
@@ -300,6 +313,29 @@ extension FirestoreReader {
     }
   }
 
+  /// One read of a document as the server has it: the listener's answers are taken until one is not the device cache's
+  /// copy (a route just changed the document, and the cache still holds the old one), or `wait` passes and the last
+  /// answer stands.
+  @MainActor
+  public func readFromServer(_ path: [String], wait: TimeInterval = 4) async throws -> FirestoreDocument? {
+    let read = ServerRead()
+    return try await withCheckedThrowingContinuation { continuation in
+      read.continuation = continuation
+      read.listener = listenDocument(path) { result in
+        read.last = result
+        if case .success(let doc) = result, doc?.fromCache == true, !read.waited { return }
+        read.finish(result)
+      }
+      if read.done { read.listener?.remove() }
+      Task { @MainActor in
+        try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+        // Only a copy already in hand stands; with none yet, the next answer settles it, cached or not.
+        read.waited = true
+        if let last = read.last { read.finish(last) }
+      }
+    }
+  }
+
   /// One read of a document.
   @MainActor
   public func readOnce(_ path: [String]) async throws -> FirestoreDocument? {
@@ -314,5 +350,23 @@ extension FirestoreReader {
       }
       if done { listener?.remove() }
     }
+  }
+}
+
+/// One `readFromServer`'s state, on the main actor with the listener that feeds it.
+@MainActor
+private final class ServerRead {
+  var continuation: CheckedContinuation<FirestoreDocument?, Error>?
+  var listener: FirestoreListening?
+  var last: Result<FirestoreDocument?, Error>?
+  var waited = false
+  var done = false
+
+  func finish(_ result: Result<FirestoreDocument?, Error>) {
+    guard !done else { return }
+    done = true
+    listener?.remove()
+    continuation?.resume(with: result)
+    continuation = nil
   }
 }

@@ -43,7 +43,9 @@
         "marketplaceFeePct": 30,
         "crmEmailsPerDay": 0,
         "workflowRunsPerMonth": 0,
-        "assistCreditsPerMonth": 300
+        "assistCreditsPerMonth": 300,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -109,7 +111,9 @@
         "marketplaceFeePct": 30,
         "crmEmailsPerDay": 0,
         "workflowRunsPerMonth": 0,
-        "assistCreditsPerMonth": 300
+        "assistCreditsPerMonth": 300,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -180,7 +184,9 @@
         "marketplaceFeePct": 30,
         "crmEmailsPerDay": 0,
         "workflowRunsPerMonth": 0,
-        "assistCreditsPerMonth": 300
+        "assistCreditsPerMonth": 300,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -246,7 +252,9 @@
         "marketplaceFeePct": 30,
         "crmEmailsPerDay": 0,
         "workflowRunsPerMonth": 0,
-        "assistCreditsPerMonth": 300
+        "assistCreditsPerMonth": 300,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -307,7 +315,9 @@
         "marketplaceFeePct": 30,
         "crmEmailsPerDay": 0,
         "workflowRunsPerMonth": 0,
-        "assistCreditsPerMonth": 300
+        "assistCreditsPerMonth": 300,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -373,7 +383,9 @@
         "marketplaceFeePct": 30,
         "crmEmailsPerDay": 0,
         "workflowRunsPerMonth": 0,
-        "assistCreditsPerMonth": 300
+        "assistCreditsPerMonth": 300,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -433,13 +445,15 @@
         "productsPerHost": 100,
         "inventoryLocations": 1,
         "posRegisters": 0,
-        "transactionFeePhysicalPct": 2,
-        "transactionFeeDigitalPct": 5,
+        "transactionFeePhysicalPct": 1,
+        "transactionFeeDigitalPct": 3,
         "formSubmissionsPerMonth": 200,
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 35,
         "workflowRunsPerMonth": 500,
-        "assistCreditsPerMonth": 750
+        "assistCreditsPerMonth": 750,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -499,13 +513,15 @@
         "productsPerHost": 100,
         "inventoryLocations": 1,
         "posRegisters": 0,
-        "transactionFeePhysicalPct": 2,
-        "transactionFeeDigitalPct": 5,
+        "transactionFeePhysicalPct": 1,
+        "transactionFeeDigitalPct": 3,
         "formSubmissionsPerMonth": 200,
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 35,
         "workflowRunsPerMonth": 500,
-        "assistCreditsPerMonth": 750
+        "assistCreditsPerMonth": 750,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -570,13 +586,15 @@
         "productsPerHost": 100,
         "inventoryLocations": 1,
         "posRegisters": 0,
-        "transactionFeePhysicalPct": 2,
-        "transactionFeeDigitalPct": 5,
+        "transactionFeePhysicalPct": 1,
+        "transactionFeeDigitalPct": 3,
         "formSubmissionsPerMonth": 200,
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 35,
         "workflowRunsPerMonth": 500,
-        "assistCreditsPerMonth": 750
+        "assistCreditsPerMonth": 750,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -636,13 +654,15 @@
         "productsPerHost": 100,
         "inventoryLocations": 1,
         "posRegisters": 0,
-        "transactionFeePhysicalPct": 2,
-        "transactionFeeDigitalPct": 5,
+        "transactionFeePhysicalPct": 1,
+        "transactionFeeDigitalPct": 3,
         "formSubmissionsPerMonth": 200,
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 35,
         "workflowRunsPerMonth": 500,
-        "assistCreditsPerMonth": 750
+        "assistCreditsPerMonth": 750,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -697,13 +717,15 @@
         "productsPerHost": 100,
         "inventoryLocations": 1,
         "posRegisters": 0,
-        "transactionFeePhysicalPct": 2,
-        "transactionFeeDigitalPct": 5,
+        "transactionFeePhysicalPct": 1,
+        "transactionFeeDigitalPct": 3,
         "formSubmissionsPerMonth": 200,
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 35,
         "workflowRunsPerMonth": 500,
-        "assistCreditsPerMonth": 750
+        "assistCreditsPerMonth": 750,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -763,13 +785,15 @@
         "productsPerHost": 100,
         "inventoryLocations": 1,
         "posRegisters": 0,
-        "transactionFeePhysicalPct": 2,
-        "transactionFeeDigitalPct": 5,
+        "transactionFeePhysicalPct": 1,
+        "transactionFeeDigitalPct": 3,
         "formSubmissionsPerMonth": 200,
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 35,
         "workflowRunsPerMonth": 500,
-        "assistCreditsPerMonth": 750
+        "assistCreditsPerMonth": 750,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -829,13 +853,15 @@
         "productsPerHost": null,
         "inventoryLocations": 2,
         "posRegisters": 1,
-        "transactionFeePhysicalPct": 0.5,
-        "transactionFeeDigitalPct": 3,
+        "transactionFeePhysicalPct": 0,
+        "transactionFeeDigitalPct": 1,
         "formSubmissionsPerMonth": 1000,
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 150,
         "workflowRunsPerMonth": 5000,
-        "assistCreditsPerMonth": 2750
+        "assistCreditsPerMonth": 2750,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -895,13 +921,15 @@
         "productsPerHost": null,
         "inventoryLocations": 2,
         "posRegisters": 1,
-        "transactionFeePhysicalPct": 0.5,
-        "transactionFeeDigitalPct": 3,
+        "transactionFeePhysicalPct": 0,
+        "transactionFeeDigitalPct": 1,
         "formSubmissionsPerMonth": 1000,
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 150,
         "workflowRunsPerMonth": 5000,
-        "assistCreditsPerMonth": 2750
+        "assistCreditsPerMonth": 2750,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -966,13 +994,15 @@
         "productsPerHost": null,
         "inventoryLocations": 2,
         "posRegisters": 1,
-        "transactionFeePhysicalPct": 0.5,
-        "transactionFeeDigitalPct": 3,
+        "transactionFeePhysicalPct": 0,
+        "transactionFeeDigitalPct": 1,
         "formSubmissionsPerMonth": 1000,
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 150,
         "workflowRunsPerMonth": 5000,
-        "assistCreditsPerMonth": 2750
+        "assistCreditsPerMonth": 2750,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -1032,13 +1062,15 @@
         "productsPerHost": null,
         "inventoryLocations": 2,
         "posRegisters": 1,
-        "transactionFeePhysicalPct": 0.5,
-        "transactionFeeDigitalPct": 3,
+        "transactionFeePhysicalPct": 0,
+        "transactionFeeDigitalPct": 1,
         "formSubmissionsPerMonth": 1000,
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 150,
         "workflowRunsPerMonth": 5000,
-        "assistCreditsPerMonth": 2750
+        "assistCreditsPerMonth": 2750,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -1093,13 +1125,15 @@
         "productsPerHost": null,
         "inventoryLocations": 2,
         "posRegisters": 1,
-        "transactionFeePhysicalPct": 0.5,
-        "transactionFeeDigitalPct": 3,
+        "transactionFeePhysicalPct": 0,
+        "transactionFeeDigitalPct": 1,
         "formSubmissionsPerMonth": 1000,
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 150,
         "workflowRunsPerMonth": 5000,
-        "assistCreditsPerMonth": 2750
+        "assistCreditsPerMonth": 2750,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -1159,13 +1193,15 @@
         "productsPerHost": null,
         "inventoryLocations": 2,
         "posRegisters": 1,
-        "transactionFeePhysicalPct": 0.5,
-        "transactionFeeDigitalPct": 3,
+        "transactionFeePhysicalPct": 0,
+        "transactionFeeDigitalPct": 1,
         "formSubmissionsPerMonth": 1000,
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 150,
         "workflowRunsPerMonth": 5000,
-        "assistCreditsPerMonth": 2750
+        "assistCreditsPerMonth": 2750,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -1186,798 +1222,6 @@
         "billedCents": 1049,
         "storageUsd": 0.1745,
         "pageViewsUsd": 10.246270015797789,
-        "formsUsd": 0.06457399999999999
-      }
-    },
-    {
-      "name": "business: inside every band",
-      "plan": "business",
-      "month": "2026-10",
-      "quotas": {
-        "hostLimit": 10,
-        "screensPerHost": null,
-        "sharedLayoutsPerHost": null,
-        "templatesPerHost": null,
-        "storagePerHostMb": 10240,
-        "membersPerHost": 5,
-        "managersPerOrg": 5,
-        "maxManagersPerOrg": 100,
-        "maxMembersPerHost": 100,
-        "bandwidthGb": 45,
-        "formsPerHost": 100,
-        "componentsPerHost": null,
-        "variablesPerHost": 1000,
-        "functionsPerHost": 250,
-        "workflowsPerHost": 100,
-        "servicesPerHost": null,
-        "redirectsPerHost": null,
-        "contactsPerHost": 30000,
-        "maxCrmRecords": null,
-        "emailSendsPerMonth": 15000,
-        "actionRunsPerMonth": 50000,
-        "apiRequestsPerMonth": 1500,
-        "apiRequestsPerMinutePerOrg": 600,
-        "maxApiRequestsPerMonth": null,
-        "datasetsPerOrg": 10,
-        "maxDatasetsPerOrg": 250,
-        "recordsPerDataset": 100000,
-        "dataStorageMbPerOrg": 10240,
-        "productsPerHost": 10000,
-        "inventoryLocations": 4,
-        "posRegisters": 2,
-        "transactionFeePhysicalPct": 0,
-        "transactionFeeDigitalPct": 2,
-        "formSubmissionsPerMonth": 5000,
-        "marketplaceFeePct": 20,
-        "crmEmailsPerDay": 200,
-        "workflowRunsPerMonth": 50000,
-        "assistCreditsPerMonth": 7500
-      },
-      "sites": [
-        {
-          "storageBytes": 536870912,
-          "pageViews": 500,
-          "forms": 5
-        },
-        {
-          "storageBytes": 536870912,
-          "pageViews": 500,
-          "forms": 5
-        }
-      ],
-      "orgLibraryBytes": 0,
-      "libraryBilled": true,
-      "expect": {
-        "billed": true,
-        "billedCents": 0,
-        "storageUsd": 0,
-        "pageViewsUsd": 0,
-        "formsUsd": 0
-      }
-    },
-    {
-      "name": "business: storage over",
-      "plan": "business",
-      "month": "2026-10",
-      "quotas": {
-        "hostLimit": 10,
-        "screensPerHost": null,
-        "sharedLayoutsPerHost": null,
-        "templatesPerHost": null,
-        "storagePerHostMb": 10240,
-        "membersPerHost": 5,
-        "managersPerOrg": 5,
-        "maxManagersPerOrg": 100,
-        "maxMembersPerHost": 100,
-        "bandwidthGb": 45,
-        "formsPerHost": 100,
-        "componentsPerHost": null,
-        "variablesPerHost": 1000,
-        "functionsPerHost": 250,
-        "workflowsPerHost": 100,
-        "servicesPerHost": null,
-        "redirectsPerHost": null,
-        "contactsPerHost": 30000,
-        "maxCrmRecords": null,
-        "emailSendsPerMonth": 15000,
-        "actionRunsPerMonth": 50000,
-        "apiRequestsPerMonth": 1500,
-        "apiRequestsPerMinutePerOrg": 600,
-        "maxApiRequestsPerMonth": null,
-        "datasetsPerOrg": 10,
-        "maxDatasetsPerOrg": 250,
-        "recordsPerDataset": 100000,
-        "dataStorageMbPerOrg": 10240,
-        "productsPerHost": 10000,
-        "inventoryLocations": 4,
-        "posRegisters": 2,
-        "transactionFeePhysicalPct": 0,
-        "transactionFeeDigitalPct": 2,
-        "formSubmissionsPerMonth": 5000,
-        "marketplaceFeePct": 20,
-        "crmEmailsPerDay": 200,
-        "workflowRunsPerMonth": 50000,
-        "assistCreditsPerMonth": 7500
-      },
-      "sites": [
-        {
-          "storageBytes": 37580963840,
-          "pageViews": 333,
-          "forms": 3
-        },
-        {
-          "storageBytes": 37580963840,
-          "pageViews": 333,
-          "forms": 3
-        },
-        {
-          "storageBytes": 37580963840,
-          "pageViews": 333,
-          "forms": 3
-        }
-      ],
-      "orgLibraryBytes": 0,
-      "libraryBilled": true,
-      "expect": {
-        "billed": true,
-        "billedCents": 17,
-        "storageUsd": 0.1745,
-        "pageViewsUsd": 0,
-        "formsUsd": 0
-      }
-    },
-    {
-      "name": "business: page views over",
-      "plan": "business",
-      "month": "2026-10",
-      "quotas": {
-        "hostLimit": 10,
-        "screensPerHost": null,
-        "sharedLayoutsPerHost": null,
-        "templatesPerHost": null,
-        "storagePerHostMb": 10240,
-        "membersPerHost": 5,
-        "managersPerOrg": 5,
-        "maxManagersPerOrg": 100,
-        "maxMembersPerHost": 100,
-        "bandwidthGb": 45,
-        "formsPerHost": 100,
-        "componentsPerHost": null,
-        "variablesPerHost": 1000,
-        "functionsPerHost": 250,
-        "workflowsPerHost": 100,
-        "servicesPerHost": null,
-        "redirectsPerHost": null,
-        "contactsPerHost": 30000,
-        "maxCrmRecords": null,
-        "emailSendsPerMonth": 15000,
-        "actionRunsPerMonth": 50000,
-        "apiRequestsPerMonth": 1500,
-        "apiRequestsPerMinutePerOrg": 600,
-        "maxApiRequestsPerMonth": null,
-        "datasetsPerOrg": 10,
-        "maxDatasetsPerOrg": 250,
-        "recordsPerDataset": 100000,
-        "dataStorageMbPerOrg": 10240,
-        "productsPerHost": 10000,
-        "inventoryLocations": 4,
-        "posRegisters": 2,
-        "transactionFeePhysicalPct": 0,
-        "transactionFeeDigitalPct": 2,
-        "formSubmissionsPerMonth": 5000,
-        "marketplaceFeePct": 20,
-        "crmEmailsPerDay": 200,
-        "workflowRunsPerMonth": 50000,
-        "assistCreditsPerMonth": 7500
-      },
-      "sites": [
-        {
-          "storageBytes": 536870912,
-          "pageViews": 29467,
-          "forms": 5
-        },
-        {
-          "storageBytes": 536870912,
-          "pageViews": 29467,
-          "forms": 5
-        }
-      ],
-      "orgLibraryBytes": 0,
-      "libraryBilled": true,
-      "expect": {
-        "billed": true,
-        "billedCents": 1025,
-        "storageUsd": 0,
-        "pageViewsUsd": 10.245874028436019,
-        "formsUsd": 0
-      }
-    },
-    {
-      "name": "business: forms over",
-      "plan": "business",
-      "month": "2026-10",
-      "quotas": {
-        "hostLimit": 10,
-        "screensPerHost": null,
-        "sharedLayoutsPerHost": null,
-        "templatesPerHost": null,
-        "storagePerHostMb": 10240,
-        "membersPerHost": 5,
-        "managersPerOrg": 5,
-        "maxManagersPerOrg": 100,
-        "maxMembersPerHost": 100,
-        "bandwidthGb": 45,
-        "formsPerHost": 100,
-        "componentsPerHost": null,
-        "variablesPerHost": 1000,
-        "functionsPerHost": 250,
-        "workflowsPerHost": 100,
-        "servicesPerHost": null,
-        "redirectsPerHost": null,
-        "contactsPerHost": 30000,
-        "maxCrmRecords": null,
-        "emailSendsPerMonth": 15000,
-        "actionRunsPerMonth": 50000,
-        "apiRequestsPerMonth": 1500,
-        "apiRequestsPerMinutePerOrg": 600,
-        "maxApiRequestsPerMonth": null,
-        "datasetsPerOrg": 10,
-        "maxDatasetsPerOrg": 250,
-        "recordsPerDataset": 100000,
-        "dataStorageMbPerOrg": 10240,
-        "productsPerHost": 10000,
-        "inventoryLocations": 4,
-        "posRegisters": 2,
-        "transactionFeePhysicalPct": 0,
-        "transactionFeeDigitalPct": 2,
-        "formSubmissionsPerMonth": 5000,
-        "marketplaceFeePct": 20,
-        "crmEmailsPerDay": 200,
-        "workflowRunsPerMonth": 50000,
-        "assistCreditsPerMonth": 7500
-      },
-      "sites": [
-        {
-          "storageBytes": 1073741824,
-          "pageViews": 1000,
-          "forms": 50777
-        }
-      ],
-      "orgLibraryBytes": 0,
-      "libraryBilled": true,
-      "expect": {
-        "billed": true,
-        "billedCents": 6,
-        "storageUsd": 0,
-        "pageViewsUsd": 0,
-        "formsUsd": 0.06449099999999999
-      }
-    },
-    {
-      "name": "business: all over with a library, library billed",
-      "plan": "business",
-      "month": "2026-10",
-      "quotas": {
-        "hostLimit": 10,
-        "screensPerHost": null,
-        "sharedLayoutsPerHost": null,
-        "templatesPerHost": null,
-        "storagePerHostMb": 10240,
-        "membersPerHost": 5,
-        "managersPerOrg": 5,
-        "maxManagersPerOrg": 100,
-        "maxMembersPerHost": 100,
-        "bandwidthGb": 45,
-        "formsPerHost": 100,
-        "componentsPerHost": null,
-        "variablesPerHost": 1000,
-        "functionsPerHost": 250,
-        "workflowsPerHost": 100,
-        "servicesPerHost": null,
-        "redirectsPerHost": null,
-        "contactsPerHost": 30000,
-        "maxCrmRecords": null,
-        "emailSendsPerMonth": 15000,
-        "actionRunsPerMonth": 50000,
-        "apiRequestsPerMonth": 1500,
-        "apiRequestsPerMinutePerOrg": 600,
-        "maxApiRequestsPerMonth": null,
-        "datasetsPerOrg": 10,
-        "maxDatasetsPerOrg": 250,
-        "recordsPerDataset": 100000,
-        "dataStorageMbPerOrg": 10240,
-        "productsPerHost": 10000,
-        "inventoryLocations": 4,
-        "posRegisters": 2,
-        "transactionFeePhysicalPct": 0,
-        "transactionFeeDigitalPct": 2,
-        "formSubmissionsPerMonth": 5000,
-        "marketplaceFeePct": 20,
-        "crmEmailsPerDay": 200,
-        "workflowRunsPerMonth": 50000,
-        "assistCreditsPerMonth": 7500
-      },
-      "sites": [
-        {
-          "storageBytes": 56371445760,
-          "pageViews": 29467,
-          "forms": 25389
-        },
-        {
-          "storageBytes": 56371445760,
-          "pageViews": 29467,
-          "forms": 25389
-        }
-      ],
-      "orgLibraryBytes": 3221225472,
-      "libraryBilled": true,
-      "expect": {
-        "billed": true,
-        "billedCents": 1059,
-        "storageUsd": 0.2792,
-        "pageViewsUsd": 10.245874028436019,
-        "formsUsd": 0.06457399999999999
-      }
-    },
-    {
-      "name": "business: all over with a library, library not billed yet",
-      "plan": "business",
-      "month": "2026-10",
-      "quotas": {
-        "hostLimit": 10,
-        "screensPerHost": null,
-        "sharedLayoutsPerHost": null,
-        "templatesPerHost": null,
-        "storagePerHostMb": 10240,
-        "membersPerHost": 5,
-        "managersPerOrg": 5,
-        "maxManagersPerOrg": 100,
-        "maxMembersPerHost": 100,
-        "bandwidthGb": 45,
-        "formsPerHost": 100,
-        "componentsPerHost": null,
-        "variablesPerHost": 1000,
-        "functionsPerHost": 250,
-        "workflowsPerHost": 100,
-        "servicesPerHost": null,
-        "redirectsPerHost": null,
-        "contactsPerHost": 30000,
-        "maxCrmRecords": null,
-        "emailSendsPerMonth": 15000,
-        "actionRunsPerMonth": 50000,
-        "apiRequestsPerMonth": 1500,
-        "apiRequestsPerMinutePerOrg": 600,
-        "maxApiRequestsPerMonth": null,
-        "datasetsPerOrg": 10,
-        "maxDatasetsPerOrg": 250,
-        "recordsPerDataset": 100000,
-        "dataStorageMbPerOrg": 10240,
-        "productsPerHost": 10000,
-        "inventoryLocations": 4,
-        "posRegisters": 2,
-        "transactionFeePhysicalPct": 0,
-        "transactionFeeDigitalPct": 2,
-        "formSubmissionsPerMonth": 5000,
-        "marketplaceFeePct": 20,
-        "crmEmailsPerDay": 200,
-        "workflowRunsPerMonth": 50000,
-        "assistCreditsPerMonth": 7500
-      },
-      "sites": [
-        {
-          "storageBytes": 56371445760,
-          "pageViews": 29467,
-          "forms": 25389
-        },
-        {
-          "storageBytes": 56371445760,
-          "pageViews": 29467,
-          "forms": 25389
-        }
-      ],
-      "orgLibraryBytes": 3221225472,
-      "libraryBilled": false,
-      "expect": {
-        "billed": true,
-        "billedCents": 1048,
-        "storageUsd": 0.1745,
-        "pageViewsUsd": 10.245874028436019,
-        "formsUsd": 0.06457399999999999
-      }
-    },
-    {
-      "name": "advanced: inside every band",
-      "plan": "advanced",
-      "month": "2026-10",
-      "quotas": {
-        "hostLimit": 25,
-        "screensPerHost": null,
-        "sharedLayoutsPerHost": null,
-        "templatesPerHost": null,
-        "storagePerHostMb": 20480,
-        "membersPerHost": 5,
-        "managersPerOrg": 10,
-        "maxManagersPerOrg": 250,
-        "maxMembersPerHost": 250,
-        "bandwidthGb": 80,
-        "formsPerHost": 500,
-        "componentsPerHost": null,
-        "variablesPerHost": null,
-        "functionsPerHost": 1000,
-        "workflowsPerHost": 500,
-        "servicesPerHost": null,
-        "redirectsPerHost": null,
-        "contactsPerHost": 150000,
-        "maxCrmRecords": null,
-        "emailSendsPerMonth": 65000,
-        "actionRunsPerMonth": 250000,
-        "apiRequestsPerMonth": 17000,
-        "apiRequestsPerMinutePerOrg": 2400,
-        "maxApiRequestsPerMonth": null,
-        "datasetsPerOrg": 25,
-        "maxDatasetsPerOrg": 1000,
-        "recordsPerDataset": 1000000,
-        "dataStorageMbPerOrg": 51200,
-        "productsPerHost": null,
-        "inventoryLocations": 10,
-        "posRegisters": 5,
-        "transactionFeePhysicalPct": 0,
-        "transactionFeeDigitalPct": 0,
-        "formSubmissionsPerMonth": 10000,
-        "marketplaceFeePct": 20,
-        "crmEmailsPerDay": 500,
-        "workflowRunsPerMonth": 500000,
-        "assistCreditsPerMonth": 13000
-      },
-      "sites": [
-        {
-          "storageBytes": 536870912,
-          "pageViews": 500,
-          "forms": 5
-        },
-        {
-          "storageBytes": 536870912,
-          "pageViews": 500,
-          "forms": 5
-        }
-      ],
-      "orgLibraryBytes": 0,
-      "libraryBilled": true,
-      "expect": {
-        "billed": true,
-        "billedCents": 0,
-        "storageUsd": 0,
-        "pageViewsUsd": 0,
-        "formsUsd": 0
-      }
-    },
-    {
-      "name": "advanced: storage over",
-      "plan": "advanced",
-      "month": "2026-10",
-      "quotas": {
-        "hostLimit": 25,
-        "screensPerHost": null,
-        "sharedLayoutsPerHost": null,
-        "templatesPerHost": null,
-        "storagePerHostMb": 20480,
-        "membersPerHost": 5,
-        "managersPerOrg": 10,
-        "maxManagersPerOrg": 250,
-        "maxMembersPerHost": 250,
-        "bandwidthGb": 80,
-        "formsPerHost": 500,
-        "componentsPerHost": null,
-        "variablesPerHost": null,
-        "functionsPerHost": 1000,
-        "workflowsPerHost": 500,
-        "servicesPerHost": null,
-        "redirectsPerHost": null,
-        "contactsPerHost": 150000,
-        "maxCrmRecords": null,
-        "emailSendsPerMonth": 65000,
-        "actionRunsPerMonth": 250000,
-        "apiRequestsPerMonth": 17000,
-        "apiRequestsPerMinutePerOrg": 2400,
-        "maxApiRequestsPerMonth": null,
-        "datasetsPerOrg": 25,
-        "maxDatasetsPerOrg": 1000,
-        "recordsPerDataset": 1000000,
-        "dataStorageMbPerOrg": 51200,
-        "productsPerHost": null,
-        "inventoryLocations": 10,
-        "posRegisters": 5,
-        "transactionFeePhysicalPct": 0,
-        "transactionFeeDigitalPct": 0,
-        "formSubmissionsPerMonth": 10000,
-        "marketplaceFeePct": 20,
-        "crmEmailsPerDay": 500,
-        "workflowRunsPerMonth": 500000,
-        "assistCreditsPerMonth": 13000
-      },
-      "sites": [
-        {
-          "storageBytes": 180746540373,
-          "pageViews": 333,
-          "forms": 3
-        },
-        {
-          "storageBytes": 180746540373,
-          "pageViews": 333,
-          "forms": 3
-        },
-        {
-          "storageBytes": 180746540373,
-          "pageViews": 333,
-          "forms": 3
-        }
-      ],
-      "orgLibraryBytes": 0,
-      "libraryBilled": true,
-      "expect": {
-        "billed": true,
-        "billedCents": 17,
-        "storageUsd": 0.17449999996749685,
-        "pageViewsUsd": 0,
-        "formsUsd": 0
-      }
-    },
-    {
-      "name": "advanced: page views over",
-      "plan": "advanced",
-      "month": "2026-10",
-      "quotas": {
-        "hostLimit": 25,
-        "screensPerHost": null,
-        "sharedLayoutsPerHost": null,
-        "templatesPerHost": null,
-        "storagePerHostMb": 20480,
-        "membersPerHost": 5,
-        "managersPerOrg": 10,
-        "maxManagersPerOrg": 250,
-        "maxMembersPerHost": 250,
-        "bandwidthGb": 80,
-        "formsPerHost": 500,
-        "componentsPerHost": null,
-        "variablesPerHost": null,
-        "functionsPerHost": 1000,
-        "workflowsPerHost": 500,
-        "servicesPerHost": null,
-        "redirectsPerHost": null,
-        "contactsPerHost": 150000,
-        "maxCrmRecords": null,
-        "emailSendsPerMonth": 65000,
-        "actionRunsPerMonth": 250000,
-        "apiRequestsPerMonth": 17000,
-        "apiRequestsPerMinutePerOrg": 2400,
-        "maxApiRequestsPerMonth": null,
-        "datasetsPerOrg": 25,
-        "maxDatasetsPerOrg": 1000,
-        "recordsPerDataset": 1000000,
-        "dataStorageMbPerOrg": 51200,
-        "productsPerHost": null,
-        "inventoryLocations": 10,
-        "posRegisters": 5,
-        "transactionFeePhysicalPct": 0,
-        "transactionFeeDigitalPct": 0,
-        "formSubmissionsPerMonth": 10000,
-        "marketplaceFeePct": 20,
-        "crmEmailsPerDay": 500,
-        "workflowRunsPerMonth": 500000,
-        "assistCreditsPerMonth": 13000
-      },
-      "sites": [
-        {
-          "storageBytes": 536870912,
-          "pageViews": 47585,
-          "forms": 5
-        },
-        {
-          "storageBytes": 536870912,
-          "pageViews": 47585,
-          "forms": 5
-        }
-      ],
-      "orgLibraryBytes": 0,
-      "libraryBilled": true,
-      "expect": {
-        "billed": true,
-        "billedCents": 1025,
-        "storageUsd": 0,
-        "pageViewsUsd": 10.24559605055292,
-        "formsUsd": 0
-      }
-    },
-    {
-      "name": "advanced: forms over",
-      "plan": "advanced",
-      "month": "2026-10",
-      "quotas": {
-        "hostLimit": 25,
-        "screensPerHost": null,
-        "sharedLayoutsPerHost": null,
-        "templatesPerHost": null,
-        "storagePerHostMb": 20480,
-        "membersPerHost": 5,
-        "managersPerOrg": 10,
-        "maxManagersPerOrg": 250,
-        "maxMembersPerHost": 250,
-        "bandwidthGb": 80,
-        "formsPerHost": 500,
-        "componentsPerHost": null,
-        "variablesPerHost": null,
-        "functionsPerHost": 1000,
-        "workflowsPerHost": 500,
-        "servicesPerHost": null,
-        "redirectsPerHost": null,
-        "contactsPerHost": 150000,
-        "maxCrmRecords": null,
-        "emailSendsPerMonth": 65000,
-        "actionRunsPerMonth": 250000,
-        "apiRequestsPerMonth": 17000,
-        "apiRequestsPerMinutePerOrg": 2400,
-        "maxApiRequestsPerMonth": null,
-        "datasetsPerOrg": 25,
-        "maxDatasetsPerOrg": 1000,
-        "recordsPerDataset": 1000000,
-        "dataStorageMbPerOrg": 51200,
-        "productsPerHost": null,
-        "inventoryLocations": 10,
-        "posRegisters": 5,
-        "transactionFeePhysicalPct": 0,
-        "transactionFeeDigitalPct": 0,
-        "formSubmissionsPerMonth": 10000,
-        "marketplaceFeePct": 20,
-        "crmEmailsPerDay": 500,
-        "workflowRunsPerMonth": 500000,
-        "assistCreditsPerMonth": 13000
-      },
-      "sites": [
-        {
-          "storageBytes": 1073741824,
-          "pageViews": 1000,
-          "forms": 250777
-        }
-      ],
-      "orgLibraryBytes": 0,
-      "libraryBilled": true,
-      "expect": {
-        "billed": true,
-        "billedCents": 6,
-        "storageUsd": 0,
-        "pageViewsUsd": 0,
-        "formsUsd": 0.06449099999999999
-      }
-    },
-    {
-      "name": "advanced: all over with a library, library billed",
-      "plan": "advanced",
-      "month": "2026-10",
-      "quotas": {
-        "hostLimit": 25,
-        "screensPerHost": null,
-        "sharedLayoutsPerHost": null,
-        "templatesPerHost": null,
-        "storagePerHostMb": 20480,
-        "membersPerHost": 5,
-        "managersPerOrg": 10,
-        "maxManagersPerOrg": 250,
-        "maxMembersPerHost": 250,
-        "bandwidthGb": 80,
-        "formsPerHost": 500,
-        "componentsPerHost": null,
-        "variablesPerHost": null,
-        "functionsPerHost": 1000,
-        "workflowsPerHost": 500,
-        "servicesPerHost": null,
-        "redirectsPerHost": null,
-        "contactsPerHost": 150000,
-        "maxCrmRecords": null,
-        "emailSendsPerMonth": 65000,
-        "actionRunsPerMonth": 250000,
-        "apiRequestsPerMonth": 17000,
-        "apiRequestsPerMinutePerOrg": 2400,
-        "maxApiRequestsPerMonth": null,
-        "datasetsPerOrg": 25,
-        "maxDatasetsPerOrg": 1000,
-        "recordsPerDataset": 1000000,
-        "dataStorageMbPerOrg": 51200,
-        "productsPerHost": null,
-        "inventoryLocations": 10,
-        "posRegisters": 5,
-        "transactionFeePhysicalPct": 0,
-        "transactionFeeDigitalPct": 0,
-        "formSubmissionsPerMonth": 10000,
-        "marketplaceFeePct": 20,
-        "crmEmailsPerDay": 500,
-        "workflowRunsPerMonth": 500000,
-        "assistCreditsPerMonth": 13000
-      },
-      "sites": [
-        {
-          "storageBytes": 271119810560,
-          "pageViews": 47585,
-          "forms": 125389
-        },
-        {
-          "storageBytes": 271119810560,
-          "pageViews": 47585,
-          "forms": 125389
-        }
-      ],
-      "orgLibraryBytes": 3221225472,
-      "libraryBilled": true,
-      "expect": {
-        "billed": true,
-        "billedCents": 1059,
-        "storageUsd": 0.2792,
-        "pageViewsUsd": 10.24559605055292,
-        "formsUsd": 0.06457399999999999
-      }
-    },
-    {
-      "name": "advanced: all over with a library, library not billed yet",
-      "plan": "advanced",
-      "month": "2026-10",
-      "quotas": {
-        "hostLimit": 25,
-        "screensPerHost": null,
-        "sharedLayoutsPerHost": null,
-        "templatesPerHost": null,
-        "storagePerHostMb": 20480,
-        "membersPerHost": 5,
-        "managersPerOrg": 10,
-        "maxManagersPerOrg": 250,
-        "maxMembersPerHost": 250,
-        "bandwidthGb": 80,
-        "formsPerHost": 500,
-        "componentsPerHost": null,
-        "variablesPerHost": null,
-        "functionsPerHost": 1000,
-        "workflowsPerHost": 500,
-        "servicesPerHost": null,
-        "redirectsPerHost": null,
-        "contactsPerHost": 150000,
-        "maxCrmRecords": null,
-        "emailSendsPerMonth": 65000,
-        "actionRunsPerMonth": 250000,
-        "apiRequestsPerMonth": 17000,
-        "apiRequestsPerMinutePerOrg": 2400,
-        "maxApiRequestsPerMonth": null,
-        "datasetsPerOrg": 25,
-        "maxDatasetsPerOrg": 1000,
-        "recordsPerDataset": 1000000,
-        "dataStorageMbPerOrg": 51200,
-        "productsPerHost": null,
-        "inventoryLocations": 10,
-        "posRegisters": 5,
-        "transactionFeePhysicalPct": 0,
-        "transactionFeeDigitalPct": 0,
-        "formSubmissionsPerMonth": 10000,
-        "marketplaceFeePct": 20,
-        "crmEmailsPerDay": 500,
-        "workflowRunsPerMonth": 500000,
-        "assistCreditsPerMonth": 13000
-      },
-      "sites": [
-        {
-          "storageBytes": 271119810560,
-          "pageViews": 47585,
-          "forms": 125389
-        },
-        {
-          "storageBytes": 271119810560,
-          "pageViews": 47585,
-          "forms": 125389
-        }
-      ],
-      "orgLibraryBytes": 3221225472,
-      "libraryBilled": false,
-      "expect": {
-        "billed": true,
-        "billedCents": 1048,
-        "storageUsd": 0.1745,
-        "pageViewsUsd": 10.24559605055292,
         "formsUsd": 0.06457399999999999
       }
     },
@@ -2023,7 +1267,9 @@
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 2000,
         "workflowRunsPerMonth": 4000000,
-        "assistCreditsPerMonth": 116000
+        "assistCreditsPerMonth": 116000,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -2089,7 +1335,9 @@
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 2000,
         "workflowRunsPerMonth": 4000000,
-        "assistCreditsPerMonth": 116000
+        "assistCreditsPerMonth": 116000,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -2160,7 +1408,9 @@
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 2000,
         "workflowRunsPerMonth": 4000000,
-        "assistCreditsPerMonth": 116000
+        "assistCreditsPerMonth": 116000,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -2226,7 +1476,9 @@
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 2000,
         "workflowRunsPerMonth": 4000000,
-        "assistCreditsPerMonth": 116000
+        "assistCreditsPerMonth": 116000,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -2287,7 +1539,9 @@
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 2000,
         "workflowRunsPerMonth": 4000000,
-        "assistCreditsPerMonth": 116000
+        "assistCreditsPerMonth": 116000,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -2353,7 +1607,9 @@
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 2000,
         "workflowRunsPerMonth": 4000000,
-        "assistCreditsPerMonth": 116000
+        "assistCreditsPerMonth": 116000,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "sites": [
         {
@@ -2420,7 +1676,9 @@
         "marketplaceFeePct": 30,
         "crmEmailsPerDay": 0,
         "workflowRunsPerMonth": 0,
-        "assistCreditsPerMonth": 300
+        "assistCreditsPerMonth": 300,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "records": {
         "total": 100,
@@ -2486,7 +1744,9 @@
         "marketplaceFeePct": 30,
         "crmEmailsPerDay": 0,
         "workflowRunsPerMonth": 0,
-        "assistCreditsPerMonth": 300
+        "assistCreditsPerMonth": 300,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "records": {
         "total": 101,
@@ -2552,7 +1812,9 @@
         "marketplaceFeePct": 30,
         "crmEmailsPerDay": 0,
         "workflowRunsPerMonth": 0,
-        "assistCreditsPerMonth": 300
+        "assistCreditsPerMonth": 300,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "records": {
         "total": 1334,
@@ -2618,7 +1880,9 @@
         "marketplaceFeePct": 30,
         "crmEmailsPerDay": 0,
         "workflowRunsPerMonth": 0,
-        "assistCreditsPerMonth": 300
+        "assistCreditsPerMonth": 300,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "records": {
         "total": 56889,
@@ -2678,13 +1942,15 @@
         "productsPerHost": 100,
         "inventoryLocations": 1,
         "posRegisters": 0,
-        "transactionFeePhysicalPct": 2,
-        "transactionFeeDigitalPct": 5,
+        "transactionFeePhysicalPct": 1,
+        "transactionFeeDigitalPct": 3,
         "formSubmissionsPerMonth": 200,
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 35,
         "workflowRunsPerMonth": 500,
-        "assistCreditsPerMonth": 750
+        "assistCreditsPerMonth": 750,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "records": {
         "total": 1000,
@@ -2744,13 +2010,15 @@
         "productsPerHost": 100,
         "inventoryLocations": 1,
         "posRegisters": 0,
-        "transactionFeePhysicalPct": 2,
-        "transactionFeeDigitalPct": 5,
+        "transactionFeePhysicalPct": 1,
+        "transactionFeeDigitalPct": 3,
         "formSubmissionsPerMonth": 200,
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 35,
         "workflowRunsPerMonth": 500,
-        "assistCreditsPerMonth": 750
+        "assistCreditsPerMonth": 750,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "records": {
         "total": 1001,
@@ -2810,13 +2078,15 @@
         "productsPerHost": 100,
         "inventoryLocations": 1,
         "posRegisters": 0,
-        "transactionFeePhysicalPct": 2,
-        "transactionFeeDigitalPct": 5,
+        "transactionFeePhysicalPct": 1,
+        "transactionFeeDigitalPct": 3,
         "formSubmissionsPerMonth": 200,
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 35,
         "workflowRunsPerMonth": 500,
-        "assistCreditsPerMonth": 750
+        "assistCreditsPerMonth": 750,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "records": {
         "total": 2234,
@@ -2876,13 +2146,15 @@
         "productsPerHost": 100,
         "inventoryLocations": 1,
         "posRegisters": 0,
-        "transactionFeePhysicalPct": 2,
-        "transactionFeeDigitalPct": 5,
+        "transactionFeePhysicalPct": 1,
+        "transactionFeeDigitalPct": 3,
         "formSubmissionsPerMonth": 200,
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 35,
         "workflowRunsPerMonth": 500,
-        "assistCreditsPerMonth": 750
+        "assistCreditsPerMonth": 750,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "records": {
         "total": 57789,
@@ -2942,13 +2214,15 @@
         "productsPerHost": null,
         "inventoryLocations": 2,
         "posRegisters": 1,
-        "transactionFeePhysicalPct": 0.5,
-        "transactionFeeDigitalPct": 3,
+        "transactionFeePhysicalPct": 0,
+        "transactionFeeDigitalPct": 1,
         "formSubmissionsPerMonth": 1000,
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 150,
         "workflowRunsPerMonth": 5000,
-        "assistCreditsPerMonth": 2750
+        "assistCreditsPerMonth": 2750,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "records": {
         "total": 10000,
@@ -3008,13 +2282,15 @@
         "productsPerHost": null,
         "inventoryLocations": 2,
         "posRegisters": 1,
-        "transactionFeePhysicalPct": 0.5,
-        "transactionFeeDigitalPct": 3,
+        "transactionFeePhysicalPct": 0,
+        "transactionFeeDigitalPct": 1,
         "formSubmissionsPerMonth": 1000,
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 150,
         "workflowRunsPerMonth": 5000,
-        "assistCreditsPerMonth": 2750
+        "assistCreditsPerMonth": 2750,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "records": {
         "total": 10001,
@@ -3074,13 +2350,15 @@
         "productsPerHost": null,
         "inventoryLocations": 2,
         "posRegisters": 1,
-        "transactionFeePhysicalPct": 0.5,
-        "transactionFeeDigitalPct": 3,
+        "transactionFeePhysicalPct": 0,
+        "transactionFeeDigitalPct": 1,
         "formSubmissionsPerMonth": 1000,
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 150,
         "workflowRunsPerMonth": 5000,
-        "assistCreditsPerMonth": 2750
+        "assistCreditsPerMonth": 2750,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "records": {
         "total": 11234,
@@ -3140,13 +2418,15 @@
         "productsPerHost": null,
         "inventoryLocations": 2,
         "posRegisters": 1,
-        "transactionFeePhysicalPct": 0.5,
-        "transactionFeeDigitalPct": 3,
+        "transactionFeePhysicalPct": 0,
+        "transactionFeeDigitalPct": 1,
         "formSubmissionsPerMonth": 1000,
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 150,
         "workflowRunsPerMonth": 5000,
-        "assistCreditsPerMonth": 2750
+        "assistCreditsPerMonth": 2750,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "records": {
         "total": 66789,
@@ -3169,534 +2449,6 @@
         "emailOverage": 56789,
         "emailRate": 2.25,
         "emailUsd": 127.78
-      }
-    },
-    {
-      "name": "business: 0 past each band",
-      "plan": "business",
-      "quotas": {
-        "hostLimit": 10,
-        "screensPerHost": null,
-        "sharedLayoutsPerHost": null,
-        "templatesPerHost": null,
-        "storagePerHostMb": 10240,
-        "membersPerHost": 5,
-        "managersPerOrg": 5,
-        "maxManagersPerOrg": 100,
-        "maxMembersPerHost": 100,
-        "bandwidthGb": 45,
-        "formsPerHost": 100,
-        "componentsPerHost": null,
-        "variablesPerHost": 1000,
-        "functionsPerHost": 250,
-        "workflowsPerHost": 100,
-        "servicesPerHost": null,
-        "redirectsPerHost": null,
-        "contactsPerHost": 30000,
-        "maxCrmRecords": null,
-        "emailSendsPerMonth": 15000,
-        "actionRunsPerMonth": 50000,
-        "apiRequestsPerMonth": 1500,
-        "apiRequestsPerMinutePerOrg": 600,
-        "maxApiRequestsPerMonth": null,
-        "datasetsPerOrg": 10,
-        "maxDatasetsPerOrg": 250,
-        "recordsPerDataset": 100000,
-        "dataStorageMbPerOrg": 10240,
-        "productsPerHost": 10000,
-        "inventoryLocations": 4,
-        "posRegisters": 2,
-        "transactionFeePhysicalPct": 0,
-        "transactionFeeDigitalPct": 2,
-        "formSubmissionsPerMonth": 5000,
-        "marketplaceFeePct": 20,
-        "crmEmailsPerDay": 200,
-        "workflowRunsPerMonth": 50000,
-        "assistCreditsPerMonth": 7500
-      },
-      "records": {
-        "total": 30000,
-        "parts": {
-          "contacts": 15000,
-          "companies": 7500,
-          "deals": 7500
-        }
-      },
-      "apiRequests": 1500,
-      "emails": 15000,
-      "emailBand": 15000,
-      "expect": {
-        "recordsOverage": 0,
-        "recordsRate": 0.5,
-        "recordsUsd": 0,
-        "apiOverage": 0,
-        "apiRate": 0.5,
-        "apiUsd": 0,
-        "emailOverage": 0,
-        "emailRate": 2,
-        "emailUsd": 0
-      }
-    },
-    {
-      "name": "business: 1 past each band",
-      "plan": "business",
-      "quotas": {
-        "hostLimit": 10,
-        "screensPerHost": null,
-        "sharedLayoutsPerHost": null,
-        "templatesPerHost": null,
-        "storagePerHostMb": 10240,
-        "membersPerHost": 5,
-        "managersPerOrg": 5,
-        "maxManagersPerOrg": 100,
-        "maxMembersPerHost": 100,
-        "bandwidthGb": 45,
-        "formsPerHost": 100,
-        "componentsPerHost": null,
-        "variablesPerHost": 1000,
-        "functionsPerHost": 250,
-        "workflowsPerHost": 100,
-        "servicesPerHost": null,
-        "redirectsPerHost": null,
-        "contactsPerHost": 30000,
-        "maxCrmRecords": null,
-        "emailSendsPerMonth": 15000,
-        "actionRunsPerMonth": 50000,
-        "apiRequestsPerMonth": 1500,
-        "apiRequestsPerMinutePerOrg": 600,
-        "maxApiRequestsPerMonth": null,
-        "datasetsPerOrg": 10,
-        "maxDatasetsPerOrg": 250,
-        "recordsPerDataset": 100000,
-        "dataStorageMbPerOrg": 10240,
-        "productsPerHost": 10000,
-        "inventoryLocations": 4,
-        "posRegisters": 2,
-        "transactionFeePhysicalPct": 0,
-        "transactionFeeDigitalPct": 2,
-        "formSubmissionsPerMonth": 5000,
-        "marketplaceFeePct": 20,
-        "crmEmailsPerDay": 200,
-        "workflowRunsPerMonth": 50000,
-        "assistCreditsPerMonth": 7500
-      },
-      "records": {
-        "total": 30001,
-        "parts": {
-          "contacts": 15001,
-          "companies": 7500,
-          "deals": 7500
-        }
-      },
-      "apiRequests": 1501,
-      "emails": 15001,
-      "emailBand": 15000,
-      "expect": {
-        "recordsOverage": 1,
-        "recordsRate": 0.5,
-        "recordsUsd": 0,
-        "apiOverage": 1,
-        "apiRate": 0.5,
-        "apiUsd": 0,
-        "emailOverage": 1,
-        "emailRate": 2,
-        "emailUsd": 0
-      }
-    },
-    {
-      "name": "business: 1234 past each band",
-      "plan": "business",
-      "quotas": {
-        "hostLimit": 10,
-        "screensPerHost": null,
-        "sharedLayoutsPerHost": null,
-        "templatesPerHost": null,
-        "storagePerHostMb": 10240,
-        "membersPerHost": 5,
-        "managersPerOrg": 5,
-        "maxManagersPerOrg": 100,
-        "maxMembersPerHost": 100,
-        "bandwidthGb": 45,
-        "formsPerHost": 100,
-        "componentsPerHost": null,
-        "variablesPerHost": 1000,
-        "functionsPerHost": 250,
-        "workflowsPerHost": 100,
-        "servicesPerHost": null,
-        "redirectsPerHost": null,
-        "contactsPerHost": 30000,
-        "maxCrmRecords": null,
-        "emailSendsPerMonth": 15000,
-        "actionRunsPerMonth": 50000,
-        "apiRequestsPerMonth": 1500,
-        "apiRequestsPerMinutePerOrg": 600,
-        "maxApiRequestsPerMonth": null,
-        "datasetsPerOrg": 10,
-        "maxDatasetsPerOrg": 250,
-        "recordsPerDataset": 100000,
-        "dataStorageMbPerOrg": 10240,
-        "productsPerHost": 10000,
-        "inventoryLocations": 4,
-        "posRegisters": 2,
-        "transactionFeePhysicalPct": 0,
-        "transactionFeeDigitalPct": 2,
-        "formSubmissionsPerMonth": 5000,
-        "marketplaceFeePct": 20,
-        "crmEmailsPerDay": 200,
-        "workflowRunsPerMonth": 50000,
-        "assistCreditsPerMonth": 7500
-      },
-      "records": {
-        "total": 31234,
-        "parts": {
-          "contacts": 15617,
-          "companies": 7809,
-          "deals": 7808
-        }
-      },
-      "apiRequests": 2734,
-      "emails": 16234,
-      "emailBand": 15000,
-      "expect": {
-        "recordsOverage": 1234,
-        "recordsRate": 0.5,
-        "recordsUsd": 0.62,
-        "apiOverage": 1234,
-        "apiRate": 0.5,
-        "apiUsd": 0.62,
-        "emailOverage": 1234,
-        "emailRate": 2,
-        "emailUsd": 2.47
-      }
-    },
-    {
-      "name": "business: 56789 past each band",
-      "plan": "business",
-      "quotas": {
-        "hostLimit": 10,
-        "screensPerHost": null,
-        "sharedLayoutsPerHost": null,
-        "templatesPerHost": null,
-        "storagePerHostMb": 10240,
-        "membersPerHost": 5,
-        "managersPerOrg": 5,
-        "maxManagersPerOrg": 100,
-        "maxMembersPerHost": 100,
-        "bandwidthGb": 45,
-        "formsPerHost": 100,
-        "componentsPerHost": null,
-        "variablesPerHost": 1000,
-        "functionsPerHost": 250,
-        "workflowsPerHost": 100,
-        "servicesPerHost": null,
-        "redirectsPerHost": null,
-        "contactsPerHost": 30000,
-        "maxCrmRecords": null,
-        "emailSendsPerMonth": 15000,
-        "actionRunsPerMonth": 50000,
-        "apiRequestsPerMonth": 1500,
-        "apiRequestsPerMinutePerOrg": 600,
-        "maxApiRequestsPerMonth": null,
-        "datasetsPerOrg": 10,
-        "maxDatasetsPerOrg": 250,
-        "recordsPerDataset": 100000,
-        "dataStorageMbPerOrg": 10240,
-        "productsPerHost": 10000,
-        "inventoryLocations": 4,
-        "posRegisters": 2,
-        "transactionFeePhysicalPct": 0,
-        "transactionFeeDigitalPct": 2,
-        "formSubmissionsPerMonth": 5000,
-        "marketplaceFeePct": 20,
-        "crmEmailsPerDay": 200,
-        "workflowRunsPerMonth": 50000,
-        "assistCreditsPerMonth": 7500
-      },
-      "records": {
-        "total": 86789,
-        "parts": {
-          "contacts": 43395,
-          "companies": 21697,
-          "deals": 21697
-        }
-      },
-      "apiRequests": 58289,
-      "emails": 71789,
-      "emailBand": 15000,
-      "expect": {
-        "recordsOverage": 56789,
-        "recordsRate": 0.5,
-        "recordsUsd": 28.39,
-        "apiOverage": 56789,
-        "apiRate": 0.5,
-        "apiUsd": 28.39,
-        "emailOverage": 56789,
-        "emailRate": 2,
-        "emailUsd": 113.58
-      }
-    },
-    {
-      "name": "advanced: 0 past each band",
-      "plan": "advanced",
-      "quotas": {
-        "hostLimit": 25,
-        "screensPerHost": null,
-        "sharedLayoutsPerHost": null,
-        "templatesPerHost": null,
-        "storagePerHostMb": 20480,
-        "membersPerHost": 5,
-        "managersPerOrg": 10,
-        "maxManagersPerOrg": 250,
-        "maxMembersPerHost": 250,
-        "bandwidthGb": 80,
-        "formsPerHost": 500,
-        "componentsPerHost": null,
-        "variablesPerHost": null,
-        "functionsPerHost": 1000,
-        "workflowsPerHost": 500,
-        "servicesPerHost": null,
-        "redirectsPerHost": null,
-        "contactsPerHost": 150000,
-        "maxCrmRecords": null,
-        "emailSendsPerMonth": 65000,
-        "actionRunsPerMonth": 250000,
-        "apiRequestsPerMonth": 17000,
-        "apiRequestsPerMinutePerOrg": 2400,
-        "maxApiRequestsPerMonth": null,
-        "datasetsPerOrg": 25,
-        "maxDatasetsPerOrg": 1000,
-        "recordsPerDataset": 1000000,
-        "dataStorageMbPerOrg": 51200,
-        "productsPerHost": null,
-        "inventoryLocations": 10,
-        "posRegisters": 5,
-        "transactionFeePhysicalPct": 0,
-        "transactionFeeDigitalPct": 0,
-        "formSubmissionsPerMonth": 10000,
-        "marketplaceFeePct": 20,
-        "crmEmailsPerDay": 500,
-        "workflowRunsPerMonth": 500000,
-        "assistCreditsPerMonth": 13000
-      },
-      "records": {
-        "total": 150000,
-        "parts": {
-          "contacts": 75000,
-          "companies": 37500,
-          "deals": 37500
-        }
-      },
-      "apiRequests": 17000,
-      "emails": 65000,
-      "emailBand": 65000,
-      "expect": {
-        "recordsOverage": 0,
-        "recordsRate": 0.4,
-        "recordsUsd": 0,
-        "apiOverage": 0,
-        "apiRate": 0.5,
-        "apiUsd": 0,
-        "emailOverage": 0,
-        "emailRate": 1.85,
-        "emailUsd": 0
-      }
-    },
-    {
-      "name": "advanced: 1 past each band",
-      "plan": "advanced",
-      "quotas": {
-        "hostLimit": 25,
-        "screensPerHost": null,
-        "sharedLayoutsPerHost": null,
-        "templatesPerHost": null,
-        "storagePerHostMb": 20480,
-        "membersPerHost": 5,
-        "managersPerOrg": 10,
-        "maxManagersPerOrg": 250,
-        "maxMembersPerHost": 250,
-        "bandwidthGb": 80,
-        "formsPerHost": 500,
-        "componentsPerHost": null,
-        "variablesPerHost": null,
-        "functionsPerHost": 1000,
-        "workflowsPerHost": 500,
-        "servicesPerHost": null,
-        "redirectsPerHost": null,
-        "contactsPerHost": 150000,
-        "maxCrmRecords": null,
-        "emailSendsPerMonth": 65000,
-        "actionRunsPerMonth": 250000,
-        "apiRequestsPerMonth": 17000,
-        "apiRequestsPerMinutePerOrg": 2400,
-        "maxApiRequestsPerMonth": null,
-        "datasetsPerOrg": 25,
-        "maxDatasetsPerOrg": 1000,
-        "recordsPerDataset": 1000000,
-        "dataStorageMbPerOrg": 51200,
-        "productsPerHost": null,
-        "inventoryLocations": 10,
-        "posRegisters": 5,
-        "transactionFeePhysicalPct": 0,
-        "transactionFeeDigitalPct": 0,
-        "formSubmissionsPerMonth": 10000,
-        "marketplaceFeePct": 20,
-        "crmEmailsPerDay": 500,
-        "workflowRunsPerMonth": 500000,
-        "assistCreditsPerMonth": 13000
-      },
-      "records": {
-        "total": 150001,
-        "parts": {
-          "contacts": 75001,
-          "companies": 37500,
-          "deals": 37500
-        }
-      },
-      "apiRequests": 17001,
-      "emails": 65001,
-      "emailBand": 65000,
-      "expect": {
-        "recordsOverage": 1,
-        "recordsRate": 0.4,
-        "recordsUsd": 0,
-        "apiOverage": 1,
-        "apiRate": 0.5,
-        "apiUsd": 0,
-        "emailOverage": 1,
-        "emailRate": 1.85,
-        "emailUsd": 0
-      }
-    },
-    {
-      "name": "advanced: 1234 past each band",
-      "plan": "advanced",
-      "quotas": {
-        "hostLimit": 25,
-        "screensPerHost": null,
-        "sharedLayoutsPerHost": null,
-        "templatesPerHost": null,
-        "storagePerHostMb": 20480,
-        "membersPerHost": 5,
-        "managersPerOrg": 10,
-        "maxManagersPerOrg": 250,
-        "maxMembersPerHost": 250,
-        "bandwidthGb": 80,
-        "formsPerHost": 500,
-        "componentsPerHost": null,
-        "variablesPerHost": null,
-        "functionsPerHost": 1000,
-        "workflowsPerHost": 500,
-        "servicesPerHost": null,
-        "redirectsPerHost": null,
-        "contactsPerHost": 150000,
-        "maxCrmRecords": null,
-        "emailSendsPerMonth": 65000,
-        "actionRunsPerMonth": 250000,
-        "apiRequestsPerMonth": 17000,
-        "apiRequestsPerMinutePerOrg": 2400,
-        "maxApiRequestsPerMonth": null,
-        "datasetsPerOrg": 25,
-        "maxDatasetsPerOrg": 1000,
-        "recordsPerDataset": 1000000,
-        "dataStorageMbPerOrg": 51200,
-        "productsPerHost": null,
-        "inventoryLocations": 10,
-        "posRegisters": 5,
-        "transactionFeePhysicalPct": 0,
-        "transactionFeeDigitalPct": 0,
-        "formSubmissionsPerMonth": 10000,
-        "marketplaceFeePct": 20,
-        "crmEmailsPerDay": 500,
-        "workflowRunsPerMonth": 500000,
-        "assistCreditsPerMonth": 13000
-      },
-      "records": {
-        "total": 151234,
-        "parts": {
-          "contacts": 75617,
-          "companies": 37809,
-          "deals": 37808
-        }
-      },
-      "apiRequests": 18234,
-      "emails": 66234,
-      "emailBand": 65000,
-      "expect": {
-        "recordsOverage": 1234,
-        "recordsRate": 0.4,
-        "recordsUsd": 0.49,
-        "apiOverage": 1234,
-        "apiRate": 0.5,
-        "apiUsd": 0.62,
-        "emailOverage": 1234,
-        "emailRate": 1.85,
-        "emailUsd": 2.28
-      }
-    },
-    {
-      "name": "advanced: 56789 past each band",
-      "plan": "advanced",
-      "quotas": {
-        "hostLimit": 25,
-        "screensPerHost": null,
-        "sharedLayoutsPerHost": null,
-        "templatesPerHost": null,
-        "storagePerHostMb": 20480,
-        "membersPerHost": 5,
-        "managersPerOrg": 10,
-        "maxManagersPerOrg": 250,
-        "maxMembersPerHost": 250,
-        "bandwidthGb": 80,
-        "formsPerHost": 500,
-        "componentsPerHost": null,
-        "variablesPerHost": null,
-        "functionsPerHost": 1000,
-        "workflowsPerHost": 500,
-        "servicesPerHost": null,
-        "redirectsPerHost": null,
-        "contactsPerHost": 150000,
-        "maxCrmRecords": null,
-        "emailSendsPerMonth": 65000,
-        "actionRunsPerMonth": 250000,
-        "apiRequestsPerMonth": 17000,
-        "apiRequestsPerMinutePerOrg": 2400,
-        "maxApiRequestsPerMonth": null,
-        "datasetsPerOrg": 25,
-        "maxDatasetsPerOrg": 1000,
-        "recordsPerDataset": 1000000,
-        "dataStorageMbPerOrg": 51200,
-        "productsPerHost": null,
-        "inventoryLocations": 10,
-        "posRegisters": 5,
-        "transactionFeePhysicalPct": 0,
-        "transactionFeeDigitalPct": 0,
-        "formSubmissionsPerMonth": 10000,
-        "marketplaceFeePct": 20,
-        "crmEmailsPerDay": 500,
-        "workflowRunsPerMonth": 500000,
-        "assistCreditsPerMonth": 13000
-      },
-      "records": {
-        "total": 206789,
-        "parts": {
-          "contacts": 103395,
-          "companies": 51697,
-          "deals": 51697
-        }
-      },
-      "apiRequests": 73789,
-      "emails": 121789,
-      "emailBand": 65000,
-      "expect": {
-        "recordsOverage": 56789,
-        "recordsRate": 0.4,
-        "recordsUsd": 22.72,
-        "apiOverage": 56789,
-        "apiRate": 0.5,
-        "apiUsd": 28.39,
-        "emailOverage": 56789,
-        "emailRate": 1.85,
-        "emailUsd": 105.06
       }
     },
     {
@@ -3740,7 +2492,9 @@
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 2000,
         "workflowRunsPerMonth": 4000000,
-        "assistCreditsPerMonth": 116000
+        "assistCreditsPerMonth": 116000,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "records": {
         "total": 1000000,
@@ -3806,7 +2560,9 @@
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 2000,
         "workflowRunsPerMonth": 4000000,
-        "assistCreditsPerMonth": 116000
+        "assistCreditsPerMonth": 116000,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "records": {
         "total": 1000001,
@@ -3872,7 +2628,9 @@
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 2000,
         "workflowRunsPerMonth": 4000000,
-        "assistCreditsPerMonth": 116000
+        "assistCreditsPerMonth": 116000,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "records": {
         "total": 1001234,
@@ -3938,7 +2696,9 @@
         "marketplaceFeePct": 20,
         "crmEmailsPerDay": 2000,
         "workflowRunsPerMonth": 4000000,
-        "assistCreditsPerMonth": 116000
+        "assistCreditsPerMonth": 116000,
+        "phoneMinutesPerMonth": null,
+        "phoneTextsPerMonth": 0
       },
       "records": {
         "total": 1056789,

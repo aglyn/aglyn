@@ -1327,6 +1327,20 @@
       ]
     },
     {
+      "collectionGroup": "events",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "seriesEndsAtMs",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "bookings",
       "queryScope": "COLLECTION_GROUP",
       "fields": [
@@ -6264,6 +6278,34 @@
         },
         {
           "fieldPath": "addedAtMs",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "phoneThreads",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "archived",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "lastMessageAtMs",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "phoneCalls",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "theirs",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "startedAtMs",
           "order": "DESCENDING"
         }
       ]

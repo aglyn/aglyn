@@ -165,6 +165,8 @@ class SiteTest {
     assertEquals("Draft", pageStatus(tree.first { it.page.id == "blog" }).label)
     assertEquals("Group", pageStatus(tree.first { it.page.id == "folder" }).label)
     assertEquals("https://shop.aglyn.app/blog/post", livePageUrl(routing, "/blog/post"))
+    // From a local console the live page is on the local tenant, never production (AGL-4086).
+    assertEquals("http://localhost:4500/blog/post?tenantHost=shop", livePageUrl(routing, "/blog/post", "http://10.0.2.2:4610"))
     assertEquals(listOf("folder", "home", "orphan", "terms"), movableParents(pages, "blog").map { it.id }.sorted())
   }
 
@@ -179,6 +181,28 @@ class SiteTest {
     assertTrue(SUBDOMAIN_PATTERN.matches("my-new-site"))
   }
 
+  /** The console's Created range: one condition on `createdAt`, and under it the list runs newest first. */
+  @Test
+  fun theCreatedFilterRangesOverCreatedNewestFirst() {
+    assertEquals(listOf("is", "after", "onOrAfter", "before", "onOrBefore"), com.aglyn.site.sites.SiteCreatedFilter.operators)
+    val created = com.aglyn.site.sites.SiteCreatedFilter("onOrAfter", "2026-11-01")
+    val query = com.aglyn.site.sites.sitesPlan("org1", "", SiteDomainFilter.ALL, created).toFirestoreQuery("users/u/hostMemberships", 30)
+    assertTrue(query.filters.any { it.field == "createdAt" && it.op == FilterOp.GTE })
+    assertEquals("createdAt", query.orderBy.first().field)
+    assertTrue(query.orderBy.first().descending)
+    assertEquals("Created on or after Nov 1, 2026", created.label)
+    assertTrue(com.aglyn.site.sites.sitesPlan("org1", "", SiteDomainFilter.ALL, com.aglyn.site.sites.SiteCreatedFilter("is", "soon")).refused.isNotEmpty())
+  }
+
+  /** Pinned sites lead the unfiltered list in the order pinned; a search or a filter keeps the query's order. */
+  @Test
+  fun pinnedSitesLeadTheUnfilteredList() {
+    fun row(id: String) = com.aglyn.site.sites.SiteRow(id, id.uppercase(), null, null, false, null, null)
+    val rows = listOf(row("a"), row("b"), row("c"))
+    assertEquals(listOf("c", "z", "a", "b"), com.aglyn.site.sites.sitesShown(rows, listOf("c", "z", "gone"), listOf(row("z")), false).map { it.id })
+    assertEquals(listOf("a", "b", "c"), com.aglyn.site.sites.sitesShown(rows, listOf("c"), emptyList(), true).map { it.id })
+  }
+
   @Test
   fun createsTheSiteWithTheStarterInTheChosenStyle() {
     val body = createSiteBody("org1", "  My Shop ", " MyShop ", "trades")
@@ -188,6 +212,28 @@ class SiteTest {
     // The console's "Create the starter site"; without it the server may leave the site empty for a guided start the app does not have.
     assertEquals("starter", body["start"]?.jsonPrimitive?.content)
     assertEquals("trades", body["style"]?.jsonPrimitive?.content)
+    // "Start in preview" (AGL-4086) rides the same request; off unless the person turns it on.
+    assertEquals("false", body["preview"]?.jsonPrimitive?.content)
+    assertEquals("true", createSiteBody("org1", "Shop", "shop", "trades", preview = true)["preview"]?.jsonPrimitive?.content)
+    assertEquals(false, com.aglyn.site.sites.sitePreviewStartsOn("starter"))
+    assertEquals(true, com.aglyn.site.sites.sitePreviewStartsOn("import"))
+  }
+
+  /** `6 of 10 sites · Pro plan` beside Create site, as the console's `describeSiteAllowance` says it. */
+  @Test
+  fun theSiteAllowanceReadsAsTheConsoleSaysIt() {
+    val describe = { used: Int, limit: Double?, plan: String?, ready: Boolean -> com.aglyn.site.sites.describeSiteAllowance(used, limit, plan, ready) }
+    assertEquals("6 of 10 sites · Pro plan", describe(6, 10.0, "Pro", true))
+    assertEquals("1 of 1 site · Free plan", describe(1, 1.0, "Free", true))
+    assertEquals("4 of Unlimited sites · Custom plan", describe(4, Double.POSITIVE_INFINITY, "Custom", true))
+    assertEquals("4 of Unlimited sites · Pro plan", describe(4, -1.0, "Pro", true))
+    assertEquals("1 site · Pro plan", describe(1, null, "Pro", true))
+    assertEquals(null, describe(0, 1.0, "Free", false))
+    assertEquals(null, describe(0, 1.0, null, true))
+    val pro = kotlinx.serialization.json.Json.parseToJsonElement("""{"plan":"pro","quotas":{"hostLimit":10}}""").jsonObject
+    assertEquals(com.aglyn.site.sites.SiteAllowancePlan("Pro", 10.0), com.aglyn.site.sites.SiteAllowancePlan.of(pro))
+    val custom = kotlinx.serialization.json.Json.parseToJsonElement("""{"plan":"enterprise","quotas":{"hostLimit":null}}""").jsonObject
+    assertEquals(Double.POSITIVE_INFINITY, com.aglyn.site.sites.SiteAllowancePlan.of(custom)?.hostLimit)
   }
 
   @Test
@@ -236,11 +282,14 @@ class SiteTest {
     assertEquals(null, siteStarterPickNote(null))
     assertEquals(null, siteStarterPickNote(SiteStarterSummary("l1", "Bakery")))
     val paid = SiteStarterSummary("l2", "Studio", priceUsd = 12.0)
-    assertEquals(SiteStarterPickNote("Studio costs $12. Buy it on the web, then create your site from it.", "Buy on the web"), siteStarterPickNote(paid))
-    assertEquals(SiteStarterPickNote("You own this starter. Create your site from it whenever you are ready.", null), siteStarterPickNote(paid.copy(owned = true)))
-    assertEquals("Continue on the web", siteStarterPickNote(SiteStarterSummary("l3", "AI", mode = SiteStarterMode.AI))?.webAction)
+    assertEquals(SiteStarterPickNote("Studio costs $12. Buy it on the web, then create your site from it.", "Buy on the web"), siteStarterPickNote(paid, buying = true))
+    assertEquals(SiteStarterPickNote("You own this starter. Create your site from it whenever you are ready.", null), siteStarterPickNote(paid.copy(owned = true), buying = true))
+    assertEquals("Continue on the web", siteStarterPickNote(SiteStarterSummary("l3", "AI", mode = SiteStarterMode.AI), buying = true)?.webAction)
     // A paid AI starter is bought before its questions.
-    assertEquals("Buy on the web", siteStarterPickNote(SiteStarterSummary("l4", "AI", priceUsd = 9.0, mode = SiteStarterMode.AI))?.webAction)
+    assertEquals("Buy on the web", siteStarterPickNote(SiteStarterSummary("l4", "AI", priceUsd = 9.0, mode = SiteStarterMode.AI), buying = true)?.webAction)
+    // A store build (the owner's decision of 2026-11-19): a paid pick is said to be paid, with no price and no web action.
+    assertEquals(SiteStarterPickNote("Studio is a paid starter.", null, storeLine = true), siteStarterPickNote(paid, buying = false))
+    assertEquals(false, siteStarterPickNote(paid.copy(owned = true), buying = false)?.storeLine)
   }
 
   @Test

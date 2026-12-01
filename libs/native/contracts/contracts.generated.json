@@ -326,12 +326,242 @@
     "FR"
   ],
   "CHECKOUT_SHIPPING_COUNTRY_NAMES": {
+    "AC": "Ascension Island",
+    "AD": "Andorra",
+    "AE": "United Arab Emirates",
+    "AF": "Afghanistan",
+    "AG": "Antigua & Barbuda",
+    "AI": "Anguilla",
+    "AL": "Albania",
+    "AM": "Armenia",
+    "AO": "Angola",
+    "AQ": "Antarctica",
+    "AR": "Argentina",
+    "AT": "Austria",
     "AU": "Australia",
+    "AW": "Aruba",
+    "AX": "Åland Islands",
+    "AZ": "Azerbaijan",
+    "BA": "Bosnia & Herzegovina",
+    "BB": "Barbados",
+    "BD": "Bangladesh",
+    "BE": "Belgium",
+    "BF": "Burkina Faso",
+    "BG": "Bulgaria",
+    "BH": "Bahrain",
+    "BI": "Burundi",
+    "BJ": "Benin",
+    "BL": "St. Barthélemy",
+    "BM": "Bermuda",
+    "BN": "Brunei",
+    "BO": "Bolivia",
+    "BQ": "Caribbean Netherlands",
+    "BR": "Brazil",
+    "BS": "Bahamas",
+    "BT": "Bhutan",
+    "BV": "Bouvet Island",
+    "BW": "Botswana",
+    "BY": "Belarus",
+    "BZ": "Belize",
     "CA": "Canada",
+    "CD": "Congo - Kinshasa",
+    "CF": "Central African Republic",
+    "CG": "Congo - Brazzaville",
+    "CH": "Switzerland",
+    "CI": "Côte d’Ivoire",
+    "CK": "Cook Islands",
+    "CL": "Chile",
+    "CM": "Cameroon",
+    "CN": "China",
+    "CO": "Colombia",
+    "CR": "Costa Rica",
+    "CV": "Cape Verde",
+    "CW": "Curaçao",
+    "CY": "Cyprus",
+    "CZ": "Czechia",
     "DE": "Germany",
+    "DJ": "Djibouti",
+    "DK": "Denmark",
+    "DM": "Dominica",
+    "DO": "Dominican Republic",
+    "DZ": "Algeria",
+    "EC": "Ecuador",
+    "EE": "Estonia",
+    "EG": "Egypt",
+    "EH": "Western Sahara",
+    "ER": "Eritrea",
+    "ES": "Spain",
+    "ET": "Ethiopia",
+    "FI": "Finland",
+    "FJ": "Fiji",
+    "FK": "Falkland Islands",
+    "FO": "Faroe Islands",
     "FR": "France",
+    "GA": "Gabon",
     "GB": "United Kingdom",
-    "US": "United States"
+    "GD": "Grenada",
+    "GE": "Georgia",
+    "GF": "French Guiana",
+    "GG": "Guernsey",
+    "GH": "Ghana",
+    "GI": "Gibraltar",
+    "GL": "Greenland",
+    "GM": "Gambia",
+    "GN": "Guinea",
+    "GP": "Guadeloupe",
+    "GQ": "Equatorial Guinea",
+    "GR": "Greece",
+    "GS": "South Georgia & South Sandwich Islands",
+    "GT": "Guatemala",
+    "GU": "Guam",
+    "GW": "Guinea-Bissau",
+    "GY": "Guyana",
+    "HK": "Hong Kong SAR China",
+    "HN": "Honduras",
+    "HR": "Croatia",
+    "HT": "Haiti",
+    "HU": "Hungary",
+    "ID": "Indonesia",
+    "IE": "Ireland",
+    "IL": "Israel",
+    "IM": "Isle of Man",
+    "IN": "India",
+    "IO": "British Indian Ocean Territory",
+    "IQ": "Iraq",
+    "IS": "Iceland",
+    "IT": "Italy",
+    "JE": "Jersey",
+    "JM": "Jamaica",
+    "JO": "Jordan",
+    "JP": "Japan",
+    "KE": "Kenya",
+    "KG": "Kyrgyzstan",
+    "KH": "Cambodia",
+    "KI": "Kiribati",
+    "KM": "Comoros",
+    "KN": "St. Kitts & Nevis",
+    "KR": "South Korea",
+    "KW": "Kuwait",
+    "KY": "Cayman Islands",
+    "KZ": "Kazakhstan",
+    "LA": "Laos",
+    "LB": "Lebanon",
+    "LC": "St. Lucia",
+    "LI": "Liechtenstein",
+    "LK": "Sri Lanka",
+    "LR": "Liberia",
+    "LS": "Lesotho",
+    "LT": "Lithuania",
+    "LU": "Luxembourg",
+    "LV": "Latvia",
+    "LY": "Libya",
+    "MA": "Morocco",
+    "MC": "Monaco",
+    "MD": "Moldova",
+    "ME": "Montenegro",
+    "MF": "St. Martin",
+    "MG": "Madagascar",
+    "MK": "North Macedonia",
+    "ML": "Mali",
+    "MM": "Myanmar (Burma)",
+    "MN": "Mongolia",
+    "MO": "Macao SAR China",
+    "MQ": "Martinique",
+    "MR": "Mauritania",
+    "MS": "Montserrat",
+    "MT": "Malta",
+    "MU": "Mauritius",
+    "MV": "Maldives",
+    "MW": "Malawi",
+    "MX": "Mexico",
+    "MY": "Malaysia",
+    "MZ": "Mozambique",
+    "NA": "Namibia",
+    "NC": "New Caledonia",
+    "NE": "Niger",
+    "NG": "Nigeria",
+    "NI": "Nicaragua",
+    "NL": "Netherlands",
+    "NO": "Norway",
+    "NP": "Nepal",
+    "NR": "Nauru",
+    "NU": "Niue",
+    "NZ": "New Zealand",
+    "OM": "Oman",
+    "PA": "Panama",
+    "PE": "Peru",
+    "PF": "French Polynesia",
+    "PG": "Papua New Guinea",
+    "PH": "Philippines",
+    "PK": "Pakistan",
+    "PL": "Poland",
+    "PM": "St. Pierre & Miquelon",
+    "PN": "Pitcairn Islands",
+    "PR": "Puerto Rico",
+    "PS": "Palestinian Territories",
+    "PT": "Portugal",
+    "PY": "Paraguay",
+    "QA": "Qatar",
+    "RE": "Réunion",
+    "RO": "Romania",
+    "RS": "Serbia",
+    "RU": "Russia",
+    "RW": "Rwanda",
+    "SA": "Saudi Arabia",
+    "SB": "Solomon Islands",
+    "SC": "Seychelles",
+    "SE": "Sweden",
+    "SG": "Singapore",
+    "SH": "St. Helena",
+    "SI": "Slovenia",
+    "SJ": "Svalbard & Jan Mayen",
+    "SK": "Slovakia",
+    "SL": "Sierra Leone",
+    "SM": "San Marino",
+    "SN": "Senegal",
+    "SO": "Somalia",
+    "SR": "Suriname",
+    "SS": "South Sudan",
+    "ST": "São Tomé & Príncipe",
+    "SV": "El Salvador",
+    "SX": "Sint Maarten",
+    "SZ": "Eswatini",
+    "TA": "Tristan da Cunha",
+    "TC": "Turks & Caicos Islands",
+    "TD": "Chad",
+    "TF": "French Southern Territories",
+    "TG": "Togo",
+    "TH": "Thailand",
+    "TJ": "Tajikistan",
+    "TK": "Tokelau",
+    "TL": "Timor-Leste",
+    "TM": "Turkmenistan",
+    "TN": "Tunisia",
+    "TO": "Tonga",
+    "TR": "Türkiye",
+    "TT": "Trinidad & Tobago",
+    "TV": "Tuvalu",
+    "TW": "Taiwan",
+    "TZ": "Tanzania",
+    "UA": "Ukraine",
+    "UG": "Uganda",
+    "US": "United States",
+    "UY": "Uruguay",
+    "UZ": "Uzbekistan",
+    "VA": "Vatican City",
+    "VC": "St. Vincent & Grenadines",
+    "VE": "Venezuela",
+    "VG": "British Virgin Islands",
+    "VN": "Vietnam",
+    "VU": "Vanuatu",
+    "WF": "Wallis & Futuna",
+    "WS": "Samoa",
+    "XK": "Kosovo",
+    "YE": "Yemen",
+    "YT": "Mayotte",
+    "ZA": "South Africa",
+    "ZM": "Zambia",
+    "ZW": "Zimbabwe"
   },
   "CODE128_PATTERNS": [
     [
@@ -1435,6 +1665,7 @@
     ]
   },
   "COMPONENT_PROP_TOKEN_PREFIX": "prop.",
+  "CONSENT_OPT_OUT_TITLE": "Your Privacy Choices",
   "CONTACT_LIFECYCLE_STAGE_LABELS": {
     "customer": "Customer",
     "evangelist": "Evangelist",
@@ -1688,6 +1919,7 @@
     "text": "text message",
     "whatsapp": "WhatsApp message"
   },
+  "CRM_DEFAULT_VIEWS_FIELD": "crmDefaultViews",
   "CRM_EMAIL_BODY_MAX": 10000,
   "CRM_EMAIL_SUBJECT_MAX": 200,
   "CRM_EMAIL_TEMPLATE_KIND_LABELS": {
@@ -1821,7 +2053,11 @@
     "meeting": "Meeting",
     "todo": "To-do"
   },
+  "CRM_VIEW_MAX_COLUMNS": 60,
+  "CRM_VIEW_MAX_FILTERS": 20,
+  "CRM_VIEW_NAME_MAX": 60,
   "CROSS_MAX_DEPTH": 3,
+  "DASHBOARD_WIDGETS_FIELD": "dashboardWidgets",
   "DATASET_AUTHORABLE_FIELD_TYPES": [
     "text",
     "bool",
@@ -2091,6 +2327,17 @@
     168
   ],
   "DROP_OFF_WATCHES_MAX": 12,
+  "DUPLICABLE_RESOURCE_NOUNS": {
+    "campaign": "campaign",
+    "component": "component",
+    "emailDesign": "email design",
+    "emailTemplate": "email template",
+    "form": "form",
+    "layout": "layout",
+    "screen": "page",
+    "template": "template",
+    "workflow": "workflow"
+  },
   "DUPLICATE_ACTIVITY_ACTION_LABELS": {
     "campaign.duplicated": "Duplicated a campaign",
     "component.duplicated": "Duplicated a component",
@@ -2102,6 +2349,47 @@
     "template.duplicated": "Duplicated a template",
     "workflow.duplicated": "Duplicated a workflow"
   },
+  "DUPLICATE_COPIES": {
+    "campaign": [
+      "The subject, message, sender and design",
+      "A new draft — the audience and the send time are cleared"
+    ],
+    "component": [
+      "The definition and its properties",
+      "The latest version as a new draft",
+      "No instances — pages keep pointing at the original"
+    ],
+    "emailDesign": [
+      "The latest version, with its full element tree",
+      "A new draft — not published"
+    ],
+    "emailTemplate": [
+      "The subject and body, with their merge fields"
+    ],
+    "form": [
+      "The design, fields, validation, consent and routing",
+      "A new form of its own — submissions stay with the original"
+    ],
+    "layout": [
+      "The latest version, with its full element tree and properties",
+      "A new draft — no page uses the copy yet"
+    ],
+    "screen": [
+      "The latest version, with its full element tree and layout values",
+      "Description and SEO fields",
+      "A new draft — the copy is not published and has no address yet"
+    ],
+    "template": [
+      "The element tree, placeholders and properties",
+      "Description, slug and SEO fields"
+    ],
+    "workflow": [
+      "Every step and the return value",
+      "The trigger is cleared, so the copy runs nothing until you arm it"
+    ]
+  },
+  "DUPLICATE_NAME_MAX": 200,
+  "DUPLICATE_NAME_PREFIX": "Copy of ",
   "EMAIL_BLOCK_STARTER_TREES_JSON": "{\"header\":{\"$id\":null,\"componentId\":\"emailSection\",\"pluginId\":\"email\",\"props\":{\"align\":\"center\",\"padding\":24,\"emailRole\":\"header\"},\"nodes\":[{\"$id\":null,\"componentId\":\"emailImage\",\"pluginId\":\"email\",\"props\":{\"alt\":\"Your company logo\",\"width\":160,\"align\":\"center\"}},{\"$id\":null,\"componentId\":\"emailText\",\"pluginId\":\"email\",\"props\":{\"children\":\"Your company\",\"variant\":\"subheading\",\"align\":\"center\"}}]},\"footer\":{\"$id\":null,\"componentId\":\"emailSection\",\"pluginId\":\"email\",\"props\":{\"align\":\"center\",\"padding\":24,\"emailRole\":\"footer\"},\"nodes\":[{\"$id\":null,\"componentId\":\"emailDivider\",\"pluginId\":\"email\",\"props\":{}},{\"$id\":null,\"componentId\":\"emailText\",\"pluginId\":\"email\",\"props\":{\"children\":\"Your company · 123 Main St, City\",\"variant\":\"caption\",\"align\":\"center\",\"color\":\"#6b6b6b\"}},{\"$id\":null,\"componentId\":\"emailText\",\"pluginId\":\"email\",\"props\":{\"children\":\"You're receiving this because you're a customer of Your company.\",\"variant\":\"caption\",\"align\":\"center\",\"color\":\"#6b6b6b\"}}]}}",
   "EMAIL_LIST_QUERY": {
     "fields": [
@@ -2157,6 +2445,15 @@
         "path": "kind"
       }
     ]
+  },
+  "EMAIL_STATE_LABELS": {
+    "blocked": "Blocked by their mail gateway",
+    "bounced": "Bounced",
+    "complained": "Marked as spam",
+    "do_not_contact": "Do not contact",
+    "ok": "Email OK",
+    "undeliverable": "Would bounce",
+    "unsubscribed": "Unsubscribed"
   },
   "EMAIL_TEMPLATE_QUERY": {
     "fields": [
@@ -2401,7 +2698,7 @@
       "label": "AI",
       "siteOff": {
         "keeps": "It does not stop the workspace’s AI add-on, credits, allotments or overage billing, and AI keeps working on the workspace’s other sites.",
-        "stops": "Switching AI off for this site hides the assistant, Create with AI, the AI cards and the editor’s AI controls on this site, refuses every AI request made for it, and stops its queued AI jobs without spending credits."
+        "stops": "Switching AI off for this site hides the assistant, Create with AI, the AI cards and the editor’s AI controls on this site, removes the AI chat from its published pages, refuses every AI request made for it, and stops its queued AI jobs without spending credits."
       }
     },
     {
@@ -2711,6 +3008,12 @@
         "keeps": "Every signature already taken is kept, with its signed copy and audit trail, and Waivers keeps working on the workspace’s other sites.",
         "stops": "Switching Waivers off for this site stops its Sign waiver elements rendering, closes its share links, and refuses new signatures, online or at the window."
       }
+    },
+    {
+      "description": "A business number your team texts and takes calls on.",
+      "id": "business-phone",
+      "label": "Phone",
+      "releaseFlag": "release_phone"
     },
     {
       "alwaysOnForWorkspace": true,
@@ -3094,6 +3397,7 @@
       }
     ]
   },
+  "HOST_ANALYTICS_WIDGET_ID": "core-host-analytics",
   "HOST_EVENTS": [
     {
       "label": "Form submitted",
@@ -4475,6 +4779,10 @@
     "nurturing",
     "working"
   ],
+  "NATIVE_CRM_LEAD_SOURCE_DIRECTIONS": [
+    "inbound",
+    "outbound"
+  ],
   "NATIVE_CRM_LEAD_STATUSES": [
     "new",
     "nurturing",
@@ -4735,6 +5043,15 @@
     "xpf": 0,
     "yer": 0
   },
+  "NATIVE_EMAIL_STATE_STATUSES": [
+    "ok",
+    "undeliverable",
+    "bounced",
+    "blocked",
+    "unsubscribed",
+    "complained",
+    "do_not_contact"
+  ],
   "NATIVE_NAV_MANIFEST": {
     "create": [
       {
@@ -4993,17 +5310,17 @@
       },
       {
         "console": {
+          "id": "/business-phone",
+          "surface": "orgPluginTab"
+        },
+        "where": "Not in the apps yet: Phone is on the web console only while it rolls out"
+      },
+      {
+        "console": {
           "id": "/pos",
           "surface": "hostPluginTab"
         },
         "where": "The POS app"
-      },
-      {
-        "console": {
-          "id": "/waivers",
-          "surface": "hostPluginTab"
-        },
-        "where": "The console’s Waivers page; no native screen yet"
       }
     ],
     "lists": [
@@ -5074,6 +5391,9 @@
                 ],
                 "label": "CRM",
                 "order": 20,
+                "permissions": [
+                  "data.manage"
+                ],
                 "pluginId": "crm",
                 "screen": "crm.contacts",
                 "sections": [
@@ -5221,6 +5541,9 @@
                 "id": "emails",
                 "label": "Emails",
                 "order": 40,
+                "permissions": [
+                  "data.manage"
+                ],
                 "pluginId": "email",
                 "screen": "email.messages",
                 "sections": [
@@ -5386,6 +5709,9 @@
                 "id": "accounting",
                 "label": "Accounting",
                 "order": 70,
+                "permissions": [
+                  "accounting.manage"
+                ],
                 "pluginId": "accounting",
                 "screen": "accounting.books"
               },
@@ -5418,7 +5744,11 @@
                 "id": "sequences",
                 "label": "Sequences",
                 "order": 80,
+                "permissions": [
+                  "outreach.use"
+                ],
                 "pluginId": "outreach",
+                "requiresFeature": "outreach",
                 "screen": "outreach.sequences"
               },
               {
@@ -5765,6 +6095,16 @@
                   },
                   {
                     "console": {
+                      "id": "/products/subscriptions",
+                      "surface": "hostPluginSection"
+                    },
+                    "docs": "/commerce-and-bookings/commerce/overview",
+                    "id": "subscriptions",
+                    "label": "Subscriptions",
+                    "screen": "commerce.subscriptions"
+                  },
+                  {
+                    "console": {
                       "id": "/products/returns",
                       "surface": "hostPluginSection"
                     },
@@ -5858,6 +6198,86 @@
                     "id": "analytics",
                     "label": "Analytics",
                     "screen": "commerce.sales"
+                  },
+                  {
+                    "console": {
+                      "id": "/products/payments",
+                      "surface": "hostPluginSection"
+                    },
+                    "docs": "/commerce-and-bookings/commerce/overview",
+                    "id": "payments",
+                    "label": "Payments",
+                    "screen": "commerce.settingsPayments"
+                  },
+                  {
+                    "console": {
+                      "id": "/products/checkout",
+                      "surface": "hostPluginSection"
+                    },
+                    "docs": "/commerce-and-bookings/commerce/overview",
+                    "id": "checkout",
+                    "label": "Checkout",
+                    "screen": "commerce.settingsCheckout"
+                  },
+                  {
+                    "console": {
+                      "id": "/products/taxes",
+                      "surface": "hostPluginSection"
+                    },
+                    "docs": "/commerce-and-bookings/commerce/overview",
+                    "id": "taxes",
+                    "label": "Taxes",
+                    "screen": "commerce.settingsTaxes"
+                  },
+                  {
+                    "console": {
+                      "id": "/products/shipping",
+                      "surface": "hostPluginSection"
+                    },
+                    "docs": "/commerce-and-bookings/commerce/overview",
+                    "id": "shipping",
+                    "label": "Shipping & delivery",
+                    "screen": "commerce.settingsShipping"
+                  },
+                  {
+                    "console": {
+                      "id": "/products/notifications",
+                      "surface": "hostPluginSection"
+                    },
+                    "docs": "/commerce-and-bookings/commerce/overview",
+                    "id": "notifications",
+                    "label": "Notifications",
+                    "screen": "commerce.settingsNotifications"
+                  },
+                  {
+                    "console": {
+                      "id": "/products/pos",
+                      "surface": "hostPluginSection"
+                    },
+                    "docs": "/commerce-and-bookings/commerce/overview",
+                    "id": "pos",
+                    "label": "Point of sale",
+                    "screen": "commerce.hardware"
+                  },
+                  {
+                    "console": {
+                      "id": "/products/channels",
+                      "surface": "hostPluginSection"
+                    },
+                    "docs": "/commerce-and-bookings/commerce/overview",
+                    "id": "channels",
+                    "label": "Sales channels",
+                    "screen": "commerce.settingsChannels"
+                  },
+                  {
+                    "console": {
+                      "id": "/products/integrations",
+                      "surface": "hostPluginSection"
+                    },
+                    "docs": "/commerce-and-bookings/commerce/overview",
+                    "id": "integrations",
+                    "label": "Integrations",
+                    "screen": "commerce.settings"
                   }
                 ]
               },
@@ -5892,6 +6312,22 @@
                 "order": 40,
                 "pluginId": "events-calendar",
                 "screen": "events-calendar.events"
+              },
+              {
+                "console": {
+                  "id": "/waivers",
+                  "surface": "hostPluginTab"
+                },
+                "docs": "/commerce-and-bookings/commerce/waivers",
+                "icon": {
+                  "android": "assignment",
+                  "apple": "signature"
+                },
+                "id": "waivers",
+                "label": "Waivers",
+                "order": 50,
+                "pluginId": "waivers",
+                "screen": "waivers.home"
               }
             ]
           },
@@ -7043,6 +7479,11 @@
     "shell.workspaceSettings",
     "shell.siteSettings"
   ],
+  "NATIVE_NO_IN_APP_BILLING_NOTE": "Plan and billing changes are not available in the app.",
+  "NATIVE_PRIVACY_CHOICES_ANALYTICS_DETAIL": "Google Analytics — which pages are used and where things go wrong.",
+  "NATIVE_PRIVACY_CHOICES_ANALYTICS_LABEL": "Analytics",
+  "NATIVE_PRIVACY_CHOICES_INTRO": "Choose what this app may use.",
+  "NATIVE_PRIVACY_CHOICES_STRICTLY_NECESSARY": "Strictly necessary features — signing in, keeping you signed in, and remembering this choice — are always on because the app cannot work without them.",
   "NATIVE_SITE_CAMPAIGNS_QUERY": {
     "fields": [
       {
@@ -7159,6 +7600,7 @@
       }
     ]
   },
+  "NATIVE_WEB_BILLING_LINK_LABEL": "Manage billing on the web",
   "NOTHING_MOVED": "Aglyn has not refunded or canceled anything.",
   "NOTIFICATION_SOUND_FIELD": "notificationSound",
   "NOTIFICATION_SOUNDS": [
@@ -7692,6 +8134,8 @@
         "helpDesks.manage",
         "manageWaivers",
         "collectWaivers",
+        "phone.use",
+        "phone.manage",
         "adConversions.view",
         "adConversions.manage",
         "domains.manage"
@@ -7763,6 +8207,7 @@
         "helpDesks.view",
         "manageWaivers",
         "collectWaivers",
+        "phone.use",
         "adConversions.view"
       ],
       "owner": [
@@ -7881,6 +8326,8 @@
         "helpDesks.manage",
         "manageWaivers",
         "collectWaivers",
+        "phone.use",
+        "phone.manage",
         "adConversions.view",
         "adConversions.manage",
         "domains.manage"
@@ -8025,6 +8472,11 @@
         "id": "waivers",
         "label": "Waivers",
         "pluginId": "waivers"
+      },
+      {
+        "id": "business-phone",
+        "label": "Phone",
+        "pluginId": "business-phone"
       },
       {
         "id": "ad-conversions",
@@ -9295,6 +9747,22 @@
         "scope": "org"
       },
       {
+        "description": "Read and answer the business number’s texts, and take and place calls on it.",
+        "group": "business-phone",
+        "key": "phone.use",
+        "label": "Use Phone",
+        "pluginId": "business-phone",
+        "scope": "org"
+      },
+      {
+        "description": "Buy, move or release the business number, register it for texting, and change hours, forwarding and voicemail.",
+        "group": "business-phone",
+        "key": "phone.manage",
+        "label": "Set up Phone",
+        "pluginId": "business-phone",
+        "scope": "org"
+      },
+      {
         "description": "See which ad accounts this site sends conversions to. Follows the site role unless a role or member sets it.",
         "group": "ad-conversions",
         "key": "adConversions.view",
@@ -9721,6 +10189,8 @@
   "PHONE_HOME_SITE_GROUP_LABEL": "Site & workspace",
   "PHONE_HOME_TEAM_LABEL": "Team",
   "PHONE_HOME_WORKSPACE_GROUP_LABEL": "Settings",
+  "PINNED_HOSTS_FIELD": "pinnedHosts",
+  "PINNED_HOSTS_MAX": 500,
   "PINNED_ORGS_FIELD": "pinnedOrgs",
   "PINNED_ORGS_MAX": 5,
   "PLAN_CARD_ADVANCE_MS": 8000,
@@ -9827,6 +10297,76 @@
   "POS_DISPLAY_MAX_LINES": 60,
   "POS_DISPLAY_PAIRING_TTL_MS": 600000,
   "POS_DISPLAY_THANKS_MS": 8000,
+  "POS_HARDWARE_ANCHOR": "pos-hardware",
+  "POS_HARDWARE_MAX_PER_LINE": 10,
+  "POS_HARDWARE_RETURN_LABELS": {
+    "declined": "Return declined",
+    "refunded": "Returned",
+    "requested": "Return requested"
+  },
+  "POS_HARDWARE_SHOP_TEXT": {
+    "businessUse": "I am buying this hardware for use in my business.",
+    "buyKeyReason": "Only a member with the \"Buy point of sale hardware\" permission can place an order. Ask an organization admin.",
+    "canceled": "Checkout was canceled. Nothing was charged.",
+    "checkout": "Check out",
+    "checkoutFailed": "Checkout could not be started",
+    "columnItems": "Items",
+    "columnOrder": "Order",
+    "columnPlaced": "Placed",
+    "columnReturn": "Return",
+    "columnStatus": "Status",
+    "columnTotal": "Total",
+    "columnTracking": "Tracking",
+    "header": "Hardware",
+    "historySubheader": "Your card reader orders",
+    "intro": "Choose the readers and accessories you need. We set each reader up and ship your order to the address you enter at checkout. The delivery email says how to start taking payments with it.",
+    "items": "Items",
+    "noOrders": "No hardware orders yet.",
+    "ordersTitle": "Your orders",
+    "placed": "Thanks, your order is in. It shows under Your orders within a minute, and we email you as it ships.",
+    "quantity": "Quantity",
+    "returnAction": "Request a return",
+    "returnBody": "Tell us why. Our team gets your request and arranges the return with you. Returns follow the hardware terms of sale: the return shipping is yours to pay, the original shipping is not refunded, and any restocking fee charged for the return comes off the refund.",
+    "returnCancel": "Cancel",
+    "returnFailed": "The request did not go through",
+    "returnField": "Why are you returning it?",
+    "returnSend": "Request return",
+    "returnSent": "Return requested. Our team arranges it with you.",
+    "shipping": "Shipping",
+    "shipsTo": "Ships to street addresses in the United States. P.O. boxes and military addresses are not accepted.",
+    "subheader": "Card readers and accessories, set up and shipped to you",
+    "tax": "Tax",
+    "taxAtCheckout": "Calculated at checkout",
+    "termsAfter": ".",
+    "termsBefore": "I accept the ",
+    "termsLink": "hardware terms of sale (Terms, Sections 4.26–4.32)",
+    "termsReason": "Accept the hardware terms of sale and confirm the hardware is for your business first.",
+    "total": "Total",
+    "totalBeforeTax": "Total before tax"
+  },
+  "POS_HARDWARE_STATUS_LABELS": {
+    "canceled": "Canceled",
+    "delivered": "Delivered",
+    "ordered": "Being prepared",
+    "paid": "Order received",
+    "received": "Being prepared",
+    "refunded": "Refunded",
+    "registered": "Set up",
+    "shipped": "Shipped"
+  },
+  "POS_HARDWARE_WAITING_TEXT": {
+    "choose": "Choose",
+    "chosen": "Store chosen",
+    "failed": "That did not work. Try again.",
+    "header": "Card readers to set up",
+    "markSetUp": "Mark set up",
+    "marked": "Marked set up",
+    "openDevices": "Open POS devices",
+    "planPrompt": "A card reader takes payments at the register, which comes with the point of sale. Add it, then set the reader up here.",
+    "planReason": "Add a plan with the point of sale first.",
+    "subheader": "Bought in person, ready for your store",
+    "whichStore": "Which store is it for?"
+  },
   "POS_KIOSK_CATALOG_LIMIT": 200,
   "POS_KIOSK_DONE_SECONDS": 15,
   "POS_KIOSK_IDLE_SECONDS_DEFAULT": 90,
@@ -9876,6 +10416,7 @@
   "POS_OFFLINE_SALE_MAX_LINES": 100,
   "POS_OFFLINE_SYNC_BATCH_MAX": 25,
   "POS_OFFLINE_SYNC_ROUTE": "/api/commerce/pos-offline-sync",
+  "POS_PLAN_ADDS": "registers that ring up sales, card payments on your readers, cash with change due, receipts and shift reports",
   "POS_TENDER_LABELS": {
     "card_keyed": "Card (keyed)",
     "card_link": "Card (payment link)",
@@ -10093,8 +10634,9 @@
     "accounting": "console-only",
     "accounts": "routes",
     "ad-conversions": "console-only",
-    "ai": "console-only",
+    "ai": "elements",
     "bookings": "elements",
+    "business-phone": "console-only",
     "commerce": "elements",
     "couriers": "console-only",
     "crm": "console-only",
@@ -10307,6 +10849,25 @@
     ]
   },
   "SITE_SLOGAN_MAX_LENGTH": 120,
+  "SITE_TEMPLATE_SHELF_BASE": [
+    {
+      "op": "==",
+      "path": "kind",
+      "value": "template"
+    }
+  ],
+  "SITE_TEMPLATE_SHELF_QUERY": {
+    "fields": [],
+    "search": {
+      "tokensPath": "nameTokens"
+    },
+    "sorts": [
+      {
+        "direction": "asc",
+        "path": "__name__"
+      }
+    ]
+  },
   "STAR_COLORS": [
     "blue",
     "purple",
@@ -10323,6 +10884,244 @@
     "resource",
     "stay",
     "guest"
+  ],
+  "STRIPE_SHIPPING_COUNTRY_CODES": [
+    "AC",
+    "AD",
+    "AE",
+    "AF",
+    "AG",
+    "AI",
+    "AL",
+    "AM",
+    "AO",
+    "AQ",
+    "AR",
+    "AT",
+    "AU",
+    "AW",
+    "AX",
+    "AZ",
+    "BA",
+    "BB",
+    "BD",
+    "BE",
+    "BF",
+    "BG",
+    "BH",
+    "BI",
+    "BJ",
+    "BL",
+    "BM",
+    "BN",
+    "BO",
+    "BQ",
+    "BR",
+    "BS",
+    "BT",
+    "BV",
+    "BW",
+    "BY",
+    "BZ",
+    "CA",
+    "CD",
+    "CF",
+    "CG",
+    "CH",
+    "CI",
+    "CK",
+    "CL",
+    "CM",
+    "CN",
+    "CO",
+    "CR",
+    "CV",
+    "CW",
+    "CY",
+    "CZ",
+    "DE",
+    "DJ",
+    "DK",
+    "DM",
+    "DO",
+    "DZ",
+    "EC",
+    "EE",
+    "EG",
+    "EH",
+    "ER",
+    "ES",
+    "ET",
+    "FI",
+    "FJ",
+    "FK",
+    "FO",
+    "FR",
+    "GA",
+    "GB",
+    "GD",
+    "GE",
+    "GF",
+    "GG",
+    "GH",
+    "GI",
+    "GL",
+    "GM",
+    "GN",
+    "GP",
+    "GQ",
+    "GR",
+    "GS",
+    "GT",
+    "GU",
+    "GW",
+    "GY",
+    "HK",
+    "HN",
+    "HR",
+    "HT",
+    "HU",
+    "ID",
+    "IE",
+    "IL",
+    "IM",
+    "IN",
+    "IO",
+    "IQ",
+    "IS",
+    "IT",
+    "JE",
+    "JM",
+    "JO",
+    "JP",
+    "KE",
+    "KG",
+    "KH",
+    "KI",
+    "KM",
+    "KN",
+    "KR",
+    "KW",
+    "KY",
+    "KZ",
+    "LA",
+    "LB",
+    "LC",
+    "LI",
+    "LK",
+    "LR",
+    "LS",
+    "LT",
+    "LU",
+    "LV",
+    "LY",
+    "MA",
+    "MC",
+    "MD",
+    "ME",
+    "MF",
+    "MG",
+    "MK",
+    "ML",
+    "MM",
+    "MN",
+    "MO",
+    "MQ",
+    "MR",
+    "MS",
+    "MT",
+    "MU",
+    "MV",
+    "MW",
+    "MX",
+    "MY",
+    "MZ",
+    "NA",
+    "NC",
+    "NE",
+    "NG",
+    "NI",
+    "NL",
+    "NO",
+    "NP",
+    "NR",
+    "NU",
+    "NZ",
+    "OM",
+    "PA",
+    "PE",
+    "PF",
+    "PG",
+    "PH",
+    "PK",
+    "PL",
+    "PM",
+    "PN",
+    "PR",
+    "PS",
+    "PT",
+    "PY",
+    "QA",
+    "RE",
+    "RO",
+    "RS",
+    "RU",
+    "RW",
+    "SA",
+    "SB",
+    "SC",
+    "SE",
+    "SG",
+    "SH",
+    "SI",
+    "SJ",
+    "SK",
+    "SL",
+    "SM",
+    "SN",
+    "SO",
+    "SR",
+    "SS",
+    "ST",
+    "SV",
+    "SX",
+    "SZ",
+    "TA",
+    "TC",
+    "TD",
+    "TF",
+    "TG",
+    "TH",
+    "TJ",
+    "TK",
+    "TL",
+    "TM",
+    "TN",
+    "TO",
+    "TR",
+    "TT",
+    "TV",
+    "TW",
+    "TZ",
+    "UA",
+    "UG",
+    "US",
+    "UY",
+    "UZ",
+    "VA",
+    "VC",
+    "VE",
+    "VG",
+    "VN",
+    "VU",
+    "WF",
+    "WS",
+    "XK",
+    "YE",
+    "YT",
+    "ZA",
+    "ZM",
+    "ZW"
   ],
   "SUBMISSION_FILTER_HEADERS": {
     "formId": "Form",

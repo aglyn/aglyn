@@ -23,6 +23,7 @@ private final class FakeIPhoneReader: CardCollector, DeviceReaderControls {
   private(set) var permitted: Bool?
   private(set) var connects: [CardCollectorKind] = []
   private(set) var warmUps = 0
+  private(set) var storeChanges: [String] = []
 
   func connect(hostID: String, kind: CardCollectorKind, sessions: CardReaderSessionSource) async -> CardCollectorState {
     connects.append(kind)
@@ -45,6 +46,7 @@ private final class FakeIPhoneReader: CardCollector, DeviceReaderControls {
   func installUpdate() async {}
   func reconnectRemembered(hostID: String, sessions: CardReaderSessionSource) async {}
   func warmUp(hostID: String, sessions: CardReaderSessionSource) async { warmUps += 1 }
+  func storeSetupChanged(hostID: String, sessions: CardReaderSessionSource) async { storeChanges.append(hostID) }
   func permitTapToPayTerms(_ permitted: Bool) { self.permitted = permitted }
   func clearTapToPayTermsJustAccepted() { tapToPayTermsJustAccepted = false }
 }
@@ -85,6 +87,28 @@ private final class DecliningReader: CardReaderService {
 
 @MainActor
 final class PosTapToPayTests: XCTestCase {
+  private struct NoSession: CardReaderSessionSource {
+    func session(hostID: String) async throws -> CardReaderSession { throw CancellationError() }
+  }
+
+  /// A saved store address has this device's reader read the store again (its notice that asked for the address goes);
+  /// one that was not saved leaves the reader as it was.
+  func testASavedAddressHasThisDevicesReaderReadTheStoreAgain() async {
+    let reader = FakeIPhoneReader()
+    let address = ReaderAddress(line1: "100 Main St", city: "Austin", state: "TX", postalCode: "78701", country: "US")
+    var saved: [ReaderAddress] = []
+    try? await saveReaderAddress(address, save: { saved.append($0) }, controls: reader, hostID: "h1", sessions: NoSession())
+    XCTAssertEqual(saved, [address])
+    XCTAssertEqual(reader.storeChanges, ["h1"])
+    struct Refused: Error {}
+    let other = FakeIPhoneReader()
+    do {
+      try await saveReaderAddress(address, save: { _ in throw Refused() }, controls: other, hostID: "h1", sessions: NoSession())
+      XCTFail("the save failed")
+    } catch {}
+    XCTAssertEqual(other.storeChanges, [])
+  }
+
   private func register(_ reader: FakeIPhoneReader) -> RegisterModel {
     let api = ConsoleAPIClient(origin: "https://console.test", getIDToken: { _ in "token" }, sleep: { _ in }, maxAttempts: 1)
     return RegisterModel(hostID: "h1", reader: NoDocuments(), api: api, collector: reader)
@@ -122,8 +146,33 @@ final class PosTapToPayTests: XCTestCase {
     let notice = await model.readyTapToPay()
     XCTAssertEqual(notice, .notTurnedOn)
     XCTAssertEqual(notice?.message, "Contact support to turn it on. Take this payment another way for now.")
-    // Said again without another connect: a retry cannot fix it.
-    XCTAssertEqual(model.tapToPayPressNow, .explain(.notTurnedOn))
+  }
+
+  /// Apple 1.6: whether the terms are accepted is Apple's answer, asked through the SDK at every press. A refusal kept
+  /// from the last press never stops the next one from asking; once Apple says yes, the press takes the card.
+  func testEveryPressAsksTheSDKAgainAfterARefusal() async throws {
+    try XCTSkipIf(osMajor < TapToPayIPhone.minimumOSMajor, "the host OS is older than Tap to Pay on iPhone needs")
+    let reader = FakeIPhoneReader()
+    reader.connectFails = .notTurnedOn
+    let model = register(reader)
+    _ = await model.readyTapToPay()
+    XCTAssertEqual(model.tapToPayPressNow, .connect, "the refusal kept here does not decide the next press")
+    _ = await model.readyTapToPay()
+    XCTAssertEqual(reader.connects, [.tapToPay, .tapToPay], "asked again")
+    reader.connectFails = nil
+    let notice = await model.readyTapToPay()
+    XCTAssertNil(notice)
+    XCTAssertEqual(model.tapToPayPressNow, .collect)
+  }
+
+  /// Apple 1.6 for the warm-up too: a refusal last time never stops the next warm-up from asking.
+  func testAWarmUpAsksAgainAfterARefusal() async {
+    let reader = FakeIPhoneReader()
+    reader.tapToPayNotice = .notTurnedOn
+    let model = register(reader)
+    await model.warmUpReader()
+    await model.warmUpReader()
+    XCTAssertEqual(reader.warmUps, 2)
   }
 
   func testAPressWhileTheIPhoneIsBeingSetUpShowsItsProgress() throws {
@@ -152,6 +201,23 @@ final class PosTapToPayTests: XCTestCase {
     reader.state = .connected(label: "Tap to Pay on iPhone", kind: .tapToPay, testMode: true)
     await model.warmUpReader()
     XCTAssertEqual(reader.warmUps, 1, "a ready reader is left alone")
+    reader.state = .connecting("Getting Tap to Pay on iPhone ready…")
+    await model.warmUpReader()
+    XCTAssertEqual(reader.warmUps, 1, "one already getting ready is left alone")
+  }
+
+  /// Apple 1.5: the warm-up starts the moment the register has a store, before its first read of the console answers.
+  func testTheRegisterStartsTheWarmUpAtOnce() async {
+    let reader = FakeIPhoneReader()
+    // The console never answers here: the warm-up does not wait for it.
+    let api = ConsoleAPIClient(
+      origin: "https://console.test", getIDToken: { _ in "token" }, transport: OneAnswer(503, "{}"), sleep: { _ in },
+      maxAttempts: 1)
+    let model = RegisterModel(hostID: "h1", reader: NoDocuments(), api: api, collector: reader)
+    model.start()
+    for _ in 0..<50 where reader.warmUps == 0 { try? await Task.sleep(for: .milliseconds(10)) }
+    XCTAssertGreaterThanOrEqual(reader.warmUps, 1)
+    model.stop()
   }
 
   func testADeclinedCardKeepsItsReceiptAndTellsTheCashierWhenAway() async {
@@ -250,5 +316,22 @@ final class PaymentsSetupTests: XCTestCase {
     } catch {
       XCTAssertEqual((error as? ConsoleAPIError)?.message, "Only the organization owner can set up payments")
     }
+  }
+}
+
+@MainActor
+final class TapToPayAnnouncementRegisterTests: XCTestCase {
+  func testABasketIsASaleInProgress() {
+    let api = ConsoleAPIClient(origin: "https://console.test", getIDToken: { _ in "token" }, sleep: { _ in }, maxAttempts: 1)
+    let model = RegisterModel(hostID: "h1", reader: NoDocuments(), api: api, collector: FakeIPhoneReader())
+    XCTAssertFalse(model.saleInProgress)
+    let mug = PosItem(
+      id: "p1", name: "Mug", imageURL: nil,
+      variants: [PosVariant(id: "default", label: nil, unitCents: 2400, sku: nil, barcode: nil, inventory: 5)], categoryIDs: [],
+      modifierGroups: [], quickKey: false, fromCents: 2400, toCents: 2400)
+    XCTAssertTrue(model.add(mug, mug.variants[0]))
+    XCTAssertTrue(model.saleInProgress)
+    model.clearCart()
+    XCTAssertFalse(model.saleInProgress)
   }
 }

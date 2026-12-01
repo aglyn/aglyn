@@ -54,6 +54,8 @@ export type ReleaseFlagKey =
   | 'release_ad_audience_sync'
   | 'release_site_starters'
   | 'release_video_embed_posters'
+  | 'release_events_calendar_v2'
+  | 'release_ai_site_chat'
 
 export interface ReleaseFlagDefinition {
   key: ReleaseFlagKey
@@ -372,6 +374,34 @@ const PLATFORM_RELEASE_FLAGS: readonly ReleaseFlagDefinition[] = [
       'Google until the Subprocessors page that discloses it is published.',
     defaultEnabled: false,
   },
+  // Per org (AGL-4252): the events plugin's second flag, beside its plugin
+  // flag `release_events`. The site's event doors read it for the site's
+  // workspace (calendar range, feed, search) and the Events page reads it
+  // through the shell's verdict. Off, a site has the Event List and the
+  // Events page as before.
+  {
+    key: 'release_events_calendar_v2',
+    label: 'Events calendar v2',
+    description:
+      'The Calendar and Event details elements (month, week and list views, ' +
+      'category chips, search, add to calendar, tickets), repeating events, ' +
+      'event categories, the calendar feed and events in site search ' +
+      '(AGL-4252). OFF by default: the Event List and Events page as before.',
+    defaultEnabled: false,
+  },
+  // Per org (AGL-4250): the site chat door, its page enricher and the
+  // owner's settings and conversations answer 404 for a workspace the flag
+  // is off for (staff preview the console half).
+  {
+    key: 'release_ai_site_chat',
+    label: `${PLATFORM_BRAND_NAME} AI chat on published sites`,
+    description:
+      'An AI chat on a published site answering visitors from its own pages, ' +
+      'products and listings (AGL-4250), Starter and up, billed to the ' +
+      'workspace\u2019s AI credits under a site-chat allotment. OFF by ' +
+      'default: no site shows it until it is on for its workspace.',
+    defaultEnabled: false,
+  },
 ]
 
 /**
@@ -493,12 +523,11 @@ const clampPercent = (value: unknown): number => {
 
 /**
  * Every plan a flag may target, cheapest first — `PLAN_LADDER`: the
- * self-serve plans, the plans pricing v4 retired (AGL-4126) in their old
- * place, then `enterprise`. Derived, never re-typed: pricing v3 inserted
- * `scale` mid-ladder and added `agency`, and a second hand-written tier list
- * here would have missed both. The retired plans stay targetable because a
- * workspace can still be ON one, and a flag aimed at "Pro and above" must
- * reach it; a stored list naming one must not lose it on the next save.
+ * self-serve plans, then `enterprise`. Derived, never re-typed: pricing v3
+ * inserted tiers mid-ladder, and a second hand-written tier list here would
+ * have missed them. The plans pricing v4 retired were removed on 2026-11-24
+ * (AGL-4245) when no flag targeted one, so a stored list naming one drops it
+ * on read like any other unknown tier.
  */
 export const RELEASE_FLAG_PLAN_LADDER: readonly OrgPlan[] = PLAN_LADDER
 

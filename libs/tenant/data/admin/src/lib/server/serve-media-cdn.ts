@@ -54,6 +54,7 @@ import {
   parseMediaCdnScope,
 } from '@aglyn/aglyn/app-utils/media-cdn-scope'
 import { scheduleAfterResponse } from '@aglyn/aglyn/app-utils/after-response'
+import { movedMediaCdnPath } from '@aglyn/aglyn/app-utils/media-library-move'
 import { mediaDeliveryProvider } from '@aglyn/aglyn/plugin-manager/media-delivery-provider'
 import {
   parseSiteIconSpec,
@@ -1172,7 +1173,11 @@ async function mediaCdnBandwidthEvaluation(
   const verdict = await mediaCdnScopeVerdict(scope)
   if (!verdict.capApplies || verdict.bandwidthPaused || !verdict.orgId) return
   if (!mediaBandwidthEvaluationDue(verdict.orgId, bytes)) return
-  await engageMediaBandwidthCap(verdict.orgId)
+  await engageMediaBandwidthCap(
+    verdict.orgId,
+    new Date(),
+    scope.isOrg ? (scope.contextHostId ?? null) : scope.scopeId,
+  )
 }
 
 /**
@@ -1257,6 +1262,29 @@ export async function serveMediaCdn(
       .doc(mediaId)
       .get()
     const currentHash = String(snapshot.get('contentHash') ?? '')
+    if (!snapshot.exists) {
+      // A file moved to the other library (site ↔ organization) answers at
+      // its new address. The old one is in pages cached before the move, in
+      // emails already sent and in links people copied; the record the move
+      // left behind says where the file went, and only a missing file pays
+      // for the read.
+      const moved = await firestore
+        .collection(isOrg ? 'orgs' : 'hosts')
+        .doc(scopeId)
+        .collection('mediaMoves')
+        .doc(mediaId)
+        .get()
+      const toScope = String(moved.get('toScope') ?? '')
+      if (moved.exists && parseMediaCdnScope(toScope)) {
+        res.setHeader('Cache-Control', 'public, max-age=300')
+        res.setHeader(
+          'Location',
+          movedMediaCdnPath(toScope, mediaId) + mediaCdnForwardedQuery(req.query),
+        )
+        res.status(308).end()
+        return
+      }
+    }
     if (!snapshot.exists || snapshot.get('deletedAt')) {
       res.setHeader('Cache-Control', 'public, max-age=60')
       res.status(404).json({ error: 'Not found' })
@@ -1740,7 +1768,7 @@ export async function serveMediaCdn(
     ) {
       res.setHeader('Cache-Control', 'no-store')
       res.setHeader('Retry-After', String(BANDWIDTH_CAP_RETRY_AFTER_SECONDS))
-      res.status(503).json({ error: 'Over the monthly traffic limit' })
+      res.status(503).json({ error: 'Temporarily unavailable' })
       return
     }
     /*

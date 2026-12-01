@@ -629,14 +629,24 @@
         {
           "type": "notice",
           "tone": "warning",
-          "when": "!data.credits.credits && !data.credits.unlimited",
+          "when": "!data.credits.credits && !data.credits.unlimited && app.billing",
           "text": "AI is not part of this workspace's plan yet. Plans are on the Billing page."
+        },
+        {
+          "type": "notice",
+          "tone": "warning",
+          "when": "!data.credits.credits && !data.credits.unlimited && !app.billing",
+          "text": "AI is not part of this workspace's plan yet."
+        },
+        {
+          "type": "billingOnWeb",
+          "when": "!app.billing && org.can[billing.manage] && data.overage"
         },
         {
           "type": "form",
           "title": "When the included credits run out",
           "id": "hardCap",
-          "when": "data.overage",
+          "when": "data.overage && app.billing",
           "fields": [
             {
               "key": "hardCap",
@@ -660,7 +670,7 @@
         {
           "type": "form",
           "id": "cap",
-          "when": "data.overage.sellsOverage && !data.overage.hardCap",
+          "when": "app.billing && data.overage.sellsOverage && !data.overage.hardCap",
           "fields": [
             {
               "key": "capUsd",
@@ -1652,6 +1662,72 @@
       ]
     },
     {
+      "id": "ai.usageAssistColumn",
+      "title": "Assist",
+      "label": "Assist",
+      "subtitle": "A column on a workspace's Usage by month (the console's staffOrgUsageColumn): the Assist cost each month, in dollars to four places",
+      "scope": "staff",
+      "requires": "staff.is",
+      "zones": [
+        "staffOrgUsageColumn"
+      ],
+      "order": 10,
+      "column": {
+        "id": "assistCost",
+        "label": "Assist",
+        "value": "${item.assistCostUsd|'0':fixed/4}",
+        "sort": {
+          "page": "item.assistCostUsd",
+          "type": "number",
+          "first": "desc"
+        }
+      }
+    },
+    {
+      "id": "ai.usageCreditsColumn",
+      "title": "AI credits used",
+      "label": "AI credits used",
+      "subtitle": "A column on a workspace's Usage by month (the console's staffOrgUsageColumn): the AI credits the workspace used each month",
+      "scope": "staff",
+      "requires": "staff.is",
+      "zones": [
+        "staffOrgUsageColumn"
+      ],
+      "order": 20,
+      "column": {
+        "id": "aiCredits",
+        "label": "AI credits used",
+        "value": "{round(item.assistCredits):number}",
+        "sort": {
+          "page": "item.assistCredits",
+          "type": "number",
+          "first": "desc"
+        }
+      }
+    },
+    {
+      "id": "ai.usageOverageColumn",
+      "title": "AI overage billed ($)",
+      "label": "AI overage billed ($)",
+      "subtitle": "A column on a workspace's Usage by month (the console's staffOrgUsageColumn): the AI overage billed each month",
+      "scope": "staff",
+      "requires": "staff.is",
+      "zones": [
+        "staffOrgUsageColumn"
+      ],
+      "order": 30,
+      "column": {
+        "id": "aiOverage",
+        "label": "AI overage billed ($)",
+        "value": "${item.assistOverageUsd:fixed/2}",
+        "sort": {
+          "page": "item.assistOverageUsd",
+          "type": "number",
+          "first": "desc"
+        }
+      }
+    },
+    {
       "id": "ai.orgsSpendColumn",
       "title": "AI spend (month)",
       "label": "AI spend (month)",
@@ -1974,6 +2050,27 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ai.collaboratorCreditsColumn",
+      "title": "AI credits (site, month)",
+      "label": "AI credits (site, month)",
+      "subtitle": "A column on a site's Collaborators (the console's hostMembers column ai-collaborator-credits): the AI credits each collaborator drew on this site this month. A reader without billing.view, and an invited collaborator, read a dash, as on the console.",
+      "scope": "site",
+      "zones": [
+        "hostMembersColumn"
+      ],
+      "order": 10,
+      "column": {
+        "id": "aiSiteCredits",
+        "label": "AI credits (site, month)",
+        "value": "{column.aiSiteCredits.hostCells[@item.uid] ?? '—':number}",
+        "load": {
+          "url": "/api/ai/usage?orgId={org.id}&hostId={site.id}&view=prepared&uids={ids}",
+          "ids": "{item.uid}",
+          "max": 200
+        }
+      }
     },
     {
       "id": "ai.import.start",

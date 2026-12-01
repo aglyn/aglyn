@@ -66,7 +66,28 @@ import {
   readApiV1UsageFigures,
 } from '@aglyn/tenant-data-admin/server/api-v1-resources'
 import type { ApiV1ResourceDescription } from '@aglyn/tenant-data-admin/server/api-v1-description'
-import { apiActorLabel, isConnectedAppContext, usageBand } from '@aglyn/tenant-data-admin/server/api-v1-kit'
+import {
+  handleSiteBusiness,
+  handleSitePages,
+  handleSiteSeo,
+} from '@aglyn/tenant-data-admin/server/api-v1-site-settings'
+import { handleSiteTemplates } from '@aglyn/tenant-data-admin/server/api-v1-site-templates'
+import {
+  commitPagePublishes,
+  type PagePublishEntry,
+  type PagePublishListFailure,
+  type PagePublishListRefusal,
+  precheckPagePublishes,
+  readPagePublishBody,
+} from '@aglyn/tenant-data-admin/server/page-publish'
+import {
+  admitNamedSite,
+  apiActorFields,
+  apiActorLabel,
+  isConnectedAppContext,
+  requireSitePermission,
+  usageBand,
+} from '@aglyn/tenant-data-admin/server/api-v1-kit'
 import { createHash, randomUUID } from 'crypto'
 import { Timestamp } from 'firebase-admin/firestore'
 import { type ApiV1Context, apiUsageMonth, requireScope } from './api-v1'
@@ -89,7 +110,7 @@ import {
   VIDEO_UPLOADS_PAUSED_CODE,
   VIDEO_UPLOADS_PAUSED_MESSAGE,
 } from './media-upload-limits'
-import { AUDIO_RIGHTS_FIELD, audioRightsVerdict } from './media-audio-rights'
+import { AUDIO_RIGHTS_FIELD, audioRightsVerdict, MEDIA_UPLOAD_PURPOSE_FIELD } from './media-audio-rights'
 import {
   isSvgUploadType,
   sanitizeSvgBuffer,
@@ -97,7 +118,7 @@ import {
 import { resolveOrgMediaBand } from './server/media-storage-band'
 import { videoUploadsOpenForOrg } from './server/video-uploads'
 import { scheduleMediaDeliveryCopies } from './server/media-delivery-copies'
-import { folderStoragePath, mediaCdnPathUpdate } from './server/media-scope'
+import { folderStoragePath, mediaCdnPathCreateField } from './server/media-scope'
 import { embeddedMetadataAtIngress } from './server/media-embedded'
 import { mediaEmbeddedPublicView } from '@aglyn/aglyn/app-utils/media-embedded-fields'
 import {
@@ -368,22 +389,52 @@ async function handleSites(
     return ApiErrors.notFound({ message: 'No such site', headers: ctx.headers })
   }
 
+  /*
+   * Everything that names a site is decided here, once, before any
+   * sub-resource is dispatched (AGL-4235), by `admitNamedSite`, the one
+   * implementation every resource that names a site elsewhere calls too:
+   *
+   * 1. The site document, read once. Read fresh rather than through a cached
+   *    host reader, because the lock below is read off it, and a lock or a
+   *    takedown must not be served stale.
+   * 2. For a connected app, whether its person may see this site at all.
+   *    Not a member answers exactly as a site the workspace does not own, so
+   *    an app cannot learn a site exists by naming it — which is why this
+   *    comes before the lock, whose 423 would say that it does.
+   * 3. The SITE's own lock and takedown. The pipeline asks the workspace's
+   *    and the person's, but had no site to give the verdict, so a site that
+   *    was locked or taken down kept answering every site-scoped endpoint.
+   *    The method decides, as it does in the pipeline.
+   * 4. The snapshot rides on the context, so no handler reads it again.
+   */
+  const admitted = await admitNamedSite(ctx, request, hostId)
+  if (!('snapshot' in admitted)) return admitted
+  const { snapshot } = admitted
+  const siteCtx: ApiV1Context = { ...ctx, site: { id: hostId, snapshot } }
+
   if (!sub) {
-    const denied = requireScope(ctx, 'sites:read')
+    const denied = requireScope(siteCtx, 'sites:read')
     if (denied) return denied
     if (request.method !== 'GET') return ApiErrors.methodNotAllowed({ headers: ctx.headers })
-    const [site] = await siteViews(ctx.firestore, [hostId])
-    return apiJson(site, { headers: ctx.headers })
+    return apiJson(siteView(hostId, snapshot.data()), { headers: ctx.headers })
   }
 
   if (sub === 'media')
-    return handleScopedMedia(request, ctx, url, hostRef(ctx, hostId), {
+    return handleScopedMedia(request, siteCtx, url, hostRef(ctx, hostId), {
       collection: 'hosts',
       base: `hosts/${hostId}`,
       hostId,
       cdnScope: hostId,
     })
-  if (sub === 'publish') return handlePublish(request, ctx, hostId)
+  if (sub === 'publish') return handlePublish(request, siteCtx, hostId)
+  // The site's search listing, pages and business details (AGL-4235): the
+  // handlers are the data layer's, and ask their own scopes and permission.
+  if (sub === 'seo') return handleSiteSeo(request, siteCtx)
+  if (sub === 'business') return handleSiteBusiness(request, siteCtx)
+  if (sub === 'pages') return handleSitePages(request, siteCtx, segments, url)
+  // The page templates a new page can start from (AGL-4235), under
+  // `components:read`.
+  if (sub === 'templates') return handleSiteTemplates(request, siteCtx, segments, url)
   /*
    * A resource a plugin models under the site is the plugin's (AGL-3080) — a
    * site's orders and products, its form submissions. Asked only AFTER
@@ -391,7 +442,7 @@ async function handleSites(
    * sub-resource, and a handler is never handed a site its key cannot reach.
    */
   const plugin = await pluginSiteResource(sub)
-  if (plugin) return servePluginResource(plugin.resource, request, ctx, segments, url)
+  if (plugin) return servePluginResource(plugin.resource, request, siteCtx, segments, url)
   // Kept below the sub-resources so an unknown one still 404s here.
 
   return ApiErrors.notFound({ message: 'Unknown endpoint', headers: ctx.headers })
@@ -476,6 +527,15 @@ export const PUBLISH_WINDOW_MS = 60 * 60 * 1000
  * No `Idempotency-Key`: publishing twice lands the same state and returns the
  * same answer, exactly as `updateRecord` argues. The budget, not the key, is
  * what makes a retry loop safe.
+ *
+ * ## Given `pages` (AGL-4235)
+ *
+ * `{ "pages": [id, …] }` also makes those pages' drafts live, as the page
+ * editor's Publish does, and gives a page with no address its address
+ * (`page-publish.ts`). Scope, then the PUBLISHING permission for a connected
+ * app, then every page checked with nothing written, then the budget, then
+ * each page committed, then the refresh below. A retry is still safe: a page
+ * whose draft went live has no draft left, and answers `unchanged`.
  */
 async function handlePublish(
   request: Request,
@@ -490,11 +550,40 @@ async function handlePublish(
   const denied = requireScope(ctx, 'sites:publish')
   if (denied) return denied
 
-  const snap = await ctx.firestore.collection('hosts').doc(hostId).get()
+  // An optional list of pages whose drafts go live (AGL-4235). No body, an
+  // empty one, or one without `pages` is exactly the refresh below.
+  const requested = readPagePublishBody(await request.text().catch(() => ''))
+  if ('errors' in requested) {
+    return ApiErrors.badRequest({
+      message: 'The publish request failed validation',
+      code: 'validation_failed',
+      fields: requested.errors,
+      headers: ctx.headers,
+    })
+  }
+  const pageIds = requested.pages
+
+  // The site router's read (AGL-4235); read here only if no router gave one.
+  let snap = ctx.site?.id === hostId ? ctx.site.snapshot : await hostRef(ctx, hostId).get()
   const subdomain = String(snap.get('subdomain') ?? '').trim()
   if (!snap.exists || !subdomain) {
     return ApiErrors.notFound({ message: 'No such site', headers: ctx.headers })
   }
+  // A connected app publishes only where its person may write the site's
+  // content (AGL-4235), the roles the console's own publish route admits. An
+  // API key is not asked; see the docblock above for what stands in for it.
+  // Making a page's draft live is the console's Publish, which the `author`
+  // role may not press, so a list asks for the publishing permission.
+  const notPermitted = requireSitePermission(ctx, snap, pageIds ? 'site.publish' : 'site.edit')
+  if (notPermitted) return notPermitted
+
+  // Every page is checked before the budget is spent or anything is written.
+  const pageInput = { hostId, orgId: ctx.orgId, org: ctx.org as { enabledPlugins?: string[] } }
+  const checked = pageIds ? await precheckPagePublishes(ctx.firestore, { ...pageInput, pageIds }) : null
+  if (checked && checked.ok === false) {
+    return pagePublishRefusal(ctx, checked, { results: checked.pages })
+  }
+  const plans = checked && checked.ok === true ? checked.plans : null
 
   // Per-host hourly budget, ABOVE the fan-out and below the authorization.
   const rate = await consumeRateLimit(`apiv1-publish:${hostId}`, {
@@ -511,58 +600,145 @@ async function handlePublish(
     )
   }
 
-  // `screens` is the routing map the console route reads for the same purpose:
-  // screen id → route path. A site with none is not an error — an unrouted or
-  // empty site has no live page to drop — but it must not report a publish it
-  // did not perform, which is the "reported fast, still slow" confusion the
-  // original bug was made of.
-  const screens = (snap.get('screens') ?? {}) as Record<string, unknown>
-  const paths = [
-    ...Object.values(screens)
-      .filter((path) => typeof path === 'string')
-      .map((path) => screenRoutePathToUrl(path as string)),
-    // The pages plugins serve from the site's screens with no routing-map
-    // entry of their own — a record template's (AGL-3475).
-    ...(await pluginLivePaths({ hostId })),
-  ].filter((path, index, all) => all.indexOf(path) === index)
-  if (!paths.length) {
+  // The pages' drafts go live, one at a time, each re-checked as it is
+  // written. A refusal now is a race with another writer: stop, and say
+  // exactly what went live and what did not.
+  let promoted: PagePublishEntry[] | undefined
+  if (plans) {
+    const committed = await commitPagePublishes(
+      ctx.firestore,
+      { ...pageInput, actor: { uid: 'api', email: null, ...apiActorFields(ctx) } },
+      plans,
+    )
+    promoted = committed.promoted
+    if (committed.ok === false && committed.status === 500) {
+      return pagePublishFailure(ctx, committed)
+    }
+    if (committed.ok === false) {
+      return pagePublishRefusal(ctx, committed, { promoted: committed.promoted, results: committed.pages })
+    }
+  }
+  const promotedView = promoted ? { promoted } : {}
+
+  // Pages went live, so a failure of the refresh after them still says which
+  // did (AGL-4235): the refresh is what failed, not their publish.
+  try {
+    // The refresh below reads the routing map as the publishes left it.
+    if (promoted) snap = await hostRef(ctx, hostId).get()
+    // `screens` is the routing map the console route reads for the same purpose:
+    // screen id → route path. A site with none is not an error — an unrouted or
+    // empty site has no live page to drop — but it must not report a publish it
+    // did not perform, which is the "reported fast, still slow" confusion the
+    // original bug was made of.
+    const screens = (snap.get('screens') ?? {}) as Record<string, unknown>
+    const paths = [
+      ...Object.values(screens)
+        .filter((path) => typeof path === 'string')
+        .map((path) => screenRoutePathToUrl(path as string)),
+      // The pages plugins serve from the site's screens with no routing-map
+      // entry of their own — a record template's (AGL-3475).
+      ...(await pluginLivePaths({ hostId })),
+    ].filter((path, index, all) => all.indexOf(path) === index)
+    if (!paths.length) {
+      return apiJson(
+        {
+          object: 'publish',
+          site: hostId,
+          published: false,
+          reason: 'not_routed',
+          pages: 0,
+          ...promotedView,
+        },
+        { headers: ctx.headers },
+      )
+    }
+
+    const result = await postTenantRevalidate({
+      subdomain,
+      hostId,
+      paths,
+      // Same second cache key as the console's own publish route — a site on a
+      // custom domain serves its pages under `cname--{domain}`.
+      cname: String(snap.get('cname') ?? '') || undefined,
+    })
     return apiJson(
       {
         object: 'publish',
         site: hostId,
-        published: false,
-        reason: 'not_routed',
-        pages: 0,
+        published: result.reason === 'ok',
+        // Named rather than swallowed: `not-configured` and a tenant refusal are
+        // the two cases where a caller would otherwise read a success and keep
+        // polling a page that never changed.
+        reason: result.reason === 'ok' ? null : result.reason,
+        pages: result.revalidated.length,
+        // The tenant's own 250-path cap (AGL-1161). A site above it is refreshed
+        // in part, and the remainder catches up when its hour-long ISR window
+        // lapses — worth saying, because the caller is the one deciding whether
+        // to poll.
+        pagesDropped: result.pathsDropped,
+        ...promotedView,
       },
       { headers: ctx.headers },
     )
+  } catch (error) {
+    if (!promoted) throw error
+    console.error('api/v1 publish: refresh after the pages went live failed', error)
+    return apiJson(
+      {
+        error: {
+          type: 'internal_error',
+          message: 'The pages in `promoted` went live, and refreshing the site’s live pages afterwards failed. Publish again without `pages` to refresh them.',
+          code: 'refresh_failed',
+        },
+        promoted,
+        results: promoted,
+      },
+      { status: 500, headers: ctx.headers },
+    )
   }
+}
 
-  const result = await postTenantRevalidate({
-    subdomain,
-    hostId,
-    paths,
-    // Same second cache key as the console's own publish route — a site on a
-    // custom domain serves its pages under `cname--{domain}`.
-    cname: String(snap.get('cname') ?? '') || undefined,
-  })
+/**
+ * A list of pages an unexpected error stopped partway (AGL-4235): a 500 in
+ * the error envelope, with what went live in `promoted` and every page's line
+ * in `results`, the one that failed saying what was written for it. What was
+ * thrown is logged, never sent.
+ */
+function pagePublishFailure(ctx: ApiV1Context, failed: PagePublishListFailure): Response {
+  console.error('api/v1 publish: a page publish failed partway', failed.thrown)
   return apiJson(
     {
-      object: 'publish',
-      site: hostId,
-      published: result.reason === 'ok',
-      // Named rather than swallowed: `not-configured` and a tenant refusal are
-      // the two cases where a caller would otherwise read a success and keep
-      // polling a page that never changed.
-      reason: result.reason === 'ok' ? null : result.reason,
-      pages: result.revalidated.length,
-      // The tenant's own 250-path cap (AGL-1161). A site above it is refreshed
-      // in part, and the remainder catches up when its hour-long ISR window
-      // lapses — worth saying, because the caller is the one deciding whether
-      // to poll.
-      pagesDropped: result.pathsDropped,
+      error: { type: 'internal_error', message: failed.message, code: failed.code },
+      promoted: failed.promoted,
+      results: failed.pages,
     },
-    { headers: ctx.headers },
+    { status: 500, headers: ctx.headers },
+  )
+}
+
+/** The `type` each refusal status answers with, as `ApiErrors` names them. */
+const PAGE_PUBLISH_ERROR_TYPES: Record<PagePublishListRefusal['status'], string> = {
+  400: 'bad_request',
+  404: 'not_found',
+  409: 'conflict',
+  413: 'payload_too_large',
+}
+
+/**
+ * A refused page publish: the first refused page's status and reason in the
+ * error envelope, and beside it every page's line (AGL-4235).
+ */
+function pagePublishRefusal(
+  ctx: ApiV1Context,
+  refused: PagePublishListRefusal,
+  extra: { promoted?: PagePublishEntry[]; results: PagePublishEntry[] },
+): Response {
+  return apiJson(
+    {
+      error: { type: PAGE_PUBLISH_ERROR_TYPES[refused.status], message: refused.message, code: refused.code },
+      ...extra,
+    },
+    { status: refused.status, headers: ctx.headers },
   )
 }
 
@@ -742,6 +918,8 @@ async function createMedia(
   const rights = audioRightsVerdict({
     contentType,
     confirmed: body[AUDIO_RIGHTS_FIELD],
+    purpose: body[MEDIA_UPLOAD_PURPOSE_FIELD],
+    isPrivate: body['private'],
     uid: `api:${ctx.keyId}`,
   })
   if (rights.refusal) {
@@ -967,7 +1145,7 @@ async function createMedia(
       // Stable, mediaId-keyed CDN URL (AGL-829). The helper applies the
       // plan-and-private rule itself, so this is the same expression the
       // console's three ingress routes write and cannot disagree with them.
-      cdnPath: mediaCdnPathUpdate({
+      ...mediaCdnPathCreateField({
         billing: ctx.org as never,
         cdnScope: scope.cdnScope,
         mediaId,
@@ -1043,6 +1221,13 @@ async function handleScopedMedia(
     }
     const deniedWrite = requireScope(ctx, 'media:write')
     if (deniedWrite) return deniedWrite
+    // A site's own library takes a connected app's file only where its
+    // person may write the site's content (AGL-4235), off the document the
+    // site router read. An API key is not asked: it has no person behind it.
+    if (scope.collection === 'hosts') {
+      const notPermitted = requireSitePermission(ctx, ctx.site?.snapshot, 'site.edit')
+      if (notPermitted) return notPermitted
+    }
     return createMedia(request, ctx, scopeRef, scope, origin)
   }
 
