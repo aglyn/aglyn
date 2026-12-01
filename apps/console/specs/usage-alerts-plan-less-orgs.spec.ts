@@ -550,11 +550,13 @@ describe('the sweep REACHES a never-subscribed org at all (AGL-2420)', () => {
 describe('the first pass BACKFILLS instead of firing (AGL-2420)', () => {
   // The one-time grace is 72 hours (BANDWIDTH_CAP_GRACE_MS), so in a month's
   // last three days it outlasts the month and the notice says the month ends
-  // first. Pinned to mid-month so these read the grace wording every day of
-  // the year; only Date is faked, so every timer and promise runs as before.
+  // first. Pinned to the 10th of the current month, so these read the grace
+  // wording every day of the year and MONTH (the real month) still matches;
+  // only Date is faked, so every timer and promise runs as before.
   beforeAll(() => {
+    const today = new Date()
     jest.useFakeTimers({
-      now: Date.UTC(2026, 10, 10, 12),
+      now: Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 10, 12),
       doNotFake: [
         'nextTick',
         'setImmediate',

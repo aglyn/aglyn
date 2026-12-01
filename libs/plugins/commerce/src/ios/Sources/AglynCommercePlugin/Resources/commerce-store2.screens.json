@@ -565,6 +565,26 @@
               "when": "item.kind == price_tiers,weight_tiers"
             },
             {
+              "text": "Orders from {item.minSubtotalCents:cents}",
+              "tone": "neutral",
+              "when": "item.minSubtotalCents"
+            },
+            {
+              "text": "Orders up to {item.maxSubtotalCents:cents}",
+              "tone": "neutral",
+              "when": "item.maxSubtotalCents"
+            },
+            {
+              "text": "From {item.minGrams} g",
+              "tone": "neutral",
+              "when": "item.minGrams"
+            },
+            {
+              "text": "Up to {item.maxGrams} g",
+              "tone": "neutral",
+              "when": "item.maxGrams"
+            },
+            {
               "text": "No name: checkout drops it",
               "tone": "error",
               "when": "!item.name"
@@ -662,7 +682,15 @@
                           "freeOverCents": {
                             "$cents": "{form.freeOver}"
                           },
-                          "tiers": "{item.tiers}"
+                          "tiers": "{item.tiers}",
+                          "amountsByCurrency": "{item.amountsByCurrency}",
+                          "freeOverByCurrency": "{item.freeOverByCurrency}",
+                          "minSubtotalCents": "{item.minSubtotalCents}",
+                          "maxSubtotalCents": "{item.maxSubtotalCents}",
+                          "minSubtotalByCurrency": "{item.minSubtotalByCurrency}",
+                          "maxSubtotalByCurrency": "{item.maxSubtotalByCurrency}",
+                          "minGrams": "{item.minGrams}",
+                          "maxGrams": "{item.maxGrams}"
                         }
                       }
                     }

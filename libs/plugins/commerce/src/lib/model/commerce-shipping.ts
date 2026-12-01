@@ -102,6 +102,103 @@ export interface ShippingRate {
   amountsByCurrency?: Record<string, number>
   /** free_over: the threshold in another currency (AGL-4248), minor units by ISO code. */
   freeOverByCurrency?: Record<string, number>
+  /**
+   * Conditions (AGL-4255), the way Shopify sets one on a rate: the rate is
+   * offered only to a cart whose PRE-discount items subtotal is at least
+   * `minSubtotalCents` and at most `maxSubtotalCents`, and whose weight is at
+   * least `minGrams` and at most `maxGrams`. Each bound is optional and
+   * inclusive. A cart no rate of its zone is offered to is refused as
+   * `cart-unpriceable`, the way Shopify says shipping is not available.
+   */
+  minSubtotalCents?: number
+  maxSubtotalCents?: number
+  /** The order-price bounds in another currency, minor units by ISO code; a currency not listed uses the store figure converted. */
+  minSubtotalByCurrency?: Record<string, number>
+  maxSubtotalByCurrency?: Record<string, number>
+  minGrams?: number
+  maxGrams?: number
+}
+
+/**
+ * The cart a rate is priced and conditioned against. `shopperSubtotal` is
+ * the same items subtotal in the currency the shopper is charged in
+ * (AGL-4248), when that is not the store's: a condition with its own figure
+ * in that currency is judged against it, every other against `subtotalCents`.
+ */
+export interface ShippingCart {
+  subtotalCents: number
+  totalGrams?: number
+  shopperSubtotal?: { code: string; minor: number }
+}
+
+const conditionBound = (value: unknown): number | undefined => {
+  const n = Number(value)
+  return value == null || value === '' || !Number.isFinite(n) || n < 0 ? undefined : Math.round(n)
+}
+
+/** Whether a rate carries any order-price or weight condition (AGL-4255). */
+export function rateHasConditions(rate: ShippingRate): boolean {
+  return (
+    conditionBound(rate.minSubtotalCents) != null ||
+    conditionBound(rate.maxSubtotalCents) != null ||
+    conditionBound(rate.minGrams) != null ||
+    conditionBound(rate.maxGrams) != null
+  )
+}
+
+/**
+ * Whether a cart meets a rate's conditions (AGL-4255). A rate with none
+ * meets every cart. A per-currency bound is used only when the cart says
+ * what the shopper is charged in that currency.
+ */
+export function rateConditionMet(rate: ShippingRate, cart: ShippingCart): boolean {
+  const code = cart.shopperSubtotal?.code?.toUpperCase()
+  const own = (map: Record<string, number> | undefined) =>
+    code && cart.shopperSubtotal ? conditionBound(map?.[code]) : undefined
+  const bound = (base: unknown, map: Record<string, number> | undefined) => {
+    const local = own(map)
+    return local != null
+      ? { limit: local, value: Number(cart.shopperSubtotal?.minor) || 0 }
+      : conditionBound(base) != null
+        ? { limit: conditionBound(base) as number, value: Number(cart.subtotalCents) || 0 }
+        : undefined
+  }
+  const min = bound(rate.minSubtotalCents, rate.minSubtotalByCurrency)
+  if (min && min.value < min.limit) return false
+  const max = bound(rate.maxSubtotalCents, rate.maxSubtotalByCurrency)
+  if (max && max.value > max.limit) return false
+  const grams = Math.max(0, Number(cart.totalGrams) || 0)
+  const minGrams = conditionBound(rate.minGrams)
+  if (minGrams != null && grams < minGrams) return false
+  const maxGrams = conditionBound(rate.maxGrams)
+  if (maxGrams != null && grams > maxGrams) return false
+  return true
+}
+
+/** How a rate's conditions read in a list, e.g. `Orders $150.00 and up` (AGL-4255); empty with none. */
+export function describeRateConditions(rate: ShippingRate, currencyCode = 'USD'): string {
+  const money = (cents: number) =>
+    new Intl.NumberFormat('en-US', { style: 'currency', currency: currencyCode }).format(cents / 100)
+  const weight = (grams: number) => (grams >= 1000 ? `${Number((grams / 1000).toFixed(2))} kg` : `${grams} g`)
+  const range = (
+    min: number | undefined,
+    max: number | undefined,
+    noun: string,
+    show: (n: number) => string,
+  ) =>
+    min != null && max != null
+      ? `${noun} ${show(min)} to ${show(max)}`
+      : min != null
+        ? `${noun} ${show(min)} and up`
+        : max != null
+          ? `${noun} up to ${show(max)}`
+          : ''
+  return [
+    range(conditionBound(rate.minSubtotalCents), conditionBound(rate.maxSubtotalCents), 'Orders', money),
+    range(conditionBound(rate.minGrams), conditionBound(rate.maxGrams), 'Weighing', weight),
+  ]
+    .filter(Boolean)
+    .join(', ')
 }
 
 export interface ShippingSettings {
@@ -248,7 +345,8 @@ export function carrierOptionAmountCents(
 export function resolveShippingRates(
   settings: ShippingSettings | undefined,
   destinationCountry: string | undefined,
-  cart: { subtotalCents: number; totalGrams?: number },
+  cart: ShippingCart,
+  options: { ignoreConditions?: boolean } = {},
 ): ResolvedShippingRate[] {
   if (!settings || !destinationCountry) return []
   const zoneIds = matchedZoneIds(settings, destinationCountry)
@@ -262,6 +360,8 @@ export function resolveShippingRates(
   const resolved: ResolvedShippingRate[] = []
   for (const rate of settings.rates ?? []) {
     if (!zoneIds.has(rate.zoneId)) continue
+    // A rate whose conditions this cart misses is not offered (AGL-4255).
+    if (!options.ignoreConditions && !rateConditionMet(rate, cart)) continue
     let amountCents: number | null = null
     switch (rate.kind) {
       case 'flat':
@@ -353,12 +453,13 @@ export const CHECKOUT_SHIPPING_COUNTRIES = [
 export function resolveCheckoutShippingOptions(
   settings: ShippingSettings | undefined,
   destinationCountries: readonly string[],
-  cart: { subtotalCents: number; totalGrams?: number },
+  cart: ShippingCart,
+  options: { ignoreConditions?: boolean } = {},
 ): ResolvedShippingRate[] {
   if (!settings) return []
   const byRateId = new Map<string, ResolvedShippingRate>()
   for (const country of destinationCountries) {
-    for (const rate of resolveShippingRates(settings, country, cart)) {
+    for (const rate of resolveShippingRates(settings, country, cart, options)) {
       // Stripe requires a display name, and a rate id is the dedupe key —
       // the console lets a merchant add a blank row, so neither is assured.
       if (!rate.rateId || !rate.name) continue
@@ -802,7 +903,7 @@ function optionsKey(options: readonly ResolvedShippingRate[]): string {
  */
 export function planCheckoutShipping(
   settings: ShippingSettings | undefined,
-  cart: { subtotalCents: number; totalGrams?: number },
+  cart: ShippingCart,
   destinationCountry?: unknown,
 ): CheckoutShippingPlan {
   const countries = checkoutShippingCountries(settings)
@@ -888,7 +989,9 @@ export function planCheckoutShipping(
  * the four rate kinds price against one: `tierAmount` takes the first tier
  * whose `upTo` is at least the value, so a zero subtotal and zero weight clear
  * every tier a merchant would write, and a `free_over` rate resolves at any
- * subtotal.
+ * subtotal. A rate's conditions (AGL-4255) are set aside for the same reason:
+ * some cart meets them, so a zone whose only rate is "free over $150" is
+ * served, not turned away.
  *
  * That makes a coverage answer a LOWER BOUND on the gaps. A destination
  * reported unserved is unserved for every cart; a destination reported served
@@ -966,6 +1069,7 @@ export function summarizeShippingCoverage(
       settings,
       [country],
       COVERAGE_PROBE_CART,
+      { ignoreConditions: true },
     )
     // `asksDestination` is asked of the FULL list — pickup is a real option a
     // shopper picks, so a merchant whose US destination offers a rate plus
