@@ -722,28 +722,13 @@
        "col": 0
       },
       {
-       "kind": "text",
-       "text": "Living room for a home magazine",
-       "col": 0
-      },
-      {
        "kind": "image",
        "text": "A writing desk styled for a stationery brand",
        "col": 1
       },
       {
-       "kind": "text",
-       "text": "Desk set for a stationery brand",
-       "col": 1
-      },
-      {
        "kind": "image",
        "text": "Wax seals styled for a maker",
-       "col": 2
-      },
-      {
-       "kind": "text",
-       "text": "Still life for a wax seal maker",
        "col": 2
       }
      ],
@@ -763,7 +748,7 @@
       },
       {
        "kind": "button",
-       "text": "About Ines",
+       "text": "About me",
        "to": "form",
        "style": "secondary"
       }

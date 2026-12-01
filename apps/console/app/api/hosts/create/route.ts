@@ -448,21 +448,30 @@ async function handler(request: Request): Promise<Response> {
     // the plugin that designed the looks answers it (`core.site-style-looks`).
     // No plugin, or no look for the style, and the site keeps the default
     // theme; the choice is recorded either way.
+    // And the site the style starts (2026-12-01): the page its card pictures,
+    // which the site is born with in place of the default one. Without it the
+    // site is the default starter in the style's look, as before.
     let style: SiteStyleInstall | null = null
     if (styleId !== null) {
       let theme: SiteStyleInstall['theme'] = null
+      let starter: SiteStyleInstall['starter'] = null
       if (!guidedStart && !starterInstall && isSiteStyleId(styleId)) {
         await registerPluginServerDeclarations().catch((error: unknown) => {
           console.error('[hosts/create] plugin declarations failed', error)
         })
-        theme = await (resolveSiteStyleLooks()?.look(styleId) ?? Promise.resolve(null)).catch(
-          (error: unknown) => {
+        const looks = resolveSiteStyleLooks()
+        ;[theme, starter] = await Promise.all([
+          (looks?.look(styleId) ?? Promise.resolve(null)).catch((error: unknown) => {
             console.error('[hosts/create] style look failed', error)
             return null
-          },
-        )
+          }),
+          (looks?.starter?.(styleId) ?? Promise.resolve(null)).catch((error: unknown) => {
+            console.error('[hosts/create] style starter failed', error)
+            return null
+          }),
+        ])
       }
-      style = { id: styleId, theme }
+      style = { id: styleId, theme, ...(starter ? { starter } : {}) }
     }
     // How it was started, as the site records it (AGL-4049).
     const start: HostStarterStart =
