@@ -79,6 +79,8 @@ export const CORE_BUILT_IN_PAGES: ReadonlyMap<string, string> = new Map([
   ['signin', 'Sign in'],
   ['signup', 'Sign up'],
   ['recover', 'Reset password'],
+  // The site-search page every site serves (`app/[host]/[scheme]/search`).
+  ['search', 'Search'],
 ])
 
 /**
