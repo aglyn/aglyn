@@ -9,6 +9,36 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.33.0 — 2026-12-01
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.32.0...v1.33.0)
+
+### Added
+
+- **commerce:** shipping rate conditions by order price and weight ([AGL-4255](https://linear.app/aglyn/issue/AGL-4255))
+- **mui:** the social links element draws a TikTok profile
+
+### Fixed
+
+- **billing:** the daily Site Care reconciliation runs on Cloud Scheduler, on time ([AGL-4030](https://linear.app/aglyn/issue/AGL-4030))
+- **analytics:** name the site search page a built-in page ([AGL-4253](https://linear.app/aglyn/issue/AGL-4253))
+
+<details>
+<summary>Also in this release: 3 test, 5 chore</summary>
+
+- **deps:** realm host tables and the Entry Meta markup spec follow MUI 9.6
+- **deps:** lib manifests declare the bumped mobx and mobx-react-lite
+- **billing:** the usage-alerts backfill block pins the clock inside the current month
+- **deps:** bump the mui-emotion group across 1 directory with 7 updates
+- **deps:** bump the mobx group across 1 directory with 2 updates
+- **deps-dev:** bump the functions-minor-patch group across 1 directory with 2 updates
+- **commerce:** a store page's og:image is its own picture with its own size
+- **mui:** use a neutral example handle in the social links TikTok spec
+
+</details>
+
+1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
+
 ## v1.32.0 — 2026-11-26
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/ad8a5f8a9...v1.32.0)
