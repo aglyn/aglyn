@@ -54,8 +54,16 @@ struct RegisterScreen: View {
   @State private var displayHostToken: Int?
   @State private var showPrinters = false
   @State private var showOfflineCash = false
+  /// The Taxes screen was opened from the register's sales tax notice (AGL-4061).
+  @State private var decidingTax = false
   @Environment(\.scenePhase) private var scenePhase
   let context: NativePluginContext
+
+  /// Opens the Taxes screen from the sales tax notice.
+  private func decideTax() {
+    decidingTax = true
+    context.navigate(commerceTaxScreen)
+  }
 
   /// Offers this register's display to other plugins' widgets, or withdraws it.
   private func offerDisplay(_ connected: Bool) {
@@ -87,14 +95,23 @@ struct RegisterScreen: View {
           HStack(spacing: 0) {
             catalog
             Divider()
-            BasketPanel(model: model, onCharge: charge, onDiscount: { showDiscount = true }, onOfflineCash: { showOfflineCash = true })
+            BasketPanel(
+              model: model, onCharge: charge, onDiscount: { showDiscount = true }, onOfflineCash: { showOfflineCash = true },
+              onDecideTax: decideTax)
               .frame(width: 360)
               .background(AglynColor.paper)
           }
         } else {
           catalog
             .safeAreaInset(edge: .bottom) {
-              if !model.cart.isEmpty { basketBar }
+              VStack(spacing: AglynSpace.one) {
+                // On a phone Charge is in the basket sheet: the notice stands over the basket bar, before any tap.
+                if let notice = model.taxNotice {
+                  RegisterTaxNoticeView(notice: notice, onDecide: decideTax)
+                    .padding(.horizontal, AglynSpace.two)
+                }
+                if !model.cart.isEmpty { basketBar }
+              }
             }
         }
       }
@@ -102,7 +119,8 @@ struct RegisterScreen: View {
         NavigationStack {
           BasketPanel(
             model: model, onCharge: { showBasket = false; charge() }, onDiscount: { showDiscount = true },
-            onOfflineCash: { showBasket = false; showOfflineCash = true })
+            onOfflineCash: { showBasket = false; showOfflineCash = true },
+            onDecideTax: { showBasket = false; decideTax() })
             .navigationTitle("Basket")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showBasket = false } } }
         }
@@ -214,6 +232,14 @@ struct RegisterScreen: View {
     // Back at the front: the reader gets ready again (Apple 1.5; the SDK lets Tap to Pay go in the background).
     .onChange(of: scenePhase) { _, phase in
       if phase == .active { Task { await model.warmUpReader() } }
+      // Sales tax may have been decided elsewhere meanwhile (AGL-4061).
+      if phase == .active { Task { await model.recheckTax() } }
+    }
+    // Back from the Taxes screen: the notice goes away once the decision is saved.
+    .onAppear {
+      guard decidingTax else { return }
+      decidingTax = false
+      Task { await model.recheckTax() }
     }
     .tapToPayEducationAfterTerms(model.collector)
     .tapToPayAnnouncement(model, context: context, covered: registerCovered)
@@ -406,6 +432,8 @@ struct BasketPanel: View {
   let onCharge: () -> Void
   let onDiscount: () -> Void
   let onOfflineCash: () -> Void
+  /// Opens Taxes from the sales tax notice (AGL-4061).
+  var onDecideTax: () -> Void = {}
 
   var body: some View {
     VStack(spacing: 0) {
@@ -451,6 +479,9 @@ struct BasketPanel: View {
         .disabled(model.cart.isEmpty)
         Text("Tax is added when the sale opens.").font(AglynFont.caption).foregroundStyle(.secondary)
           .frame(maxWidth: .infinity, alignment: .leading)
+        // Above Charge, before any tap, while the store has not decided sales tax (AGL-4061). Charge itself is
+        // unchanged: the server still refuses the sale.
+        if let notice = model.taxNotice { RegisterTaxNoticeView(notice: notice, onDecide: onDecideTax) }
         if model.online {
           Button(action: onCharge) {
             Group {
@@ -651,5 +682,23 @@ private extension View {
   /// The checkout as a page-sized sheet on iPad and Mac, so every tender and the whole receipt show without scrolling.
   @ViewBuilder func checkoutSheetSizing() -> some View {
     if #available(iOS 18.0, macOS 15.0, *) { presentationSizing(.page) } else { self }
+  }
+}
+
+/// The register's sales tax notice (AGL-4061): "Decide sales tax" for someone who may decide; the ask-the-owner sentence
+/// for everyone else. It stays until the store has decided.
+struct RegisterTaxNoticeView: View {
+  let notice: RegisterTaxNotice
+  let onDecide: () -> Void
+
+  var body: some View {
+    Group {
+      if notice.decides {
+        AglynNotice(notice.text, tone: .warning, actionTitle: decideSalesTaxLabel, action: onDecide)
+      } else {
+        AglynNotice(notice.text, tone: .warning)
+      }
+    }
+    .accessibilityIdentifier("pos-tax-undecided")
   }
 }
