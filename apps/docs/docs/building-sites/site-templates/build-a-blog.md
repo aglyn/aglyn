@@ -655,24 +655,48 @@ so pasting your blog's own address into a reader subscribes it to the feed.
 
 ## Build a video collection {#video-collection}
 
-Give every film **a page of its own**: a collection whose entries are articles with the
-film where a post's cover image would sit. Search engines list a video from a page that
-is about that video, and an entry page is exactly that.
+Give every film **a page of its own**, called a *watch page*: a page whose main content is
+that one video. Google shows a video in its video results only from a page like that. A
+film on your home page, or below the text of an article, is "supplementary" to Google, and
+Search Console reports it as **Video isn't on a watch page**.
 
-**Give each entry its film.** In the entry editor, **Featured video** takes a film from
-your media library, a video link, or a Wistia, YouTube or Vimeo link. Picking a library film that has a
-captured frame also fills an empty **Cover image** with that frame; a cover you already
-chose is kept.
+A video collection gives you one watch page per film, with an article under each one.
+Four steps:
 
-**Say how long it runs.** **Video length (seconds)**, under the featured video, is the
-film's running time, which a video search result can show beside it. Choosing a film
-from your media library fills it in from the file. For a video link or a Wistia, YouTube
-or Vimeo link, type it yourself: `754` for a film that runs 12 minutes 34 seconds. Leave it blank if you
-don't know it; the page is still listed without one.
+1. **Create the collection.** In **Content**, create a collection named, for example,
+   *Videos*. Each entry is one film.
+2. **Give each entry its film.** In the entry editor, **Featured video** takes a film from
+   your media library, a video link, or a Wistia, YouTube or Vimeo link. Picking a library
+   film that has a captured frame also fills an empty **Cover image** with that frame; a
+   cover you already chose is kept. A Wistia, YouTube or Vimeo film needs a **Cover image**,
+   which is the poster shown until the player loads.
+3. **Say how long it runs.** **Video length (seconds)**, under the featured video, is the
+   film's running time, which a video search result can show beside it. Choosing a film
+   from your media library fills it in from the file. For a video link or a Wistia,
+   YouTube or Vimeo link, type it yourself: `754` for a film that runs 12 minutes 34
+   seconds. Leave it blank if you don't know it; the page is still listed without one.
+4. **Publish the entry.** That's all you need. With no entry template, each entry's page
+   is already a watch page, laid out as described in
+   [No entry template](#video-no-template) below.
 
-**Place the player on the entry template.** Add a **Video** element where the cover would
-go and set its fields to the entry's tokens, typed or picked with the field's **`{x}`**
-button under **Entry**:
+### Make each entry a watch page {#video-watch-page}
+
+If you design your own entry template, keep these four rules. They are what Google checks:
+
+- **The player comes first.** Put the **Video** element at the top of the page, above the
+  title, the summary and the byline. On a phone the player should be the first thing on
+  the screen. A player below the title, summary and byline is the most common reason a
+  video is reported as not on a watch page.
+- **One film per page.** The entry's film is the only **Video** element on the page.
+- **The player loads with the page.** For a Wistia film, turn on
+  [**Load the player with the page**](../besigner/video.md#video-wistia), so search
+  engines find the player itself rather than a poster to press.
+- **The article comes after the film.** Write the article about the film's topic under
+  the player. It helps the page rank, and the film stays the main content.
+
+To place the player, add a **Video** element as the template's first element and set its
+fields to the entry's tokens, typed or picked with the field's **`{x}`** button under
+**Entry**:
 
 | Video field | Token |
 | --- | --- |
@@ -687,15 +711,36 @@ Use `{{entry.publishedAt}}` for the date, not `{{entry.date}}`: the date token i
 for readers, like `8/9/2026`, which a search engine cannot read as a date. See
 [the fields a search result reads](../besigner/video.md#video-seo).
 
-**Keep list cards to a picture.** In the list template's Collection Entries card, show
-each film as an **Image** bound to `{{entry.coverImage}}`. Don't put a **Video** element in
-a card: a list with a player in every card is one page holding many videos, not a page
-about any one of them.
+Already have a template with the player lower down? Open the template in the Besigner,
+select the **Video** element, and use **Shift up** in its **⋮** menu until it sits above
+the title. Then publish. Every entry page updates within a minute or two.
 
-**No entry template?** The built-in entry page plays the featured video with no setup,
-in the cover's place, with the cover as its poster and the entry's video length as its
-duration. A Wistia, YouTube or Vimeo film needs a cover image to
-show as its poster; without one, the page shows the article without the player.
+### Keep list cards to a picture
+
+In the list template's Collection Entries card, show each film as an **Image** bound to
+`{{entry.coverImage}}`. Don't put a **Video** element in a card: a list with a player in
+every card is one page holding many videos, not a page about any one of them.
+
+### No entry template? {#video-no-template}
+
+The built-in entry page is a watch page with no setup. It opens with the featured video,
+above the title, with the cover as its poster and the entry's video length as its
+duration, and a Wistia, YouTube or Vimeo player loads with the page. A Wistia, YouTube or
+Vimeo film needs a cover image to show as its poster; without one, the page shows the
+article without the player.
+
+### Check it in Google Search Console {#video-search-console}
+
+Search Console's **Videos** report (under **Indexing**) lists each page where Google
+found a video and says whether it indexed it.
+
+- **Video indexed**: the page is a watch page, and the film can appear in video results.
+- **Video isn't on a watch page**, for an entry page: check the rules above, fix the
+  template, publish, then press **Validate fix** in that report so Google checks the
+  pages again. Rechecking takes days to a few weeks.
+- **Video isn't on a watch page**, for your home page or a landing page that shows the
+  same film: this is expected and needs no fix. Google indexes each video on one page,
+  and that page is the film's entry in your video collection.
 
 ## Tips
 
