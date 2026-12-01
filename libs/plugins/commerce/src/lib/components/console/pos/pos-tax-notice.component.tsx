@@ -32,8 +32,8 @@ export interface PosTaxNoticeProps {
 /**
  * The register's notice while the store has not decided sales tax (AGL-4061),
  * or has decided on something the register refuses in person (AGL-2145),
- * drawn above "Add a register" and above the register before any sale is
- * rung up. It is the payments notice's shape: who may decide gets "Decide
+ * drawn over the products, above "Add a register", before any sale is rung
+ * up. It is the payments notice's shape: who may decide gets "Decide
  * sales tax", the link to Products → Taxes; everyone else is asked to fetch
  * the store owner. Charge is unchanged: the server still refuses the sale.
  */

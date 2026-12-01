@@ -857,7 +857,7 @@ export function PosConsolePage({ hostId, basePath, permissions }: ConsolePluginP
     }
   }, [wide])
 
-  /** Before any sale is rung up, while the store has not decided sales tax (AGL-4061). */
+  /** Before any sale is rung up, while the store has not decided sales tax (AGL-4061), over the products. */
   const taxNotice = (
     <PosTaxNotice
       hostId={hostId}
@@ -868,7 +868,6 @@ export function PosConsolePage({ hostId, basePath, permissions }: ConsolePluginP
   )
   const registerPanel = (
     <Stack spacing={1.5} sx={{ minHeight: 0, flex: 1 }}>
-      {taxNotice}
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         <Typography variant="h6" sx={{ flex: 1 }}>
           {'Register'}
@@ -1069,7 +1068,10 @@ export function PosConsolePage({ hostId, basePath, permissions }: ConsolePluginP
           <Box sx={{ mb: 2, '&:empty': { display: 'none' } }}>
             <PosOfflineBanner offline={offline} />
           </Box>
-          {!wide && taxNeedsDeciding ? (
+          {/* Over the products at every width (AGL-4061): in the register
+              column it took the height the basket needs, and the window-high
+              column squeezed the customer field under "Due". */}
+          {taxNeedsDeciding ? (
             <Box sx={{ mb: 2 }} data-testid="pos-tax-undecided">
               {taxNotice}
             </Box>
