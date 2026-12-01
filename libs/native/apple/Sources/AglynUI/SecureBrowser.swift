@@ -9,8 +9,12 @@ extension WebAuthenticationSession {
   /// Portal) in the platform's secure in-app browser sheet, never a web view
   /// of ours, and returns once the person closes it or the page hands back
   /// to `aglyn://`. The console opens the same pages in a browser tab.
-  @MainActor
-  public func openHostedPage(_ url: URL) async {
-    _ = try? await authenticate(using: url, callbackURLScheme: "aglyn", preferredBrowserSession: .shared)
+  ///
+  /// Answers the `aglyn://` address the page handed back with (Stripe's
+  /// onboarding says `done` or `refresh` there), or nil when the person
+  /// closed the sheet.
+  @MainActor @discardableResult
+  public func openHostedPage(_ url: URL) async -> URL? {
+    try? await authenticate(using: url, callbackURLScheme: "aglyn", preferredBrowserSession: .shared)
   }
 }

@@ -147,7 +147,13 @@ struct CardReadersScreen: View {
   @State private var paymentsSetupError: String?
   @State private var offerTapToPay = false
   @State private var addingAddress = false
+  /// Back from Stripe (AGL-4061): what Stripe said last, whether it is being asked again now, and the run that asks.
+  @State private var paymentsStatus: PaymentsSetupStatus?
+  @State private var checkingPayments = false
+  @State private var paymentsRecheck = 0
+  @State private var offerTapToPayWhenReady = false
   @Environment(\.webAuthenticationSession) private var webAuthentication
+  @Environment(\.scenePhase) private var scenePhase
 
   private var hostID: String { context.hostID ?? "" }
   private var smart: SmartReadersAPI { SmartReadersAPI(api: context.api, hostID: hostID) }
@@ -163,10 +169,16 @@ struct CardReadersScreen: View {
           Button("Try again") { refresh += 1 }
         case .ready(let value):
           check("Card payments offered here", value.available, value.testMode ? "Test mode: no real cards are charged." : nil)
-          check(
-            "Payments set up", value.merchantReady,
-            value.merchantReady ? nil : "Finish payments setup to take cards.")
-          if !value.merchantReady {
+          let payments = PaymentsSetupLine(
+            merchantReady: value.merchantReady, status: paymentsStatus, checking: checkingPayments)
+          AglynRow(
+            "Payments set up", subtitle: payments.detail,
+            systemImage: value.merchantReady ? "checkmark.circle" : "exclamationmark.triangle"
+          ) {
+            StatusChip(payments.chip, tone: payments.tone)
+          }
+          .accessibilityIdentifier("payments-status")
+          if payments.offersSetUp {
             Button {
               Task { await setUpPayments() }
             } label: {
@@ -233,6 +245,13 @@ struct CardReadersScreen: View {
       }
     }
     .task(id: refresh) { await load(fresh: refresh > 0) }
+    // Stripe's answer, asked again whenever the owner may have just finished its form; leaving the screen ends it.
+    .task(id: paymentsRecheck) {
+      if paymentsRecheck > 0 { await recheckPayments() }
+    }
+    .onChange(of: scenePhase) { _, phase in
+      if phase == .active, !settingUpPayments, readiness.value?.merchantReady == false { paymentsRecheck += 1 }
+    }
     .task { await loadRegisters() }
     .sheet(isPresented: $pairing) {
       PairReaderSheet(
@@ -347,15 +366,21 @@ struct CardReadersScreen: View {
   }
 
   /// Payments setup from this device (Apple 2.1 to 2.3): Stripe's hosted onboarding through the console's own route,
-  /// in the secure browser; back here, the store is checked again and Tap to Pay on iPhone is offered (Apple 3.4).
+  /// in the secure browser, which closes by itself when Stripe is done (AGL-4061). An expired link continues with a
+  /// fresh one. Back here, however the browser closed, the store is checked again with Stripe, and once it is ready
+  /// Tap to Pay on iPhone is offered (Apple 3.4).
   private func setUpPayments() async {
     guard !settingUpPayments else { return }
     settingUpPayments = true
     paymentsSetupError = nil
     defer { settingUpPayments = false }
+    let setup = PaymentsSetupAPI(api: context.api, hostID: hostID)
     do {
-      if let page = try await PaymentsSetupAPI(api: context.api, hostID: hostID).setupPage() {
-        await webAuthentication.openHostedPage(page)
+      var fresh = 0
+      while let page = try await setup.appSetupPage() {
+        let back = await webAuthentication.openHostedPage(page)
+        guard paymentsSetupReturn(back) == .refresh, fresh < paymentsSetupRefreshLimit else { break }
+        fresh += 1
       }
     } catch {
       paymentsSetupError =
@@ -363,12 +388,38 @@ struct CardReadersScreen: View {
         ?? "Payments setup could not start. Check the connection and try again."
       return
     }
-    await load(fresh: true)
-    if readiness.value?.merchantReady == true, collector?.kinds.contains(.tapToPay) == true,
-      collector?.state.isConnected != true
-    {
-      offerTapToPay = true
+    offerTapToPayWhenReady = true
+    paymentsRecheck += 1
+  }
+
+  /// Asks Stripe for the store's account now (so readiness never waits on Stripe's webhook), then reads readiness
+  /// again. While Stripe is still checking details already sent, asks again a few times, waiting longer each time.
+  private func recheckPayments() async {
+    let setup = PaymentsSetupAPI(api: context.api, hostID: hostID)
+    for delay in [Duration.zero] + paymentsRecheckDelays {
+      if delay > .zero {
+        do { try await Task.sleep(for: delay) } catch { return }
+      }
+      checkingPayments = true
+      // The owner's check; anyone else is refused, and readiness is still read again below.
+      if let status = try? await setup.sync() { paymentsStatus = status }
+      if let value = try? await CommerceTerminalConnection(api: context.api).readiness(hostID: hostID) {
+        readiness = .ready(value)
+      }
+      checkingPayments = false
+      if Task.isCancelled { return }
+      if readiness.value?.merchantReady == true {
+        offerTapToPayIfReady()
+        return
+      }
+      guard paymentsStatus?.stripeChecking == true else { return }
     }
+  }
+
+  private func offerTapToPayIfReady() {
+    guard offerTapToPayWhenReady else { return }
+    offerTapToPayWhenReady = false
+    if collector?.kinds.contains(.tapToPay) == true, collector?.state.isConnected != true { offerTapToPay = true }
   }
 
   private func load(fresh: Bool) async {
