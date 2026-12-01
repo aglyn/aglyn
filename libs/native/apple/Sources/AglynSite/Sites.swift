@@ -315,30 +315,43 @@ public func canCreateSite(name: String, subdomain: String, pick: SiteStarterSumm
 /// AI start (`guidedStart` in its answer), and the app has no such start to land
 /// on, which would leave an empty site. `style` is the one the person chose: the
 /// site starts in its look, and the route records it on the site.
-public func createSiteBody(orgID: String, name: String, subdomain: String, style: String, preview: Bool = false) -> JSONValue {
-  [
-    "displayName": .string(name.trimmingCharacters(in: .whitespacesAndNewlines)),
-    "subdomain": .string(subdomain.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()),
-    "orgId": .string(orgID),
-    "start": "starter",
-    "style": .string(style),
-    "preview": .bool(preview),
-  ]
+public func createSiteBody(
+  orgID: String, name: String, subdomain: String, style: String, preview: Bool = false, answers: [String: JSONValue] = [:]
+) -> JSONValue {
+  withSiteCreateAnswers(
+    [
+      "displayName": .string(name.trimmingCharacters(in: .whitespacesAndNewlines)),
+      "subdomain": .string(subdomain.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()),
+      "orgId": .string(orgID),
+      "start": "starter",
+      "style": .string(style),
+      "preview": .bool(preview),
+    ], answers)
+}
+
+/// The plugins' questions the person answered in Create site (AGL-4061), as the console sends them: `answers`, by plugin
+/// id, only when there is at least one.
+public func withSiteCreateAnswers(_ body: [String: JSONValue], _ answers: [String: JSONValue]) -> JSONValue {
+  var body = body
+  if !answers.isEmpty { body["answers"] = .object(answers) }
+  return .object(body)
 }
 
 /// What Create site sends for a starter from the marketplace, as the console's own "Choose your starter" does: the
 /// listing, with no style, since the starter brings its own look.
 public func createSiteBody(
-  orgID: String, name: String, subdomain: String, starter listingID: String, preview: Bool = false
+  orgID: String, name: String, subdomain: String, starter listingID: String, preview: Bool = false,
+  answers: [String: JSONValue] = [:]
 ) -> JSONValue {
-  [
-    "displayName": .string(name.trimmingCharacters(in: .whitespacesAndNewlines)),
-    "subdomain": .string(subdomain.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()),
-    "orgId": .string(orgID),
-    "start": "starter",
-    "starter": ["listingId": .string(listingID)],
-    "preview": .bool(preview),
-  ]
+  withSiteCreateAnswers(
+    [
+      "displayName": .string(name.trimmingCharacters(in: .whitespacesAndNewlines)),
+      "subdomain": .string(subdomain.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()),
+      "orgId": .string(orgID),
+      "start": "starter",
+      "starter": ["listingId": .string(listingID)],
+      "preview": .bool(preview),
+    ], answers)
 }
 
 /// "Start in preview" (AGL-4086)'s default for how a site starts, as the console's `sitePreviewStartsOn`: on for a site
@@ -390,14 +403,17 @@ public struct SiteAllowancePlan: Equatable, Sendable {
 
 /// `POST /api/hosts/create`, the console's own Create site.
 public func createSite(
-  _ api: ConsoleAPIClient, orgID: String, name: String, subdomain: String, start: SiteStart, preview: Bool = false
+  _ api: ConsoleAPIClient, orgID: String, name: String, subdomain: String, start: SiteStart, preview: Bool = false,
+  answers: [String: JSONValue] = [:]
 ) async throws -> CreateSiteResult {
   let body: JSONValue
   var listing = ""
   switch start {
-  case .style(let style): body = createSiteBody(orgID: orgID, name: name, subdomain: subdomain, style: style, preview: preview)
+  case .style(let style):
+    body = createSiteBody(orgID: orgID, name: name, subdomain: subdomain, style: style, preview: preview, answers: answers)
   case .starter(let listingID):
-    body = createSiteBody(orgID: orgID, name: name, subdomain: subdomain, starter: listingID, preview: preview)
+    body = createSiteBody(
+      orgID: orgID, name: name, subdomain: subdomain, starter: listingID, preview: preview, answers: answers)
     listing = listingID
   }
   do {

@@ -68,7 +68,9 @@ export function PrerequisiteNotice(props: PrerequisiteNoticeProps) {
       sx={sx}
       action={
         href ? (
-          <AppLink componentVariant="button" color="inherit" size="small" href={href}>
+          // One line: the Alert's action column is as narrow as its label, so a
+          // label of a few words ("Decide sales tax", AGL-4061) broke a word a line.
+          <AppLink componentVariant="button" color="inherit" size="small" href={href} sx={{ whiteSpace: 'nowrap' }}>
             {actionLabel}
           </AppLink>
         ) : undefined

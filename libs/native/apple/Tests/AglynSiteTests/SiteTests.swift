@@ -220,6 +220,20 @@ final class SiteTests: XCTestCase {
     XCTAssertTrue(sitePreviewStartsOn("import"))
   }
 
+  /// The plugins' questions (AGL-4061) ride the create as the console sends them: `answers`, by plugin, only when there
+  /// is one.
+  func testCreateSiteSendsThePluginsAnswersOnlyWhenThereAreAny() {
+    XCTAssertNil(createSiteBody(orgID: "org1", name: "Shop", subdomain: "shop", style: "trades")["answers"])
+    XCTAssertNil(createSiteBody(orgID: "org1", name: "Shop", subdomain: "shop", style: "trades", answers: [:])["answers"])
+    XCTAssertEqual(
+      createSiteBody(orgID: "org1", name: "Shop", subdomain: "shop", style: "trades", answers: ["commerce": ["choice": "none"]])[
+        "answers"], ["commerce": ["choice": "none"]])
+    XCTAssertEqual(
+      createSiteBody(orgID: "org1", name: "Shop", subdomain: "shop", starter: "l1", answers: ["commerce": ["choice": "stripe"]])[
+        "answers"], ["commerce": ["choice": "stripe"]])
+    XCTAssertEqual(CreateQuestionsZone.slot, "hostCreateQuestions")
+  }
+
   /// `6 of 10 sites · Pro plan` beside Create site, as the console's `describeSiteAllowance` says it.
   func testTheSiteAllowanceReadsAsTheConsoleSaysIt() {
     XCTAssertEqual(describeSiteAllowance(used: 6, limit: 10, planLabel: "Pro", ready: true), "6 of 10 sites · Pro plan")

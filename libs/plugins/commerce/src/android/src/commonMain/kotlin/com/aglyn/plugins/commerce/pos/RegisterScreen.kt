@@ -177,6 +177,11 @@ private fun RegisterScreenBody(context: NativePluginContext) {
     ).also { registerModel = it }
   }
   LaunchedEffect(model) { model.start() }
+  // Sales tax may have been decided elsewhere meanwhile, or on the Taxes screen this register opened (AGL-4061).
+  val window = androidx.compose.ui.platform.LocalWindowInfo.current
+  LaunchedEffect(model, window) {
+    snapshotFlow { window.isWindowFocused }.distinctUntilChanged().collect { focused -> if (focused) model.recheckTax() }
+  }
   // The platform's own card reader sales (AGL-4038): on its hardware seller store only.
   val hardwareSales = remember(hostId) { PosHardwareSales(context, PosHardwareSaleApi(context.api, hostId)) }
   LaunchedEffect(hardwareSales) { hardwareSales.check() }
@@ -184,6 +189,7 @@ private fun RegisterScreenBody(context: NativePluginContext) {
   RegisterContent(
     model,
     onOpenReaders = { context.navigate(COMMERCE_CARD_READERS_SCREEN) },
+    onDecideTax = { context.navigate(COMMERCE_TAX_SCREEN) },
     ordersZone = { PosOrdersZone(context) },
     checkInPanel = { onDismiss -> PosCheckInPanel(context, hostId, model.register?.id, { model.cashier.assertion }, onDismiss = onDismiss) },
   )
@@ -195,6 +201,8 @@ private fun RegisterScreenBody(context: NativePluginContext) {
 fun RegisterContent(
   model: RegisterModel,
   onOpenReaders: () -> Unit,
+  /** Opens the Taxes screen from the sales tax notice (AGL-4061). */
+  onDecideTax: () -> Unit = {},
   ordersZone: @Composable () -> Unit = {},
   /** Check-in at the window (AGL-4043), given its way out; none where the register has no console to ask. */
   checkInPanel: (@Composable (onDismiss: () -> Unit) -> Unit)? = null,
@@ -338,7 +346,7 @@ fun RegisterContent(
         VerticalDivider()
         Surface(Modifier.width(if (currentWidthClass() == WidthClass.MEDIUM) 340.dp else 420.dp).fillMaxHeight(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
           Crossfade(checkout) { open ->
-            if (open != null) CheckoutPane(model, open, onOpenReaders) else BasketPane(model, onHolds = { holdsOpen = true })
+            if (open != null) CheckoutPane(model, open, onOpenReaders) else BasketPane(model, onHolds = { holdsOpen = true }, onDecideTax = onDecideTax)
           }
         }
       }
@@ -347,6 +355,10 @@ fun RegisterContent(
     } else {
       Column(Modifier.fillMaxSize()) {
         CatalogPane(model, query, { query = it; model.search(it) }, searchFocus, { codeOpen = true }, Modifier.weight(1f), onCamera = camera?.let { { cameraOpen = true } }, onOps = { opsOpen = true }, onCheckIn = checkInPanel?.let { { checkInOpen = true } }, onCardReaderSales = hardwareSales?.takeIf { it.seller }?.let { { toAttachOpen = true } }, ordersZone = ordersZone)
+        // On a phone the notice stands over the basket bar and its Charge, before any tap (AGL-4061).
+        model.taxNotice?.let { notice ->
+          RegisterTaxNoticeBanner(notice, onDecideTax, Modifier.padding(horizontal = space(2f), vertical = space(1f)))
+        }
         BasketBar(model) { basketOpen = true }
       }
     }
@@ -376,7 +388,7 @@ fun RegisterContent(
 
   if (basketOpen && !wide && checkout == null) {
     ModalBottomSheet(onDismissRequest = { basketOpen = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), dragHandle = { SheetHandle() }) {
-      BasketPane(model, onHolds = { holdsOpen = true }, inSheet = true, onHeld = { basketOpen = false })
+      BasketPane(model, onHolds = { holdsOpen = true }, inSheet = true, onHeld = { basketOpen = false }, onDecideTax = { basketOpen = false; onDecideTax() })
     }
   }
   model.sheet?.let { ItemSheetDialog(model, it, wide) }
@@ -813,7 +825,7 @@ private fun ChargeButton(model: RegisterModel, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun BasketPane(model: RegisterModel, onHolds: () -> Unit, inSheet: Boolean = false, onHeld: () -> Unit = {}) {
+private fun BasketPane(model: RegisterModel, onHolds: () -> Unit, inSheet: Boolean = false, onHeld: () -> Unit = {}, onDecideTax: () -> Unit = {}) {
   val cart = model.cart
   Column(Modifier.fillMaxWidth().then(if (inSheet) Modifier else Modifier.fillMaxHeight()).testTag("pos-basket")) {
     Row(Modifier.fillMaxWidth().padding(start = space(2f), end = space(1f), top = space(1.5f)), verticalAlignment = Alignment.CenterVertically) {
@@ -872,6 +884,9 @@ private fun BasketPane(model: RegisterModel, onHolds: () -> Unit, inSheet: Boole
           Text("Tax and the final total are worked out when you charge.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
       }
+      // Above Charge, before any tap, while the store has not decided sales tax (AGL-4061). Charge itself is unchanged:
+      // the server still refuses the sale.
+      model.taxNotice?.let { RegisterTaxNoticeBanner(it, onDecideTax) }
       Row(horizontalArrangement = Arrangement.spacedBy(space(1f))) {
         OutlinedButton(onClick = { model.hold(); onHeld() }, enabled = !cart.isEmpty, modifier = Modifier.heightIn(min = 52.dp).testTag("pos-hold")) {
           Icon(AglynIcons.named("pause"), null, Modifier.size(18.dp))
@@ -954,4 +969,22 @@ internal fun PosOrdersZone(context: NativePluginContext) {
   Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState()).testTag("pos-orders-zone")) {
     for (widget in widgets) key(widget.id) { widget.content(context) }
   }
+}
+
+/**
+ * The register's sales tax notice (AGL-4061): "Decide sales tax" for someone who may decide; the ask-the-owner sentence
+ * for everyone else. It stays until the store has decided.
+ */
+@Composable
+internal fun RegisterTaxNoticeBanner(notice: RegisterTaxNotice, onDecide: () -> Unit, modifier: Modifier = Modifier) {
+  NoticeBanner(
+    notice.text,
+    StatusTone.WARNING,
+    modifier.testTag("pos-tax-undecided"),
+    action = if (notice.decides) {
+      { TextButton(onClick = onDecide, modifier = Modifier.testTag("pos-tax-decide")) { Text(DECIDE_SALES_TAX_LABEL) } }
+    } else {
+      null
+    },
+  )
 }

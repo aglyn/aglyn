@@ -310,6 +310,17 @@ final class RegisterModel {
     Task { await shift.refresh() }
   }
 
+  /// The notice above Charge while the store has not decided sales tax (AGL-4061), or decided on something the
+  /// register refuses (AGL-2145); nil once it can sell.
+  var taxNotice: RegisterTaxNotice? { context.flatMap { RegisterTaxNotice($0.tax) } }
+
+  /// Asks the console again whether the store has decided sales tax, while it has not: back at the front, and back
+  /// from the Taxes screen, so the notice goes away by itself once the decision is saved.
+  func recheckTax() async {
+    guard context?.tax.needsDeciding == true, let loaded = try? await api.context() else { return }
+    context = loaded
+  }
+
   func loadContext() async {
     do {
       let loaded = try await api.context()
