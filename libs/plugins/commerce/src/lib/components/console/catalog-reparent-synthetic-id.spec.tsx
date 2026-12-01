@@ -149,8 +149,9 @@ beforeEach(() => {
 
 /** Delete the PARENT, which reparents CHILD to the top level. */
 function deleteParentCategory() {
-  // The parent is the first row in the tree walk; its Delete is the first.
-  fireEvent.click(screen.getAllByRole('button', { name: 'Delete' })[0])
+  // Delete sits in the parent row's ⋮ menu.
+  fireEvent.click(screen.getByRole('button', { name: 'More actions for Outdoor' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
 }
 
 describe('CatalogOrganizationCard delete-with-children (AGL-1374)', () => {

@@ -132,7 +132,8 @@ beforeEach(() => {
 
 /** Open the stored category's editor, rename it, and save. */
 function renameCategoryAndSave() {
-  fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0])
+  fireEvent.click(screen.getByRole('button', { name: 'More actions for Outdoor' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }))
   fireEvent.change(screen.getByLabelText('Name'), {
     target: { value: 'Outdoor gear' },
   })

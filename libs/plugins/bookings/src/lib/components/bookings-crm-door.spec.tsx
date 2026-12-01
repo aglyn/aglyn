@@ -161,7 +161,7 @@ describe('the two CRM switches on a service', () => {
   it('reads a service with neither field as meeting ON, follow-up OFF', () => {
     collections.services = [{ $id: 'service-1', name: 'Intro call', durationMinutes: 30 }]
     show()
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    fireEvent.click(screen.getByRole('group', { name: 'Intro call' }))
     expect((meeting() as HTMLInputElement).checked).toBe(true)
     expect((followUp() as HTMLInputElement).checked).toBe(false)
   })
@@ -177,7 +177,7 @@ describe('the two CRM switches on a service', () => {
       },
     ]
     show()
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    fireEvent.click(screen.getByRole('group', { name: 'Intro call' }))
     expect((meeting() as HTMLInputElement).checked).toBe(false)
     expect((followUp() as HTMLInputElement).checked).toBe(true)
   })
@@ -185,7 +185,7 @@ describe('the two CRM switches on a service', () => {
   it('writes both explicitly, so switching the meeting off lands a false', async () => {
     collections.services = [{ $id: 'service-1', name: 'Intro call', durationMinutes: 30 }]
     show()
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    fireEvent.click(screen.getByRole('group', { name: 'Intro call' }))
     fireEvent.click(meeting())
     fireEvent.click(followUp())
     fireEvent.click(screen.getByRole('button', { name: 'Save service' }))

@@ -317,7 +317,10 @@ describe('narrowing the list does not narrow what a delete protects', () => {
     recordDocs = [{ $id: 'rec-1', values: { name: 'Ada' } }]
     recordsOf = { 'ds-holder': [{ id: 'bk-1', values: { attendee: 'rec-1' } }] }
   }
-  const deleteRecord = () => fireEvent.click(screen.getAllByText('Delete')[1] as HTMLElement)
+  const deleteRecord = () => {
+    fireEvent.click(screen.getAllByRole('button', { name: /^More actions for / })[0])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
+  }
 
   it('still refuses when a dataset the site does not list holds the record', async () => {
     arm()

@@ -47,6 +47,14 @@ import {
   writeGuardedBySeed,
 } from '@aglyn/tenant-feature-instance'
 import { ListPagination } from '@aglyn/shared-ui-jsx/components/list-pagination.component'
+import { OpenableListRow } from '@aglyn/shared-ui-jsx/components/openable-list-row.component'
+import type { RowActionsMenuItem } from '@aglyn/shared-ui-jsx/components/row-actions-menu.component'
+import {
+  mdiDeleteOutline,
+  mdiPencilOutline,
+  mdiToggleSwitchOffOutline,
+  mdiToggleSwitchOutline,
+} from '@aglyn/shared-data-mdi'
 import { pluginDocsHelp } from '@aglyn/aglyn'
 import {
   heldSaveLabel,
@@ -277,6 +285,37 @@ export function DiscountsCard(props: DiscountsCardProps) {
     return `${value}${extras ? ` · ${extras}` : ''}`
   }
 
+  /** Every action a discount row offers, in its ⋮ menu. */
+  const discountRowActions = (discount: any): RowActionsMenuItem[] => [
+    {
+      key: 'edit',
+      label: 'Edit',
+      icon: { path: mdiPencilOutline.path },
+      onClick: () => setDraft({ id: discount.$id, ...discount }),
+    },
+    discount.enabled === false
+      ? {
+          key: 'enable',
+          label: 'Enable',
+          icon: { path: mdiToggleSwitchOutline.path },
+          onClick: () => void handleToggle(discount),
+        }
+      : {
+          key: 'disable',
+          label: 'Disable',
+          icon: { path: mdiToggleSwitchOffOutline.path },
+          onClick: () => void handleToggle(discount),
+        },
+    {
+      key: 'delete',
+      label: 'Delete',
+      icon: { path: mdiDeleteOutline.path },
+      destructive: true,
+      onClick: () =>
+        void deleteDoc(doc(firestore, 'hosts', hostId, 'discounts', discount.$id)),
+    },
+  ]
+
   // A press while Save is held is kept, and saves once confirmed (AGL-4047).
   const held = useHeldSave(handleSave, {
     checking,
@@ -302,11 +341,11 @@ export function DiscountsCard(props: DiscountsCardProps) {
           </Typography>
         ) : (
           discounts.map((discount: any) => (
-            <Stack
+            <OpenableListRow
               key={discount.$id}
-              direction="row"
-              spacing={1}
-              sx={{ alignItems: 'center' }}
+              label={discount.code || discount.name || 'Automatic'}
+              onOpen={() => setDraft({ id: discount.$id, ...discount })}
+              items={discountRowActions(discount)}
             >
               <Chip
                 label={discount.code || discount.name || 'Automatic'}
@@ -314,31 +353,11 @@ export function DiscountsCard(props: DiscountsCardProps) {
                 variant="outlined"
                 color={discount.code ? 'primary' : 'info'}
               />
-              <Typography variant="body2" sx={{ flex: 1 }} noWrap>
+              <Typography variant="body2" sx={{ flex: 1, minWidth: 0 }} noWrap>
                 {describe(discount)}
                 {discount.enabled === false ? ' · disabled' : ''}
               </Typography>
-              <Button size="small" onClick={() => void handleToggle(discount)}>
-                {discount.enabled === false ? 'Enable' : 'Disable'}
-              </Button>
-              <Button
-                size="small"
-                onClick={() => setDraft({ id: discount.$id, ...discount })}
-              >
-                {'Edit'}
-              </Button>
-              <Button
-                size="small"
-                color="error"
-                onClick={() =>
-                  deleteDoc(
-                    doc(firestore, 'hosts', hostId, 'discounts', discount.$id),
-                  )
-                }
-              >
-                {'Delete'}
-              </Button>
-            </Stack>
+            </OpenableListRow>
           ))
         )}
         {discounts.length === 0 && page === 0 ? null : (

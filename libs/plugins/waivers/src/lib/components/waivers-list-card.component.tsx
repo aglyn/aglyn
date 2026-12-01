@@ -20,7 +20,12 @@
 import { pluginDocsHelp } from '@aglyn/aglyn/app-utils/docs-help'
 import { CardDisplay } from '@aglyn/shared-ui-jsx'
 import { BlockedControl } from '@aglyn/shared-ui-jsx/components/blocked-control.component'
-import { ListTable, listActionsColumn } from '@aglyn/shared-ui-jsx/components/list-table.component'
+import {
+  ListRowActions,
+  ListTable,
+  listActionsColumn,
+} from '@aglyn/shared-ui-jsx/components/list-table.component'
+import { mdiDrawPen, mdiPencilOutline, mdiShareVariantOutline } from '@aglyn/shared-data-mdi'
 import { Alert, Button, Chip, Stack } from '@mui/material'
 import type { GridColDef } from '@mui/x-data-grid'
 import { useMemo, useState } from 'react'
@@ -37,6 +42,10 @@ export interface WaiversListCardProps {
   canCollect: boolean
   onOpen: (waiverId: string | 'new') => void
   onSignAtWindow: (waiverId: string) => void
+  /** A waiver's editor address, for a new-tab open of its row; omitted where the page has none. */
+  editorHref?: (waiverId: string) => string
+  /** The hand-over screen's address for a waiver; omitted where the page has none. */
+  signHref?: (waiverId: string) => string
 }
 
 const when = (ms: number) =>
@@ -44,8 +53,9 @@ const when = (ms: number) =>
 
 /**
  * The site's waivers (AGL-4042): every one it wrote, sortable by any column
- * (the list is whole and bounded), with what each row can do: edit it, share
- * its link and QR, or hand a tablet over to sign it at the window.
+ * (the list is whole and bounded). A row opens the waiver's editor; its ⋮
+ * menu holds what each row can do: edit it, share its link and QR, or hand a
+ * tablet over to sign it at the window.
  */
 export function WaiversListCard(props: WaiversListCardProps) {
   const { waivers, canManage, canCollect } = props
@@ -83,22 +93,43 @@ export function WaiversListCard(props: WaiversListCardProps) {
         valueFormatter: (value: number) => (value ? when(value) : ''),
       },
       listActionsColumn(
-        (row: WaiverTemplate) => (
-          <Stack direction="row" spacing={0.5}>
-            <Button size="small" onClick={() => setSharing(row)}>
-              {'Share'}
-            </Button>
-            <BlockedControl
-              blocked={row.status !== 'published' || !canCollect}
-              reason={!canCollect ? 'Taking signatures needs the Collect waivers permission.' : 'Publish this waiver to take signatures.'}
-            >
-              <Button size="small" onClick={() => props.onSignAtWindow(row.id)}>
-                {'Sign at window'}
-              </Button>
-            </BlockedControl>
-          </Stack>
-        ),
-        { width: 220 },
+        (row: WaiverTemplate) => {
+          const signBlocked = row.status !== 'published' || !canCollect
+          return (
+            <ListRowActions
+              label={row.title}
+              items={[
+                {
+                  key: 'edit',
+                  label: 'Edit',
+                  icon: { path: mdiPencilOutline.path },
+                  href: props.editorHref?.(row.id),
+                  onClick: props.editorHref ? undefined : () => props.onOpen(row.id),
+                },
+                {
+                  key: 'share',
+                  label: 'Share',
+                  icon: { path: mdiShareVariantOutline.path },
+                  onClick: () => setSharing(row),
+                },
+                {
+                  key: 'sign',
+                  label: 'Sign at window',
+                  icon: { path: mdiDrawPen.path },
+                  disabled: signBlocked,
+                  disabledReason: signBlocked
+                    ? !canCollect
+                      ? 'Taking signatures needs the Collect waivers permission.'
+                      : 'Publish this waiver to take signatures.'
+                    : undefined,
+                  href: signBlocked ? undefined : props.signHref?.(row.id),
+                  onClick: props.signHref ? undefined : () => props.onSignAtWindow(row.id),
+                },
+              ]}
+            />
+          )
+        },
+        { width: 64 },
       ),
     ],
     [canCollect, props],
@@ -127,6 +158,7 @@ export function WaiversListCard(props: WaiversListCardProps) {
           columns={columns}
           loading={waivers === null && !props.error}
           onOpen={(id) => props.onOpen(id)}
+          openHref={props.editorHref ? (id) => props.editorHref?.(id) : undefined}
           noRowsLabel="No waivers yet"
           noRowsDescription="Write your waiver once, publish it, and riders can sign it before they arrive or at the window."
         />

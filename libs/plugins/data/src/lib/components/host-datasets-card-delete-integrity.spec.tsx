@@ -268,8 +268,11 @@ const mountCard = async () => {
   })
 }
 
-/** The row Delete for `rec-1`; the toolbar's collection Delete comes first. */
-const deleteFirstRecord = () => fireEvent.click(screen.getAllByText('Delete')[1])
+/** The Delete in `rec-1`'s ⋮ menu; the toolbar's collection Delete is a button of its own. */
+const deleteFirstRecord = () => {
+  fireEvent.click(screen.getAllByRole('button', { name: /^More actions for / })[0])
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
+}
 
 describe('the record delete asks by query, not by page (AGL-180)', () => {
   it('sends one array-contains per referencing collection', async () => {

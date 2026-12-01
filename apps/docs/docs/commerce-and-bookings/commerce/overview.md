@@ -153,18 +153,21 @@ Without locations, every variant has a single stock count. How many locations
 you can add depends on your plan; the card says when you reach the limit.
 
 1. Type a name under **New location** and select **Add**. The first location
-   you add becomes the **Default**; **Make default** on another row moves it.
-2. Select **Add address** on a row to give the location its postal address.
+   you add becomes the **Default**; **Make default** in another row's ⋮ menu
+   moves it.
+2. Click a location's row, or choose **Add address** in its ⋮ menu, to give
+   the location its postal address.
    Shipping labels use it as the address parcels ship from (see
    [Where parcels ship from](./shipping.md#where-parcels-ship-from)), and
    buyers who pick up are sent there.
-3. Optionally select **Pickup** on a row to let buyers collect orders there,
+3. Optionally choose **Pickup** in a row's ⋮ menu to let buyers collect orders there,
    with pickup hours and arrival instructions — see
    [Set up pickup](./pickup-and-local-delivery.md#set-up-pickup).
 4. In the products hub, enter each variant's stock for each location.
 
 POS registers sell from the location you give them, so a sale at the till takes
-stock from that location. **Remove** deletes a location after you confirm.
+stock from that location. **Remove**, in the row's ⋮ menu, deletes a location
+after you confirm.
 
 ### Reserved stock {#reserved-stock}
 

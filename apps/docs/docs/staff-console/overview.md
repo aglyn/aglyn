@@ -1399,8 +1399,8 @@ after and the reason typed into the **Why** box.
 
 Also on the System emails page: every address that bounced permanently or
 reported spam on any send from any site. Nothing in the product mails one
-until it is released with **Release**, which asks for a reason in its **Why**
-box and writes an audit row. A released entry stays on the list, marked
+until it is released with **Release**, in the ⋮ menu at the end of its row,
+which asks for a reason in its **Why** box and writes an audit row. A released entry stays on the list, marked
 **Released** with its date, as the record that the suppression was honored
 while it stood. A **Banned account** entry can't be released here: it belongs to
 a banned account, and lifting the ban on [Lockdown](lockdown.md#ban-mail)
@@ -1671,7 +1671,8 @@ set and stays empty in that case. A filter the list cannot apply — a field it 
 filter by, or an operator that field does not offer — shows a notice above the table,
 "*Filter* is not applied: *why*", and is left out rather than applied to some rows.
 
-Each promotion code carries **Activate** / **Deactivate**. Checkout only resolves a code
+The ⋮ menu at the end of a coupon's row holds **Activate** or **Deactivate** for each of
+its promotion codes, named by the code. Checkout only resolves a code
 that is active, so a deactivated code is reported to the customer as one we do not
 recognize — deactivating is how a code is pulled mid-campaign, and activating is how a
 code that was turned off is put back. Both directions ask for confirmation first and are

@@ -43,7 +43,7 @@
  * NO STRIPE PATH IS EXERCISED and no production data is read.
  */
 
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 
 /** What the server says the site actually has. */
@@ -230,7 +230,10 @@ describe('the POS-registers cap is a server aggregate (AGL-1738)', () => {
     // cards of the AGL-1716 sweep), so a removal genuinely lowers the
     // number on both sides. A one-shot that missed it would keep refusing
     // an add the API would now allow.
-    fireEvent.click(screen.getAllByText('Remove')[0])
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Till 00' }))
+    fireEvent.click(
+      within(await screen.findByRole('menu')).getByRole('menuitem', { name: /Remove/ }),
+    )
 
     await waitFor(() => expect(countSpy).toHaveBeenCalledWith('registers'))
   })
@@ -245,5 +248,27 @@ describe('the POS-registers cap is a server aggregate (AGL-1738)', () => {
     // registers, which is the flattering direction again.
     expect(screen.queryByText('25/50 registers on your plan')).not.toBeNull()
     expect(screen.queryByText('0/50 registers on your plan')).toBeNull()
+  })
+})
+
+/** The register rows (2026-12-01): one ⋮ menu per row, no inline buttons. */
+describe('the register rows', () => {
+  it('gives every row one ⋮ menu holding Remove, and no inline Remove', async () => {
+    render(<RegistersCard hostId="host-1" />)
+    await showingCount(SERVER_REGISTERS)
+
+    expect(
+      screen.getAllByRole('button', { name: /^More actions for Till \d{2}$/ }),
+    ).toHaveLength(25)
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
+
+    // No editor: a register row is not an openable row.
+    expect(screen.queryByRole('group', { name: 'Till 00' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Till 03' }))
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Remove',
+    ])
   })
 })

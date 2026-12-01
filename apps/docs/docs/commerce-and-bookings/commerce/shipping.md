@@ -99,8 +99,8 @@ plan** saves it.
 ## Where parcels ship from
 
 Each **inventory location** (the **Inventory locations** card in the store's
-settings) can carry a postal address: choose **Add address** on its row, or **Edit address**
-once it has one. The address is the street, an optional apartment or suite,
+settings) can carry a postal address: click its row, or open the ⋮ menu on the
+row and choose **Add address** (**Edit address** once it has one). The address is the street, an optional apartment or suite,
 city, state or region, postal code, the two-letter country code and a phone
 number, saved beside the location's name.
 

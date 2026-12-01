@@ -19,6 +19,8 @@
 import * as CommerceModel from '../../model'
 import { CardDisplay } from '@aglyn/shared-ui-jsx'
 import { ListPagination } from '@aglyn/shared-ui-jsx/components/list-pagination.component'
+import { OpenableListRow } from '@aglyn/shared-ui-jsx/components/openable-list-row.component'
+import { mdiToggleSwitchOffOutline, mdiToggleSwitchOutline } from '@aglyn/shared-data-mdi'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import { Timestamp } from '@aglyn/shared-util-timestamp'
 import {
@@ -163,13 +165,28 @@ export function HostCouponsCard(props: HostCouponsCardProps) {
           </Typography>
         ) : (
           coupons.map((coupon: any) => (
-            <Stack
+            // A coupon has no editor, so the row opens nothing and its ⋮
+            // menu holds the one action it has.
+            <OpenableListRow
               key={coupon.$id}
-              direction="row"
-              spacing={1}
-              sx={{ alignItems: 'center' }}
+              label={coupon.$id}
+              items={[
+                coupon.enabled === false
+                  ? {
+                      key: 'enable',
+                      label: 'Enable',
+                      icon: { path: mdiToggleSwitchOutline.path },
+                      onClick: () => void handleCouponToggle(coupon)(),
+                    }
+                  : {
+                      key: 'disable',
+                      label: 'Disable',
+                      icon: { path: mdiToggleSwitchOffOutline.path },
+                      onClick: () => void handleCouponToggle(coupon)(),
+                    },
+              ]}
             >
-              <Typography variant="body2" sx={{ flex: 1 }} noWrap>
+              <Typography variant="body2" sx={{ flex: 1, minWidth: 0 }} noWrap>
                 {`${coupon.$id} · ${coupon.percentOff}% off · ` +
                   // Held slots are named separately (AGL-2453) — see the
                   // discounts card for why the used figure alone now misleads.
@@ -186,10 +203,7 @@ export function HostCouponsCard(props: HostCouponsCardProps) {
                     : '') +
                   (coupon.enabled === false ? ' · disabled' : '')}
               </Typography>
-              <Button size="small" onClick={handleCouponToggle(coupon)}>
-                {coupon.enabled === false ? 'Enable' : 'Disable'}
-              </Button>
-            </Stack>
+            </OpenableListRow>
           ))
         )}
         <ListPagination
