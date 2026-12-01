@@ -32,12 +32,6 @@ export interface PosStaff {
   hostId: string
   orgId: string
   org: Record<string, any> | null
-  /**
-   * The member's permissions as resolved for this site, for what a POS
-   * answer may say about them (whether they may decide sales tax). The gate
-   * above has already decided who may use the route.
-   */
-  permissions?: Readonly<Record<string, boolean | undefined>>
 }
 
 export type PosStaffGate =
@@ -131,7 +125,6 @@ export async function authorizePosStaff(
       hostId,
       orgId: String(ownerOrg?.org?.id ?? ownerOrg?.orgId ?? ''),
       org: (ownerOrg?.org as Record<string, any>) ?? null,
-      permissions: membership.permissions ?? {},
     },
   }
 }

@@ -30,8 +30,6 @@ let mockManagePos = true
 /** A role or override that grants (true) or refuses (false) the register; undefined: the site role's default. */
 let mockRegisterGranted: boolean | undefined
 let mockPlan = 'business'
-/** "Edit the site" on this site: who may decide sales tax (AGL-4061). */
-let mockSiteEdit = false
 
 // The store's selling account, read through this spec's fake Firestore.
 jest.mock('@aglyn/tenant-data-admin/server/seller-payment-account', () =>
@@ -43,7 +41,6 @@ jest.mock('@aglyn/tenant-runtime/org-permissions', () => ({
   // a refusal over that default.
   resolveOrgPermissions: async (uid: string, context: { hostId?: string }) => ({
     permissions: {
-      'site.edit': mockSiteEdit,
       managePos:
         mockManagePos &&
         jest
@@ -170,7 +167,6 @@ beforeEach(() => {
   mockMerchantReady = true
   mockManagePos = true
   mockPlan = 'business'
-  mockSiteEdit = false
   process.env.STRIPE_SECRET_KEY = 'sk_test_fake'
   delete process.env.STRIPE_TERMINAL_LIVE_ENABLED
   fakeDocs.set('hosts/host-1', { name: 'Corner Cafe', memberRoles: { 'cashier-1': 'editor' } })
@@ -282,16 +278,24 @@ describe('status', () => {
       merchantAccount: true,
       locationReady: false,
       taxDecided: false,
-      canDecideTax: false,
+      // The cashier is the site's editor, whose role gives "Edit the site".
+      canDecideTax: true,
       taxRefusal: null,
     })
     expect(stripeCalls).toHaveLength(0)
   })
 
   it('says whether the store has decided sales tax, and whether this person may (AGL-4061)', async () => {
+    // "Edit the site" is read off the site, as the rules read it for the store's settings: the stamp first.
+    fakeDocs.set('hosts/host-1', {
+      name: 'Corner Cafe',
+      memberRoles: { 'cashier-1': 'editor' },
+      memberPermissions: { 'cashier-1': { 'site.edit': false } },
+    })
     fakeDocs.set('hosts/host-1/settings/store', { currency: 'usd' })
     expect((await call({ action: 'status' })).body).toMatchObject({ taxDecided: false, canDecideTax: false })
-    mockSiteEdit = true
+    // No stamp: the site role's preset, which gives an editor "Edit the site".
+    fakeDocs.set('hosts/host-1', { name: 'Corner Cafe', memberRoles: { 'cashier-1': 'editor' } })
     fakeDocs.set('hosts/host-1/settings/store', { tax: { mode: 'none' } })
     expect((await call({ action: 'status' })).body).toMatchObject({
       taxDecided: true,

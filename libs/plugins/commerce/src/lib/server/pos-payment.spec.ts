@@ -582,7 +582,13 @@ describe('the register context (what the apps draw the till from)', () => {
 
   it('says whether the store has decided sales tax before any sale is refused (AGL-4061)', async () => {
     fakeDocs.delete('hosts/host-1/settings/store')
-    // The cashier here does not hold "Edit the site": they are asked to fetch the owner.
+    // An admin of the site holds "Edit the site", read off the site as the rules read it: they may decide.
+    expect((await act({ action: 'context' })).body).toMatchObject({ taxDecided: false, canDecideTax: true })
+    // Stamped without it: they are asked to fetch the owner.
+    fakeDocs.set('hosts/host-1', {
+      memberRoles: { 'cashier-1': 'admin' },
+      memberPermissions: { 'cashier-1': { 'site.edit': false } },
+    })
     expect((await act({ action: 'context' })).body).toMatchObject({ taxDecided: false, canDecideTax: false })
     fakeDocs.set('hosts/host-1/settings/store', { tax: { mode: 'manual', origin: { country: 'US' } } })
     expect((await act({ action: 'context' })).body).toMatchObject({ taxDecided: true, taxRefusal: null })
