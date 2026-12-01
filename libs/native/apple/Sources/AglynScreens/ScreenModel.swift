@@ -329,7 +329,7 @@ public final class ScreenModel {
       ScreenContext.with(
         spec.raw["constants"].map { ScreenContext.with(context, "const", $0) } ?? context, "session",
         Self.sessionValue(journal: [], armed: [])),
-      "recheck", ["running": false])
+      "recheck", ["running": false, "waitedOut": false])
     self.api = api
     self.reader = reader
     self.writer = writer
@@ -338,23 +338,34 @@ public final class ScreenModel {
 
   /// A `recheck` is asking now (`recheck.running`): its loads run, and the screen may say it is checking.
   public private(set) var rechecking = false
+  /// The last run's waits ran out while its `again` still held (`recheck.waitedOut`): the screen says so, not "checking".
+  public private(set) var recheckWaitedOut = false
 
-  private func publishRecheck(_ running: Bool) {
+  private func publishRecheck(_ running: Bool, waitedOut: Bool? = nil) {
     rechecking = running
-    context = ScreenContext.with(context, "recheck", ["running": .bool(running)])
+    if let waitedOut { recheckWaitedOut = waitedOut }
+    context = ScreenContext.with(context, "recheck", ["running": .bool(running), "waitedOut": .bool(recheckWaitedOut)])
     applyDerived()
   }
 
+  /// Whether the screen's `recheck` asks once now that it has opened: its `open` and `when` hold over the first answer.
+  public var recheckOnOpen: Bool {
+    guard let recheck = spec.recheck, let open = recheck.open else { return false }
+    return ScreenValues.condition(open, in: context) && ScreenValues.condition(recheck.when, in: context)
+  }
+
   /// The screen's `recheck` (AGL-4061): while its `when` holds, loads again with `recheck.running` set, and while `again`
-  /// holds over the answer, again after each delay. A screen without one just loads again. Cancelling the task (the
-  /// screen closing) ends it; `sleep` is the wait, replaced in tests.
+  /// holds over the answer, again after each of its waits (`RecheckSpec.waits`); waits that run out with `again` still
+  /// holding set `recheck.waitedOut`. A screen without one just loads again. Cancelling the task (the screen closing, the
+  /// app leaving the foreground) ends it; `sleep` is the wait, replaced in tests.
   public func recheck(sleep: @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }) async {
     guard let recheck = spec.recheck else {
       await load()
       return
     }
     guard ScreenValues.condition(recheck.when, in: context) else { return }
-    for wait in [0] + recheck.delays {
+    if recheckWaitedOut { publishRecheck(false, waitedOut: false) }
+    for wait in [0] + recheck.waits {
       if wait > 0 {
         do { try await sleep(wait) } catch { return }
       }
@@ -362,8 +373,10 @@ public final class ScreenModel {
       publishRecheck(true)
       await load()
       publishRecheck(false)
+      if Task.isCancelled { return }
       guard let again = recheck.again, ScreenValues.condition(again, in: context) else { return }
     }
+    publishRecheck(false, waitedOut: true)
   }
 
   /// Seeds data without a network (previews, snapshot tests).

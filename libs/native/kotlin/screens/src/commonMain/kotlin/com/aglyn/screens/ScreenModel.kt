@@ -264,7 +264,7 @@ class ScreenModel(
     ScreenContext.with(
       ScreenContext.with(spec.raw.obj("constants")?.let { ScreenContext.with(initial, "const", it) } ?: initial, "session", sessionValue(emptyList(), emptySet())),
       "recheck",
-      JsonObject(mapOf("running" to JsonPrimitive(false))),
+      JsonObject(mapOf("running" to JsonPrimitive(false), "waitedOut" to JsonPrimitive(false))),
     ),
   )
     private set
@@ -296,22 +296,40 @@ class ScreenModel(
   /** A `recheck` is asking now (`recheck.running`): its loads run, and the screen may say it is checking. */
   var rechecking: Boolean by mutableStateOf(false)
     private set
+  /** The last run's waits ran out while its `again` still held (`recheck.waitedOut`): the screen says so, not "checking". */
+  var recheckWaitedOut: Boolean by mutableStateOf(false)
+    private set
 
-  private fun publishRecheck(running: Boolean) {
+  private fun publishRecheck(running: Boolean, waitedOut: Boolean? = null) {
     rechecking = running
-    context = ScreenContext.with(context, "recheck", JsonObject(mapOf("running" to JsonPrimitive(running))))
+    if (waitedOut != null) recheckWaitedOut = waitedOut
+    context = ScreenContext.with(
+      context,
+      "recheck",
+      JsonObject(mapOf("running" to JsonPrimitive(running), "waitedOut" to JsonPrimitive(recheckWaitedOut))),
+    )
     applyDerived()
   }
 
+  /** Whether the screen's `recheck` asks once now that it has opened: its `open` and `when` hold over the first answer. */
+  val recheckOnOpen: Boolean
+    get() {
+      val recheck = spec.recheck ?: return false
+      val open = recheck.open ?: return false
+      return ScreenValues.condition(open, context) && ScreenValues.condition(recheck.whenCondition, context)
+    }
+
   /**
    * The screen's `recheck` (AGL-4061): while its `when` holds, loads again with `recheck.running` set, and while `again`
-   * holds over the answer, again after each delay. A screen without one just loads again. Cancelling the caller (the
-   * screen closing) ends it; [sleep] is the wait, replaced in tests.
+   * holds over the answer, again after each of its waits ([RecheckSpec.waits]); waits that run out with `again` still
+   * holding set `recheck.waitedOut`. A screen without one just loads again. Cancelling the caller (the screen closing,
+   * the app leaving the foreground) ends it; [sleep] is the wait, replaced in tests.
    */
   suspend fun recheck(sleep: suspend (Double) -> Unit = { kotlinx.coroutines.delay((it * 1000).toLong()) }) {
     val recheck = spec.recheck ?: return load()
     if (!ScreenValues.condition(recheck.whenCondition, context)) return
-    for (wait in listOf(0.0) + recheck.delaysSeconds) {
+    if (recheckWaitedOut) publishRecheck(false, waitedOut = false)
+    for (wait in listOf(0.0) + recheck.waits) {
       if (wait > 0) sleep(wait)
       if (!ScreenValues.condition(recheck.whenCondition, context)) return
       publishRecheck(true)
@@ -322,6 +340,7 @@ class ScreenModel(
       }
       if (recheck.again == null || !ScreenValues.condition(recheck.again, context)) return
     }
+    publishRecheck(false, waitedOut = true)
   }
 
   /** Seeds data without a network (previews, snapshot tests). */

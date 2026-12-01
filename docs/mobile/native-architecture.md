@@ -1286,10 +1286,16 @@ set-up, whose body asks for it with `"returnTo?": "{app.returnTo}"`; `app.return
 browser hears `aglyn://` itself, `app` or `pos-app` on Android, where a Custom Tab hands over only to the scheme the app's
 manifest claims, and absent on the desktop). The screen waits for the return or for the person to close the page; a
 `refresh` return opens a fresh page, at most twice; then the screen's `recheck` runs instead of a reload. A screen's
-`recheck` is `{ when, again, delays }`: while `when` holds, whenever the person may just have finished something on such a
-page (the app back in the foreground, an `appReturn` page closed), the screen loads again with `recheck.running` true,
-so a load whose `when` reads it runs only then (the connect route's `sync`, which asks Stripe for the account now) and a
-row can say it is checking; while `again` holds over the answer it loads again after each of `delays` (seconds).
+`recheck` is `{ when, open, again, delays, every, within }`: while `when` holds, whenever the person may just have finished
+something on such a page (the app back in the foreground, an `appReturn` page closed, an action with `recheck: true`
+pressed: Check again), the screen loads again with `recheck.running` true, so a load whose `when` reads it runs only then
+(the connect route's `sync`, which asks Stripe for the account now) and a row can say it is checking; `open` is a
+condition over the first answer that asks once as the screen opens (Payments: a Stripe account that is not ready, whose
+stored state may be older than Stripe's). While `again` holds over the answer it loads again after each of `delays`
+(seconds), then every `every` seconds, for `within` seconds of waiting in all, only while the screen is on view and the
+app in the foreground (leaving either ends the run; coming back starts a new one). Waits that run out with `again` still
+holding set `recheck.waitedOut` until the next run, so the screen stops saying it is checking (Payments: Pending, "Stripe
+is still checking your details. Check again in a few minutes.", and Check again). Without `within`, `every` never runs.
 
 `overlay` names a Firestore document (a template) that is read when the action runs and put in the body as `overlay`, without
 its timestamps, for a route that replaces the whole document: `{"$overlay": {"base": "{overlay}", "set": {...}}}` is the base

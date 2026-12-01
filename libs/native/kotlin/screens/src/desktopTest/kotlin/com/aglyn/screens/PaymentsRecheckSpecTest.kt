@@ -102,13 +102,87 @@ class PaymentsRecheckSpecTest : SpecTestBase() {
   }
 
   @Test
-  fun openingTheScreenAsksStripeNothing() {
+  fun loadingTheScreenAsksStripeNothingButAStoreWithAnAccountNotReadyAsksOnceAsItOpens() {
     val console = Console(listOf("{}"))
     val model = model(console)
     runBlocking { model.load() }
     assertEquals(listOf("readiness"), console.calls)
     assertEquals(listOf("Not set up"), model.chips())
     assertFalse(model.rechecking)
+    // The screen's open: the stored answer may be older than Stripe's, so Stripe is asked once.
+    assertTrue(model.recheckOnOpen)
+    console.calls.clear()
+    runBlocking { model.recheck { error("Stripe said nothing worth asking again about") } }
+    assertEquals(listOf("sync", "readiness"), console.calls)
+    // No account yet, a store that is ready, or someone other than the owner: nothing is asked.
+    assertFalse(screen(spec("commerce", "commerce.payments"), emptyMap(), """{"readiness":{"state":"not-connected"}}""").recheckOnOpen)
+    assertFalse(screen(spec("commerce", "commerce.payments"), emptyMap(), """{"readiness":{"state":"ready"}}""").recheckOnOpen)
+    val admin = model(Console(listOf("{}")), role = "admin")
+    runBlocking { admin.load() }
+    assertFalse(admin.recheckOnOpen)
+  }
+
+  private val stillChecking = """{"chargesEnabled":false,"detailsSubmitted":true,"verifying":true,"needsDetails":false}"""
+
+  @Test
+  fun aLongWaitKeepsAskingPastTheFastStartUntilStripeSaysReady() {
+    val console = Console(List(8) { stillChecking } + """{"chargesEnabled":true,"detailsSubmitted":true,"verifying":false,"needsDetails":false}""")
+    val model = model(console)
+    runBlocking { model.load() }
+    val waits = mutableListOf<Double>()
+    runBlocking { model.recheck { waits += it } }
+    assertEquals(listOf(3.0, 6.0, 12.0, 24.0, 48.0, 30.0, 30.0, 30.0), waits)
+    assertEquals(listOf("Charges enabled"), model.chips())
+    assertFalse(model.recheckWaitedOut)
+  }
+
+  @Test
+  fun atTheCeilingTheRunStopsAndTheRowSaysStripeIsStillCheckingWithCheckAgain() {
+    val console = Console(listOf(stillChecking))
+    val model = model(console)
+    runBlocking { model.load() }
+    console.calls.clear()
+    val waits = mutableListOf<Double>()
+    runBlocking { model.recheck { waits += it } }
+    val planned = model.spec.recheck!!.waits
+    assertEquals(planned, waits)
+    assertEquals(listOf(3.0, 6.0, 12.0, 24.0, 48.0), planned.take(5))
+    assertTrue(planned.drop(5).all { it == 30.0 })
+    assertTrue(planned.sum() <= 900.0 && planned.sum() + 30.0 > 900.0)
+    assertEquals(planned.size + 1, console.calls.count { it == "sync" })
+    // Never "Checking…" once nothing is asking: Pending, Stripe's sentence, and Check again.
+    assertTrue(model.recheckWaitedOut)
+    assertEquals(listOf("Pending"), model.chips())
+    assertTrue("stripePending" in model.shown())
+    assertFalse("stripeChecking" in model.shown())
+    assertEquals("Stripe is still checking your details. Check again in a few minutes.", (model.block("stripePending").raw.jsonObject["text"] as JsonPrimitive).content)
+    assertEquals(listOf("recheck"), model.actionsShown("connect"))
+    assertTrue(model.action("connect", "recheck").recheck)
+    // Check again starts a fresh run, which says Checking… while it asks.
+    val seen = mutableListOf<List<String>>()
+    runCatching {
+      runBlocking {
+        model.recheck { if (seen.isEmpty()) seen += model.chips() else throw kotlinx.coroutines.CancellationException("left") }
+      }
+    }
+    assertEquals(listOf("Checking…"), seen.first())
+    assertFalse(model.recheckWaitedOut)
+  }
+
+  @Test
+  fun leavingTheScreenEndsTheRun() {
+    val console = Console(listOf(stillChecking))
+    val model = model(console)
+    runBlocking { model.load() }
+    console.calls.clear()
+    var waited = 0
+    val left = runCatching {
+      runBlocking { model.recheck { if (++waited > 6) throw kotlinx.coroutines.CancellationException("the screen closed") } }
+    }
+    assertTrue(left.isFailure)
+    assertEquals(7, console.calls.count { it == "sync" })
+    assertFalse(model.rechecking)
+    assertFalse(model.recheckWaitedOut)
   }
 
   @Test
@@ -173,6 +247,8 @@ class PaymentsRecheckSpecTest : SpecTestBase() {
     val ready = screen(spec("commerce", "commerce.payments"), emptyMap(), """{"readiness":{"state":"ready"}}""")
     assertFalse(ScreenValues.condition(ready.spec.recheck!!.whenCondition, ready.context))
     assertEquals(listOf(3.0, 6.0, 12.0, 24.0, 48.0), ready.spec.recheck!!.delaysSeconds)
+    assertEquals(30.0, ready.spec.recheck!!.everySeconds)
+    assertEquals(900.0, ready.spec.recheck!!.withinSeconds)
     assertNull(spec("commerce", "commerce.paymentMethods").recheck)
   }
 }

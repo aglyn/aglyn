@@ -115,13 +115,106 @@ final class PaymentsRecheckSpecTests: XCTestCase {
     XCTAssertEqual(appReturnRefreshes, 2)
   }
 
-  func testOpeningTheScreenAsksStripeNothing() async throws {
+  private func actionsShown(_ model: ScreenModel, _ block: String) -> [String] {
+    let items = model.spec.raw["blocks"].array.first { $0["id"]?.stringValue == block }?["items"].array ?? []
+    return items.compactMap(ActionSpec.init).filter { ScreenValues.condition($0.when, in: model.context) }.map(\.id)
+  }
+
+  private func seeded(_ data: JSONValue) throws -> ScreenModel {
+    let model = try model(Console(["{}"]))
+    model.seed(data)
+    return model
+  }
+
+  func testLoadingAsksStripeNothingButAStoreWithAnAccountNotReadyAsksOnceAsItOpens() async throws {
     let console = Console(["{}"])
     let model = try model(console)
     await model.load()
     XCTAssertEqual(console.calls, ["readiness"])
     XCTAssertEqual(chips(model), ["Not set up"])
     XCTAssertFalse(model.rechecking)
+    // The screen's open: the stored answer may be older than Stripe's, so Stripe is asked once.
+    XCTAssertTrue(model.recheckOnOpen)
+    console.clear()
+    await model.recheck { _ in XCTFail("Stripe said nothing worth asking again about") }
+    XCTAssertEqual(console.calls, ["sync", "readiness"])
+    // No account yet, a store that is ready, or someone other than the owner: nothing is asked.
+    XCTAssertFalse(try seeded(["readiness": ["state": "not-connected"]]).recheckOnOpen)
+    XCTAssertFalse(try seeded(["readiness": ["state": "ready"]]).recheckOnOpen)
+    let admin = try self.model(Console(["{}"]), role: "admin")
+    await admin.load()
+    XCTAssertFalse(admin.recheckOnOpen)
+  }
+
+  private static let stillChecking = #"{"chargesEnabled":false,"detailsSubmitted":true,"verifying":true,"needsDetails":false}"#
+
+  func testALongWaitKeepsAskingPastTheFastStartUntilStripeSaysReady() async throws {
+    let console = Console(
+      Array(repeating: Self.stillChecking, count: 8) + [#"{"chargesEnabled":true,"detailsSubmitted":true,"verifying":false,"needsDetails":false}"#])
+    let model = try model(console)
+    await model.load()
+    let waits = Recorder()
+    await model.recheck { wait in await MainActor.run { waits.record(wait, []) } }
+    XCTAssertEqual(waits.waits, [3, 6, 12, 24, 48, 30, 30, 30])
+    XCTAssertEqual(chips(model), ["Charges enabled"])
+    XCTAssertFalse(model.recheckWaitedOut)
+  }
+
+  func testAtTheCeilingTheRunStopsAndTheRowSaysStripeIsStillCheckingWithCheckAgain() async throws {
+    let console = Console([Self.stillChecking])
+    let model = try model(console)
+    await model.load()
+    console.clear()
+    let waits = Recorder()
+    await model.recheck { wait in await MainActor.run { waits.record(wait, []) } }
+    let planned = try XCTUnwrap(model.spec.recheck).waits
+    XCTAssertEqual(waits.waits, planned)
+    XCTAssertEqual(Array(planned.prefix(5)), [3, 6, 12, 24, 48])
+    XCTAssertTrue(planned.dropFirst(5).allSatisfy { $0 == 30 })
+    XCTAssertLessThanOrEqual(planned.reduce(0, +), 900)
+    XCTAssertGreaterThan(planned.reduce(0, +) + 30, 900)
+    XCTAssertEqual(console.calls.filter { $0 == "sync" }.count, planned.count + 1)
+    // Never "Checking…" once nothing is asking: Pending, Stripe's sentence, and Check again.
+    XCTAssertTrue(model.recheckWaitedOut)
+    XCTAssertEqual(chips(model), ["Pending"])
+    XCTAssertTrue(shown(model).contains("stripePending"))
+    XCTAssertFalse(shown(model).contains("stripeChecking"))
+    XCTAssertEqual(
+      model.spec.blocks.first { $0.id == "stripePending" }?.raw["text"]?.stringValue,
+      "Stripe is still checking your details. Check again in a few minutes.")
+    XCTAssertEqual(actionsShown(model, "connect"), ["recheck"])
+    let connect = try XCTUnwrap(model.spec.raw["blocks"].array.first { $0["id"]?.stringValue == "connect" })
+    XCTAssertTrue(try XCTUnwrap(connect["items"].array.compactMap(ActionSpec.init).first { $0.id == "recheck" }).recheck)
+    // Check again starts a fresh run, which says Checking… while it asks.
+    let seen = Recorder()
+    await model.recheck { wait in
+      let first = await MainActor.run { () -> Bool in
+        let first = seen.seen.isEmpty
+        if first { seen.record(wait, self.chips(model)) }
+        return first
+      }
+      if !first { throw CancellationError() }
+    }
+    XCTAssertEqual(seen.seen.first, ["Checking…"])
+    XCTAssertFalse(model.recheckWaitedOut)
+  }
+
+  func testLeavingTheScreenEndsTheRun() async throws {
+    let console = Console([Self.stillChecking])
+    let model = try model(console)
+    await model.load()
+    console.clear()
+    let waits = Recorder()
+    await model.recheck { wait in
+      let count = await MainActor.run { () -> Int in
+        waits.record(wait, [])
+        return waits.waits.count
+      }
+      if count > 6 { throw CancellationError() }
+    }
+    XCTAssertEqual(console.calls.filter { $0 == "sync" }.count, 7)
+    XCTAssertFalse(model.rechecking)
+    XCTAssertFalse(model.recheckWaitedOut)
   }
 
   func testARecheckAsksStripeFirstThenReadsReadinessAndAsksAgainWhileStripeChecks() async throws {
@@ -164,5 +257,7 @@ final class PaymentsRecheckSpecTests: XCTestCase {
     await admin.recheck { _ in }
     XCTAssertEqual(console.calls, [])
     XCTAssertEqual(admin.spec.recheck?.delays, [3, 6, 12, 24, 48])
+    XCTAssertEqual(admin.spec.recheck?.every, 30)
+    XCTAssertEqual(admin.spec.recheck?.within, 900)
   }
 }

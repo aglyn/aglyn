@@ -86,7 +86,6 @@ import com.aglyn.ui.WithTooltip
 import com.aglyn.ui.space
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -278,11 +277,17 @@ private fun SpecBodyContent(
     recheckJob = scope.launch { model.recheck() }
   }
   if (model.spec.recheck != null) {
+    // Only while the app is in the foreground: leaving it ends the run, and coming back starts one.
     LaunchedEffect(model, window) {
       androidx.compose.runtime.snapshotFlow { window.isWindowFocused }
         .drop(1)
-        .filter { it && !returning && model.phase == ScreenModel.Phase.Ready }
-        .collect { startRecheck() }
+        .collect { focused ->
+          if (!focused && !returning) {
+            recheckJob?.cancel()
+          } else if (focused && !returning && model.phase == ScreenModel.Phase.Ready) {
+            startRecheck()
+          }
+        }
     }
   }
   suspend fun openReturning(page: String): String? {
@@ -314,6 +319,10 @@ private fun SpecBodyContent(
 
   suspend fun execute(action: ActionSpec, actionScope: JsonElement, afterGate: Boolean = false, refreshes: Int = 0) {
     notice = null
+    if (action.recheck) {
+      startRecheck()
+      return
+    }
     action.exportRequest(actionScope)?.let {
       exportDialog = it
       return
@@ -450,6 +459,14 @@ private fun SpecBodyContent(
   // there is anything to do (a link's `?notice=` that names a notice that cannot be reviewed does nothing).
   var started by remember(model) { mutableStateOf(false) }
   val ready = model.phase == ScreenModel.Phase.Ready
+  // And a screen's `recheck` asks once as it opens, when its `open` holds over what it read: what was stored may be older
+  // than what the other side says now (a Stripe account not ready yet, AGL-4061).
+  var openRechecked by remember(model) { mutableStateOf(false) }
+  LaunchedEffect(model, ready) {
+    if (!ready || openRechecked) return@LaunchedEffect
+    openRechecked = true
+    if (model.recheckOnOpen) startRecheck()
+  }
   LaunchedEffect(model, ready) {
     if (!ready || started) return@LaunchedEffect
     started = true

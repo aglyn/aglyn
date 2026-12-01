@@ -213,6 +213,7 @@ struct SpecScreenBody: View {
   @Environment(\.scenePhase) private var scenePhase
   @State private var recheckRun = 0
   @State private var returning = false
+  @State private var openRechecked = false
 
   private var context: JSONValue { model.context }
 
@@ -284,10 +285,20 @@ struct SpecScreenBody: View {
       .safeAreaInset(edge: .top, spacing: 0) { if wide && embedded && hasOwnActions { embeddedHead } }
       // The zones' conditional screens are read here, where the screen always is (`zoneReads`).
       .task(id: conditionalZoneScreens.map(\.key)) { await loadZoneReads() }
-      // Asked again whenever the person may have just finished something on a page someone else hosts (AGL-4061).
-      .task(id: recheckRun) { if recheckRun > 0 { await model.recheck() } }
+      // Asked again whenever the person may have just finished something on a page someone else hosts (AGL-4061), only
+      // while the app is in the foreground: leaving it ends the run, and coming back starts one.
+      .task(id: RecheckRun(run: recheckRun, foreground: scenePhase == .active)) {
+        if recheckRun > 0, scenePhase == .active, !returning { await model.recheck() }
+      }
       .onChange(of: scenePhase) { _, phase in
         if phase == .active, model.spec.recheck != nil, !returning, isReady { recheckRun += 1 }
+      }
+      // And once as it opens, when its `recheck.open` holds over what it read: what was stored may be older than what
+      // the other side says now (a Stripe account not ready yet).
+      .task(id: isReady) {
+        guard isReady, !openRechecked else { return }
+        openRechecked = true
+        if model.recheckOnOpen { recheckRun += 1 }
       }
       // A screen that names a `start` action runs it once, as soon as its data is in: the action's own `when` decides
       // whether there is anything to do (a link's `?notice=` that names a notice that cannot be reviewed does nothing).
@@ -775,6 +786,10 @@ struct SpecScreenBody: View {
   }
 
   private func execute(_ action: ActionSpec, scope: JSONValue, afterGate: Bool = false, refreshes: Int = 0) async {
+    if action.recheck {
+      recheckRun += 1
+      return
+    }
     if let request = action.exportRequest(in: scope) {
       exportSheet = request
       return
@@ -1041,4 +1056,10 @@ struct ZoneRow: View {
     .buttonStyle(.aglynRow)
     .accessibilityIdentifier("zone-\(spec.id)")
   }
+}
+
+/// One run of a screen's `recheck`, and whether the app is in the foreground: leaving it ends the run (AGL-4061).
+private struct RecheckRun: Equatable {
+  let run: Int
+  let foreground: Bool
 }

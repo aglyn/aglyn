@@ -59,10 +59,12 @@ class ScreenSpec private constructor(val raw: JsonElement) {
   /** `{ when, load, action }`: what this contributed screen does once a core action that names its zone (`afterZone`) has succeeded, and its `when` holds: the `load` is read, then the `action` runs over it. */
   val hook: JsonElement? = raw.obj("hook")
   /**
-   * `{ when, again, delays }` (AGL-4061): the screen asks again, with its `recheck.running` loads, whenever the person may
-   * have just finished something on a page someone else hosts: the app coming back to the foreground, or an `appReturn`
-   * action's page closing, while `when` holds. While `again` holds over the answer it asks again after each of `delays`
-   * (seconds), until they run out or the screen closes.
+   * `{ when, open, again, delays, every, within }` (AGL-4061): the screen asks again, with its `recheck.running` loads,
+   * whenever the person may have just finished something on a page someone else hosts: the app coming back to the
+   * foreground, an `appReturn` action's page closing, or a `recheck` action pressed, while `when` holds; and once on
+   * opening, when `open` holds over the first answer. While `again` holds over the answer it asks again after each of
+   * `delays` (seconds), then every `every` seconds, for `within` seconds in all, while the screen is on view and the app
+   * in the foreground. Waits that run out with `again` still holding set `recheck.waitedOut`, until the next run.
    */
   val recheck: RecheckSpec? = raw.obj("recheck")?.let { RecheckSpec(it) }
   val requiresSite: Boolean get() = scope == "site"
@@ -82,8 +84,30 @@ const val APP_RETURN_REFRESHES = 2
 /** A screen's `recheck`: see [ScreenSpec.recheck]. */
 class RecheckSpec(json: JsonElement) {
   val whenCondition: String? = json.str("when")
+  /** Asks once as the screen opens, when this holds over its first answer. */
+  val open: String? = json.str("open")
   val again: String? = json.str("again")
   val delaysSeconds: List<Double> = json.arr("delays").mapNotNull { (it as? JsonPrimitive)?.content?.toDoubleOrNull() }
+  /** After [delaysSeconds], how often to ask again (seconds); null asks only after them. */
+  val everySeconds: Double? = (json.obj("every") as? JsonPrimitive)?.content?.toDoubleOrNull()?.takeIf { it > 0 }
+  /** How long one run waits in all (seconds); null has no ceiling but [delaysSeconds] itself, which [everySeconds] needs. */
+  val withinSeconds: Double? = (json.obj("within") as? JsonPrimitive)?.content?.toDoubleOrNull()
+
+  /** Every wait of one run (seconds): [delaysSeconds], then [everySeconds] until [withinSeconds] would be passed. */
+  val waits: List<Double> = buildList {
+    var total = 0.0
+    for (wait in delaysSeconds) {
+      if (withinSeconds != null && total + wait > withinSeconds) return@buildList
+      add(wait)
+      total += wait
+    }
+    val every = everySeconds ?: return@buildList
+    val within = withinSeconds ?: return@buildList
+    while (total + every <= within) {
+      add(every)
+      total += every
+    }
+  }
 }
 
 class LoadSpec(val key: String, json: JsonElement) {
@@ -291,6 +315,8 @@ class ActionSpec private constructor(json: JsonElement, val label: String) {
    * a reload.
    */
   val appReturn: Boolean = json.isTrue("appReturn")
+  /** Runs the screen's `recheck` now, calling no route of its own (Check again, AGL-4061). */
+  val recheck: Boolean = json.isTrue("recheck")
   val navigate: NavigateSpec? = json.obj("navigate")?.let { nav ->
     nav.str("screen")?.let { screen ->
       NavigateSpec(screen, nav.entries("params").associate { (k, v) -> k to ((v as? JsonPrimitive)?.contentOrNull ?: ScreenValues.text(v)) })

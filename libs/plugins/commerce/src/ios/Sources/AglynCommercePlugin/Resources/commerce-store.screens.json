@@ -1532,10 +1532,15 @@
         {
           "name": "stripeChecking",
           "when": "is.stripeWaiting && !data.sync.chargesEnabled && !data.sync.needsDetails && data.readiness.state == not-connected,charges-disabled"
+        },
+        {
+          "name": "stripePending",
+          "when": "is.stripeChecking && recheck.waitedOut && !recheck.running"
         }
       ],
       "recheck": {
         "when": "org.owner && data.readiness.state == not-connected,charges-disabled",
+        "open": "data.readiness.state == charges-disabled",
         "again": "is.stripeChecking",
         "delays": [
           3,
@@ -1543,7 +1548,9 @@
           12,
           24,
           48
-        ]
+        ],
+        "every": 30,
+        "within": 900
       },
       "blocks": [
         {
@@ -1591,7 +1598,14 @@
               "value": "Checking…",
               "chip": true,
               "tone": "info",
-              "when": "is.stripeChecking"
+              "when": "is.stripeChecking && !is.stripePending"
+            },
+            {
+              "label": "Stripe account",
+              "value": "Pending",
+              "chip": true,
+              "tone": "info",
+              "when": "is.stripePending"
             },
             {
               "label": "Stripe account",
@@ -1613,8 +1627,15 @@
           "type": "notice",
           "id": "stripeChecking",
           "tone": "info",
-          "when": "is.stripeChecking",
+          "when": "is.stripeChecking && !is.stripePending",
           "text": "Stripe is checking your details. This usually takes a minute."
+        },
+        {
+          "type": "notice",
+          "id": "stripePending",
+          "tone": "info",
+          "when": "is.stripePending",
+          "text": "Stripe is still checking your details. Check again in a few minutes."
         },
         {
           "type": "notice",
@@ -1718,6 +1739,13 @@
                 }
               ],
               "success": "Opening Stripe…"
+            },
+            {
+              "id": "recheck",
+              "label": "Check again",
+              "icon": "refresh|refresh",
+              "when": "is.stripePending",
+              "recheck": true
             },
             {
               "id": "refresh",
