@@ -221,9 +221,9 @@ fun RegisterContent(
     model.mirrorToDisplay()
   }
 
-  // The toast fades on its own.
+  // A passing toast fades on its own; a refusal stays until it is closed.
   LaunchedEffect(model.toast) {
-    if (model.toast != null) {
+    if (model.toast != null && model.toast?.staysUntilDismissed != true) {
       delay(4_000)
       model.toast = null
     }
@@ -354,7 +354,21 @@ fun RegisterContent(
     model.toast?.let { toast ->
       Box(Modifier.align(Alignment.BottomCenter).padding(space(2f)).padding(bottom = if (wide) 0.dp else 72.dp).widthIn(max = 560.dp)) {
         Surface(shape = MaterialTheme.shapes.medium, shadowElevation = 6.dp, color = MaterialTheme.colorScheme.surface) {
-          NoticeBanner(toast.message, toast.tone.status(), Modifier.testTag("pos-toast"))
+          NoticeBanner(
+            toast.message,
+            toast.tone.status(),
+            Modifier.testTag("pos-toast"),
+            action = if (toast.staysUntilDismissed) {
+              {
+                // As the Apple app's notice: a close mark, read as Dismiss.
+                IconButton(onClick = { model.toast = null }, modifier = Modifier.testTag("pos-toast-dismiss")) {
+                  Icon(AglynIcons.named("close"), contentDescription = "Dismiss")
+                }
+              }
+            } else {
+              null
+            },
+          )
         }
       }
     }

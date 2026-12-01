@@ -18,6 +18,7 @@ import com.aglyn.hardware.OfflineCardCollector
 import com.aglyn.hardware.OfflineCardOutcome
 import com.aglyn.hardware.Peripherals
 import com.aglyn.hardware.SystemPrintResult
+import com.aglyn.hardware.deviceReaders
 import com.aglyn.hardware.renderText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -297,6 +298,8 @@ class RegisterModel(
   }
 
   suspend fun loadContext() {
+    // Another store's reader connection is let go first, reachable console or not (AGL-4061).
+    cardCollector?.deviceReaders?.leaveOtherStore(hostId)
     try {
       val loaded = api.context()
       context = loaded
@@ -610,7 +613,9 @@ class RegisterModel(
           toast = Notice(NoticeTone.WARNING, "No connection. The basket is kept; hold it or charge again when you are back online.")
         } else {
           openAttempt.answered()
-          toast = Notice(NoticeTone.ERROR, error.message ?: "The sale could not be opened.")
+          // The route's refusal (a store that has not set up sales tax, a product it will not sell): the words the cashier
+          // needs to pass on, kept until they close them.
+          toast = Notice(NoticeTone.ERROR, error.message ?: "The sale could not be opened.", staysUntilDismissed = true)
         }
       } finally {
         charging = false

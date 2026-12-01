@@ -146,3 +146,100 @@ export function paymentsReturnResult(
     continueSetup: true,
   }
 }
+
+/**
+ * ASKING STRIPE AGAIN WHILE IT CHECKS (AGL-4061), the same schedule as the
+ * apps' Card readers and Payments screens: quick at first, then every 30
+ * seconds, for up to 15 minutes, while the page is in view. The connect
+ * route's `sync` answers what Stripe says now and records it on the profile,
+ * so the card never waits on the `account.updated` webhook.
+ */
+
+/** The first waits, about a minute and a half in all, which is usually enough. */
+export const PAYMENTS_RECHECK_DELAYS_MS = [3_000, 6_000, 12_000, 24_000, 48_000]
+/** After those, how often to ask again while Stripe is still checking. */
+export const PAYMENTS_RECHECK_EVERY_MS = 30_000
+/** How long one run keeps asking in all; after it the card says Stripe is still checking and offers Check again. */
+export const PAYMENTS_RECHECK_CEILING_MS = 15 * 60 * 1000
+
+/** Every wait of one run: the quick start, then every `every`, while the waits stay within `ceiling`. */
+export function paymentsRecheckWaits(
+  fast: readonly number[] = PAYMENTS_RECHECK_DELAYS_MS,
+  every: number = PAYMENTS_RECHECK_EVERY_MS,
+  ceiling: number = PAYMENTS_RECHECK_CEILING_MS,
+): number[] {
+  const waits: number[] = []
+  let total = 0
+  for (const wait of fast) {
+    if (total + wait > ceiling) return waits
+    waits.push(wait)
+    total += wait
+  }
+  if (!(every > 0)) return waits
+  while (total + every <= ceiling) {
+    waits.push(every)
+    total += every
+  }
+  return waits
+}
+
+/** What the connect route's `sync` answers. */
+export interface PaymentsSyncAnswer {
+  chargesEnabled?: unknown
+  needsDetails?: unknown
+  detailsSubmitted?: unknown
+  verifying?: unknown
+}
+
+/** Stripe is still deciding on details already sent: worth asking again in a moment. */
+export function stripeStillChecking(
+  answer: PaymentsSyncAnswer | null | undefined,
+): boolean {
+  return (
+    !!answer &&
+    answer.chargesEnabled !== true &&
+    answer.needsDetails !== true &&
+    (answer.verifying === true || answer.detailsSubmitted === true)
+  )
+}
+
+/** How a run of re-checks ended. */
+export type PaymentsRecheckEnd =
+  'ready' | 'answered' | 'waited-out' | 'cancelled'
+
+/**
+ * One run: asks now, then again after each of `waits` while Stripe is still
+ * checking. A check that does not get through keeps what Stripe said last,
+ * so one dropped request never ends the wait. `cancelled` is read after
+ * every wait and every answer (the page closing or going out of view).
+ */
+export async function recheckPayments(options: {
+  sync: () => Promise<PaymentsSyncAnswer>
+  onChecking: (checking: boolean) => void
+  onStatus: (answer: PaymentsSyncAnswer) => void
+  cancelled: () => boolean
+  waits?: readonly number[]
+  sleep?: (ms: number) => Promise<void>
+}): Promise<PaymentsRecheckEnd> {
+  const sleep =
+    options.sleep ??
+    ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)))
+  let known: PaymentsSyncAnswer | null = null
+  for (const wait of [0, ...(options.waits ?? paymentsRecheckWaits())]) {
+    if (wait > 0) await sleep(wait)
+    if (options.cancelled()) return 'cancelled'
+    options.onChecking(true)
+    try {
+      known = await options.sync()
+      options.onStatus(known)
+    } catch {
+      // Kept: what Stripe said last still stands.
+    } finally {
+      options.onChecking(false)
+    }
+    if (options.cancelled()) return 'cancelled'
+    if (known?.chargesEnabled === true) return 'ready'
+    if (!stripeStillChecking(known)) return 'answered'
+  }
+  return 'waited-out'
+}

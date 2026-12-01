@@ -150,6 +150,33 @@ final class DeviceReaderTests: XCTestCase {
     XCTAssertEqual(outcome, .canceled(paymentIntentID: intentID))
   }
 
+  /// Apple's "Reader Timeout" sheet, Try Again, then its X: SDK 6.0.0 answers `SCPErrorCanceledByReader` (2021), which
+  /// was unnamed and so told as "Card declined". Every cancel and time-out the SDK can end a collection in is named, and
+  /// each is a cancel or a time-out, never a decline.
+  func testEveryCancelAndTimeOutCodeIsACancelOrATimeOutNeverADecline() async {
+    XCTAssertEqual(terminalCancelAndTimeoutErrorNames[2021], "CANCELED_BY_READER")
+    XCTAssertEqual(terminalCancelAndTimeoutErrorNames[2020], "CANCELED")
+    XCTAssertEqual(terminalCancelAndTimeoutErrorNames[2830], "CARD_READ_TIMED_OUT")
+    for (number, name) in terminalCancelAndTimeoutErrorNames {
+      let error = TerminalError(code: name)
+      XCTAssertTrue(error.canceled != cardCollectTimedOut(code: name), "\(number) \(name) is exactly one of the two")
+      let port = FakePort(retrieved: .success(open()), collected: .failure(error))
+      let outcome = await collectCardPayment(port, request, readerDeviceType: "TAP_TO_PAY_DEVICE")
+      if error.canceled {
+        XCTAssertEqual(outcome, .canceled(paymentIntentID: intentID), name)
+      } else {
+        XCTAssertEqual(outcome, .failed(paymentIntentID: intentID, message: "The payment timed out.", code: name), name)
+      }
+    }
+    // Cancelled on the confirm step too.
+    let confirming = FakePort(
+      retrieved: .success(open()), collected: .success(open()),
+      confirmed: .failure(TerminalError(code: "CANCELED_BY_READER")))
+    let canceled = await collectCardPayment(confirming, request, readerDeviceType: "TAP_TO_PAY_DEVICE")
+    XCTAssertEqual(canceled, .canceled(paymentIntentID: intentID))
+    XCTAssertEqual(terminalCancelCodes, ["CANCELED", "CANCELED_BY_READER"])
+  }
+
   func testAConfirmErrorAfterAuthorizationStillCollected() async {
     let after = TerminalIntent(id: intentID, status: "requires_capture", amountCents: 2500)
     let port = FakePort(

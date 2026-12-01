@@ -21,7 +21,10 @@ import {
   merchantAccountIsReady,
   type SaleChargeModel,
 } from '@aglyn/tenant-data-admin/server/payment-provider'
-import { sellerPaymentAccount } from '@aglyn/tenant-data-admin/server/seller-payment-account'
+import {
+  sellerPaymentAccount,
+  type SellerPaymentAccount,
+} from '@aglyn/tenant-data-admin/server/seller-payment-account'
 import {
   cardAuthenticationParams,
   checkoutSessionCardAuthenticationParams,
@@ -133,8 +136,27 @@ export async function posMerchantAccount(
   hostId: string,
   org: Record<string, any> | null,
 ): Promise<PosMerchant | null> {
+  return (await posMerchantStanding(hostId, org)).merchant
+}
+
+/**
+ * {@link posMerchantAccount}'s answer, and whether the store has a Stripe
+ * account at all, ready or not (AGL-4061): an app that finds the store not
+ * ready asks Stripe again only when there is an account to ask about.
+ */
+export async function posMerchantStanding(
+  hostId: string,
+  org: Record<string, any> | null,
+): Promise<{ merchant: PosMerchant | null; hasAccount: boolean }> {
   const seller = await sellerPaymentAccount(hostId, org)
-  if (!seller) return null
+  if (!seller) return { merchant: null, hasAccount: false }
+  return { merchant: readyMerchant(hostId, seller), hasAccount: true }
+}
+
+function readyMerchant(
+  hostId: string,
+  seller: SellerPaymentAccount,
+): PosMerchant | null {
   if (
     !merchantAccountIsReady(
       {

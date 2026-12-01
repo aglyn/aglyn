@@ -534,7 +534,11 @@ final class RegisterModel {
           tone: .warning, message: "No connection. The basket is kept; charge again when you are back online.")
       } else {
         openAttempt.answered()
-        toast = CheckoutNotice(tone: .error, message: (error as? ConsoleAPIError)?.message ?? "The sale could not be opened.")
+        // The route's refusal (a store that has not set up sales tax, a product it will not sell): the words the
+        // cashier needs to pass on, kept until they close them.
+        toast = CheckoutNotice(
+          tone: .error, message: (error as? ConsoleAPIError)?.message ?? "The sale could not be opened.",
+          staysUntilDismissed: true)
       }
     }
   }

@@ -271,8 +271,27 @@ describe('status', () => {
   it('reports readiness without minting', async () => {
     fakeDocs.delete('hosts/host-1/terminal/config')
     const result = await call({ action: 'status' })
-    expect(result.body).toEqual({ available: true, testMode: true, merchantReady: true, locationReady: false })
+    expect(result.body).toEqual({
+      available: true,
+      testMode: true,
+      merchantReady: true,
+      merchantAccount: true,
+      locationReady: false,
+    })
     expect(stripeCalls).toHaveLength(0)
+  })
+
+  it('says the store has a Stripe account while it is not ready yet, so the app asks Stripe (AGL-4061)', async () => {
+    mockMerchantReady = false
+    const result = await call({ action: 'status' })
+    expect(result.body).toMatchObject({ merchantReady: false, merchantAccount: true })
+    expect(stripeCalls).toHaveLength(0)
+  })
+
+  it('says there is no Stripe account to ask about before the owner starts payments setup', async () => {
+    fakeDocs.set('profiles/owner-1', {})
+    const result = await call({ action: 'status' })
+    expect(result.body).toMatchObject({ merchantReady: false, merchantAccount: false })
   })
 })
 

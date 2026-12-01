@@ -18,9 +18,14 @@
  */
 
 import {
+  PAYMENTS_RECHECK_DELAYS_MS,
   paymentsDeadlineText,
+  paymentsRecheckWaits,
   paymentsRequirementsNotice,
   paymentsReturnResult,
+  recheckPayments,
+  stripeStillChecking,
+  type PaymentsSyncAnswer,
 } from './payments-setup-status'
 
 const NOW = Date.UTC(2026, 10, 24)
@@ -90,5 +95,65 @@ describe('paymentsReturnResult (AGL-4245)', () => {
       text: 'Stripe still needs a few details before your store can take payments.',
       continueSetup: true,
     })
+  })
+})
+
+describe('asking Stripe again while it checks (AGL-4061)', () => {
+  const checking: PaymentsSyncAnswer = { chargesEnabled: false, detailsSubmitted: true, verifying: true, needsDetails: false }
+
+  async function run(answers: Array<PaymentsSyncAnswer | Error>, cancelAfter?: number) {
+    const waits: number[] = []
+    let syncs = 0
+    const end = await recheckPayments({
+      sync: async () => {
+        const answer = answers[Math.min(syncs++, answers.length - 1)]
+        if (answer instanceof Error) throw answer
+        return answer
+      },
+      onChecking: () => undefined,
+      onStatus: () => undefined,
+      cancelled: () => cancelAfter !== undefined && waits.length >= cancelAfter,
+      sleep: async (ms) => void waits.push(ms),
+    })
+    return { end, waits, syncs }
+  }
+
+  it('starts quick, then asks every 30 seconds, for up to 15 minutes in all', () => {
+    const waits = paymentsRecheckWaits()
+    expect(waits.slice(0, PAYMENTS_RECHECK_DELAYS_MS.length)).toEqual(PAYMENTS_RECHECK_DELAYS_MS)
+    expect(waits.slice(PAYMENTS_RECHECK_DELAYS_MS.length).every((wait) => wait === 30_000)).toBe(true)
+    const total = waits.reduce((sum, wait) => sum + wait, 0)
+    expect(total).toBeLessThanOrEqual(15 * 60_000)
+    expect(total + 30_000).toBeGreaterThan(15 * 60_000)
+    expect(paymentsRecheckWaits([3], 5, 14)).toEqual([3, 5, 5])
+  })
+
+  it('keeps asking past the quick start until Stripe says ready', async () => {
+    const { end, waits, syncs } = await run([...Array(8).fill(checking), { chargesEnabled: true }])
+    expect(end).toBe('ready')
+    expect(syncs).toBe(9)
+    expect(waits).toEqual([...PAYMENTS_RECHECK_DELAYS_MS, 30_000, 30_000, 30_000])
+  })
+
+  it('stops at the ceiling, saying it waited out', async () => {
+    const { end, waits, syncs } = await run([checking])
+    expect(end).toBe('waited-out')
+    expect(waits).toEqual(paymentsRecheckWaits())
+    expect(syncs).toBe(paymentsRecheckWaits().length + 1)
+  })
+
+  it('stops when the page goes away', async () => {
+    const { end, syncs } = await run([checking], 6)
+    expect(end).toBe('cancelled')
+    expect(syncs).toBe(6)
+  })
+
+  it('a dropped check keeps waiting on what Stripe said last; anything but checking ends the run', async () => {
+    expect((await run([checking, new Error('offline'), { chargesEnabled: true }])).end).toBe('ready')
+    expect((await run([{ needsDetails: true, detailsSubmitted: true }])).end).toBe('answered')
+    expect((await run([new Error('Only the organization owner can set up payments')])).syncs).toBe(1)
+    expect(stripeStillChecking({ detailsSubmitted: true })).toBe(true)
+    expect(stripeStillChecking({ detailsSubmitted: true, needsDetails: true })).toBe(false)
+    expect(stripeStillChecking(null)).toBe(false)
   })
 })

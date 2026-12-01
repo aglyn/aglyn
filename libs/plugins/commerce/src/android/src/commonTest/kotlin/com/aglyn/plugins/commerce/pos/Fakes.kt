@@ -34,7 +34,13 @@ class ScriptedSaleApi(script: Map<String, List<Any>> = emptyMap()) : PosSaleApi 
     return PosContext(PosRegisterSettings(), terminalAvailable = true, testMode = true, readers = emptyList(), smsReceipts = false, publishableKey = publishableKey)
   }
 
-  override suspend fun openSale(registerId: String, locationId: String?, cart: Cart, attemptKey: String) = opened
+  /** A refusal the route answers opening a sale with, instead of [opened]. */
+  var openFailure: Throwable? = null
+
+  override suspend fun openSale(registerId: String, locationId: String?, cart: Cart, attemptKey: String): PosOpenedSale {
+    openFailure?.let { throw it }
+    return opened
+  }
 
   override suspend fun payment(orderId: String, step: SaleStep, attemptKey: String?): PosPaymentAnswer {
     require(!step.startsPayment || !attemptKey.isNullOrEmpty()) { "A payment needs its attempt key." }

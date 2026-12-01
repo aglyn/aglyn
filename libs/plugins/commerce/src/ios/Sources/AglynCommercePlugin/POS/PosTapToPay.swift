@@ -264,17 +264,10 @@ let commerceConnectRoute = "/api/commerce/connect"
 
 /// Setting up payments from the app, through the SAME route and Stripe-hosted onboarding the console uses. The page
 /// opens in the secure browser (a provider's account step, never a web view of ours); only the store's owner may
-/// set payments up, and anyone else reads the route's own words.
+/// set payments up, and anyone else reads the route's own words. Its requests are in PaymentsSetupStatus.swift.
 struct PaymentsSetupAPI {
   let api: ConsoleAPIClient
   let hostID: String
-
-  /// The Stripe page that finishes payments setup, or nil when payments are already set up.
-  func setupPage() async throws -> URL? {
-    let answer = try await api.request(commerceConnectRoute, method: .post, body: ["hostId": .string(hostID)])
-    guard let text = answer?["url"]?.stringValue, let url = URL(string: text), url.scheme == "https" else { return nil }
-    return url
-  }
 }
 
 /// After payments are set up on this iPhone: the way to turn on Tap to Pay on iPhone, at once (Apple 3.4).
@@ -320,27 +313,53 @@ struct TapToPayAnnouncementOnRegister: ViewModifier {
   let context: NativePluginContext
   /// Anything else over the register (a sheet, the lock): it waits until the register is clear.
   let covered: Bool
-  var announcement = TapToPayAnnouncement()
+  @Environment(\.scenePhase) private var scenePhase
+  /// The show-once rule and this register's asks: seen is saved only once the cover is on screen (AGL-4061).
+  @State private var presenter = TapToPayAnnouncementPresenter()
   @State private var showing = false
   @State private var enableAfterClose = false
 
   func body(content: Content) -> some View {
     content
-      .task(id: model.saleInProgress || covered) {
-        // A moment for the register to settle before anything covers it.
-        try? await Task.sleep(for: .milliseconds(600))
-        guard !Task.isCancelled, !showing,
-          announcement.shouldShow(
-            offered: model.offersTapToPay, uid: context.uid, saleInProgress: model.saleInProgress || covered)
-        else { return }
-        announcement.markShown(uid: context.uid)
-        showing = true
+      // Runs again when the register is shown again, when the sale or cover clears, and back in the foreground.
+      .task(id: Trigger(blocked: model.saleInProgress || covered, active: scenePhase == .active)) {
+        // A moment for the register to settle before anything covers it, and again after an ask that never appeared.
+        var pause: Duration = .milliseconds(600)
+        while !Task.isCancelled {
+          try? await Task.sleep(for: pause)
+          guard !Task.isCancelled,
+            presenter.request(
+              offered: model.offersTapToPay, uid: context.uid, saleInProgress: model.saleInProgress || covered,
+              active: scenePhase == .active)
+          else { return }
+          if showing {
+            // A stale ask left the flag up with nothing on screen: lower it first, or raising it again changes nothing.
+            showing = false
+            try? await Task.sleep(for: .milliseconds(100))
+          }
+          showing = true
+          try? await Task.sleep(for: TapToPayAnnouncementPresenter.appearanceWindow)
+          // On screen (or cancelled while it opens): nothing more to do here.
+          guard !Task.isCancelled, presenter.refused() else { return }
+          // Asked for and never shown (a system prompt or another cover was up): lower the flag and ask again.
+          showing = false
+          pause = .seconds(3)
+        }
+      }
+      .onDisappear {
+        // Leaving the register drops an ask that never appeared, so the next visit asks again.
+        if presenter.refused() { showing = false }
       }
       #if os(iOS)
-        .fullScreenCover(isPresented: $showing, onDismiss: enableIfAsked) { view }
+        .fullScreenCover(isPresented: $showing, onDismiss: closed) { view }
       #else
-        .sheet(isPresented: $showing, onDismiss: enableIfAsked) { view }
+        .sheet(isPresented: $showing, onDismiss: closed) { view }
       #endif
+  }
+
+  private struct Trigger: Equatable {
+    let blocked: Bool
+    let active: Bool
   }
 
   private var view: some View {
@@ -350,6 +369,12 @@ struct TapToPayAnnouncementOnRegister: ViewModifier {
     } close: {
       showing = false
     }
+    .onAppear { presenter.appeared(uid: context.uid) }
+  }
+
+  private func closed() {
+    presenter.dismissed()
+    enableIfAsked()
   }
 
   private func enableIfAsked() {

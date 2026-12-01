@@ -31,23 +31,22 @@ fun setupFailureMessage(error: Throwable): String =
 /** The console's payments onboarding route (Stripe Connect), the one the Apple app's Set up payments row calls. */
 const val COMMERCE_CONNECT_ROUTE = "/api/commerce/connect"
 
-/** Payments setup for one site: the Stripe page that finishes it. Only the store's owner may; the route says so to anyone else. */
-class PaymentsSetupApi(private val api: ConsoleApiClient, private val hostId: String) {
-  /** The Stripe page that finishes payments setup, or null when payments are already set up. */
-  suspend fun setupPage(): String? {
-    val url = api.request(COMMERCE_CONNECT_ROUTE, ApiMethod.POST, buildJsonObject { put("hostId", hostId) }).obj()["url"].str()
-    return url?.takeIf { it.startsWith("https://") }
-  }
-}
-
 /** What the readers panel draws: may this site take cards on a device reader yet. */
 data class TerminalReadiness(
   val available: Boolean,
   val testMode: Boolean,
   val merchantReady: Boolean,
   val locationReady: Boolean,
+  /** The store has a Stripe account, ready or not (AGL-4061): one not ready yet is worth asking Stripe about. */
+  val merchantAccount: Boolean = false,
 ) {
   val ready: Boolean get() = available && merchantReady && locationReady
+
+  /**
+   * Opening Card readers on a store that is not ready but has a Stripe account asks Stripe once (AGL-4061): the stored
+   * answer may be older than Stripe's.
+   */
+  val asksStripeOnOpen: Boolean get() = !merchantReady && merchantAccount
 }
 
 /**
@@ -112,6 +111,7 @@ class CommerceTerminalConnection(private val api: ConsoleApiClient) : CardReader
       testMode = body["testMode"].bool(),
       merchantReady = body["merchantReady"].bool(),
       locationReady = body["locationReady"].bool(),
+      merchantAccount = body["merchantAccount"].bool(),
     )
   }
 }

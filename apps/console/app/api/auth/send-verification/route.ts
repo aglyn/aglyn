@@ -43,6 +43,23 @@ import { invalidIdTokenResponse } from '../../_lib/invalid-id-token-response'
  * leaves them waiting for something that is never coming. There is nothing to
  * conceal — they already know their own address has an account.
  */
+/** Top-level domains reserved for testing and documentation (RFC 2606, RFC 6761): no mailbox exists on any of them. */
+const RESERVED_TEST_TLDS = ['test', 'example', 'invalid', 'localhost']
+
+/**
+ * An address the local stack signs up with and no mail can reach: the Auth
+ * emulator is in use, and its domain is one reserved for testing.
+ */
+function isEmulatorSinkAddress(
+  email: string,
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if (!env['FIREBASE_AUTH_EMULATOR_HOST']) return false
+  const domain = email.slice(email.lastIndexOf('@') + 1).toLowerCase()
+  const tld = domain.slice(domain.lastIndexOf('.') + 1)
+  return Boolean(domain) && RESERVED_TEST_TLDS.includes(tld)
+}
+
 async function handler(request: Request): Promise<Response> {
   const {
     method,
@@ -145,6 +162,20 @@ async function handler(request: Request): Promise<Response> {
       context: 'email-verification',
     })
     if (!result.sent) {
+      // A LOCAL STACK'S TEST ACCOUNT HAS NO MAILBOX (AGL-4061). Against the
+      // Auth emulator, an address on a domain reserved for testing
+      // (`@example.test`) can never be delivered, so the deliverability
+      // preflight refuses it and the page said the send failed every time
+      // someone signed up on the local stack. Nothing failed there: the link
+      // goes to the server log instead, and the page shows its usual state.
+      // Never in production: the emulator is never configured there, and a
+      // reserved domain is refused exactly as before anywhere else.
+      if ('reason' in result && result.reason === 'undeliverable' && isEmulatorSinkAddress(email)) {
+        console.info(
+          `[auth/send-verification] local stack: ${email} has no mailbox; verify link: ${verifyUrl}`,
+        )
+        return Response.json({ ok: true, sink: true }, { status: 200 })
+      }
       return Response.json({ error: 'Sending the email failed' }, { status: 502 })
     }
     // Cost meter (AGL-1438). Platform-scoped: verification happens before the

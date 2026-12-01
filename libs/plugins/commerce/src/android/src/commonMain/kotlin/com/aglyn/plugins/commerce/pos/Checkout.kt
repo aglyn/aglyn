@@ -22,7 +22,11 @@ import kotlinx.coroutines.flow.update
 
 enum class NoticeTone { ERROR, WARNING, SUCCESS, INFO }
 
-data class Notice(val tone: NoticeTone, val message: String)
+/**
+ * A note on the register. [staysUntilDismissed]: a refusal the cashier has to act on (the store cannot take the sale
+ * yet, AGL-4061) stays until it is closed, where a passing note goes by itself after a few seconds.
+ */
+data class Notice(val tone: NoticeTone, val message: String, val staysUntilDismissed: Boolean = false)
 
 sealed interface CheckoutStep {
   data object Tender : CheckoutStep
