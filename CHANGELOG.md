@@ -9,6 +9,16 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.33.2 — 2026-12-01
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.33.1...v1.33.2)
+
+### Fixed
+
+- **events-calendar:** the Event List shows a repeating event on its next date (past: the last date it finished) instead of once on its first date (#2944)
+- **events-calendar:** a multi-day event shows on every day it runs in the Calendar's month, week and list views (#2944)
+- **events-calendar:** visible previous/next arrow buttons, a loading bar while dates change, and weekend repeat text reads "Saturday and Sunday" (#2944)
+
 ## v1.33.1 — 2026-12-01
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.33.0...v1.33.1)
