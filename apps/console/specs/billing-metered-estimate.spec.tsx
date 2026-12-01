@@ -632,7 +632,7 @@ describe('a Custom contract prints the rates it is charged', () => {
     const org = contractOrg({
       pageViewsUsdPer1k: 0.9,
       mediaStorageGbMonthlyUsd: 0.04,
-      formSubmissionsUsdPer1k: 0.1,
+      extraFormSubmissionsUsdPer1k: 0.1,
     })
     mockUsageConfig({ orgLibraryBilledFrom: MONTH })
     const usage: Seed = { hostMediaBytes: 3 * GB, hostMonthViews: 10, hostFormSubmissions: 3 }

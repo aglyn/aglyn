@@ -775,7 +775,7 @@ function usageUnitCostUsd(key: ContractNumericRateKey): number | null {
       return rates.storagePerGbMonth
     case 'pageViewsUsdPer1k':
       return (rates.perPageView + PAGE_VIEW_CDN_REQUEST_COST_USD) * 1000
-    case 'formSubmissionsUsdPer1k':
+    case 'extraFormSubmissionsUsdPer1k':
       return rates.perFormSubmission * 1000
     case 'extraAssistCreditsUsdPer1k': {
       // Read from the AI plugin's declared band, never restated here: core
@@ -893,7 +893,7 @@ export const CONTRACT_RATE_LABELS: Readonly<Record<ContractNumericRateKey, strin
   extraRunsUsdPer1k: 'Workflow and action runs (per 1,000)',
   pageViewsUsdPer1k: 'Page views (per 1,000)',
   mediaStorageGbMonthlyUsd: 'Media storage (per GB-month)',
-  formSubmissionsUsdPer1k: 'Form submissions (per 1,000)',
+  extraFormSubmissionsUsdPer1k: 'Form submissions (per 1,000)',
 }
 
 /** A per-unit rate in USD, to the cent, or to four places under a dollar. */
