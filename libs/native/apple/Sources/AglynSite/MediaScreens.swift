@@ -618,7 +618,7 @@ struct MediaLibrary: View {
               .frame(width: AglynMediaMetrics.rowThumb.width, height: AglynMediaMetrics.rowThumb.height)
             Text(folder.name).font(.system(size: AglynMediaMetrics.name, weight: .semibold)).foregroundStyle(AglynColor.textPrimary)
               .frame(maxWidth: .infinity, alignment: .leading)
-            Text(counts[folder.id].map(mediaFilesCount) ?? "").font(.system(size: AglynMediaMetrics.caption))
+            Text(itemCount(folder.id).map(mediaFolderItemsCount) ?? "").font(.system(size: AglynMediaMetrics.caption))
               .foregroundStyle(AglynColor.secondaryText)
           }
           .padding(.horizontal, AglynSpace.one).frame(minHeight: AglynMediaMetrics.rowHeight).contentShape(Rectangle())
@@ -643,10 +643,15 @@ struct MediaLibrary: View {
     .padding(.bottom, AglynSpace.three)
   }
 
+  /// What is directly in a folder: its files (read from the server) and its subfolders; nil until the files are counted.
+  private func itemCount(_ folderID: String) -> Int? {
+    counts[folderID].map { $0 + folderList.filter { $0.parentID == folderID }.count }
+  }
+
   @ViewBuilder
   private func folderTile(_ folder: MediaFolder) -> some View {
     let tile = MediaFolderTile(
-      name: folder.name, count: counts[folder.id], selected: focusedFolder == folder.id, dropTarget: dropFolder == folder.id,
+      name: folder.name, count: itemCount(folder.id), selected: focusedFolder == folder.id, dropTarget: dropFolder == folder.id,
       compactPhone: phone)
     Group {
       if phone {
