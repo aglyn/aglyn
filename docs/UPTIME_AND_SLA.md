@@ -1457,11 +1457,11 @@ Notes that keep these honest:
   rather than the exact bar** — the verdict compares the mark against the last
   fire already that old, so the phase of the clock against the schedule
   decides where the threshold lands. GitHub Actions rows carry 24h (weekly)
-  and 12h (the daily `site-care-reconcile`, AGL-4030) because GitHub delays
-  scheduled workflows routinely and a row that reds on ordinary lateness is
-  one people mute. The 12h is measured: that entry lands 3–4.5h late every
-  day, and this workflow's worst dispatch so far is 9h22m, which the old 6h
-  daily grace would have read as a dead job. The two Cloud Scheduler
+  because GitHub delays scheduled workflows routinely and a row that reds on
+  ordinary lateness is one people mute. No daily job stays on GitHub: the
+  last one, `site-care-reconcile`, carried 12h (AGL-4030) until GitHub was
+  firing it 7–11h late every day and dropped 2026-11-30 outright; it moved
+  to Cloud Scheduler with the daily 90 minutes on 2026-12-01. The two Cloud Scheduler
   rows added by AGL-1617 carry **45 minutes on a 15-minute schedule — red
   between 45 and 60 minutes of silence, three missed fires** — because Cloud
   Scheduler does not drift. That tightening is the point of the move: the 90
