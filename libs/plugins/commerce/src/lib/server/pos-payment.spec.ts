@@ -579,6 +579,14 @@ describe('the register context (what the apps draw the till from)', () => {
       returnPolicy: '',
     })
   })
+
+  it('says whether the store has decided sales tax before any sale is refused (AGL-4061)', async () => {
+    fakeDocs.delete('hosts/host-1/settings/store')
+    // The cashier here does not hold "Edit the site": they are asked to fetch the owner.
+    expect((await act({ action: 'context' })).body).toMatchObject({ taxDecided: false, canDecideTax: false })
+    fakeDocs.set('hosts/host-1/settings/store', { tax: { mode: 'manual' } })
+    expect((await act({ action: 'context' })).body).toMatchObject({ taxDecided: true })
+  })
 })
 
 describe('gift cards at the register (the AGL-2449 race guard)', () => {

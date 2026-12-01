@@ -28,6 +28,7 @@ import {
   posTerminalRecordedLocationId,
   type PosTerminalAddress,
 } from './pos-terminal'
+import { posTaxStep } from './pos-tax-step'
 
 /**
  * `POST /api/commerce/pos-terminal-connection-token` (AGL-3618): what the
@@ -48,7 +49,9 @@ import {
  * - `status`: the same readiness as booleans, minting nothing, and
  *   `merchantAccount`: whether the store has a Stripe account at all, ready
  *   or not, so an app that finds it not ready asks Stripe (the connect
- *   route's `sync`) only when there is an account to ask about (AGL-4061).
+ *   route's `sync`) only when there is an account to ask about (AGL-4061);
+ *   and `taxDecided` / `canDecideTax`, the "Sales tax" row (`posTaxStep`),
+ *   which card readiness never reads.
  * - `location`: registers the site's Location from an address, once.
  */
 export const posTerminalConnectionTokenHandler: PluginApiHandler = async (req, res) => {
@@ -85,9 +88,10 @@ export async function terminalReadiness(staff: PosStaff) {
   const available = posTerminalAvailable()
   // Any recorded Location counts: one made on the platform before the store
   // moved to its own Stripe account is made again there at the next token.
-  const [standing, locationId] = await Promise.all([
+  const [standing, locationId, tax] = await Promise.all([
     posMerchantStanding(staff.hostId, staff.org),
     posTerminalRecordedLocationId(staff.hostId),
+    posTaxStep(staff),
   ])
   return {
     available,
@@ -95,6 +99,8 @@ export async function terminalReadiness(staff: PosStaff) {
     merchantReady: Boolean(standing.merchant),
     merchantAccount: standing.hasAccount,
     locationReady: Boolean(locationId),
+    taxDecided: tax.taxDecided,
+    canDecideTax: tax.canDecideTax,
   }
 }
 
