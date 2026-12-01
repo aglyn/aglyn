@@ -9,6 +9,14 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.33.1 — 2026-12-01
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.33.0...v1.33.1)
+
+### Fixed
+
+- **screen:** a brand's name on a page never holds it
+
 ## v1.33.0 — 2026-12-01
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.32.0...v1.33.0)
