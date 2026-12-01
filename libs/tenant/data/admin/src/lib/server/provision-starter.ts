@@ -16,6 +16,7 @@
  */
 
 import { artifactCreateListKeys } from '@aglyn/aglyn/app-utils/artifact-list-keys'
+import { contentEditStamp, type ContentWriteActor } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { createResourceUid } from '@aglyn/aglyn/app-utils/create-resource-uid'
 import { SCREEN_ROOT_PATH } from '@aglyn/aglyn/app-utils/screen-slug'
 import type {
@@ -221,24 +222,28 @@ export function siteStarterWrites(install: SiteStarterInstall): SiteStarterWrite
  * first version, the layout and its first version (which carries the host
  * id, as the default layout's does), and the theme library entries. An empty
  * host's theme plan creates entries and nothing else, so a create is all a
- * new site's library takes.
+ * new site's library takes. Every page, layout and version records `actor`
+ * as its writer.
  */
 export function queueSiteStarterWrites(
   tx: Transaction,
   hostRef: DocumentReference,
   hostId: string,
   writes: SiteStarterWrites,
+  actor: ContentWriteActor,
 ): void {
+  const stamp = () => contentEditStamp(actor, FieldValue.serverTimestamp())
   for (const page of writes.screens) {
     const pageRef = hostRef.collection('screens').doc(page.id)
-    tx.set(pageRef, page.screen)
-    tx.set(pageRef.collection('versions').doc(page.versionId), page.version)
+    tx.set(pageRef, { ...page.screen, ...stamp() })
+    tx.set(pageRef.collection('versions').doc(page.versionId), { ...page.version, ...stamp() })
   }
   const layoutRef = hostRef.collection('layouts').doc(writes.layout.id)
-  tx.set(layoutRef, writes.layout.layout)
+  tx.set(layoutRef, { ...writes.layout.layout, ...stamp() })
   tx.set(layoutRef.collection('versions').doc(writes.layout.versionId), {
     ...writes.layout.version,
     hostId,
+    ...stamp(),
   })
   const library = hostRef.collection(THEME_LIBRARY_COLLECTION)
   for (const entry of writes.themeEntries) {

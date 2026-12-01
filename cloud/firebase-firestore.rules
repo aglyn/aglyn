@@ -3330,6 +3330,31 @@ service cloud.firestore {
       return isVerified() &&
         hostSiteRoleKey(hostId, 'site.edit', ['admin', 'editor', 'author']);
     }
+
+    // WHO CHANGED A PAGE (`content-write-stamp`). A browser write to a
+    // screen, layout or component, or to a version or draft of one, names its
+    // writer: `updatedBy` is the signed-in uid and `updatedVia` is empty,
+    // because a browser is never an API key, an AI job or the platform. A
+    // write that leaves the stamp out is refused rather than stored
+    // unattributed, so no surface can skip it, and a merge cannot keep the
+    // previous writer's name because the field must equal THIS writer's.
+    // Staff tooling is exempt like everything else here; server writes use
+    // the Admin SDK and stamp through the same helpers.
+    //
+    // Until 2026-12-08 a write that leaves both fields untouched (or, for a
+    // new draft, absent) is still admitted: a console tab opened before the
+    // release runs code that does not stamp, and refusing it would fail that
+    // tab's save and publish until it reloads. A write that names a writer is
+    // held to its own uid from the start, so the grace admits no forgery.
+    function contentWriteStamped() {
+      let d = request.resource.data;
+      return (d.get('updatedBy', null) == request.auth.uid &&
+          d.get('updatedVia', null) == null) ||
+        (request.time < timestamp.date(2026, 12, 8) &&
+          (resource == null ? d.get('updatedBy', null) == null
+            : !d.diff(resource.data).affectedKeys()
+                .hasAny(['updatedBy', 'updatedVia'])));
+    }
     /**
      * May this member make content LIVE? (`author` excluded — that is the
      * entire role.)
@@ -3970,6 +3995,7 @@ service cloud.firestore {
         allow create: if isStaff();
         allow update: if isStaff() ||
           (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+            contentWriteStamped() &&
             !request.resource.data.diff(resource.data).affectedKeys()
               .hasAny(['kind']) &&
             !(resource.data.get('deletedAt', null) != null &&
@@ -4001,7 +4027,10 @@ service cloud.firestore {
         // stops authoring.
         match /versions/{versionId}/draft/{draftId} {
           allow read: if isStaff() || isHostMember(hostId);
-          allow create, update, delete: if isStaff() ||
+          allow create, update: if isStaff() ||
+            (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+              contentWriteStamped());
+          allow delete: if isStaff() ||
             (canWriteHostContent(hostId) && !hostWritesFrozen(hostId));
         }
 
@@ -4011,7 +4040,8 @@ service cloud.firestore {
           // Saving the canvas is an UPDATE on a version document, and it is
           // the whole of what an author does — open to every content role.
           allow update: if isStaff() ||
-            (canWriteHostContent(hostId) && !hostWritesFrozen(hostId));
+            (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+              (sub != 'versions' || contentWriteStamped()));
           // DELETING a version is not. The live page serves whichever version
           // `versionId` points at, so deleting that document takes the page
           // down without ever touching a publish field — the freeze above,
@@ -4033,6 +4063,7 @@ service cloud.firestore {
         allow create: if isStaff();
         allow update: if isStaff() ||
           (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+            contentWriteStamped() &&
             (canPublishHostContent(hostId) ||
               !request.resource.data.diff(resource.data).affectedKeys()
                 .hasAny(['versionId', 'publishSchedule'])));
@@ -4042,7 +4073,10 @@ service cloud.firestore {
         // whose note explains it.
         match /versions/{versionId}/draft/{draftId} {
           allow read: if isStaff() || isHostMember(hostId);
-          allow create, update, delete: if isStaff() ||
+          allow create, update: if isStaff() ||
+            (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+              contentWriteStamped());
+          allow delete: if isStaff() ||
             (canWriteHostContent(hostId) && !hostWritesFrozen(hostId));
         }
 
@@ -4050,7 +4084,8 @@ service cloud.firestore {
           allow read: if isStaff() || isHostMember(hostId);
           allow create: if isStaff();
           allow update: if isStaff() ||
-            (canWriteHostContent(hostId) && !hostWritesFrozen(hostId));
+            (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+              (sub != 'versions' || contentWriteStamped()));
           allow delete: if isStaff() ||
             (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
               (canPublishHostContent(hostId) || sub != 'versions'));
@@ -4080,6 +4115,7 @@ service cloud.firestore {
         allow create: if isStaff();
         allow update: if isStaff() ||
           (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+            contentWriteStamped() &&
             (canPublishHostContent(hostId) ||
               !request.resource.data.diff(resource.data).affectedKeys()
                 .hasAny(['versionId', 'publishSchedule'])));
@@ -4089,7 +4125,10 @@ service cloud.firestore {
         // whose note explains it.
         match /versions/{versionId}/draft/{draftId} {
           allow read: if isStaff() || isHostMember(hostId);
-          allow create, update, delete: if isStaff() ||
+          allow create, update: if isStaff() ||
+            (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+              contentWriteStamped());
+          allow delete: if isStaff() ||
             (canWriteHostContent(hostId) && !hostWritesFrozen(hostId));
         }
 
@@ -4097,7 +4136,8 @@ service cloud.firestore {
           allow read: if isStaff() || isHostMember(hostId);
           allow create: if isStaff();
           allow update: if isStaff() ||
-            (canWriteHostContent(hostId) && !hostWritesFrozen(hostId));
+            (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+              (sub != 'versions' || contentWriteStamped()));
           allow delete: if isStaff() ||
             (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
               (canPublishHostContent(hostId) || sub != 'versions'));

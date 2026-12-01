@@ -19,6 +19,7 @@ import { createResourceUid } from '@aglyn/aglyn/app-utils/create-resource-uid'
 import { holdsSiteKey, siteKeyRefusal } from '@aglyn/aglyn/app-utils/host-permissions'
 import { uniqueDuplicateName } from '@aglyn/aglyn/app-utils/duplicate-resource'
 import { artifactCreateListKeys } from '@aglyn/aglyn/app-utils/artifact-list-keys'
+import { contentEditStamp } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import {
   NON_PAGE_SCREEN_MAX_PER_HOST,
   nonPageScreenIds,
@@ -427,7 +428,11 @@ export function createEmailDesignDraftWriter(
           displayName: name,
           nodes: read.value.nodes,
         })
-        const stamps = { createdAt: request.now, updatedAt: request.now, createdBy: request.uid }
+        const stamps = {
+          createdAt: request.now,
+          createdBy: request.uid,
+          ...contentEditStamp({ uid: request.uid, via: request.via ?? null }, request.now),
+        }
         const copy = copyFields(read.value)
         // The keys the email templates list finds it by, and the stored
         // `deletedAt: null` a campaign's screens list asks for (AGL-3321).

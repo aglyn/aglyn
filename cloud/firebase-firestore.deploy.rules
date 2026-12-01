@@ -3346,6 +3346,31 @@ hostSiteRoleKey(hostId, 'site.edit', ['admin', 'editor', 'author']);
 
 
 
+function contentWriteStamped() {
+let d = request.resource.data;
+return (d.get('updatedBy', null) == request.auth.uid &&
+d.get('updatedVia', null) == null) ||
+(request.time < timestamp.date(2026, 12, 8) &&
+(resource == null ? d.get('updatedBy', null) == null
+: !d.diff(resource.data).affectedKeys()
+.hasAny(['updatedBy', 'updatedVia'])));
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -3970,6 +3995,7 @@ allow read: if isStaff() || isHostMember(hostId);
 allow create: if isStaff();
 allow update: if isStaff() ||
 (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+contentWriteStamped() &&
 !request.resource.data.diff(resource.data).affectedKeys()
 .hasAny(['kind']) &&
 !(resource.data.get('deletedAt', null) != null &&
@@ -4001,7 +4027,10 @@ allow delete: if isStaff() ||
 
 match /versions/{versionId}/draft/{draftId} {
 allow read: if isStaff() || isHostMember(hostId);
-allow create, update, delete: if isStaff() ||
+allow create, update: if isStaff() ||
+(canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+contentWriteStamped());
+allow delete: if isStaff() ||
 (canWriteHostContent(hostId) && !hostWritesFrozen(hostId));
 }
 
@@ -4011,7 +4040,8 @@ allow create: if isStaff();
 
 
 allow update: if isStaff() ||
-(canWriteHostContent(hostId) && !hostWritesFrozen(hostId));
+(canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+(sub != 'versions' || contentWriteStamped()));
 
 
 
@@ -4033,6 +4063,7 @@ allow read: if isStaff() || isHostMember(hostId);
 allow create: if isStaff();
 allow update: if isStaff() ||
 (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+contentWriteStamped() &&
 (canPublishHostContent(hostId) ||
 !request.resource.data.diff(resource.data).affectedKeys()
 .hasAny(['versionId', 'publishSchedule'])));
@@ -4042,7 +4073,10 @@ allow delete: if isStaff() ||
 
 match /versions/{versionId}/draft/{draftId} {
 allow read: if isStaff() || isHostMember(hostId);
-allow create, update, delete: if isStaff() ||
+allow create, update: if isStaff() ||
+(canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+contentWriteStamped());
+allow delete: if isStaff() ||
 (canWriteHostContent(hostId) && !hostWritesFrozen(hostId));
 }
 
@@ -4050,7 +4084,8 @@ match /{sub}/{document=**} {
 allow read: if isStaff() || isHostMember(hostId);
 allow create: if isStaff();
 allow update: if isStaff() ||
-(canWriteHostContent(hostId) && !hostWritesFrozen(hostId));
+(canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+(sub != 'versions' || contentWriteStamped()));
 allow delete: if isStaff() ||
 (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
 (canPublishHostContent(hostId) || sub != 'versions'));
@@ -4080,6 +4115,7 @@ allow read: if isStaff() || isHostMember(hostId);
 allow create: if isStaff();
 allow update: if isStaff() ||
 (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+contentWriteStamped() &&
 (canPublishHostContent(hostId) ||
 !request.resource.data.diff(resource.data).affectedKeys()
 .hasAny(['versionId', 'publishSchedule'])));
@@ -4089,7 +4125,10 @@ allow delete: if isStaff() ||
 
 match /versions/{versionId}/draft/{draftId} {
 allow read: if isStaff() || isHostMember(hostId);
-allow create, update, delete: if isStaff() ||
+allow create, update: if isStaff() ||
+(canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+contentWriteStamped());
+allow delete: if isStaff() ||
 (canWriteHostContent(hostId) && !hostWritesFrozen(hostId));
 }
 
@@ -4097,7 +4136,8 @@ match /{sub}/{document=**} {
 allow read: if isStaff() || isHostMember(hostId);
 allow create: if isStaff();
 allow update: if isStaff() ||
-(canWriteHostContent(hostId) && !hostWritesFrozen(hostId));
+(canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+(sub != 'versions' || contentWriteStamped()));
 allow delete: if isStaff() ||
 (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
 (canPublishHostContent(hostId) || sub != 'versions'));

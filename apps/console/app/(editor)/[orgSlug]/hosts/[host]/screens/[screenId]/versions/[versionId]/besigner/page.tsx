@@ -111,6 +111,7 @@ import {
   writeGuardedBySeed,
   useUser,
 } from '@aglyn/tenant-feature-instance'
+import { recordClientPublish } from '@aglyn/tenant-feature-instance/hooks/helpers/content-write-actor'
 import {
   isSeedChecking,
   seedCheckingText,
@@ -359,6 +360,15 @@ function BesignerPage(props) {
   // The server put the id in the title; this swaps in the loaded name.
   useDeclareDocumentSubject(screenId, screenResult?.data?.displayName)
   const firestore = useFirestore()
+  // Who published, on the page and on this version (see `content-write-stamp`).
+  const recordPublish = useCallback(
+    () =>
+      recordClientPublish({
+        parent: doc(firestore, 'hosts', hostId, 'screens', screenId),
+        version: doc(firestore, 'hosts', hostId, 'screens', screenId, 'versions', versionId),
+      }),
+    [firestore, hostId, screenId, versionId],
+  )
   // An AI change's link opens on its draft (AGL-4116).
   const openSharedDraft = useBesignerOpenDraftParam()
   const { doc: result, setDoc: updateVersionDoc } = useScreenVersion({
@@ -1456,6 +1466,7 @@ function BesignerPage(props) {
         return 'refused'
       }
     }
+    await recordPublish()
     // Not awaited: the writes above have already succeeded, and a cache hint
     // that fails must never make a completed publish look failed.
     // Reported, not discarded (AGL-1483). `revalidated: 0` reads the same
@@ -1524,6 +1535,7 @@ function BesignerPage(props) {
     }
     return 'published'
   }, [
+    recordPublish,
     refuseOverUnopenedDraft,
     refuseFormsOff,
     handleSave,
@@ -1615,6 +1627,7 @@ function BesignerPage(props) {
             slug: normalizedSlug,
             publishedAt: Timestamp.now(),
           } as any)
+            .then(() => recordPublish())
             .then(() =>
               syncScreenRouteEntries(
                 firestore,
@@ -1666,6 +1679,7 @@ function BesignerPage(props) {
       })
     })
   }, [
+    recordPublish,
     slugConflict,
     unpublishedAncestor,
     reservedSegment,
@@ -1754,6 +1768,7 @@ function BesignerPage(props) {
         // as the routing entry (AGL-2571).
         publishedAt: Timestamp.now(),
       } as any)
+      await recordPublish()
       await syncScreenRouteEntries(
         firestore,
         hostId,
@@ -1785,6 +1800,7 @@ function BesignerPage(props) {
       })
     }
   }, [
+    recordPublish,
     publishedPath,
     normalizedSlug,
     slugConflict,

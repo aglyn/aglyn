@@ -22,6 +22,7 @@ import { screenVersionPublish } from '@aglyn/aglyn/app-utils/screen-version-publ
 import { AppLink, useConfirmationContext } from '@aglyn/shared-ui-jsx'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import { useFirestore, useScreen, useUser } from '@aglyn/tenant-feature-instance'
+import { recordClientPublish } from '@aglyn/tenant-feature-instance/hooks/helpers/content-write-actor'
 import { Button, Paper, Stack, Typography } from '@mui/material'
 import { collection, doc, limit, query } from 'firebase/firestore'
 import { useCallback, useMemo, useState } from 'react'
@@ -168,6 +169,10 @@ export function ScreenVersionReviewBar(props: ScreenVersionReviewBarProps) {
           if (shortfall) enqueueSnackbar(shortfall, { variant: 'warning', persist: false })
         })
       }
+      await recordClientPublish({
+        parent: doc(firestore, 'hosts', hostId, 'screens', screenId),
+        version: doc(firestore, 'hosts', hostId, 'screens', screenId, 'versions', versionId),
+      })
       logActivity(`Published ${url}`, { type: 'screen', id: screenId, name: displayName })
       enqueueSnackbar(`Published at ${url}`, { variant: 'success', persist: false })
     } catch (error) {

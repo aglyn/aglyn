@@ -259,6 +259,7 @@ async function handler(request: Request): Promise<Response> {
       movedIds: new Set(movedIds),
       rewriter,
       hostIds: new Set([hostId]),
+      uid: decoded.uid,
     })
     const uses = [...rewriter.counts.values()].reduce((sum, count) => sum + count, 0)
 

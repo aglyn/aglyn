@@ -46,6 +46,11 @@ jest.mock('@aglyn/tenant-feature-instance', () => ({
   useUser: () => ({ data: { uid: 'u1' } }),
 }))
 
+// Who wrote each version is looked up through a route the panel calls with
+// the signed-in user; these cases read the rows as stored.
+jest.mock('@aglyn/tenant-feature-instance/hooks/use-resolved-activity-actors', () => ({
+  useResolvedActivityActors: (_hostId: unknown, rows: unknown) => rows,
+}))
 jest.mock('@aglyn/shared-ui-snackstack', () => ({
   useSnackbar: () => ({ enqueueSnackbar: jest.fn() }),
 }))

@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { contentEditStamp, type ContentWriteActor } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { createResourceUid } from '@aglyn/aglyn/app-utils/create-resource-uid'
 import { screenClaimsToBeAPage, screenRoutePathToUrl } from '@aglyn/aglyn/app-utils/screen-route'
 import { SEO_DESCRIPTION_MAX_LENGTH, SEO_TITLE_MAX_LENGTH } from '@aglyn/aglyn/app-utils/screen-seo-fields'
@@ -124,7 +125,14 @@ export function pageRoutePath(routingMap: unknown, pageId: string): string | nul
  */
 export async function writePageSeo(
   firestore: Firestore,
-  input: { hostId: string; pageId: string; edits: ScreenSeoEdits; now: Date },
+  input: {
+    hostId: string
+    pageId: string
+    edits: ScreenSeoEdits
+    now: Date
+    /** Who the write is for; stamped as `updatedBy`/`updatedVia` on the page. */
+    actor: ContentWriteActor
+  },
 ): Promise<PageSeoWrite> {
   const hostRef = firestore.collection('hosts').doc(input.hostId)
   const pageRef = hostRef.collection('screens').doc(input.pageId)
@@ -138,7 +146,7 @@ export async function writePageSeo(
     if (sameSiteSetting(seo, existing)) {
       return { ok: true, page: stored, routePath, changed: false, outboxId: null }
     }
-    tx.update(pageRef, { seo: seo ?? FieldValue.delete(), updatedAt: input.now })
+    tx.update(pageRef, { seo: seo ?? FieldValue.delete(), ...contentEditStamp(input.actor, input.now) })
     let outboxId: string | null = null
     if (routePath !== null) {
       const outboxRef = firestore.collection('publishOutbox').doc(createResourceUid())
@@ -150,7 +158,7 @@ export async function writePageSeo(
       })
       outboxId = outboxRef.id
     }
-    const next: Record<string, unknown> = { ...stored, updatedAt: input.now }
+    const next: Record<string, unknown> = { ...stored, ...contentEditStamp(input.actor, input.now) }
     if (seo) next['seo'] = seo
     else delete next['seo']
     return { ok: true, page: next, routePath, changed: true, outboxId }

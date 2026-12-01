@@ -59,6 +59,7 @@ import {
   aiSiteSubdomain,
   readAiDraft,
   readAiTemplateDraftNodes,
+  aiJobContentActor,
   writeAiDraft,
   type AiDraftRecord,
 } from './ai-job-drafts'
@@ -586,6 +587,7 @@ export function createAiJobTemplateStep(deps: AiJobTemplateStepDeps = {}): AiJob
       hostId,
       id: draftId,
       uid: job.createdBy,
+      actor: aiJobContentActor(job),
       org,
       name,
       // The site's entrance motion, as its pages have (AGL-3838): a post or a

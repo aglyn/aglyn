@@ -161,7 +161,7 @@ const OUTPUTS: AiJobOutput[] = [
   { resource: 'screen', id: 'drft-home', hostId: 'host-1', label: 'Home', proposal: { navigation: { label: 'Home', slug: '/' } } },
   { resource: 'screen', id: 'drft-book', hostId: 'host-1', label: 'Book Now', proposal: { navigation: { label: 'Book Now', slug: 'book-now' } } },
 ]
-const JOB = { $id: 'job-1', orgId: 'org-1', hostId: 'host-1' }
+const JOB = { $id: 'job-1', orgId: 'org-1', hostId: 'host-1', createdBy: 'uid-1' }
 
 const sendSitePublished = jest.fn(async () => ({ sent: true, synthesizedClientId: true }))
 const dropCache = jest.fn(async () => ({ dropped: 1, skipped: 0, complete: true }))
@@ -200,6 +200,14 @@ describe('a guided start’s pages go live', () => {
     expect(host).not.toHaveProperty('defaultHomeScreenId')
     expect(docs.get('hosts/host-1/screens/drft-home')).toMatchObject({ publishedAt: NOW, slug: '/' })
     expect(docs.get('hosts/host-1/screens/drft-book')).toMatchObject({ publishedAt: NOW, slug: 'book-now' })
+    // Who published each page, by way of the job.
+    expect(docs.get('hosts/host-1/screens/drft-book')).toMatchObject({
+      updatedBy: 'uid-1',
+      updatedVia: 'ai-job:job-1',
+      publishedBy: 'uid-1',
+      publishedVia: 'ai-job:job-1',
+      lastPublishedAt: NOW,
+    })
     // The untouched starter is in the trash, not a second "Home" in Pages.
     expect(docs.get('hosts/host-1/screens/scr-starter')).toMatchObject({ deletedAt: NOW })
     expect(docs.get('hosts/host-1/screens/scr-starter')).not.toHaveProperty('publishedAt')
@@ -217,6 +225,9 @@ describe('a guided start’s pages go live', () => {
     expect(layout['versionId']).not.toBe('v-lay')
     const version = docs.get(`hosts/host-1/layouts/lay-site/versions/${layout['versionId']}`) as Record<string, unknown>
     expect(version).toMatchObject({ layoutId: 'lay-site', hostId: 'host-1', aiJobId: 'job-1' })
+    // Made live as it is written: its writer and its publisher are the job's.
+    expect(version).toMatchObject({ updatedBy: 'uid-1', updatedVia: 'ai-job:job-1', publishedBy: 'uid-1', publishedAt: NOW })
+    expect(layout).toMatchObject({ updatedBy: 'uid-1', publishedVia: 'ai-job:job-1', lastPublishedAt: NOW })
     const nodes = decodeStoredNodes<Record<string, { componentId?: string; props?: Record<string, unknown>; nodes?: string[] }>>(version['nodes'] as never) ?? {}
     expect(nodes['dl_brand'].props?.['screenId']).toBe('drft-home')
     const toolbar = nodes['dl_toolbar'].nodes ?? []

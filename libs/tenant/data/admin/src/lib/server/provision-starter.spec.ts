@@ -110,7 +110,7 @@ function ref(path: string): any {
 function queue(writes: ReturnType<typeof siteStarterWrites>) {
   const sets: Array<[string, Record<string, any>]> = []
   const tx = { set: (target: { path: string }, data: Record<string, any>) => void sets.push([target.path, data]) }
-  queueSiteStarterWrites(tx as never, ref('hosts/host-1'), 'host-1', writes)
+  queueSiteStarterWrites(tx as never, ref('hosts/host-1'), 'host-1', writes, { uid: 'user-1', via: 'system:starter' })
   return sets
 }
 
@@ -259,6 +259,9 @@ describe('queueSiteStarterWrites', () => {
       'hosts/host-1/layouts/uid-7/versions/uid-8',
     ])
     expect(sets[7][1]).toMatchObject({ layoutId: 'uid-7', hostId: 'host-1' })
+    for (const [, data] of sets) {
+      expect(data).toMatchObject({ updatedBy: 'user-1', updatedVia: 'system:starter' })
+    }
   })
 })
 

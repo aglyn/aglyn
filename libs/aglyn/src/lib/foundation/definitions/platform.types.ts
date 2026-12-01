@@ -1172,7 +1172,30 @@ export interface PublishSchedule {
 }
 
 /** Host-scoped document */
-export interface AglynScreen extends AglynDocument {
+/**
+ * Who last changed a screen, layout, component or version, and how
+ * (`content-write-stamp`). A browser write always names the signed-in uid,
+ * which the Firestore rules hold it to.
+ */
+export interface AglynContentWriter {
+  /** Who created the document. */
+  createdBy?: string
+  /** The uid the last write was for, or a `system:<what>` id. */
+  updatedBy?: string
+  /** How it arrived: `api-key:<name>`, `connected-app:<name>`, `ai-job:<id>`, `system:<what>`; `null` for the console. */
+  updatedVia?: string | null
+  /** Who last published it. */
+  publishedBy?: string
+  /** How that publish arrived, as `updatedVia`. */
+  publishedVia?: string | null
+}
+
+/** A screen, layout or component: the time of its last publish (beside a screen's `publishedAt`, when its route went live). */
+export interface AglynContentParentWriter extends AglynContentWriter {
+  lastPublishedAt?: ITimestamp
+}
+
+export interface AglynScreen extends AglynDocument, AglynContentParentWriter {
   $id: ScreenUid
   hostId?: HostUid
   parentId?: ScreenUid
@@ -1267,8 +1290,10 @@ export interface AglynScreen extends AglynDocument {
  * instantiates it with its richer `NodeSchema`).
  */
 export interface AglynScreenVersion<N = AglynNodeSchema>
-  extends AglynDocument {
+  extends AglynDocument, AglynContentWriter {
   $id: VersionUid
+  /** When this version last went live (see {@link AglynContentWriter.publishedBy}). */
+  publishedAt?: ITimestamp
   hostId?: HostUid
   screenId?: ScreenUid
   createdAt?: ITimestamp
@@ -1546,7 +1571,7 @@ export type ReusableComponentKind = 'site' | 'email'
  * `hosts/{hostId}/components/{componentId}`.
  */
 export interface AglynHostComponent<N = AglynNodeSchema>
-  extends AglynDocument {
+  extends AglynDocument, AglynContentParentWriter {
   $id: ComponentDefUid
   hostId?: HostUid
   displayName?: string
@@ -1628,7 +1653,7 @@ export interface AglynHostComponentVersion<N = AglynNodeSchema>
  * rendered around every bound screen. Host-scoped document at
  * `hosts/{hostId}/layouts/{layoutId}`.
  */
-export interface AglynLayout extends AglynDocument {
+export interface AglynLayout extends AglynDocument, AglynContentParentWriter {
   $id: LayoutUid
   hostId?: HostUid
   /** Published version pointer; bound screens render this version. */

@@ -16,6 +16,11 @@
  */
 
 import {
+  contentActorFromActivity,
+  contentEditStamp,
+  isTrackedContentPath,
+} from '@aglyn/aglyn/app-utils/content-write-stamp'
+import {
   CORE_CONTENT_COLLECTIONS,
   CORE_GENERIC_SCAN_COLLECTIONS,
 } from '@aglyn/aglyn/server'
@@ -490,7 +495,10 @@ export async function rewriteMovedUses(options: {
   rewriter: MediaUseRewriter
   /** Only documents of these sites, and the organization's own when true. */
   hostIds: ReadonlySet<string>
+  /** The person who moved the files: a page it rewrites names them as its writer. */
+  uid: string
 }): Promise<{ documents: number; failed: number }> {
+  const writer = contentActorFromActivity({ uid: options.uid }, 'system:media-move')
   let documents = 0
   let failed = 0
   for (const hit of options.hits) {
@@ -510,7 +518,11 @@ export async function rewriteMovedUses(options: {
           patch[key] = Buffer.from(value.buffer, value.byteOffset, value.byteLength)
         }
       }
-      await hit.ref.update(patch)
+      // A page, layout or component it rewrites records who caused it.
+      const stamped = isTrackedContentPath(hit.ref.path)
+        ? { ...patch, ...contentEditStamp(writer, firebaseAdmin.firestore.FieldValue.serverTimestamp()) }
+        : patch
+      await hit.ref.update(stamped)
       documents += 1
     } catch (error) {
       failed += 1

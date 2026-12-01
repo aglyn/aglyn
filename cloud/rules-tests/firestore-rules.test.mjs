@@ -1065,18 +1065,18 @@ describe('hosts', () => {
     await assertSucceeds(getDoc(doc(authed(VIEWER), 'hosts', HOST)))
     await assertSucceeds(getDoc(doc(authed(VIEWER), 'hosts', HOST, 'screens', 'screen-1')))
     await assertFails(
-      updateDoc(doc(authed(VIEWER), 'hosts', HOST, 'screens', 'screen-1'), { name: 'No' }),
+      updateDoc(doc(authed(VIEWER), 'hosts', HOST, 'screens', 'screen-1'), { updatedBy: VIEWER, updatedVia: null, name: 'No' }),
     )
     // Screen/layout DOC creates are API-only (AGL-473) — even editors
     // cannot create directly; updates/deletes on existing docs still work.
     await assertFails(
-      setDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-2'), { name: 'New' }),
+      setDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-2'), { updatedBy: EDITOR, updatedVia: null, name: 'New' }),
     )
     await assertFails(
-      setDoc(doc(authed(EDITOR), 'hosts', HOST, 'layouts', 'layout-2'), { name: 'New' }),
+      setDoc(doc(authed(EDITOR), 'hosts', HOST, 'layouts', 'layout-2'), { updatedBy: EDITOR, updatedVia: null, name: 'New' }),
     )
     await assertSucceeds(
-      updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-1'), { name: 'Yes' }),
+      updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-1'), { updatedBy: EDITOR, updatedVia: null, name: 'Yes' }),
     )
     await assertSucceeds(
       deleteDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-1')),
@@ -1084,7 +1084,7 @@ describe('hosts', () => {
     // Versions (and other screen subcollections) stay editor-writable —
     // they aren't quota-governed.
     await assertSucceeds(
-      setDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-1', 'versions', 'v1'), { nodes: {} }),
+      setDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-1', 'versions', 'v1'), { updatedBy: EDITOR, updatedVia: null, nodes: {} }),
     )
     // Quota-governed logic collections are API-create-only too (AGL-473):
     // editors cannot create, but can update/delete existing docs.
@@ -3023,7 +3023,7 @@ describe('hosts', () => {
       'editor saves the open screen version',
       setDoc(
         doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-1', 'versions', 'v1'),
-        { nodes: { root: { id: 'root' } } },
+        { updatedBy: EDITOR, updatedVia: null, nodes: { root: { id: 'root' } } },
         { merge: true },
       ),
     )
@@ -3271,33 +3271,33 @@ describe('hosts', () => {
   it('component versions are editor-SAVEABLE; the component doc stays API-only', async () => {
     await env.withSecurityRulesDisabled(async (context) => {
       const db = context.firestore()
-      await setDoc(doc(db, 'hosts', HOST, 'components', 'cmp-1'), {
+      await setDoc(doc(db, 'hosts', HOST, 'components', 'cmp-1'), { updatedBy: EDITOR, updatedVia: null,
         displayName: 'Hero', rootId: 'r', nodes: { r: {} },
       })
       // The version the editor is editing. Since AGL-1369 minting it is the
       // route's job, so the fixture has to stand in for the route.
       await setDoc(
         doc(db, 'hosts', HOST, 'components', 'cmp-1', 'versions', 'v1'),
-        { componentId: 'cmp-1', nodes: {} },
+        { updatedBy: EDITOR, updatedVia: null, componentId: 'cmp-1', nodes: {} },
       )
     })
     // Editors save the version they have open…
     await assertSucceeds(
       setDoc(
         doc(authed(EDITOR), 'hosts', HOST, 'components', 'cmp-1', 'versions', 'v1'),
-        { componentId: 'cmp-1', nodes: { r: {} } },
+        { updatedBy: EDITOR, updatedVia: null, componentId: 'cmp-1', nodes: { r: {} } },
         { merge: true },
       ),
     )
     await assertSucceeds(
-      updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'components', 'cmp-1'), {
+      updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'components', 'cmp-1'), { updatedBy: EDITOR, updatedVia: null,
         versionId: 'v1',
       }),
     )
     // …but still cannot create a component, which is quota/entitlement
     // gated through /api/hosts/resources.
     await assertFails(
-      setDoc(doc(authed(EDITOR), 'hosts', HOST, 'components', 'cmp-new'), {
+      setDoc(doc(authed(EDITOR), 'hosts', HOST, 'components', 'cmp-new'), { updatedBy: EDITOR, updatedVia: null,
         displayName: 'Sneak',
       }),
     )
@@ -3310,14 +3310,14 @@ describe('hosts', () => {
     await assertFails(
       setDoc(
         doc(authed(VIEWER), 'hosts', HOST, 'components', 'cmp-1', 'versions', 'v1'),
-        { nodes: {} },
+        { updatedBy: VIEWER, updatedVia: null, nodes: {} },
         { merge: true },
       ),
     )
     await assertFails(
       setDoc(
         doc(authed(OUTSIDER), 'hosts', HOST, 'components', 'cmp-1', 'versions', 'v1'),
-        { nodes: {} },
+        { updatedBy: OUTSIDER, updatedVia: null, nodes: {} },
         { merge: true },
       ),
     )
@@ -3356,7 +3356,7 @@ describe('hosts', () => {
           `${parent}/${seed}/versions/{new} client create`,
           setDoc(
             doc(authed(EDITOR), 'hosts', HOST, parent, seed, 'versions', 'v2'),
-            { nodes: {} },
+            { updatedBy: EDITOR, updatedVia: null, nodes: {} },
           ),
         )
         // The unpaid path, which must survive: saving what is open.
@@ -3364,7 +3364,7 @@ describe('hosts', () => {
           `${parent}/${seed}/versions/v1 save (merge-set)`,
           setDoc(
             doc(authed(EDITOR), 'hosts', HOST, parent, seed, 'versions', 'v1'),
-            { nodes: { root: { id: 'root' } } },
+            { updatedBy: EDITOR, updatedVia: null, nodes: { root: { id: 'root' } } },
             { merge: true },
           ),
         )
@@ -3410,7 +3410,7 @@ describe('hosts', () => {
     it('the parent versionId pointer is client-writable, so it cannot gate the create', async () => {
       await mustAllow(
         'editor publishes a version (moves the parent pointer)',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-1'), { updatedBy: EDITOR, updatedVia: null,
           versionId: 'v1',
         }),
       )
@@ -3466,7 +3466,7 @@ describe('hosts', () => {
       // the screen stops counting against `screensPerHost`.
       await mustDeny(
         'screens/page-1 { kind: "email" }',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'page-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'page-1'), { updatedBy: EDITOR, updatedVia: null,
           kind: 'email',
         }),
       )
@@ -3474,14 +3474,14 @@ describe('hosts', () => {
       // document back into a page after the count was taken.
       await mustDeny(
         'screens/email-1 { kind: "page" }',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'email-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'email-1'), { updatedBy: EDITOR, updatedVia: null,
           kind: 'page',
         }),
       )
       // Removing the field answers the same question as setting it.
       await mustDeny(
         'screens/email-1 { kind: deleteField() }',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'email-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'email-1'), { updatedBy: EDITOR, updatedVia: null,
           kind: deleteField(),
         }),
       )
@@ -3506,7 +3506,7 @@ describe('hosts', () => {
       // error screens — carries on rendering at its own address for free.
       await mustDeny(
         'screens/page-1 { kind: "error" }',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'page-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'page-1'), { updatedBy: EDITOR, updatedVia: null,
           kind: 'error',
         }),
       )
@@ -3520,13 +3520,13 @@ describe('hosts', () => {
       })
       await mustDeny(
         'screens/error-1 { kind: "page" }',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'error-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'error-1'), { updatedBy: EDITOR, updatedVia: null,
           kind: 'page',
         }),
       )
       await mustDeny(
         'screens/error-1 { kind: deleteField() }',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'error-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'error-1'), { updatedBy: EDITOR, updatedVia: null,
           kind: deleteField(),
         }),
       )
@@ -3535,13 +3535,13 @@ describe('hosts', () => {
       // renames, re-parents and soft-deletes it from the client SDK.
       await mustAllow(
         'screens/error-1 rename',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'error-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'error-1'), { updatedBy: EDITOR, updatedVia: null,
           displayName: 'Not found (v2)', updatedAt: new Date(),
         }),
       )
       await mustAllow(
         'screens/error-1 soft delete',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'error-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'error-1'), { updatedBy: EDITOR, updatedVia: null,
           deletedAt: new Date(),
         }),
       )
@@ -3573,7 +3573,7 @@ describe('hosts', () => {
       // write is a live page off the plan, permanently, with nothing to undo.
       await mustDeny(
         'screens/page-1 { kind: "template" }',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'page-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'page-1'), { updatedBy: EDITOR, updatedVia: null,
           kind: 'template',
         }),
       )
@@ -3587,14 +3587,14 @@ describe('hosts', () => {
       })
       await mustDeny(
         'screens/tmpl-1 { kind: "page" }',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'tmpl-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'tmpl-1'), { updatedBy: EDITOR, updatedVia: null,
           kind: 'page',
         }),
       )
       // Clearing the field promotes it just as surely, so it is denied too.
       await mustDeny(
         'screens/tmpl-1 { kind: deleteField() }',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'tmpl-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'tmpl-1'), { updatedBy: EDITOR, updatedVia: null,
           kind: deleteField(),
         }),
       )
@@ -3606,13 +3606,13 @@ describe('hosts', () => {
       // all, so the allow proves this one can.
       await mustAllow(
         'screens/page-1 rename as owner',
-        updateDoc(doc(authed(OWNER), 'hosts', HOST, 'screens', 'page-1'), {
+        updateDoc(doc(authed(OWNER), 'hosts', HOST, 'screens', 'page-1'), { updatedBy: OWNER, updatedVia: null,
           displayName: 'Pricing (v2)', updatedAt: new Date(),
         }),
       )
       await mustDeny(
         'screens/page-1 { kind: "template" } as owner',
-        updateDoc(doc(authed(OWNER), 'hosts', HOST, 'screens', 'page-1'), {
+        updateDoc(doc(authed(OWNER), 'hosts', HOST, 'screens', 'page-1'), { updatedBy: OWNER, updatedVia: null,
           kind: 'template',
         }),
       )
@@ -3621,7 +3621,7 @@ describe('hosts', () => {
       // settlement is that the collection POINTER at it is a free client write.
       await mustAllow(
         'screens/tmpl-1 rename',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'tmpl-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'tmpl-1'), { updatedBy: EDITOR, updatedVia: null,
           displayName: 'Post template (v2)', updatedAt: new Date(),
         }),
       )
@@ -3631,13 +3631,13 @@ describe('hosts', () => {
       await seedScreens()
       await mustDeny(
         'screens/deleted-1 { deletedAt: deleteField() }',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'deleted-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'deleted-1'), { updatedBy: EDITOR, updatedVia: null,
           deletedAt: deleteField(),
         }),
       )
       await mustDeny(
         'screens/deleted-1 { deletedAt: null }',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'deleted-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'deleted-1'), { updatedBy: EDITOR, updatedVia: null,
           deletedAt: null,
         }),
       )
@@ -3646,13 +3646,13 @@ describe('hosts', () => {
         'screens/deleted-1 { deletedAt: null } over a time',
         setDoc(
           doc(authed(EDITOR), 'hosts', HOST, 'screens', 'deleted-1'),
-          { deletedAt: null },
+          { updatedBy: EDITOR, updatedVia: null, deletedAt: null },
           { merge: true },
         ),
       )
       await mustDeny(
         'screens/deleted-1 { deletedAt: <a different time> }',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'deleted-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'deleted-1'), { updatedBy: EDITOR, updatedVia: null,
           deletedAt: new Date('2026-02-02'),
         }),
       )
@@ -3663,7 +3663,7 @@ describe('hosts', () => {
       // The screens page: `updateDoc(screenRef, { deletedAt: Timestamp.now() })`.
       await mustAllow(
         'screens/page-1 soft delete',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'page-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'page-1'), { updatedBy: EDITOR, updatedVia: null,
           deletedAt: new Date(),
         }),
       )
@@ -3672,7 +3672,7 @@ describe('hosts', () => {
       // would have taken it with it.
       await mustAllow(
         'screens/email-1 soft delete',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'email-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'email-1'), { updatedBy: EDITOR, updatedVia: null,
           deletedAt: new Date(),
         }),
       )
@@ -3680,7 +3680,7 @@ describe('hosts', () => {
       // on touching `deletedAt`, not on the document carrying it.
       await mustAllow(
         'screens/deleted-1 rename',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'deleted-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'deleted-1'), { updatedBy: EDITOR, updatedVia: null,
           displayName: 'Old (archived)',
         }),
       )
@@ -3689,7 +3689,7 @@ describe('hosts', () => {
       // screen created since the flag undeletable from the console.
       await mustAllow(
         'screens/live-1 soft delete over a stored null',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'live-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'live-1'), { updatedBy: EDITOR, updatedVia: null,
           deletedAt: new Date(),
         }),
       )
@@ -3710,7 +3710,7 @@ describe('hosts', () => {
         'screens/page-1 publish (merge-set slug + publishedAt)',
         setDoc(
           doc(authed(EDITOR), 'hosts', HOST, 'screens', 'page-1'),
-          { slug: 'plans', publishedAt: new Date() },
+          { updatedBy: EDITOR, updatedVia: null, slug: 'plans', publishedAt: new Date() },
           { merge: true },
         ),
       )
@@ -3719,20 +3719,20 @@ describe('hosts', () => {
         'screens/page-1 unpublish (clear publishedAt + slug)',
         setDoc(
           doc(authed(EDITOR), 'hosts', HOST, 'screens', 'page-1'),
-          { publishedAt: deleteField(), slug: deleteField() },
+          { updatedBy: EDITOR, updatedVia: null, publishedAt: deleteField(), slug: deleteField() },
           { merge: true },
         ),
       )
       // The hierarchy drag handler, the SEO panel, and the version switcher.
       await mustAllow(
         'screens/page-1 re-parent + reorder',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'page-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'page-1'), { updatedBy: EDITOR, updatedVia: null,
           parentId: 'screen-1', order: 2, updatedAt: new Date(),
         }),
       )
       await mustAllow(
         'screens/page-1 seo + protection',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'page-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'page-1'), { updatedBy: EDITOR, updatedVia: null,
           seo: { title: 'Plans' }, protection: { passwordHash: 'abc' },
         }),
       )
@@ -3741,7 +3741,7 @@ describe('hosts', () => {
       // edited — all client writes on a `kind: 'email'` document.
       await mustAllow(
         'screens/email-1 rename',
-        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'email-1'), {
+        updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'email-1'), { updatedBy: EDITOR, updatedVia: null,
           displayName: 'Welcome v2', updatedAt: new Date(),
         }),
       )
@@ -3755,7 +3755,7 @@ describe('hosts', () => {
         'screens/email-1/versions/v1 canvas save',
         setDoc(
           doc(authed(EDITOR), 'hosts', HOST, 'screens', 'email-1', 'versions', 'v1'),
-          { nodes: { root: { id: 'root' } } },
+          { updatedBy: EDITOR, updatedVia: null, nodes: { root: { id: 'root' } } },
           { merge: true },
         ),
       )
@@ -3767,13 +3767,13 @@ describe('hosts', () => {
       await seedScreens()
       await mustAllow(
         'staff clears deletedAt',
-        updateDoc(doc(authed(STAFF, { staff: true }), 'hosts', HOST, 'screens', 'deleted-1'), {
+        updateDoc(doc(authed(STAFF, { staff: true }), 'hosts', HOST, 'screens', 'deleted-1'), { updatedBy: STAFF, updatedVia: null,
           deletedAt: deleteField(),
         }),
       )
       await mustAllow(
         'staff sets kind',
-        updateDoc(doc(authed(STAFF, { staff: true }), 'hosts', HOST, 'screens', 'page-1'), {
+        updateDoc(doc(authed(STAFF, { staff: true }), 'hosts', HOST, 'screens', 'page-1'), { updatedBy: STAFF, updatedVia: null,
           kind: 'email',
         }),
       )
@@ -3973,12 +3973,12 @@ describe('hosts', () => {
   it('the retired admins map no longer authorizes; outsiders and anon never do', async () => {
     await assertFails(getDoc(doc(authed(LEGACY), 'hosts', HOST)))
     await assertFails(
-      setDoc(doc(authed(LEGACY), 'hosts', HOST, 'screens', 'legacy'), { name: 'L' }),
+      setDoc(doc(authed(LEGACY), 'hosts', HOST, 'screens', 'legacy'), { updatedBy: LEGACY, updatedVia: null, name: 'L' }),
     )
     await assertFails(getDoc(doc(authed(OUTSIDER), 'hosts', HOST)))
     await assertFails(getDoc(doc(anon(), 'hosts', HOST, 'screens', 'screen-1')))
     await assertFails(
-      setDoc(doc(authed(OUTSIDER), 'hosts', HOST, 'screens', 'attack'), { x: 1 }),
+      setDoc(doc(authed(OUTSIDER), 'hosts', HOST, 'screens', 'attack'), { updatedBy: OUTSIDER, updatedVia: null, x: 1 }),
     )
   })
 
@@ -3994,7 +3994,7 @@ describe('hosts', () => {
   it('suspended orgs keep reads but lose writes', async () => {
     await assertSucceeds(getDoc(doc(authed(EDITOR), 'hosts', SUSPENDED_HOST)))
     await assertFails(
-      setDoc(doc(authed(EDITOR), 'hosts', SUSPENDED_HOST, 'screens', 's2'), { x: 1 }),
+      setDoc(doc(authed(EDITOR), 'hosts', SUSPENDED_HOST, 'screens', 's2'), { updatedBy: EDITOR, updatedVia: null, x: 1 }),
     )
     await assertFails(
       updateDoc(doc(authed(OWNER), 'hosts', SUSPENDED_HOST), { displayName: 'N' }),
@@ -4048,7 +4048,7 @@ describe('hosts', () => {
       batch.update(doc(db, 'hosts', HOST), { 'screens.company': deleteField() })
       batch.set(
         doc(db, 'hosts', HOST, 'screens', 'company'),
-        { publishedAt: deleteField() },
+        { updatedBy: EDITOR, updatedVia: null, publishedAt: deleteField() },
         { merge: true },
       )
       await mustAllow('unpublishScreenRoute', batch.commit())
@@ -4058,7 +4058,7 @@ describe('hosts', () => {
       await mustAllow(
         'delete: deletedAt + one routing removal',
         Promise.all([
-          updateDoc(screenRef('about'), { deletedAt: new Date() }),
+          updateDoc(screenRef('about'), { updatedBy: EDITOR, updatedVia: null, deletedAt: new Date() }),
           updateDoc(hostRef(), { 'screens.about': deleteField() }),
         ]),
       )
@@ -4088,11 +4088,11 @@ describe('hosts', () => {
     it('allows dissolving a group — its pages move up, the map is untouched', async () => {
       const db = authed(EDITOR)
       const batch = writeBatch(db)
-      batch.update(doc(db, 'hosts', HOST, 'screens', 'draft'), {
+      batch.update(doc(db, 'hosts', HOST, 'screens', 'draft'), { updatedBy: EDITOR, updatedVia: null,
         parentId: deleteField(),
         order: 0,
       })
-      batch.update(doc(db, 'hosts', HOST, 'screens', 'group-1'), {
+      batch.update(doc(db, 'hosts', HOST, 'screens', 'group-1'), { updatedBy: EDITOR, updatedVia: null,
         deletedAt: new Date(),
       })
       await mustAllow('group dissolve batch', batch.commit())
@@ -4134,7 +4134,7 @@ describe('hosts', () => {
       })
       batch.set(
         doc(db, 'hosts', HOST, 'screens', 'home'),
-        { slug: '/', publishedAt: new Date(), versionId: 'v-mine' },
+        { updatedBy: EDITOR, updatedVia: null, slug: '/', publishedAt: new Date(), versionId: 'v-mine' },
         { merge: true },
       )
       await mustAllow('publishScreenRoute on the placeholder', batch.commit())
@@ -7989,7 +7989,7 @@ describe('a host-scope suspension freezes the client SDK too (AGL-1965)', () => 
     // point: the screen document and the host doc\'s live `screens` map.
     await mustDeny(
       'an editor republishing a screen on a suspended site',
-      updateDoc(doc(editor(), 'hosts', LOCKED_HOST, 'screens', 's1'), {
+      updateDoc(doc(editor(), 'hosts', LOCKED_HOST, 'screens', 's1'), { updatedBy: EDITOR, updatedVia: null,
         name: 'Your bank needs you to sign in',
       }),
     )
@@ -8006,7 +8006,7 @@ describe('a host-scope suspension freezes the client SDK too (AGL-1965)', () => 
       'an editor saving canvas nodes on a suspended site',
       setDoc(
         doc(editor(), 'hosts', LOCKED_HOST, 'screens', 's1', 'versions', 'v1'),
-        { nodes: { root: { text: 'phish' } } },
+        { updatedBy: EDITOR, updatedVia: null, nodes: { root: { text: 'phish' } } },
         { merge: true },
       ),
     )
@@ -8079,7 +8079,7 @@ describe('a host-scope suspension freezes the client SDK too (AGL-1965)', () => 
     // publishing away from every paying customer.
     await mustAllow(
       'an editor updating a screen on a healthy site',
-      updateDoc(doc(editor(), 'hosts', HOST, 'screens', 'screen-1'), {
+      updateDoc(doc(editor(), 'hosts', HOST, 'screens', 'screen-1'), { updatedBy: EDITOR, updatedVia: null,
         name: 'Home v2',
       }),
     )
@@ -8093,7 +8093,7 @@ describe('a host-scope suspension freezes the client SDK too (AGL-1965)', () => 
       'an editor saving canvas nodes on a healthy site',
       setDoc(
         doc(editor(), 'hosts', HOST, 'screens', 'screen-1', 'versions', 'v1'),
-        { nodes: { root: { text: 'hello' } } },
+        { updatedBy: EDITOR, updatedVia: null, nodes: { root: { text: 'hello' } } },
         { merge: true },
       ),
     )
@@ -8132,7 +8132,7 @@ describe('a host-scope suspension freezes the client SDK too (AGL-1965)', () => 
     // suspension. A freeze that caught staff would make the lock one-way.
     await mustAllow(
       'staff editing a screen on a suspended site',
-      updateDoc(doc(staff(), 'hosts', LOCKED_HOST, 'screens', 's1'), {
+      updateDoc(doc(staff(), 'hosts', LOCKED_HOST, 'screens', 's1'), { updatedBy: STAFF, updatedVia: null,
         name: 'Removed by Aglyn',
       }),
     )
@@ -8249,7 +8249,7 @@ describe('a timed suspension expires in rules, at both scopes (AGL-1981)', () =>
     // whole point of a TIMED suspension as opposed to an open-ended one.
     await mustAllow(
       'an editor republishing a screen after the suspension expired',
-      updateDoc(doc(editor(), 'hosts', EXPIRED_HOST, 'screens', 's1'), {
+      updateDoc(doc(editor(), 'hosts', EXPIRED_HOST, 'screens', 's1'), { updatedBy: EDITOR, updatedVia: null,
         name: 'Home, restored',
       }),
     )
@@ -8263,7 +8263,7 @@ describe('a timed suspension expires in rules, at both scopes (AGL-1981)', () =>
       'an editor saving canvas nodes after expiry',
       setDoc(
         doc(editor(), 'hosts', EXPIRED_HOST, 'screens', 's1', 'versions', 'v1'),
-        { nodes: { root: { text: 'mine again' } } },
+        { updatedBy: EDITOR, updatedVia: null, nodes: { root: { text: 'mine again' } } },
         { merge: true },
       ),
     )
@@ -8280,7 +8280,7 @@ describe('a timed suspension expires in rules, at both scopes (AGL-1981)', () =>
   it('host scope: a suspension still running blocks it', async () => {
     await mustDeny(
       'an editor republishing a screen while the clock is still running',
-      updateDoc(doc(editor(), 'hosts', TIMED_HOST, 'screens', 's1'), {
+      updateDoc(doc(editor(), 'hosts', TIMED_HOST, 'screens', 's1'), { updatedBy: EDITOR, updatedVia: null,
         name: 'Your bank needs you to sign in',
       }),
     )
@@ -8294,7 +8294,7 @@ describe('a timed suspension expires in rules, at both scopes (AGL-1981)', () =>
       'an editor saving canvas nodes while still suspended',
       setDoc(
         doc(editor(), 'hosts', TIMED_HOST, 'screens', 's1', 'versions', 'v1'),
-        { nodes: { root: { text: 'phish' } } },
+        { updatedBy: EDITOR, updatedVia: null, nodes: { root: { text: 'phish' } } },
         { merge: true },
       ),
     )
@@ -8309,7 +8309,7 @@ describe('a timed suspension expires in rules, at both scopes (AGL-1981)', () =>
   it('org scope: an expired suspension no longer blocks its hosts', async () => {
     await mustAllow(
       'an editor publishing on a host whose ORG suspension expired',
-      updateDoc(doc(editor(), 'hosts', EXPIRED_ORG_HOST, 'screens', 's1'), {
+      updateDoc(doc(editor(), 'hosts', EXPIRED_ORG_HOST, 'screens', 's1'), { updatedBy: EDITOR, updatedVia: null,
         name: 'Home, restored',
       }),
     )
@@ -8324,7 +8324,7 @@ describe('a timed suspension expires in rules, at both scopes (AGL-1981)', () =>
   it('org scope: a suspension still running blocks its hosts', async () => {
     await mustDeny(
       'an editor publishing while the ORG clock is still running',
-      updateDoc(doc(editor(), 'hosts', TIMED_ORG_HOST, 'screens', 's1'), {
+      updateDoc(doc(editor(), 'hosts', TIMED_ORG_HOST, 'screens', 's1'), { updatedBy: EDITOR, updatedVia: null,
         name: 'Still phishing',
       }),
     )
@@ -8350,14 +8350,14 @@ describe('a timed suspension expires in rules, at both scopes (AGL-1981)', () =>
     )
     await mustDeny(
       'an editor publishing on an indefinitely suspended site',
-      updateDoc(doc(editor(), 'hosts', LOCKED_HOST, 'screens', 's1'), {
+      updateDoc(doc(editor(), 'hosts', LOCKED_HOST, 'screens', 's1'), { updatedBy: EDITOR, updatedVia: null,
         name: 'Never expires',
       }),
     )
     // And its org twin: SUSPENDED_ORG carries no expiry either.
     await mustDeny(
       'an editor publishing under an indefinite ORG suspension',
-      updateDoc(doc(editor(), 'hosts', SUSPENDED_HOST, 'screens', 's1'), {
+      updateDoc(doc(editor(), 'hosts', SUSPENDED_HOST, 'screens', 's1'), { updatedBy: EDITOR, updatedVia: null,
         name: 'Never expires',
       }),
     )
@@ -8376,7 +8376,7 @@ describe('a timed suspension expires in rules, at both scopes (AGL-1981)', () =>
     })
     await mustDeny(
       'an editor publishing on a site whose expiry is unreadable',
-      updateDoc(doc(editor(), 'hosts', TIMED_HOST, 'screens', 's1'), {
+      updateDoc(doc(editor(), 'hosts', TIMED_HOST, 'screens', 's1'), { updatedBy: EDITOR, updatedVia: null,
         name: 'Slipped through',
       }),
     )
@@ -8444,14 +8444,14 @@ describe('a platform lockdown freezes client writes (AGL-1881)', () => {
   it('a member cannot publish while the platform lock is up', async () => {
     await mustAllow(
       'an editor publishing BEFORE the lock — the positive control',
-      updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-1'), {
+      updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-1'), { updatedBy: EDITOR, updatedVia: null,
         name: 'Home',
       }),
     )
     await lockPlatform()
     await mustDeny(
       'an editor updating a screen during a platform lockdown',
-      updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-1'), {
+      updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-1'), { updatedBy: EDITOR, updatedVia: null,
         name: 'Home, edited through the panic button',
       }),
     )
@@ -8459,7 +8459,7 @@ describe('a platform lockdown freezes client writes (AGL-1881)', () => {
       'an editor saving canvas nodes during a platform lockdown',
       setDoc(
         doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-1', 'versions', 'v1'),
-        { nodes: { root: { text: 'still editing' } } },
+        { updatedBy: EDITOR, updatedVia: null, nodes: { root: { text: 'still editing' } } },
         { merge: true },
       ),
     )
@@ -8476,7 +8476,7 @@ describe('a platform lockdown freezes client writes (AGL-1881)', () => {
     const staffDb = authed(STAFF, { staff: true })
     await mustAllow(
       'staff updating a screen during a platform lockdown',
-      updateDoc(doc(staffDb, 'hosts', HOST, 'screens', 'screen-1'), {
+      updateDoc(doc(staffDb, 'hosts', HOST, 'screens', 'screen-1'), { updatedBy: STAFF, updatedVia: null,
         name: 'Staff working inside the lock',
       }),
     )
@@ -8492,7 +8492,7 @@ describe('a platform lockdown freezes client writes (AGL-1881)', () => {
     await lockPlatform({ untilMs: Date.now() - AN_HOUR })
     await mustAllow(
       'an editor publishing after the platform lock expired',
-      updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-1'), {
+      updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-1'), { updatedBy: EDITOR, updatedVia: null,
         name: 'Home, restored',
       }),
     )
@@ -8504,7 +8504,7 @@ describe('a platform lockdown freezes client writes (AGL-1881)', () => {
     await lockPlatform({ untilMs: Date.now() + AN_HOUR })
     await mustDeny(
       'an editor publishing during a timed platform lockdown',
-      updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-1'), {
+      updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-1'), { updatedBy: EDITOR, updatedVia: null,
         name: 'Home, edited',
       }),
     )
@@ -8517,7 +8517,7 @@ describe('a platform lockdown freezes client writes (AGL-1881)', () => {
     await lockPlatform({ untilMs: 'soon' })
     await mustDeny(
       'an editor publishing under a lock with a junk expiry',
-      updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-1'), {
+      updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-1'), { updatedBy: EDITOR, updatedVia: null,
         name: 'Home, edited',
       }),
     )
@@ -8526,7 +8526,7 @@ describe('a platform lockdown freezes client writes (AGL-1881)', () => {
   it('no platform doc means no freeze — the everyday path is untouched', async () => {
     await mustAllow(
       'an editor publishing with no platform lockdown document at all',
-      updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-1'), {
+      updateDoc(doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-1'), { updatedBy: EDITOR, updatedVia: null,
         name: 'Home',
       }),
     )
@@ -10015,11 +10015,11 @@ describe('the author host role edits content and cannot publish (AGL-2334)', () 
     // tests below would still pass. Asserted FIRST for that reason.
     await mustAllow(
       'the author renaming a screen',
-      updateDoc(doc(authed(AUTHOR), ...SCREEN), { name: 'Renamed' }),
+      updateDoc(doc(authed(AUTHOR), ...SCREEN), { updatedBy: AUTHOR, updatedVia: null, name: 'Renamed' }),
     )
     await mustAllow(
       'the author reordering a screen in the tree',
-      updateDoc(doc(authed(AUTHOR), ...SCREEN), { order: 3, parentId: null }),
+      updateDoc(doc(authed(AUTHOR), ...SCREEN), { updatedBy: AUTHOR, updatedVia: null, order: 3, parentId: null }),
     )
     // The besigner canvas save: a merge-set onto an EXISTING version doc,
     // which is a rules UPDATE (the AGL-1369 create/update split). This is
@@ -10028,7 +10028,7 @@ describe('the author host role edits content and cannot publish (AGL-2334)', () 
       'the author saving the canvas',
       setDoc(
         doc(authed(AUTHOR), ...SCREEN, 'versions', 'v1'),
-        { nodes: { root: { text: 'edited by the client' } } },
+        { updatedBy: AUTHOR, updatedVia: null, nodes: { root: { text: 'edited by the client' } } },
         { merge: true },
       ),
     )
@@ -10036,7 +10036,7 @@ describe('the author host role edits content and cannot publish (AGL-2334)', () 
       'the author editing a layout version',
       setDoc(
         doc(authed(AUTHOR), ...LAYOUT, 'versions', 'lv1'),
-        { nodes: { root: {} } },
+        { updatedBy: AUTHOR, updatedVia: null, nodes: { root: {} } },
         { merge: true },
       ),
     )
@@ -10044,7 +10044,7 @@ describe('the author host role edits content and cannot publish (AGL-2334)', () 
       'the author editing a component version',
       setDoc(
         doc(authed(AUTHOR), ...COMPONENT, 'versions', 'cv1'),
-        { nodes: { root: {} } },
+        { updatedBy: AUTHOR, updatedVia: null, nodes: { root: {} } },
         { merge: true },
       ),
     )
@@ -10054,11 +10054,11 @@ describe('the author host role edits content and cannot publish (AGL-2334)', () 
     // re-grant, THIS is the assertion that would catch it.
     await mustAllow(
       'the author renaming a component',
-      updateDoc(doc(authed(AUTHOR), ...COMPONENT), { name: 'Hero v2' }),
+      updateDoc(doc(authed(AUTHOR), ...COMPONENT), { updatedBy: AUTHOR, updatedVia: null, name: 'Hero v2' }),
     )
     await mustAllow(
       'the author renaming a layout',
-      updateDoc(doc(authed(AUTHOR), ...LAYOUT), { name: 'Main v2' }),
+      updateDoc(doc(authed(AUTHOR), ...LAYOUT), { updatedBy: AUTHOR, updatedVia: null, name: 'Main v2' }),
     )
     await mustAllow(
       'the author editing a draft entry body',
@@ -10139,13 +10139,13 @@ describe('the author host role edits content and cannot publish (AGL-2334)', () 
     // remaining one leaves the publish half-applied.
     await mustDeny(
       'the author stamping a slug and publishedAt',
-      updateDoc(doc(authed(AUTHOR), ...SCREEN), {
+      updateDoc(doc(authed(AUTHOR), ...SCREEN), { updatedBy: AUTHOR, updatedVia: null,
         slug: 'client-page', publishedAt: new Date(),
       }),
     )
     await mustDeny(
       'the author clearing publishedAt (unpublish)',
-      updateDoc(doc(authed(AUTHOR), ...SCREEN), {
+      updateDoc(doc(authed(AUTHOR), ...SCREEN), { updatedBy: AUTHOR, updatedVia: null,
         publishedAt: deleteField(),
       }),
     )
@@ -10154,24 +10154,24 @@ describe('the author host role edits content and cannot publish (AGL-2334)', () 
   it('HALF TWO — the author cannot move a live version pointer', async () => {
     await mustDeny(
       'the author republishing a screen',
-      updateDoc(doc(authed(AUTHOR), ...SCREEN), { versionId: 'v2' }),
+      updateDoc(doc(authed(AUTHOR), ...SCREEN), { updatedBy: AUTHOR, updatedVia: null, versionId: 'v2' }),
     )
     await mustDeny(
       'the author republishing a layout',
-      updateDoc(doc(authed(AUTHOR), ...LAYOUT), { versionId: 'lv2' }),
+      updateDoc(doc(authed(AUTHOR), ...LAYOUT), { updatedBy: AUTHOR, updatedVia: null, versionId: 'lv2' }),
     )
     // The sharpest of the three: a component republish pushes changes to
     // every page that uses it, with no route touched.
     await mustDeny(
       'the author republishing a component',
-      updateDoc(doc(authed(AUTHOR), ...COMPONENT), { versionId: 'cv2' }),
+      updateDoc(doc(authed(AUTHOR), ...COMPONENT), { updatedBy: AUTHOR, updatedVia: null, versionId: 'cv2' }),
     )
     // Smuggling: a pointer move riding along with a legitimate edit is still
     // a pointer move. `diff().affectedKeys()` reports CHANGED keys, so this
     // is a real second case and not a restatement of the one above.
     await mustDeny(
       'the author smuggling a versionId in with a rename',
-      updateDoc(doc(authed(AUTHOR), ...SCREEN), {
+      updateDoc(doc(authed(AUTHOR), ...SCREEN), { updatedBy: AUTHOR, updatedVia: null,
         name: 'Innocent rename', versionId: 'v2',
       }),
     )
@@ -10185,19 +10185,19 @@ describe('the author host role edits content and cannot publish (AGL-2334)', () 
     // platform publishes it for you.
     await mustDeny(
       'the author SCHEDULING a screen publish',
-      updateDoc(doc(authed(AUTHOR), ...SCREEN), {
+      updateDoc(doc(authed(AUTHOR), ...SCREEN), { updatedBy: AUTHOR, updatedVia: null,
         publishSchedule: schedule(),
       }),
     )
     await mustDeny(
       'the author scheduling a layout publish',
-      updateDoc(doc(authed(AUTHOR), ...LAYOUT), {
+      updateDoc(doc(authed(AUTHOR), ...LAYOUT), { updatedBy: AUTHOR, updatedVia: null,
         publishSchedule: schedule(),
       }),
     )
     await mustDeny(
       'the author scheduling a component publish',
-      updateDoc(doc(authed(AUTHOR), ...COMPONENT), {
+      updateDoc(doc(authed(AUTHOR), ...COMPONENT), { updatedBy: AUTHOR, updatedVia: null,
         publishSchedule: schedule(),
       }),
     )
@@ -10205,13 +10205,13 @@ describe('the author host role edits content and cannot publish (AGL-2334)', () 
     // timer, which is the same axis and must be refused for the same reason.
     await mustDeny(
       'the author scheduling an UNpublish',
-      updateDoc(doc(authed(AUTHOR), ...SCREEN), {
+      updateDoc(doc(authed(AUTHOR), ...SCREEN), { updatedBy: AUTHOR, updatedVia: null,
         publishSchedule: { ...schedule(), action: 'unpublish' },
       }),
     )
     await mustDeny(
       'the author cancelling a schedule somebody else set',
-      updateDoc(doc(authed(AUTHOR), ...SCREEN), {
+      updateDoc(doc(authed(AUTHOR), ...SCREEN), { updatedBy: AUTHOR, updatedVia: null,
         publishSchedule: deleteField(),
       }),
     )
@@ -10276,7 +10276,7 @@ describe('the author host role edits content and cannot publish (AGL-2334)', () 
   it('HALF TWO — the author cannot take live content down another way', async () => {
     await mustDeny(
       'the author soft-deleting a screen',
-      updateDoc(doc(authed(AUTHOR), ...SCREEN), { deletedAt: new Date() }),
+      updateDoc(doc(authed(AUTHOR), ...SCREEN), { updatedBy: AUTHOR, updatedVia: null, deletedAt: new Date() }),
     )
     await mustDeny(
       'the author deleting a screen',
@@ -10379,37 +10379,37 @@ describe('the author host role edits content and cannot publish (AGL-2334)', () 
     )
     await mustAllow(
       'the editor stamping a slug and publishedAt',
-      updateDoc(doc(authed(EDITOR), ...SCREEN), {
+      updateDoc(doc(authed(EDITOR), ...SCREEN), { updatedBy: EDITOR, updatedVia: null,
         slug: 'client-page', publishedAt: new Date(),
       }),
     )
     await mustAllow(
       'the editor moving the screen version pointer',
-      updateDoc(doc(authed(EDITOR), ...SCREEN), { versionId: 'v2' }),
+      updateDoc(doc(authed(EDITOR), ...SCREEN), { updatedBy: EDITOR, updatedVia: null, versionId: 'v2' }),
     )
     await mustAllow(
       'the editor moving the layout version pointer',
-      updateDoc(doc(authed(EDITOR), ...LAYOUT), { versionId: 'lv2' }),
+      updateDoc(doc(authed(EDITOR), ...LAYOUT), { updatedBy: EDITOR, updatedVia: null, versionId: 'lv2' }),
     )
     await mustAllow(
       'the editor moving the component version pointer',
-      updateDoc(doc(authed(EDITOR), ...COMPONENT), { versionId: 'cv2' }),
+      updateDoc(doc(authed(EDITOR), ...COMPONENT), { updatedBy: EDITOR, updatedVia: null, versionId: 'cv2' }),
     )
     await mustAllow(
       'the editor scheduling a publish',
-      updateDoc(doc(authed(EDITOR), ...SCREEN), {
+      updateDoc(doc(authed(EDITOR), ...SCREEN), { updatedBy: EDITOR, updatedVia: null,
         publishSchedule: schedule(),
       }),
     )
     await mustAllow(
       'the editor scheduling a layout publish',
-      updateDoc(doc(authed(EDITOR), ...LAYOUT), {
+      updateDoc(doc(authed(EDITOR), ...LAYOUT), { updatedBy: EDITOR, updatedVia: null,
         publishSchedule: schedule(),
       }),
     )
     await mustAllow(
       'the editor scheduling a component publish',
-      updateDoc(doc(authed(EDITOR), ...COMPONENT), {
+      updateDoc(doc(authed(EDITOR), ...COMPONENT), { updatedBy: EDITOR, updatedVia: null,
         publishSchedule: schedule(),
       }),
     )
@@ -10425,7 +10425,7 @@ describe('the author host role edits content and cannot publish (AGL-2334)', () 
     // publish one the route created — the assertion directly above.
     await mustAllow(
       'the editor renaming a component (the catch-all exclusion did not break it)',
-      updateDoc(doc(authed(EDITOR), ...COMPONENT), { name: 'Hero v3' }),
+      updateDoc(doc(authed(EDITOR), ...COMPONENT), { updatedBy: EDITOR, updatedVia: null, name: 'Hero v3' }),
     )
     await mustAllow(
       'the editor deleting a version document',
@@ -10448,12 +10448,12 @@ describe('the author host role edits content and cannot publish (AGL-2334)', () 
     // the wrong reason and nothing else in this file would notice.
     await mustDeny(
       'the viewer renaming a screen',
-      updateDoc(doc(authed(VIEWER), ...SCREEN), { name: 'No' }),
+      updateDoc(doc(authed(VIEWER), ...SCREEN), { updatedBy: VIEWER, updatedVia: null, name: 'No' }),
     )
     await mustDeny(
       'the viewer saving the canvas',
       setDoc(doc(authed(VIEWER), ...SCREEN, 'versions', 'v1'),
-        { nodes: {} }, { merge: true }),
+        { updatedBy: VIEWER, updatedVia: null, nodes: {} }, { merge: true }),
     )
     await mustDeny(
       'the viewer editing an entry',
@@ -10468,7 +10468,97 @@ describe('the author host role edits content and cannot publish (AGL-2334)', () 
     await mustDeny(
       'the author editing content on a host-suspended site',
       updateDoc(doc(authed(AUTHOR), 'hosts', LOCKED_HOST, 'screens', 's1'),
-        { name: 'nope' }),
+        { updatedBy: AUTHOR, updatedVia: null, name: 'nope' }),
+    )
+  })
+})
+
+/**
+ * WHO CHANGED A PAGE (`content-write-stamp`).
+ *
+ * A browser write to a screen, layout or component, or to a version or draft
+ * of one, must name its writer: `updatedBy` is the signed-in uid and
+ * `updatedVia` is empty. Each refusal is paired with the same write stamped,
+ * so a rule that refused everyone would fail here rather than pass.
+ */
+describe('a page write names its writer', () => {
+  // A write that leaves the stamp untouched is admitted until this date, for
+  // console tabs opened before the release; after it, refused.
+  const UNSTAMPED_UNTIL = Date.UTC(2026, 11, 8)
+  const unstamped = (label, write) =>
+    Date.now() < UNSTAMPED_UNTIL ? mustAllow(`${label} (grace)`, write) : mustDeny(label, write)
+  const SCREEN = ['hosts', HOST, 'screens', 'screen-1']
+  const LAYOUT = ['hosts', HOST, 'layouts', 'layout-1']
+  const COMPONENT = ['hosts', HOST, 'components', 'comp-1']
+  const stamp = (uid) => ({ updatedBy: uid, updatedVia: null })
+
+  it('refuses a document write that leaves the writer out, and allows it stamped', async () => {
+    for (const path of [SCREEN, LAYOUT, COMPONENT]) {
+      await unstamped(
+        `${path[2]} rename with no writer`,
+        updateDoc(doc(authed(EDITOR), ...path), { name: 'Renamed' }),
+      )
+      await mustAllow(
+        `${path[2]} rename with its writer`,
+        updateDoc(doc(authed(EDITOR), ...path), { name: 'Renamed', ...stamp(EDITOR) }),
+      )
+    }
+  })
+
+  it('refuses a canvas save that leaves the writer out, and allows it stamped', async () => {
+    for (const [path, version] of [[SCREEN, 'v1'], [LAYOUT, 'lv1'], [COMPONENT, 'cv1']]) {
+      await unstamped(
+        `${path[2]} version save with no writer`,
+        setDoc(doc(authed(EDITOR), ...path, 'versions', version), { nodes: { root: {} } }, { merge: true }),
+      )
+      await mustAllow(
+        `${path[2]} version save with its writer`,
+        setDoc(
+          doc(authed(EDITOR), ...path, 'versions', version),
+          { nodes: { root: {} }, ...stamp(EDITOR) },
+          { merge: true },
+        ),
+      )
+    }
+  })
+
+  it('refuses a working draft with no writer, allows it stamped, and lets it be cleared', async () => {
+    const draft = [...SCREEN, 'versions', 'v1', 'draft', 'current']
+    await unstamped(
+      'draft save with no writer',
+      setDoc(doc(authed(EDITOR), ...draft), { nodes: { root: {} } }),
+    )
+    await mustAllow(
+      'draft save with its writer',
+      setDoc(doc(authed(EDITOR), ...draft), { nodes: { root: {} }, ...stamp(EDITOR) }),
+    )
+    // Publishing clears the draft; a delete has nothing to stamp.
+    await mustAllow('draft cleared', deleteDoc(doc(authed(EDITOR), ...draft)))
+  })
+
+  it('refuses a writer who is somebody else, or a channel a browser cannot be', async () => {
+    await mustDeny(
+      'a save naming another member',
+      updateDoc(doc(authed(EDITOR), ...SCREEN), { name: 'X', ...stamp(OWNER) }),
+    )
+    await mustDeny(
+      'a save claiming to be an AI job',
+      updateDoc(doc(authed(EDITOR), ...SCREEN), { name: 'X', updatedBy: EDITOR, updatedVia: 'ai-job:j1' }),
+    )
+    await mustDeny(
+      'a merge that keeps the previous writer\'s name',
+      setDoc(doc(authed(AUTHOR), ...SCREEN, 'versions', 'v1'), { nodes: { root: {} }, ...stamp(EDITOR) }, { merge: true }),
+    )
+    await mustAllow(
+      'the same author naming themselves',
+      setDoc(doc(authed(AUTHOR), ...SCREEN, 'versions', 'v1'), { nodes: { root: {} }, ...stamp(AUTHOR) }, { merge: true }),
+    )
+  })
+
+  it('leaves staff tooling exempt', async () => {
+    await mustAllow(
+      'staff rename with no writer',
+      updateDoc(doc(authed(STAFF, { staff: true }), ...SCREEN), { name: 'Support fix' }),
     )
   })
 })
@@ -13330,7 +13420,7 @@ describe('an unverified address cannot write org or site data (AGL-2589)', () =>
       'a verified editor saving the canvas a campaign renders from',
       setDoc(
         doc(authed(EDITOR), 'hosts', HOST, 'screens', 'screen-1', 'versions', 'v1'),
-        { screenId: 'screen-1', nodes: { root: { type: 'Text' } } },
+        { updatedBy: EDITOR, updatedVia: null, screenId: 'screen-1', nodes: { root: { type: 'Text' } } },
       ),
     )
     await mustAllow(
@@ -13346,12 +13436,12 @@ describe('an unverified address cannot write org or site data (AGL-2589)', () =>
       'an unverified editor saving a screen version',
       setDoc(
         doc(unverified(EDITOR), 'hosts', HOST, 'screens', 'screen-1', 'versions', 'v1'),
-        { screenId: 'screen-1', nodes: { root: { type: 'Text' } } },
+        { updatedBy: EDITOR, updatedVia: null, screenId: 'screen-1', nodes: { root: { type: 'Text' } } },
       ),
     )
     await mustDeny(
       'an unverified editor editing the screen document itself',
-      updateDoc(doc(unverified(EDITOR), 'hosts', HOST, 'screens', 'screen-1'), {
+      updateDoc(doc(unverified(EDITOR), 'hosts', HOST, 'screens', 'screen-1'), { updatedBy: EDITOR, updatedVia: null,
         name: 'Renamed',
       }),
     )

@@ -23,6 +23,11 @@ import {
 } from '@aglyn/aglyn/server'
 import { artifactCreateListKeys } from '@aglyn/aglyn/app-utils/artifact-list-keys'
 import {
+  contentEditStamp,
+  systemContentActor,
+  type ContentWriteActor,
+} from '@aglyn/aglyn/app-utils/content-write-stamp'
+import {
   buildDefaultHomeScreen,
   buildDefaultSiteLayout,
   DEFAULT_SITE_THEME,
@@ -169,6 +174,8 @@ export interface ClaimHostInput {
    * brought in from somewhere else, `api` for the public API.
    */
   start?: HostStarterStart
+  /** Who the starter's pages and layout record as their writer; the platform's starter when absent. */
+  actor?: ContentWriteActor
 }
 
 /** A chosen style as the create writes it: its id, and the look it starts the site in. */
@@ -311,21 +318,26 @@ export function defaultSiteWrites(siteName: string): {
   }
 }
 
-/** The starter's documents: its Home page and first version, its layout and first version. */
+/**
+ * The starter's documents: its Home page and first version, its layout and
+ * first version, each recording `actor` as its writer.
+ */
 function queueStarterPages(
   tx: FirebaseFirestore.Transaction,
   hostRef: FirebaseFirestore.DocumentReference,
   hostId: string,
   home: ReturnType<typeof defaultSiteWrites>,
+  actor: ContentWriteActor,
 ): void {
+  const stamp = () => contentEditStamp(actor, firebaseAdmin.firestore.FieldValue.serverTimestamp())
   const homeRef = hostRef.collection('screens').doc(home.screenId)
-  tx.set(homeRef, home.screen)
-  tx.set(homeRef.collection('versions').doc(home.versionId), home.version)
+  tx.set(homeRef, { ...home.screen, ...stamp() })
+  tx.set(homeRef.collection('versions').doc(home.versionId), { ...home.version, ...stamp() })
   const layoutRef = hostRef.collection('layouts').doc(home.layoutId)
-  tx.set(layoutRef, home.layout)
+  tx.set(layoutRef, { ...home.layout, ...stamp() })
   tx.set(
     layoutRef.collection('versions').doc(home.layoutVersionId),
-    { ...home.layoutVersion, hostId },
+    { ...home.layoutVersion, hostId, ...stamp() },
   )
 }
 
@@ -361,12 +373,18 @@ export interface ProvisionStarterResult {
 export async function provisionStarterSite(
   firestore: FirebaseFirestore.Firestore,
   hostId: string,
-  options: { style?: SiteStyleInstall | null; starter?: SiteStarterInstall | null } = {},
+  options: {
+    style?: SiteStyleInstall | null
+    starter?: SiteStarterInstall | null
+    /** Who the starter's pages and layout record as their writer; the platform's starter when absent. */
+    actor?: ContentWriteActor
+  } = {},
 ): Promise<ProvisionStarterResult> {
   const hostRef = firestore.collection('hosts').doc(hostId)
   // Planned before the transaction: it reads no document, and a retry of the
   // transaction writes the same fields.
   const install = options.starter ? siteStarterWrites(options.starter) : null
+  const actor = options.actor ?? systemContentActor('starter')
   const styled = install ? null : siteStyleThemeFields(options.style)
   return firestore.runTransaction(async (tx): Promise<ProvisionStarterResult> => {
     const [host, screens, layouts] = await Promise.all([
@@ -405,7 +423,7 @@ export async function provisionStarterSite(
         ...choice,
         updatedAt: firebaseAdmin.firestore.FieldValue.serverTimestamp(),
       })
-      queueSiteStarterWrites(tx, hostRef, hostId, install)
+      queueSiteStarterWrites(tx, hostRef, hostId, install, actor)
       return { provisioned: true, ...(install.homeScreenId ? { screenId: install.homeScreenId } : {}) }
     }
     const home = defaultSiteWrites(displayName)
@@ -423,7 +441,7 @@ export async function provisionStarterSite(
       ...choice,
       updatedAt: firebaseAdmin.firestore.FieldValue.serverTimestamp(),
     })
-    queueStarterPages(tx, hostRef, hostId, home)
+    queueStarterPages(tx, hostRef, hostId, home, actor)
     return { provisioned: true, screenId: home.screenId }
   })
 }
@@ -450,6 +468,7 @@ export async function claimHostForOrg(
 ): Promise<ClaimHostResult> {
   const { firestore, orgId, displayName, subdomain, org } = input
   const starter = input.starter !== false
+  const actor = input.actor ?? systemContentActor('starter')
   const hostId = createResourceUid()
   const install =
     input.starter && typeof input.starter === 'object'
@@ -587,8 +606,8 @@ export async function claimHostForOrg(
       createdAt: firebaseAdmin.firestore.FieldValue.serverTimestamp(),
       updatedAt: firebaseAdmin.firestore.FieldValue.serverTimestamp(),
     })
-    if (install) queueSiteStarterWrites(tx, hostRef, hostId, install)
-    else if (starter) queueStarterPages(tx, hostRef, hostId, home)
+    if (install) queueSiteStarterWrites(tx, hostRef, hostId, install, actor)
+    else if (starter) queueStarterPages(tx, hostRef, hostId, home, actor)
     // The claim itself. `set(…, { merge: true })` deep-merges the map, so this
     // adds one key without disturbing the org's other fields — and it is what
     // makes a concurrent create see this site on its retry. `registerOrgHost`

@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { contentActorFromActivity, contentEditStamp } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import type { HostActivityActor } from '@aglyn/aglyn/app-utils/activity-presenter'
 import { artifactCreateListKeys } from '@aglyn/aglyn/app-utils/artifact-list-keys'
 import { createResourceUid } from '@aglyn/aglyn/app-utils/create-resource-uid'
@@ -227,12 +228,13 @@ export async function createPageDraft(firestore: Firestore, input: CreatePageDra
     if (input.seo !== undefined) doc['seo'] = input.seo
     doc['versionId'] = versionId
     const now = Timestamp.now()
+    const writer = contentActorFromActivity(input.actor)
     const page: Record<string, unknown> = {
       ...doc,
       ...artifactCreateListKeys('screens', doc),
       createdAt: now,
-      updatedAt: now,
       createdBy: input.actor.uid,
+      ...contentEditStamp(writer, now),
     }
     const layoutId = input.nodes === undefined ? await defaultLayoutOf(tx, hostRef, host) : undefined
     tx.create(pageRef, page)
@@ -242,8 +244,8 @@ export async function createPageDraft(firestore: Firestore, input: CreatePageDra
       nodes: packed ? Buffer.from(packed) : nodes,
       ...(input.rootId ? { rootId: input.rootId } : {}),
       createdAt: now,
-      updatedAt: now,
       createdBy: input.actor.uid,
+      ...contentEditStamp(writer, now),
     })
     tx.set(
       hostRef.collection('activity').doc(createResourceUid()),

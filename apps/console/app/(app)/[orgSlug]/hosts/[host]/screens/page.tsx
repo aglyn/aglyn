@@ -89,9 +89,12 @@ import {
   doc,
   getDoc,
   setDoc,
-  updateDoc,
   writeBatch,
 } from 'firebase/firestore'
+import {
+  clientEditActor,
+  updateContentDoc,
+} from '@aglyn/tenant-feature-instance/hooks/helpers/content-write-actor'
 import { useParams, useRouter } from 'next/navigation'
 import {
   forwardRef,
@@ -604,7 +607,7 @@ function Screens(props) {
         })
         .then(() =>
           Promise.all([
-            updateDoc(doc(firestore, 'hosts', hostId, 'screens', id), {
+            updateContentDoc(doc(firestore, 'hosts', hostId, 'screens', id), {
               deletedAt: Timestamp.now(),
             }),
             // A deleted screen must leave the routing map or its path keeps
@@ -847,13 +850,13 @@ function Screens(props) {
         orderedIds.forEach((id, index) => {
           const screenRef = doc(firestore, 'hosts', hostId, 'screens', id)
           if (id === screenId) {
-            batch.update(screenRef, {
+            batch.update(screenRef, { ...clientEditActor(firestore),
               parentId: nextParentId ?? deleteField(),
               order: index,
               updatedAt: Timestamp.now(),
             })
           } else if (rowById.get(id)?.order !== index) {
-            batch.update(screenRef, { order: index })
+            batch.update(screenRef, { ...clientEditActor(firestore), order: index })
           }
         })
         await batch.commit()
@@ -939,7 +942,7 @@ function Screens(props) {
     const dequeueLoading = queueLoading()
     try {
       if (groupDialog.id) {
-        await updateDoc(doc(firestore, 'hosts', hostId, 'screens', groupDialog.id), {
+        await updateContentDoc(doc(firestore, 'hosts', hostId, 'screens', groupDialog.id), {
           displayName: name,
           ...artifactRenameListKeys('screens', name),
           updatedAt: Timestamp.now(),
@@ -957,7 +960,7 @@ function Screens(props) {
           .filter((screen) => !screen.parentId || !screensById[screen.parentId])
           .map((screen) => screen.order)
           .filter((order): order is number => typeof order === 'number')
-        await updateDoc(doc(firestore, 'hosts', hostId, 'screens', id), {
+        await updateContentDoc(doc(firestore, 'hosts', hostId, 'screens', id), {
           order: Math.min(0, ...topOrders) - 1,
         }).catch(() => undefined)
         logActivity('Created group', { type: 'screen', id, name })
@@ -1062,16 +1065,16 @@ function Screens(props) {
         ordered.forEach((screen, index) => {
           const ref = doc(firestore, 'hosts', hostId, 'screens', screen.$id)
           if (screen.$id in moves) {
-            batch.update(ref, {
+            batch.update(ref, { ...clientEditActor(firestore),
               parentId: moves[screen.$id] ?? deleteField(),
               order: index,
               updatedAt: Timestamp.now(),
             })
           } else if (screen.order !== index) {
-            batch.update(ref, { order: index })
+            batch.update(ref, { ...clientEditActor(firestore), order: index })
           }
         })
-        batch.update(doc(firestore, 'hosts', hostId, 'screens', id), {
+        batch.update(doc(firestore, 'hosts', hostId, 'screens', id), { ...clientEditActor(firestore),
           deletedAt: Timestamp.now(),
         })
         await batch.commit()
@@ -1168,7 +1171,7 @@ function Screens(props) {
       if (screenId) variants[locale] = screenId
     }
     try {
-      await updateDoc(
+      await updateContentDoc(
         doc(firestore, 'hosts', hostId, 'screens', translationsFor.screenId),
         {
           locale: translationsFor.locale || deleteField(),

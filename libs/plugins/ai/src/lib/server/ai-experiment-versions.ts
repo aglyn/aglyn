@@ -24,6 +24,7 @@ import {
   checkEntitlement,
   encodeStoredNodes,
 } from '@aglyn/aglyn/server'
+import { contentEditStamp, withoutVersionPublishStamp } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { pageContentRootId } from '@aglyn/aglyn/app-utils/page-markdown'
 import { decodeStoredNodes } from '@aglyn/aglyn/app-utils/stored-nodes'
 import { lockdownRefusal } from '@aglyn/tenant-data-admin/server/lockdown'
@@ -147,12 +148,13 @@ export async function createAiExperimentVersions(
     // Compressed at rest, as every write of a version's nodes is.
     const packed = encodeStoredNodes(result.nodes)
     await versionRef.set({
-      ...sourceData,
+      // A new version beside the live one: not published by anyone yet.
+      ...withoutVersionPublishStamp(sourceData),
       nodes: packed ? Buffer.from(packed) : result.nodes,
       displayName: name,
       createdAt: now,
-      updatedAt: now,
       createdBy: input.uid,
+      ...contentEditStamp({ uid: input.uid, via: `ai-job:${input.job.$id}` }, now),
     })
     versions.push({ index, name, versionId, changed: result.changed })
   }

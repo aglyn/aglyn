@@ -32,6 +32,7 @@ import {
   decodeStoredNodes,
   encodeStoredNodes,
 } from '@aglyn/aglyn'
+import { getAuth } from 'firebase/auth'
 import type { BesignerDraftIds } from './besigner-draft-store'
 
 /**
@@ -216,6 +217,18 @@ export type ServerDraftWrite = 'written' | 'unchanged' | 'failed'
  */
 const lastWritten = new Map<string, string>()
 
+/** `{ updatedBy, updatedVia: null }` for the signed-in person, else the named author. */
+function draftWriter(firestore: Firestore, author: string | null | undefined): { updatedBy?: string; updatedVia: null } {
+  let uid: string | null = null
+  try {
+    uid = getAuth(firestore.app).currentUser?.uid ?? null
+  } catch {
+    uid = null
+  }
+  const by = uid ?? author ?? null
+  return by ? { updatedBy: by, updatedVia: null } : { updatedVia: null }
+}
+
 export async function writeServerDraft(
   firestore: Firestore,
   ids: BesignerDraftIds,
@@ -245,6 +258,9 @@ export async function writeServerDraft(
     // `Bytes` is what the client SDK accepts for a bytes field;
     // `encodeStoredNodes` returns a bare array so it can stay Firestore-free.
     ...(packed ? { nodes: Bytes.fromUint8Array(packed) } : {}),
+    // The writer as the rules know it: the signed-in uid, whoever the caller
+    // named as the author (see `content-write-stamp`).
+    ...draftWriter(firestore, draft.updatedByUid),
     updatedAt: serverTimestamp(),
   })
   lastWritten.set(ref.path, fingerprint)
