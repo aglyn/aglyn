@@ -3340,9 +3340,20 @@ service cloud.firestore {
     // previous writer's name because the field must equal THIS writer's.
     // Staff tooling is exempt like everything else here; server writes use
     // the Admin SDK and stamp through the same helpers.
+    //
+    // Until 2026-12-08 a write that leaves both fields untouched (or, for a
+    // new draft, absent) is still admitted: a console tab opened before the
+    // release runs code that does not stamp, and refusing it would fail that
+    // tab's save and publish until it reloads. A write that names a writer is
+    // held to its own uid from the start, so the grace admits no forgery.
     function contentWriteStamped() {
-      return request.resource.data.get('updatedBy', null) == request.auth.uid &&
-        request.resource.data.get('updatedVia', null) == null;
+      let d = request.resource.data;
+      return (d.get('updatedBy', null) == request.auth.uid &&
+          d.get('updatedVia', null) == null) ||
+        (request.time < timestamp.date(2026, 12, 8) &&
+          (resource == null ? d.get('updatedBy', null) == null
+            : !d.diff(resource.data).affectedKeys()
+                .hasAny(['updatedBy', 'updatedVia'])));
     }
     /**
      * May this member make content LIVE? (`author` excluded — that is the

@@ -3340,9 +3340,20 @@ hostSiteRoleKey(hostId, 'site.edit', ['admin', 'editor', 'author']);
 
 
 
+
+
+
+
+
+
 function contentWriteStamped() {
-return request.resource.data.get('updatedBy', null) == request.auth.uid &&
-request.resource.data.get('updatedVia', null) == null;
+let d = request.resource.data;
+return (d.get('updatedBy', null) == request.auth.uid &&
+d.get('updatedVia', null) == null) ||
+(request.time < timestamp.date(2026, 12, 8) &&
+(resource == null ? d.get('updatedBy', null) == null
+: !d.diff(resource.data).affectedKeys()
+.hasAny(['updatedBy', 'updatedVia'])));
 }
 
 

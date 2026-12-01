@@ -10482,6 +10482,11 @@ describe('the author host role edits content and cannot publish (AGL-2334)', () 
  * so a rule that refused everyone would fail here rather than pass.
  */
 describe('a page write names its writer', () => {
+  // A write that leaves the stamp untouched is admitted until this date, for
+  // console tabs opened before the release; after it, refused.
+  const UNSTAMPED_UNTIL = Date.UTC(2026, 11, 8)
+  const unstamped = (label, write) =>
+    Date.now() < UNSTAMPED_UNTIL ? mustAllow(`${label} (grace)`, write) : mustDeny(label, write)
   const SCREEN = ['hosts', HOST, 'screens', 'screen-1']
   const LAYOUT = ['hosts', HOST, 'layouts', 'layout-1']
   const COMPONENT = ['hosts', HOST, 'components', 'comp-1']
@@ -10489,7 +10494,7 @@ describe('a page write names its writer', () => {
 
   it('refuses a document write that leaves the writer out, and allows it stamped', async () => {
     for (const path of [SCREEN, LAYOUT, COMPONENT]) {
-      await mustDeny(
+      await unstamped(
         `${path[2]} rename with no writer`,
         updateDoc(doc(authed(EDITOR), ...path), { name: 'Renamed' }),
       )
@@ -10502,7 +10507,7 @@ describe('a page write names its writer', () => {
 
   it('refuses a canvas save that leaves the writer out, and allows it stamped', async () => {
     for (const [path, version] of [[SCREEN, 'v1'], [LAYOUT, 'lv1'], [COMPONENT, 'cv1']]) {
-      await mustDeny(
+      await unstamped(
         `${path[2]} version save with no writer`,
         setDoc(doc(authed(EDITOR), ...path, 'versions', version), { nodes: { root: {} } }, { merge: true }),
       )
@@ -10519,7 +10524,7 @@ describe('a page write names its writer', () => {
 
   it('refuses a working draft with no writer, allows it stamped, and lets it be cleared', async () => {
     const draft = [...SCREEN, 'versions', 'v1', 'draft', 'current']
-    await mustDeny(
+    await unstamped(
       'draft save with no writer',
       setDoc(doc(authed(EDITOR), ...draft), { nodes: { root: {} } }),
     )
