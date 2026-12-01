@@ -95,7 +95,7 @@ pick (**7**, **14** or **30 days**), each under its own name:
   collection's list page.
 - **Pages**: your own pages, by page title.
 - **Built-in pages**: pages every site has without you building them, such as **Sign
-  in**, **Sign up**, **Reset password**, and a store's **Order status**, **Start a
+  in**, **Sign up**, **Reset password**, **Search**, and a store's **Order status**, **Start a
   return** and **Pay a quote**.
 - **Other addresses**: addresses that are not a page, product or post of your site now,
   such as a link to a page you removed or a bot probing for `/wp-login.php`.
