@@ -216,8 +216,11 @@ describe('what holds on a page', () => {
         host: 'files-share.example.top',
       },
     ])
-    // Soft: a young workspace's page holds, an established one's does not.
-    expect(signalsThatHold(verdict.signals, { ageDays: 2 })).toHaveLength(2)
+    // The brand's name never holds; the off-site action is soft: a young
+    // workspace's page holds on it, an established one's does not.
+    expect(signalsThatHold(verdict.signals, { ageDays: 2 }).map((signal) => signal.code)).toEqual([
+      'offsite-action-page',
+    ])
     expect(signalsThatHold(verdict.signals, { ageDays: 60 })).toHaveLength(0)
   })
 })
@@ -712,7 +715,7 @@ describe('a shop’s own Gmail address and Discord server', () => {
     expect(verdict.signals.map((signal) => signal.code)).not.toContain('brand-action-page')
   })
 
-  it('a page that names Gmail itself, beside the lure and a foreign link, still holds', () => {
+  it('a page that names Gmail itself, beside the lure and a foreign link, still holds on its off-site action', () => {
     const verdict = screenHostedPage({
       nodes: page(
         text('Sign in to your Gmail account to view the shared invoice.'),
@@ -720,9 +723,10 @@ describe('a shop’s own Gmail address and Discord server', () => {
       ),
       ...SHOP,
     })
-    expect(signalsThatHold(verdict.signals, { ageDays: 0 }).map((signal) => signal.code)).toContain(
-      'brand-action-page',
-    )
+    expect(verdict.signals.map((signal) => signal.code)).toContain('brand-action-page')
+    expect(signalsThatHold(verdict.signals, { ageDays: 0 }).map((signal) => signal.code)).toEqual([
+      'offsite-action-page',
+    ])
   })
 })
 

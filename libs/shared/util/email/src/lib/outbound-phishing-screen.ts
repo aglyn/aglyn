@@ -1222,11 +1222,13 @@ export function describePhishingScreenSignals(
  *   to fill a sign-in form with; a merchant's own reset mail links to its
  *   own domain, and a SaaS login link puts the address in its query, which
  *   is soft.
- * - SOFT: a brand in the sender name, the three-part lure, a brand's name
- *   beside a sign-in or payment call to action on a page (in one element,
- *   or anywhere on a page that carries a lure), a call to action or a
- *   redirect that leaves the site beside account or document-share wording,
- *   the reader's address in a query beside account phrasing.
+ * - SOFT: a brand in the sender name, the three-part lure, a call to
+ *   action or a redirect that leaves the site beside account or
+ *   document-share wording, the reader's address in a query beside account
+ *   phrasing.
+ * - NEVER HOLDS: a brand's name on a published page (beside a call to
+ *   action, or anywhere on a page that carries a lure). See
+ *   {@link BRAND_MENTION_SIGNAL_CODES}.
  *   Each is shaped like phishing but also like a clumsy legitimate message,
  *   so they hold
  *   only for a workspace in its first {@link OUTBOUND_REVIEW_YOUNG_DAYS}
@@ -1309,13 +1311,39 @@ export interface OutboundScreenPolicy {
   owed?: boolean
 }
 
+/**
+ * Signals that only say a brand's NAME appears on a published page: beside
+ * a call to action, or anywhere on a page that carries a lure. They are
+ * still found and described, but they NEVER hold a page or a redirect, for
+ * any workspace of any age.
+ *
+ * A business moving here from another host brings pages that name other
+ * brands for honest reasons: a privacy policy that names its processors
+ * and links a regulator, a "pay with PayPal" button, a "sign in with Google"
+ * line, a page that thanks a sponsor. Held, each of those took a newly
+ * moved site's page down, and a young workspace's hold can lock the whole
+ * workspace within minutes. A brand's name is not a disguise; a lookalike
+ * HOST is (`lookalike-link`), and so is a field that asks for a password or
+ * card (`credential-field`), and those still hold. So do the brand-free
+ * shapes that catch a lure on their own (`offsite-action-page`,
+ * `offsite-redirect`, `recipient-prefill-link`, `web-risk-link`).
+ */
+export const BRAND_MENTION_SIGNAL_CODES: ReadonlySet<string> = new Set([
+  'brand-action-page',
+  'brand-lure-page',
+])
+
 /** The signals that HOLD under the tiers, for this workspace and message. */
 export function signalsThatHold<T extends { code: string; host?: string }>(
   signals: readonly T[],
   policy: OutboundScreenPolicy,
 ): T[] {
   const soft = isYoungWorkspaceAge(policy.ageDays) && !policy.owed
-  return signals.filter((signal) => phishingSignalTier(signal) === 'strong' || soft)
+  return signals.filter(
+    (signal) =>
+      !BRAND_MENTION_SIGNAL_CODES.has(signal?.code) &&
+      (phishingSignalTier(signal) === 'strong' || soft),
+  )
 }
 
 /**
