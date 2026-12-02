@@ -346,6 +346,10 @@
       "why": "The where-used scan's answer and its one-line summary; the native Logic screens word a delete's warning from it (AGL-3668). No imports."
     },
     {
+      "path": "libs/aglyn/src/lib/app-utils/woo-compatible-path.ts",
+      "why": "Reached by screen-slug: the reserved wp-json and wc-auth segments a store's WooCommerce surface answers (AGL-4265). No imports."
+    },
+    {
       "path": "libs/aglyn/src/lib/data-transfer/site-package-diff.ts",
       "why": "What an imported site item changes: the leaf-by-leaf diff and the keys a merge chooses between, shown by the site package import (AGL-3671)."
     },
