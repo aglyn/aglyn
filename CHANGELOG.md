@@ -9,6 +9,19 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.34.2 — 2026-12-02
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.34.1...v1.34.2)
+
+### Fixed
+
+- **aglyn:** a record page leaves out what its record's hideIf / hideUnless hides ([AGL-4263](https://linear.app/aglyn/issue/AGL-4263))
+- **apps:** the Android phone's scope chip shows the open site's picture, as the iPhone's does
+- **apps:** A site's own header shows the favicon its Sites list row shows (Kotlin)
+- **apps:** A site's own header shows the favicon its Sites list row shows (Apple)
+
+2 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
+
 ## v1.34.1 — 2026-12-01
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.34.0...v1.34.1)
