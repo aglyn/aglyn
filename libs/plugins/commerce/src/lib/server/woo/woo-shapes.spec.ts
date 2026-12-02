@@ -137,9 +137,9 @@ describe('product writes', () => {
     expect(variantWriteFromWoo({ regular_price: 'free' })).toEqual({ error: 'regular_price is not a price' })
   })
 
-  it('reads weight in kilograms and stock', () => {
-    expect(variantWriteFromWoo({ weight: '0.25', manage_stock: true, stock_quantity: 3 })).toEqual({
-      write: { weightGrams: 250, inventory: 3 },
+  it('reads weight in grams, the unit the store reports, and stock', () => {
+    expect(variantWriteFromWoo({ weight: '165', manage_stock: true, stock_quantity: 3 })).toEqual({
+      write: { weightGrams: 165, inventory: 3 },
     })
     expect(variantWriteFromWoo({ manage_stock: false })).toEqual({ write: { inventory: null } })
   })
