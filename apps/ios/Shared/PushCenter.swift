@@ -14,8 +14,9 @@ import UserNotifications
 #endif
 
 /// Push straight from APNs, for an install that registers (`AglynAppID.registersForPush`; Aglyn POS on iPhone and
-/// iPad, for the Tap to Pay on iPhone launch push, AGL-4061): asks once after sign-in (Aglyn only; Aglyn POS
-/// registers without asking and relies on the ask at Tap to Pay on iPhone set-up), registers with APNs,
+/// iPad, for the Tap to Pay on iPhone launch push, AGL-4061): asks once after sign-in (Aglyn with the system's sheet;
+/// Aglyn POS quietly, with Apple's provisional authorization and no sheet, and with the sheet at Tap to Pay on iPhone
+/// set-up), registers with APNs,
 /// keeps this install's row in `users/{uid}/devices` current, drops it on
 /// sign-out, and turns a tapped push into a link the shell opens.
 ///
@@ -41,6 +42,7 @@ final class PushCenter: NSObject {
   @ObservationIgnored private var token: Data?
   @ObservationIgnored private let registers: Bool
   @ObservationIgnored private let asksAtSignIn: Bool
+  @ObservationIgnored private let asksQuietlyAtSignIn: Bool
   #if os(macOS)
     @ObservationIgnored private let soundPlayer = AglynNotificationSoundPlayer()
   #endif
@@ -49,15 +51,17 @@ final class PushCenter: NSObject {
     registration = PushDeviceRegistration(app: app)
     #if os(macOS)
       registers = app.registersForPush(onMac: true)
+      asksQuietlyAtSignIn = app.asksQuietlyAtSignIn(onMac: true)
     #else
       registers = app.registersForPush(onMac: false)
+      asksQuietlyAtSignIn = app.asksQuietlyAtSignIn(onMac: false)
     #endif
     asksAtSignIn = app.asksPushPermissionAtSignIn
     super.init()
     UNUserNotificationCenter.current().delegate = self
   }
 
-  /// Follows the signed-in person. Nothing is asked here: a launch can restore a session that the sign-in screen then
+  /// Follows the signed-in person. No sheet is shown here (Aglyn POS's quiet ask shows none): a launch can restore a session that the sign-in screen then
   /// replaces, so the system's permission sheet waits for `askPermission`, once the signed-in shell is on screen. A
   /// device that already allows notifications registers with APNs at once, and a token APNs already handed out is
   /// written for the new person.
@@ -65,11 +69,17 @@ final class PushCenter: NSObject {
     self.uid = uid
     self.reader = reader
     guard uid != nil, registers else { return }
-    // Aglyn POS registers whatever the answer: a token needs no permission, and the launch push shows once the
-    // person allows notifications at Tap to Pay on iPhone set-up.
-    if !asksAtSignIn {
-      registerWithAPNs()
-      if let token { Task { await write(token) } }
+    // Aglyn POS takes quiet (provisional) permission from someone never asked, with no sheet, so the Tap to Pay on
+    // iPhone launch push reaches Notification Center before Tap to Pay on iPhone is set up (where the sheet still
+    // asks for full permission); someone who already answered is left as they are. It registers whatever the answer:
+    // a token needs no permission.
+    if asksQuietlyAtSignIn {
+      Task {
+        await PushPermissionMoment.quietAtSignIn.ask()
+        authorization = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        registerWithAPNs()
+        if let token { await write(token) }
+      }
       return
     }
     Task {

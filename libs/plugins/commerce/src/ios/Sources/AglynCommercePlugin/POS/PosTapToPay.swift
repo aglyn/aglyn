@@ -119,13 +119,14 @@ enum PosCardNotifier {
     #endif
   }
 
-  /// Asks once, when a person sets up Tap to Pay on iPhone, whether the app may tell them about such a card.
+  /// Asks once, when a person sets up Tap to Pay on iPhone, whether the app may tell them about such a card: the
+  /// system's sheet, also for someone holding only the quiet (provisional) permission taken at sign-in (AGL-4061).
   static func askPermission() async {
     #if canImport(UserNotifications)
       #if DEBUG
         if UserDefaults.standard.bool(forKey: "AglynNoPushPrompt") { return }
       #endif
-      _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+      await PushPermissionMoment.fullAsk.ask()
     #endif
   }
 }

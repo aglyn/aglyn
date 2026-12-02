@@ -35,7 +35,11 @@ sign-up canary workspace). Of each such workspace:
   `List-Unsubscribe`.
 - **Push:** the same people, on their **Aglyn POS installs on an iPhone or
   iPad** registered for push. Never the Aglyn app, Aglyn POS on Android, or the
-  Mac.
+  Mac. It shows to everyone who has not turned Aglyn POS's notifications off:
+  as a banner for someone who allowed them (at Tap to Pay on iPhone set-up),
+  and quietly in Notification Center for someone who has not set up Tap to Pay
+  on iPhone yet (see below). Someone who turned them off is still counted in
+  `push.due` and sent it, but iOS does not show it.
 
 Each person is told once per channel, however many stores they have. The
 record is `users/{uid}.launchAnnouncements.tapToPayIPhone`, so running it again
@@ -44,12 +48,18 @@ never repeats a send.
 ## Before launch day
 
 1. **Aglyn POS must be registered for push.** Aglyn POS on iPhone and iPad
-   registers its device after sign-in (`AglynAppID.registersForPush`), without
-   asking; the push shows once the person has allowed notifications, which
-   Aglyn POS asks when Tap to Pay on iPhone is set up. Only installs of a build
-   with this change, opened and signed in since, are reached, so ship it to the
-   App Store well before launch day. The dry run's `push.due` and
-   `push.skipped["no-pos-iphone"]` show how many are registered.
+   registers its device after sign-in (`AglynAppID.registersForPush`). At the
+   same moment it takes Apple's provisional ("quiet") notification permission
+   from anyone never asked, with no permission sheet
+   (`AglynAppID.asksQuietlyAtSignIn`, `PushPermissionMoment`): the launch push
+   then lands in Notification Center without a banner or sound, with Apple's
+   Keep and Turn Off buttons. Setting up Tap to Pay on iPhone still shows the
+   permission sheet, which also upgrades a quiet permission to banners and
+   sounds. Someone who already allowed or declined is never asked again. Only
+   installs of a build with these changes, opened and signed in since, are
+   reached, so ship it to the App Store well before launch day. The dry run's
+   `push.due` and `push.skipped["no-pos-iphone"]` show how many are
+   registered (the server does not know each device's permission).
 2. **Host Apple's image** (optional; the email is complete without it) and set
    its `https` address as `TAP_TO_PAY_LAUNCH_IMAGE_URL` on the console's
    Vercel project. Only Apple's own visual, unaltered. The dry run's `image`
