@@ -432,6 +432,8 @@ private fun MediaLibrary(context: NativePluginContext, scope: MediaScope, scopeT
     model.drop(id)
     selection = selection - id
     if (phoneFile == id) phoneFile = null
+    // The folder it sat in holds one fewer item (a move or delete from the detail recounts like one from the grid).
+    countsVersion++
     undo = if (restorable) listOf(id) to listOf(name) else null
     if (!restorable) runner.notice = "${mediaDeletedMessage(listOf(name))}."
   }
@@ -444,7 +446,7 @@ private fun MediaLibrary(context: NativePluginContext, scope: MediaScope, scopeT
         libraryReport?.let { LibraryMoveReportBanner(it) { libraryReport = null } }
       }
       MediaDetail(
-        context, scope, phoneDetail, api, runner, folderList, foldersById, canEdit, onDeleted = onDeleted, onChanged = { model.refresh() },
+        context, scope, phoneDetail, api, runner, folderList, foldersById, canEdit, onDeleted = onDeleted, onChanged = { model.refresh(); countsVersion++ },
         moveLibraryLabel = moveLibraryLabel, onMoveLibrary = moveOneToLibrary?.let { move -> { move(phoneDetail) } },
       )
     }
@@ -526,7 +528,7 @@ private fun MediaLibrary(context: NativePluginContext, scope: MediaScope, scopeT
           }
           MediaBanners(runner, uploading, undo, dialogOpen = dialog != null || bulkTag != null || libraryMoving != null, edge, libraryReport, onDismissReport = { libraryReport = null }, onUndo = { ids, names ->
             undo = null
-            runner.run(mediaRestoredMessage(names), onDone = { model.refresh() }) { ids.forEach { api.restore(it) } }
+            runner.run(mediaRestoredMessage(names), onDone = { model.refresh(); countsVersion++ }) { ids.forEach { api.restore(it) } }
           }, onDismissUndo = { undo = null })
           if (phone && selecting && selection.isNotEmpty()) {
             PhoneBulkBar(selection.size, folderList, foldersById, enabled = canEdit && !runner.busy, edge,
@@ -541,7 +543,7 @@ private fun MediaLibrary(context: NativePluginContext, scope: MediaScope, scopeT
               key(selection.first()) {
                 MediaDetail(
                   context, scope, selection.first(), api, runner, folderList, foldersById, canEdit, onDeleted = onDeleted,
-                  onChanged = { model.refresh() }, onClose = { selection = emptySet() },
+                  onChanged = { model.refresh(); countsVersion++ }, onClose = { selection = emptySet() },
                   moveLibraryLabel = moveLibraryLabel, onMoveLibrary = moveOneToLibrary?.let { move -> { move(selection.first()) } },
                 )
               }
