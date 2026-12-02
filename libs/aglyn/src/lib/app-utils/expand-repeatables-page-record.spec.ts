@@ -28,6 +28,10 @@
 import {
   type PageRecordScope,
   expandRepeatables,
+  parseRepeatReadKey,
+  repeatKeys,
+  repeatReadKey,
+  repeatReadKeys,
   substituteNodesRecordTokens,
   substituteRepeatFilterRecordTokens,
 } from './expand-repeatables'
@@ -126,6 +130,56 @@ describe('a page rendered for one record', () => {
     expect(filtered.card).toBe(nodes.card)
     expect(filtered.title).toBe(nodes.title)
     expect(nodes.related.props.repeatFilter).toBe('category == {{item.category}}')
+  })
+})
+
+describe('a repeat’s filter in the key its rows are read under', () => {
+  it('carries the routed record’s filter, so the reader filters before its window', () => {
+    const filtered = substituteRepeatFilterRecordTokens(page(), scope) as any
+    const [key] = repeatReadKeys(filtered)
+    expect(parseRepeatReadKey(key)).toEqual({
+      key: 'services',
+      where: { fieldId: 'category', op: '==', value: 'exterior' },
+    })
+    // The plain keys — what invalidation and the read gate ask — are unchanged.
+    expect(repeatKeys(filtered)).toEqual(['services'])
+  })
+
+  it('gives two filters over one dataset two keys, and no filter the plain key', () => {
+    const node = (repeatFilter?: string) => ({
+      props: { repeatDataset: ' services ', ...(repeatFilter ? { repeatFilter } : {}) },
+    })
+    expect(repeatReadKey(node('category == exterior'))).not.toBe(
+      repeatReadKey(node('category == interior')),
+    )
+    expect(repeatReadKey(node())).toBe('services')
+    expect(repeatReadKey(node('not a filter'))).toBe('services')
+    expect(parseRepeatReadKey('services')).toEqual({ key: 'services' })
+  })
+
+  it('keeps the plain key while a filter still holds a token (the canvas)', () => {
+    expect(repeatReadKeys(page())).toEqual(['services'])
+  })
+
+  it('keeps the plain key for a connection repeat', () => {
+    expect(
+      repeatReadKey({ props: { repeatConnection: 'shop/c1', repeatFilter: 'a == b' } }),
+    ).toBe('connection:shop/c1')
+  })
+
+  it('expands from the filtered answer, else from the plain one', () => {
+    const filtered = substituteRepeatFilterRecordTokens(page(), scope) as any
+    const [key] = repeatReadKeys(filtered)
+    // Rows the plain window never held: only the filtered answer has them.
+    const late = { records: [{ $id: 's900', name: 'Gutters', category: 'exterior' }] }
+    const fromFiltered = expandRepeatables(filtered, { [key]: late, services }) as any
+    expect(
+      (fromFiltered.related.nodes as string[]).map((id) => fromFiltered[id].props.children),
+    ).toEqual(['Gutters'])
+    const fromPlain = expandRepeatables(filtered, { services }) as any
+    expect(
+      (fromPlain.related.nodes as string[]).map((id) => fromPlain[id].props.children),
+    ).toEqual(['Roofing', 'Siding'])
   })
 })
 
