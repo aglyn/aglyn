@@ -29,7 +29,10 @@
    *
    * Connection tokens come from `commerce/pos-terminal-connection-token` for
    * the site's Terminal Location. In test mode the SDK's simulated readers
-   * answer, so the register is exercised without hardware. Card-present
+   * answer, so the register is exercised without hardware; Tap to Pay on
+   * iPhone is the exception on a physical iPhone, which uses its real reader
+   * in test mode too (`tapToPayDiscoversSimulatedReader`), so Apple's own
+   * screens appear in a development build. Card-present
    * payments settle on the platform account: the connection never sets
    * `onBehalfOf`, and the server's intent alone decides where money goes.
    *
@@ -354,12 +357,32 @@
     private(set) var tapToPayNotice: TapToPayNotice?
     /// Apple's terms were just accepted here; the register shows Apple's education, then clears it.
     private(set) var tapToPayTermsJustAccepted = false
-    /// Only Aglyn staff may accept Apple's terms (`tapToPayTermsPermitted`); a warm-up never shows them.
+    /// Whether this person may accept Apple's terms (`tapToPayTermsPermitted`: the store's owner and admins, and Aglyn
+    /// staff); a warm-up never shows them.
     @ObservationIgnored private var termsPermitted = false
-    @ObservationIgnored private var silent = false
+    /// A warm-up is under way: a second one (the register's `start` and its context load both ask) waits for none and
+    /// does nothing, so only one silent connect can be in flight.
+    @ObservationIgnored private var warming = false
+    /// Counts Apple's terms accepted on this device, so a connect knows whether they were accepted during it.
+    @ObservationIgnored private var termsAcceptances = 0
     /// The kind being connected, so Tap to Pay's setup reads as its own and not as a reader update.
     @ObservationIgnored private var connectingKind: CardCollectorKind?
     private var osMajor: Int { ProcessInfo.processInfo.operatingSystemVersion.majorVersion }
+    /// Tap to Pay on iPhone through the SDK's simulated reader: on the Simulator, or when a debug build asks with
+    /// `-AglynSimulatedReader YES`, in test mode only. A physical iPhone uses its real reader (Apple's screens).
+    private var tapToPaySimulated: Bool {
+      #if targetEnvironment(simulator)
+        let onSimulator = true
+      #else
+        let onSimulator = false
+      #endif
+      #if DEBUG
+        let asked = UserDefaults.standard.bool(forKey: "AglynSimulatedReader")
+      #else
+        let asked = false
+      #endif
+      return tapToPayDiscoversSimulatedReader(testMode: testMode, onSimulator: onSimulator, askedForSimulated: asked)
+    }
 
     @ObservationIgnored private let tokens = TerminalTokens()
     @ObservationIgnored private let events = TerminalEvents()
@@ -392,7 +415,8 @@
 
     private init() {
       // Tap to Pay is on iPhone only; an iPad takes cards on a Bluetooth reader. And only in a build signed with Apple's
-      // Tap to Pay entitlement (development-only so far): a store build without it shows no option that can only fail.
+      // Tap to Pay entitlement (every iPhone build, Debug and Release, since Apple's publishing grant): a build signed
+      // without it shows no option that can only fail.
       kinds =
         TapToPayIPhone.offered(onPhone: UIDevice.current.userInterfaceIdiom == .phone) ? [.tapToPay, .bluetooth] : [.bluetooth]
       events.collector = self
@@ -484,7 +508,7 @@
       do {
         config =
           kind == .tapToPay
-          ? try TapToPayDiscoveryConfigurationBuilder().setSimulated(testMode).build()
+          ? try TapToPayDiscoveryConfigurationBuilder().setSimulated(tapToPaySimulated).build()
           : try BluetoothScanDiscoveryConfigurationBuilder().setSimulated(testMode).setTimeout(30).build()
       } catch {
         discovery = .failed(friendlyDiscoveryError(code: terminalError(error).code, message: error.localizedDescription))
@@ -504,17 +528,17 @@
           Task { @MainActor in continuation.resume(returning: error) }
         }
       }
-      if generation == mine {
-        discovering = nil
-        let list = Array(found.values)
-        let code = error.map { terminalError($0).code } ?? ""
-        if let error, code != "CANCELED", !(code == "BLUETOOTH_SCAN_TIMED_OUT" && !list.isEmpty) {
-          discovery = .failed(friendlyDiscoveryError(code: code, message: error.localizedDescription))
-        } else {
-          discovery = .found(kind, list.map(deviceReader).sorted { $0.label < $1.label })
-        }
+      // A newer discovery or connect took over: what it finds is its own, never this one's.
+      guard generation == mine else { return [] }
+      discovering = nil
+      let list = Array(found.values)
+      let code = error.map { terminalError($0).code } ?? ""
+      if let error, code != "CANCELED", !(code == "BLUETOOTH_SCAN_TIMED_OUT" && !list.isEmpty) {
+        discovery = .failed(friendlyDiscoveryError(code: code, message: error.localizedDescription))
+      } else {
+        discovery = .found(kind, list.map(deviceReader).sorted { $0.label < $1.label })
       }
-      return Array(found.values)
+      return list
     }
 
     func cancelDiscovery() async {
@@ -533,12 +557,18 @@
         discovery = .failed("Find the reader again, then connect.")
         return false
       }
-      return await connectSDK(sdkReader, kind: reader.kind)
+      return await connectSDK(sdkReader, kind: reader.kind, silent: false)
     }
 
-    private func connectSDK(_ reader: Reader, kind: CardCollectorKind) async -> Bool {
+    /// Connects `reader`. `silent` (a warm-up) never shows Apple's terms; a person's press shows them when they may
+    /// accept them. Passed per call, never kept on the collector, so a warm-up under way cannot take the terms away from
+    /// a press. A Tap to Pay connect whose terms were accepted during it and then failed as not ready yet is tried once
+    /// more (`tapToPayRetriesAfterTerms`) when `retry`.
+    private func connectSDK(_ reader: Reader, kind: CardCollectorKind, silent: Bool, retry: Bool = true) async -> Bool {
       guard let locationID else { return false }
       generation += 1
+      let mine = generation
+      let acceptancesBefore = termsAcceptances
       let epoch = scopeEpoch
       await cancelDiscovery()
       state = .connecting(kind == .tapToPay ? "Getting \(TapToPayIPhone.title) ready…" : "Connecting \(deviceReader(reader).label)…")
@@ -547,7 +577,8 @@
       do {
         let config: ConnectionConfiguration
         if kind == .tapToPay {
-          // Aglyn accepts Apple's terms once for every store; a store member, or a warm-up, never sees them.
+          // The store's owner and admins (and Aglyn staff) accept Apple's terms on a press; anyone else, or a warm-up,
+          // never sees them.
           config = try TapToPayConnectionConfigurationBuilder(delegate: events, locationId: locationID)
             .setMerchantDisplayName(merchantName)
             .setTosAcceptancePermitted(termsPermitted && !silent)
@@ -580,12 +611,30 @@
         discovery = .idle
         return true
       } catch {
+        // A newer connect (a press after a warm-up, or the other way round) owns the state now: this one's failure is not
+        // what the screen shows.
+        guard generation == mine else { return false }
         // The reader was let go meanwhile: this failure belongs to the previous person or store.
         guard epoch == scopeEpoch else { return false }
         state = .disconnected
         let code = terminalError(error).code
-        let words = friendlyConnectError(code: code, message: (error as NSError).localizedDescription)
-        if kind == .tapToPay { tapToPayNotice = noticeForTapToPay(code: code) ?? .failed(words) }
+        if kind == .tapToPay, retry {
+          // Apple's acceptance reaches the collector as its own main-actor hop; let it land before it is counted.
+          await Task.yield()
+          if generation == mine,
+            tapToPayRetriesAfterTerms(code: code, termsJustAccepted: termsAcceptances != acceptancesBefore)
+          {
+            state = .connecting("Getting \(TapToPayIPhone.title) ready…")
+            if let again = await scan(.tapToPay, stopWhen: { _ in true }).first {
+              return await connectSDK(again, kind: .tapToPay, silent: silent, retry: false)
+            }
+            if generation != mine + 1 { return false }
+            state = .disconnected
+          }
+        }
+        let notice = kind == .tapToPay ? noticeForTapToPay(code: code, termsPermitted: termsPermitted) : nil
+        let words = notice?.message ?? friendlyConnectError(code: code, message: (error as NSError).localizedDescription)
+        if kind == .tapToPay { tapToPayNotice = notice ?? .failed(words) }
         discovery = .failed(words)
         return false
       }
@@ -606,21 +655,23 @@
     /// Gets the reader ready when the app opens or comes back to the front (Apple 1.5): the reader connected last
     /// time, else Tap to Pay on iPhone on an iPhone that can take it. Silent: no permission and no terms are asked for.
     /// Whether the terms are accepted is asked of Apple at every warm-up, whatever it answered before (Apple 1.6).
+    /// One warm-up at a time: the guard holds through its awaits (the store's session, the scan), where the state alone
+    /// does not show it under way. A press meanwhile wins: the warm-up's scan comes back empty and it does not connect.
     func warmUp(hostID: String, sessions: CardReaderSessionSource) async {
       await leaveOtherStore(hostID)
-      guard !state.isConnected, !isConnecting, discovering == nil else { return }
+      guard !state.isConnected, !isConnecting, discovering == nil, !warming else { return }
+      warming = true
+      defer { warming = false }
       if defaults.string(forKey: Self.rememberedKind) != nil {
         await reconnectRemembered(hostID: hostID, sessions: sessions)
         return
       }
       guard kinds.contains(.tapToPay), osMajor >= TapToPayIPhone.minimumOSMajor, location.allowed else { return }
-      silent = true
-      defer { silent = false }
-      guard await prepare(hostID: hostID, sessions: sessions, ask: false) else { return }
-      if let first = await scan(.tapToPay, stopWhen: { _ in true }).first {
-        _ = await connectSDK(first, kind: .tapToPay)
+      guard await prepare(hostID: hostID, sessions: sessions, ask: false), !pressUnderWay else { return }
+      if let first = await scan(.tapToPay, stopWhen: { _ in true }).first, !isConnecting, !state.isConnected {
+        _ = await connectSDK(first, kind: .tapToPay, silent: true)
       }
-      if !state.isConnected { discovery = .idle }
+      if !state.isConnected, !isConnecting { discovery = .idle }
     }
 
     func permitTapToPayTerms(_ permitted: Bool) { termsPermitted = permitted }
@@ -630,6 +681,10 @@
       return false
     }
 
+    /// A press (or a search) started while a warm-up waited on the store's session: the warm-up leaves it alone rather
+    /// than cancel its search.
+    private var pressUnderWay: Bool { isConnecting || state.isConnected || discovering != nil }
+
     func storeSetupChanged(hostID: String, sessions: CardReaderSessionSource) async {
       await leaveOtherStore(hostID)
       guard !state.isConnected else { return }
@@ -637,35 +692,34 @@
       // The store's session is read again (a failed read left no location), and a reader that was unavailable for want
       // of the address becomes ready to set up.
       if siteID == hostID { locationID = nil }
-      silent = true
-      defer { silent = false }
       _ = await prepare(hostID: hostID, sessions: sessions, ask: false)
     }
 
     func clearTapToPayTermsJustAccepted() { tapToPayTermsJustAccepted = false }
 
     fileprivate func termsAccepted() {
+      termsAcceptances += 1
       tapToPayTermsJustAccepted = true
       tapToPayNotice = nil
     }
 
     func reconnectRemembered(hostID: String, sessions: CardReaderSessionSource) async {
       await leaveOtherStore(hostID)
-      silent = true
-      defer { silent = false }
       guard !state.isConnected, location.allowed,
         let raw = defaults.string(forKey: Self.rememberedKind), let kind = CardCollectorKind(rawValue: raw),
         kinds.contains(kind)
       else { return }
-      guard await prepare(hostID: hostID, sessions: sessions, ask: false) else { return }
+      guard await prepare(hostID: hostID, sessions: sessions, ask: false), !pressUnderWay else { return }
       let remembered = defaults.string(forKey: Self.rememberedReader)
       let readers = await scan(kind) { kind == .tapToPay || readerID($0) == remembered }
       guard let match = readers.first(where: { kind == .tapToPay || readerID($0) == remembered }) else {
-        discovery = .idle
+        if !isConnecting { discovery = .idle }
         return
       }
-      _ = await connectSDK(match, kind: kind)
-      if !state.isConnected { discovery = .idle }
+      // A press that started meanwhile owns the connect.
+      guard !isConnecting, !state.isConnected else { return }
+      _ = await connectSDK(match, kind: kind, silent: true)
+      if !state.isConnected, !isConnecting { discovery = .idle }
     }
 
     // MARK: CardCollector
@@ -696,7 +750,7 @@
         if case .failed(let words) = discovery { state = .unavailable(words) } else { state = .disconnected }
         return state
       }
-      if !(await connectSDK(first, kind: kind)), case .failed(let words) = discovery {
+      if !(await connectSDK(first, kind: kind, silent: false)), case .failed(let words) = discovery {
         state = .unavailable(words)
       }
       return state
@@ -1057,5 +1111,7 @@
   }
 
   /// AglynHardware's `tapToPayNotice(code:)`, under a name the collector's own `tapToPayNotice` property does not shadow.
-  private func noticeForTapToPay(code: String) -> TapToPayNotice? { tapToPayNotice(code: code) }
+  private func noticeForTapToPay(code: String, termsPermitted: Bool) -> TapToPayNotice? {
+    tapToPayNotice(code: code, termsPermitted: termsPermitted)
+  }
 #endif

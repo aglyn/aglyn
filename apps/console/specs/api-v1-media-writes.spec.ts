@@ -279,6 +279,40 @@ jest.mock('@aglyn/tenant-data-admin', () => {
   }
 })
 
+// The media create's core lives in the data layer (AGL-4265), whose modules
+// reach each other directly rather than through the barrel above, so each one
+// the create reaches is routed to the same double.
+jest.mock('../../../libs/tenant/data/admin/src/lib/server/firebase-admin', () => {
+  const barrel = jest.requireMock('@aglyn/tenant-data-admin')
+  return { __esModule: true, firebaseAdmin: barrel.firebaseAdmin, default: barrel.firebaseAdmin }
+})
+jest.mock('../../../libs/tenant/data/admin/src/lib/server/media-original', () => {
+  const barrel = jest.requireMock('@aglyn/tenant-data-admin')
+  return {
+    __esModule: true,
+    optimizeMediaOriginal: barrel.optimizeMediaOriginal,
+    mediaOriginalWantsDisplayCopy: barrel.mediaOriginalWantsDisplayCopy,
+    uploadedOriginalQuarantineKeys: barrel.uploadedOriginalQuarantineKeys,
+  }
+})
+jest.mock('../../../libs/tenant/data/admin/src/lib/server/media-quarantine', () => ({
+  __esModule: true,
+  getMediaQuarantine: jest.requireMock('@aglyn/tenant-data-admin').getMediaQuarantine,
+}))
+jest.mock('../../../libs/tenant/data/admin/src/lib/server/media-variants', () => {
+  const barrel = jest.requireMock('@aglyn/tenant-data-admin')
+  return {
+    __esModule: true,
+    generateMediaVariants: barrel.generateMediaVariants,
+    mediaVariantDocFields: barrel.mediaVariantDocFields,
+  }
+})
+jest.mock('../../../libs/tenant/data/admin/src/lib/server/release-flags', () => ({
+  __esModule: true,
+  isServerReleaseFlagOnForOrg: jest.requireMock('@aglyn/tenant-data-admin')
+    .isServerReleaseFlagOnForOrg,
+}))
+
 // The site router's own lock verdict (AGL-4235) reads the lock module
 // directly; no site here is locked, as the pipeline's double above says.
 jest.mock('../../../libs/tenant/data/admin/src/lib/server/lockdown', () => ({
@@ -317,7 +351,7 @@ jest.mock('../../../libs/plugins/data/src/lib/model/dataset-models', () => ({
   validateDocument: () => ({}),
 }))
 
-jest.mock('../utils/server/media-scope', () => ({
+jest.mock('../../../libs/tenant/data/admin/src/lib/server/media-scope', () => ({
   __esModule: true,
   folderStoragePath: async () => '',
   // The real helper takes ONE options object and decides the path itself from

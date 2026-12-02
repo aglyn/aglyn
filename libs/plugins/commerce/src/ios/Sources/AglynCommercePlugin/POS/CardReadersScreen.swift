@@ -277,7 +277,9 @@ struct CardReadersScreen: View {
     .formStyle(.grouped)
     .navigationTitle("Card readers")
     .refreshable { refresh += 1 }
-    .task { collector?.deviceReaders?.permitTapToPayTerms(tapToPayTermsPermitted(isStaff: context.staff != nil)) }
+    .task(id: context.mayAcceptTapToPayTerms) {
+      collector?.deviceReaders?.permitTapToPayTerms(context.mayAcceptTapToPayTerms)
+    }
     .tapToPayEducationAfterTerms(collector)
     .sheet(isPresented: $offerTapToPay) {
       TapToPayEnableSheet {

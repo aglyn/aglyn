@@ -146,6 +146,30 @@ export async function readConfiguredPublicUrl(
   init: Omit<RequestInit, 'redirect'>,
   options: { maxBytes: number; resolve?: typeof resolvePublicIp },
 ): Promise<ConfiguredUrlReadResult> {
+  const read = await readConfiguredPublicBytes(url, init, options)
+  if ('refusal' in read) return { ok: false, refusal: read.refusal, host: read.host }
+  return { ok: true, status: read.status, body: read.bytes === null ? null : read.bytes.toString('utf8') }
+}
+
+export type ConfiguredUrlBytesResult =
+  /**
+   * Called: the status, the declared content type, and the body's bytes.
+   * `bytes` is null when the reply ran past `maxBytes`.
+   */
+  | { ok: true; status: number; contentType: string; bytes: Buffer | null }
+  | { ok: false; refusal: ConfiguredUrlRefusal; host: string }
+
+/**
+ * {@link readConfiguredPublicUrl} for a body that is not text, such as a
+ * picture an app names by address: the same refusals, the same pinned
+ * address, no redirect followed, the body read up to `maxBytes`. Throws only
+ * what `fetch` throws.
+ */
+export async function readConfiguredPublicBytes(
+  url: string,
+  init: Omit<RequestInit, 'redirect'>,
+  options: { maxBytes: number; resolve?: typeof resolvePublicIp },
+): Promise<ConfiguredUrlBytesResult> {
   const refusal = configuredUrlRefusal(url)
   let host: string
   try {
@@ -161,8 +185,9 @@ export async function readConfiguredPublicUrl(
     const pinnedInit = { ...init, redirect: 'manual' as const, dispatcher }
     const response = await fetch(url, pinnedInit as RequestInit)
     const status = Number(response.status ?? 0)
+    const contentType = String(response.headers?.get?.('content-type') ?? '').split(';')[0].trim().toLowerCase()
     const reader = response.body?.getReader()
-    if (!reader) return { ok: true, status, body: '' }
+    if (!reader) return { ok: true, status, contentType, bytes: Buffer.alloc(0) }
     const chunks: Uint8Array[] = []
     let size = 0
     for (;;) {
@@ -171,11 +196,11 @@ export async function readConfiguredPublicUrl(
       size += value.byteLength
       if (size > options.maxBytes) {
         await reader.cancel().catch(() => undefined)
-        return { ok: true, status, body: null }
+        return { ok: true, status, contentType, bytes: null }
       }
       chunks.push(value)
     }
-    return { ok: true, status, body: Buffer.concat(chunks).toString('utf8') }
+    return { ok: true, status, contentType, bytes: Buffer.concat(chunks) }
   } finally {
     await dispatcher.close().catch(() => undefined)
   }

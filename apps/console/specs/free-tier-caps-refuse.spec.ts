@@ -237,7 +237,7 @@ const DIMENSIONS: Record<string, Dimension> = {
     refusedAt: 250,
     allowedAt: 249,
     relax: (n) => free({ storagePerHostMb: n }),
-    enforcedIn: 'apps/console/utils/storage-overage.ts',
+    enforcedIn: 'libs/aglyn/src/lib/app-utils/storage-overage.ts',
     decider: 'mediaStorageGate',
   },
 

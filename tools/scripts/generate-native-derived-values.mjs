@@ -241,7 +241,7 @@ async function build() {
   // and what the console says of a file that did not make it, which the apps' tests are held to.
   const brandFiles = await jiti.import(join(ROOT, 'libs/aglyn/src/lib/app-utils/site-brand-files.ts'))
   const sizeHints = await jiti.import(join(ROOT, 'apps/console/constants/media-size-hints.ts'))
-  const uploadLimits = await jiti.import(join(ROOT, 'apps/console/utils/media-upload-limits.ts'))
+  const uploadLimits = await jiti.import(join(ROOT, 'libs/aglyn/src/lib/app-utils/media-upload-limits.ts'))
   const siteBrand = {
     slots: brandFiles.SITE_BRAND_SLOTS.map(({ slot, label, noun }) => ({ slot, label, noun })),
     hint: sizeHints.LOGO_SPACING_HINT,

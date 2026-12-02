@@ -43,7 +43,7 @@ export const PRODUCT_IMPORT_FOLDER_NAME = 'Imported products'
 
 /**
  * The largest photo copied: the media library's own limit for an uploaded
- * image (`IMAGE_MAX_BYTES` in the console's `media-upload-limits.ts`, 15 MB),
+ * image (`IMAGE_MAX_BYTES` in `app-utils/media-upload-limits.ts`, 15 MB),
  * which the library checks again when it stores the bytes.
  */
 export const PRODUCT_IMPORT_IMAGE_MAX_BYTES = 15 * 1024 * 1024

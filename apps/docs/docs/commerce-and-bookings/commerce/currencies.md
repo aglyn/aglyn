@@ -46,8 +46,8 @@ element to your site's header or footer in the Besigner, and it lists your
 store currency and every currency you added. Their pick is remembered on that
 device.
 
-Where two currencies share a sign, prices say which is which: US$29.00,
-A$45.00, NZ$49.00.
+Where two currencies share a sign, prices say which is which: US$27.00,
+A$42.00, NZ$46.00.
 
 ## Exchange rates {#exchange-rates}
 

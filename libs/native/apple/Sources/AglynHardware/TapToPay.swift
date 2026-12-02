@@ -16,12 +16,13 @@ import Foundation
  *   card, connect first, or say plainly why not.
  * - Tap to Pay on iPhone needs iOS 18 (Apple's merchant education is an
  *   iOS 18 API, so there are no screens of our own to keep in step).
- * - Apple's terms are accepted ONCE, for every store, by Aglyn: card-present
- *   charges are destination charges made on the platform account (no
- *   `on_behalf_of`), so Apple links the platform's merchant, not each
- *   store's. A store member never sees the terms; only Aglyn staff may
- *   accept them (`tapToPayTermsPermitted`). Should the link ever be missing,
- *   members read a neutral "contact support".
+ * - Apple's terms are accepted by EACH STORE: register cards are direct
+ *   charges on the store's own Stripe account, so Apple links each store's
+ *   merchant, with an Apple Account of that business. The store's owner and
+ *   admins accept them, as can Aglyn staff (`tapToPayTermsPermitted`). Any
+ *   other member never sees the terms and reads who can turn it on
+ *   (`TapToPayNotice.termsNotAccepted`). A store Apple or Stripe refuses
+ *   (blocked, invalid, deactivated) reads "contact support" (`notTurnedOn`).
  *
  * Tap to Pay on Android has rules of its own; this file is the iPhone's.
  */
@@ -33,8 +34,9 @@ public enum TapToPayIPhone {
   public static let symbol = "wave.3.right.circle.fill"
   /// The iOS version Tap to Pay on iPhone is offered on.
   public static let minimumOSMajor = 18
-  /// Apple's entitlement for it. A build is signed with it only where Apple granted it (development builds so far), and a
-  /// build without it never offers Tap to Pay on iPhone (`offered(entitlements:onPhone:)`).
+  /// Apple's entitlement for it. Aglyn POS's iOS builds, Debug and Release, are signed with it (Apple granted publishing
+  /// on 2026-12-02); the Mac build is not. A build signed without it, whatever the reason, never offers Tap to Pay on
+  /// iPhone (`offered(entitlements:onPhone:)`).
   public static let entitlement = "com.apple.developer.proximity-reader.payment.acceptance"
 
   /// Whether this build offers it: on an iPhone, signed with Apple's entitlement.
@@ -47,7 +49,10 @@ public enum TapToPayIPhone {
 public enum TapToPayNotice: Equatable, Sendable {
   /// iOS is older than Tap to Pay on iPhone needs.
   case needsUpdate
-  /// The platform's link with Apple is missing; a store member cannot fix it.
+  /// Apple's terms are not accepted for this store yet. `canAccept`: this person may accept them (the store's owner, an
+  /// admin, or Aglyn staff), so Set up shows them; anyone else is told who can.
+  case termsNotAccepted(canAccept: Bool)
+  /// Apple or Stripe refused this store (blocked, invalid or deactivated); a store member cannot fix it.
   case notTurnedOn
   /// The iPhone is still being set up to take cards (`progress` 0...1 when the SDK says).
   case preparing(progress: Double?)
@@ -57,7 +62,7 @@ public enum TapToPayNotice: Equatable, Sendable {
   public var title: String {
     switch self {
     case .needsUpdate: "Update iOS to use Tap to Pay on iPhone"
-    case .notTurnedOn: "Tap to Pay on iPhone isn’t turned on yet"
+    case .termsNotAccepted, .notTurnedOn: "Tap to Pay on iPhone isn’t turned on yet"
     case .preparing: "Getting Tap to Pay on iPhone ready"
     case .failed: "Tap to Pay on iPhone"
     }
@@ -67,6 +72,10 @@ public enum TapToPayNotice: Equatable, Sendable {
     switch self {
     case .needsUpdate:
       "Tap to Pay on iPhone needs iOS \(TapToPayIPhone.minimumOSMajor) or later. Update in Settings › General › Software Update, or take this payment another way."
+    case .termsNotAccepted(canAccept: false):
+      "Ask the store’s owner or an admin to turn it on in Card readers. Take this payment another way for now."
+    case .termsNotAccepted(canAccept: true):
+      "Choose Set up Tap to Pay on iPhone in Card readers and accept Apple’s terms. Take this payment another way for now."
     case .notTurnedOn: "Contact support to turn it on. Take this payment another way for now."
     case .preparing:
       "This iPhone is being set up to take cards. It takes a moment the first time. Keep the app open; it is ready as soon as the bar fills."
@@ -101,17 +110,44 @@ public func tapToPayPress(osMajor: Int, state: CardCollectorState, progress: Dou
   }
 }
 
-/// Whether this person may accept Apple's Tap to Pay on iPhone terms. Aglyn
-/// accepts them once for every store, so only Aglyn staff may; a store member
-/// is never shown them.
-public func tapToPayTermsPermitted(isStaff: Bool) -> Bool { isStaff }
+/// Whether Tap to Pay on iPhone discovery asks the SDK for its simulated reader. Only in Stripe test mode, and only where
+/// no real reader can answer (the Simulator) or a debug build asked for it (`-AglynSimulatedReader YES`). A physical
+/// iPhone uses its real reader in test mode too, so Apple's own screens (its terms, the tap screen) appear: a
+/// development build can then be filmed for Apple's review. In test mode Stripe declines a real card or wallet; only
+/// Stripe's physical test cards approve.
+public func tapToPayDiscoversSimulatedReader(testMode: Bool, onSimulator: Bool, askedForSimulated: Bool) -> Bool {
+  testMode && (onSimulator || askedForSimulated)
+}
+
+/// Whether this person may accept Apple's Tap to Pay on iPhone terms for the store being sold from. Cards are charged
+/// on the store's own Stripe account, so the store accepts Apple's terms itself: whoever may turn the store's payment
+/// methods on and off (`mayManagePaymentMethods`: its owner and admins), and Aglyn staff. Any other member is never
+/// shown them.
+public func tapToPayTermsPermitted(isStaff: Bool, mayManagePaymentMethods: Bool) -> Bool {
+  isStaff || mayManagePaymentMethods
+}
+
+/// Whether a Tap to Pay on iPhone connect that failed with `code` is tried once more on its own: only when Apple's terms
+/// were accepted during that same connect and the failure says the terms are not accepted yet, or that the reader
+/// could not get ready or was interrupted. Nothing else is retried, and never more than once.
+public func tapToPayRetriesAfterTerms(code: String, termsJustAccepted: Bool) -> Bool {
+  guard termsJustAccepted else { return false }
+  switch code.uppercased() {
+  case "TAP_TO_PAY_READER_TOS_NOT_YET_ACCEPTED", "TAP_TO_PAY_READER_FAILED_TO_PREPARE",
+    "TAP_TO_PAY_READER_REQUEST_INTERRUPTED":
+    return true
+  default: return false
+  }
+}
 
 /// The notice for an SDK error code met while connecting Tap to Pay on iPhone, or nil for one that is not its own.
-public func tapToPayNotice(code: String) -> TapToPayNotice? {
+/// `termsPermitted`: whether this person may accept Apple's terms (`tapToPayTermsPermitted`).
+public func tapToPayNotice(code: String, termsPermitted: Bool = false) -> TapToPayNotice? {
   switch code.uppercased() {
   case "TAP_TO_PAY_UNSUPPORTED_OS_VERSION": .needsUpdate
-  case "TAP_TO_PAY_READER_TOS_NOT_YET_ACCEPTED", "TAP_TO_PAY_READER_MERCHANT_BLOCKED",
-    "TAP_TO_PAY_READER_INVALID_MERCHANT", "TAP_TO_PAY_READER_ACCOUNT_DEACTIVATED":
+  case "TAP_TO_PAY_READER_TOS_NOT_YET_ACCEPTED": .termsNotAccepted(canAccept: termsPermitted)
+  case "TAP_TO_PAY_READER_MERCHANT_BLOCKED", "TAP_TO_PAY_READER_INVALID_MERCHANT",
+    "TAP_TO_PAY_READER_ACCOUNT_DEACTIVATED":
     .notTurnedOn
   case "TAP_TO_PAY_READER_TOS_ACCEPTANCE_CANCELED":
     .failed("Apple’s terms were not accepted, so Tap to Pay on iPhone is still off.")
