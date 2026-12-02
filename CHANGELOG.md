@@ -20,6 +20,7 @@ content on the marketing site and is written separately.
 ### Fixed
 
 - **commerce:** fire woocommerce status action webhooks (AGL-4265)
+- **commerce:** report woocommerce weights in grams (AGL-4265)
 
 ## v1.35.2 — 2026-12-02
 
