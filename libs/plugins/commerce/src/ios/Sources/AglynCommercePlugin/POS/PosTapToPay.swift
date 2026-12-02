@@ -33,10 +33,15 @@ import SwiftUI
  * - Checkout pins one "Tap to Pay on iPhone" button at its top on an iPhone,
  *   never greyed out. A press takes the card when the reader is ready,
  *   connects it first when it is not, waits out a setup already under way
- *   with its progress, or says why not (iOS too old; the platform's link with
- *   Apple missing: "contact support").
+ *   with its progress, or says why not (iOS too old; Apple's terms not yet
+ *   accepted for this store: who can turn it on; the store refused by Apple or
+ *   Stripe: "contact support").
+ * - Apple's terms are accepted by each store, since its cards are charged on
+ *   its own Stripe account: by whoever may turn the store's payment methods on
+ *   and off (`tapToPayTermsPermission`, its owner and admins), or Aglyn staff.
  * - Apple's merchant education opens right after Apple's terms are accepted.
- * - A card not approved while the app was not on screen is notified.
+ * - A card not approved while the app was not on screen is notified: the app keeps running in the background for the
+ *   length of a card payment (`PosBackgroundHold`), so the decline is handled while it is away.
  */
 
 extension RegisterModel {
@@ -74,9 +79,9 @@ extension RegisterModel {
     await controls.warmUp(hostID: hostID, sessions: terminal)
   }
 
-  /// Lets Aglyn staff, and nobody else, accept Apple's terms on this device.
-  func permitTapToPayTerms(isStaff: Bool) {
-    collector?.deviceReaders?.permitTapToPayTerms(tapToPayTermsPermitted(isStaff: isStaff))
+  /// Whether this person may accept Apple's terms on this device (`NativePluginContext.mayAcceptTapToPayTerms`).
+  func permitTapToPayTerms(_ permitted: Bool) {
+    collector?.deviceReaders?.permitTapToPayTerms(permitted)
   }
 
   /// Gets Tap to Pay on iPhone ready for a press: nil once it is, else why not. A setup already under way is waited
@@ -103,6 +108,18 @@ extension RegisterModel {
   }
 }
 
+/// The permission that lets a person accept Apple's Tap to Pay on iPhone terms for a store: turning the store's payment
+/// methods on and off, which its owner and admins hold (and which the console's payment methods route asks).
+let tapToPayTermsPermission = "commerce.paymentMethods"
+
+extension NativePluginContext {
+  /// Whether the signed-in person may accept Apple's Tap to Pay on iPhone terms for this context's store: its owner and
+  /// admins (`tapToPayTermsPermission`), and Aglyn staff. Read live, so a verdict that arrives late still counts.
+  @MainActor var mayAcceptTapToPayTerms: Bool {
+    tapToPayTermsPermitted(isStaff: staff != nil, mayManagePaymentMethods: can(tapToPayTermsPermission))
+  }
+}
+
 /// Posts a local notification for a card not approved while the app was not on screen (Apple 5.12). The permission
 /// is asked for when Tap to Pay on iPhone is set up, well before a sale.
 @MainActor
@@ -119,15 +136,61 @@ enum PosCardNotifier {
     #endif
   }
 
-  /// Asks once, when a person sets up Tap to Pay on iPhone, whether the app may tell them about such a card: the
-  /// system's sheet, also for someone holding only the quiet (provisional) permission taken at sign-in (AGL-4061).
-  static func askPermission() async {
+  /// Asks whether the app may tell the cashier about such a card: when a person sets up Tap to Pay on iPhone, and
+  /// before a Tap to Pay card is taken, since the warm-up (which asks nothing) and a press can get the reader ready
+  /// without the set-up. The system's sheet, also for someone holding only the quiet (provisional) permission taken
+  /// at sign-in (AGL-4061).
+  static func askPermission() async { await ask() }
+
+  /// The system's prompt. A seam for tests.
+  static var ask: @MainActor () async -> Void = {
     #if canImport(UserNotifications)
       #if DEBUG
         if UserDefaults.standard.bool(forKey: "AglynNoPushPrompt") { return }
       #endif
       await PushPermissionMoment.fullAsk.ask()
     #endif
+  }
+}
+
+/// Keeps the app running in the background for the length of one card payment (Apple 5.12). A cashier who leaves the
+/// app right after the tap would otherwise have it suspended before the processor answers, and a decline would only be
+/// handled once the app is back in front, too late to be notified. Ended once: when the payment's outcome has been
+/// handled, or when the system's time runs out first.
+@MainActor
+final class PosBackgroundHold {
+  private let endTask: (Int) -> Void
+  private var task: Int?
+
+  /// `begin` starts the system's task and answers its id, nil when none could be started; `end` ends it.
+  init(
+    _ name: String, begin: (String, @escaping @MainActor @Sendable () -> Void) -> Int?, end: @escaping (Int) -> Void
+  ) {
+    endTask = end
+    task = begin(name) { [weak self] in self?.end() }
+  }
+
+  var isHeld: Bool { task != nil }
+
+  func end() {
+    guard let task else { return }
+    self.task = nil
+    endTask(task)
+  }
+
+  /// Runs `work` under a hold: on iOS the app keeps running in the background until `work` is done.
+  static func during<T>(_ name: String, _ work: () async -> T) async -> T {
+    #if os(iOS)
+      let hold = PosBackgroundHold(
+        name,
+        begin: { name, expired in
+          let id = UIApplication.shared.beginBackgroundTask(withName: name, expirationHandler: expired)
+          return id == .invalid ? nil : id.rawValue
+        },
+        end: { UIApplication.shared.endBackgroundTask(UIBackgroundTaskIdentifier(rawValue: $0)) })
+      defer { hold.end() }
+    #endif
+    return await work()
   }
 }
 
@@ -174,6 +237,7 @@ struct TapToPayCheckoutButton: View {
     switch model.tapToPayPressNow {
     case .collect:
       pending = Task {
+        await PosCardNotifier.askPermission()
         await checkout.payCard(device)
         pending = nil
       }
@@ -187,7 +251,12 @@ struct TapToPayCheckoutButton: View {
         preparing = false
         pending = nil
         guard !canceled else { return }
-        if let why { notice = why } else { await checkout.payCard(device) }
+        if let why {
+          notice = why
+        } else {
+          await PosCardNotifier.askPermission()
+          await checkout.payCard(device)
+        }
       }
     }
   }
