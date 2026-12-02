@@ -133,6 +133,12 @@ describe('product writes', () => {
     expect(write.simpleVariant).toEqual({ priceUsd: 4, compareAtPriceUsd: 5, sku: 'STK-1' })
   })
 
+  it('reads an HTML description into the store’s text, and leaves plain text alone', () => {
+    const html = '<p>Soft tee.</p><h3>Care</h3><p>- Wash cold</p><table><tr><td>Size</td><td>M</td></tr></table>'
+    expect(productWriteFromWoo({ name: 'Tee', description: html }, true)).toMatchObject({ values: { description: 'Soft tee.\n\nCare\n\n- Wash cold\n\nSize · M' } })
+    expect(productWriteFromWoo({ description: 'Line one\nLine two' }, false)).toMatchObject({ values: { description: 'Line one\nLine two' } })
+  })
+
   it('refuses a price that is not one', () => {
     expect(variantWriteFromWoo({ regular_price: 'free' })).toEqual({ error: 'regular_price is not a price' })
   })

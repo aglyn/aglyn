@@ -32,6 +32,7 @@
  * - an error is `{ code, message, data: { status } }`.
  *=========================================*/
 
+import { htmlDescriptionToText, looksLikeHtml } from '@aglyn/aglyn/app-utils/html-description-text'
 import type { ProductWriteValues, VariantWrite } from '../api-v1/product-writes'
 
 // ── Money, dates, errors ────────────────────────────────────────────────────
@@ -460,8 +461,11 @@ export function productWriteFromWoo(body: Record<string, unknown>, create: boole
   const values: Partial<Record<keyof ProductWriteValues, unknown>> = {}
   if (typeof body['name'] === 'string') values.name = body['name']
   else if (create) values.name = 'Untitled product'
-  if (typeof body['description'] === 'string') values.description = body['description']
-  else if (typeof body['short_description'] === 'string' && create) values.description = body['short_description']
+  // WooCommerce descriptions are HTML; a product page shows its description
+  // as text, so markup is read into text rather than printed.
+  const asText = (text: string) => (looksLikeHtml(text) ? htmlDescriptionToText(text) : text)
+  if (typeof body['description'] === 'string') values.description = asText(body['description'])
+  else if (typeof body['short_description'] === 'string' && create) values.description = asText(body['short_description'])
   const status = storeProductStatus(body['status'])
   // WooCommerce publishes a product created without a status.
   if (status) values.status = status
