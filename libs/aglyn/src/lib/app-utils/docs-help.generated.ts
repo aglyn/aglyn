@@ -602,6 +602,11 @@ export const PLUGIN_DOCS = {
     title: 'Webhooks',
     excerpt: 'Connect Aglyn to other systems with outbound and inbound webhooks.',
   },
+  wooConnectApps: {
+    path: '/commerce-and-bookings/commerce/connect-tapstitch',
+    title: 'Connect Tapstitch and other WooCommerce apps',
+    excerpt: 'Link your Aglyn store to Tapstitch, or another app that connects stores through WooCommerce, so its products publish into your store and your paid orders go to it to make and ship, with tracking emailed to your customer.',
+  },
   zapier: {
     path: '/marketing-and-automation/workflows-and-actions/zapier',
     title: 'Zapier',
@@ -726,6 +731,7 @@ export const PLUGIN_DOCS_ANCHORS = {
   taxServices: ['#before-you-start', '#connect', '#when-the-service-is-not-used', '#how-sales-are-taxed', '#product-tax-codes', '#exempt-customers', '#recording-orders-and-refunds', '#disconnect', '#what-is-sent-to-the-vendor'],
   waivers: ['#your-waivers', '#write-a-waiver', '#versions', '#how-long-a-signature-lasts', '#share-it-before-riders-arrive', '#signing-electronically', '#on-your-site', '#sign-at-the-window', '#at-check-in', '#how-a-rider-is-matched', '#on-the-customer-display', '#minors', '#paper-waivers', '#find-a-signature', '#a-signatures-record', '#contacts', '#privacy', '#keeping-signed-waivers', '#related'],
   webhooks: ['#outbound-webhooks', '#slack', '#inbound-webhooks', '#tips', '#related'],
+  wooConnectApps: ['#before-you-start', '#connect', '#products', '#orders', '#disconnect', '#good-to-know', '#related'],
   zapier: ['#connect-aglyn-to-zapier', '#triggers', '#actions-and-searches', '#what-each-needs', '#see-and-disconnect-your-zaps'],
 } as const satisfies Partial<Record<PluginDocsKey, readonly `#${string}`[]>>
 
@@ -1453,6 +1459,9 @@ export const PLUGIN_DOCS_SECTION_TITLES: {
   },
   webhooks: {
     '#outbound-webhooks': 'Outbound webhooks',
+  },
+  wooConnectApps: {
+    '#disconnect': 'See and disconnect apps',
   },
   zapier: {
     '#see-and-disconnect-your-zaps': 'See and disconnect your Zaps',

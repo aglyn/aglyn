@@ -272,4 +272,18 @@ export const TTL_POLICIES = Object.freeze([
     // what ends it. `posHardwareSaleRecord` stamps `posHardwareSaleExpiry`.
     why: 'POS hardware sale records (tax and reseller), 7 years from the sale',
   },
+  {
+    collection: 'wooCredentials',
+    field: 'expiresAt',
+    // A store's WooCommerce-connector key, hashed; slides with use like its
+    // `oauthGrants` connection (`WOO_CONNECTION_IDLE_TTL_MS`).
+    why: 'WooCommerce-connector store keys, 365 days idle',
+  },
+  {
+    collection: 'wooRequests',
+    field: 'expiresAt',
+    // `hosts/{hostId}/wooRequests`: each call an app made to the store's
+    // `/wp-json` surface — method, path, query keys, status (`woo-route.ts`).
+    why: 'WooCommerce-connector request log, 30 days',
+  },
 ])
