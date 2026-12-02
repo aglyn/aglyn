@@ -257,6 +257,20 @@ registerSiteEditContextResolver(async ({ path }) =>
     : undefined,
 )
 
+// A dataset record page (AGL-4264), answered the way the data plugin answers
+// it: the record template, the dataset's name, and the record's editor on the
+// site's Data page. No noun, so the bar says "entry" as on a blog post.
+registerSiteEditContextResolver(async ({ path }) =>
+  path === '/projects/roof-panel'
+    ? {
+        templateScreenId: 'screen-1',
+        collectionName: 'Portfolio projects',
+        entry: true,
+        recordEditPath: '/data/ds-1/records/rec-1',
+      }
+    : undefined,
+)
+
 function contextRequest(token = 'good-token', path = '/about'): Request {
   return new Request('https://www.aglyn.com/api/edit-context', {
     method: 'POST',
@@ -468,6 +482,28 @@ describe('/api/edit-context extended payload (AGL-1829)', () => {
     )
     expect(payload.entryEditUrl).toBe(
       'https://app.aglyn.com/acme/hosts/www/products/catalog?product=prod-9',
+    )
+  })
+
+  it('names the dataset and links template + record on a record page (AGL-4264)', async () => {
+    // A record template's page is in no routing map and no content
+    // collection: before this it was "Unrouted page" with no edit link.
+    const payload = await (
+      await POST(contextRequest('good-token', '/projects/roof-panel'))
+    ).json()
+    expect(payload.screenId).toBe('screen-1')
+    expect(payload.screenName).toBe('About')
+    expect(payload.collectionName).toBe('Portfolio projects')
+    expect(payload.collectionEntry).toBe(true)
+    expect(payload.entryNoun).toBeNull()
+    expect(payload.builtInPage).toBe(false)
+    // "Edit template": the template's Besigner at the served version.
+    expect(payload.editUrl).toBe(
+      'https://app.aglyn.com/acme/hosts/www/screens/screen-1/versions/v-live/besigner',
+    )
+    // "Edit this entry": the record's own page on the site's Data page.
+    expect(payload.entryEditUrl).toBe(
+      'https://app.aglyn.com/acme/hosts/www/data/ds-1/records/rec-1',
     )
   })
 

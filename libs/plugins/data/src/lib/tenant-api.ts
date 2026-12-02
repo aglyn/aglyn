@@ -15,7 +15,10 @@
  * limitations under the License.
  */
 
-import { registerSitePageResolver } from '@aglyn/aglyn/server'
+import {
+  registerSiteEditContextResolver,
+  registerSitePageResolver,
+} from '@aglyn/aglyn/server'
 
 /**
  * The data plugin's published-site surface (AGL-3475): record pages, served
@@ -32,5 +35,11 @@ export function registerDataTenantApi(): void {
     (await import('./record-pages/record-page-resolver.server')).recordPageResolver(
       context,
     ),
+  )
+  // What the admin edit bar names a record page, and where it edits it.
+  registerSiteEditContextResolver(async (context) =>
+    (
+      await import('./record-pages/record-page-resolver.server')
+    ).recordPageEditContextResolver(context),
   )
 }
