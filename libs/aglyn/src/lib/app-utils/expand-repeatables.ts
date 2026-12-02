@@ -20,6 +20,7 @@ import {
   applyRepeatQuery,
   parseRepeatFilter,
   parseRepeatSort,
+  type RepeatQueryWhere,
 } from './repeat-query'
 import {
   NODE_HIDE_IF_PROP,
@@ -253,6 +254,75 @@ export const repeatKey = (node: unknown): string => {
   const connection = props?.[REPEAT_CONNECTION_PROP]
   const value = typeof connection === 'string' ? connection.trim() : ''
   return value ? `${REPEAT_CONNECTION_KEY_PREFIX}${value}` : ''
+}
+
+/**
+ * What {@link repeatReadKey} puts between a dataset key and the filter it
+ * carries. A unit separator, which no stored key or typed dataset name holds,
+ * so a key with a filter never names a dataset of its own.
+ */
+const REPEAT_READ_KEY_FILTER_MARK = '\x1ffilter\x1f'
+
+/**
+ * The key a repeat's ROWS are read and answered under: its {@link repeatKey},
+ * plus its `repeatFilter` when it repeats over a dataset and the filter can be
+ * read.
+ *
+ * A dataset's rows are a bounded window ({@link REPEAT_MAX_RECORDS}), and a
+ * filter applied only after that window is a filter over the first records,
+ * not over the dataset: on a record template whose repeat lists
+ * `slug == {{item.slug}}`, every record past the window rendered nothing.
+ * Carrying the filter in the key lets the reader apply it BEFORE the window,
+ * and keeps two repeats over one dataset with different filters from sharing
+ * one answer.
+ *
+ * Asked of the tree AFTER the page's record is put into the filters
+ * ({@link substituteRepeatFilterRecordTokens}). A filter still holding a
+ * `{{token}}` — the besigner's canvas, where the template is what is edited —
+ * keeps the plain key, as does a connection repeat, whose rows are one
+ * record's. The expansion falls back to the plain key, so a caller that reads
+ * rows by {@link repeatKeys} renders exactly what it did before.
+ */
+export function repeatReadKey(node: unknown): string {
+  const key = repeatKey(node)
+  if (!key || key.startsWith(REPEAT_CONNECTION_KEY_PREFIX)) return key
+  const props = (node as { props?: Record<string, unknown> } | null)?.props
+  const where = parseRepeatFilter(String(props?.['repeatFilter'] ?? ''))
+  if (!where || where.value.includes('{{')) return key
+  return `${key}${REPEAT_READ_KEY_FILTER_MARK}${where.fieldId} ${where.op} ${where.value}`
+}
+
+/**
+ * A {@link repeatReadKey} taken apart: the dataset key, and the filter the
+ * reader applies before its window, when the key carries one.
+ */
+export function parseRepeatReadKey(readKey: string): {
+  key: string
+  where?: RepeatQueryWhere
+} {
+  const at = readKey.indexOf(REPEAT_READ_KEY_FILTER_MARK)
+  if (at < 0) return { key: readKey }
+  const key = readKey.slice(0, at)
+  const where = parseRepeatFilter(
+    readKey.slice(at + REPEAT_READ_KEY_FILTER_MARK.length),
+  )
+  return where ? { key, where } : { key }
+}
+
+/**
+ * Every {@link repeatReadKey} this tree repeats over, sorted and without
+ * repeats: what a composition asks the repeat-rows contract for when it hands
+ * the answer to {@link expandRepeatables}.
+ */
+export function repeatReadKeys(
+  nodes: Record<NodeId, unknown> | null | undefined,
+): string[] {
+  const keys = new Set<string>()
+  for (const node of Object.values(nodes ?? {})) {
+    const key = repeatReadKey(node)
+    if (key) keys.add(key)
+  }
+  return [...keys].sort()
 }
 
 /**
@@ -566,7 +636,7 @@ export function repeatKeys(
  *   `rep__{id}__0__{id}`. Run this AFTER `composeReusableComponentNodes` and
  *   BEFORE binding resolution.
  * - Rows are the node's {@link repeatedRecords}, looked up under its
- *   {@link repeatKey}.
+ *   {@link repeatReadKey}, else its {@link repeatKey}.
  * - An element of a copy whose `hideIf` / `hideUnless` is bound to a
  *   `{{item.*}}` token is left out of that copy, with everything inside it,
  *   when the record's value says so (AGL-4212).
@@ -603,7 +673,10 @@ export function expandRepeatables<N extends AglynNodeSchema = AglynNodeSchema>(
 
   const next: Record<NodeId, N> = { ...nodes }
   for (const [repeatId, repeated] of repeatIds) {
-    const dataset = rowsByKey[repeatKey(repeated)]
+    // The rows read with this repeat's filter, when its reader was asked
+    // for them (`repeatReadKeys`), else the dataset's plain window.
+    const dataset =
+      rowsByKey[repeatReadKey(repeated)] ?? rowsByKey[repeatKey(repeated)]
     const records = repeatedRecords(repeated, dataset)
     const self = repeatScope(repeated) === 'self'
     // The copies' parent: the node itself, or — for a self-scoped node — the

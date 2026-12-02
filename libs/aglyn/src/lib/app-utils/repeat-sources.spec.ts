@@ -28,6 +28,7 @@ import {
   repeatSourceOf,
   type RepeatSource,
 } from './repeat-sources'
+import { repeatReadKey } from './expand-repeatables'
 
 const source = (id: string, keyProp: string, options?: unknown[]): RepeatSource => ({
   id,
@@ -48,8 +49,18 @@ describe('repeatSourceOf (AGL-4212)', () => {
     expect(repeatSourceOf({ props: { repeatConnection: ' acme.reviews/google ' } })).toEqual({
       source: expect.objectContaining({ id: 'connections' }),
       key: 'acme.reviews/google',
+      readKey: 'acme.reviews/google',
     })
     expect(repeatSourceOf({ props: {} })).toBeUndefined()
+  })
+
+  it('reads a filtered dataset repeat under its read key, and names its stored key', () => {
+    unregister.push(registerRepeatSource(source('datasets', 'repeatDataset')))
+    const node = { props: { repeatDataset: ' Media ', repeatFilter: 'slug == launch' } }
+    const repeat = repeatSourceOf(node)
+    expect(repeat?.key).toBe('Media')
+    expect(repeat?.readKey).toBe(repeatReadKey(node))
+    expect(repeat?.readKey).not.toBe('Media')
   })
 
   it('prefers the key the page expands by, whichever source registered first', () => {
