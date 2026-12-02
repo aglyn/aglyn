@@ -647,22 +647,22 @@ export function estimateMonthlyUsageCost(
 ): UsageCostEstimate {
   const bands = meteredBands()
   const storageBytes = hosts.reduce(
-    (sum, host) => sum + Math.max(0, host.storageBytes || 0),
+    (sum, snapshot) => sum + Math.max(0, snapshot.storageBytes || 0),
     0,
   )
   const pageViews = hosts.reduce(
-    (sum, host) => sum + Math.max(0, host.pageViews || 0),
+    (sum, snapshot) => sum + Math.max(0, snapshot.pageViews || 0),
     0,
   )
   const mediaBandwidthBytes = hosts.reduce(
-    (sum, host) => sum + Math.max(0, host.mediaBandwidthBytes || 0),
+    (sum, snapshot) => sum + Math.max(0, snapshot.mediaBandwidthBytes || 0),
     0,
   )
   const meters: Record<string, number> = Object.fromEntries(
     bands.map((band) => [
       band.id,
       hosts.reduce(
-        (sum, host) => sum + Math.max(0, host.meters?.[band.id] || 0),
+        (sum, snapshot) => sum + Math.max(0, snapshot.meters?.[band.id] || 0),
         0,
       ),
     ]),
