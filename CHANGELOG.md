@@ -9,6 +9,19 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.35.0 — 2026-12-02
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.34.2...v1.35.0)
+
+### Added
+
+- **ios:** quiet notification permission for Aglyn POS at sign-in ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **native:** decide when an install asks for notification permission quietly or in full ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+
+### Fixed
+
+- **data:** the admin bar names a record page and links its template and record ([AGL-4264](https://linear.app/aglyn/issue/AGL-4264))
+
 ## v1.34.2 — 2026-12-02
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.34.1...v1.34.2)

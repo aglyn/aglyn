@@ -414,6 +414,25 @@ describe('AdminBar top chrome (AGL-1829)', () => {
     expect(linkByText('Edit template').href).toBe(CONTEXT_RESPONSE.editUrl)
   })
 
+  it('names a dataset record page and links the record beside its template (AGL-4264)', async () => {
+    await renderReadyBar({
+      screenName: 'Project page template',
+      collectionName: 'Portfolio projects',
+      collectionEntry: true,
+      entryNoun: null,
+      builtInPage: false,
+      entryEditUrl: 'https://app.aglyn.com/acme/hosts/www/data/ds-1/records/rec-1',
+    })
+    expect(
+      screen.getByText('Portfolio projects entry · Project page template'),
+    ).toBeTruthy()
+    expect(screen.queryByText('Unrouted page')).toBeNull()
+    expect(linkByText('Edit this entry').href).toBe(
+      'https://app.aglyn.com/acme/hosts/www/data/ds-1/records/rec-1',
+    )
+    expect(linkByText('Edit template').href).toBe(CONTEXT_RESPONSE.editUrl)
+  })
+
   it('names a built-in product page and offers the product alone', async () => {
     await renderReadyBar({
       screenId: null,

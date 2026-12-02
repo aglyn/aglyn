@@ -75,7 +75,9 @@ From left to right:
 - the **page** you're on. A blog post or another collection page shows the collection
   and the template page that renders it, such as *Blog entry · Post*. A product's page
   shows *Product* and the product template, such as *Product · Product detail*, or
-  *Product · Built-in page* when the store has no product template. An address no page
+  *Product · Built-in page* when the store has no product template. A dataset's
+  [record page](../../content-and-data/datasets/overview.md#record-pages) shows the dataset
+  and its record template, such as *Projects entry · Project page*. An address no page
   serves shows *Unrouted page*.
 - **Draft changes**, when the page has a version newer than the one that's live.
 - **Edit this page**, which opens the Besigner on that page, at the version the site is
@@ -84,7 +86,8 @@ From left to right:
   the entry itself — its text, cover and author — in the console's content editor. On a
   product's page the same pair reads **Edit template** and **Edit this product**, which
   opens the product in the Catalog; with no product template there is only **Edit this
-  product**.
+  product**. On a record page it reads **Edit template**, which opens the record
+  template, and **Edit this entry**, which opens that record on the site's **Data** page.
 - today's page views across the site, and on **Pro+** how many of them were of this page,
   as in *120 views today · 18 on this page*. Days are counted in UTC. It opens the site's
   analytics.
