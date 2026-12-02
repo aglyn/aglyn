@@ -21,10 +21,15 @@ content on the marketing site and is written separately.
 - **admin:** moving a site to another organization takes its site-only datasets ([AGL-4260](https://linear.app/aglyn/issue/AGL-4260))
 - **media:** folder cards count files and subfolders as items ([AGL-4254](https://linear.app/aglyn/issue/AGL-4254))
 - **apple/media:** solid move toast and folder counts that follow a move ([AGL-4254](https://linear.app/aglyn/issue/AGL-4254))
+- **android/media:** folder counts follow a move, delete or restore from a file's detail ([AGL-4254](https://linear.app/aglyn/issue/AGL-4254))
 
 ### Added
 
 - **media:** store image originals optimized at upload ([AGL-4259](https://linear.app/aglyn/issue/AGL-4259))
+- **media:** compress images on upload is a setting, with a permission to opt out ([AGL-4259](https://linear.app/aglyn/issue/AGL-4259))
+- **mui:** an Image's link opens in a new tab like a Link Container's ([AGL-4261](https://linear.app/aglyn/issue/AGL-4261))
+- **ai:** page-content API takes record links in a repeat and a Link Container ([AGL-4261](https://linear.app/aglyn/issue/AGL-4261))
+- **ai:** page-content API reads and edits record templates, binds hideIf/hideUnless ([AGL-4261](https://linear.app/aglyn/issue/AGL-4261))
 
 ## v1.34.0 — 2026-12-01
 
