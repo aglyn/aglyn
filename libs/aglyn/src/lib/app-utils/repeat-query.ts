@@ -21,9 +21,11 @@
  * over, whatever source supplied them — the canvas preview and the published
  * page's expansion run the same one. Deliberately evaluated IN MEMORY over
  * the already-bounded reads (`REPEAT_MAX_RECORDS`): this sidesteps
- * inequality-filter and composite-index constraints entirely, at the
- * documented cost that rows beyond the fetch bound are never considered. The
- * bound is explicit, never silently unbounded.
+ * inequality-filter and composite-index constraints entirely. A repeat's
+ * filter also rides the key its rows are read under (`repeatReadKey`), so the
+ * reader applies it over a deeper bounded read BEFORE the window, and records
+ * past the first window can match. The bound is explicit, never silently
+ * unbounded.
  */
 
 export type RepeatQueryOp =

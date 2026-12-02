@@ -111,7 +111,9 @@ export function useRepeatPreview(node: unknown): RepeatPreview | undefined {
     return repeat
       ? {
           sourceId: repeat.source.id,
-          key: repeat.key,
+          // Read with the node's filter when the page reads it so; the
+          // answer is filed, and looked up below, under the same key.
+          key: repeat.readKey,
           label: repeat.source.label,
           keyProp: repeat.source.keyProp,
         }
