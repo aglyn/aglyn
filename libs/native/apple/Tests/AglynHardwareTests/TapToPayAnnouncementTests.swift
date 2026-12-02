@@ -91,15 +91,16 @@ final class TapToPayAnnouncementTests: XCTestCase {
     XCTAssertTrue(presenter.request(offered: true, uid: "u1", saleInProgress: false, active: true), "the register asks again")
   }
 
-  func testItIsRememberedOnlyOnceOnScreen() {
+  func testItIsRememberedOnlyOnceThePersonClosesIt() {
     let store = MemoryStore()
     var presenter = TapToPayAnnouncementPresenter(announcement: TapToPayAnnouncement(store: store))
     XCTAssertTrue(presenter.request(offered: true, uid: "u1", saleInProgress: false, active: true))
-    presenter.appeared(uid: "u1")
+    presenter.appeared()
     XCTAssertEqual(presenter.state, .onScreen)
-    XCTAssertEqual(store.keys, [TapToPayAnnouncement.key(uid: "u1")])
+    XCTAssertTrue(store.keys.isEmpty, "beginning to appear is not seen")
     XCTAssertFalse(presenter.refused(), "an announcement on screen is never taken back as refused")
-    XCTAssertEqual(store.keys.count, 1)
+    presenter.closedByPerson(uid: "u1")
+    XCTAssertEqual(store.keys, [TapToPayAnnouncement.key(uid: "u1")])
   }
 
   func testOnceSeenItIsNeverAskedForAgain() {
@@ -107,7 +108,8 @@ final class TapToPayAnnouncementTests: XCTestCase {
     var presenter = TapToPayAnnouncementPresenter(announcement: TapToPayAnnouncement(store: store))
     XCTAssertTrue(presenter.request(offered: true, uid: "u1", saleInProgress: false, active: true))
     XCTAssertFalse(presenter.request(offered: true, uid: "u1", saleInProgress: false, active: true), "one ask at a time")
-    presenter.appeared(uid: "u1")
+    presenter.appeared()
+    presenter.closedByPerson(uid: "u1")
     presenter.dismissed()
     XCTAssertEqual(presenter.state, .idle)
     XCTAssertFalse(presenter.request(offered: true, uid: "u1", saleInProgress: false, active: true))
@@ -138,6 +140,67 @@ final class TapToPayAnnouncementTests: XCTestCase {
         offered: true, uid: "u1", saleInProgress: false, active: true,
         now: asked + TapToPayAnnouncementPresenter.appearanceWindow))
     XCTAssertTrue(store.keys.isEmpty)
+  }
+
+  // MARK: Began to appear is not seen either (AGL-4061, 1.36.0)
+
+  /// The 1.36.0 watcher: `request` said no while an ask was still opening, and the watcher took that no for good. The
+  /// register then sat clear with the flag up, nothing on screen, and nothing left to ask again.
+  func testAWatcherRestartedWhileAnAskIsOpeningWaitsInsteadOfGivingUp() {
+    let store = MemoryStore()
+    var presenter = TapToPayAnnouncementPresenter(announcement: TapToPayAnnouncement(store: store))
+    let asked = ContinuousClock.now
+    XCTAssertEqual(presenter.next(offered: true, uid: "u1", saleInProgress: false, active: true, now: asked), .show)
+    // The watcher is cancelled (its trigger flipped and back) before the cover appears; the next one starts 600 ms on.
+    let restarted = asked + .milliseconds(700)
+    XCTAssertFalse(
+      presenter.request(offered: true, uid: "u1", saleInProgress: false, active: true, now: restarted),
+      "the 1.36.0 watcher returned here and never asked again")
+    XCTAssertEqual(presenter.state, .requested, "the ask is left open with nothing on screen")
+    XCTAssertEqual(
+      presenter.next(offered: true, uid: "u1", saleInProgress: false, active: true, now: restarted), .wait,
+      "still owed: look again")
+    XCTAssertEqual(
+      presenter.next(
+        offered: true, uid: "u1", saleInProgress: false, active: true,
+        now: asked + TapToPayAnnouncementPresenter.appearanceWindow),
+      .show, "the stale ask is given up and made again")
+    XCTAssertTrue(store.keys.isEmpty)
+  }
+
+  /// A cover that began to appear and was taken down with the register before the person closed it (the shell rebuilt
+  /// under it) is still owed, by this register and by the register built in its place.
+  func testACoverTakenDownBeforeThePersonClosedItIsAskedForAgain() {
+    let store = MemoryStore()
+    var presenter = TapToPayAnnouncementPresenter(announcement: TapToPayAnnouncement(store: store))
+    XCTAssertEqual(presenter.next(offered: true, uid: "u1", saleInProgress: false, active: true), .show)
+    presenter.appeared()
+    XCTAssertEqual(
+      presenter.next(offered: true, uid: "u1", saleInProgress: false, active: true), .wait,
+      "on screen and not closed: watched, not finished")
+    XCTAssertTrue(store.keys.isEmpty)
+    // The register built in its place starts with a fresh presenter and the same device memory.
+    var rebuilt = TapToPayAnnouncementPresenter(announcement: TapToPayAnnouncement(store: store))
+    XCTAssertEqual(rebuilt.next(offered: true, uid: "u1", saleInProgress: false, active: true), .show)
+    // The same register, its cover gone without the person closing it.
+    presenter.dismissed()
+    XCTAssertEqual(presenter.next(offered: true, uid: "u1", saleInProgress: false, active: true), .show)
+  }
+
+  func testTheWatchEndsOnlyWhenItCanNeverShowOrTheRegisterIsBusy() {
+    let store = MemoryStore()
+    var presenter = TapToPayAnnouncementPresenter(announcement: TapToPayAnnouncement(store: store))
+    XCTAssertEqual(presenter.next(offered: false, uid: "u1", saleInProgress: false, active: true), .done)
+    // A sale, a cover over the register, the background: each change of these restarts the watch.
+    XCTAssertEqual(presenter.next(offered: true, uid: "u1", saleInProgress: true, active: true), .done)
+    XCTAssertEqual(presenter.next(offered: true, uid: "u1", saleInProgress: false, active: false), .done)
+    XCTAssertEqual(presenter.next(offered: true, uid: nil, saleInProgress: false, active: true), .wait)
+    XCTAssertEqual(presenter.next(offered: true, uid: "", saleInProgress: false, active: true), .wait)
+    XCTAssertEqual(presenter.next(offered: true, uid: "u1", saleInProgress: false, active: true), .show)
+    presenter.appeared()
+    presenter.closedByPerson(uid: "u1")
+    presenter.dismissed()
+    XCTAssertEqual(presenter.next(offered: true, uid: "u1", saleInProgress: false, active: true), .done, "seen")
   }
 
   func testApplesWordsAreKeptAsApprovedAndTheNameIsNeverShortened() {
