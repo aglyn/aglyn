@@ -122,11 +122,17 @@ beforeEach(() => {
 const renderPage = () =>
   render(<BookingsConsolePage hostId="host-1" entitled org={ORG} />)
 
-const rowOf = (name: string) => {
-  let row: HTMLElement | null = screen.getByText(name)
-  while (row && !within(row).queryAllByRole('button', { name: 'Edit' }).length) row = row.parentElement
-  if (!row) throw new Error(`no row for ${name}`)
-  return row
+const rowOf = (name: string) => screen.getByRole('group', { name })
+
+/** Open a row's ⋮ menu and answer the menu. */
+const openMenu = (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name: `More actions for ${name}` }))
+  return screen.getByRole('menu')
+}
+
+const closeMenu = async () => {
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
 }
 
 describe('a draft service on the Bookings page (AGL-3616)', () => {
@@ -138,21 +144,24 @@ describe('a draft service on the Bookings page (AGL-3616)', () => {
     ]
   })
 
-  it('marks only the draft, and offers it Activate', () => {
+  it('marks only the draft, and offers it Activate', async () => {
     renderPage()
     expect(screen.getAllByText('Draft')).toHaveLength(1)
     expect(within(rowOf('Drafted visit')).getByText('Draft')).toBeTruthy()
-    expect(within(rowOf('Drafted visit')).getByRole('button', { name: 'Activate' })).toBeTruthy()
+    expect(within(openMenu('Drafted visit')).getByRole('menuitem', { name: 'Activate' })).toBeTruthy()
+    await closeMenu()
     // A service made before the field existed is live, like one marked so.
     for (const name of ['Live visit', 'Older visit']) {
-      expect(within(rowOf(name)).queryByRole('button', { name: 'Activate' })).toBeNull()
-      expect(within(rowOf(name)).getByRole('button', { name: 'Deactivate' })).toBeTruthy()
+      const menu = openMenu(name)
+      expect(within(menu).queryByRole('menuitem', { name: 'Activate' })).toBeNull()
+      expect(within(menu).getByRole('menuitem', { name: 'Deactivate' })).toBeTruthy()
+      await closeMenu()
     }
   })
 
   it('activates a draft with one field', async () => {
     renderPage()
-    fireEvent.click(within(rowOf('Drafted visit')).getByRole('button', { name: 'Activate' }))
+    fireEvent.click(within(openMenu('Drafted visit')).getByRole('menuitem', { name: 'Activate' }))
     await waitFor(() => expect(updateDoc).toHaveBeenCalledTimes(1))
     const [, payload] = (updateDoc as jest.Mock).mock.calls[0]
     expect(Object.keys(payload).sort()).toEqual(['status', 'updatedAt'])
@@ -162,7 +171,7 @@ describe('a draft service on the Bookings page (AGL-3616)', () => {
 
   it('sends a live service back to draft', async () => {
     renderPage()
-    fireEvent.click(within(rowOf('Older visit')).getByRole('button', { name: 'Deactivate' }))
+    fireEvent.click(within(openMenu('Older visit')).getByRole('menuitem', { name: 'Deactivate' }))
     await waitFor(() => expect(updateDoc).toHaveBeenCalledTimes(1))
     expect((updateDoc as jest.Mock).mock.calls[0][1].status).toBe('draft')
   })
@@ -203,5 +212,52 @@ describe('a paid service without Stripe (AGL-3853)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add service' }))
     fireEvent.change(screen.getByLabelText('Price (USD, 0 = free)'), { target: { value: '0' } })
     expect(screen.queryByText(/Visitors can't book a paid service/)).toBeNull()
+  })
+})
+
+/**
+ * The Services list's rows (2026-12-01): a row opens the service's editor,
+ * and every action sits in one ⋮ menu that is the same on every row.
+ */
+describe('the Services list rows', () => {
+  beforeEach(() => {
+    collections['services'] = [
+      { ...serviceDocs[0], $id: 'svc-draft', name: 'Drafted visit', status: 'draft' },
+      { ...serviceDocs[0], $id: 'svc-live', name: 'Live visit', status: 'active' },
+    ]
+  })
+
+  it('gives every row one ⋮ menu and no inline action buttons', () => {
+    renderPage()
+    for (const name of ['Drafted visit', 'Live visit']) {
+      expect(screen.getByRole('button', { name: `More actions for ${name}` })).toBeTruthy()
+    }
+    for (const name of ['Edit', 'Activate', 'Deactivate', 'Delete']) {
+      expect(screen.queryByRole('button', { name })).toBeNull()
+    }
+  })
+
+  it('holds Edit, the status move and Delete, in that order', () => {
+    renderPage()
+    const labels = within(openMenu('Live visit'))
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent)
+    expect(labels).toEqual(['Edit', 'Deactivate', 'Delete'])
+  })
+
+  it('opens the service’s editor from a click on its row, and not from its menu', async () => {
+    renderPage()
+    openMenu('Live visit')
+    expect(screen.queryByText('Edit service')).toBeNull()
+    await closeMenu()
+    fireEvent.click(screen.getByText('Live visit'))
+    expect(await screen.findByText('Edit service')).toBeTruthy()
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Live visit')
+  })
+
+  it('opens the editor from the menu’s Edit too', async () => {
+    renderPage()
+    fireEvent.click(within(openMenu('Drafted visit')).getByRole('menuitem', { name: 'Edit' }))
+    expect(await screen.findByText('Edit service')).toBeTruthy()
   })
 })

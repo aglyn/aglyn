@@ -40,6 +40,34 @@ class SitePageTrafficTest {
   }
 
   @Test
+  fun aBuiltInPageIsNamedTheCoresAheadOfTheRoutingMap() {
+    val routed = context.copy(routes = mapOf("mine" to "signin"))
+    assertEquals(PagePathClass.BuiltIn("Sign in"), classifyPagePath("/signin", routed))
+    assertEquals(PagePathClass.BuiltIn("Reset password"), classifyPagePath("/recover/", context))
+    assertEquals(PagePathClass.BuiltIn("Search"), classifyPagePath("/search", context))
+    assertEquals(PagePathClass.BuiltIn("Order status"), classifyPagePath("/order-status", context))
+    val label = sitePageLabel(
+      "/search", PagePathClass.BuiltIn("Search"), SitePageFacts(emptyMap(), "https://a.aglyn.app", emptyList()), SitePageFound(),
+    )
+    assertEquals(SitePageGroup.BUILT_IN, label.group)
+    assertEquals("Search", label.title)
+    assertNull(label.note)
+    assertEquals("https://a.aglyn.app/search", label.liveUrl)
+  }
+
+  @Test
+  fun topPagesNameThePathTheWayTheConsoleDoes() {
+    val product = SitePageLabel("/products/nova", SitePageGroup("record:products", "Products"), "Nova")
+    assertEquals("Nova · Products", topPageName("/products/nova", product, withKind = true))
+    assertEquals("Nova", topPageName("/products/nova", product, withKind = false))
+    assertEquals("/products/nova", topPageName("products/nova", null, withKind = true))
+    val gone = SitePageLabel("/wp-admin", SitePageGroup.OTHER, "/wp-admin", note = "No page answers this address now")
+    assertEquals("/wp-admin", topPageName("/wp-admin", gone, withKind = true))
+    val removed = SitePageLabel("/products/old", SitePageGroup("record:products", "Products"), "/products/old")
+    assertEquals("/products/old", topPageName("/products/old", removed, withKind = true))
+  }
+
+  @Test
   fun anythingElseIsNotAPageOfTheSiteNow() {
     assertEquals(PagePathClass.Other, classifyPagePath("/wp-admin", context))
     assertEquals(PagePathClass.Other, classifyPagePath("/products/a/b", context))

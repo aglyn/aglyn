@@ -76,7 +76,12 @@ import {
   ListQueryNotices,
   listQueryRefusals,
 } from '@aglyn/shared-ui-jsx/components/list-query-notices.component'
-import { ListTable } from '@aglyn/shared-ui-jsx/components/list-table.component'
+import {
+  ListRowActions,
+  ListTable,
+  listActionsColumn,
+} from '@aglyn/shared-ui-jsx/components/list-table.component'
+import { mdiLockOpenOutline } from '@aglyn/shared-data-mdi'
 import { listFilterGridColumns } from '@aglyn/shared-ui-jsx/const/list-grid-filter'
 import { useListGridFilter } from '@aglyn/shared-ui-jsx/hooks/use-list-grid-filter'
 import { useListColumnSort } from '@aglyn/shared-ui-jsx/hooks/use-list-column-sort'
@@ -588,25 +593,28 @@ function AdminMediaQuarantine() {
         },
         { field: 'state', headerName: 'State' },
         { field: 'kind', headerName: 'Key kind' },
-        {
-          field: 'release',
-          headerName: '',
-          width: 110,
-          sortable: false,
-          filterable: false,
-          hideable: false,
-          disableColumnMenu: true,
-          renderCell: ({ row }: { row: DenyListRow }) => (
-            <Button
-              size="small"
-              color="success"
-              disabled={busy || !canWrite}
-              onClick={() => void releaseKey(row.key)}
-            >
-              {'Release'}
-            </Button>
+        // An entry has no page, so its row opens nothing; Release sits in
+        // its ⋮ menu, named for the key it lifts.
+        listActionsColumn(
+          (row: DenyListRow) => (
+            <ListRowActions
+              label={row.key}
+              items={[
+                {
+                  key: 'release',
+                  label: 'Release',
+                  icon: { path: mdiLockOpenOutline.path },
+                  disabled: busy || !canWrite,
+                  disabledReason: canWrite
+                    ? undefined
+                    : 'Releasing requires the super staff role',
+                  onClick: () => void releaseKey(row.key),
+                },
+              ]}
+            />
           ),
-        },
+          { width: 64 },
+        ),
       ] as GridColDef<DenyListRow>[] as GridColDef[],
       DENY_FILTER_FIELDS,
       DENY_FILTER_OPTIONS,

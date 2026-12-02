@@ -36,6 +36,7 @@ import {
   stripeAccountPrefill,
   type StripePrefillHost,
 } from './connect-prefill'
+import { connectAppReturn, connectAppReturnUrls, connectRequestOrigin } from './connect-return'
 
 /** A Stripe refusal, carrying the HTTP status so a caller can tell a bad parameter from an outage. */
 class StripeRequestError extends Error {
@@ -69,6 +70,20 @@ async function stripe(path: string, params?: URLSearchParams) {
 }
 
 /**
+ * Stripe is still checking what the owner submitted (AGL-4061): the account
+ * names fields under `pending_verification`, or Stripe disabled it for that
+ * reason. Says nothing about whether the owner has more to do.
+ */
+export function stripeIsVerifying(account: unknown): boolean {
+  const requirements = (account as any)?.requirements
+  return (
+    (Array.isArray(requirements?.pending_verification) &&
+      requirements.pending_verification.length > 0) ||
+    requirements?.disabled_reason === 'requirements.pending_verification'
+  )
+}
+
+/**
  * Merchant payments onboarding (AGL-284): a Stripe account for storefront
  * selling, the store's own full Stripe account for every new setup
  * (`DIRECT_CHARGE_ACCOUNT_PARAMS`, AGL-4245 for the prefill). Same account
@@ -77,6 +92,18 @@ async function stripe(path: string, params?: URLSearchParams) {
  * marketplace-profile prerequisite — commerce merchants aren't necessarily
  * publishers. Only the owning org's owner may onboard (payouts land on
  * their account). 501 without Stripe env.
+ *
+ * Two optional body fields (AGL-4061), each refused unless it is the one
+ * value it may be:
+ *  - `sync: true` re-reads the account from Stripe and records what it says,
+ *    as a status check always has, but creates no account, writes nothing to
+ *    Stripe and mints no link. An app asks it whenever the owner may have
+ *    just finished Stripe's form, so a store's readiness never waits on the
+ *    `account.updated` webhook.
+ *  - `returnTo: 'app'` (or `'pos-app'`, Aglyn POS on Android) mints the
+ *    onboarding link with this route's app return (`connect-return.ts`),
+ *    which closes the app's secure browser, instead of the console's
+ *    Payments page.
  */
 export const connectHandler: PluginApiHandler = async (req, res) => {
   if (req.method !== 'POST') {
@@ -96,6 +123,14 @@ export const connectHandler: PluginApiHandler = async (req, res) => {
     typeof req.body === 'string' ? JSON.parse(req.body) : (req.body ?? {})
   const hostId = String(body.hostId ?? '')
   if (!hostId) return res.status(400).json({ error: 'Missing hostId' })
+  if (body.sync !== undefined && body.sync !== true) {
+    return res.status(400).json({ error: 'Unknown sync' })
+  }
+  const returnTo = connectAppReturn(body.returnTo)
+  if (body.returnTo !== undefined && !returnTo) {
+    return res.status(400).json({ error: 'Unknown returnTo' })
+  }
+  const sync = body.sync === true
 
   try {
     const decoded = await firebaseAdmin.app().auth().verifyIdToken(idToken)
@@ -189,7 +224,7 @@ export const connectHandler: PluginApiHandler = async (req, res) => {
       // site's details on the way back in. Only the fields the account does
       // not hold yet, so nothing typed in Stripe is overwritten, and any
       // failure is logged and setup carries on.
-      if (account && account.details_submitted !== true) {
+      if (account && account.details_submitted !== true && !sync) {
         const missing = missingBusinessProfilePrefill(await readPrefill(), account)
         if (Object.keys(missing).length) {
           try {
@@ -203,6 +238,17 @@ export const connectHandler: PluginApiHandler = async (req, res) => {
           }
         }
       }
+    }
+    if (sync && (!accountId || replacedAccountId)) {
+      // Nothing in this mode to read: a status check never creates one.
+      return res.status(200).json({
+        accountId: null,
+        chargesEnabled: false,
+        payoutsEnabled: false,
+        needsDetails: false,
+        detailsSubmitted: false,
+        verifying: false,
+      })
     }
     if (!accountId || replacedAccountId) {
       // The seller's OWN Stripe account (direct charges): Stripe bills it,
@@ -346,7 +392,17 @@ export const connectHandler: PluginApiHandler = async (req, res) => {
       },
       { merge: true },
     )
-    const origin = req.headers.origin ?? `https://${req.headers.host}`
+    if (sync) {
+      return res.status(200).json({
+        accountId,
+        chargesEnabled,
+        payoutsEnabled,
+        needsDetails,
+        detailsSubmitted: account?.details_submitted === true,
+        verifying: stripeIsVerifying(account),
+      })
+    }
+    const origin = connectRequestOrigin(req)
     // Stripe bakes these into the onboarding link, so they have to be real
     // console paths. They were `/{hostDocId}/products` — the pre-AGL-621/622
     // shape — so finishing Connect onboarding dropped the seller on a 404
@@ -376,8 +432,12 @@ export const connectHandler: PluginApiHandler = async (req, res) => {
         new URLSearchParams({
           account: accountId as string,
           type: 'account_onboarding',
-          refresh_url: `${paymentsUrl}?${CONNECT_RETURN_PARAM}=refresh`,
-          return_url: `${paymentsUrl}?${CONNECT_RETURN_PARAM}=done`,
+          ...(returnTo
+            ? connectAppReturnUrls(origin, returnTo)
+            : {
+                refresh_url: `${paymentsUrl}?${CONNECT_RETURN_PARAM}=refresh`,
+                return_url: `${paymentsUrl}?${CONNECT_RETURN_PARAM}=done`,
+              }),
         }),
       )
     // A CONNECTED MERCHANT STILL NEEDS A DOOR INTO STRIPE.

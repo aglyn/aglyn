@@ -128,7 +128,7 @@ const renderPage = () =>
 
 /** Open the stored row's editor and press the dialog's save. */
 function editFirstServiceAndSave() {
-  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  fireEvent.click(screen.getByRole('group', { name: 'Consultation' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save service' }))
 }
 
@@ -261,7 +261,7 @@ describe('the booking price says what it does not include (AGL-2028)', () => {
    */
   it('says it on an existing service as well as a new one', () => {
     renderPage()
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    fireEvent.click(screen.getByRole('group', { name: 'Consultation' }))
     expect(screen.getByText(/no tax is added/i)).toBeTruthy()
   })
 })

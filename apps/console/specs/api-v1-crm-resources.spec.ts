@@ -1484,6 +1484,48 @@ describe('/v1/activities', () => {
     expect(call1).toMatchObject({ mediaIds: ['m-1'], transcript: 'Thanks for the time.' })
   })
 
+  it('names everyone else on a call, each a contact, never its own contactId (AGL-4258)', async () => {
+    mockDocs.set(`${ORG}/contacts/c-2`, { email: 'blake@example.com' })
+    const note = await call('POST', 'activities', {
+      kind: 'note',
+      body: 'Prefers mornings',
+      contactId: 'c-1',
+      participantIds: ['c-2'],
+      consentSiteId: 'host-1',
+    })
+    expect((await json(note)).error.fields.participantIds).toMatch(/call or a meeting/)
+
+    const stranger = await call('POST', 'activities', {
+      kind: 'call',
+      body: 'Three-way call',
+      contactId: 'c-1',
+      participantIds: ['c-nobody'],
+      consentSiteId: 'host-1',
+    })
+    expect((await json(stranger)).error.fields.participantIds).toMatch(/No such contact/)
+
+    const logged = await json(
+      await call('POST', 'activities', {
+        kind: 'call',
+        body: 'Three-way call',
+        contactId: 'c-1',
+        participantIds: ['c-2', 'c-1', 'c-2'],
+        consentSiteId: 'host-1',
+      }),
+    )
+    expect(logged).toMatchObject({ contactId: 'c-1', participantIds: ['c-2'] })
+
+    const cleared = await json(
+      await call('PATCH', `activities/${logged.id}`, { participantIds: null }),
+    )
+    expect(cleared).toMatchObject({ participantIds: [] })
+    expect(mockDocs.get(`${ACTIVITIES}/${logged.id}`)).not.toHaveProperty('participantIds')
+    const added = await json(
+      await call('PATCH', `activities/${logged.id}`, { participantIds: ['c-2'] }),
+    )
+    expect(added).toMatchObject({ participantIds: ['c-2'], body: 'Three-way call' })
+  })
+
   it('must hang off something, defaults at and byUid, and is write-once', async () => {
     const orphan = await call('POST', 'activities', { body: 'Called', consentSiteId: 'host-1' })
     expect(orphan.status).toBe(400)

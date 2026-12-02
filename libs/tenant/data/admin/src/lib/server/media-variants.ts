@@ -203,37 +203,83 @@ export async function encodeMediaDisplay(
   const carriesMetadata = Boolean(metadata.exif || metadata.xmp || metadata.iptc)
   if (!oversize && !oriented && !carriesMetadata) return null
 
-  let pipeline = sharp(source).rotate()
-  if (oversize) {
-    pipeline = pipeline.resize({
-      width: MEDIA_DELIVERY_MAX_EDGE,
-      height: MEDIA_DELIVERY_MAX_EDGE,
-      fit: 'inside',
-      withoutEnlargement: true,
-    })
-  }
-  pipeline =
-    contentType === 'image/png'
-      ? pipeline.png({
-          compressionLevel: 9,
-          // A palette PNG re-encoded as truecolor can triple in size.
-          palette: Boolean((metadata as { isPalette?: boolean }).isPalette),
-        })
-      : contentType === 'image/webp'
-        ? pipeline.webp({ ...MEDIA_VARIANT_WEBP_OPTIONS, quality: MEDIA_DISPLAY_QUALITY })
-        : pipeline.jpeg({ quality: MEDIA_DISPLAY_QUALITY, mozjpeg: true })
-  const { data, info } = await pipeline.toBuffer({ resolveWithObject: true })
+  const encoded = await encodeMediaRaster(sharp, source, contentType, metadata)
   // Only the privacy reason justifies a copy that is not smaller.
-  if (!carriesMetadata && data.length >= source.length) return null
+  if (!carriesMetadata && encoded.bytes.length >= source.length) return null
   return {
-    bytes: data,
+    bytes: encoded.bytes,
     copy: {
       contentType,
-      width: info.width,
-      height: info.height,
-      sizeBytes: data.length,
+      width: encoded.width,
+      height: encoded.height,
+      sizeBytes: encoded.bytes.length,
     },
   }
+}
+
+/**
+ * Re-encode a still image in its OWN format: upright, no larger than
+ * {@link MEDIA_DELIVERY_MAX_EDGE} on its long edge, and with no EXIF, XMP or
+ * IPTC (`sharp` writes none unless asked). The one encoder behind both the
+ * display copy (AGL-3486) and the optimized original an upload stores
+ * (`optimizeMediaOriginal`), so the two can never disagree about what
+ * "optimized" means.
+ *
+ * - **JPEG**: mozjpeg at {@link MEDIA_DISPLAY_QUALITY}.
+ * - **WebP**: the variants' effort at {@link MEDIA_DISPLAY_QUALITY}.
+ * - **PNG**: lossless, always. Zlib level 9; a palette only when the source
+ *   already was one (quantizing a truecolor PNG would change its pixels); an
+ *   alpha channel dropped only when every pixel is opaque, which changes no
+ *   pixel either. Encoded with and without adaptive row filtering and the
+ *   smaller kept: measured on a 2000x1219 photo PNG, filtering saved 28%; on a
+ *   2000x1219 UI screenshot it cost 14%, so neither setting wins alone.
+ *
+ * Callers decide whether the result is worth keeping; this always encodes.
+ */
+export async function encodeMediaRaster(
+  sharp: SharpFactory,
+  source: Buffer,
+  contentType: string,
+  /** The source's `metadata()`, when the caller already read it. */
+  known?: Awaited<ReturnType<Sharp['metadata']>>,
+): Promise<{ bytes: Buffer; width: number; height: number }> {
+  const metadata = known ?? (await sharp(source).metadata())
+  const oversize =
+    Math.max(metadata.width ?? 0, metadata.height ?? 0) > MEDIA_DELIVERY_MAX_EDGE
+  const pipeline = () => {
+    let next = sharp(source).rotate()
+    if (oversize) {
+      next = next.resize({
+        width: MEDIA_DELIVERY_MAX_EDGE,
+        height: MEDIA_DELIVERY_MAX_EDGE,
+        fit: 'inside',
+        withoutEnlargement: true,
+      })
+    }
+    return next
+  }
+  if (contentType === 'image/png') {
+    // A palette PNG re-encoded as truecolor can triple in size.
+    const palette = Boolean((metadata as { isPalette?: boolean }).isPalette)
+    const opaqueAlpha =
+      !palette && metadata.hasAlpha === true && (await sharp(source).stats()).isOpaque
+    const encode = (adaptiveFiltering: boolean) => {
+      const next = pipeline()
+      return (opaqueAlpha ? next.removeAlpha() : next)
+        .png({ compressionLevel: 9, adaptiveFiltering, palette })
+        .toBuffer({ resolveWithObject: true })
+    }
+    const plain = await encode(false)
+    const filtered = await encode(true)
+    const best = filtered.data.length < plain.data.length ? filtered : plain
+    return { bytes: best.data, width: best.info.width, height: best.info.height }
+  }
+  const { data, info } = await (
+    contentType === 'image/webp'
+      ? pipeline().webp({ ...MEDIA_VARIANT_WEBP_OPTIONS, quality: MEDIA_DISPLAY_QUALITY })
+      : pipeline().jpeg({ quality: MEDIA_DISPLAY_QUALITY, mozjpeg: true })
+  ).toBuffer({ resolveWithObject: true })
+  return { bytes: data, width: info.width, height: info.height }
 }
 
 /**

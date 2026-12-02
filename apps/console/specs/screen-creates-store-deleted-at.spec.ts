@@ -118,6 +118,8 @@ const NOT_SCREEN_CREATES: Readonly<Record<string, string>> = {
     'writes redirect rules; reads the host’s screens to refuse redirecting a published page (AGL-3745)',
   'libs/plugins/forms/src/lib/server/form-submit.ts':
     'writes submissions and counters; reads the page’s screen for the campaigns it is filed under (AGL-3461)',
+  'libs/plugins/data/src/lib/server/dataset-site-move.ts':
+    'copies a moving site’s datasets and records; reads the host’s screens map to name the pages that repeat over one (AGL-4260)',
   'libs/plugins/data/src/lib/record-pages/record-pages-route.ts':
     'writes a dataset’s record-page binding keyed by a template screen that exists (AGL-3475)',
   'apps/console/app/api/admin/retention-emails/route.ts':

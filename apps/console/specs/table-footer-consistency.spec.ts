@@ -929,9 +929,12 @@ const READS_A_CAPPED_COLLECTION =
  * same line the ordering guard above draws. `Box` is absent for the opposite
  * reason: it is the wrapper every non-list also uses, so including it bought
  * two more files and no more lists.
+ *
+ * `OpenableListRow` is the shared row a hand-drawn list's `Stack` became
+ * when its inline buttons moved into a ⋮ menu (2026-12-01).
  */
 const MAPS_INTO_ROWS =
-  /\.map\([\s\S]{0,400}?<(TableRow|ListItem|ListItemButton|Card|Paper|Accordion|Stack|Grid)\b/
+  /\.map\([\s\S]{0,400}?<(TableRow|ListItem|ListItemButton|Card|Paper|Accordion|Stack|Grid|OpenableListRow)\b/
 /**
  * `StaffListPagination` counts: it is `ListPagination` with the page size
  * fixed by the route behind it, and a check that missed it would report three

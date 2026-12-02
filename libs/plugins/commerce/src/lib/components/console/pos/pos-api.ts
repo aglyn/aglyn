@@ -80,6 +80,12 @@ export interface PosRegisterContext {
   smsReceipts: boolean
   /** Store credit other plugins keep, taken as a tender (AGL-3640). */
   credits?: Array<{ providerId: string; label: string; lookup: boolean }>
+  /** Whether the store has decided how it handles sales tax (AGL-4061); absent from an older server. */
+  taxDecided?: boolean
+  /** Whether this person may decide it ("Edit the site"). */
+  canDecideTax?: boolean
+  /** Decided, but the register refuses every sale anyway (AGL-2145), in the refusal's words. */
+  taxRefusal?: string | null
 }
 
 /** A store-credit account a staff lookup found (AGL-3640). */

@@ -96,7 +96,9 @@ How each host's player treats your visitors:
 - **Vimeo** always plays with its do-not-track option on, for every visitor.
 
 Turn on **Load the player with the page** for a page whose main content is this one
-video, such as the entry page of a video collection. Search engines list a video only
+video, such as the entry page of a video collection. On that page, put the **Video**
+element first, above the title: see
+[Make each entry a watch page](../site-templates/build-a-blog.md#video-watch-page). Search engines list a video only
 from a page like that, and they only find a player that is on the page when it loads.
 With the switch on, the host's player replaces the poster as soon as the page loads,
 without starting the video, for each visitor whose analytics consent your site has on

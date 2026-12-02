@@ -327,6 +327,9 @@ fun mediaSelection(current: Set<String>, anchor: String?, clicked: String, toggl
 /** "1 file", "3 files". */
 fun mediaFilesCount(count: Int): String = if (count == 1) "1 file" else "$count files"
 
+/** A folder's count: what is directly in it, its files and its subfolders, as the console's folder card reads it. */
+fun mediaFolderItemsCount(count: Int): String = if (count == 1) "1 item" else "$count items"
+
 /** What a bulk delete says it did, naming the files (the console's `deletedMediaMessage`, AGL-1461). */
 fun mediaDeletedMessage(names: List<String>): String = mediaNamedMessage("Deleted", names, "Nothing was deleted")
 

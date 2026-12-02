@@ -7,8 +7,8 @@ import com.aglyn.contracts.ScreenTrafficRow
  * `app-utils/page-traffic.ts` and `utils/site-page-labels.ts`. The table grouped views by SCREEN, and every product,
  * store collection and post renders through ONE template screen, so a store's catalog showed as one row named after its
  * template. Views now come from the day documents' per-path counts (`hosts/{id}/analytics/{day}.paths`) and the template
- * is only how a path gets its name. A path is classified in the site loader's order: a routed screen that is not a
- * template, then a plugin record at `/{segment}/{slug}`, then a content collection's list or entry, else an address
+ * is only how a path gets its name. A path is classified in the site loader's order: a core built-in page (sign-in,
+ * search), a routed screen that is not a template, a store built-in page, then a plugin record at `/{segment}/{slug}`, then a content collection's list or entry, else an address
  * nothing answers now. The Apple twin is AglynSite/SitePageTraffic.swift.
  */
 
@@ -17,6 +17,8 @@ const val SCREEN_ROOT_PATH = "/"
 
 /** What a counted path is, in the site loader's order. */
 sealed interface PagePathClass {
+  /** A page every site, or its store, serves at a fixed address: sign-in, site search, order status. */
+  data class BuiltIn(val title: String) : PagePathClass
   /** One of the site's own pages, routed at this path. */
   data class Page(val screenId: String) : PagePathClass
   /** A plugin's record page: `/{segment}/{slug}`. */
@@ -38,6 +40,27 @@ data class PagePathContext(
   val recordSegments: Set<String>,
   /** Slugs of the site's content collections. */
   val contentCollectionSlugs: Set<String>,
+)
+
+/**
+ * The pages every site serves at a fixed address, ahead of its own routing map (`CORE_BUILT_IN_PAGES`): a visit there is
+ * a real page, never an address nothing answers.
+ */
+val CORE_BUILT_IN_PAGES: Map<String, String> = mapOf(
+  "signin" to "Sign in",
+  "signup" to "Sign up",
+  "recover" to "Reset password",
+  "search" to "Search",
+)
+
+/**
+ * The pages the store serves at a fixed address with no page of the site behind them (the commerce plugin's
+ * `registerSiteBuiltInPage` calls): native has no plugin registry for site paths, so they are named here.
+ */
+val STORE_BUILT_IN_PAGES: Map<String, String> = mapOf(
+  "order-status" to "Order status",
+  "order-return" to "Start a return",
+  "pay-quote" to "Pay a quote",
 )
 
 /** A counted path in the routing map's form: no leading or trailing slash, no query, the root as `/`. */
@@ -88,10 +111,12 @@ private fun percentDecode(value: String): String {
 
 fun classifyPagePath(path: String, context: PagePathContext): PagePathClass {
   val normalized = normalizeCountedPath(path)
+  CORE_BUILT_IN_PAGES[normalized]?.let { return PagePathClass.BuiltIn(it) }
   // The first owner in key order: Firestore hands a map out sorted, as the console reads it.
   val owner = context.routes.entries.sortedBy { it.key }.firstOrNull { it.value == normalized }?.key
   if (owner != null && owner !in context.templateScreenIds) return PagePathClass.Page(owner)
   if (normalized == SCREEN_ROOT_PATH) return PagePathClass.Other
+  STORE_BUILT_IN_PAGES[normalized]?.let { return PagePathClass.BuiltIn(it) }
   val segments = normalized.split('/')
   if (segments.size == 2 && segments[0] in context.recordSegments) return PagePathClass.Record(segments[0], segments[1])
   if (segments[0] in context.contentCollectionSlugs) {
@@ -142,6 +167,7 @@ data class SitePathKind(
 data class SitePageGroup(val id: String, val label: String) {
   companion object {
     val PAGES = SitePageGroup("pages", "Pages")
+    val BUILT_IN = SitePageGroup("builtIn", "Built-in pages")
     val OTHER = SitePageGroup("other", "Other addresses")
   }
 }
@@ -231,6 +257,7 @@ fun sitePageLabel(path: String, found: PagePathClass, facts: SitePageFacts, read
   val shown = displayCountedPath(path)
   val live = facts.origin?.let { "$it${if (shown == "/") "" else shown}" }
   return when (found) {
+    is PagePathClass.BuiltIn -> SitePageLabel(shown, SitePageGroup.BUILT_IN, found.title, liveUrl = live)
     is PagePathClass.Page -> {
       val screen = read.screens[found.screenId]
       val title = listOf(text(screen?.get("displayName")), text(screen?.get("name"))).firstOrNull { it.isNotEmpty() } ?: if (shown == "/") "Home" else shown
@@ -278,4 +305,13 @@ fun sitePageGroups(rows: List<SitePageRow>): List<SitePageGroupTally> {
     tally[row.label.group] = one.copy(count = one.count + 1, views = one.views + row.views)
   }
   return tally.values.sortedWith(compareBy<SitePageGroupTally> { it.group == SitePageGroup.OTHER }.thenByDescending { it.views })
+}
+
+/**
+ * A top path as the console's Top pages names it (`TopListName`): the page, product or post by name, with its kind
+ * (`Home · Pages`), or its address while the name is unread or nothing answers it.
+ */
+fun topPageName(path: String, label: SitePageLabel?, withKind: Boolean): String {
+  if (label == null || label.group == SitePageGroup.OTHER || label.title == label.path) return displayCountedPath(path)
+  return if (withKind) "${label.title} · ${label.group.label}" else label.title
 }

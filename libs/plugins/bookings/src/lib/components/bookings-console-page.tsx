@@ -52,6 +52,16 @@ import {
 } from '../model/booking-price'
 import { AppLink, CardDisplay, HelpTip, useConfirmationContext } from '@aglyn/shared-ui-jsx'
 import QuotaReadoutComponent from '@aglyn/shared-ui-jsx/components/quota-readout.component'
+import { OpenableListRow } from '@aglyn/shared-ui-jsx/components/openable-list-row.component'
+import type { RowActionsMenuItem } from '@aglyn/shared-ui-jsx/components/row-actions-menu.component'
+import {
+  mdiCancel,
+  mdiCardAccountDetailsOutline,
+  mdiDeleteOutline,
+  mdiPencilOutline,
+  mdiToggleSwitchOffOutline,
+  mdiToggleSwitchOutline,
+} from '@aglyn/shared-data-mdi'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import { Timestamp } from '@aglyn/shared-util-timestamp'
 import {
@@ -536,6 +546,72 @@ export function BookingsConsolePage(props: ConsolePluginPageProps) {
     [confirm, hostId, enqueueSnackbar, user],
   )
 
+  const openService = (service: any) => () =>
+    setDraft({ id: service.$id, ...bookingServiceDraftFrom(service) })
+
+  /** A service row's ⋮ menu: the same four actions on every row. */
+  const serviceRowActions = (service: any): RowActionsMenuItem[] => {
+    const isDraft = bookingServiceStatus(service.status) === 'draft'
+    return [
+      {
+        key: 'edit',
+        label: 'Edit',
+        icon: { path: mdiPencilOutline.path },
+        onClick: openService(service),
+      },
+      isDraft
+        ? {
+            key: 'status',
+            label: 'Activate',
+            icon: { path: mdiToggleSwitchOutline.path },
+            onClick: handleServiceStatus(service, 'active'),
+          }
+        : {
+            key: 'status',
+            label: 'Deactivate',
+            icon: { path: mdiToggleSwitchOffOutline.path },
+            onClick: handleServiceStatus(service, 'draft'),
+          },
+      {
+        key: 'delete',
+        label: 'Delete',
+        icon: { path: mdiDeleteOutline.path },
+        destructive: true,
+        onClick: handleDeleteService(service),
+      },
+    ]
+  }
+
+  /**
+   * A booking row's ⋮ menu. A booking has no editor, so the row itself opens
+   * nothing. View in CRM is there only when the booker has a contact link.
+   */
+  const bookingRowActions = (booking: any): RowActionsMenuItem[] => {
+    const contactHref = contactHrefOf(booking.email)
+    const canceled = booking.status === 'canceled'
+    return [
+      ...(contactHref
+        ? [
+            {
+              key: 'crm',
+              label: 'View in CRM',
+              icon: { path: mdiCardAccountDetailsOutline.path },
+              href: contactHref,
+            },
+          ]
+        : []),
+      {
+        key: 'cancel',
+        label: 'Cancel booking',
+        icon: { path: mdiCancel.path },
+        destructive: true,
+        disabled: canceled,
+        disabledReason: canceled ? 'Already canceled' : undefined,
+        onClick: handleCancelBooking(booking),
+      },
+    ]
+  }
+
   // A press while Save is held is kept, and saves once confirmed (AGL-4047).
   const held = useHeldSave(handleSave, {
     checking: draftChecking,
@@ -559,11 +635,11 @@ export function BookingsConsolePage(props: ConsolePluginPageProps) {
             </Typography>
           ) : (
             services.map((service: any) => (
-              <Stack
+              <OpenableListRow
                 key={service.$id}
-                direction="row"
-                spacing={1}
-                sx={{ alignItems: 'center' }}
+                label={service.name}
+                onOpen={openService(service)}
+                items={serviceRowActions(service)}
               >
                 <Stack sx={{ flex: 1, minWidth: 0 }}>
                   <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0 }}>
@@ -581,38 +657,7 @@ export function BookingsConsolePage(props: ConsolePluginPageProps) {
                       ` · ${service.timezone ?? 'UTC'}`}
                   </Typography>
                 </Stack>
-                <Button
-                  size="small"
-                  onClick={() =>
-                    setDraft({
-                      id: service.$id,
-                      ...bookingServiceDraftFrom(service),
-                    })
-                  }
-                >
-                  {'Edit'}
-                </Button>
-                {bookingServiceStatus(service.status) === 'draft' ? (
-                  <Button
-                    size="small"
-                    color="primary"
-                    onClick={handleServiceStatus(service, 'active')}
-                  >
-                    {'Activate'}
-                  </Button>
-                ) : (
-                  <Button size="small" onClick={handleServiceStatus(service, 'draft')}>
-                    {'Deactivate'}
-                  </Button>
-                )}
-                <Button
-                  size="small"
-                  color="error"
-                  onClick={handleDeleteService(service)}
-                >
-                  {'Delete'}
-                </Button>
-              </Stack>
+              </OpenableListRow>
             ))
           )}
           <Button
@@ -686,11 +731,10 @@ export function BookingsConsolePage(props: ConsolePluginPageProps) {
         ) : (
           <Stack spacing={1}>
             {shown.map((booking: any) => (
-              <Stack
+              <OpenableListRow
                 key={booking.$id}
-                direction="row"
-                spacing={1}
-                sx={{ alignItems: 'center' }}
+                label={`${booking.serviceName} — ${booking.name}`}
+                items={bookingRowActions(booking)}
               >
                 <Stack sx={{ flex: 1, minWidth: 0 }}>
                   <Typography variant="body2" noWrap>
@@ -719,26 +763,7 @@ export function BookingsConsolePage(props: ConsolePluginPageProps) {
                   ) : null}
                 </Stack>
                 <PaymentRiskChip risk={booking.paymentRisk} />
-                {contactHrefOf(booking.email) ? (
-                  <Button
-                    component={AppLink as any}
-                    {...({ componentVariant: 'naked', nativeButton: false } as any)}
-                    href={contactHrefOf(booking.email) ?? undefined}
-                    size="small"
-                  >
-                    {'View in CRM'}
-                  </Button>
-                ) : null}
-                {booking.status !== 'canceled' ? (
-                  <Button
-                    size="small"
-                    color="error"
-                    onClick={handleCancelBooking(booking)}
-                  >
-                    {'Cancel'}
-                  </Button>
-                ) : null}
-              </Stack>
+              </OpenableListRow>
             ))}
           </Stack>
         )}

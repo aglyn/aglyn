@@ -28,6 +28,7 @@ import { forwardRef, useCallback, useEffect, useState } from 'react'
 import { BUNDLE_ID } from '../constants/bundle-common'
 import { generatePresetId } from '../utils/generate-preset-id'
 import { useShopperCurrency } from './shopper-currency'
+import { gridImageSizes, storeImageSizing } from './store-image-sizing'
 
 // Component ids are persisted in screen documents; never rename.
 export const ID: Aglyn.ComponentId = 'wishlist'
@@ -226,6 +227,7 @@ const Wishlist = forwardRef<HTMLDivElement, WishlistProps>((props, ref) => {
                     image={imageUrl}
                     alt={item.name}
                     sx={{ height: 120, objectFit: 'cover' }}
+                    {...storeImageSizing(imageUrl, gridImageSizes(4, 2))}
                     // Deferred (AGL-2486), same reasoning as the product
                     // grid: one image per saved item, none of them the lead.
                     {...Aglyn.DEFERRED_IMAGE_ATTRIBUTES}

@@ -1499,6 +1499,16 @@
           "optional": true,
           "url": "/api/orgs/entitlements?hostId={site.id}"
         },
+        "sync": {
+          "optional": true,
+          "when": "recheck.running && org.owner",
+          "url": "/api/commerce/connect",
+          "method": "POST",
+          "body": {
+            "hostId": "{site.id}",
+            "sync": true
+          }
+        },
         "readiness": {
           "optional": true,
           "url": "/api/commerce/quote",
@@ -1506,8 +1516,41 @@
           "body": {
             "hostId": "{site.id}",
             "action": "payments-readiness"
-          }
+          },
+          "late": true
         }
+      },
+      "derive": [
+        {
+          "name": "stripeNeedsDetails",
+          "when": "data.sync.needsDetails && data.readiness.state == not-connected,charges-disabled"
+        },
+        {
+          "name": "stripeWaiting",
+          "when": "data.sync.verifying || data.sync.detailsSubmitted"
+        },
+        {
+          "name": "stripeChecking",
+          "when": "is.stripeWaiting && !data.sync.chargesEnabled && !data.sync.needsDetails && data.readiness.state == not-connected,charges-disabled"
+        },
+        {
+          "name": "stripePending",
+          "when": "is.stripeChecking && recheck.waitedOut && !recheck.running"
+        }
+      ],
+      "recheck": {
+        "when": "org.owner && data.readiness.state == not-connected,charges-disabled",
+        "open": "data.readiness.state == charges-disabled",
+        "again": "is.stripeChecking",
+        "delays": [
+          3,
+          6,
+          12,
+          24,
+          48
+        ],
+        "every": 30,
+        "within": 900
       },
       "blocks": [
         {
@@ -1548,7 +1591,28 @@
               "value": "Not set up",
               "chip": true,
               "tone": "warning",
-              "when": "data.readiness.state == not-connected,charges-disabled"
+              "when": "data.readiness.state == not-connected,charges-disabled && !recheck.running && !is.stripeChecking || is.stripeNeedsDetails"
+            },
+            {
+              "label": "Stripe account",
+              "value": "Checking…",
+              "chip": true,
+              "tone": "info",
+              "when": "is.stripeChecking && !is.stripePending"
+            },
+            {
+              "label": "Stripe account",
+              "value": "Pending",
+              "chip": true,
+              "tone": "info",
+              "when": "is.stripePending"
+            },
+            {
+              "label": "Stripe account",
+              "value": "Checking…",
+              "chip": true,
+              "tone": "info",
+              "when": "recheck.running && data.readiness.state == not-connected,charges-disabled && !is.stripeNeedsDetails && !is.stripeChecking"
             },
             {
               "label": "Stripe account",
@@ -1558,6 +1622,27 @@
               "when": "!data.readiness && !org.owner && !data.profile.stripeChargesEnabled"
             }
           ]
+        },
+        {
+          "type": "notice",
+          "id": "stripeChecking",
+          "tone": "info",
+          "when": "is.stripeChecking && !is.stripePending",
+          "text": "Stripe is checking your details. This usually takes a minute."
+        },
+        {
+          "type": "notice",
+          "id": "stripePending",
+          "tone": "info",
+          "when": "is.stripePending",
+          "text": "Stripe is still checking your details. Check again in a few minutes."
+        },
+        {
+          "type": "notice",
+          "id": "stripeNeedsDetails",
+          "tone": "warning",
+          "when": "is.stripeNeedsDetails",
+          "text": "Stripe needs a few more details. Continue with Set up payments."
         },
         {
           "type": "notice",
@@ -1634,12 +1719,14 @@
               "id": "setup",
               "label": "Set up payments",
               "icon": "payments|payments",
-              "when": "data.readiness.state != ready",
+              "when": "data.readiness.state != ready && !is.stripeChecking",
               "url": "/api/commerce/connect",
               "body": {
-                "hostId": "{site.id}"
+                "hostId": "{site.id}",
+                "returnTo?": "{app.returnTo}"
               },
               "open": "url",
+              "appReturn": true,
               "instead": [
                 {
                   "when": "response.chargesEnabled && response.payoutsEnabled == false",
@@ -1652,6 +1739,13 @@
                 }
               ],
               "success": "Opening Stripe…"
+            },
+            {
+              "id": "recheck",
+              "label": "Check again",
+              "icon": "refresh|refresh",
+              "when": "is.stripePending",
+              "recheck": true
             },
             {
               "id": "refresh",

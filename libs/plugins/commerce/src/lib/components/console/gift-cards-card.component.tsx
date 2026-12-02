@@ -18,6 +18,9 @@
 
 import { CardDisplay, useConfirmationContext } from '@aglyn/shared-ui-jsx'
 import { ListPagination } from '@aglyn/shared-ui-jsx/components/list-pagination.component'
+import { OpenableListRow } from '@aglyn/shared-ui-jsx/components/openable-list-row.component'
+import type { RowActionsMenuItem } from '@aglyn/shared-ui-jsx/components/row-actions-menu.component'
+import { mdiCancel, mdiLockOpenVariantOutline } from '@aglyn/shared-data-mdi'
 import {
   ListQueryNotices,
   listQueryRefusals,
@@ -281,6 +284,41 @@ export function GiftCardsCard(props: GiftCardsCardProps) {
     [confirm, post],
   )
 
+  /**
+   * Every action a gift card row offers, in its ⋮ menu. Both are on every
+   * row; one that does not apply to this card is disabled with the reason.
+   * A card has no editor, so the row itself opens nothing.
+   */
+  const giftCardRowActions = (card: any): RowActionsMenuItem[] => {
+    const onHold = !card.voidedAtMs && Number(card.frozenAtMs) > 0
+    const voidable = !card.voidedAtMs && Number(card.balanceCents ?? 0) > 0
+    return [
+      {
+        key: 'release',
+        label: 'Release',
+        icon: { path: mdiLockOpenVariantOutline.path },
+        disabled: busy || !onHold,
+        disabledReason: !onHold ? 'Only a card on hold can be released' : busy ? 'Working…' : undefined,
+        onClick: () => void handleRelease(card),
+      },
+      {
+        key: 'void',
+        label: 'Void',
+        icon: { path: mdiCancel.path },
+        destructive: true,
+        disabled: busy || !voidable,
+        disabledReason: card.voidedAtMs
+          ? 'Already voided'
+          : !voidable
+            ? 'No balance left to void'
+            : busy
+              ? 'Working…'
+              : undefined,
+        onClick: () => void handleVoid(card),
+      },
+    ]
+  }
+
   return (
     <EntitlementGatedCard
       help={giftCardsHelp}
@@ -374,13 +412,17 @@ export function GiftCardsCard(props: GiftCardsCardProps) {
           {cards.length ? (
             <Stack spacing={1}>
               {cards.map((card: any) => (
-                <Stack
+                <OpenableListRow
                   key={card.$id}
-                  direction="row"
-                  spacing={1}
-                  useFlexGap
-                  sx={{ flexWrap: 'wrap', alignItems: 'center' }}
+                  label={card.$id}
+                  items={giftCardRowActions(card)}
                 >
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    useFlexGap
+                    sx={{ flex: 1, minWidth: 0, flexWrap: 'wrap', alignItems: 'center' }}
+                  >
                   <Typography variant="body2" sx={{ fontFamily: 'monospace' }}>
                     {card.$id}
                   </Typography>
@@ -407,13 +449,6 @@ export function GiftCardsCard(props: GiftCardsCardProps) {
                         variant="outlined"
                         label={'On hold: payment questioned'}
                       />
-                      <Button
-                        size="small"
-                        disabled={busy}
-                        onClick={() => handleRelease(card)}
-                      >
-                        {'Release'}
-                      </Button>
                     </>
                   ) : null}
                   {card.voidedAtMs ? (
@@ -428,17 +463,9 @@ export function GiftCardsCard(props: GiftCardsCardProps) {
                             : 'Voided'
                       }
                     />
-                  ) : Number(card.balanceCents ?? 0) > 0 ? (
-                    <Button
-                      size="small"
-                      color="error"
-                      disabled={busy}
-                      onClick={() => handleVoid(card)}
-                    >
-                      {'Void'}
-                    </Button>
                   ) : null}
-                </Stack>
+                  </Stack>
+                </OpenableListRow>
               ))}
             </Stack>
           ) : (

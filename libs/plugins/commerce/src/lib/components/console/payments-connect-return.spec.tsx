@@ -25,7 +25,7 @@
  * Stripe asks for more before a deadline.
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 const enqueueSnackbar = jest.fn()
 let mockSearch = ''
@@ -135,6 +135,70 @@ describe('PaymentsSettingsCard after Stripe (AGL-4245)', () => {
     ).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Continue setup' }))
     await waitFor(() => expect(navigations()).toBe(1))
+  })
+
+  it('done: asks Stripe once for the result, never a link (AGL-4061)', async () => {
+    mockSearch = 'connect=done'
+    profile.data = { stripeAccountId: 'acct_1', stripeChargesEnabled: false, stripeDetailsSubmitted: true }
+    const { rerender } = render(<PaymentsSettingsCard hostId="host-1" />)
+    await waitFor(() => expect((globalThis as any).fetch).toHaveBeenCalledTimes(1))
+    const [url, init] = (globalThis as any).fetch.mock.calls[0]
+    expect(url).toBe('/api/commerce/connect')
+    expect(JSON.parse(init.body)).toEqual({ hostId: 'host-1', sync: true })
+    rerender(<PaymentsSettingsCard hostId="host-1" />)
+    expect((globalThis as any).fetch).toHaveBeenCalledTimes(1)
+    expect(navigations()).toBe(0)
+  })
+
+  it('opening the card for an account that is not ready asks Stripe once, saying Checking… meanwhile (AGL-4061)', async () => {
+    profile.data = { stripeAccountId: 'acct_1', stripeChargesEnabled: false, stripeDetailsSubmitted: false }
+    answer({ chargesEnabled: false, needsDetails: true, detailsSubmitted: false })
+    render(<PaymentsSettingsCard hostId="host-1" />)
+    expect(screen.getByText('Checking…')).toBeTruthy()
+    await waitFor(() => expect((globalThis as any).fetch).toHaveBeenCalledTimes(1))
+    expect(JSON.parse((globalThis as any).fetch.mock.calls[0][1].body)).toEqual({ hostId: 'host-1', sync: true })
+    await waitFor(() => expect(screen.getByText('Not set up')).toBeTruthy())
+    expect(navigations()).toBe(0)
+  })
+
+  it('while Stripe checks it keeps asking, and at the ceiling says so with Check again (AGL-4061)', async () => {
+    jest.useFakeTimers()
+    try {
+      profile.data = { stripeAccountId: 'acct_1', stripeChargesEnabled: false, stripeDetailsSubmitted: true }
+      answer({ chargesEnabled: false, needsDetails: false, detailsSubmitted: true, verifying: true })
+      render(<PaymentsSettingsCard hostId="host-1" />)
+      await act(async () => undefined)
+      expect(screen.getByText('Stripe is checking your details. This usually takes a minute.')).toBeTruthy()
+      expect(screen.getByText('Checking…')).toBeTruthy()
+      expect(screen.queryByRole('button', { name: 'Set up payments' })).toBeNull()
+      for (let minute = 0; minute < 16 * 2; minute++) {
+        await act(async () => {
+          jest.advanceTimersByTime(30_000)
+        })
+      }
+      const fetch = (globalThis as any).fetch as jest.Mock
+      expect(fetch.mock.calls.length).toBeGreaterThan(6)
+      const asked = fetch.mock.calls.length
+      expect(screen.getByText('Pending')).toBeTruthy()
+      expect(screen.getByText('Stripe is still checking your details. Check again in a few minutes.')).toBeTruthy()
+      await act(async () => {
+        jest.advanceTimersByTime(10 * 60_000)
+      })
+      expect(fetch.mock.calls.length).toBe(asked)
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
+      })
+      expect(fetch.mock.calls.length).toBe(asked + 1)
+      expect(screen.getByText('Checking…')).toBeTruthy()
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('CONTROL: no return asks nothing of Stripe by itself', () => {
+    profile.data = ready
+    render(<PaymentsSettingsCard hostId="host-1" />)
+    expect((globalThis as any).fetch).not.toHaveBeenCalled()
   })
 
   it('refresh: mints a new link and continues by itself, once', async () => {

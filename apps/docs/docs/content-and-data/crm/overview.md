@@ -186,7 +186,7 @@ back out to the record that put the person there.
 | **Inbox** | A submission row's **⋮ → Open contact in CRM**; with the **Site Members & Leads** section's toggle on **Leads**, a lead row's **⋮ → Open in CRM**. A member row has no CRM link. | A contact's timeline opens the submission that captured them, in the Inbox reader. |
 | **Forms** | A form's page: **See the contacts this form captured in the CRM**, and the **CRM routing** card. | — |
 | **Products → Orders** | An order's dialog: **View customer in CRM**. | The contact header's order count opens the orders list narrowed to the person's address; a timeline entry opens the order itself. |
-| **Bookings** | Each upcoming booking: **View in CRM**. | A timeline entry for a booking opens the Bookings page. |
+| **Bookings** | Each upcoming booking's **⋮ → View in CRM**. | A timeline entry for a booking opens the Bookings page. |
 | **Users** | A site user's row menu: **Open in CRM**. | A timeline entry for a sign-up opens the Users page. |
 | **Dashboard** | The **Inbox** card counts the site's open leads and links to **Leads**; the **CRM at a glance** card's figures open Contacts, Deals and Tasks. The organization's **Sites** page carries **CRM at a glance** and **Tasks due** above the site grid, totaling every site and opening the [organization-level hub](#at-the-organization-level). | — |
 | **Marketing** | — | The Relationship card's campaign attribution opens the campaign's page. |

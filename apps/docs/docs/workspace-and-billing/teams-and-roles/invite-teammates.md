@@ -26,9 +26,10 @@ Bring collaborators into a site so they can build and manage alongside you.
 
 ### Pending invites
 
-Invites to people who haven't signed up yet are listed with **Resend** (send the email again,
-for the address that lost it in a spam folder) and **Revoke**. A revoked invite's link
-stops working immediately.
+Invites to people who haven't signed up yet are listed under **Pending invites**. The ⋮
+menu at the end of each invite's row holds **Resend** (send the email again, for the
+address that lost it in a spam folder) and **Revoke**. A revoked invite's link stops
+working immediately.
 
 ### Who gets told
 
@@ -126,8 +127,8 @@ Some rules hold for every handoff:
   leave it with no way in when your identity provider fails is refused, the same as a
   transfer.
 
-The pending handoff is listed under **Pending invites** with **Resend** and **Revoke**,
-like any other invite.
+The pending handoff is listed under **Pending invites**, with **Resend** and **Revoke** in
+its row's ⋮ menu, like any other invite.
 
 ## Aglyn staff on your team {#aglyn-staff}
 

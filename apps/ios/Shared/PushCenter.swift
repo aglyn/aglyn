@@ -135,32 +135,53 @@ final class PushCenter: NSObject {
 }
 
 extension PushCenter: UNUserNotificationCenterDelegate {
+  // The completion-handler forms, each answered on the main queue. The `async` forms ran their body off the main actor,
+  // so the system's completion handler was called from a background thread, and UIKit's snapshot after a tap asserts
+  // on that: tapping a notification with the app in the background crashed it (SIGABRT in
+  // `_updateSnapshotAndStateRestorationWithAction`).
+
   /// A push that arrives while the app is open still shows as a banner.
   nonisolated func userNotificationCenter(
-    _ center: UNUserNotificationCenter, willPresent notification: UNNotification
-  ) async -> UNNotificationPresentationOptions {
+    _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
     #if os(macOS)
       // macOS 26.6 refuses an app's own notification sound and plays its default chime instead (the tone check says the
       // file is not a system tone). While the app is in front it plays the picked sound itself, under a silent banner.
-      if let sound = AglynNotificationSounds.sound(inPayload: notification.request.content.userInfo) {
-        await MainActor.run { soundPlayer.play(sound) }
-        return [.banner, .list]
-      }
+      let sound = AglynNotificationSounds.sound(inPayload: notification.request.content.userInfo)
     #endif
-    return [.banner, .sound, .list]
+    DispatchQueue.main.async {
+      #if os(macOS)
+        if let sound {
+          MainActor.assumeIsolated { self.soundPlayer.play(sound) }
+          completionHandler([.banner, .list])
+          return
+        }
+      #endif
+      completionHandler([.banner, .sound, .list])
+    }
   }
 
+  /// A tapped push's link waits for the window to open it; a notification without one (Card not approved, posted by
+  /// the register itself) just brings the app back where it was.
   nonisolated func userNotificationCenter(
-    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
-  ) async {
+    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
     let data = MobilePushData(userInfo: response.notification.request.content.userInfo)
-    await MainActor.run {
-      guard let data, let link = data.link else { return }
-      self.pendingOrgID = data.orgID
-      self.pendingUID = data.uid
-      self.pendingHostID = data.hostID
-      self.pendingLink = link
+    DispatchQueue.main.async {
+      MainActor.assumeIsolated { self.open(data) }
+      completionHandler()
     }
+  }
+
+  /// Keeps a tapped push's link and what it is about for the window (the delegate's tap, on the main actor).
+  func open(_ data: MobilePushData?) {
+    guard let data, let link = data.link else { return }
+    pendingOrgID = data.orgID
+    pendingUID = data.uid
+    pendingHostID = data.hostID
+    pendingLink = link
   }
 }
 

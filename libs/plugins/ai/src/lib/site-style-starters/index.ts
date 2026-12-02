@@ -74,3 +74,50 @@ export function siteStyleStarter(styleId: string): Promise<SiteStarterPayload | 
   // one's. The payload is JSON as read, so a JSON round trip copies it whole.
   return starter.then((payload) => (payload ? (JSON.parse(JSON.stringify(payload)) as SiteStarterPayload) : null))
 }
+
+/** A product a store's starter lists, as its card shows it, for the owner to replace. */
+export interface SiteStyleStarterProduct {
+  name: string
+  description: string
+  seoDescription: string
+  priceUsd: number
+  /** A served path, under `/_static/starter/`. */
+  photo: string
+}
+
+/** A post a blog's starter publishes, as the site's own first words. */
+export interface SiteStyleStarterPost {
+  title: string
+  excerpt: string
+  /** Markdown-lite, as a guided start's posts are written. */
+  body: string
+  seoDescription: string
+  /** A served path, under `/_static/starter/`, or none. */
+  cover: string | null
+}
+
+/**
+ * The records a style's listings list (2026-12-01): a store's products and a
+ * blog's posts, which its Home page's product grid and posts show. GENERATED
+ * beside the starter, into `records/<kind>.json`, by the same script.
+ */
+export interface SiteStyleStarterRecords {
+  products?: SiteStyleStarterProduct[]
+  posts?: SiteStyleStarterPost[]
+}
+
+const RECORDS: Readonly<Record<string, () => Promise<unknown>>> = {
+  blog: () => import('./records/blog.json'),
+  store: () => import('./records/store.json'),
+}
+
+/** The styles whose starter lists records of its own. */
+export const SITE_STYLE_RECORDS_IDS: readonly string[] = Object.keys(RECORDS)
+
+/** The records a style's starter writes, or `null` for a style that lists none. */
+export async function siteStyleStarterRecords(styleId: string): Promise<SiteStyleStarterRecords | null> {
+  const load = Object.prototype.hasOwnProperty.call(RECORDS, styleId) ? RECORDS[styleId] : undefined
+  if (!load) return null
+  const loaded = (await load()) as { default?: unknown }
+  return JSON.parse(JSON.stringify(loaded.default ?? loaded)) as SiteStyleStarterRecords
+}

@@ -208,6 +208,12 @@ struct SpecScreenBody: View {
   /// screen that is always on screen, never by the row: a row that draws nothing until its read is in has no view for
   /// the read to run on, so it never appeared (GroupTaskTests).
   @State private var zoneReads: [String: ScreenModel] = [:]
+  /// The screen's `recheck` (AGL-4061): a run starts when the app comes back to the foreground or an `appReturn` page
+  /// closes; the newest replaces the last, and leaving the screen ends it.
+  @Environment(\.scenePhase) private var scenePhase
+  @State private var recheckRun = 0
+  @State private var returning = false
+  @State private var openRechecked = false
 
   private var context: JSONValue { model.context }
 
@@ -279,6 +285,21 @@ struct SpecScreenBody: View {
       .safeAreaInset(edge: .top, spacing: 0) { if wide && embedded && hasOwnActions { embeddedHead } }
       // The zones' conditional screens are read here, where the screen always is (`zoneReads`).
       .task(id: conditionalZoneScreens.map(\.key)) { await loadZoneReads() }
+      // Asked again whenever the person may have just finished something on a page someone else hosts (AGL-4061), only
+      // while the app is in the foreground: leaving it ends the run, and coming back starts one.
+      .task(id: RecheckRun(run: recheckRun, foreground: scenePhase == .active)) {
+        if recheckRun > 0, scenePhase == .active, !returning { await model.recheck() }
+      }
+      .onChange(of: scenePhase) { _, phase in
+        if phase == .active, model.spec.recheck != nil, !returning, isReady { recheckRun += 1 }
+      }
+      // And once as it opens, when its `recheck.open` holds over what it read: what was stored may be older than what
+      // the other side says now (a Stripe account not ready yet).
+      .task(id: isReady) {
+        guard isReady, !openRechecked else { return }
+        openRechecked = true
+        if model.recheckOnOpen { recheckRun += 1 }
+      }
       // A screen that names a `start` action runs it once, as soon as its data is in: the action's own `when` decides
       // whether there is anything to do (a link's `?notice=` that names a notice that cannot be reviewed does nothing).
       .task(id: isReady) {
@@ -756,7 +777,19 @@ struct SpecScreenBody: View {
     }
   }
 
-  private func execute(_ action: ActionSpec, scope: JSONValue, afterGate: Bool = false) async {
+  /// Opens a page that hands back to the app (`appReturn`) and answers where it handed back to, or nil when the person
+  /// closed it.
+  private func openReturning(_ url: URL) async -> URL? {
+    returning = true
+    defer { returning = false }
+    return await webAuthentication.openHostedPage(url)
+  }
+
+  private func execute(_ action: ActionSpec, scope: JSONValue, afterGate: Bool = false, refreshes: Int = 0) async {
+    if action.recheck {
+      recheckRun += 1
+      return
+    }
     if let request = action.exportRequest(in: scope) {
       exportSheet = request
       return
@@ -854,6 +887,8 @@ struct SpecScreenBody: View {
         return
       }
       let after = ScreenContext.with(scope, "response", response ?? .null)
+      // A page that hands back to the app (`appReturn`) is opened and waited for below, once the rest is shown.
+      var returningPage: URL?
       if let instead = action.insteadEntry(in: after) {
         revealed = (
           instead["title"]?.stringValue.map { ScreenValues.render($0, in: after) } ?? ScreenValues.render(action.label, in: after),
@@ -863,7 +898,7 @@ struct SpecScreenBody: View {
         if let key = instead["open"]?.stringValue, let link = ScreenValues.lookup(key, in: response ?? .null)?.stringValue,
           let url = URL(string: link)
         {
-          await webAuthentication.openHostedPage(url)
+          if action.appReturn { returningPage = url } else { await webAuthentication.openHostedPage(url) }
         }
       } else if let message, !message.isEmpty {
         show(message, .success)
@@ -878,7 +913,17 @@ struct SpecScreenBody: View {
       if let openPath = action.openURL, let link = ScreenValues.lookup(openPath, in: response ?? .null)?.stringValue,
         let url = URL(string: link)
       {
-        await webAuthentication.openHostedPage(url)
+        if action.appReturn { returningPage = url } else { await webAuthentication.openHostedPage(url) }
+      }
+      // Back from the page: a `refresh` return (its link had expired) opens a fresh one, a few times at most; then the
+      // screen asks again (`recheck`) rather than reading what it read before the page opened.
+      let handedBack = returningPage != nil
+      if let page = returningPage {
+        let back = await openReturning(page)
+        if hostedPageAsksRefresh(back), refreshes < appReturnRefreshes {
+          await execute(action, scope: scope, afterGate: afterGate, refreshes: refreshes + 1)
+          return
+        }
       }
       if let impersonate = action.impersonate {
         // The route minted a custom token for the customer; the app signs in with it. The token goes to the session
@@ -906,7 +951,11 @@ struct SpecScreenBody: View {
         model.followUp = nil
         prompting = PendingAction(action: follow.action, scope: follow.scope)
       }
-      if action.reload { await model.load() }
+      if handedBack {
+        recheckRun += 1
+      } else if action.reload {
+        await model.load()
+      }
     }
   }
 
@@ -1007,4 +1056,10 @@ struct ZoneRow: View {
     .buttonStyle(.aglynRow)
     .accessibilityIdentifier("zone-\(spec.id)")
   }
+}
+
+/// One run of a screen's `recheck`, and whether the app is in the foreground: leaving it ends the run (AGL-4061).
+private struct RecheckRun: Equatable {
+  let run: Int
+  let foreground: Bool
 }

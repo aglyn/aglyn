@@ -181,7 +181,14 @@ const mockStore: any = {
 // Every plugin's share reaches the store through the data layer's admin app.
 // The store is read when a share asks, not when the mock is built.
 jest.mock('@aglyn/tenant-data-admin/server/firebase-admin', () => {
-  const admin = { app: () => ({ firestore: () => mockStore }) }
+  // Storage too: the CRM's share erases call recordings from the bucket
+  // (AGL-4258). This spec files no recording, so nothing is ever deleted.
+  const admin = {
+    app: () => ({
+      firestore: () => mockStore,
+      storage: () => ({ bucket: () => ({ file: () => ({ delete: async () => undefined }) }) }),
+    }),
+  }
   return { __esModule: true, default: admin, firebaseAdmin: admin }
 })
 
@@ -200,7 +207,12 @@ jest.mock('@aglyn/tenant-data-admin/server/email-delivery-log', () => ({
 const mockOperatorAlerts: string[] = []
 jest.mock('@aglyn/tenant-data-admin', () => ({
   __esModule: true,
-  firebaseAdmin: { app: () => ({ firestore: () => mockStore }) },
+  firebaseAdmin: {
+    app: () => ({
+      firestore: () => mockStore,
+      storage: () => ({ bucket: () => ({ file: () => ({ delete: async () => undefined }) }) }),
+    }),
+  },
   raiseOperatorAlert: async (type: string) => {
     mockOperatorAlerts.push(type)
     return { outcome: 'delivered', type }

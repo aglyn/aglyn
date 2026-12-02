@@ -269,7 +269,7 @@
     let ns = error as NSError
     let confirm = error as? ConfirmPaymentIntentError
     return TerminalError(
-      code: terminalErrorNames[ns.code] ?? "ERROR_\(ns.code)",
+      code: terminalErrorNames[ns.code] ?? terminalCancelAndTimeoutErrorNames[ns.code] ?? "ERROR_\(ns.code)",
       message: ns.localizedDescription,
       declineCode: confirm?.declineCode ?? confirm?.apiError?.declineCode,
       apiMessage: confirm?.apiError?.message,
@@ -382,6 +382,10 @@
     @ObservationIgnored private var discovering: Cancelable?
     /// Bumped by each new discovery or connect, so a stale discovery's end does not overwrite a newer state.
     @ObservationIgnored private var generation = 0
+    /// The signed-in person and store last reported (`follow`); nil until the app reports one.
+    @ObservationIgnored private var scope: ReaderScope?
+    /// Bumped each time the reader is let go, so a connect still under way for the previous person or store never lands.
+    @ObservationIgnored private var scopeEpoch = 0
 
     private static let rememberedKind = "aglyn.pos.reader.kind"
     private static let rememberedReader = "aglyn.pos.reader.id"
@@ -409,11 +413,7 @@
         }
       }
       if siteID != hostID {
-        if Terminal.isInitialized() {
-          if Terminal.shared.connectedReader != nil { await disconnectSDK() }
-          try? Terminal.shared.clearCachedCredentials()
-        }
-        didDisconnect()
+        await leaveOtherStore(hostID)
         siteID = hostID
         locationID = nil
       }
@@ -539,6 +539,7 @@
     private func connectSDK(_ reader: Reader, kind: CardCollectorKind) async -> Bool {
       guard let locationID else { return false }
       generation += 1
+      let epoch = scopeEpoch
       await cancelDiscovery()
       state = .connecting(kind == .tapToPay ? "Getting \(TapToPayIPhone.title) ready…" : "Connecting \(deviceReader(reader).label)…")
       connectingKind = kind
@@ -566,6 +567,12 @@
           config = try builder.build()
         }
         let connected = try await connectReader(reader, config)
+        // The person or the store changed while it connected: the connection is the previous store's, never this one's.
+        guard epoch == scopeEpoch else {
+          await disconnectSDK()
+          clearCachedCredentials()
+          return false
+        }
         if kind == .tapToPay { tapToPayNotice = nil }
         didConnect(connected)
         defaults.set(kind.rawValue, forKey: Self.rememberedKind)
@@ -573,6 +580,8 @@
         discovery = .idle
         return true
       } catch {
+        // The reader was let go meanwhile: this failure belongs to the previous person or store.
+        guard epoch == scopeEpoch else { return false }
         state = .disconnected
         let code = terminalError(error).code
         let words = friendlyConnectError(code: code, message: (error as NSError).localizedDescription)
@@ -598,6 +607,7 @@
     /// time, else Tap to Pay on iPhone on an iPhone that can take it. Silent: no permission and no terms are asked for.
     /// Whether the terms are accepted is asked of Apple at every warm-up, whatever it answered before (Apple 1.6).
     func warmUp(hostID: String, sessions: CardReaderSessionSource) async {
+      await leaveOtherStore(hostID)
       guard !state.isConnected, !isConnecting, discovering == nil else { return }
       if defaults.string(forKey: Self.rememberedKind) != nil {
         await reconnectRemembered(hostID: hostID, sessions: sessions)
@@ -621,6 +631,7 @@
     }
 
     func storeSetupChanged(hostID: String, sessions: CardReaderSessionSource) async {
+      await leaveOtherStore(hostID)
       guard !state.isConnected else { return }
       if case .failed = discovery { discovery = .idle }
       // The store's session is read again (a failed read left no location), and a reader that was unavailable for want
@@ -639,6 +650,7 @@
     }
 
     func reconnectRemembered(hostID: String, sessions: CardReaderSessionSource) async {
+      await leaveOtherStore(hostID)
       silent = true
       defer { silent = false }
       guard !state.isConnected, location.allowed,
@@ -667,6 +679,7 @@
         state = .unavailable("This device cannot use that card reader.")
         return state
       }
+      await leaveOtherStore(hostID)
       if siteID == hostID, state.isConnected { return state }
       if kind == .tapToPay, osMajor < TapToPayIPhone.minimumOSMajor {
         tapToPayNotice = .needsUpdate
@@ -710,6 +723,60 @@
       await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
         Terminal.shared.disconnectReader { _ in continuation.resume() }
       }
+    }
+
+    /// The SDK's cached connection token and reader sessions, cleared so the next connect asks the next store for its
+    /// own (SDK 6: `clearCachedCredentials() -> Result`; it fails while a reader is connected, so disconnect first).
+    private func clearCachedCredentials() {
+      guard Terminal.isInitialized() else { return }
+      if case .failure(let error) = Terminal.shared.clearCachedCredentials() {
+        #if DEBUG
+          print("Aglyn: reader credentials not cleared: \(error as NSError)")
+        #endif
+      }
+    }
+
+    // MARK: Whose reader it is (AGL-4061)
+
+    func follow(_ next: ReaderScope) async {
+      let previous = scope
+      scope = next
+      guard readerScopeResets(from: previous, to: next) else { return }
+      await letGo()
+    }
+
+    /// The SDK reader is a singleton, so a connection made for one store survives a sign-out, a Switch store or another
+    /// account unless it is let go here: disconnected, its cached connection token cleared, and every per-store state
+    /// forgotten. Whether this person may accept Apple's terms is not: each screen sets it again for its own store.
+    func letGo() async {
+      scopeEpoch += 1
+      generation += 1
+      await cancel()
+      await cancelDiscovery()
+      await disconnectSDK()
+      clearCachedCredentials()
+      siteID = nil
+      locationID = nil
+      merchantName = "Store"
+      testMode = false
+      tokens.hostID = nil
+      tokens.sessions = nil
+      tokens.prefetched = nil
+      found = [:]
+      intent = nil
+      offlinePayment = nil
+      didDisconnect()
+      state = .disconnected
+      discovery = .idle
+      tapToPayNotice = nil
+      tapToPayTermsJustAccepted = false
+    }
+
+    /// A call for another store than the one the reader was readied for lets the reader go first, whatever its state:
+    /// a warm-up or a press never finds the previous store's connection and calls it this store's.
+    private func leaveOtherStore(_ hostID: String) async {
+      guard let siteID, siteID != hostID else { return }
+      await letGo()
     }
 
     // MARK: SDK events

@@ -41,6 +41,7 @@ import {
   type ProductModifierOption,
 } from '../model/product-modifiers'
 import { addOnGroupHint, addOnMoney, ProductWriteInField, withGroupAnswer } from './product-add-ons'
+import { storeImageSizing } from './store-image-sizing'
 
 /*
  * THE PRODUCT BUILDER'S PICTURE CARDS (AGL-4205).
@@ -155,6 +156,7 @@ function ChoiceCard(props: ChoiceCardProps) {
             image={src}
             alt=""
             sx={{ aspectRatio: '4 / 3', objectFit: 'cover' }}
+            {...storeImageSizing(src, '(min-width: 600px) 240px, 50vw')}
             {...Aglyn.DEFERRED_IMAGE_ATTRIBUTES}
           />
         ) : null}

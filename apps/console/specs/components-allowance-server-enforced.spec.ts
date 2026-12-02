@@ -79,7 +79,12 @@ const componentsCollection = () => ({
     }
     return { count: () => countOf((row) => row['deletedAt'] != null) }
   },
-  doc: () => ({ create: (...args: unknown[]) => mockCreate(...args) }),
+  doc: () => ({
+    // The route reads the document at its id before creating it, so a replay
+    // of its own create answers as made (AGL-4061). A fresh id holds nothing.
+    get: async () => ({ exists: false, get: () => undefined, data: () => undefined }),
+    create: (...args: unknown[]) => mockCreate(...args),
+  }),
 })
 
 /** Reads before writes; a buffered write lands only on commit. */

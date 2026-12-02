@@ -8,8 +8,8 @@ import Foundation
 // `app-utils/page-traffic.ts` and `utils/site-page-labels.ts`. The table grouped views by SCREEN, and every product,
 // store collection and post renders through ONE template screen, so a store's catalog showed as one row named after its
 // template. Views now come from the day documents' per-path counts (`hosts/{id}/analytics/{day}.paths`) and the
-// template is only how a path gets its name. A path is classified in the site loader's order: a routed screen that is
-// not a template, then a plugin record at `/{segment}/{slug}`, then a content collection's list or entry, else an
+// template is only how a path gets its name. A path is classified in the site loader's order: a core built-in page (sign-in, search), a routed
+// screen that is not a template, a store built-in page, then a plugin record at `/{segment}/{slug}`, then a content collection's list or entry, else an
 // address nothing answers now. The Kotlin twin is `site/analytics/SitePageTraffic.kt`.
 
 /// The routing map's key for the site root.
@@ -17,6 +17,8 @@ public let screenRootPath = "/"
 
 /// What a counted path is, in the site loader's order.
 public enum PagePathClass: Equatable, Sendable {
+  /// A page every site, or its store, serves at a fixed address: sign-in, site search, order status.
+  case builtIn(title: String)
   /// One of the site's own pages, routed at this path.
   case page(screenID: String)
   /// A plugin's record page: `/{segment}/{slug}`.
@@ -46,6 +48,23 @@ public struct PagePathContext: Sendable {
     self.contentCollectionSlugs = contentCollectionSlugs
   }
 }
+
+/// The pages every site serves at a fixed address, ahead of its own routing map (`CORE_BUILT_IN_PAGES`): a visit there
+/// is a real page, never an address nothing answers.
+public let coreBuiltInPages: [String: String] = [
+  "signin": "Sign in",
+  "signup": "Sign up",
+  "recover": "Reset password",
+  "search": "Search",
+]
+
+/// The pages the store serves at a fixed address with no page of the site behind them (the commerce plugin's
+/// `registerSiteBuiltInPage` calls): native has no plugin registry for site paths, so they are named here.
+public let storeBuiltInPages: [String: String] = [
+  "order-status": "Order status",
+  "order-return": "Start a return",
+  "pay-quote": "Pay a quote",
+]
 
 /// A counted path in the routing map's form: no leading or trailing slash, no query, the root as `/`.
 public func normalizeCountedPath(_ path: String) -> String {
@@ -87,10 +106,12 @@ func collectionRoute(_ segments: [String]) -> (collectionSlug: String, entrySlug
 
 public func classifyPagePath(_ path: String, _ context: PagePathContext) -> PagePathClass {
   let normalized = normalizeCountedPath(path)
+  if let title = coreBuiltInPages[normalized] { return .builtIn(title: title) }
   // The first owner in key order: Firestore hands a map out sorted, as the console reads it.
   let owner = context.routes.sorted { $0.key < $1.key }.first { $0.value == normalized }?.key
   if let owner, !context.templateScreenIDs.contains(owner) { return .page(screenID: owner) }
   if normalized == screenRootPath { return .other }
+  if let title = storeBuiltInPages[normalized] { return .builtIn(title: title) }
   let segments = normalized.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
   if segments.count == 2, context.recordSegments.contains(segments[0]) {
     return .record(segment: segments[0], slug: segments[1])
@@ -138,6 +159,7 @@ public struct SitePageGroup: Hashable, Sendable {
   public let id: String
   public let label: String
   public static let pages = SitePageGroup(id: "pages", label: "Pages")
+  public static let builtIn = SitePageGroup(id: "builtIn", label: "Built-in pages")
   public static let other = SitePageGroup(id: "other", label: "Other addresses")
 }
 
@@ -226,7 +248,7 @@ public struct SitePageReads: Equatable {
       case .page(let id): if !screenIDs.contains(id) { screenIDs.append(id) }
       case .record(let segment, let slug): if !(recordSlugs[segment] ?? []).contains(slug) { recordSlugs[segment, default: []].append(slug) }
       case .entry(let collection, let slug): if !(entrySlugs[collection] ?? []).contains(slug) { entrySlugs[collection, default: []].append(slug) }
-      case .collectionList, .other: break
+      case .builtIn, .collectionList, .other: break
       }
     }
   }
@@ -246,6 +268,8 @@ public func sitePageLabel(_ path: String, _ found: PagePathClass, facts: SitePag
   let shown = displayCountedPath(path)
   let live = facts.origin.flatMap { URL(string: "\($0)\(shown == "/" ? "" : shown)") }
   switch found {
+  case .builtIn(let title):
+    return SitePageLabel(path: shown, group: .builtIn, title: title, liveURL: live)
   case .page(let screenID):
     let screen = read.screens[screenID]
     let title = [text(screen?["displayName"]), text(screen?["name"])].first { !$0.isEmpty } ?? (shown == "/" ? "Home" : shown)

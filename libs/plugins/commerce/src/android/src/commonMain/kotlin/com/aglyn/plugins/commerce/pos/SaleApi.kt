@@ -86,6 +86,8 @@ data class PosContext(
    * the console offers "Type card" only with one.
    */
   val publishableKey: String = "",
+  /** Whether the store has decided sales tax, and whether this person may (AGL-4061): the notice above Charge. */
+  val tax: SalesTaxStanding = SalesTaxStanding(),
 )
 
 data class PosSalePayment(
@@ -188,6 +190,7 @@ fun readPosContext(body: JsonElement?): PosContext {
       PosCreditProvider(id, credit["label"].str() ?: "Store credit", credit["lookup"].bool())
     },
     publishableKey = record["publishableKey"].str() ?: "",
+    tax = readSalesTaxStanding(record),
   )
 }
 

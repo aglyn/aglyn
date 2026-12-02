@@ -353,6 +353,41 @@ final class CheckoutTests: XCTestCase {
     XCTAssertEqual(checkout.dueCents, 1080)
   }
 
+  /// Apple's payment sheet closed (its X, after its own "Reader Timeout" and Try Again: the SDK's `CANCELED_BY_READER`,
+  /// AGL-4061): back to the tenders, the payment released, no "Not paid" step, no declined receipt, nobody told.
+  func testClosingTheTapToPaySheetGoesBackToTheTendersNotADecline() async {
+    let api = ScriptedSaleAPI()
+    let card = PosSalePayment(
+      id: "pay1", method: "card_present", amountCents: 1080, tipCents: 0, status: "pending", cardBrand: nil,
+      last4: nil, changeCents: 0, readerID: nil, failureMessage: nil)
+    let canceled = PosSalePayment(
+      id: "pay1", method: "card_present", amountCents: 1080, tipCents: 0, status: "canceled", cardBrand: nil,
+      last4: nil, changeCents: 0, readerID: nil, failureMessage: nil)
+    api.answers = [
+      .success(answer(due: 1080, payment: card, secret: "pi_12345678abc_secret_abcdefgh", intent: "pi_12345678abc")),
+      .success(answer(due: 1080, payment: canceled)),
+    ]
+    // What the SDK path makes of the closed sheet, then handed to the register as that reader's answer.
+    let closed = await collectCardPayment(
+      CanceledByReaderPort(),
+      CardCollectRequest(paymentIntentID: "pi_12345678abc", clientSecret: "pi_12345678abc_secret_abcdefgh", amountCents: 1080),
+      readerDeviceType: "TAP_TO_PAY_DEVICE")
+    XCTAssertEqual(closed, .canceled(paymentIntentID: "pi_12345678abc"))
+    let collector = SimulatedCardCollector(delay: .zero) { _ in closed }
+    _ = await collector.connect(hostID: "h1", kind: .simulated, sessions: NoSessions())
+    let checkout = Checkout(api: api, opened: opened, settings: PosRegisterSettings(), sleep: { _ in })
+    var told: [String] = []
+    checkout.onCardNotApproved = { told.append($0) }
+    await checkout.payCard(DeviceReaderService(collector))
+    XCTAssertEqual(api.steps.map { $0.0.action }, ["card-present-sdk", "cancel"])
+    XCTAssertFalse(checkout.showsDeclined)
+    XCTAssertNil(checkout.declined)
+    XCTAssertEqual(checkout.notice?.message, "The payment was canceled. Nobody was charged.")
+    XCTAssertTrue(checkout.canTender)
+    XCTAssertEqual(told, [])
+    XCTAssertEqual(checkout.dueCents, 1080)
+  }
+
   /// Apple 5.9: a reader that timed out is its own outcome on the not-paid step, worded as a timeout; nothing was charged
   /// (the payment Stripe still held open is released).
   func testADeviceReaderTimeoutIsToldAsATimeoutAndNothingIsCharged() async {
@@ -453,5 +488,20 @@ final class CheckoutTests: XCTestCase {
 private struct NoSessions: CardReaderSessionSource {
   func session(hostID: String) async throws -> CardReaderSession {
     CardReaderSession(secret: "pst_test", locationID: "tml_test", merchantDisplayName: "Store", testMode: true)
+  }
+}
+
+/// The SDK as Tap to Pay on iPhone answers when its sheet is closed: the intent loads, the collection is canceled on
+/// the reader (`SCPErrorCanceledByReader`, 2021, named by `terminalCancelAndTimeoutErrorNames`).
+@MainActor
+private final class CanceledByReaderPort: TerminalPaymentPort {
+  func retrieve(clientSecret: String) async -> Result<TerminalIntent, TerminalError> {
+    .success(TerminalIntent(id: "pi_12345678abc", status: "requires_payment_method", amountCents: 1080))
+  }
+  func collect(intentID: String, skipTipping: Bool) async -> Result<TerminalIntent, TerminalError> {
+    .failure(TerminalError(code: terminalCancelAndTimeoutErrorNames[2021] ?? ""))
+  }
+  func confirm(intentID: String) async -> Result<TerminalIntent, TerminalError> {
+    .failure(TerminalError(code: "UNEXPECTED"))
   }
 }
