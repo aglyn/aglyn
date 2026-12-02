@@ -17,6 +17,10 @@ content on the marketing site and is written separately.
 
 - **aglyn:** repeat filters accept several clauses joined by &&
 
+### Fixed
+
+- **commerce:** fire woocommerce status action webhooks (AGL-4265)
+
 ## v1.35.2 — 2026-12-02
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.35.1...v1.35.2)
