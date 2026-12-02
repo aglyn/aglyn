@@ -4,6 +4,8 @@ title: POS & reservations
 description: Sell in person from the console register and take date-range reservations with deposits.
 ---
 
+import { PdfGuideCard } from '@site/src/components/PdfGuides';
+
 # POS & reservations
 
 :::info Plan availability
@@ -17,6 +19,8 @@ through a register you've created.
 :::
 
 ![The point-of-sale page](/img/commerce/pos-page.png)
+
+<PdfGuideCard guide="point-of-sale" />
 
 ## Registers
 

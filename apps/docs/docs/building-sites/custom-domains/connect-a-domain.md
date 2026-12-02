@@ -4,6 +4,8 @@ title: Connect a domain
 description: Point your own domain at your Aglyn site — a CNAME for a subdomain, an ALIAS for a bare apex — and verify with one click.
 ---
 
+import { PdfGuideCard } from '@site/src/components/PdfGuides';
+
 # Connect a domain
 
 Move your site from its Aglyn subdomain to a domain you own. It's one card, one DNS
@@ -47,6 +49,8 @@ you to try again in a while. Nothing is saved on a failed verify, so re-running 
 always safe.
 
 <!-- screenshot: custom-domains/connect-verify-button.png per SCREENSHOT_PLAN.md -->
+
+<PdfGuideCard guide="connect-domain" />
 
 ## After it connects
 
@@ -153,6 +157,14 @@ Add a record for each, so both addresses reach your site. Connect the one you wa
 your main address, and Aglyn permanently redirects the other to it, so visitors and search
 engines see one site. This needs no forwarding at your registrar.
 :::
+
+Printable step-by-step guides for the registrars our customers use most:
+
+<PdfGuideCard guide="connect-domain-godaddy" />
+
+<PdfGuideCard guide="connect-domain-squarespace" />
+
+<PdfGuideCard guide="connect-domain-shopify" />
 
 ## One domain per site
 

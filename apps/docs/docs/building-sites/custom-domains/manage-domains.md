@@ -4,6 +4,8 @@ title: Manage your domains
 description: See every domain your workspace holds on its Domains page, connect any of them to any site, move a domain here from another registrar, and edit its contact and DNS records.
 ---
 
+import { PdfGuideCard } from '@site/src/components/PdfGuides';
+
 # Manage your domains
 
 Your workspace's **Domains** page lists every domain it holds through Aglyn: the ones
@@ -80,6 +82,8 @@ why.
 
 Once it arrives, its DNS is still wherever it was before. To use it for a site, open it
 and press **Connect to a site**.
+
+<PdfGuideCard guide="move-domain-from-shopify" />
 
 ## The registrant contact {#contact}
 

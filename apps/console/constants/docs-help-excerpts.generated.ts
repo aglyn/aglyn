@@ -199,6 +199,7 @@ export const DOCS_HELP_EXCERPTS = {
   pos: 'Sell in person from the console register and take date-range reservations with deposits.',
   posHardware: 'Card readers (and buying them, rolling out), a customer display tablet, driverless receipt and kitchen printers, a cash drawer that opens on cash sales, barcode scanning, and product and shipping labels.',
   posOperations: 'Shifts and X/Z reports, day and event totals, check-in with wristbands, staff PINs, customers at the register, returns and exchanges, printed receipts, and selling cash while offline.',
+  printableSetupGuides: 'Free printable Aglyn setup guides to download as PDFs. Connect a domain from GoDaddy, Squarespace or Shopify, turn on payments, sell in person and more.',
   printOnDemand: 'Connect your own Printful or Printify account, import its products into your store, and paid orders are sent to it to make and ship, with tracking written back to each order.',
   productsWithAi: 'An AI product description generator for your catalog: write copy for one product or a whole import, propose a first catalog, and propose categories and discounts — all as proposals you review.',
   publishAPlugin: 'Ship your own plugin to the marketplace with version pinning.',

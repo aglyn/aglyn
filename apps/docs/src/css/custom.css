@@ -269,3 +269,76 @@ html[data-theme='dark'] .markdown .medium-zoom-image:hover {
 .medium-zoom-image--opened:hover {
   box-shadow: none;
 }
+
+/* Printable PDF guides (src/components/PdfGuides.tsx). */
+.pdf-guide {
+  display: flex;
+  gap: 1rem;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: var(--ifm-card-border-radius, 8px);
+  background: var(--ifm-background-surface-color);
+  padding: 1rem;
+}
+.pdf-guide--inline {
+  align-items: flex-start;
+  margin: 1.5rem 0;
+}
+.pdf-guide--card {
+  flex-direction: column;
+}
+.pdf-guide__cover {
+  flex: none;
+  line-height: 0;
+}
+.pdf-guide__cover img {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--ifm-color-emphasis-200);
+  border-radius: 4px;
+}
+.pdf-guide--card .pdf-guide__cover img {
+  width: 100%;
+}
+.pdf-guide__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.pdf-guide__body p {
+  margin: 0;
+}
+.pdf-guide__eyebrow {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ifm-color-emphasis-600);
+}
+.pdf-guide__title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 0;
+}
+.pdf-guide__summary {
+  font-size: 0.9rem;
+  color: var(--ifm-color-emphasis-700);
+}
+.pdf-guide__download {
+  font-weight: 600;
+}
+.pdf-guide__meta {
+  font-size: 0.8rem;
+  color: var(--ifm-color-emphasis-600);
+}
+.pdf-guide-library__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1.25rem;
+  margin-bottom: 2rem;
+}
+@media (max-width: 480px) {
+  .pdf-guide--inline {
+    flex-direction: column;
+  }
+}
