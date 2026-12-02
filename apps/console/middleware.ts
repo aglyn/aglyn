@@ -39,6 +39,7 @@ import { enforceSanctionsGeo } from './constants/sanctions-geo'
 import { nativeAppAssociationRoute } from '@aglyn/aglyn/app-utils/native-app-association'
 import {
   CONNECTOR_AUTHORIZE_PATH,
+  WOO_CONSENT_PATH,
   connectorDiscoveryRoute,
   connectorDomainProofRoute,
 } from '@aglyn/aglyn/app-utils/connector-discovery'
@@ -156,6 +157,8 @@ const EDIT_ACCESS_PATH = '/edit-access'
 
 /** The first segment of the connector consent page (AGL-4225). */
 const CONNECTOR_SEGMENT = CONNECTOR_AUTHORIZE_PATH.split('/')[1]
+/** The only pages under `oauth`: each a consent page, unframeable. */
+const OAUTH_CONSENT_PAGES: ReadonlySet<string> = new Set([CONNECTOR_AUTHORIZE_PATH, WOO_CONSENT_PATH])
 
 /**
  * A 404 with a page in it (AGL-3261).
@@ -518,11 +521,12 @@ export async function middleware(request: NextRequest) {
       return refuseNotFound()
     }
   }
-  // Under `oauth`, exactly the consent page exists (AGL-4225). Every other
-  // path below it is refused here: the static segment does not stop
+  // Under `oauth`, exactly the consent pages exist: the connector's
+  // (AGL-4225) and a WooCommerce store app's (AGL-4265). Every other path
+  // below it is refused here: the static segment does not stop
   // `[orgSlug]/[...pluginSlug]` claiming `/oauth/token` and answering 200,
   // which is the soft-404 that once read as an authorization server.
-  if (firstSegment(request) === CONNECTOR_SEGMENT && pathname !== CONNECTOR_AUTHORIZE_PATH) {
+  if (firstSegment(request) === CONNECTOR_SEGMENT && !OAUTH_CONSENT_PAGES.has(pathname)) {
     return refuseNotFound()
   }
 
@@ -625,7 +629,7 @@ export async function middleware(request: NextRequest) {
   // scripts are nonced from the CSP header, not from this.
   const requestHeaders = new Headers(request.headers)
   requestHeaders.set('x-nonce', nonce)
-  const consentPage = pathname === CONNECTOR_AUTHORIZE_PATH
+  const consentPage = OAUTH_CONSENT_PAGES.has(pathname)
   const pageDirectives = consentPage
     ? baseDirectives.replace(/frame-ancestors [^;]*/, "frame-ancestors 'none'")
     : baseDirectives

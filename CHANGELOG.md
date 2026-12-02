@@ -9,6 +9,14 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.35.2 — 2026-12-02
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.35.1...v1.35.2)
+
+### Fixed
+
+- **console:** serve the WooCommerce consent page under /oauth ([AGL-4265](https://linear.app/aglyn/issue/AGL-4265))
+
 ## v1.35.1 — 2026-12-02
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.35.0...v1.35.1)
