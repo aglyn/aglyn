@@ -420,7 +420,7 @@ describe('org settings refuse a workspace that does not exist (AGL-1766)', () =>
  * of an ordinary admin passes either way and proves nothing about the change.
  * The override case is the only one that can tell them apart.
  */
-describe('org settings honour an override, not just the role (AGL-2350)', () => {
+describe('org settings honor an override, not just the role (AGL-2350)', () => {
   it('an admin whose override REVOKES org.settings is refused', async () => {
     seedOrg()
     mockDocs.set(`orgs/${ORG}/members/narrowed`, {

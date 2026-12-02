@@ -794,13 +794,13 @@ describe('POST /v1/media `optimize` (AGL-4259)', () => {
     expect(mockOptimizeEnabled).toEqual([false])
   })
 
-  it('honours false when the key was created by a member holding the permission', async () => {
+  it('honors false when the key was created by a member holding the permission', async () => {
     mockKeyMaker = { role: 'admin' }
     expect((await upload({ ...png(), optimize: false })).status).toBe(201)
     expect(mockOptimizeEnabled).toEqual([false])
   })
 
-  it('honours false for a custom grant to an editor', async () => {
+  it('honors false for a custom grant to an editor', async () => {
     mockKeyMaker = { role: 'editor', permissions: { 'org.uploadUncompressedMedia': true } }
     expect((await upload({ ...png(), optimize: false })).status).toBe(201)
     expect(mockOptimizeEnabled).toEqual([false])

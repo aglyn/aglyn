@@ -88,7 +88,7 @@ async function handler(request: Request): Promise<Response> {
     }
     const membership = await resolveOrgMembership(decoded.uid, orgId)
     // The granular permission, not the raw role (AGL-2350) — same answer for
-    // the built-in roles, and it honours a custom role or override. The staff
+    // the built-in roles, and it honors a custom role or override. The staff
     // bypass is unchanged.
     if (
       decoded['staff'] !== true &&

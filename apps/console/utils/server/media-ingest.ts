@@ -144,7 +144,7 @@ export async function ingestMedia(request: PluginMediaIngestRequest): Promise<Pl
   const original = await optimizeMediaOriginal({
     buffer: uploaded,
     contentType,
-    // `optimize: false` is honoured for a member holding "Upload images
+    // `optimize: false` is honored for a member holding "Upload images
     // without compression", as on the upload route (AGL-4259).
     enabled: await uploadCompresses(scope, request.optimize),
   })

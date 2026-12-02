@@ -407,7 +407,7 @@ describe('compress on upload: the workspace setting and the per-upload switch (A
     expect((mockGenerate.mock.calls[0]?.[0] as { display: boolean }).display).toBe(true)
   })
 
-  it('honours optimize: false from a caller holding the permission, over an on workspace', async () => {
+  it('honors optimize: false from a caller holding the permission, over an on workspace', async () => {
     mockState.mayUploadUncompressed = true
     expect((await uploadPhoto({ optimize: false })).status).toBe(200)
     expect(storedOriginal()!.equals(photo)).toBe(true)
@@ -430,7 +430,7 @@ describe('compress on upload: the workspace setting and the per-upload switch (A
     expect(storedOriginal()!.length).toBeLessThan(photo.length)
   })
 
-  it('the signed finalize honours it too, and leaves the object the browser PUT untouched', async () => {
+  it('the signed finalize honors it too, and leaves the object the browser PUT untouched', async () => {
     mockState.objectBytes = photo
     mockState.objectType = 'image/jpeg'
     mockState.mayUploadUncompressed = true
@@ -448,7 +448,7 @@ describe('compress on upload: the workspace setting and the per-upload switch (A
     expect(writtenDocument()['optimizedFrom']).toBeUndefined()
   })
 
-  it('replace honours it from a caller holding the permission, and ignores it from one without', async () => {
+  it('replace honors it from a caller holding the permission, and ignores it from one without', async () => {
     mockState.mayUploadUncompressed = true
     const kept = await replace(
       request('/api/media/replace', 'POST', {

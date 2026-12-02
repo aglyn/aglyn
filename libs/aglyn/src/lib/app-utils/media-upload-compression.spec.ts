@@ -79,7 +79,7 @@ describe('the permission', () => {
 })
 
 describe('a per-upload optimize: false', () => {
-  it('is honoured for the owner and admin presets', async () => {
+  it('is honored for the owner and admin presets', async () => {
     expect(await decide({ member: { role: 'owner' }, requested: false })).toBe(false)
     expect(await decide({ member: { role: 'admin' }, requested: false })).toBe(false)
   })
@@ -90,7 +90,7 @@ describe('a per-upload optimize: false', () => {
     expect(await decide({ member: null, requested: false })).toBe(true)
   })
 
-  it('is honoured for an editor whose custom role grants the permission', async () => {
+  it('is honored for an editor whose custom role grants the permission', async () => {
     const customRole = {
       name: 'Photographer',
       baseRole: 'editor',
@@ -101,7 +101,7 @@ describe('a per-upload optimize: false', () => {
     ).toBe(false)
   })
 
-  it('is honoured for a member granted it on their own', async () => {
+  it('is honored for a member granted it on their own', async () => {
     expect(
       await decide({
         member: { role: 'editor', permissions: { [MEDIA_UPLOAD_UNCOMPRESSED_PERMISSION]: true } },

@@ -1016,7 +1016,7 @@ async function createMedia(
     buffer: svg ? svg.buffer : decoded,
     contentType,
     // `optimize` (AGL-4259): absent follows the workspace's "Compress images
-    // on upload"; `false` is honoured only when the connection's person, or
+    // on upload"; `false` is honored only when the connection's person, or
     // the member who created the API key, holds "Upload images without
     // compression" — and ignored otherwise, never refused.
     enabled: await resolveUploadCompression({

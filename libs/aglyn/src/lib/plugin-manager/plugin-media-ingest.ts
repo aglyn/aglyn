@@ -92,7 +92,7 @@ export interface PluginMediaIngestRequest {
   importedFrom?: Omit<AglynHostMediaImportSource, 'importedAt'>
   /**
    * Compress the picture before it is stored (AGL-4259). Absent follows the
-   * workspace's "Compress images on upload"; `false` is honoured only when
+   * workspace's "Compress images on upload"; `false` is honored only when
    * {@link uid} holds "Upload images without compression"
    * (`org.uploadUncompressedMedia`), and is ignored otherwise.
    */

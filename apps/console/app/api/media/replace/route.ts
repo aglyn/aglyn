@@ -563,7 +563,7 @@ async function handler(request: Request): Promise<Response> {
     //
     // 1. Are the INCOMING bytes quarantined? Replace is the second door onto
     //    the same collection, and a takedown that only the upload route
-    //    honoured would be trivially walked around by uploading anything and
+    //    honored would be trivially walked around by uploading anything and
     //    then replacing its bytes with the disabled file.
     // 2. Is the TARGET asset quarantined? Its per-asset fallback key and its
     //    existing digests both keep biting at the CDN after a replace, so

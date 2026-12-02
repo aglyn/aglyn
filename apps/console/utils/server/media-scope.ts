@@ -382,7 +382,7 @@ export async function folderStoragePath(
  *
  * `storagePath` is client data and this value is handed to `bucket.file()` on
  * the ADMIN SDK, which is not subject to the Storage rules — so the recorded
- * key is honoured only when it is genuinely inside this scope's media prefix
+ * key is honored only when it is genuinely inside this scope's media prefix
  * (AGL-1881). Six routes read through here, including the folder DELETE and
  * `media/replace`, so an unchecked key was cross-tenant destroy and overwrite,
  * not merely a cross-tenant read. See `media-storage-path.ts` for the full

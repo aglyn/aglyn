@@ -761,7 +761,7 @@ beforeEach(async () => {
      * Seeded exactly as `/api/admin/lockdown` leaves a timed takedown: the
      * same `suspended*` family as LOCKED_HOST plus a numeric
      * `suspendedUntilMs`. The server-side helpers
-     * (`isLockdownActive` in `libs/aglyn/.../lockdown.ts`) have honoured that
+     * (`isLockdownActive` in `libs/aglyn/.../lockdown.ts`) have honored that
      * field since AGL-1512; rules never read it, so the site came back and the
      * editor stayed locked out of it.
      *
@@ -3581,7 +3581,7 @@ describe('hosts', () => {
      * whole point is that it is not the client's to write.
      *
      * It matters more here than for the other two, because `kind: 'template'`
-     * is the one exclusion `billableScreenIds` honours even for a ROUTED
+     * is the one exclusion `billableScreenIds` honors even for a ROUTED
      * screen. For `'email'` and `'error'` the routing map outranks the
      * document, so a client that could write them would still be paying for
      * anything it left published. A template opts out of that override — a
