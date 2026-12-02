@@ -24,6 +24,13 @@
  * workspace, the site and the publishing account, as `security`, through the
  * staff lockdown cores (`utils/server/page-security-hold.ts`). A GET reports
  * how many are pending and places nothing.
+ *
+ * The same tick runs the ACCOUNT SCREEN first (AGL-4267,
+ * `@aglyn/tenant-data-admin/server/account-risk-review`): every workspace
+ * created, or that gained a site, in the last few hours is judged on its
+ * names and its owner's account, and a hold it requests is placed by the
+ * sweep right after it. Riding this tick is the point: no new scheduler or
+ * function, and nothing on the sign-up path.
  */
 
 // lockdown-423: exempt — server-internal cron (x-cron-secret), no user caller; it places the
@@ -31,6 +38,7 @@
 
 import { pluginRequestFromWeb } from '@aglyn/aglyn/server'
 import { firebaseAdmin } from '@aglyn/tenant-data-admin'
+import { runAccountScreen } from '@aglyn/tenant-data-admin/server/account-risk-review'
 import { listPendingSecurityHolds } from '@aglyn/tenant-data-admin/server/page-security-hold'
 import { isCronAuthorized, isCronDryRun } from '../../../../utils/cron-auth'
 import { recordCronBeat } from '../../../../utils/cron-beat'
@@ -66,9 +74,22 @@ async function handler(request: Request): Promise<Response> {
         holds: pending.map((hold) => ({ orgId: hold.orgId, hostId: hold.hostId, reference: hold.reference })),
       })
     }
+    const accountScreen = await runAccountScreen(firestore)
     const sweep = await applyPendingSecurityHolds(firestore)
     // 207 — finished, and a hold in it needs a person.
-    return Response.json({ dryRun: false, ...sweep }, { status: sweep.failed ? 207 : 200 })
+    return Response.json(
+      {
+        dryRun: false,
+        ...sweep,
+        accountScreen: {
+          enabled: accountScreen.enabled,
+          candidates: accountScreen.candidates,
+          held: accountScreen.held,
+          flagged: accountScreen.flagged,
+        },
+      },
+      { status: sweep.failed ? 207 : 200 },
+    )
   } catch (error) {
     console.error('[admin/security-holds] failed', error)
     return Response.json({ error: 'The security hold sweep failed' }, { status: 500 })

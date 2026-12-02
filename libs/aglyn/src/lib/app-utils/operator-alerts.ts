@@ -209,6 +209,43 @@ export const CORE_OPERATOR_ALERTS: readonly OperatorAlertDefinition[] = [
     notificationType: 'system.abuseReportUrgent',
   },
   {
+    // The account screen's hold (AGL-4267): a new workspace whose name is a
+    // brand or a typosquat of one, or whose account signed in from a
+    // known-bad or banned network. Same lever, same review as a page hold.
+    type: 'security.accountSecurityHold',
+    label: 'Automatic security hold from the account screen',
+    description:
+      'The account screen judged a new workspace (a brand or typosquat name with a second signal, or a sign-in from a known-bad or banned network) and locked the workspace, its sites and the owner account as security, without emailing the owner. Confirm it on Staff → Abuse reports, then re-place it as abuse on Staff → Lockdown, or lift it there if it is a false positive.',
+    tier: 'must',
+    category: 'security',
+    title: 'Security hold placed on {{orgName}}',
+    body:
+      'The account screen held {{orgName}} ({{orgId}}): {{signal}} Locked as security, pending your review: {{locks}}. The abuse row is {{reference}}. Lift the hold, or re-place it as abuse, on Staff → Lockdown (/admin/lockdown).',
+    link: '/admin/abuse-reports?report={{reviewId}}',
+    delivery: 'immediate',
+    dedupeWindowMinutes: DAY,
+    defaultEnabled: true,
+    notificationType: 'system.abuseReportUrgent',
+  },
+  {
+    // A new workspace the account screen wants a person to look at, but
+    // not enough to lock a stranger out on (AGL-4267).
+    type: 'security.accountScreenReview',
+    label: 'New workspace to review (account screen)',
+    description:
+      'The account screen found something on a new workspace worth a look but not enough to hold it: a brand name on its own, or two weaker signals (a hosting-provider IP, a throwaway-looking account, a name built from lure words). Nothing was locked. Review it on Staff → Abuse reports.',
+    tier: 'should',
+    category: 'security',
+    title: 'Review new workspace {{orgName}}',
+    body:
+      'The account screen flagged {{orgName}} ({{orgId}}) for review: {{signal}} Nothing was locked. The abuse row is {{reference}}.',
+    link: '/admin/abuse-reports?report={{reviewId}}',
+    delivery: 'immediate',
+    dedupeWindowMinutes: DAY,
+    defaultEnabled: true,
+    notificationType: 'system.abuseReportUrgent',
+  },
+  {
     type: 'security.paymentFraudHold',
     label: 'Automatic security hold for payment fraud',
     description:

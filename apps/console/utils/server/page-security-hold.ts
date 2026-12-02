@@ -62,8 +62,9 @@ import {
   claimSecurityHold,
   isHouseWorkspace,
   listPendingSecurityHolds,
-  SECURITY_HOLD_ACTOR_UID,
   SECURITY_HOLD_LOCK_REASON,
+  securityHoldActorUid,
+  securityHoldSource,
   type SecurityHoldRecord,
   settleSecurityHold,
 } from '@aglyn/tenant-data-admin/server/page-security-hold'
@@ -129,6 +130,13 @@ const UNLOCKED_SHAPE = {
 
 /** The audit row's note: why a system placed this lock. */
 function auditNote(hold: SecurityHoldRecord, scope: string, targetId: string): string {
+  if (securityHoldSource(hold) === 'account-screen') {
+    return [
+      `Automatic security hold by the account screen (AGL-4267): ${hold.evidence || 'the workspace and its account matched the screen.'}`,
+      `Abuse row ${hold.reviewId} (${hold.reference}).`,
+      `Notice reference ${lockdownNoticeReference(scope, targetId)}.`,
+    ].join(' ')
+  }
   const signals = hold.signals.map((signal) => signal.code).join(', ') || 'a phishing signal'
   return [
     `Automatic security hold by the page screen (AGL-3450): ${hold.pageLabel || `screen ${hold.screenId}`}`,
@@ -161,7 +169,7 @@ async function audit(
   after: Record<string, unknown>,
 ): Promise<void> {
   await addAdminAudit(firestore, {
-    actorUid: SECURITY_HOLD_ACTOR_UID,
+    actorUid: securityHoldActorUid(hold),
     actorEmail: null,
     action: 'lockdown.lock',
     scope,
@@ -171,7 +179,7 @@ async function audit(
       locked: true,
       ...auditShape(scope === 'host' ? 'takedown' : 'standard'),
       automated: true,
-      via: 'page-security-hold',
+      via: securityHoldSource(hold) === 'account-screen' ? 'account-security-hold' : 'page-security-hold',
       reviewId: hold.reviewId,
       ...after,
     },
@@ -254,6 +262,79 @@ async function staffAccount(uid: string | null): Promise<boolean> {
 }
 
 /**
+ * The sites a hold takes down: a page hold's one site; an account-screen
+ * hold's sites as it recorded them, plus any the workspace has gained since.
+ */
+export function holdHostIds(hold: SecurityHoldRecord, org: Record<string, unknown>): string[] {
+  if (securityHoldSource(hold) !== 'account-screen') return hold.hostId ? [hold.hostId] : []
+  const owned = org['hosts'] && typeof org['hosts'] === 'object' ? Object.keys(org['hosts'] as Record<string, unknown>) : []
+  return [...new Set([...(hold.hostIds ?? []), hold.hostId, ...owned].filter((id): id is string => Boolean(id)))]
+}
+
+/** Take one site down as part of a hold. Each site is its own step. */
+async function lockHoldSite(
+  firestore: AdminFirestore,
+  hold: SecurityHoldRecord,
+  hostId: string,
+  locks: SecurityHoldLockStep[],
+): Promise<void> {
+  try {
+    const hostSnapshot = await firestore.collection('hosts').doc(hostId).get()
+    if (!hostSnapshot.exists) {
+      locks.push({ scope: 'host', targetId: hostId, outcome: 'skipped', detail: 'The site no longer exists.' })
+    } else if (hostSnapshot.get('suspendedAt') != null) {
+      locks.push({ scope: 'host', targetId: hostId, outcome: 'already-locked' })
+    } else {
+      const result = await applyHostLockdown({
+        firestore,
+        hostId,
+        action: 'lock',
+        lock: HOST_LOCK,
+      })
+      await audit(firestore, hold, 'host', hostId, rotationShape(result.downloadTokensRotated))
+      // The workspace notice above already tells the owners their sites are
+      // down; the site's own notice is recorded in the console, not mailed a
+      // second time.
+      const ownerNotice = await sendLockdownOwnerNotice({
+        firestore,
+        notifyRisk: notifyRiskEvent,
+        action: 'lock',
+        scope: 'host',
+        targetId: hostId,
+        emailOwners: false,
+        lock: HOST_LOCK,
+      })
+      locks.push({ scope: 'host', targetId: hostId, outcome: 'locked', ownerNotice: ownerNotice ? { ...ownerNotice } : null })
+    }
+  } catch (error) {
+    locks.push({ scope: 'host', targetId: hostId, outcome: 'failed', detail: String((error as Error)?.message ?? error) })
+  }
+}
+
+/**
+ * The account an account-screen hold judged, if it is still the workspace's
+ * owner or a member of it — the same guard a page hold's publisher passes.
+ */
+export async function resolveAccountScreenAccount(
+  firestore: AdminFirestore,
+  hold: Pick<SecurityHoldRecord, 'orgId' | 'accountUid'>,
+  org: Record<string, unknown>,
+): Promise<string | null> {
+  const uid = text(hold.accountUid)
+  const owner = text(org['ownerUid'])
+  if (!uid) return owner
+  if (uid === owner) return uid
+  const member = await firestore
+    .collection('orgs')
+    .doc(hold.orgId)
+    .collection('members')
+    .doc(uid)
+    .get()
+    .catch(() => null)
+  return member?.exists ? uid : owner
+}
+
+/**
  * Place one claimed hold. Each lock is its own step: a lock that fails is
  * reported beside the others, never instead of them.
  */
@@ -279,7 +360,14 @@ export async function applySecurityHold(
   if (await staffAccount(text(org['ownerUid']))) {
     return skip('A staff account owns this workspace; it is never held automatically.')
   }
-  const accountUid = await resolveHoldAccount(firestore, hold, org)
+  const accountScreen = securityHoldSource(hold) === 'account-screen'
+  const accountUid = accountScreen
+    ? await resolveAccountScreenAccount(firestore, hold, org)
+    : await resolveHoldAccount(firestore, hold, org)
+  // The account screen's holds are precautionary and send the owners
+  // nothing, as the staff sweep's own security holds did: the person sees
+  // the lock notice when they sign in, with the reference to appeal.
+  const emailOwners = !accountScreen
 
   // 1. The workspace.
   if (orgSnapshot.get('suspendedAt') != null) {
@@ -307,7 +395,7 @@ export async function applySecurityHold(
         action: 'lock',
         scope: 'org',
         targetId: hold.orgId,
-        emailOwners: true,
+        emailOwners,
         lock: ORG_LOCK,
         effects: { sessionsRevoked: result.tokensRevoked > 0 },
       })
@@ -317,42 +405,23 @@ export async function applySecurityHold(
     }
   }
 
-  // 2. The site, as a takedown.
-  try {
-    const hostSnapshot = await firestore.collection('hosts').doc(hold.hostId).get()
-    if (!hostSnapshot.exists) {
-      locks.push({ scope: 'host', targetId: hold.hostId, outcome: 'skipped', detail: 'The site no longer exists.' })
-    } else if (hostSnapshot.get('suspendedAt') != null) {
-      locks.push({ scope: 'host', targetId: hold.hostId, outcome: 'already-locked' })
-    } else {
-      const result = await applyHostLockdown({
-        firestore,
-        hostId: hold.hostId,
-        action: 'lock',
-        lock: HOST_LOCK,
-      })
-      await audit(firestore, hold, 'host', hold.hostId, rotationShape(result.downloadTokensRotated))
-      // The workspace notice above already tells the owners their sites are
-      // down; the site's own notice is recorded in the console, not mailed a
-      // second time.
-      const ownerNotice = await sendLockdownOwnerNotice({
-        firestore,
-        notifyRisk: notifyRiskEvent,
-        action: 'lock',
-        scope: 'host',
-        targetId: hold.hostId,
-        emailOwners: false,
-        lock: HOST_LOCK,
-      })
-      locks.push({ scope: 'host', targetId: hold.hostId, outcome: 'locked', ownerNotice: ownerNotice ? { ...ownerNotice } : null })
-    }
-  } catch (error) {
-    locks.push({ scope: 'host', targetId: hold.hostId, outcome: 'failed', detail: String((error as Error)?.message ?? error) })
+  // 2. The site, as a takedown — every site of the workspace for an
+  // account-screen hold, the held page's site for a page hold.
+  const hostIds = holdHostIds(hold, org)
+  for (const hostId of hostIds) {
+    await lockHoldSite(firestore, hold, hostId, locks)
   }
 
-  // 3. The account that published it.
+  // 3. The account that published it, or that the account screen judged.
   if (!accountUid) {
-    locks.push({ scope: 'user', targetId: null, outcome: 'skipped', detail: 'No member of the workspace could be named as the publisher.' })
+    locks.push({
+      scope: 'user',
+      targetId: null,
+      outcome: 'skipped',
+      detail: accountScreen
+        ? 'The workspace has no owner to hold.'
+        : 'No member of the workspace could be named as the publisher.',
+    })
   } else {
     try {
       const found = await findUserByUidAcrossPools(accountUid)
@@ -373,7 +442,7 @@ export async function applySecurityHold(
           tenantId: found.tenantId,
           action: 'lock',
           lock: { reason: SECURITY_HOLD_LOCK_REASON },
-          actorUid: SECURITY_HOLD_ACTOR_UID,
+          actorUid: securityHoldActorUid(hold),
         })
         await audit(firestore, hold, 'user', accountUid, {})
         const ownerNotice = await sendLockdownOwnerNotice({
@@ -382,7 +451,7 @@ export async function applySecurityHold(
           action: 'lock',
           scope: 'user',
           targetId: accountUid,
-          emailOwners: true,
+          emailOwners,
           lock: { reason: SECURITY_HOLD_LOCK_REASON },
         })
         // The account's addresses off the house sites' lists, after its
@@ -422,8 +491,10 @@ export async function applySecurityHold(
       ? `the workspace (${step.targetId})`
       : step.scope === 'host'
         ? `the site (${step.targetId}, takedown)`
-        : `the publishing account (${step.targetId})`
-  const alert = await raiseOperatorAlert('security.pageSecurityHold', {
+        : accountScreen
+          ? `the account (${step.targetId})`
+          : `the publishing account (${step.targetId})`
+  const alert = await raiseOperatorAlert(accountScreen ? 'security.accountSecurityHold' : 'security.pageSecurityHold', {
     dedupeKey: hold.orgId,
     orgId: hold.orgId,
     hostId: hold.hostId,
@@ -433,6 +504,7 @@ export async function applySecurityHold(
       hostId: hold.hostId,
       siteName: hold.siteName ?? hold.hostId,
       page: hold.pageLabel || `Screen ${hold.screenId}`,
+      sites: hostIds.join(', ') || 'none',
       signal: hold.evidence,
       locks: placed.length ? placed.map(describe).join(', ') : 'nothing new — every target was already locked or skipped',
       reference: hold.reference,
