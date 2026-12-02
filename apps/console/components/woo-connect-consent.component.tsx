@@ -153,7 +153,7 @@ export function WooConnectConsent({ navigate = assignLocation }: WooConnectConse
             </Typography>
           </Stack>
         ) : phase.kind === 'refused' ? (
-          <CardDisplay header={phase.title} help={docsHelp('connectTapstitch')} contentGutterX contentGutterY>
+          <CardDisplay header={phase.title} help={docsHelp('connectTapstitch', { anchor: '#before-you-start' })} contentGutterX contentGutterY>
             <Typography variant="body2" color="text.secondary">
               {phase.body}
             </Typography>
@@ -189,7 +189,7 @@ function WooConsentCard({ account, description, busy, problem, onAllow, onCancel
     <CardDisplay
       header={'Connect an app to your store'}
       subheader={`An app wants to link your ${PLATFORM_BRAND_NAME} store.`}
-      help={docsHelp('connectTapstitch')}
+      help={docsHelp('connectTapstitch', { anchor: '#connect' })}
       contentGutterX
       contentGutterY
     >
