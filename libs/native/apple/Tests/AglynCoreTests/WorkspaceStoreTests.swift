@@ -140,6 +140,37 @@ final class WorkspaceStoreTests: XCTestCase {
     XCTAssertEqual(reader.documents.filter { $0.0 == "orgs/b" }.count, 1)
   }
 
+  /// The site's header shows the picture the Sites list row shows: the host's own `seo.favicon` first (the console's
+  /// `HostIcon`), then the membership row's copy, and initials only when neither has one.
+  func testTheShownSiteWearsItsOwnDocumentsFaviconOverTheMirror() {
+    XCTAssertEqual(WorkspaceSite.icon(hostFavicon: "media:h/own", mirrored: "media:h/old"), "media:h/own")
+    XCTAssertEqual(WorkspaceSite.icon(hostFavicon: nil, mirrored: "media:h/old"), "media:h/old")
+    XCTAssertEqual(WorkspaceSite.icon(hostFavicon: " ", mirrored: "media:h/old"), "media:h/old")
+    XCTAssertNil(WorkspaceSite.icon(hostFavicon: "", mirrored: " "))
+    XCTAssertNil(WorkspaceSite.icon(hostFavicon: nil, mirrored: nil))
+    XCTAssertEqual(WorkspaceSite.hostFavicon(["seo": ["favicon": "media:h/own"]]), "media:h/own")
+    XCTAssertNil(WorkspaceSite.hostFavicon(["seo": ["favicon": ""]]))
+    XCTAssertNil(WorkspaceSite.hostFavicon(["favicon": "media:h/own"]))
+    XCTAssertNil(WorkspaceSite.hostFavicon(nil))
+
+    let reader = FakeReader()
+    let store = WorkspaceStore(uid: "u1", reader: reader, defaults: UserDefaults(suiteName: "icon-\(UUID().uuidString)")!)
+    store.start()
+    reader.emit("users/u1/orgs", [.init(id: "a", data: ["orgName": "Alpha"])])
+    // The membership row carries no favicon: a site whose favicon never reached the mirror.
+    reader.emit("users/u1/hostMemberships", [.init(id: "s1", data: ["orgId": "a", "displayName": "One"])])
+    XCTAssertEqual(store.site?.id, "s1")
+    XCTAssertNil(store.site?.favicon)
+    let host = try! XCTUnwrap(reader.documents.last { $0.0 == "hosts/s1" })
+    host.1(.success(.init(id: "s1", data: ["seo": ["favicon": "media:org:a/fav"]])))
+    XCTAssertEqual(store.site?.favicon, "media:org:a/fav")
+    // Only the shown site wears it; the list keeps the mirror's rows.
+    XCTAssertNil(store.sites.first?.favicon)
+    // Removed on the site: back to the mirror's copy, here none, so the header draws the initials.
+    host.1(.success(.init(id: "s1", data: ["seo": ["favicon": ""]])))
+    XCTAssertNil(store.site?.favicon)
+  }
+
   func testRunsTheConsoleQueriesAndRemembersThePick() {
     let defaults = UserDefaults(suiteName: "workspace-\(UUID().uuidString)")!
     let reader = FakeReader()

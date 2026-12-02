@@ -48,7 +48,23 @@ data class WorkspaceSite(
    */
   fun visitUrl(hostCname: String?, consoleOrigin: String?): String? =
     SiteLiveUrl.home(subdomain, hostCname?.trim()?.ifEmpty { null } ?: cname, consoleOrigin)
+
+  /** This site with the picture its own document gives it ([siteIcon]). */
+  fun withHostFavicon(hostFavicon: String?): WorkspaceSite = copy(favicon = siteIcon(hostFavicon, favicon))
 }
+
+/**
+ * The picture a site shows, as the console's `HostIcon` picks it (`seo.favicon || favicon`): the host's own
+ * `seo.favicon` when it has one, else the membership row's copy ([mirrored]), else null (the caller draws the initials).
+ * The membership row is a mirror that can lag or miss the host's favicon (a site whose favicon was written without the
+ * mirror route).
+ */
+fun siteIcon(hostFavicon: String?, mirrored: String?): String? =
+  hostFavicon?.trim()?.ifEmpty { null } ?: mirrored?.trim()?.ifEmpty { null }
+
+/** A host document's `seo.favicon`, as the console stores it: a reference, a CDN path or an address. */
+fun hostFavicon(data: Map<String, Any?>?): String? =
+  ((data?.get("seo") as? Map<*, *>)?.get("favicon") as? String)?.trim()?.ifEmpty { null }
 
 /**
  * A workspace's logos as its own document keeps them (`logoUrl`, `logoDarkUrl`): the membership index carries none, so
@@ -117,6 +133,16 @@ data class WorkspaceState(
 ) {
   /** The shown workspace's logos; null until read. */
   val orgLogo: WorkspaceOrgLogo? get() = org?.let { orgLogos[it.id] }
+
+  /**
+   * The shown site wearing its own document's favicon ([shown]: its id to `seo.favicon`), so every header that draws it
+   * (the sidebar's title row, the phone's scope button, Home) shows the picture the Sites list row shows.
+   */
+  fun withShownHostFavicon(shown: Pair<String, String?>?): WorkspaceState {
+    val site = site ?: return this
+    if (shown == null || shown.first != site.id) return this
+    return copy(site = site.withHostFavicon(shown.second))
+  }
 }
 
 /**
@@ -213,7 +239,8 @@ class WorkspaceStore(
     }.onEach { entry -> if (entry != null) logos.value = logos.value + entry }.launchIn(scope)
   }
 
-  val state: StateFlow<WorkspaceState> = combine(restoredFor, orgs, sites, picked, logos) { restored, orgs, sites, picked, logos ->
+  /** What the membership indexes say, before the shown site's own document is read ([state] adds its favicon). */
+  private val listed: StateFlow<WorkspaceState> = combine(restoredFor, orgs, sites, picked, logos) { restored, orgs, sites, picked, logos ->
     val orgList = (orgs as? Live.Ready)?.value
     val siteList = (sites as? Live.Ready)?.value
     val error = when {
@@ -237,6 +264,24 @@ class WorkspaceStore(
       wholeWorkspace = effective.whole || (siteList != null && siteList.isEmpty()),
     )
   }.stateIn(scope, SharingStarted.Eagerly, WorkspaceState())
+
+  /**
+   * The shown site's own `seo.favicon` (its id to the value), read live from `hosts/{id}`; null until read. The Sites
+   * list reads the host for its rows' pictures, and the membership row's mirror can miss it, so without this the site's
+   * own header drew initials beside a list row that showed the picture.
+   */
+  private val shownHostFavicon: StateFlow<Pair<String, String?>?> = listed
+    .map { it.site?.id }
+    .distinctUntilChanged()
+    .flatMapLatest { hostId ->
+      if (hostId == null) flowOf(null) else firestore.observeDoc("hosts/$hostId").map { live ->
+        (live as? Live.Ready)?.let { hostId to hostFavicon(it.value?.data) }
+      }
+    }
+    .stateIn(scope, SharingStarted.Eagerly, null)
+
+  val state: StateFlow<WorkspaceState> = combine(listed, shownHostFavicon) { base, shown -> base.withShownHostFavicon(shown) }
+    .stateIn(scope, SharingStarted.Eagerly, listed.value)
 
   /**
    * Reads each of these workspaces' logos from its own document, once (the console's switcher reads its rows' logos the
