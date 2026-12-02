@@ -632,6 +632,11 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     guard: 'off-tenant',
     why: "The printable product and shelf labels (AGL-3619), opened from the console's product labels dialog for the store's label printer. The marker is the page's `<style>`: literal CSS whose only interpolations are the width and height of a size from the LABEL_SIZES table in this file. The labels carry text and an inline SVG barcode, no image URL.",
   },
+  'libs/plugins/commerce/src/lib/server/woo/woo-products.ts': {
+    markers: 2,
+    guard: 'off-tenant',
+    why: "The WooCommerce-compatible products API (AGL-4265): JSON answered to a store app a workspace admin linked (Tapstitch and the like) at the store's /wp-json, never a page a visitor's browser loads. The image src is the picture URL that same app sent when it saved the variation, echoed back to it; the category image is the literal null.",
+  },
   'libs/plugins/sales-channels/src/lib/model/feed-columns.ts': {
     markers: 9,
     guard: 'projection',

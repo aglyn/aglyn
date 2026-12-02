@@ -4657,7 +4657,7 @@ subcollection != 'pluginConnections' &&
 subcollection != 'reviewTokens' &&
 subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' && (isStaff() ||
 ((canWriteHostContent(hostId) && !hostWritesFrozen(hostId)) &&
-!(subcollection in ['screens', 'layouts', 'variables',
+!(subcollection in ['wooIds', 'wooMeta', 'wooRequests', 'screens', 'layouts', 'variables',
 'functions', 'workflows', 'services', 'redirects',
 'locations', 'products', 'components', 'registers', 'installs',
 'templates', 'collections', 'datasets', 'webhooks', 'orders',
@@ -4830,7 +4830,7 @@ subcollection != 'pluginConnections' &&
 subcollection != 'reviewTokens' &&
 subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' && (isStaff() ||
 ((canWriteHostContent(hostId) && !hostWritesFrozen(hostId)) &&
-!(subcollection in ['screens', 'layouts', 'components', 'installs',
+!(subcollection in ['wooIds', 'wooMeta', 'wooRequests', 'screens', 'layouts', 'components', 'installs',
 'templates', 'collections', 'datasets', 'orders', 'registers',
 'webhooks', 'memberPosts', 'redirects', 'pluginSettings', 'forms',
 'formSubmissions',
@@ -4893,7 +4893,7 @@ subcollection != 'pluginConnections' &&
 subcollection != 'reviewTokens' &&
 subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' && (isStaff() ||
 ((canWriteHostContent(hostId) && !hostWritesFrozen(hostId)) &&
-!(subcollection in ['screens', 'layouts', 'components',
+!(subcollection in ['wooIds', 'wooMeta', 'wooRequests', 'screens', 'layouts', 'components',
 'collections', 'datasets', 'orders', 'registers', 'webhooks',
 'counters', 'memberPosts', 'redirects', 'pluginSettings', 'forms',
 'analytics', 'screenAnalytics', 'pageReviews', 'members', 'mediaTombstones',
