@@ -21,9 +21,15 @@ public enum AglynAppID: String, Sendable, CaseIterable {
   }
 
   /// Whether the app asks for notification permission itself once someone signs in. Aglyn does; Aglyn POS does not:
-  /// its one ask stays where it was, when Tap to Pay on iPhone is set up (`PosCardNotifier.askPermission`), and it
-  /// registers with APNs without asking, which shows nothing until that permission is granted.
+  /// its one ask stays where it was, when Tap to Pay on iPhone is set up (`PosCardNotifier.askPermission`).
   public var asksPushPermissionAtSignIn: Bool { self == .aglyn }
+
+  /// Whether the app takes Apple's provisional (quiet) authorization once someone signs in, with no sheet: Aglyn POS on
+  /// iPhone and iPad, so the Tap to Pay on iPhone launch push reaches Notification Center for a merchant who has not
+  /// set up Tap to Pay on iPhone and so was never asked (AGL-4061). Aglyn asks with the sheet instead.
+  public func asksQuietlyAtSignIn(onMac: Bool) -> Bool {
+    registersForPush(onMac: onMac) && !asksPushPermissionAtSignIn
+  }
 }
 
 /// The public Firebase web config the console builds with. None of it is a secret.

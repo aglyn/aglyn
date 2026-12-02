@@ -131,8 +131,8 @@ final class PushAudienceTests: XCTestCase {
     XCTAssertTrue(source[declaration].hasSuffix("new Set<string>(['commerce.tapToPayLaunch'])"))
   }
 
-  /// Aglyn POS registers on iPhone and iPad only, and never asks for permission at sign-in; Aglyn registers everywhere
-  /// and asks.
+  /// Aglyn POS registers on iPhone and iPad only, and never shows the permission sheet at sign-in; Aglyn registers
+  /// everywhere and asks.
   func testWhereEachAppRegistersAndAsks() {
     XCTAssertTrue(AglynAppID.aglyn.registersForPush(onMac: false))
     XCTAssertTrue(AglynAppID.aglyn.registersForPush(onMac: true))
@@ -140,5 +140,45 @@ final class PushAudienceTests: XCTestCase {
     XCTAssertFalse(AglynAppID.pos.registersForPush(onMac: true))
     XCTAssertTrue(AglynAppID.aglyn.asksPushPermissionAtSignIn)
     XCTAssertFalse(AglynAppID.pos.asksPushPermissionAtSignIn)
+  }
+
+  /// Aglyn POS on iPhone and iPad takes quiet (provisional) permission at sign-in; Aglyn never does (it asks with the
+  /// sheet, unchanged), and Aglyn POS on the Mac, which registers nothing, asks nothing (AGL-4061).
+  func testOnlyAglynPOSOnIPhoneAndIPadAsksQuietly() {
+    XCTAssertTrue(AglynAppID.pos.asksQuietlyAtSignIn(onMac: false))
+    XCTAssertFalse(AglynAppID.pos.asksQuietlyAtSignIn(onMac: true))
+    XCTAssertFalse(AglynAppID.aglyn.asksQuietlyAtSignIn(onMac: false))
+    XCTAssertFalse(AglynAppID.aglyn.asksQuietlyAtSignIn(onMac: true))
+  }
+}
+
+final class PushPermissionTests: XCTestCase {
+  /// The quiet ask at sign-in goes only to someone never asked: never a re-ask, never a downgrade.
+  func testTheQuietAskGoesOnlyToSomeoneNeverAsked() {
+    let moment = PushPermissionMoment.quietAtSignIn
+    XCTAssertEqual(moment.request(for: .notDetermined), .quiet)
+    XCTAssertNil(moment.request(for: .provisional))
+    XCTAssertNil(moment.request(for: .authorized))
+    XCTAssertNil(moment.request(for: .denied))
+    XCTAssertNil(moment.request(for: .ephemeral))
+  }
+
+  /// The ask at Tap to Pay on iPhone set-up still shows the sheet to someone holding only quiet delivery, and to someone
+  /// never asked; someone who allowed or declined is left alone.
+  func testTheFullAskUpgradesQuietDelivery() {
+    let moment = PushPermissionMoment.fullAsk
+    XCTAssertEqual(moment.request(for: .notDetermined), .full)
+    XCTAssertEqual(moment.request(for: .provisional), .full)
+    XCTAssertNil(moment.request(for: .authorized))
+    XCTAssertNil(moment.request(for: .denied))
+    XCTAssertNil(moment.request(for: .ephemeral))
+  }
+
+  /// No moment ever asks quietly of someone who holds a permission, whatever it is.
+  func testNoMomentDowngradesAnAnswer() {
+    for status in PushPermissionStatus.allCases where status != .notDetermined {
+      XCTAssertNotEqual(PushPermissionMoment.quietAtSignIn.request(for: status), .quiet, "\(status)")
+      XCTAssertNotEqual(PushPermissionMoment.fullAsk.request(for: status), .quiet, "\(status)")
+    }
   }
 }
