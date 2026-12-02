@@ -6,8 +6,8 @@ import XCTest
 
 @testable import AglynHardware
 
-/// Tap to Pay on iPhone is offered only by a build signed with Apple's entitlement (the Release entitlements leave it out
-/// while Apple's grant is development-only), read off the build's own executable.
+/// Tap to Pay on iPhone is offered only by a build signed with Apple's entitlement (every Aglyn POS iOS build; never the
+/// Mac build), read off the build's own executable.
 final class SigningEntitlementsTests: XCTestCase {
   private let tapToPay = TapToPayIPhone.entitlement
 
