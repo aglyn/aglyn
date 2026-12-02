@@ -19,6 +19,7 @@ import type { AglynNodeSchema, NodeId } from '../foundation'
 import {
   applyRepeatQuery,
   parseRepeatFilter,
+  parseRepeatFilters,
   parseRepeatSort,
   type RepeatQueryWhere,
 } from './repeat-query'
@@ -554,11 +555,11 @@ export function repeatedRecords(
     string,
     unknown
   >
-  const where = parseRepeatFilter(String(props['repeatFilter'] ?? ''))
+  const where = parseRepeatFilters(String(props['repeatFilter'] ?? ''))
   const orderBy = parseRepeatSort(String(props['repeatSort'] ?? ''))
   const limit = Number(props['repeatLimit'])
   return applyRepeatQuery(dataset?.records ?? [], {
-    ...(where ? { where: [where] } : {}),
+    ...(where ? { where } : {}),
     ...(orderBy ? { orderBy } : {}),
   }).slice(
     0,

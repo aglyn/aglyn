@@ -18,15 +18,24 @@
  */
 
 import { createHmac } from 'node:crypto'
-import { signWooWebhook, wooTopicsForEvent, wooWebhookHeaders } from './woo-webhooks'
+import { signWooWebhook, wooActionBody, wooTopicsForEvent, wooWebhookHeaders } from './woo-webhooks'
 
 describe('WooCommerce webhook delivery', () => {
   it('delivers a paid order as created and updated, and later changes as updated', () => {
-    expect(wooTopicsForEvent('order.paid')).toEqual(['order.created', 'order.updated'])
-    for (const event of ['order.fulfilled', 'order.delivered', 'order.refunded', 'order.cancelled']) {
-      expect(wooTopicsForEvent(event)).toEqual(['order.updated'])
-    }
+    expect(wooTopicsForEvent('order.paid')).toEqual(['order.created', 'order.updated', 'action.woocommerce_order_status_processing'])
+    expect(wooTopicsForEvent('order.fulfilled')).toEqual(['order.updated', 'action.woocommerce_order_status_completed'])
+    expect(wooTopicsForEvent('order.delivered')).toEqual(['order.updated', 'action.woocommerce_order_status_completed'])
+    expect(wooTopicsForEvent('order.refunded')).toEqual(['order.updated', 'action.woocommerce_order_status_refunded'])
+    expect(wooTopicsForEvent('order.cancelled')).toEqual(['order.updated', 'action.woocommerce_order_status_cancelled'])
     expect(wooTopicsForEvent('return.requested')).toEqual([])
+  })
+
+  it('sends an action hook WooCommerce’s body and headers: the action and the order id', () => {
+    const topic = 'action.woocommerce_order_status_processing'
+    expect(JSON.parse(wooActionBody(topic, 1001))).toEqual({ action: 'woocommerce_order_status_processing', arg: 1001 })
+    const headers = wooWebhookHeaders({ hook: { id: 1, topic, secret: 'k' }, deliveryId: 'e1.1', source: 'https://shop.example', body: '{}' })
+    expect(headers['x-wc-webhook-resource']).toBe('action')
+    expect(headers['x-wc-webhook-event']).toBe('woocommerce_order_status_processing')
   })
 
   it('signs as WooCommerce does: base64 HMAC-SHA256 of the raw body', () => {

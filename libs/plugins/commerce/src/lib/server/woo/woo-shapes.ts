@@ -216,8 +216,9 @@ function wooImage(src: string, position: number, name: string) {
   return { id: wooImageId(src), src, name, alt: name, position, date_created: null, date_created_gmt: null }
 }
 
-const kilograms = (grams: number | undefined): string =>
-  typeof grams === 'number' && Number.isFinite(grams) ? String(Math.round(grams) / 1000) : ''
+/** A weight as WooCommerce writes it, in the store's unit: grams (`woocommerce_weight_unit`). */
+const gramsText = (grams: number | undefined): string =>
+  typeof grams === 'number' && Number.isFinite(grams) ? String(Math.round(grams)) : ''
 
 function stockOf(variants: readonly StoreVariant[]) {
   const tracked = variants.filter((variant) => typeof variant.inventory === 'number')
@@ -287,7 +288,7 @@ export function wooProduct(data: Record<string, unknown>, ids: WooProductIds, co
     backorders_allowed: false,
     backordered: false,
     sold_individually: false,
-    weight: variable ? '' : kilograms(first?.weightGrams),
+    weight: variable ? '' : gramsText(first?.weightGrams),
     dimensions: { length: '', width: '', height: '' },
     shipping_required: data['type'] !== 'service' && data['type'] !== 'digital',
     shipping_taxable: true,
@@ -360,7 +361,7 @@ export function wooVariation(
     backorders: 'no',
     backorders_allowed: false,
     backordered: false,
-    weight: kilograms(variant.weightGrams),
+    weight: gramsText(variant.weightGrams),
     dimensions: { length: '', width: '', height: '' },
     shipping_class: '',
     shipping_class_id: 0,
@@ -416,9 +417,9 @@ export function variantWriteFromWoo(body: Record<string, unknown>): { write: Var
   }
   if (typeof body['sku'] === 'string') write.sku = body['sku'].trim() || null
   if ('weight' in body) {
-    const kg = readWooMoney(body['weight'])
-    if (kg === undefined) return { error: 'weight is not a number' }
-    write.weightGrams = kg === null ? null : Math.round(kg * 1000)
+    const grams = readWooMoney(body['weight'])
+    if (grams === undefined) return { error: 'weight is not a number' }
+    write.weightGrams = grams === null ? null : Math.round(grams)
   }
   if (body['manage_stock'] === false) write.inventory = null
   else if ('stock_quantity' in body && (body['manage_stock'] === true || body['manage_stock'] === undefined)) {
