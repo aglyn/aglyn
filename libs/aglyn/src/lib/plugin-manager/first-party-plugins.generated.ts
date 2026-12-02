@@ -521,6 +521,24 @@ export const PLUGIN_HOST_COLLECTIONS_DECLARED: readonly ResolvedPluginHostCollec
   },
   {
     "pluginId": "commerce",
+    "name": "wooIds",
+    "mediaScan": "none",
+    "mediaScanReason": "The WooCommerce connector's integer id map (AGL-4265): a number per product, variation and order key, and the counter. Numbers and record keys only; scanning it would read the whole store's keys to find no media reference."
+  },
+  {
+    "pluginId": "commerce",
+    "name": "wooMeta",
+    "mediaScan": "none",
+    "mediaScanReason": "The meta a linked WooCommerce app stored on products and orders, plus its registered webhooks (AGL-4265). An app's own keys and values, written and read only through /wp-json; a picture an app sends lands on the product, which IS scanned, never here."
+  },
+  {
+    "pluginId": "commerce",
+    "name": "wooRequests",
+    "mediaScan": "none",
+    "mediaScanReason": "The store's WooCommerce request log (AGL-4265): method, path, query keys, status and webhook results, kept 30 days. No bodies, so no image reference; scanning it would read up to a month of call rows per store to report nothing."
+  },
+  {
+    "pluginId": "commerce",
     "name": "products",
     "routeSlug": "products",
     "resource": {

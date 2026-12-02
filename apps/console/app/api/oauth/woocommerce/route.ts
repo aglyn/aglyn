@@ -30,6 +30,9 @@ import {
 import { recordWithoutFailing, refuseWhereSignInIsNotServed } from '../../_lib/connector-oauth-http'
 import { invalidIdTokenResponse } from '../../_lib/invalid-id-token-response'
 
+// lockdown-423: via libs/tenant/data/admin/src/lib/server/woo-connect-consent.ts — describe marks a paused workspace
+// `blocked: locked`, and allow refuses it before any key is minted.
+
 /**
  * `POST /api/oauth/woocommerce` — the approval behind `/oauth/woocommerce`,
  * where a store's `/wc-auth/v1/authorize` sends its owner when an app links

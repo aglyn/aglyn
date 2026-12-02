@@ -24,6 +24,7 @@ import { authorizedFetch } from '@aglyn/shared-util-http/authorized-token'
 import { useUser } from '@aglyn/tenant-feature-instance'
 import { Alert, Box, Button, Chip, CircularProgress, Stack, Typography } from '@mui/material'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { docsHelp } from '../constants/docs-links'
 
 /**
  * The approval screen for an app linking a store through its WooCommerce
@@ -152,7 +153,7 @@ export function WooConnectConsent({ navigate = assignLocation }: WooConnectConse
             </Typography>
           </Stack>
         ) : phase.kind === 'refused' ? (
-          <CardDisplay header={phase.title} contentGutterX contentGutterY>
+          <CardDisplay header={phase.title} help={docsHelp('connectTapstitch')} contentGutterX contentGutterY>
             <Typography variant="body2" color="text.secondary">
               {phase.body}
             </Typography>
@@ -188,6 +189,7 @@ function WooConsentCard({ account, description, busy, problem, onAllow, onCancel
     <CardDisplay
       header={'Connect an app to your store'}
       subheader={`An app wants to link your ${PLATFORM_BRAND_NAME} store.`}
+      help={docsHelp('connectTapstitch')}
       contentGutterX
       contentGutterY
     >
