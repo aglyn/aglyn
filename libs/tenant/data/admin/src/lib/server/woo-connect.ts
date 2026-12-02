@@ -37,6 +37,7 @@
  * apps and ends when that person leaves or loses "Manage API keys". It also
  * names the one SITE it was approved for, and a key never reaches another.
  */
+import { WOO_CONSENT_PATH } from '@aglyn/aglyn/app-utils/connector-discovery'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { ApiScope } from './api-keys'
 import { isReservedClientName, sanitizeClientName } from './connector-oauth'
@@ -253,7 +254,7 @@ export function wooKeyIdFor(grantId: string): number {
  * approval page, with the site and the app's request carried verbatim.
  */
 export function wooConsentUrl(consoleOrigin: string, hostId: string, search: URLSearchParams): string {
-  const url = new URL('/oauth/woocommerce', consoleOrigin)
+  const url = new URL(WOO_CONSENT_PATH, consoleOrigin)
   url.searchParams.set('site', hostId)
   for (const name of WOO_AUTHORIZE_PARAMS) {
     const value = search.get(name)
