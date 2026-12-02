@@ -241,6 +241,10 @@ export const DOCS_HELP_TOPICS = {
     path: '/commerce-and-bookings/commerce/connect-smile-io-or-yotpo',
     title: 'Connect Smile.io or Yotpo Loyalty',
   },
+  connectTapstitch: {
+    path: '/commerce-and-bookings/commerce/connect-tapstitch',
+    title: 'Connect Tapstitch and other WooCommerce apps',
+  },
   connectXero: {
     path: '/commerce-and-bookings/commerce/connect-xero',
     title: 'Connect Xero',
@@ -1069,6 +1073,7 @@ export const DOCS_HELP_ANCHORS = {
   connectConversionsApi: ['#conversions-api', '#meta-conversions-api', '#tiktok-events-api', '#pinterest-conversions-api', '#how-it-works', '#test-events', '#related'],
   connectQuickbooksOnline: ['#before-you-start', '#connect', '#choose-your-accounts', '#what-is-posted', '#how-each-payment-is-posted', '#automatic-sales-tax', '#one-summary-a-day-instead', '#currency', '#sales-before-you-connected', '#when-something-does-not-post', '#disconnect'],
   connectSmileIoOrYotpo: ['#connect-your-account', '#who-earns', '#when-something-is-not-sent', '#disconnect'],
+  connectTapstitch: ['#before-you-start', '#connect', '#products', '#orders', '#disconnect', '#good-to-know', '#related'],
   connectXero: ['#before-you-start', '#connect', '#choose-an-organization', '#choose-your-accounts', '#what-is-posted', '#how-each-payment-is-posted', '#automatic-sales-tax', '#one-summary-a-day-instead', '#currency', '#sales-before-you-connected', '#when-something-does-not-post', '#disconnect'],
   consoleAndSite: ['#add-a-console-page', '#add-a-widget-to-a-shell-zone', '#wrap-every-console-page-providers', '#add-a-canvas-component-besigner--published-sites', '#add-a-site-runtime', '#troubleshooting'],
   consoleSearch: ['#what-it-searches', '#searching-from-the-organization', '#how-matching-works', '#what-it-does-not-search', '#why-a-group-sometimes-says-it-was-only-partly-searched'],
@@ -1459,6 +1464,10 @@ export const DOCS_HELP_SECTION_TITLES: {
   },
   connectADomain: {
     '#steps': 'Steps',
+  },
+  connectTapstitch: {
+    '#before-you-start': 'Before you start',
+    '#connect': 'Connect Tapstitch',
   },
   connectXero: {
     '#choose-an-organization': 'Choose an organization',

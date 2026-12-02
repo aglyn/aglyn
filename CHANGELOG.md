@@ -9,6 +9,22 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.35.0 — 2026-12-02
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.34.2...v1.35.0)
+
+### Added
+
+- **ios:** quiet notification permission for Aglyn POS at sign-in ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **native:** decide when an install asks for notification permission quietly or in full ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **commerce:** stores answer WooCommerce connectors, so apps like Tapstitch can link a store, publish products into it and write tracking back ([AGL-4265](https://linear.app/aglyn/issue/AGL-4265))
+- **commerce:** deliver WooCommerce webhooks apps register on a store ([AGL-4265](https://linear.app/aglyn/issue/AGL-4265))
+
+### Fixed
+
+- **data:** the admin bar names a record page and links its template and record ([AGL-4264](https://linear.app/aglyn/issue/AGL-4264))
+- **data:** a filtered repeat finds matching records past a dataset's first 100, so record pages list their own media ([AGL-4266](https://linear.app/aglyn/issue/AGL-4266))
+
 ## v1.34.2 — 2026-12-02
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.34.1...v1.34.2)

@@ -23,6 +23,10 @@ import {
   sortDatasetRecords,
 } from '../model/datasets'
 import { REPEAT_MAX_RECORDS } from '@aglyn/aglyn/app-utils/expand-repeatables'
+import {
+  applyRepeatQuery,
+  type RepeatQueryWhere,
+} from '@aglyn/aglyn/app-utils/repeat-query'
 
 /** One record document as either Firestore SDK hands it back. */
 export interface RepeatRecordSnapshot {
@@ -52,21 +56,48 @@ export interface RepeatRecordSnapshot {
  * read through this, with the Admin SDK and the client SDK respectively, so
  * the canvas cannot preview a row the page would not render.
  *
+ * A repeat with a filter (`where`, from its `repeatReadKey`) reads both pages
+ * {@link REPEAT_FILTER_SCAN_RECORDS} deep instead — {@link repeatReadBound} —
+ * and the filter is applied here, BEFORE the window: a filter applied after it
+ * only ever saw the first {@link REPEAT_MAX_RECORDS} records, so on a record
+ * template listing `slug == {{item.slug}}` every record past them rendered
+ * nothing. The filter is the one the expansion applies again afterwards
+ * (`applyRepeatQuery`), so it narrows nothing the page would have shown.
+ *
  * Each row is the record's value map, with `$id` inside it so incoming
  * reference hops (AGL-180) can resolve rows.
  */
 export function repeatRecordsFromPages(
   byOrder: readonly RepeatRecordSnapshot[],
   byId: readonly RepeatRecordSnapshot[],
+  where?: RepeatQueryWhere,
 ): Array<Record<string, unknown>> {
   const snapshots = [...byOrder]
-  if (byOrder.length < REPEAT_MAX_RECORDS) {
+  if (byOrder.length < repeatReadBound(where)) {
     const held = new Set(byOrder.map((snapshot) => snapshot.id))
     snapshots.push(...byId.filter((snapshot) => !held.has(snapshot.id)))
   }
-  return sortDatasetRecords(
+  const rows = sortDatasetRecords(
     snapshots.map((snapshot) => ({ $id: snapshot.id, ...snapshot.data })),
+  ).map((record) => ({ ...(record.values ?? {}), $id: record.$id }))
+  return (where ? applyRepeatQuery(rows, { where: [where] }) : rows).slice(
+    0,
+    REPEAT_MAX_RECORDS,
   )
-    .slice(0, REPEAT_MAX_RECORDS)
-    .map((record) => ({ ...(record.values ?? {}), $id: record.$id }))
+}
+
+/**
+ * How deep a FILTERED repeat reads a dataset: ten windows. A record's values
+ * are exempt from indexing (`records.values` in the index file — a large value
+ * would refuse the write), so a filter cannot be put into the query itself; it
+ * is applied to this many records instead. A dataset larger than this filters
+ * over its first records by the same order, as a dataset larger than the
+ * window always did. Bounded, never a walk of the collection, and read once
+ * per site and filter under the render cache.
+ */
+export const REPEAT_FILTER_SCAN_RECORDS = REPEAT_MAX_RECORDS * 10
+
+/** The limit each of a repeat's two reads takes: deeper when it filters. */
+export function repeatReadBound(where?: RepeatQueryWhere): number {
+  return where ? REPEAT_FILTER_SCAN_RECORDS : REPEAT_MAX_RECORDS
 }

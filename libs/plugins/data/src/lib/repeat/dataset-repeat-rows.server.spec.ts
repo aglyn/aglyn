@@ -37,6 +37,12 @@
  */
 
 import { REPEAT_MAX_RECORDS } from '@aglyn/aglyn/server'
+import {
+  expandRepeatables,
+  repeatReadKey,
+  repeatReadKeys,
+} from '@aglyn/aglyn/app-utils/expand-repeatables'
+import { REPEAT_FILTER_SCAN_RECORDS } from './repeat-record-pages'
 
 const HOST_ID = 'site-1'
 
@@ -294,6 +300,126 @@ describe('a repeat over more records than it renders (AGL-2773)', () => {
     expect(
       mockRecordReads.every((read) => read.limit === REPEAT_MAX_RECORDS),
     ).toBe(true)
+  })
+})
+
+describe('a filtered repeat over more records than the window', () => {
+  /** A 285-record dataset, one record per slug, in editor order. */
+  const media = () =>
+    dataset(
+      'media',
+      Array.from({ length: 285 }, (_, index) => ({
+        id: `m${pad(index)}`,
+        data: {
+          order: index,
+          values: {
+            title: `Shot ${index}`,
+            slug: `project-${index % 95}`,
+            featured: index % 50 === 0,
+          },
+        },
+      })),
+    )
+
+  /** A record template's repeat, with the page's record already in its filter. */
+  const repeatNode = (filter: string) => ({
+    props: { repeatDataset: 'media', repeatFilter: filter },
+  })
+
+  const rowsFor = async (filter: string) => {
+    const key = repeatReadKey(repeatNode(filter))
+    const answer = await readPublishedDatasetRows({ hostId: HOST_ID, keys: [key] })
+    return answer[key]?.records ?? []
+  }
+
+  it('finds the records past the first window that the filter matches', async () => {
+    mockDatasets = [media()]
+
+    // `project-7` is records 7, 102 and 197: two of them past the window.
+    expect((await rowsFor('slug == project-7')).map((row) => row['title'])).toEqual(
+      ['Shot 7', 'Shot 102', 'Shot 197'],
+    )
+    // `project-94`'s records are 94, 189 and 284.
+    expect((await rowsFor('slug == project-94')).map((row) => row['title'])).toEqual(
+      ['Shot 94', 'Shot 189', 'Shot 284'],
+    )
+  })
+
+  it('reads deeper, still bounded, only for a filtered repeat', async () => {
+    mockDatasets = [media()]
+
+    await rowsFor('slug == project-7')
+
+    expect(mockRecordReads.length).toBeLessThanOrEqual(2)
+    expect(
+      mockRecordReads.every((read) => read.limit === REPEAT_FILTER_SCAN_RECORDS),
+    ).toBe(true)
+  })
+
+  it('filters with every operator a repeat filter takes, not only equality', async () => {
+    mockDatasets = [media()]
+
+    expect((await rowsFor('featured == true')).map((row) => row['title'])).toEqual(
+      ['Shot 0', 'Shot 50', 'Shot 100', 'Shot 150', 'Shot 200', 'Shot 250'],
+    )
+  })
+
+  it('keeps two filters over one dataset apart, and the plain window whole', async () => {
+    mockDatasets = [media()]
+    const first = repeatReadKey(repeatNode('slug == project-1'))
+    const second = repeatReadKey(repeatNode('slug == project-2'))
+
+    const answer = await readPublishedDatasetRows({
+      hostId: HOST_ID,
+      keys: [first, second, 'media'],
+    })
+
+    expect(answer[first]?.records.map((row) => row['title'])).toEqual([
+      'Shot 1',
+      'Shot 96',
+      'Shot 191',
+    ])
+    expect(answer[second]?.records.map((row) => row['title'])).toEqual([
+      'Shot 2',
+      'Shot 97',
+      'Shot 192',
+    ])
+    // The dataset's id answers its whole window, never a filter's rows: a
+    // reference hop reads it there.
+    expect(answer['media']?.records).toHaveLength(REPEAT_MAX_RECORDS)
+    expect(answer['media']).toBe(answer[mockDatasets[0].id])
+  })
+
+  it('answers a filtered key alone without filing its rows under the dataset id', async () => {
+    mockDatasets = [media()]
+    const key = repeatReadKey(repeatNode('slug == project-3'))
+
+    const answer = await readPublishedDatasetRows({ hostId: HOST_ID, keys: [key] })
+
+    expect(Object.keys(answer)).toEqual([key])
+  })
+
+  it('renders the matching copies once the expansion reads the answer', async () => {
+    mockDatasets = [media()]
+    const nodes = {
+      ROOT: { $id: 'ROOT', nodes: ['grid'] },
+      grid: {
+        $id: 'grid',
+        parentId: 'ROOT',
+        nodes: ['card'],
+        props: { repeatDataset: 'media', repeatFilter: 'slug == project-80' },
+      },
+      card: { $id: 'card', parentId: 'grid', props: { text: '{{item.title}}' } },
+    }
+    const answer = await readPublishedDatasetRows({
+      hostId: HOST_ID,
+      keys: repeatReadKeys(nodes),
+    })
+
+    const expanded = expandRepeatables(nodes as any, answer) as any
+    expect(
+      expanded.grid.nodes.map((id: string) => expanded[id].props.text),
+    ).toEqual(['Shot 80', 'Shot 175', 'Shot 270'])
   })
 })
 

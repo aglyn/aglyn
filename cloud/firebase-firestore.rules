@@ -2783,6 +2783,13 @@ service cloud.firestore {
     match /oauthRefreshTokens/{tokenHash} {
       allow read, write: if false;
     }
+    // A store's WooCommerce-connector credentials: the consumer key's
+    // SHA-256 as the doc id and the secret's hash, minted by the store
+    // owner's approval and checked by the store's `/wp-json` route on the
+    // Admin SDK. No client reads or writes them.
+    match /wooCredentials/{keyHash} {
+      allow read, write: if false;
+    }
 
     // Outreach mailbox credentials (AGL-2974): the OAuth grant behind a rep's
     // connected mailbox, one document per mailbox. The document id is the
@@ -4441,6 +4448,11 @@ service cloud.firestore {
       // `reviewTokens` (the hashed review links) has no block and is named in
       // all four catch-all guards: a writer who could add a row could mint a
       // verified review, and a reader would see buyers' emails.
+      //
+      // `wooIds`, `wooMeta` and `wooRequests` (the store's WooCommerce
+      // connector: its integer ids, the meta an app wrote on products and
+      // orders, and its request log with callers' addresses) are named there
+      // too. Only the store's `/wp-json` route reads or writes them.
       match /reviews/{reviewId} {
         allow read: if isStaff() || isHostMember(hostId);
         allow update: if isStaff() ||
@@ -4490,6 +4502,7 @@ service cloud.firestore {
           subcollection != 'salesChannels' &&
           subcollection != 'pluginConnections' &&
           subcollection != 'reviewTokens' &&
+          subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' &&
           (isStaff() || (isHostMember(hostId) &&
             !(subcollection in ['webhooks', 'orders', 'mediaTombstones', 'packageImports',
               'returns', 'orderWebhooks', 'orderWebhookSecrets', 'orderWebhookDeliveries', 'funnelJourneys', 'funnelResults',
@@ -4641,9 +4654,10 @@ service cloud.firestore {
           subcollection != 'posStaffPins' &&
           subcollection != 'salesChannels' &&
           subcollection != 'pluginConnections' &&
-          subcollection != 'reviewTokens' && (isStaff() ||
+          subcollection != 'reviewTokens' &&
+          subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' && (isStaff() ||
           ((canWriteHostContent(hostId) && !hostWritesFrozen(hostId)) &&
-            !(subcollection in ['screens', 'layouts', 'variables',
+            !(subcollection in ['wooIds', 'wooMeta', 'wooRequests', 'screens', 'layouts', 'variables',
               'functions', 'workflows', 'services', 'redirects',
               'locations', 'products', 'components', 'registers', 'installs',
               'templates', 'collections', 'datasets', 'webhooks', 'orders',
@@ -4813,9 +4827,10 @@ service cloud.firestore {
           subcollection != 'posStaffPins' &&
           subcollection != 'salesChannels' &&
           subcollection != 'pluginConnections' &&
-          subcollection != 'reviewTokens' && (isStaff() ||
+          subcollection != 'reviewTokens' &&
+          subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' && (isStaff() ||
           ((canWriteHostContent(hostId) && !hostWritesFrozen(hostId)) &&
-            !(subcollection in ['screens', 'layouts', 'components', 'installs',
+            !(subcollection in ['wooIds', 'wooMeta', 'wooRequests', 'screens', 'layouts', 'components', 'installs',
               'templates', 'collections', 'datasets', 'orders', 'registers',
               'webhooks', 'memberPosts', 'redirects', 'pluginSettings', 'forms',
               'formSubmissions',
@@ -4875,9 +4890,10 @@ service cloud.firestore {
           subcollection != 'posStaffPins' &&
           subcollection != 'salesChannels' &&
           subcollection != 'pluginConnections' &&
-          subcollection != 'reviewTokens' && (isStaff() ||
+          subcollection != 'reviewTokens' &&
+          subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' && (isStaff() ||
           ((canWriteHostContent(hostId) && !hostWritesFrozen(hostId)) &&
-            !(subcollection in ['screens', 'layouts', 'components',
+            !(subcollection in ['wooIds', 'wooMeta', 'wooRequests', 'screens', 'layouts', 'components',
               'collections', 'datasets', 'orders', 'registers', 'webhooks',
               'counters', 'memberPosts', 'redirects', 'pluginSettings', 'forms',
               'analytics', 'screenAnalytics', 'pageReviews', 'members', 'mediaTombstones',

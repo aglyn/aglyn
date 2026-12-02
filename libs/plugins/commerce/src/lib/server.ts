@@ -874,6 +874,20 @@ export function registerCommerceConsoleApi(): void {
     },
     { machine: true },
   )
+  // A store that answers like WooCommerce, on its own domain: apps that link
+  // stores only through their WooCommerce connector (print-on-demand
+  // suppliers such as Tapstitch) link this store the same way. The tenant
+  // middleware sends `/wp-json/…` and `/wc-auth/…` here with the site's host
+  // label; the app's servers call with the link's own key, so it is a
+  // MACHINE's route like ShipStation's and asks every site gate itself once
+  // the key proves the site (`server/woo/woo-route.ts`).
+  registerPluginApiRoute(
+    'commerce/woo/:host',
+    {
+      web: async (request, context) => (await import('./server/woo/woo-route')).wooRoute(request, context),
+    },
+    { machine: true },
+  )
   // ShippingEasy's shipment callback (AGL-3633): ShippingEasy's servers post
   // each label bought for an order this store sent them, signed with the
   // merchant's own API secret, so it is a MACHINE's route like ShipStation's
@@ -890,6 +904,11 @@ export function registerCommerceConsoleApi(): void {
   // send open orders and disconnect.
   registerPluginApiRoute('commerce/shipping-connectors', async (req, res) =>
     (await import('./server/shipping-connectors')).shippingConnectorsHandler(req, res),
+  )
+  // The store's Connected apps card: apps linked through the WooCommerce
+  // connector, and ending one (`server/woo/woo-connections.ts`).
+  registerPluginApiRoute('commerce/woo-connections', async (req, res) =>
+    (await import('./server/woo/woo-connections')).wooConnectionsHandler(req, res),
   )
   // The store's sales as figure tables (AGL-2915), for the AI plugin's
   // insights to read by id rather than by reading orders. The console runs

@@ -2787,6 +2787,13 @@ allow read, write: if false;
 
 
 
+match /wooCredentials/{keyHash} {
+allow read, write: if false;
+}
+
+
+
+
 
 
 
@@ -4441,6 +4448,11 @@ allow write: if pluginId != 'live-chat' && (isStaff() ||
 
 
 
+
+
+
+
+
 match /reviews/{reviewId} {
 allow read: if isStaff() || isHostMember(hostId);
 allow update: if isStaff() ||
@@ -4490,6 +4502,7 @@ subcollection != 'posStaffPins' &&
 subcollection != 'salesChannels' &&
 subcollection != 'pluginConnections' &&
 subcollection != 'reviewTokens' &&
+subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' &&
 (isStaff() || (isHostMember(hostId) &&
 !(subcollection in ['webhooks', 'orders', 'mediaTombstones', 'packageImports',
 'returns', 'orderWebhooks', 'orderWebhookSecrets', 'orderWebhookDeliveries', 'funnelJourneys', 'funnelResults',
@@ -4641,9 +4654,10 @@ subcollection != 'orderWebhookSecrets' &&
 subcollection != 'posStaffPins' &&
 subcollection != 'salesChannels' &&
 subcollection != 'pluginConnections' &&
-subcollection != 'reviewTokens' && (isStaff() ||
+subcollection != 'reviewTokens' &&
+subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' && (isStaff() ||
 ((canWriteHostContent(hostId) && !hostWritesFrozen(hostId)) &&
-!(subcollection in ['screens', 'layouts', 'variables',
+!(subcollection in ['wooIds', 'wooMeta', 'wooRequests', 'screens', 'layouts', 'variables',
 'functions', 'workflows', 'services', 'redirects',
 'locations', 'products', 'components', 'registers', 'installs',
 'templates', 'collections', 'datasets', 'webhooks', 'orders',
@@ -4813,9 +4827,10 @@ subcollection != 'orderWebhookSecrets' &&
 subcollection != 'posStaffPins' &&
 subcollection != 'salesChannels' &&
 subcollection != 'pluginConnections' &&
-subcollection != 'reviewTokens' && (isStaff() ||
+subcollection != 'reviewTokens' &&
+subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' && (isStaff() ||
 ((canWriteHostContent(hostId) && !hostWritesFrozen(hostId)) &&
-!(subcollection in ['screens', 'layouts', 'components', 'installs',
+!(subcollection in ['wooIds', 'wooMeta', 'wooRequests', 'screens', 'layouts', 'components', 'installs',
 'templates', 'collections', 'datasets', 'orders', 'registers',
 'webhooks', 'memberPosts', 'redirects', 'pluginSettings', 'forms',
 'formSubmissions',
@@ -4875,9 +4890,10 @@ subcollection != 'orderWebhookSecrets' &&
 subcollection != 'posStaffPins' &&
 subcollection != 'salesChannels' &&
 subcollection != 'pluginConnections' &&
-subcollection != 'reviewTokens' && (isStaff() ||
+subcollection != 'reviewTokens' &&
+subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' && (isStaff() ||
 ((canWriteHostContent(hostId) && !hostWritesFrozen(hostId)) &&
-!(subcollection in ['screens', 'layouts', 'components',
+!(subcollection in ['wooIds', 'wooMeta', 'wooRequests', 'screens', 'layouts', 'components',
 'collections', 'datasets', 'orders', 'registers', 'webhooks',
 'counters', 'memberPosts', 'redirects', 'pluginSettings', 'forms',
 'analytics', 'screenAnalytics', 'pageReviews', 'members', 'mediaTombstones',

@@ -10706,7 +10706,9 @@
     "api",
     "_next",
     "_static",
-    "_aglyn"
+    "_aglyn",
+    "wp-json",
+    "wc-auth"
   ],
   "RETURN_REASON_LABELS": {
     "damaged": "Arrived damaged",

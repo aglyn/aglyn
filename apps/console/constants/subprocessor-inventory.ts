@@ -836,6 +836,12 @@ const DECLARED_EGRESS_HOSTS: Record<string, EgressHost> = {
   // one is here so the sweep stays exhaustive: an unexplained host is the
   // failure state, and "obviously fine" is what was said about Linear.
 
+  'woocommerce.com': {
+    disposition: 'no-request',
+    reason:
+      "The plugin URL in the WooCommerce system status a store's /wp-json answers to a linked store app (AGL-4265, libs/plugins/commerce/src/lib/server/woo/woo-system.ts), the value a real WooCommerce install reports for itself. A string in a JSON answer, never fetched.",
+    dataReceived: 'Nothing. No request is made.',
+  },
   'www.w3.org': {
     disposition: 'no-request',
     reason:
