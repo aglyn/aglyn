@@ -316,6 +316,16 @@ function healthyTenantConfig() {
         action: bypass(),
         conditionGroup: [{ conditions: [{ type: 'path', op: 'eq', value: '/api/commerce/quote-proof' }] }],
       },
+      // AGL-4265: store apps calling a store's WooCommerce API. One prefix,
+      // appended last as it was published live.
+      {
+        name: 'WooCommerce API bypass',
+        id: 'rule_woocommerce_api_bypass',
+        active: true,
+        valid: true,
+        action: bypass(),
+        conditionGroup: [{ conditions: [{ type: 'path', op: 'pre', value: '/wp-json' }] }],
+      },
     ],
   }
 }
