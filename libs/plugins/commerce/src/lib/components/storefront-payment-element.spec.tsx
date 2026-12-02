@@ -53,8 +53,6 @@ let checkoutState: any
 let providerOptions: any
 /** The Payment Element's options as last mounted — where `wallets` rides. */
 let paymentElementOptions: any
-/** The Shipping Address Element's `onChange`, so a test can type an address. */
-let shippingAddressOnChange: ((event: any) => void) | undefined
 
 jest.mock('@stripe/react-stripe-js/checkout', () => ({
   // A pass-through provider: the real one boots Stripe.js against the network.
@@ -66,10 +64,7 @@ jest.mock('@stripe/react-stripe-js/checkout', () => ({
     paymentElementOptions = options
     return <div data-testid="stripe-payment-element" />
   },
-  ShippingAddressElement: ({ onChange }: any) => {
-    shippingAddressOnChange = onChange
-    return <div data-testid="stripe-shipping-address-element" />
-  },
+  ShippingAddressElement: () => <div data-testid="stripe-shipping-address-element" />,
   useCheckoutElements: () => checkoutState,
 }))
 
@@ -142,7 +137,6 @@ beforeEach(() => {
   updateShippingAddressMock.mockResolvedValue({ type: 'success' })
   providerOptions = undefined
   paymentElementOptions = undefined
-  shippingAddressOnChange = undefined
   loadStripeMock.mockClear()
   __resetStripePromises()
   ;(global as any).fetch = fetchSpy
@@ -281,7 +275,6 @@ describe('the browser cannot fulfil', () => {
         'checkout.confirm(',
         'checkout.updateEmail(',
         'checkout.updateShippingOption(',
-        'checkout.updateShippingAddress(',
       ]).toContain(call)
     }
   })
@@ -497,32 +490,17 @@ describe('shipping appears only when the session ships (AGL-3606)', () => {
     expect(updateShippingOptionMock).toHaveBeenCalledTimes(1)
   })
 
-  it('re-prices on a COMPLETE address only, once it settles', async () => {
-    jest.useFakeTimers()
-    try {
-      checkoutState = {
-        type: 'success',
-        checkout: session({
-          shippingOptions: options,
-          shipping: { shippingOption: options[0], taxAmounts: null },
-        }),
-      }
-      mount()
-      const value = {
-        name: 'Ada Buyer',
-        address: { line1: '1 Main St', city: 'Austin', state: 'TX', postal_code: '78701', country: 'US' },
-      }
-      shippingAddressOnChange?.({ complete: false, value })
-      jest.advanceTimersByTime(1000)
-      expect(updateShippingAddressMock).not.toHaveBeenCalled()
-      shippingAddressOnChange?.({ complete: true, value })
-      shippingAddressOnChange?.({ complete: true, value })
-      jest.advanceTimersByTime(1000)
-      expect(updateShippingAddressMock).toHaveBeenCalledTimes(1)
-      expect(updateShippingAddressMock).toHaveBeenCalledWith(value)
-    } finally {
-      jest.useRealTimers()
+  it('never pushes the address itself: Stripe refuses a confirm after that', () => {
+    checkoutState = {
+      type: 'success',
+      checkout: session({
+        shippingOptions: options,
+        shipping: { shippingOption: options[0], taxAmounts: null },
+      }),
     }
+    mount()
+    expect(screen.getByTestId('stripe-shipping-address-element')).toBeTruthy()
+    expect(updateShippingAddressMock).not.toHaveBeenCalled()
   })
 })
 
