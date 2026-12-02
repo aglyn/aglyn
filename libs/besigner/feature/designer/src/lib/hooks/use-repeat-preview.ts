@@ -21,6 +21,7 @@ import { canvas } from '@aglyn/aglyn'
 // `@aglyn/aglyn` barrel, so nothing on a published page can pull them in.
 import {
   expandRepeatables,
+  parseRepeatReadKey,
   REPEAT_NODE_ID_PREFIX,
   type RepeatableDataset,
   type RepeatScope,
@@ -149,7 +150,11 @@ export function useRepeatPreview(node: unknown): RepeatPreview | undefined {
       }
     }
     if (answer?.status !== 'ready') return undefined
-    const dataset = answer.rowsByKey[request.key]
+    // Filed under the read key; a source that answers under the plain
+    // dataset key still draws, as the expansion falls back the same way.
+    const dataset =
+      answer.rowsByKey[request.key] ??
+      answer.rowsByKey[parseRepeatReadKey(request.key).key]
     const records = repeatedRecords({ props }, dataset)
     return {
       label: answer.label,
