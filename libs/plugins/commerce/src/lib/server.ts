@@ -448,6 +448,22 @@ export function registerCommerceApi(): void {
   registerSitePageEnricher(commerceSitePageEnricher)
   registerPluginApiRoute('commerce/cart-checkout', cartCheckoutHandler, CARD_PAYMENT_DOOR)
   registerPluginApiRoute('commerce/cart', cartHandler)
+  // A store that answers like WooCommerce, on its own domain: apps that link
+  // stores only through their WooCommerce connector (print-on-demand
+  // suppliers such as Tapstitch) link this store the same way. The tenant
+  // middleware sends `/wp-json/…` and `/wc-auth/…` here with the site's host
+  // label; the app's servers call with the link's own key, so it is a
+  // MACHINE's route like ShipStation's and asks every site gate itself once
+  // the key proves the site (`server/woo/woo-route.ts`). Registered HERE,
+  // on the store sites' API, because the middleware rewrites to the store's
+  // own `/api`: registered only on the console's, every call answered 404.
+  registerPluginApiRoute(
+    'commerce/woo/:host',
+    {
+      web: async (request, context) => (await import('./server/woo/woo-route')).wooRoute(request, context),
+    },
+    { machine: true },
+  )
   // What the cart offers besides shipping (AGL-3624): pickup locations, and
   // local delivery's fee, minimum and windows for a postal code.
   registerPluginApiRoute('commerce/local-fulfillment-options', async (req, res) =>
@@ -871,20 +887,6 @@ export function registerCommerceConsoleApi(): void {
     {
       web: async (request, context) =>
         (await import('./server/shipstation')).shipStationRoute(request, context),
-    },
-    { machine: true },
-  )
-  // A store that answers like WooCommerce, on its own domain: apps that link
-  // stores only through their WooCommerce connector (print-on-demand
-  // suppliers such as Tapstitch) link this store the same way. The tenant
-  // middleware sends `/wp-json/…` and `/wc-auth/…` here with the site's host
-  // label; the app's servers call with the link's own key, so it is a
-  // MACHINE's route like ShipStation's and asks every site gate itself once
-  // the key proves the site (`server/woo/woo-route.ts`).
-  registerPluginApiRoute(
-    'commerce/woo/:host',
-    {
-      web: async (request, context) => (await import('./server/woo/woo-route')).wooRoute(request, context),
     },
     { machine: true },
   )

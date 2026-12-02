@@ -877,6 +877,20 @@ export const EXPECTED_POSTURE = Object.freeze([
         ]),
       }),
       SITE_IMPORT_BYPASS_RULE,
+      Object.freeze({
+        name: 'WooCommerce API bypass',
+        why: "apps that link a store only through their WooCommerce connector (Tapstitch) call the store's /wp-json from their own servers, which cannot solve a challenge, so every call answered 429 and no store could link",
+        // Live since 2026-12-02 (AGL-4265). Every store answers WooCommerce's
+        // REST API at `/wp-json/…` on its own domain; the tenant middleware
+        // rewrites it to the commerce plugin's machine route. Removing the
+        // challenge does not open it: every call but the public index needs
+        // the link's own key (`wooCredentials`, bound to one site), and the
+        // route meters each site and address itself (`WOO_RATE_LIMIT`,
+        // answering WooCommerce's own 429). A PREFIX without a trailing
+        // slash, because clients call the bare `/wp-json` index too.
+        // `/wc-auth/` stays challenged: a person's browser opens it.
+        conditions: Object.freeze([Object.freeze({ type: 'path', op: 'pre', value: '/wp-json' })]),
+      }),
     ]),
     rateLimitRules: Object.freeze([MEDIA_CDN_RATE_LIMIT_RULE]),
   }),
