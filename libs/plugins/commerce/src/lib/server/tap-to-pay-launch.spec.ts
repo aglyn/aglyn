@@ -21,7 +21,13 @@ import {
   tapToPayLaunchMergeValues,
 } from '@aglyn/shared-util-email'
 import { renderSystemEmail } from '@aglyn/tenant-data-admin/server/render-system-email'
-import type { PushMessage, PushTarget } from '@aglyn/tenant-data-admin/server/push-delivery'
+import {
+  appReceivesPush,
+  POS_PUSH_TYPES,
+  type PushMessage,
+  type PushTarget,
+} from '@aglyn/tenant-data-admin/server/push-delivery'
+import { TAP_TO_PAY_LAUNCH_PUSH_TYPE } from '../model/tap-to-pay-launch'
 import { MemoryFirestore } from '../testing/memory-firestore'
 import { runTapToPayLaunch, type TapToPayLaunchDeps } from './tap-to-pay-launch'
 
@@ -195,6 +201,11 @@ describe('the Tap to Pay on iPhone launch run (AGL-4061)', () => {
       },
       urgent: false,
     })
+  })
+
+  it('is the one type the server lets through to Aglyn POS', () => {
+    expect([...POS_PUSH_TYPES]).toEqual([TAP_TO_PAY_LAUNCH_PUSH_TYPE])
+    expect(appReceivesPush('aglyn-pos', TAP_TO_PAY_LAUNCH_PUSH_TYPE)).toBe(true)
   })
 
   it('sends nothing by push, and says so, where no APNs transport is configured', async () => {

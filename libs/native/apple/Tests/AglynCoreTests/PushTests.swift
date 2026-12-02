@@ -119,4 +119,26 @@ final class PushAudienceTests: XCTestCase {
     XCTAssertEqual(AglynAppID.pos.receivesPushes, posIsPushed)
     XCTAssertTrue(AglynAppID.aglyn.receivesPushes)
   }
+
+  /// Aglyn POS is pushed exactly one type, the Tap to Pay on iPhone launch (AGL-4061).
+  func testAglynPOSIsPushedOnlyTheTapToPayLaunch() throws {
+    let root = URL(fileURLWithPath: #filePath)
+      .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+      .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let source = try String(
+      contentsOf: root.appendingPathComponent("libs/tenant/data/admin/src/lib/server/push-delivery.ts"), encoding: .utf8)
+    let declaration = try XCTUnwrap(source.range(of: #"POS_PUSH_TYPES[^=]*= new Set<string>\(\[[^\]]*\]\)"#, options: .regularExpression))
+    XCTAssertTrue(source[declaration].hasSuffix("new Set<string>(['commerce.tapToPayLaunch'])"))
+  }
+
+  /// Aglyn POS registers on iPhone and iPad only, and never asks for permission at sign-in; Aglyn registers everywhere
+  /// and asks.
+  func testWhereEachAppRegistersAndAsks() {
+    XCTAssertTrue(AglynAppID.aglyn.registersForPush(onMac: false))
+    XCTAssertTrue(AglynAppID.aglyn.registersForPush(onMac: true))
+    XCTAssertTrue(AglynAppID.pos.registersForPush(onMac: false))
+    XCTAssertFalse(AglynAppID.pos.registersForPush(onMac: true))
+    XCTAssertTrue(AglynAppID.aglyn.asksPushPermissionAtSignIn)
+    XCTAssertFalse(AglynAppID.pos.asksPushPermissionAtSignIn)
+  }
 }

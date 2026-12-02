@@ -13,8 +13,9 @@ import UserNotifications
   import AppKit
 #endif
 
-/// Push straight from APNs, for an app the server pushes (`AglynAppID.receivesPushes`;
-/// Aglyn POS is pushed nothing, so it never asks): asks once after sign-in, registers with APNs,
+/// Push straight from APNs, for an install that registers (`AglynAppID.registersForPush`; Aglyn POS on iPhone and
+/// iPad, for the Tap to Pay on iPhone launch push, AGL-4061): asks once after sign-in (Aglyn only; Aglyn POS
+/// registers without asking and relies on the ask at Tap to Pay on iPhone set-up), registers with APNs,
 /// keeps this install's row in `users/{uid}/devices` current, drops it on
 /// sign-out, and turns a tapped push into a link the shell opens.
 ///
@@ -38,14 +39,20 @@ final class PushCenter: NSObject {
   @ObservationIgnored private var uid: String?
   @ObservationIgnored private var reader: FirestoreReader?
   @ObservationIgnored private var token: Data?
-  @ObservationIgnored private let receivesPushes: Bool
+  @ObservationIgnored private let registers: Bool
+  @ObservationIgnored private let asksAtSignIn: Bool
   #if os(macOS)
     @ObservationIgnored private let soundPlayer = AglynNotificationSoundPlayer()
   #endif
 
   init(app: AglynAppID) {
     registration = PushDeviceRegistration(app: app)
-    receivesPushes = app.receivesPushes
+    #if os(macOS)
+      registers = app.registersForPush(onMac: true)
+    #else
+      registers = app.registersForPush(onMac: false)
+    #endif
+    asksAtSignIn = app.asksPushPermissionAtSignIn
     super.init()
     UNUserNotificationCenter.current().delegate = self
   }
@@ -57,7 +64,14 @@ final class PushCenter: NSObject {
   func signedIn(uid: String?, reader: FirestoreReader?) {
     self.uid = uid
     self.reader = reader
-    guard uid != nil, receivesPushes else { return }
+    guard uid != nil, registers else { return }
+    // Aglyn POS registers whatever the answer: a token needs no permission, and the launch push shows once the
+    // person allows notifications at Tap to Pay on iPhone set-up.
+    if !asksAtSignIn {
+      registerWithAPNs()
+      if let token { Task { await write(token) } }
+      return
+    }
     Task {
       let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
       authorization = status
@@ -71,7 +85,7 @@ final class PushCenter: NSObject {
   /// from the signed-out screens.
   func askPermission(for uid: String?) {
     // The person's own id, not `self.uid`: the shell can appear before `signedIn` has run for them.
-    guard uid != nil, receivesPushes else { return }
+    guard uid != nil, registers, asksAtSignIn else { return }
     #if DEBUG
       // Screenshot and UI-test runs keep the system's permission sheet away.
       if UserDefaults.standard.bool(forKey: "AglynNoPushPrompt") { return }
@@ -101,7 +115,7 @@ final class PushCenter: NSObject {
   }
 
   func didRegister(token: Data) {
-    guard receivesPushes else { return }
+    guard registers else { return }
     self.token = token
     Task { await write(token) }
   }
