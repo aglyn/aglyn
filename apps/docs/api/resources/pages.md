@@ -364,7 +364,7 @@ setting may carry:
 
 | Member | Means |
 | --- | --- |
-| `role` | What the setting is for: `text` is copy a visitor reads; `media` a picture or file; `url` a link to an address; `screen` a link to another page of the site, by page id; `motion` an animation setting; `dataset` the dataset an element repeats over. Absent for a plain setting, such as a color or a variant. |
+| `role` | What the setting is for: `text` is copy a visitor reads; `media` a picture or file; `url` a link to an address; `screen` a link to another page of the site, by page id; `motion` an animation setting; `dataset` the dataset an element repeats over; `visibility` a `hideIf` or `hideUnless` that hides the element when, or unless, a record's field has a value. Inside an element that repeats over a dataset, or anywhere on a dataset's record page, a `url`, `media` or `visibility` setting may hold one of the record's fields whole, such as `{{item.link}}`, `{{item.photo}}` or `{{item.url}}` (the record's own page). Absent for a plain setting, such as a color or a variant. |
 | `type` | `string`, `number`, `integer` or `boolean`. |
 | `values` | The only values a setting with a fixed list of choices takes. |
 | `maxLength` | The most characters the value may have. |

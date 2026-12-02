@@ -732,6 +732,16 @@ function sanitizeProps(
       props[name] = value
       continue
     }
+    // A visibility directive bound to a whole admitted token (AGL-4261), as
+    // on a new element: `hideIf` / `hideUnless` on a record's field.
+    if (
+      AI_COMPONENT_VISIBILITY_PROPS.includes(name) &&
+      typeof value === 'string' &&
+      bindingTokens?.has(value.trim())
+    ) {
+      props[name] = value.trim()
+      continue
+    }
     const schema = declared[name]
     if (!schema) {
       repairs.push(
@@ -1220,6 +1230,14 @@ function validate(
         (AI_COMPONENT_VISIBILITY_PROPS.includes(key) ||
           (entry?.propsSchema.properties[key] !== undefined && role !== 'text'))
       ) {
+        bound[key] = value.trim()
+        delete props[key]
+        continue
+      }
+      // A record's field hides the element (AGL-4261): `hideUnless:
+      // '{{item.photo}}'` drops a card's picture where the record has none.
+      // Only a whole admitted token, kept as written.
+      if (AI_COMPONENT_VISIBILITY_PROPS.includes(key) && bindingTokens?.has(value.trim())) {
         bound[key] = value.trim()
         delete props[key]
         continue

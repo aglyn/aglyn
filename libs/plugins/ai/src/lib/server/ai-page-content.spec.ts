@@ -660,6 +660,63 @@ describe('cards that link their record (AGL-4261)', () => {
     }
   })
 
+  it('hides an element by a record’s field inside a repeat, and nowhere else', async () => {
+    const result = ok(
+      await editWithDatasets([
+        { op: 'insert', parentId: 'card', element: { kind: 'image', props: { src: '{{item.photo}}', alt: 'Portrait', hideUnless: '{{item.photo}}' } } },
+        { op: 'updateProps', elementId: 'cardCta', props: { hideIf: '{{item.link}}' } },
+      ]),
+    )
+    const tree = treeAt(DRAFT)
+    expect(tree[result.created[0].ids[0]]['props']['hideUnless']).toBe('{{item.photo}}')
+    expect(tree['cardCta']['props']['hideIf']).toBe('{{item.link}}')
+    const outside = refused(await editWithDatasets([{ op: 'updateProps', elementId: 'heroCta', props: { hideIf: '{{item.link}}' } }]))
+    expect(Object.values(outside.fields ?? {}).join(' ')).toMatch(/repeats over a dataset/)
+    for (const hideIf of ['{{item.nope}}', 'true', '{{prop.x}}']) {
+      const result = refused(await editWithDatasets([{ op: 'updateProps', elementId: 'cardCta', props: { hideIf } }]))
+      expect(Object.keys(result.fields ?? {})).toEqual(['edits[0].props.hideIf'])
+    }
+  })
+
+  it('takes the record’s fields anywhere on the dataset’s record page', async () => {
+    const templateEditor = createAiPageContentEditor({
+      readDatasets: async () => [{ ...TEAM, recordScreenId: 'home' }] as never,
+      clearMirror,
+      now: () => NOW,
+    })
+    const editTemplate = (edits: PageContentEdit[]) =>
+      templateEditor({
+        firestore,
+        orgId: 'org-1',
+        hostId: 'host-1',
+        pageId: 'home',
+        edits,
+        actor: { uid: null, label: 'API key Zapier' },
+        editId: `edit-template-${(editCount += 1)}`,
+        mediaScopes: MEDIA_SCOPES,
+      })
+    // Page Properties → Record pages stamps the page a template and binds it.
+    docs.set(SCREEN, { ...docs.get(SCREEN), kind: 'template' })
+    expect(refused(await read())).toMatchObject({ status: 404, code: 'page_not_found' })
+    docs.set(`${HOST}/recordPages/home`, { screenId: 'home', datasetId: 'team', base: 'team', slugField: 'name' })
+    expect(ok(await read()).elements.length).toBeGreaterThan(0)
+    // Another kind of template, a blog's entry page, is still no page here.
+    expect(refused(await read({ pageId: 'posts' }))).toMatchObject({ status: 404, code: 'page_not_found' })
+    const result = ok(
+      await editTemplate([
+        { op: 'updateProps', elementId: 'heroCta', props: { href: '{{item.link}}', hideUnless: '{{item.link}}' } },
+        { op: 'updateProps', elementId: 'heroImage', props: { src: '{{item.photo}}' } },
+        { op: 'insert', parentId: 'services', element: { kind: 'image', props: { src: '{{item.photo}}', alt: 'Portrait', href: '{{item.url}}', hideIf: '{{item.name}}' } } },
+      ]),
+    )
+    const tree = treeAt(DRAFT)
+    expect(tree['heroCta']['props']).toMatchObject({ href: '{{item.link}}', hideUnless: '{{item.link}}' })
+    expect(tree['heroImage']['props']['src']).toBe('{{item.photo}}')
+    expect(tree[result.created[0].ids[0]]['props']).toMatchObject({ href: '{{item.url}}', hideIf: '{{item.name}}' })
+    const unknown = refused(await editTemplate([{ op: 'updateProps', elementId: 'heroCta', props: { href: '{{item.nope}}' } }]))
+    expect(Object.keys(unknown.fields ?? {})).toEqual(['edits[0].props.href'])
+  })
+
   it('places a Link Container on an ordinary page, with no link inside it', async () => {
     const result = ok(
       await edit([
