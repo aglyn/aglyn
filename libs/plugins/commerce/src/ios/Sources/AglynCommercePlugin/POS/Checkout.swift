@@ -155,8 +155,13 @@ final class Checkout {
     return true
   }
 
-  /// A card on `reader`: the customer pays the amount plus the tip.
+  /// A card on `reader`: the customer pays the amount plus the tip. The app keeps running from the tender's start until
+  /// its outcome is handled, so a card not approved after the cashier left the app is still told (Apple 5.12).
   func payCard(_ reader: CardReaderService) async {
+    await PosBackgroundHold.during("Card payment") { await takeCard(reader) }
+  }
+
+  private func takeCard(_ reader: CardReaderService) async {
     guard startTender() else { return }
     let (amount, tip) = (amountCents, tipCents)
     step = .card(readerLabel: reader.label, paymentID: nil)
