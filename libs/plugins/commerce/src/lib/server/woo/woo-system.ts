@@ -26,6 +26,7 @@
  * and reports UTC, so dates need no conversion.
  *=========================================*/
 
+import { PLATFORM_BRAND_NAME } from '@aglyn/aglyn/app-utils/platform-brand'
 import { randomBytes } from 'node:crypto'
 import type { WooRequestContext } from './woo-context'
 import { readWebhooks, type StoredWebhook, writeWebhooks } from './woo-meta'
@@ -118,7 +119,7 @@ function systemStatus(store: WooStoreFacts) {
       wp_cron: true,
       language: 'en_US',
       external_object_cache: null,
-      server_info: 'Aglyn',
+      server_info: PLATFORM_BRAND_NAME,
       php_version: '8.3',
       max_upload_size: 10485760,
       default_timezone: 'UTC',
@@ -133,7 +134,7 @@ function systemStatus(store: WooStoreFacts) {
     ],
     inactive_plugins: [],
     dropins_mu_plugins: { dropins: [], mu_plugins: [] },
-    theme: { name: 'Aglyn', version: '1', has_woocommerce_support: true, has_woocommerce_file: false, has_outdated_templates: false, overrides: [] },
+    theme: { name: PLATFORM_BRAND_NAME, version: '1', has_woocommerce_support: true, has_woocommerce_file: false, has_outdated_templates: false, overrides: [] },
     settings: {
       api_enabled: true,
       force_ssl: true,
