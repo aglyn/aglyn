@@ -91,8 +91,8 @@ public struct TapToPayAnnouncement {
     return !store.seen(Self.key(uid: uid))
   }
 
-  /// Records that this person has seen it on this device. Called once it is really on screen
-  /// (`TapToPayAnnouncementPresenter.appeared`), never when it is only asked for.
+  /// Records that this person has seen it on this device. Called once they close it themselves
+  /// (`TapToPayAnnouncementPresenter.closedByPerson`), never when it is only asked for or only began to appear.
   public func markShown(uid: String) {
     guard !uid.isEmpty else { return }
     store.markSeen(Self.key(uid: uid))
@@ -105,6 +105,14 @@ public struct TapToPayAnnouncement {
  * and the register never asked again: an eligible person who never saw it, against Apple's "every eligible user sees
  * it at least once". So it is remembered only once it is on screen, and an ask that never appeared is given up and
  * made again the next time the register is clear (back in the foreground, the register shown again, the sale over).
+ *
+ * BEGAN TO APPEAR IS NOT SEEN EITHER (AGL-4061, Aglyn POS 1.36.0 on an iPhone already signed in). Two holes were left:
+ * - A watcher restarted while an ask was still opening (inside `appearanceWindow`) was refused by `request` and gave
+ *   up for good, leaving the flag up with nothing on screen until something else restarted it. `next` tells it to
+ *   wait and look again instead; only a build that does not offer it, or a person who has seen it, ends the watch.
+ * - The cover's first appearance counted as seen. A cover torn down with the register right after it began to appear
+ *   remembered as seen by a person who never saw it (for example a shell whose theme key changes once the account's
+ *   preferences load after a launch, which rebuilds everything under it). It is remembered once the person closes it.
  */
 
 /// One register's attempts to put the announcement on screen, around the show-once rule.
@@ -116,6 +124,18 @@ public struct TapToPayAnnouncementPresenter {
     case requested
     /// On screen now.
     case onScreen
+  }
+
+  /// What the register's watcher does next (`next`).
+  public enum Step: Equatable {
+    /// Ask for the cover now.
+    case show
+    /// Not now, but it is still owed here: look again shortly (an ask still opening, the cover on screen and not yet
+    /// closed by the person, nobody signed in yet).
+    case wait
+    /// Nothing to watch until the register's trigger changes: never shown here (the build does not offer it, or this
+    /// person has seen it), or the register is busy (a sale, a cover) or in the background, which restart the watch.
+    case done
   }
 
   /// How long an ask may go without the cover appearing before it counts as refused.
@@ -141,10 +161,28 @@ public struct TapToPayAnnouncementPresenter {
     return true
   }
 
-  /// The cover is on screen: only now is it remembered as seen for this person on this device.
-  public mutating func appeared(uid: String?) {
+  /// The watcher's step: `request`, and when it says no, whether that no is for good. A no only because an ask is
+  /// still opening, or the cover is up and not yet closed, or nobody is signed in yet, is `wait`, never `done`: a
+  /// watcher that gave up then had nothing left to ask again while the register sat clear (AGL-4061).
+  public mutating func next(
+    offered: Bool, uid: String?, saleInProgress: Bool, active: Bool, now: ContinuousClock.Instant = .now
+  ) -> Step {
+    if request(offered: offered, uid: uid, saleInProgress: saleInProgress, active: active, now: now) { return .show }
+    guard offered, active, !saleInProgress else { return .done }
+    guard let uid, !uid.isEmpty else { return .wait }
+    return announcement.shouldShow(offered: offered, uid: uid, saleInProgress: false) ? .wait : .done
+  }
+
+  /// The cover began to appear. Nothing is remembered yet: a cover torn down with the register a moment later was
+  /// never seen (`closedByPerson` remembers it).
+  public mutating func appeared() {
     state = .onScreen
     requestedAt = nil
+  }
+
+  /// The person closed it ("Not now", "Enable now"): it was on screen for them, so it is remembered as seen for this
+  /// person on this device.
+  public mutating func closedByPerson(uid: String?) {
     if let uid { announcement.markShown(uid: uid) }
   }
 
@@ -158,7 +196,8 @@ public struct TapToPayAnnouncementPresenter {
     return true
   }
 
-  /// Closed by the person (or by the system after it appeared).
+  /// Gone from the screen, closed by the person or taken down with the register: if the person did not close it, it
+  /// is still owed and is asked for again.
   public mutating func dismissed() { state = .idle }
 }
 

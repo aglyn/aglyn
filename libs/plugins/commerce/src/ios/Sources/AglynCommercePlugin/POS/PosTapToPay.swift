@@ -384,7 +384,7 @@ struct TapToPayAnnouncementOnRegister: ViewModifier {
   /// Anything else over the register (a sheet, the lock): it waits until the register is clear.
   let covered: Bool
   @Environment(\.scenePhase) private var scenePhase
-  /// The show-once rule and this register's asks: seen is saved only once the cover is on screen (AGL-4061).
+  /// The show-once rule and this register's asks: seen is saved only once the person closes it (AGL-4061).
   @State private var presenter = TapToPayAnnouncementPresenter()
   @State private var showing = false
   @State private var enableAfterClose = false
@@ -397,11 +397,20 @@ struct TapToPayAnnouncementOnRegister: ViewModifier {
         var pause: Duration = .milliseconds(600)
         while !Task.isCancelled {
           try? await Task.sleep(for: pause)
-          guard !Task.isCancelled,
-            presenter.request(
-              offered: model.offersTapToPay, uid: context.uid, saleInProgress: model.saleInProgress || covered,
-              active: scenePhase == .active)
-          else { return }
+          guard !Task.isCancelled else { return }
+          // A cover that went without saying so (its dismissal never reported) is not left counted as on screen.
+          if !showing, presenter.state == .onScreen { presenter.dismissed() }
+          switch presenter.next(
+            offered: model.offersTapToPay, uid: context.uid, saleInProgress: model.saleInProgress || covered,
+            active: scenePhase == .active)
+          {
+          case .done: return
+          case .wait:
+            // Still owed here (an ask still opening, the cover up and not yet closed): look again, never give up.
+            pause = .seconds(1)
+            continue
+          case .show: break
+          }
           if showing {
             // A stale ask left the flag up with nothing on screen: lower it first, or raising it again changes nothing.
             showing = false
@@ -409,11 +418,15 @@ struct TapToPayAnnouncementOnRegister: ViewModifier {
           }
           showing = true
           try? await Task.sleep(for: TapToPayAnnouncementPresenter.appearanceWindow)
-          // On screen (or cancelled while it opens): nothing more to do here.
-          guard !Task.isCancelled, presenter.refused() else { return }
-          // Asked for and never shown (a system prompt or another cover was up): lower the flag and ask again.
-          showing = false
-          pause = .seconds(3)
+          guard !Task.isCancelled else { return }
+          if presenter.refused() {
+            // Asked for and never shown (a system prompt or another cover was up): lower the flag and ask again.
+            showing = false
+            pause = .seconds(3)
+          } else {
+            // On screen: watched until the person closes it, so a cover taken down before that is asked for again.
+            pause = .seconds(1)
+          }
         }
       }
       .onDisappear {
@@ -434,12 +447,15 @@ struct TapToPayAnnouncementOnRegister: ViewModifier {
 
   private var view: some View {
     TapToPayAnnouncementView {
+      presenter.closedByPerson(uid: context.uid)
       enableAfterClose = true
       showing = false
     } close: {
+      presenter.closedByPerson(uid: context.uid)
       showing = false
     }
-    .onAppear { presenter.appeared(uid: context.uid) }
+    // Began to appear: no longer an open ask. Seen is saved only when the person closes it (AGL-4061).
+    .onAppear { presenter.appeared() }
   }
 
   private func closed() {
