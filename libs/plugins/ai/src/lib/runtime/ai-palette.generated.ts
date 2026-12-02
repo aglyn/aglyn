@@ -1747,6 +1747,9 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
         href: {
           type: 'string',
         },
+        newTab: {
+          type: 'boolean',
+        },
       },
       required: [],
       additionalProperties: false,
@@ -1793,6 +1796,7 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
       lightboxCloseOnEscape: 'switch',
       screenId: 'screen-select',
       href: 'text-field',
+      newTab: 'switch',
     },
     textLimits: {
       alt: 200,

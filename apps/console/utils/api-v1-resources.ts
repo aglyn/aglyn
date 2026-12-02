@@ -54,7 +54,9 @@ import {
   mediaOriginalWantsDisplayCopy,
   mediaVariantDocFields,
   listResponse,
+  memberHasOrgPermission,
   optimizeMediaOriginal,
+  resolveOrgMembership,
   uploadedOriginalQuarantineKeys,
   parseLimit,
 } from '@aglyn/tenant-data-admin'
@@ -124,6 +126,7 @@ import { videoUploadsOpenForOrg } from './server/video-uploads'
 import { scheduleMediaDeliveryCopies } from './server/media-delivery-copies'
 import { folderStoragePath, mediaCdnPathCreateField } from './server/media-scope'
 import { embeddedMetadataAtIngress } from './server/media-embedded'
+import { resolveUploadCompression } from '@aglyn/aglyn/app-utils/media-upload-compression'
 import { mediaEmbeddedPublicView } from '@aglyn/aglyn/app-utils/media-embedded-fields'
 import {
   claimHostForOrg,
@@ -1012,6 +1015,20 @@ async function createMedia(
   const original = await optimizeMediaOriginal({
     buffer: svg ? svg.buffer : decoded,
     contentType,
+    // `optimize` (AGL-4259): absent follows the workspace's "Compress images
+    // on upload"; `false` is honored only when the connection's person, or
+    // the member who created the API key, holds "Upload images without
+    // compression" — and ignored otherwise, never refused.
+    enabled: await resolveUploadCompression({
+      org: ctx.org,
+      requested: body.optimize,
+      mayUploadUncompressed: async () => {
+        const person = ctx.uid ?? ctx.keyCreatedBy
+        if (!person) return false
+        const membership = await resolveOrgMembership(person, ctx.orgId)
+        return memberHasOrgPermission(ctx.orgId, membership?.member, 'org.uploadUncompressedMedia')
+      },
+    }),
   })
   const buffer = original.buffer
   const contentSha256 = createHash('sha256').update(new Uint8Array(buffer)).digest('hex')

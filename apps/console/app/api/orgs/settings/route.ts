@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { MEDIA_COMPRESS_ON_UPLOAD_FIELD } from '@aglyn/aglyn/app-utils/media-upload-compression'
 import { after } from 'next/server'
 import { isBrandingImageUrl, isBrandingLinkUrl } from '../../_lib/branding-url'
 import { assessOwnershipTransferLockout } from '../../_lib/sso-transfer-lockout'
@@ -87,7 +88,7 @@ async function handler(request: Request): Promise<Response> {
     }
     const membership = await resolveOrgMembership(decoded.uid, orgId)
     // The granular permission, not the raw role (AGL-2350) — same answer for
-    // the built-in roles, and it honours a custom role or override. The staff
+    // the built-in roles, and it honors a custom role or override. The staff
     // bypass is unchanged.
     if (
       decoded['staff'] !== true &&
@@ -212,6 +213,54 @@ async function handler(request: Request): Promise<Response> {
         .doc(orgId)
         .set({ [defaultScopeField]: value }, { merge: true })
       return Response.json({ ok: true }, { status: 200 })
+    }
+
+    /*
+     * Compress images on upload (AGL-4259): whether a JPEG, PNG or WebP is
+     * stored optimized or exactly as uploaded. Turning it off costs the
+     * workspace storage on every later upload, so on top of this route's
+     * `org.settings` it asks "Upload images without compression"
+     * (`org.uploadUncompressedMedia`) — the permission, never the role, so a
+     * custom role or a member's own permissions decide it. Both directions ask
+     * it: whoever may change the policy may change it back. The rules deny
+     * the field to every client, so this is its only writer.
+     */
+    if (body?.action === 'set-compress-images-on-upload') {
+      const compress = body?.[MEDIA_COMPRESS_ON_UPLOAD_FIELD]
+      if (typeof compress !== 'boolean') {
+        return Response.json(
+          { error: `${MEDIA_COMPRESS_ON_UPLOAD_FIELD} must be true or false` },
+          { status: 400 },
+        )
+      }
+      if (
+        decoded['staff'] !== true &&
+        !(await memberHasOrgPermission(orgId, membership?.member, 'org.uploadUncompressedMedia'))
+      ) {
+        return Response.json(
+          { error: permissionRefusalText('org.uploadUncompressedMedia') },
+          { status: 403 },
+        )
+      }
+      await firebaseAdmin
+        .app()
+        .firestore()
+        .collection('orgs')
+        .doc(orgId)
+        .set(
+          {
+            [MEDIA_COMPRESS_ON_UPLOAD_FIELD]: compress,
+            updatedAt: firebaseAdmin.firestore.FieldValue.serverTimestamp(),
+          },
+          { merge: true },
+        )
+      void logOrgActivity(
+        orgId,
+        { uid: decoded.uid, email: decoded.email },
+        `Turned ${compress ? 'on' : 'off'} "Compress images on upload"`,
+        { type: 'org', id: orgId },
+      )
+      return Response.json({ ok: true, [MEDIA_COMPRESS_ON_UPLOAD_FIELD]: compress }, { status: 200 })
     }
 
     /*

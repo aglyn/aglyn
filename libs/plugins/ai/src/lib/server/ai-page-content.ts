@@ -17,7 +17,7 @@
 
 import { createHash } from 'node:crypto'
 import { NODE_MAP_MAX_BYTES } from '@aglyn/aglyn/app-utils/measure-node-map'
-import { screenClaimsToBeAPage } from '@aglyn/aglyn/app-utils/screen-route'
+import { SCREEN_KIND_TEMPLATE, screenClaimsToBeAPage } from '@aglyn/aglyn/app-utils/screen-route'
 import { CANVAS_ROOT_ELEMENT_ID } from '@aglyn/aglyn/foundation/constants/canvas'
 import type {
   PageContentEdit,
@@ -62,6 +62,7 @@ import {
   aiPaletteEntryWithCapabilities,
   aiPropIsIconPick,
 } from '../runtime/ai-node-tree'
+import { AI_COMPONENT_VISIBILITY_PROPS } from '../runtime/ai-component-bindings'
 import { AI_PALETTE } from '../runtime/ai-palette.generated'
 import { readAiSiteDatasets } from '../runtime/site-inventory'
 import {
@@ -193,6 +194,9 @@ export function aiPageContentKindProps(kind: string): Record<string, PageContent
           : { role: 'motion', type: 'string', values: [...allowed] }
   }
   props[AI_REPEAT_DATASET_PROP] = { role: 'dataset', type: 'string' }
+  // Hides the element by a record's field (AGL-4261), held to a whole
+  // `{{item.<field>}}` where a record fills it.
+  for (const name of AI_COMPONENT_VISIBILITY_PROPS) props[name] = { role: 'visibility', type: 'string' }
   return props
 }
 
@@ -298,10 +302,36 @@ interface PageInHand {
 }
 
 /**
+ * The data plugin's record-page bindings, `hosts/{hostId}/recordPages/{screenId}`
+ * (`DATASET_RECORD_PAGES_COLLECTION`): the document id is the template
+ * screen's. Named here rather than imported, because one plugin never
+ * imports another. Persisted — never rename.
+ */
+const RECORD_PAGES_COLLECTION = 'recordPages'
+
+/**
+ * Whether a `kind: 'template'` screen is a dataset's record template
+ * (AGL-4261): a page an author builds like any other, served once per
+ * record. A blog's entry template and the store's product template are
+ * templates too, and stay out.
+ */
+async function isRecordTemplate(
+  hostRef: FirebaseFirestore.DocumentReference,
+  page: FirebaseFirestore.DocumentSnapshot,
+): Promise<boolean> {
+  if (page.get('kind') !== SCREEN_KIND_TEMPLATE || page.get('deletedAt') != null) return false
+  const binding = await hostRef.collection(RECORD_PAGES_COLLECTION).doc(page.id).get()
+  const datasetId = binding.exists ? binding.get('datasetId') : null
+  return typeof datasetId === 'string' && datasetId !== ''
+}
+
+/**
  * An ordinary page of the site — not deleted, not an email design, a
  * template, an error page or a folder (`screenClaimsToBeAPage`, the rule
  * every page list holds to), and a layout is not in this collection at all —
- * with its current version and that version's draft.
+ * with its current version and that version's draft. A dataset's record
+ * template is the one template admitted (AGL-4261): it is a page of the
+ * site, served once per record.
  */
 async function readPage(
   firestore: Firestore,
@@ -313,7 +343,8 @@ async function readPage(
   // A site of another workspace holds no page of this one. The door that
   // calls has admitted the site already, so this only guards the pairing.
   if (!host.exists || host.get('orgId') !== input.orgId) return NO_PAGE()
-  if (!page.exists || !screenClaimsToBeAPage(page.data() as never)) return NO_PAGE()
+  if (!page.exists) return NO_PAGE()
+  if (!screenClaimsToBeAPage(page.data() as never) && !(await isRecordTemplate(hostRef, page))) return NO_PAGE()
   const versionId = typeof page.get('versionId') === 'string' ? (page.get('versionId') as string) : ''
   if (!versionId) return EMPTY_PAGE()
   const versions = pageRef.collection('versions')

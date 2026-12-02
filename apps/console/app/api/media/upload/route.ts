@@ -38,6 +38,7 @@ import { resolveUploadSite } from '../../../../utils/server/media-upload-site'
 import { scheduleMediaDeliveryCopies } from '../../../../utils/server/media-delivery-copies'
 import { videoUploadFields } from '../../../../utils/server/media-video-fields'
 import { embeddedMetadataAtIngress } from '../../../../utils/server/media-embedded'
+import { uploadCompresses } from '../../../../utils/server/media-compression'
 import { videoUploadPausedRefusal } from '../../../../utils/server/video-uploads'
 import {
   deleteMediaWithTombstone,
@@ -275,9 +276,12 @@ async function handler(request: Request): Promise<Response> {
     // when that is smaller. Everything from here on — the digest, the
     // quarantine key, the quota gate, the counter, the document — is about
     // the bytes actually stored. Any other type comes back unchanged.
+    // Unless compression is off for this upload (AGL-4259): the workspace
+    // setting, or `optimize: false` from a caller allowed to ask for it.
     const original = await optimizeMediaOriginal({
       buffer: svg ? svg.buffer : uploaded,
       contentType,
+      enabled: await uploadCompresses(scope, body?.['optimize']),
     })
     const buffer = original.buffer
 

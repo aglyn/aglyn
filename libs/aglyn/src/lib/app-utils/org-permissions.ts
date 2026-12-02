@@ -57,6 +57,7 @@ export type CoreOrgPermission =
   | 'org.sendingDomains'
   | 'org.businessProfile'
   | 'org.media'
+  | 'org.uploadUncompressedMedia'
   | 'org.eraseRecords'
   | 'billing.view'
   | 'billing.manage'

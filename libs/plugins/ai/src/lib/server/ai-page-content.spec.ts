@@ -588,3 +588,159 @@ describe('the editor’s rules, held strictly', () => {
     expect(everything()).toBe(before)
   })
 })
+
+describe('cards that link their record (AGL-4261)', () => {
+  const TEAM = { id: 'team', name: 'Team', fields: ['Name', 'Link', 'Photo'], fieldIds: ['name', 'link', 'photo'], imageField: 'photo' }
+  const datasetEditor = createAiPageContentEditor({ readDatasets: async () => [TEAM] as never, clearMirror, now: () => NOW })
+  const editWithDatasets = (edits: PageContentEdit[]) =>
+    datasetEditor({
+      firestore,
+      orgId: 'org-1',
+      hostId: 'host-1',
+      pageId: 'home',
+      edits,
+      actor: { uid: null, label: 'API key Zapier' },
+      editId: `edit-repeat-${(editCount += 1)}`,
+      mediaScopes: MEDIA_SCOPES,
+    })
+  const REPEAT_NODES: Record<string, Record<string, unknown>> = {
+    ...PAGE_NODES,
+    [ROOT]: { ...PAGE_NODES[ROOT], nodes: ['hero', 'services', 'cards'] },
+    cards: { $id: 'cards', componentId: 'muiStack', parentId: ROOT, props: { direction: 'row' }, nodes: ['card'] },
+    card: { $id: 'card', componentId: 'muiStack', parentId: 'cards', props: { repeatDataset: 'team' }, nodes: ['cardTitle', 'cardCta'] },
+    cardTitle: { $id: 'cardTitle', componentId: 'muiTypography', parentId: 'card', props: { variant: 'h3', children: '{{item.name}}' }, nodes: [] },
+    cardCta: { $id: 'cardCta', componentId: 'muiButton', parentId: 'card', props: { children: 'Meet them' }, nodes: [] },
+  }
+  beforeEach(() => seed(REPEAT_NODES))
+
+  it('takes a field binding as a link and a picture inside a repeat', async () => {
+    const result = ok(
+      await editWithDatasets([
+        {
+          op: 'insert',
+          parentId: 'card',
+          index: 0,
+          element: { kind: 'image', props: { src: '{{item.photo}}', alt: 'Portrait', href: '{{item.link}}', newTab: true } },
+        },
+        { op: 'insert', parentId: 'card', element: { kind: 'muiButton', props: { children: 'Profile', href: '{{item.url}}' } } },
+      ]),
+    )
+    const tree = treeAt(DRAFT)
+    const [imageId] = result.created[0].ids
+    expect(tree[imageId]['props']).toMatchObject({ src: '{{item.photo}}', href: '{{item.link}}', newTab: true })
+    expect(tree[result.created[1].ids[0]]['props']['href']).toBe('{{item.url}}')
+  })
+
+  it('takes one on an element already inside a repeat', async () => {
+    ok(await editWithDatasets([{ op: 'updateProps', elementId: 'cardCta', props: { href: '{{item.link}}' } }]))
+    expect(treeAt(DRAFT)['cardCta']['props']['href']).toBe('{{item.link}}')
+  })
+
+  it('refuses one outside a repeat, where a visitor would read the braces', async () => {
+    const before = everything()
+    const inserted = refused(
+      await editWithDatasets([{ op: 'insert', parentId: 'services', element: { kind: 'muiButton', props: { children: 'Go', href: '{{item.link}}' } } }]),
+    )
+    expect(Object.values(inserted.fields ?? {}).join(' ')).toMatch(/repeats over a dataset/)
+    const updated = refused(await editWithDatasets([{ op: 'updateProps', elementId: 'heroCta', props: { href: '{{item.link}}' } }]))
+    expect(Object.values(updated.fields ?? {}).join(' ')).toMatch(/repeats over a dataset/)
+    expect(everything()).toBe(before)
+  })
+
+  it('refuses a field the dataset does not have, and anything that is not a whole token', async () => {
+    const unknown = refused(await editWithDatasets([{ op: 'updateProps', elementId: 'cardCta', props: { href: '{{item.nope}}' } }]))
+    expect(Object.keys(unknown.fields ?? {})).toEqual(['edits[0].props.href'])
+    for (const href of ['javascript:alert(1)', '{{item.link}}javascript:x', '<a>{{item.link}}</a>', '{{ item.link }}x']) {
+      const result = refused(
+        await editWithDatasets([{ op: 'insert', parentId: 'card', element: { kind: 'muiButton', props: { children: 'Go', href } } }]),
+      )
+      expect(Object.keys(result.fields ?? {})).toEqual(['edits[0].element.props.href'])
+      const patch = refused(await editWithDatasets([{ op: 'updateProps', elementId: 'cardCta', props: { href } }]))
+      expect(Object.keys(patch.fields ?? {})).toEqual(['edits[0].props.href'])
+    }
+  })
+
+  it('hides an element by a record’s field inside a repeat, and nowhere else', async () => {
+    const result = ok(
+      await editWithDatasets([
+        { op: 'insert', parentId: 'card', element: { kind: 'image', props: { src: '{{item.photo}}', alt: 'Portrait', hideUnless: '{{item.photo}}' } } },
+        { op: 'updateProps', elementId: 'cardCta', props: { hideIf: '{{item.link}}' } },
+      ]),
+    )
+    const tree = treeAt(DRAFT)
+    expect(tree[result.created[0].ids[0]]['props']['hideUnless']).toBe('{{item.photo}}')
+    expect(tree['cardCta']['props']['hideIf']).toBe('{{item.link}}')
+    const outside = refused(await editWithDatasets([{ op: 'updateProps', elementId: 'heroCta', props: { hideIf: '{{item.link}}' } }]))
+    expect(Object.values(outside.fields ?? {}).join(' ')).toMatch(/repeats over a dataset/)
+    for (const hideIf of ['{{item.nope}}', 'true', '{{prop.x}}']) {
+      const result = refused(await editWithDatasets([{ op: 'updateProps', elementId: 'cardCta', props: { hideIf } }]))
+      expect(Object.keys(result.fields ?? {})).toEqual(['edits[0].props.hideIf'])
+    }
+  })
+
+  it('takes the record’s fields anywhere on the dataset’s record page', async () => {
+    const templateEditor = createAiPageContentEditor({
+      readDatasets: async () => [{ ...TEAM, recordScreenId: 'home' }] as never,
+      clearMirror,
+      now: () => NOW,
+    })
+    const editTemplate = (edits: PageContentEdit[]) =>
+      templateEditor({
+        firestore,
+        orgId: 'org-1',
+        hostId: 'host-1',
+        pageId: 'home',
+        edits,
+        actor: { uid: null, label: 'API key Zapier' },
+        editId: `edit-template-${(editCount += 1)}`,
+        mediaScopes: MEDIA_SCOPES,
+      })
+    // Page Properties → Record pages stamps the page a template and binds it.
+    docs.set(SCREEN, { ...docs.get(SCREEN), kind: 'template' })
+    expect(refused(await read())).toMatchObject({ status: 404, code: 'page_not_found' })
+    docs.set(`${HOST}/recordPages/home`, { screenId: 'home', datasetId: 'team', base: 'team', slugField: 'name' })
+    expect(ok(await read()).elements.length).toBeGreaterThan(0)
+    // Another kind of template, a blog's entry page, is still no page here.
+    expect(refused(await read({ pageId: 'posts' }))).toMatchObject({ status: 404, code: 'page_not_found' })
+    const result = ok(
+      await editTemplate([
+        { op: 'updateProps', elementId: 'heroCta', props: { href: '{{item.link}}', hideUnless: '{{item.link}}' } },
+        { op: 'updateProps', elementId: 'heroImage', props: { src: '{{item.photo}}' } },
+        { op: 'insert', parentId: 'services', element: { kind: 'image', props: { src: '{{item.photo}}', alt: 'Portrait', href: '{{item.url}}', hideIf: '{{item.name}}' } } },
+      ]),
+    )
+    const tree = treeAt(DRAFT)
+    expect(tree['heroCta']['props']).toMatchObject({ href: '{{item.link}}', hideUnless: '{{item.link}}' })
+    expect(tree['heroImage']['props']['src']).toBe('{{item.photo}}')
+    expect(tree[result.created[0].ids[0]]['props']).toMatchObject({ href: '{{item.url}}', hideIf: '{{item.name}}' })
+    const unknown = refused(await editTemplate([{ op: 'updateProps', elementId: 'heroCta', props: { href: '{{item.nope}}' } }]))
+    expect(Object.keys(unknown.fields ?? {})).toEqual(['edits[0].props.href'])
+  })
+
+  it('places a Link Container on an ordinary page, with no link inside it', async () => {
+    const result = ok(
+      await edit([
+        {
+          op: 'insert',
+          parentId: 'services',
+          element: {
+            kind: 'muiLinkBox',
+            props: { href: 'https://example.org/', newTab: true },
+            children: [{ kind: 'image', props: { src: 'https://images.example.com/a.jpg', alt: 'A card' } }],
+          },
+        },
+      ]),
+    )
+    expect(treeAt(DRAFT)[result.created[0].ids[0]]['componentId']).toBe('muiLinkBox')
+    const nested = refused(
+      await edit([
+        {
+          op: 'insert',
+          parentId: 'services',
+          element: { kind: 'muiLinkBox', props: { href: '/about' }, children: [{ kind: 'muiButton', props: { children: 'Go', href: '/x' } }] },
+        },
+      ]),
+    )
+    expect(Object.values(nested.fields ?? {}).join(' ')).toMatch(/link inside a link/)
+  })
+})

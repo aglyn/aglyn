@@ -761,7 +761,7 @@ beforeEach(async () => {
      * Seeded exactly as `/api/admin/lockdown` leaves a timed takedown: the
      * same `suspended*` family as LOCKED_HOST plus a numeric
      * `suspendedUntilMs`. The server-side helpers
-     * (`isLockdownActive` in `libs/aglyn/.../lockdown.ts`) have honoured that
+     * (`isLockdownActive` in `libs/aglyn/.../lockdown.ts`) have honored that
      * field since AGL-1512; rules never read it, so the site came back and the
      * editor stayed locked out of it.
      *
@@ -848,6 +848,29 @@ describe('org docs', () => {
       updateDoc(doc(authed(OWNER), 'orgs', ORG), { slug: 'stolen' }),
     )
     await assertFails(setDoc(doc(authed(OWNER), 'orgs', 'org-new'), { name: 'X' }))
+  })
+
+  /**
+   * Compress images on upload (AGL-4259). Its only writer is
+   * /api/orgs/settings, which asks the PERMISSIONS `org.settings` and
+   * `org.uploadUncompressedMedia`; no client may set it directly, so an owner
+   * cannot route around the permission check and a member lacking it cannot
+   * write it at all.
+   */
+  it('the compression setting is server-only, for an owner as for a member (AGL-4259)', async () => {
+    await assertFails(
+      updateDoc(doc(authed(OWNER), 'orgs', ORG), { compressImagesOnUpload: false }),
+    )
+    await assertFails(
+      updateDoc(doc(authed(EDITOR), 'orgs', ORG), { compressImagesOnUpload: false }),
+    )
+    await assertFails(
+      updateDoc(doc(authed(VIEWER), 'orgs', ORG), { compressImagesOnUpload: false }),
+    )
+    // Denying the key must not deny the branch: an owner still renames.
+    await assertSucceeds(
+      updateDoc(doc(authed(OWNER), 'orgs', ORG), { name: 'Acme Co' }),
+    )
   })
 
   /**
@@ -3558,7 +3581,7 @@ describe('hosts', () => {
      * whole point is that it is not the client's to write.
      *
      * It matters more here than for the other two, because `kind: 'template'`
-     * is the one exclusion `billableScreenIds` honours even for a ROUTED
+     * is the one exclusion `billableScreenIds` honors even for a ROUTED
      * screen. For `'email'` and `'error'` the routing map outranks the
      * document, so a client that could write them would still be paying for
      * anything it left published. A template opts out of that override — a

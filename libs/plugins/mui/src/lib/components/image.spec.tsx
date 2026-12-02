@@ -989,3 +989,47 @@ describe('Image records its rendered width on the canvas (AGL-3485)', () => {
     expect(Aglyn.recordedRenderedWidths('card')).toEqual({})
   })
 })
+
+describe('Image link: open in a new tab (AGL-4261)', () => {
+  const picture = { src: 'https://example.com/a.png', alt: 'A card' }
+
+  it('opens an external link in a new tab, with no opener', () => {
+    const { container } = render(
+      <Image {...picture} href="https://example.org/" newTab />,
+    )
+    const link = container.querySelector('a') as HTMLAnchorElement
+    expect(link.getAttribute('href')).toBe('https://example.org/')
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+  })
+
+  it('keeps a link to the site itself in the tab, switch or not', () => {
+    const { container } = render(<Image {...picture} href="/pricing" newTab />)
+    const link = container.querySelector('a') as HTMLAnchorElement
+    expect(link.getAttribute('target')).toBeNull()
+  })
+
+  it('stays in the tab while the switch is off', () => {
+    const { container } = render(
+      <Image {...picture} href="https://example.org/" />,
+    )
+    expect(
+      (container.querySelector('a') as HTMLAnchorElement).getAttribute(
+        'target',
+      ),
+    ).toBeNull()
+  })
+
+  it('does nothing without a link, and never reaches the picture', () => {
+    const { container } = render(<Image {...picture} newTab />)
+    expect(container.querySelector('a')).toBeNull()
+    expect(container.querySelector('img')?.hasAttribute('newtab')).toBe(false)
+  })
+
+  it('offers the switch in the attributes panel', () => {
+    const field = schema.attributes?.find(
+      (attribute) => attribute.name === 'newTab',
+    )
+    expect(field?.component).toBe(Aglyn.FieldComponentType.SWITCH)
+  })
+})

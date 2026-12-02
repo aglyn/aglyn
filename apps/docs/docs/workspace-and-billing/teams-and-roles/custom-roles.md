@@ -98,7 +98,7 @@ Everything else about them is still set on their Team page.
 
 ### Workspace permissions {#workspace-permissions}
 
-Five more workspace actions have a permission each, so a custom role or a per-member
+Six more workspace actions have a permission each, so a custom role or a per-member
 override can hand one to someone outside the roles that held it, or take it away:
 
 | Permission | What it opens | Owner / Admin | Editor | Viewer |
@@ -108,8 +108,9 @@ override can hand one to someone outside the roles that held it, or take it away
 | **Business profile** (`org.businessProfile`) | Change the services, audience and tone every site starts from | Yes | No | No |
 | **Edit the workspace media library** (`org.media`) | Upload, change, move and remove the files every site shares | Yes | Yes | No |
 | **Delete workspace records** (`org.eraseRecords`) | Delete a whole dataset or list the workspace shares, with everything in it (deleting one row of a dataset asks **Manage data**) | Yes | Yes | No |
+| **Upload images without compression** (`org.uploadUncompressedMedia`) | Upload or replace an image exactly as it is, without resizing or compressing it, and — with **Organization settings** — turn off [Compress images on upload](../../content-and-data/media/overview.md#compress-images-on-upload) for the workspace. Uncompressed images use more storage | Yes | No | No |
 
-Each starts with exactly the roles that could do it before, so nobody's access changed.
+Each starts with exactly the roles that could do it before, so nobody's access changed. **Upload images without compression** is new and starts with owners and admins only.
 
 **Manage data** (`data.manage`) decides the workspace's data on its own: creating and
 editing datasets, adding, changing and deleting their records, and importing into them

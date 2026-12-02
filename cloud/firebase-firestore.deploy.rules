@@ -730,6 +730,15 @@ mayChangeOrgFields(request.resource.data.diff(resource.data).affectedKeys()) &&
 
 
 
+
+'compressImagesOnUpload',
+
+
+
+
+
+
+
 'nameLower', 'nameTokens', 'nameReversed',
 'crmInbound',
 

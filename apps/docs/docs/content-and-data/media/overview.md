@@ -614,7 +614,8 @@ Image optimization is automatic, with nothing to set:
   copyright, credit and camera stay in the file and show in
   [File info](#file-info); its GPS position does not. When compressing again would not
   make the file smaller, it is kept exactly as you uploaded it. GIFs, SVGs, video,
-  audio and documents are always kept exactly as uploaded.
+  audio and documents are always kept exactly as uploaded. This is on by default and
+  can be turned off — see [Compress images on upload](#compress-images-on-upload).
 - **Download file** gives back the file your library stores.
 - Images already in your library pick up improvements to this on their own, the first
   time each one is viewed after the change.
@@ -764,6 +765,33 @@ what a newly uploaded file or new folder is shared with: **All sites**, or only 
 it was created in. It changes nothing that already exists. Setting it takes the
 **Organization settings** permission, which workspace owners and admins hold by default;
 without it the control stays off.
+
+### Compress images on upload {#compress-images-on-upload}
+
+**Image compression**, on the workspace's **Media** page beside Default sharing, has one
+switch: **Compress images on upload**.
+
+- **On** (the default): JPEG, PNG and WebP images are resized to at most 2560 pixels on
+  their longest side and compressed when they are uploaded. Their title, caption,
+  keywords, creator, copyright, credit and camera are kept; their location is removed.
+- **Off**: files are stored exactly as uploaded, which uses more storage. A file stored
+  this way is still delivered upright, at most 2560 pixels wide and without its location,
+  from a copy made for visitors.
+
+It only affects images uploaded from now on, from any site's library, the workspace
+library, the media picker, the API and the AI.
+
+Someone with the **Upload images without compression** permission also sees a
+**Compress images** switch beside **Upload media** in every library and in the media
+picker. It starts from the workspace setting and changes only the uploads and
+replacements they make from that screen, so they can add one batch uncompressed without
+changing the setting. Without the permission there is no switch, and their uploads
+follow the workspace setting.
+
+Changing the workspace setting takes both **Organization settings** and **Upload images
+without compression**. Workspace owners and admins hold both by default; a custom role or
+a person's own permissions can grant or remove **Upload images without compression**
+([custom roles](../../workspace-and-billing/teams-and-roles/custom-roles.md#workspace-permissions)).
 
 In the media picker's **Organization (shared)** tab, a site sees only the assets it may
 use. An agency's internal artwork stays out of the client sites' pickers entirely.
