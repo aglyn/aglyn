@@ -297,6 +297,22 @@ class RegisterModel(
       .getOrElse { if (it is CancellationException) throw it else stays }
   }
 
+  /** The notice above Charge while the store has not decided sales tax (AGL-4061); null once it has. */
+  val taxNotice: RegisterTaxNotice? get() = context?.let { RegisterTaxNotice.of(it.tax) }
+
+  /**
+   * Asks the console again whether the store has decided sales tax, while it has not: back at the front, and back
+   * from the Taxes screen, so the notice goes away by itself once the decision is saved.
+   */
+  suspend fun recheckTax() {
+    if (context?.tax?.needsDeciding != true) return
+    try {
+      context = api.context()
+    } catch (error: Throwable) {
+      if (error is CancellationException) throw error
+    }
+  }
+
   suspend fun loadContext() {
     // Another store's reader connection is let go first, reachable console or not (AGL-4061).
     cardCollector?.deviceReaders?.leaveOtherStore(hostId)

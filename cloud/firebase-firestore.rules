@@ -217,7 +217,9 @@ service cloud.firestore {
      * `display` (AGL-3486) records a display copy, and the CDN serves the
      * object it names under the type it records; `variantEncoderVersion` and
      * `variantRegeneration` decide when the CDN regenerates. All three are
-     * written by the server alone.
+     * written by the server alone. So is `optimizedFrom`, the record of what
+     * was uploaded when the stored original is the optimized file, and which
+     * decides that the asset needs no display copy.
      *
      * The rest — `cdnPath`, `contentHash`, `createdAt`, `sizeBytes`,
      * `svgSanitized`, `uploadedBy`, `url`, `variants`, `variantsError` — are
@@ -247,7 +249,7 @@ service cloud.firestore {
         'variantsError', 'svgSanitized', 'uploadedBy', 'createdAt',
         'video', 'poster', 'posterError', 'videoRenditions',
         'deliveryCopies', 'embeddedMetadata', 'variantEncoderVersion',
-        'display', 'variantRegeneration', 'visibleTo']);
+        'display', 'variantRegeneration', 'optimizedFrom', 'visibleTo']);
     }
     function mediaObjectFieldsUnchanged() {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
@@ -256,7 +258,7 @@ service cloud.firestore {
         'variantsError', 'svgSanitized', 'uploadedBy', 'createdAt',
         'video', 'poster', 'posterError', 'videoRenditions',
         'deliveryCopies', 'embeddedMetadata', 'variantEncoderVersion',
-        'display', 'variantRegeneration', 'visibleTo']);
+        'display', 'variantRegeneration', 'optimizedFrom', 'visibleTo']);
     }
 
     /**

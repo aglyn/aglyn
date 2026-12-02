@@ -163,6 +163,8 @@ struct CardReadersScreen: View {
   @State private var paymentsRechecking = false
   @State private var paymentsWaitedOut = false
   @State private var offerTapToPayWhenReady = false
+  /// The Taxes screen was opened from the "Sales tax" row: read the store again on the way back (AGL-4061).
+  @State private var decidingTax = false
   @Environment(\.webAuthenticationSession) private var webAuthentication
   @Environment(\.scenePhase) private var scenePhase
 
@@ -228,6 +230,28 @@ struct CardReadersScreen: View {
               "Store address for card readers", value.locationReady,
               value.locationReady ? nil : "Pair a smart reader below with the store's address, or add it in the console's register settings.")
           }
+          // Whether the store has decided sales tax (AGL-4061): beside the payments rows, read from the same answer,
+          // and never part of card readiness.
+          if let tax = SalesTaxRow(value.tax) {
+            // The whole sentence: a refusal says what the owner has to change, and two lines cut it before it does.
+            AglynRow(
+              "Sales tax", subtitle: tax.detail, systemImage: tax.ready ? "checkmark.circle" : "exclamationmark.triangle",
+              subtitleLines: nil
+            ) {
+              StatusChip(tax.chip, tone: tax.tone)
+            }
+            .accessibilityIdentifier("sales-tax-status")
+            if tax.decides {
+              Button {
+                decidingTax = true
+                context.navigate(commerceTaxScreen)
+              } label: {
+                AglynRow(decideSalesTaxLabel, systemImage: "percent")
+              }
+              .buttonStyle(.aglynRow)
+              .accessibilityIdentifier("sales-tax-decide")
+            }
+          }
         }
       }
       if let collector, let controls = collector.deviceReaders {
@@ -284,6 +308,13 @@ struct CardReadersScreen: View {
     }
     .onChange(of: scenePhase) { _, phase in
       if phase == .active, !settingUpPayments, readiness.value?.merchantReady == false { paymentsRecheck += 1 }
+      // Sales tax may have been decided elsewhere meanwhile.
+      if phase == .active, readiness.value?.tax.needsDeciding == true { refresh += 1 }
+    }
+    .onAppear {
+      guard decidingTax else { return }
+      decidingTax = false
+      refresh += 1
     }
     .task { await loadRegisters() }
     .sheet(isPresented: $pairing) {

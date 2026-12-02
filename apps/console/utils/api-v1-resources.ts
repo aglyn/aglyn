@@ -51,8 +51,11 @@ import {
   firebaseAdmin,
   generateMediaVariants,
   getMediaQuarantine,
+  mediaOriginalWantsDisplayCopy,
   mediaVariantDocFields,
   listResponse,
+  optimizeMediaOriginal,
+  uploadedOriginalQuarantineKeys,
   parseLimit,
 } from '@aglyn/tenant-data-admin'
 import { runPluginDeclarationsRepair } from '@aglyn/aglyn/plugin-manager/plugin-declarations-repair'
@@ -1003,7 +1006,14 @@ async function createMedia(
   // Sanitize BEFORE hashing and before measuring what we store, so the digest
   // and the counter both describe the bytes that actually landed.
   const svg = isSvgUploadType(contentType) ? sanitizeSvgBuffer(decoded) : null
-  const buffer = svg ? svg.buffer : decoded
+  // And optimize an image's original BEFORE hashing, for the same reason: the
+  // stored file is the optimized one (`optimizeMediaOriginal`), as on the
+  // console's upload routes.
+  const original = await optimizeMediaOriginal({
+    buffer: svg ? svg.buffer : decoded,
+    contentType,
+  })
+  const buffer = original.buffer
   const contentSha256 = createHash('sha256').update(new Uint8Array(buffer)).digest('hex')
   const contentHash = contentSha256.slice(0, 16)
 
@@ -1017,8 +1027,12 @@ async function createMedia(
   const { claim } = claimed
 
   try {
-    // The takedown ledger, matched on the digest we just computed.
-    const quarantine = await getMediaQuarantine({ contentSha256, contentHash })
+    // The takedown ledger, matched on the digest we just computed — and on
+    // the upload's own, when the stored file is the optimized one.
+    const uploadedKeys = uploadedOriginalQuarantineKeys(original)
+    const quarantine =
+      (await getMediaQuarantine({ contentSha256, contentHash })) ??
+      (uploadedKeys ? await getMediaQuarantine(uploadedKeys) : null)
     if (quarantine) {
       await claim.release()
       return ApiErrors.unavailableForLegalReasons({
@@ -1100,8 +1114,9 @@ async function createMedia(
           contentType,
           sourceWidth: (dimensions as { width?: number }).width,
           objectPath,
-          // The display copy too (AGL-3486), as the console's routes make it.
-          display: true,
+          // The display copy too (AGL-3486), as the console's routes make it:
+          // none for an original that is already the optimized file.
+          display: mediaOriginalWantsDisplayCopy(original.optimizedFrom),
           saveVariant: async (path, bytes, type) => {
             await bucket.file(path).save(bytes, { contentType: type })
           },
@@ -1136,6 +1151,7 @@ async function createMedia(
       }),
       contentHash,
       contentSha256,
+      ...(original.optimizedFrom ? { optimizedFrom: original.optimizedFrom } : {}),
       ...(variants ? mediaVariantDocFields(variants) : { variants: [] }),
       ...(embeddedMetadata ? { embeddedMetadata } : {}),
       ...(svg?.removed?.length ? { svgSanitized: svg.removed } : {}),

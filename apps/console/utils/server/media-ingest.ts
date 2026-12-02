@@ -39,7 +39,10 @@ import {
   firebaseAdmin,
   generateMediaVariants,
   getMediaQuarantine,
+  mediaOriginalWantsDisplayCopy,
   mediaVariantDocFields,
+  optimizeMediaOriginal,
+  uploadedOriginalQuarantineKeys,
 } from '@aglyn/tenant-data-admin'
 import { createHash, randomUUID } from 'crypto'
 import { Timestamp } from 'firebase-admin/firestore'
@@ -105,12 +108,12 @@ function assetOf(mediaId: string, media: Record<string, unknown>): PluginMediaAs
 export async function ingestMedia(request: PluginMediaIngestRequest): Promise<PluginMediaIngestResult> {
   const contentType = normalizeUploadContentType(request.contentType, request.fileName)
   if (!RASTER_TYPES.has(contentType)) return refuse(415, 'Only photos can be stored this way')
-  const buffer = Buffer.from(request.bytes)
+  const uploaded = Buffer.from(request.bytes)
   const maxBytes = Number(directUploadMaxBytes(contentType) ?? 0)
-  if (!buffer.length || !maxBytes || buffer.length > maxBytes) return refuse(413, 'The photo is too large')
+  if (!uploaded.length || !maxBytes || uploaded.length > maxBytes) return refuse(413, 'The photo is too large')
   const fileName = request.fileName.slice(0, 200)
   {
-    const refusal = inspectUploadBytes({ bytes: buffer, contentType, fileName })
+    const refusal = inspectUploadBytes({ bytes: uploaded, contentType, fileName })
     if (refusal) return refuse(415, refusal.message)
   }
 
@@ -135,9 +138,17 @@ export async function ingestMedia(request: PluginMediaIngestRequest): Promise<Pl
     })
   }
 
+  // The stored original is the optimized file, as on the upload route
+  // (`optimizeMediaOriginal`); the digest, the band and the counter are its.
+  const original = await optimizeMediaOriginal({ buffer: uploaded, contentType })
+  const buffer = original.buffer
   const contentSha256 = createHash('sha256').update(new Uint8Array(buffer)).digest('hex')
   const contentHash = contentSha256.slice(0, 16)
-  if (await getMediaQuarantine({ contentSha256, contentHash })) {
+  const uploadedKeys = uploadedOriginalQuarantineKeys(original)
+  if (
+    (await getMediaQuarantine({ contentSha256, contentHash })) ||
+    (uploadedKeys && (await getMediaQuarantine(uploadedKeys)))
+  ) {
     return refuse(451, 'The photo is not accepted here')
   }
 
@@ -184,7 +195,7 @@ export async function ingestMedia(request: PluginMediaIngestRequest): Promise<Pl
         contentType,
         sourceWidth: dimensions?.width,
         objectPath,
-        display: true,
+        display: mediaOriginalWantsDisplayCopy(original.optimizedFrom),
         saveVariant: (path, bytes, type) =>
           bucket.file(path).save(bytes, {
             contentType: type,
@@ -225,6 +236,7 @@ export async function ingestMedia(request: PluginMediaIngestRequest): Promise<Pl
       contentSha256,
     }),
     uploadedBy: request.uid,
+    ...(original.optimizedFrom ? { optimizedFrom: original.optimizedFrom } : {}),
     contentHash,
     contentSha256,
     ...(variants ? mediaVariantDocFields(variants) : { variants: [] as number[] }),

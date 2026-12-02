@@ -56,6 +56,18 @@ class SitePageTrafficTest {
   }
 
   @Test
+  fun topPagesNameThePathTheWayTheConsoleDoes() {
+    val product = SitePageLabel("/products/nova", SitePageGroup("record:products", "Products"), "Nova")
+    assertEquals("Nova · Products", topPageName("/products/nova", product, withKind = true))
+    assertEquals("Nova", topPageName("/products/nova", product, withKind = false))
+    assertEquals("/products/nova", topPageName("products/nova", null, withKind = true))
+    val gone = SitePageLabel("/wp-admin", SitePageGroup.OTHER, "/wp-admin", note = "No page answers this address now")
+    assertEquals("/wp-admin", topPageName("/wp-admin", gone, withKind = true))
+    val removed = SitePageLabel("/products/old", SitePageGroup("record:products", "Products"), "/products/old")
+    assertEquals("/products/old", topPageName("/products/old", removed, withKind = true))
+  }
+
+  @Test
   fun anythingElseIsNotAPageOfTheSiteNow() {
     assertEquals(PagePathClass.Other, classifyPagePath("/wp-admin", context))
     assertEquals(PagePathClass.Other, classifyPagePath("/products/a/b", context))

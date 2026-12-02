@@ -38,6 +38,13 @@ public struct TrafficDay: Equatable, Sendable {
   }
 }
 
+/// A top path as the console's Top pages names it (`TopListName`): the page, product or post by name, with its kind
+/// (`Home · Pages`), or its address while the name is unread or nothing answers it.
+public func topPageName(_ path: String, _ label: SitePageLabel?, withKind: Bool) -> String {
+  guard let label, label.group != .other, label.title != label.path else { return displayCountedPath(path) }
+  return withKind ? "\(label.title) · \(label.group.label)" : label.title
+}
+
 /// The Traffic card's figures over both windows (oldest first), as the console computes them.
 public struct TrafficSummary {
   public let current: [TrafficDay]
@@ -422,6 +429,8 @@ public struct SiteTrafficCard: View {
   let viewDetails: (() -> Void)?
   @State private var model = SiteAnalyticsModel()
   @State private var range = 14
+  /// The shown top paths by name (AGL-4253): the Pages table's labels, so `/products/nova` reads as the product.
+  @State private var names: [String: SitePageLabel] = [:]
 
   public init(
     reader: FirestoreReader, api: ConsoleAPIClient?, hostID: String, detail: Bool = false, refresh: Int = 0,
@@ -451,6 +460,14 @@ public struct SiteTrafficCard: View {
     .task(id: "\(hostID):\(range):\(refresh)") {
       model.start(reader: reader, api: detail ? api : nil, hostID: hostID, range: range)
     }
+    .task(id: "\(hostID):\(shownTopPaths.joined(separator: "|"))") {
+      let wanted = shownTopPaths.filter { names[$0] == nil }
+      guard !wanted.isEmpty else { return }
+      // A failed read leaves the address showing, as the console's Top pages does.
+      if let found = try? await SitePagesTrafficModel.labels(reader: reader, hostID: hostID, paths: wanted) {
+        names.merge(found) { _, new in new }
+      }
+    }
     .onDisappear { model.stop() }
     .accessibilityIdentifier("analytics-traffic")
   }
@@ -474,7 +491,7 @@ public struct SiteTrafficCard: View {
           .accessibilityIdentifier("analytics-chart")
           if detail {
             AglynCardGrid(minimum: SiteAnalyticsMetrics.listMinimum, maxColumns: 2, spacing: AglynSpace.three) {
-              AglynTopList("Top pages", rows: rows(Array(summary.topPaths.prefix(5))))
+              AglynTopList("Top pages", rows: namedRows(Array(summary.topPaths.prefix(5))))
               AglynTopList("Top referrers", rows: rows(Array(summary.topReferrers.prefix(5))))
               AglynTopList("Top campaign sources (UTM)", rows: rows(summary.topUtmSources))
               AglynTopList("Top campaigns (UTM)", rows: rows(summary.topUtmCampaigns))
@@ -491,6 +508,17 @@ public struct SiteTrafficCard: View {
 
   private func rows(_ list: [(key: String, value: Double)]) -> [(label: String, count: String)] {
     list.map { (label: $0.key, count: analyticsCount($0.value)) }
+  }
+
+  /// The top paths this card shows: five in the detail's Top pages, the Top page tile's one on Home.
+  private var shownTopPaths: [String] {
+    guard let docs = model.traffic, !docs.isEmpty else { return [] }
+    let summary = TrafficSummary(days: trafficDays(docs, now: .now, range: range), range: range)
+    return Array(summary.topPaths.prefix(detail ? 5 : 1)).map(\.key)
+  }
+
+  private func namedRows(_ list: [(key: String, value: Double)]) -> [(label: String, count: String)] {
+    list.map { (label: topPageName($0.key, names[$0.key], withKind: true), count: analyticsCount($0.value)) }
   }
 
   private func figures(_ summary: TrafficSummary) -> some View {
@@ -512,7 +540,9 @@ public struct SiteTrafficCard: View {
         AglynStatTile(deviceSplitValue(summary.devices), label: deviceSplitLabel(summary.devices), shrinks: true)
       }
       if let top = summary.topPaths.first {
-        AglynStatTile(top.key, label: "Top page · \(analyticsCount(top.value)) views", help: top.key)
+        AglynStatTile(
+          topPageName(top.key, names[top.key], withKind: false), label: "Top page · \(analyticsCount(top.value)) views",
+          help: displayCountedPath(top.key))
       }
       if let top = summary.topReferrers.first {
         AglynStatTile(top.key, label: "Top referrer · \(analyticsCount(top.value)) views", help: top.key)

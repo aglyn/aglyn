@@ -41,10 +41,15 @@ import {
   generateStoredMediaVariants,
   isImpersonationSession,
   mediaDerivedObjectPaths,
+  mediaOriginalWantsDisplayCopy,
   mediaVariantDocFields,
   MEDIA_STRONG_DIGEST_MAX_BYTES,
+  optimizeMediaOriginal,
+  optimizeStoredMediaOriginal,
+  quarantinedUploadedOriginalRefusal,
   quarantinedUploadRefusal,
   storedObjectSha256,
+  type MediaOriginalOutcome,
 } from '@aglyn/tenant-data-admin'
 import {
   mediaObjectPath,
@@ -342,6 +347,8 @@ async function handler(request: Request): Promise<Response> {
     let contentHash: string | undefined
     let contentSha256: string | undefined
     let svgRemoved: string[] | null = null
+    /** The optimized original (see `optimizeMediaOriginal`), on either leg. */
+    let original: MediaOriginalOutcome | null = null
 
     if (staged) {
       const [exists] = await staged.exists()
@@ -421,6 +428,26 @@ async function handler(request: Request): Promise<Response> {
       // SVG sanitization (AGL-1474) — the bytes are in the bucket, so this is
       // the first place they can be stripped. Only an SVG is ever downloaded
       // whole; the films this branch exists for stay where they are.
+      // The stored original is the optimized file, as on upload — fetched,
+      // re-encoded and put back in place of the staged upload before the
+      // digest, the quota gate and the counter delta measure it. The bytes
+      // read come back either way, so neither the digest nor the variants
+      // below fetch them a second time.
+      original = await optimizeStoredMediaOriginal({
+        contentType,
+        sizeBytes: uploadedBytes,
+        readSource: async () => (await staged.download())[0],
+        save: (bytes) => staged.save(bytes, { contentType }).then(() => undefined),
+      })
+      if (original) {
+        buffer = original.buffer
+        contentSha256 = createHash('sha256').update(new Uint8Array(buffer)).digest('hex')
+        if (original.optimizedFrom) {
+          const [rewritten] = await staged.getMetadata()
+          uploadedBytes = Number(rewritten.size ?? buffer.length)
+          contentHash = storageContentHash(rewritten.md5Hash)
+        }
+      }
       if (isSvgUploadType(contentType)) {
         const [raw] = await staged.download()
         const sanitized = sanitizeSvgBuffer(raw)
@@ -501,7 +528,6 @@ async function handler(request: Request): Promise<Response> {
       // replace deliberately does not change. Same treatment, same place in
       // the flow — before anything is written.
       const svg = isSvgUploadType(contentType) ? sanitizeSvgBuffer(uploaded) : null
-      buffer = svg ? svg.buffer : uploaded
       svgRemoved = svg?.changed ? svg.removed : null
       // Measured on what was SENT: sanitizing only ever shrinks, and an
       // oversized replace must be refused for its real weight.
@@ -511,6 +537,12 @@ async function handler(request: Request): Promise<Response> {
           error: `File is empty or too large (${Math.round(maxBytes / 1024 / 1024)}MB max)`,
         }, { status: 413 })
       }
+      // The stored original is the optimized file, as on upload.
+      original = await optimizeMediaOriginal({
+        buffer: svg ? svg.buffer : uploaded,
+        contentType,
+      })
+      buffer = original.buffer
       uploadedBytes = buffer.length
 
       // Same pair as the upload route, same reasoning (AGL-1614): the
@@ -544,6 +576,8 @@ async function handler(request: Request): Promise<Response> {
     {
       const refusal =
         (await quarantinedUploadRefusal({ contentSha256, contentHash })) ??
+        // The upload's own digest, when the stored file is the optimized one.
+        (original ? await quarantinedUploadedOriginalRefusal(original) : null) ??
         (await quarantinedUploadRefusal({
           contentSha256: mediaSnapshot.get('contentSha256'),
           contentHash: mediaSnapshot.get('contentHash'),
@@ -727,7 +761,7 @@ async function handler(request: Request): Promise<Response> {
             contentType,
             sourceWidth: dimensions?.width,
             objectPath,
-            display: true,
+            display: mediaOriginalWantsDisplayCopy(original?.optimizedFrom),
             saveVariant: saveDerived,
           })
         : await generateStoredMediaVariants({
@@ -794,6 +828,9 @@ async function handler(request: Request): Promise<Response> {
           contentSha256,
         }),
         sizeBytes: uploadedBytes,
+        // What was uploaded when the stored file is the optimized one, or
+        // cleared: the previous file's record does not describe these bytes.
+        optimizedFrom: original?.optimizedFrom ?? remove,
         url,
         // Clear stale dimensions if the new header didn't parse — or if the
         // new bytes are not a picture at all.

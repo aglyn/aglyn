@@ -89,6 +89,7 @@ import {
   useConsoleWidgetSlot,
 } from '@aglyn/aglyn/app-utils/console-widget-slot-context'
 import { POS_ORDERS_ZONE } from './pos-zones'
+import { PosTaxNotice } from './pos/pos-tax-notice.component'
 import { isPosHardwareSkuId, posPlanPrompt } from '../../model/pos-hardware'
 
 /**
@@ -391,6 +392,24 @@ export function PosConsolePage({ hostId, basePath, permissions }: ConsolePluginP
   const userRef = useRef(user)
   userRef.current = user
   const uid = user?.uid ?? ''
+  // Asked again when the page comes back into view while the store has not
+  // decided sales tax (AGL-4061): the owner decides in Products → Taxes, and
+  // the notice goes away by itself on the way back.
+  const [contextRead, setContextRead] = useState(0)
+  // Undecided, or decided on something the register refuses (AGL-2145).
+  const taxNeedsDeciding = context?.taxDecided === false || Boolean(context?.taxRefusal)
+  useEffect(() => {
+    if (!taxNeedsDeciding || typeof document === 'undefined') return undefined
+    const reread = () => {
+      if (document.visibilityState === 'visible') setContextRead((count) => count + 1)
+    }
+    document.addEventListener('visibilitychange', reread)
+    window.addEventListener('focus', reread)
+    return () => {
+      document.removeEventListener('visibilitychange', reread)
+      window.removeEventListener('focus', reread)
+    }
+  }, [taxNeedsDeciding])
   useEffect(() => {
     const signedIn = userRef.current
     if (!signedIn) return
@@ -405,7 +424,7 @@ export function PosConsolePage({ hostId, basePath, permissions }: ConsolePluginP
     return () => {
       active = false
     }
-  }, [uid, hostId])
+  }, [uid, hostId, contextRead])
 
   /** The open sale, once the basket has been priced and payment started. */
   const [sale, setSale] = useState<PosSaleSummary | null>(null)
@@ -838,6 +857,15 @@ export function PosConsolePage({ hostId, basePath, permissions }: ConsolePluginP
     }
   }, [wide])
 
+  /** Before any sale is rung up, while the store has not decided sales tax (AGL-4061), over the products. */
+  const taxNotice = (
+    <PosTaxNotice
+      hostId={hostId}
+      taxDecided={context?.taxDecided}
+      canDecideTax={context?.canDecideTax}
+      taxRefusal={context?.taxRefusal ?? null}
+    />
+  )
   const registerPanel = (
     <Stack spacing={1.5} sx={{ minHeight: 0, flex: 1 }}>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
@@ -1040,6 +1068,14 @@ export function PosConsolePage({ hostId, basePath, permissions }: ConsolePluginP
           <Box sx={{ mb: 2, '&:empty': { display: 'none' } }}>
             <PosOfflineBanner offline={offline} />
           </Box>
+          {/* Over the products at every width (AGL-4061): in the register
+              column it took the height the basket needs, and the window-high
+              column squeezed the customer field under "Due". */}
+          {taxNeedsDeciding ? (
+            <Box sx={{ mb: 2 }} data-testid="pos-tax-undecided">
+              {taxNotice}
+            </Box>
+          ) : null}
           {!wide && noRegisterNotice ? (
             <Box sx={{ mb: 2 }} data-testid="pos-no-register">
               {noRegisterNotice}

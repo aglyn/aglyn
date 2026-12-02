@@ -302,6 +302,16 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     guard: 'platform',
     why: "The starter site's SEO (AGL-3497): the `image:` marker is `defaultSiteSeo`'s sharing image, `DEFAULT_SITE_IMAGES.hero.src` — a same-origin `/_static/starter/` path to a photo shipped in the tenant app's own public folder. provision-host.ts stores it as a new site's `seo.image`; from then on it is the owner's stored value, rendered through resolveSocialImage like any other. No author string reaches this file and no third-party host is named.",
   },
+  'libs/plugins/commerce/src/lib/server/tap-to-pay-launch.ts': {
+    markers: 2,
+    guard: 'off-tenant',
+    why: "Never on a tenant render: the planner behind the Tap to Pay on iPhone launch announcement (AGL-4061), run by staff from a console route. The `image` markers are the report's `image` flag (whether the email carries Apple's hero image) and its computation from `tapToPayLaunchMergeValues`; the image itself is a platform-configured hosted address that goes only into the EMAIL's HTML, which no site visitor's browser renders.",
+  },
+  'libs/plugins/commerce/src/lib/server/tap-to-pay-launch-admin.ts': {
+    markers: 1,
+    guard: 'off-tenant',
+    why: "Never on a tenant render: the console staff route that runs the Tap to Pay launch announcement (AGL-4061). The `image` marker is the run's audit row recording whether the email carried Apple's image; the email goes to workspace owners and admins, and no site page or visitor sees it.",
+  },
   'libs/aglyn/src/lib/app-utils/screen-seo-update.ts': {
     markers: 1,
     guard: 'off-tenant',

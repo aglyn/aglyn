@@ -37,6 +37,8 @@ import { sitePreviewViewer } from '../../../../utils/site-preview-viewer'
 import { isHostInPreview } from '@aglyn/aglyn/app-utils/site-preview'
 import { isHostInMaintenance } from '@aglyn/aglyn/app-utils/site-unavailable'
 import SearchResults from './search-results.component'
+import { getSocialImageAssetFacts } from '@aglyn/tenant-runtime/social-image-facts'
+import { builtInPageShareMetadata } from '../../../../utils/built-in-page-share'
 
 // Reads ?q= per request, so it can never be statically cached.
 export const dynamic = 'force-dynamic'
@@ -56,15 +58,33 @@ export async function generateMetadata({
   // so it keeps the site title after it — but through the HOST's separator,
   // not the hard-coded en dash this used to carry, and without the old
   // `?? 'Search'` site-title fallback that could render "Search – Search".
+  const title = Aglyn.resolveSeoTitle({
+    name: 'Search',
+    // The same reader every other head uses, so the site's title pattern
+    // reaches this page too (AGL-3197).
+    ...hostSeoTitleParts(hostRes.host as never),
+    fallback: 'Search',
+  })
+  // The site default card, described as its asset is now (AGL-2850): this
+  // page composes nothing for the read to join, so it reads on its own.
+  const assetFacts = hostRes.host
+    ? await getSocialImageAssetFacts({
+        hostId: String(hostRes.host.$id),
+        images: [(hostRes.host as any).seo?.image],
+      })
+    : undefined
   return {
-    title: Aglyn.resolveSeoTitle({
-      name: 'Search',
-      // The same reader every other head uses, so the site's title pattern
-      // reaches this page too (AGL-3197).
-      ...hostSeoTitleParts(hostRes.host as never),
-      fallback: 'Search',
-    }),
+    title,
     robots: { index: false, follow: true },
+    // Noindex, but a shared search link still previews as the site.
+    ...(hostRes.host
+      ? builtInPageShareMetadata({
+          host: hostRes.host,
+          path: 'search',
+          title,
+          assetFacts,
+        })
+      : {}),
   }
 }
 

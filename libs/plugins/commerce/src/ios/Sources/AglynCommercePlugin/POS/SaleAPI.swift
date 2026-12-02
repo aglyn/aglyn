@@ -83,6 +83,8 @@ struct PosContext: Equatable {
   /// The site's Stripe publishable key, which the card form is loaded with. Empty when the deployment has none:
   /// the console offers "Type card" only with one.
   var publishableKey = ""
+  /// Whether the store has decided sales tax, and whether this person may (AGL-4061): the notice above Charge.
+  var tax = SalesTaxStanding()
 }
 
 struct PosSalePayment: Equatable, Identifiable {
@@ -206,7 +208,10 @@ func readPosContext(_ body: JSONValue?) -> PosContext {
       guard let id = credit["providerId"].text else { return nil }
       return PosCreditProvider(providerID: id, label: credit["label"].text ?? "Store credit", lookup: credit["lookup"].flag)
     },
-    publishableKey: record["publishableKey"].text ?? "")
+    publishableKey: record["publishableKey"].text ?? "",
+    tax: SalesTaxStanding(
+      decided: record["taxDecided"]?.boolValue, canDecide: record["canDecideTax"].flag,
+      refusal: record["taxRefusal"]?.stringValue))
 }
 
 /// The readers route's `list` answer (`commerce/pos-readers`).

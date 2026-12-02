@@ -157,6 +157,10 @@ fun registerCommerceNative(r: NativePluginRegistrar) {
   r.widget("commerce.quote-from-contact", title = "Start a quote", order = 10, slot = com.aglyn.plugins.commerce.orders.CRM_RECORD_ACTIONS_ZONE) { context ->
     com.aglyn.plugins.commerce.orders.QuoteStartFromContactWidget(context)
   }
+  // "Do you charge sales tax?" in Create site (AGL-4061), as the console's `hostCreateQuestions` zone asks it.
+  r.widget("commerce.new-store-tax", title = "Sales tax", order = 10, slot = com.aglyn.pluginhost.CreateQuestionsZone.SLOT) { _ ->
+    NewStoreTaxQuestionWidget()
+  }
   r.widget("commerce.glance", title = "At a glance", order = 120, size = WidgetSize.FULL, requiresSite = true) { context -> GlanceWidget(context) }
   // The console's "Newest site users" (registered there under the `accounts` switch, which ships inside commerce).
   r.widget("commerce.newest-site-users", title = "Newest site users", order = 130, size = WidgetSize.HALF, requiresSite = true) { context -> NewestSiteUsersCard(context) }

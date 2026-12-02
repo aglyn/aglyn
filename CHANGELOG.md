@@ -9,12 +9,35 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.34.1 — 2026-12-01
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.34.0...v1.34.1)
+
+### Fixed
+
+- **commerce:** index the Subscriptions card's store-currency sums ([AGL-4257](https://linear.app/aglyn/issue/AGL-4257))
+- **seo:** canonical on store pages, share tags on sign-in, sign-up, recover and search
+- **crm:** the Also on the call picker empties after each pick ([AGL-4258](https://linear.app/aglyn/issue/AGL-4258))
+- **admin:** moving a site to another organization takes its site-only datasets ([AGL-4260](https://linear.app/aglyn/issue/AGL-4260))
+- **media:** folder cards count files and subfolders as items ([AGL-4254](https://linear.app/aglyn/issue/AGL-4254))
+- **apple/media:** solid move toast and folder counts that follow a move ([AGL-4254](https://linear.app/aglyn/issue/AGL-4254))
+
+### Added
+
+- **media:** store image originals optimized at upload ([AGL-4259](https://linear.app/aglyn/issue/AGL-4259))
+
 ## v1.34.0 — 2026-12-01
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.33.2...v1.34.0)
 
 ### Added
 
+- **sites:** Create site asks a new store whether it charges sales tax ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **apps:** the apps' Create site asks a new store whether it charges sales tax ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos:** the register context and card readers status say whether the store has decided sales tax ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos:** the web register says the store has not decided sales tax before any sale ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos-ios:** Card readers lists Sales tax and the register says so before any sale ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos-android:** Card readers lists Sales tax and the register says so before any sale ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
 - **commerce:** sell subscriptions in the shopper's currency ([AGL-4257](https://linear.app/aglyn/issue/AGL-4257))
 - **console:** every list row opens on click, with one ⋮ menu for its actions
 - **ai:** AI-built video entry templates lead with the player
@@ -23,8 +46,17 @@ content on the marketing site and is written separately.
 
 ### Fixed
 
+- **pos:** Sales tax reads Ready only when the register can sell under the decision ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos:** read who may decide sales tax off the site, so an owner is offered Decide sales tax ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos:** the web register's sales tax notice sits over the products and keeps its action on one line ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **pos-apps:** the register's sales tax notice is opaque, and Sales tax says its whole sentence ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **console:** Create site keeps the sales tax answer past the guided start's first step ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **apps:** name the fixed-rate fields in the app's Create site ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **apps:** Create site refuses a sales tax answer it cannot save instead of dropping it ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **crm:** erasing a person who was one of the others on a call keeps its recording and transcript only while the call is filed on someone else or a company ([AGL-4258](https://linear.app/aglyn/issue/AGL-4258))
 - **commerce:** store photos load the resized copy, not the original upload
 - **native:** name built-in pages in the apps' Pages card ([AGL-4253](https://linear.app/aglyn/issue/AGL-4253))
+- **native:** name Top pages and the Top page tile by page ([AGL-4253](https://linear.app/aglyn/issue/AGL-4253))
 - **commerce:** serve commerce/currency on the console ([AGL-4256](https://linear.app/aglyn/issue/AGL-4256))
 - **pos:** the tap to pay on iphone announcement is remembered only once it is on screen ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
 - **collections:** regenerate Assist docs index; keep vendor name out of runtime comment

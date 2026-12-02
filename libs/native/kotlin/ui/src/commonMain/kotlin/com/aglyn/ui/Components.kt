@@ -68,6 +68,8 @@ fun AglynListItem(
   title: String,
   modifier: Modifier = Modifier,
   supporting: String? = null,
+  /** How many lines [supporting] may take before it is cut: a sentence that says what to do is given all it needs. */
+  supportingMaxLines: Int = 2,
   icon: ImageVector? = null,
   selected: Boolean = false,
   /** Unread or otherwise new: the title reads heavier. */
@@ -142,7 +144,7 @@ fun AglynListItem(
           supporting,
           style = MaterialTheme.typography.bodyMedium,
           color = if (selected && !squareListSelection()) colors.onPrimaryContainer else colors.onSurfaceVariant,
-          maxLines = 2,
+          maxLines = supportingMaxLines,
           overflow = TextOverflow.Ellipsis,
         )
       }

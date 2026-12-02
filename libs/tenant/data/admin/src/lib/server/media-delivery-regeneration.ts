@@ -32,6 +32,10 @@ import {
   mediaVariantWidthsFor,
   type SaveMediaDerivedObject,
 } from './media-variants'
+import {
+  MEDIA_ORIGINAL_OPTIMIZED_FIELD,
+  mediaOriginalWantsDisplayCopy,
+} from './media-original'
 import { readStorageObject, type StorageReadableFile } from './storage-read-stream'
 
 /**
@@ -237,7 +241,8 @@ export async function regenerateMediaDeliveryCopies(options: {
         typeof leased['width'] === 'number' ? (leased['width'] as number) : null,
       objectPath: basePath,
       saveVariant,
-      display: true,
+      // Not for an original optimized at upload: it is its own display file.
+      display: mediaOriginalWantsDisplayCopy(leased[MEDIA_ORIGINAL_OPTIMIZED_FIELD]),
     })
   } catch (error) {
     outcome = {

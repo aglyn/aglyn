@@ -76,15 +76,25 @@ export interface CrmPersonEraserDeps {
 
 /**
  * Takes `contactId` off every activity that names them among the others on
- * it (`participantIds`), in pages; returns how many entries changed. A
- * failure is logged and stops the sweep, as every step here is best-effort.
+ * it (`participantIds`), in pages (AGL-4258). The entry is the other people's
+ * and stays. Its recording stays too while the call is still filed on
+ * someone or something else: its own **Name**, another participant, or a
+ * company. A call left on none of them was the erased person's alone to
+ * hear, so its recordings and its transcript are destroyed the way their
+ * own calls' are, and the entry keeps its summary without them.
+ *
+ * A failure is logged and stops the sweep, as every step here is best-effort.
  */
-export async function leaveParticipantLists(
-  db: Firestore,
-  activities: FirebaseFirestore.CollectionReference,
-  contactId: string,
-  label: string,
-): Promise<number> {
+export async function leaveParticipantLists(input: {
+  db: Firestore
+  orgRef: FirebaseFirestore.DocumentReference
+  contactId: string
+  label: string
+  bucket: CrmEraserBucket | null
+}): Promise<{ activities: number; recordings: number }> {
+  const { db, orgRef, contactId, label, bucket } = input
+  const activities = orgRef.collection(CRM_COLLECTIONS.activities)
+  const unheard: FirebaseFirestore.QueryDocumentSnapshot[] = []
   let changed = 0
   try {
     for (;;) {
@@ -95,8 +105,14 @@ export async function leaveParticipantLists(
       if (page.empty) break
       const batch = db.batch()
       for (const entry of page.docs) {
+        const others = callOthersAfterErasure(entry.data() ?? {}, contactId)
+        const recorded = Array.isArray(entry.get('mediaIds')) && entry.get('mediaIds').length > 0
+        const transcribed = typeof entry.get('transcript') === 'string' && entry.get('transcript') !== ''
+        if (!others && recorded) unheard.push(entry)
         batch.update(entry.ref, {
           participantIds: FieldValue.arrayRemove(contactId),
+          ...(!others && recorded ? { mediaIds: FieldValue.delete() } : {}),
+          ...(!others && transcribed ? { transcript: FieldValue.delete() } : {}),
           updatedAt: FieldValue.serverTimestamp(),
         })
       }
@@ -107,7 +123,33 @@ export async function leaveParticipantLists(
   } catch (error) {
     console.error(`${label}: participant lists could not be cleared for ${contactId}`, error)
   }
-  return changed
+  let recordings = 0
+  if (unheard.length) {
+    try {
+      recordings = await eraseCallRecordings({ db, orgRef, activities: unheard, bucket })
+    } catch (error) {
+      console.error(`${label}: recordings on calls left to nobody could not be erased`, error)
+    }
+  }
+  return { activities: changed, recordings }
+}
+
+/**
+ * Whether a call a person is erased from is still filed on someone or
+ * something else: a **Name** that is not them, another participant, or a
+ * company.
+ */
+export function callOthersAfterErasure(
+  activity: Record<string, unknown>,
+  erasedContactId: string,
+): boolean {
+  const named = typeof activity['contactId'] === 'string' ? activity['contactId'].trim() : ''
+  if (named && named !== erasedContactId) return true
+  const listed = activity['participantIds']
+  if (Array.isArray(listed) && listed.some((id) => typeof id === 'string' && id && id !== erasedContactId)) {
+    return true
+  }
+  return typeof activity['companyId'] === 'string' && activity['companyId'].trim() !== ''
 }
 
 /**
@@ -280,13 +322,17 @@ export function createCrmPersonEraser(deps: CrmPersonEraserDeps): PluginPersonRe
         LABEL,
       )
       // Somebody else's call the person was one of the others on: the entry
-      // is the other person's and stays, and this person leaves its list.
-      report.activities += await leaveParticipantLists(
+      // stays and this person leaves its list; its recording and transcript
+      // go only when the call is left filed on nobody else and no company.
+      const left = await leaveParticipantLists({
         db,
-        orgRef.collection(CRM_COLLECTIONS.activities),
+        orgRef,
         contactId,
-        LABEL,
-      )
+        label: LABEL,
+        bucket: deps.bucket?.() ?? null,
+      })
+      report.activities += left.activities
+      report.recordings += left.recordings
       // A pointer at an erased person is a trace of them: cleared in every
       // holder's facet that could hold one — the holders of this contact.
       await repointContactReportsTo(
