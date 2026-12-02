@@ -9,6 +9,14 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.35.1 — 2026-12-02
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.35.0...v1.35.1)
+
+### Fixed
+
+- **commerce:** serve the WooCommerce route on store sites ([AGL-4265](https://linear.app/aglyn/issue/AGL-4265))
+
 ## v1.35.0 — 2026-12-02
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.34.2...v1.35.0)
