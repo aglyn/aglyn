@@ -28,8 +28,14 @@
  *  - `order.paid` → `order.created` and `order.updated`. A store order
  *    exists for an app once it is paid: an unpaid checkout is never listed.
  *  - fulfilled, delivered, refunded, cancelled → `order.updated`.
+ *  - each of those also fires WooCommerce's status action, the topic
+ *    `action.woocommerce_order_status_<status>`: paid is `processing`,
+ *    fulfilled and delivered are `completed`, then `refunded` and
+ *    `cancelled`. Fulfillment apps subscribe to the paid one to import an
+ *    order. WooCommerce sends an action hook `{ action, arg }`, `arg` being
+ *    the order id, and so does this.
  *
- * The body is the order exactly as `GET /wc/v3/orders/{id}` answers it. The
+ * A resource hook's body is the order exactly as `GET /wc/v3/orders/{id}` answers it. The
  * headers are WooCommerce's: `X-WC-Webhook-Topic`, `-Resource`, `-Event`,
  * `-ID`, `-Delivery-ID`, `-Source`, and `-Signature`, the base64 HMAC-SHA256
  * of the body under the hook's secret. Each call goes through
@@ -49,13 +55,29 @@ import { WOO_REPORTED_VERSION, WP_REPORTED_VERSION } from './woo-shapes'
 export const WOO_WEBHOOK_TIMEOUT_MS = 15_000
 const DELIVERY_LOG_TTL_MS = 30 * 86_400_000
 
+/** The WooCommerce status action one store event fires, if any. */
+export function wooActionForEvent(event: string): string | null {
+  const status: Record<string, string> = {
+    'order.paid': 'processing',
+    'order.fulfilled': 'completed',
+    'order.delivered': 'completed',
+    'order.refunded': 'refunded',
+    'order.cancelled': 'cancelled',
+  }
+  return status[event] ? `woocommerce_order_status_${status[event]}` : null
+}
+
 /** The WooCommerce topics one store event is delivered as. */
 export function wooTopicsForEvent(event: string): string[] {
-  if (event === 'order.paid') return ['order.created', 'order.updated']
-  if (event === 'order.fulfilled' || event === 'order.delivered' || event === 'order.refunded' || event === 'order.cancelled') {
-    return ['order.updated']
-  }
-  return []
+  const action = wooActionForEvent(event)
+  if (!action) return []
+  const resource = event === 'order.paid' ? ['order.created', 'order.updated'] : ['order.updated']
+  return [...resource, `action.${action}`]
+}
+
+/** The body WooCommerce sends an action hook: the hook's name and its argument. */
+export function wooActionBody(topic: string, orderId: number | string): string {
+  return JSON.stringify({ action: topic.slice('action.'.length), arg: orderId })
 }
 
 /** WooCommerce's signature: base64 HMAC-SHA256 of the raw body under the hook's secret. */
@@ -127,7 +149,8 @@ export async function deliverWooWebhooks(envelope: PluginDomainEventEnvelope, de
   const orderSnap = await hostRef.collection('orders').doc(orderId).get()
   if (!orderSnap.exists) return { delivered: 0, failed: 0 }
   const [order] = await shapeStoreOrders(firestore, envelope.hostId, [{ id: orderId, data: orderSnap.data() ?? {} }])
-  const body = JSON.stringify(order)
+  const orderBody = JSON.stringify(order)
+  const wooOrderId = (order as { id?: number | string } | undefined)?.id ?? orderId
   const isLive = deps.isLive ?? ((grantId: string, hostId: string) => wooConnectionIsLive(grantId, hostId))
   const fetchImpl = deps.fetchImpl ?? fetchConfiguredPublicUrl
   const clock = deps.now ?? Date.now
@@ -145,6 +168,7 @@ export async function deliverWooWebhooks(envelope: PluginDomainEventEnvelope, de
     }
     const startedAt = clock()
     const deliveryId = `${envelope.id}.${hook.id}`
+    const body = hook.topic.startsWith('action.') ? wooActionBody(hook.topic, wooOrderId) : orderBody
     const result = await post(hook.delivery_url, { headers: wooWebhookHeaders({ hook, deliveryId, source: hook.source ?? '', body }), body }, fetchImpl)
     const ok = result.error === null
     if (ok) delivered += 1
