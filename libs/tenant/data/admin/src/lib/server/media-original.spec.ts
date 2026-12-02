@@ -176,6 +176,17 @@ describe('optimizeMediaOriginal', () => {
     expect((await sharp(outcome.buffer).metadata()).format).toBe('webp')
   })
 
+  it('stores the upload byte for byte when compression is off for it (AGL-4259)', async () => {
+    const upload = await cameraPhoto(3000, 2000)
+    const outcome = await optimizeMediaOriginal({
+      buffer: upload,
+      contentType: 'image/jpeg',
+      enabled: false,
+    })
+    expect(outcome).toEqual({ buffer: upload })
+    expect(outcome.buffer).toBe(upload)
+  })
+
   it('never stores a larger file: an already-lean upload is kept byte for byte', async () => {
     const [width, height] = [400, 300]
     const upload = await sharp(photoPixels(width, height), { raw: { width, height, channels: 3 } })
