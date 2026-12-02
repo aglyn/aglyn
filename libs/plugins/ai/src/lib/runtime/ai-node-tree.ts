@@ -191,6 +191,15 @@ export interface AiNodeTreeContext {
    * the tree's. Absent: a model's tree, held to the surface's catalog.
    */
   codeBuilt?: boolean
+  /**
+   * Code-only elements of the surface (`codeOnly`) a caller that is not a
+   * model may place in a tree it wrote (AGL-4261): the public page-content
+   * API places a Link Container on any page, as an author can in the
+   * Besigner. Only ids the surface lists as code-only are read; the rest of
+   * the code-built allowances (an Icon's drawing, a hidden start) stay
+   * `codeBuilt`'s alone. Absent: none.
+   */
+  admitCodeOnly?: Iterable<string>
 }
 
 /**
@@ -1075,7 +1084,9 @@ export function validateAiNodePatch(
     context?.screenIds ? new Set(context.screenIds) : null,
     mediaAdmissionOf(context),
     repairs,
-    null,
+    // A setting on an element already placed takes the same whole tokens a
+    // new one does (AGL-4261): `{{item.link}}` on a Button inside a repeat.
+    context?.bindingTokens ? new Set(context.bindingTokens) : null,
     context?.exact === true,
   )
   const sx =
@@ -1236,7 +1247,10 @@ function validate(
   }
   // An instance is admitted only where the caller grounded it in the site's
   // components; the reference itself is checked on the node below.
-  const surfaceAllow = codeBuilt ? [...definition.allow, ...(definition.codeOnly ?? [])] : definition.allow
+  const admitted = new Set(context?.admitCodeOnly ?? [])
+  const surfaceAllow = codeBuilt
+    ? [...definition.allow, ...(definition.codeOnly ?? [])]
+    : [...definition.allow, ...(definition.codeOnly ?? []).filter((id) => admitted.has(id))]
   const allow =
     refs.componentIds && INSTANCE_SURFACES.has(surface)
       ? [...surfaceAllow, REUSABLE_INSTANCE_COMPONENT_ID]

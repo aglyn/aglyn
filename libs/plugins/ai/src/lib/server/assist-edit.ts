@@ -967,6 +967,55 @@ function chainTo(
   return null
 }
 
+/**
+ * Code-only elements the public API may place (AGL-4261): a Link Container,
+ * the card that is itself one link, which an author places in the Besigner
+ * on any page. A model's page pass is still not offered one.
+ */
+const ASSIST_EDIT_STRICT_CODE_ONLY_KINDS: readonly string[] = ['muiLinkBox']
+
+/** The element that is itself a link around whatever it holds. */
+const LINK_CONTAINER_KIND = 'muiLinkBox'
+
+/** Whether an element renders a link: a Link Container, or a link or page setting with a value. */
+function rendersLink(componentId: string, props: Readonly<Record<string, unknown>> | undefined): boolean {
+  if (componentId === LINK_CONTAINER_KIND) return true
+  const roles = AI_PALETTE[componentId]?.propRoles ?? {}
+  return Object.entries(props ?? {}).some(
+    ([name, value]) =>
+      (roles[name] === 'url' || roles[name] === 'screen') && typeof value === 'string' && value.trim() !== '',
+  )
+}
+
+/**
+ * Why a new subtree would put a link inside a Link Container, or `null`
+ * (AGL-4261). An `<a>` inside an `<a>` is invalid HTML, and browsers unnest
+ * it, which moves half the card out of its link. Each new element that links
+ * is walked out through the new elements, then the element it is added into
+ * and that element's own chain.
+ */
+function nestedLinkRefusal(
+  nodes: Readonly<Record<string, AssistEditNode>>,
+  rootId: string,
+  chain: readonly AssistEditCanvasNode[],
+): string | null {
+  const chainHasContainer = chain.some((node) => node.componentId === LINK_CONTAINER_KIND)
+  for (const node of Object.values(nodes)) {
+    if (!rendersLink(node.componentId, node.props)) continue
+    let inside = node.$id === rootId ? chainHasContainer : false
+    let at = node.$id === rootId ? undefined : nodes[node.parentId as string]
+    while (at && !inside) {
+      if (at.componentId === LINK_CONTAINER_KIND) inside = true
+      else if (at.$id === rootId) inside = chainHasContainer
+      at = at.$id === rootId ? undefined : nodes[at.parentId as string]
+    }
+    if (inside) {
+      return `${AI_PALETTE[node.componentId]?.displayName ?? node.componentId} links, and it would sit inside a Link Container, which is itself a link; a link inside a link is not valid on a page. Leave its link empty, or place it outside the Link Container`
+    }
+  }
+  return null
+}
+
 /** A class name a class step may toggle: one plain CSS identifier. */
 const CLASS_NAME = /^-?[A-Za-z_][A-Za-z0-9_-]{0,40}$/
 /** Where a redirect may go: a path on the site, or an https address. */
@@ -1427,6 +1476,40 @@ function itemFieldsOf(props: Readonly<Record<string, unknown>> | undefined): str
   return [...fields]
 }
 
+/**
+ * Row keys a repeat fills on every record whatever the dataset's own fields
+ * are: `url`, a record's page on this site (the data plugin's
+ * `RECORD_PAGE_URL_KEY`, AGL-3475), which a card links its record with.
+ * Named here rather than imported, because one plugin never imports another.
+ */
+const ITEM_BUILT_IN_FIELDS: readonly string[] = ['url']
+
+/** A field id a whole `{{item.<field>}}` token may name, as `ITEM_TOKEN` reads one. */
+const ITEM_FIELD_ID = /^[A-Za-z][A-Za-z0-9_]*$/
+
+/**
+ * The tokens a link or a picture setting may hold whole (AGL-4261): each
+ * field of each dataset the edit knows, its picture field, and the built-in
+ * row keys. A card inside a repeat links its record (`{{item.link}}`,
+ * `{{item.url}}`) and shows its photo (`{{item.image}}`) the way the page jobs'
+ * listings do. Admitting a token here only lets it past the address check;
+ * where it sits — inside a repeat over a dataset that has the field, or on
+ * that dataset's record page — is `itemTokenRefusal`'s check, which every
+ * edit that knows the datasets runs. Anything that is not exactly one of
+ * these stays refused like any other value that is not an address.
+ */
+function datasetItemTokens(scope: AssistEditDatasetScope): string[] {
+  const datasets = scope.datasets ?? []
+  if (!datasets.length) return []
+  const fields = new Set<string>(ITEM_BUILT_IN_FIELDS)
+  for (const dataset of datasets) {
+    for (const field of [...(dataset.fieldIds ?? []), ...(dataset.imageField ? [dataset.imageField] : [])]) {
+      if (ITEM_FIELD_ID.test(field)) fields.add(field)
+    }
+  }
+  return [...fields].map((field) => `{{item.${field}}}`)
+}
+
 const repeatOf = (props: Readonly<Record<string, unknown>> | undefined): string => {
   const key = props?.[AI_REPEAT_DATASET_PROP]
   return typeof key === 'string' ? key.trim() : ''
@@ -1454,7 +1537,9 @@ function itemTokenRefusal(
   }
   const dataset = scope.datasets?.find((one) => one.id === datasetId)
   const known = dataset?.fieldIds?.length ? dataset.fieldIds : null
-  const unknown = known ? fields.filter((field) => !known.includes(field)) : []
+  const unknown = known
+    ? fields.filter((field) => !known.includes(field) && !ITEM_BUILT_IN_FIELDS.includes(field))
+    : []
   if (!dataset || !unknown.length) return null
   return `${unknown.map((field) => `{{item.${field}}}`).join(', ')} is not a field of the dataset "${dataset.name}" (its fields: ${(known ?? []).join(', ')})`
 }
@@ -1523,11 +1608,12 @@ export function validatePendingEdit(output: {
   const datasetIds = new Set([...(scope.datasets ?? []).map((dataset) => dataset.id), ...canvasRepeats(output.context.nodes)])
   const treeContext: AiNodeTreeContext = {
     datasetIds,
-    // A record's photo binds whole as an Image's src, from a picture field alone.
-    bindingTokens: (scope.datasets ?? []).flatMap((dataset) => (dataset.imageField ? [`{{item.${dataset.imageField}}}`] : [])),
+    // A record's fields bind whole as a link or a picture (AGL-4261); where
+    // each may sit is held below, by `itemTokenRefusal`.
+    bindingTokens: datasetItemTokens(scope),
     ...(output.references?.screenIds ? { screenIds: output.references.screenIds } : {}),
     ...(output.references?.mediaScopes ? { mediaScopes: output.references.mediaScopes } : {}),
-    ...(strict ? { exact: true } : {}),
+    ...(strict ? { exact: true, admitCodeOnly: ASSIST_EDIT_STRICT_CODE_ONLY_KINDS } : {}),
   }
   // A patch is held to the same references as a new element; the chat door
   // names none, and its patches stay as they were.
@@ -1606,6 +1692,11 @@ export function validatePendingEdit(output: {
         }
         if (!rootId || !Object.keys(nodes).length) {
           refuse('nothing survived validation')
+          return
+        }
+        const nested = nestedLinkRefusal(nodes, rootId, chain)
+        if (nested) {
+          refuse(nested)
           return
         }
         if (judgesTokens) {
