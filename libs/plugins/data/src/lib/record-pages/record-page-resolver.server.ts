@@ -17,9 +17,11 @@
 
 import {
   SCREEN_KIND_TEMPLATE,
+  type SiteEditContextResolver,
   type SitePageResolver,
   isHostPluginEnabled,
 } from '@aglyn/aglyn/server'
+import { firebaseAdmin } from '@aglyn/tenant-data-admin'
 import composeScreenNodes from '@aglyn/tenant-runtime/compose-screen-nodes'
 import getScreen from '@aglyn/tenant-runtime/get-screen'
 import { collectSocialImageFacts } from '@aglyn/tenant-runtime/social-image-facts'
@@ -150,5 +152,63 @@ export const recordPageResolver: SitePageResolver = async ({
       }),
     ),
     revalidate: 60,
+  }
+}
+
+/**
+ * Where one record is edited in the console, as a path under the site's
+ * dashboard: its own page beneath its dataset's tab on the site's Data page
+ * (`/data/<datasetId>/records/<recordId>`, AGL-4047).
+ */
+export function datasetRecordEditPath(datasetId: string, recordId: string): string {
+  return `/data/${encodeURIComponent(datasetId)}/records/${encodeURIComponent(recordId)}`
+}
+
+/**
+ * What the admin edit bar says on a record page (AGL-4264). A record page is
+ * in no routing map, so the bar called it "Unrouted page" with no edit link.
+ * It answers from the same reads the page is built from, as a blog post's
+ * does: the binding's template, which "Edit template" opens in the Besigner,
+ * and the routed record, which "Edit this entry" opens in the dataset's
+ * record editor. A path the resolver above would not serve gets no answer.
+ */
+export const recordPageEditContextResolver: SiteEditContextResolver = async ({
+  hostId,
+  host,
+  path,
+}) => {
+  const bindings = await readSiteRecordPageBindings(hostId)
+  if (!bindings.length) return undefined
+  const match = matchRecordPagePath(bindings, path)
+  if (!match) return undefined
+  const { binding, address } = match
+  const orgId = typeof host?.orgId === 'string' ? host.orgId : null
+  const [org, routed, templateRes] = await Promise.all([
+    orgId
+      ? firebaseAdmin
+          .app()
+          .firestore()
+          .collection('orgs')
+          .doc(orgId)
+          .get()
+          .then((snapshot) => (snapshot.exists ? snapshot.data() : null))
+      : Promise.resolve(null),
+    readRecordPageRecord(hostId, binding, address),
+    getScreen({ hostId, screenId: binding.screenId, allowTemplate: true }),
+  ])
+  if (!isHostPluginEnabled(org as never, host, BUNDLE_ID)) return undefined
+  const template = templateRes.screen as { kind?: unknown } | undefined
+  if (!routed || !template || template.kind !== SCREEN_KIND_TEMPLATE) {
+    return undefined
+  }
+  const recordId = routed.record['$id']
+  return {
+    templateScreenId: binding.screenId,
+    collectionName: routed.dataset.name || 'Dataset',
+    entry: true,
+    recordEditPath:
+      typeof recordId === 'string' && recordId
+        ? datasetRecordEditPath(routed.dataset.id, recordId)
+        : null,
   }
 }
