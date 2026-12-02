@@ -26,6 +26,7 @@ import {
 } from '@aglyn/tenant-data-admin'
 import { commerceSitePermissionRefusal } from '../../model/plugin-permissions'
 import { holdsCommerceSiteKey } from '../commerce-site-keys'
+import { isRefusedIdToken } from '@aglyn/tenant-data-admin/server/id-token-refusal'
 
 /*
  * THE STORE'S CONNECTED APPS CARD: `commerce/woo-connections`. The apps that
@@ -64,8 +65,12 @@ export const wooConnectionsHandler: Aglyn.PluginApiHandler = async (req, res) =>
     let decoded: { uid: string; email?: string }
     try {
       decoded = await firebaseAdmin.app().auth().verifyIdToken(idToken)
-    } catch {
-      return res.status(401).json({ error: 'Unauthenticated' })
+    } catch (error) {
+      // A refused credential is the caller's 401; a failure to check one is
+      // ours and keeps a 5xx (AGL-2852).
+      if (isRefusedIdToken(error)) return res.status(401).json({ error: 'Unauthenticated' })
+      console.error('[commerce] woo connections: the sign-in could not be checked', error)
+      return res.status(500).json({ error: 'The sign-in could not be checked. Try again.' })
     }
     const hostSnapshot = await firebaseAdmin.app().firestore().collection('hosts').doc(hostId).get()
     if (!hostSnapshot.exists) return res.status(404).json({ error: 'Unknown site' })

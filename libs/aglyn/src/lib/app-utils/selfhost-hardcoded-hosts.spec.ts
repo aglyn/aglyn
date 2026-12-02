@@ -227,6 +227,24 @@ const ALLOWED: Array<{ file: string; count: number; reason: string }> = [
       "AGL-3651. `com.aglyn.app` is the Aglyn app's bundle identifier, which APNs takes as the push topic; it reads as `aglyn.app` but names a store listing, not a host, and no request is sent to it. A rebuilt app registers under its own bundle id.",
   },
   {
+    file: 'libs/plugins/commerce/src/lib/server/woo/woo-route.ts',
+    count: 1,
+    reason:
+      "AGL-4265: the `||` default of NEXT_PUBLIC_CONSOLE_URL when a store's /wc-auth/v1/authorize sends its owner to the console to approve a WooCommerce app, read only when the variable is unset, as the accounting and outreach rows do.",
+  },
+  {
+    file: 'libs/plugins/commerce/src/lib/server/woo/woo-system.ts',
+    count: 1,
+    reason:
+      "AGL-4265: the `_links.help` href in the /wp-json index a linked WooCommerce app reads. A string in a JSON answer to that app, never fetched or rendered for a visitor; a self-host serves the same index and the link points at the upstream docs.",
+  },
+  {
+    file: 'libs/tenant/data/admin/src/lib/server/woo-connect-consent.ts',
+    count: 1,
+    reason:
+      "AGL-4265: the store address the WooCommerce approval page shows when a site has no custom domain, `<subdomain>.aglyn.app`, the label an owner checks before allowing an app. Display text, not a request.",
+  },
+  {
     file: 'libs/plugins/accounting/src/lib/server/oauth-redirect.ts',
     count: 1,
     reason:
