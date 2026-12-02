@@ -128,8 +128,10 @@ purpose strings for them.
 
 ### A physical iPhone (Tap to Pay on iPhone in a development build)
 
-Only the Debug configuration of Aglyn POS (`com.aglyn.pos.debug`) carries Apple's
-Tap to Pay entitlement, and only a registered iPhone can run it. In Stripe test
+Both configurations of Aglyn POS for iOS carry Apple's Tap to Pay entitlement
+(`Config/AglynPOS.entitlements` for Debug, `Config/AglynPOS-Release.entitlements`
+for Release); the Mac build does not. A Debug build (`com.aglyn.pos.debug`) runs
+only on a registered iPhone. In Stripe test
 mode the Simulator uses the SDK's simulated reader; a physical iPhone uses its
 real reader, so Apple's own screens (its terms, the tap screen) appear. Pass
 `-AglynSimulatedReader YES` to use the simulated reader on a phone anyway. In
@@ -274,10 +276,15 @@ Still owed:
 1. **Xcode account** for team R3B7G75SWA (Xcode → Settings → Accounts), for
    Release archives and uploads.
 2. **Tap to Pay on iPhone, distribution.** Apple granted the development
-   entitlement (2026-10-25); the capability is on the App IDs `com.aglyn.pos`
-   and `com.aglyn.pos.debug`, and `com.apple.developer.proximity-reader.payment.acceptance`
-   is in `Config/AglynPOS.entitlements`. TestFlight and App Store builds need
-   Apple's distribution approval, requested after internal testing.
+   entitlement (2026-10-25) and the publishing entitlement (2026-12-02); the
+   capability is on the App IDs `com.aglyn.pos` and `com.aglyn.pos.debug`, and
+   `com.apple.developer.proximity-reader.payment.acceptance` is in both
+   `Config/AglynPOS.entitlements` (Debug) and `Config/AglynPOS-Release.entitlements`
+   (Release, iPhone and iPad; never the Mac's `AglynPOS-macOS.entitlements`).
+   The App Store distribution profile for `com.aglyn.pos` must be regenerated
+   after the grant so it carries the capability, or the archive's export fails
+   on the entitlement. A build signed without it simply never offers Tap to Pay
+   on iPhone (`TapToPayIPhone.offered`).
 3. **APNs key** (`.p8`, Key ID, Team ID), set as `APNS_KEY_P8`, `APNS_KEY_ID`
    and `APNS_TEAM_ID` on the server.
 4. **Developer ID** signing and **notarization** for Mac apps sold outside the
