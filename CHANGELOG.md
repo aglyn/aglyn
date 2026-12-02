@@ -23,6 +23,7 @@ content on the marketing site and is written separately.
 ### Fixed
 
 - **data:** the admin bar names a record page and links its template and record ([AGL-4264](https://linear.app/aglyn/issue/AGL-4264))
+- **data:** a filtered repeat finds matching records past a dataset's first 100, so record pages list their own media ([AGL-4266](https://linear.app/aglyn/issue/AGL-4266))
 
 ## v1.34.2 — 2026-12-02
 
