@@ -17,6 +17,7 @@ content on the marketing site and is written separately.
 
 - **ios:** quiet notification permission for Aglyn POS at sign-in ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
 - **native:** decide when an install asks for notification permission quietly or in full ([AGL-4061](https://linear.app/aglyn/issue/AGL-4061))
+- **commerce:** stores answer WooCommerce connectors, so apps like Tapstitch can link a store, publish products into it and write tracking back ([AGL-4265](https://linear.app/aglyn/issue/AGL-4265))
 
 ### Fixed
 
