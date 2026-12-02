@@ -481,6 +481,10 @@ export const DOCS_HELP_SECTION_EXCERPTS: {
   connectADomain: {
     '#steps': 'In the site\'s Admin page, choose Custom Domain in its navigation.',
   },
+  connectTapstitch: {
+    '#before-you-start': 'Your workspace needs selling turned on, and the site needs a store.',
+    '#connect': 'In Tapstitch, open Stores and choose to connect a WooCommerce store.',
+  },
   connectXero: {
     '#choose-an-organization': 'When your Xero login reaches more than one organization, the Accounting page asks which one this workspace posts to: pick it and select Use this organization.',
   },
