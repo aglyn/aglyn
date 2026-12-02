@@ -309,7 +309,7 @@ subscription product, Stripe records them and charges no one.
    `x-cron-secret` header) after the rollup; it emails each plan-gated
    tenant one summary per month and stamps `emailedAt` on the rollup.
 5. **Validate the rate table** (`METERED_UNIT_RATES_USD` in
-   `apps/console/utils/usage-metering.ts`) against a real Firebase + Vercel
+   `libs/aglyn/src/lib/app-utils/usage-metering.ts`) against a real Firebase + Vercel
    invoice month.
 
    **Done once, against LIST rates, 2026-08-09 (AGL-1280) — and it still

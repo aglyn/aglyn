@@ -33,7 +33,7 @@ on:
       # A push that touches a price must be reconciled immediately, not
       # tomorrow morning.
       - 'libs/aglyn/src/lib/app-utils/plan-entitlements.ts'
-      - 'apps/console/utils/usage-metering.ts'
+      - 'libs/aglyn/src/lib/app-utils/usage-metering.ts'
       - 'tools/scripts/check-pricing-drift.mjs'
       - 'tools/scripts/lib/pricing-drift.mjs'
 

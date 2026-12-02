@@ -155,7 +155,12 @@ if (!baseRef || !refExists(baseRef)) {
 const baseSources = {}
 const headSources = {}
 for (const spec of WATCHED) {
-  baseSources[spec.path] = showAtRef(baseRef, spec.path)
+  // A watched file that moved is read where it was, at a base that predates
+  // the move.
+  baseSources[spec.path] = [spec.path, ...(spec.formerPaths ?? [])].reduce(
+    (found, path) => found ?? showAtRef(baseRef, path),
+    null,
+  )
   headSources[spec.path] = readWorktree(spec.path)
 }
 
