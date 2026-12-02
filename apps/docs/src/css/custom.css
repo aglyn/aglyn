@@ -337,8 +337,70 @@ html[data-theme='dark'] .markdown .medium-zoom-image:hover {
   gap: 1.25rem;
   margin-bottom: 2rem;
 }
+/* The download block at the top and foot of a guide's web version. */
+.pdf-guide--hero {
+  align-items: center;
+  margin: 1.5rem 0 2rem;
+  padding: 1.25rem;
+  border-color: var(--ifm-color-primary-lighter);
+  background: var(--ifm-color-emphasis-100);
+}
+.pdf-guide--hero .pdf-guide__title {
+  font-size: 1.2rem;
+}
+.pdf-guide__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  align-self: flex-start;
+  white-space: normal;
+  text-align: left;
+  margin: 0.35rem 0 0.15rem;
+}
+.pdf-guide__icon {
+  flex: none;
+}
+.pdf-guide__read {
+  font-size: 0.9rem;
+}
+/* A guide's part label ("Part 1 · In GoDaddy") above its section heading. */
+.guide-part {
+  margin: 2.5rem 0 -0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ifm-color-primary);
+}
+/* The status labels a guide tells the reader to watch for. */
+.guide-chip {
+  display: inline-block;
+  margin-right: 0.35rem;
+  padding: 0.05rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.guide-chip--wait {
+  background: #fff4d6;
+  color: #7a5200;
+}
+.guide-chip--live {
+  background: #dcf5e4;
+  color: #1d6b38;
+}
+.guide-chip--bad {
+  background: #fde2e1;
+  color: #a12622;
+}
 @media (max-width: 480px) {
-  .pdf-guide--inline {
+  .pdf-guide--inline,
+  .pdf-guide--hero {
     flex-direction: column;
+    align-items: flex-start;
+  }
+  .guide-chip {
+    white-space: normal;
   }
 }
