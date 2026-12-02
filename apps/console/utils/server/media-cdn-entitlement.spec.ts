@@ -164,7 +164,12 @@ describe('mediaCdnPathCreateField — a new document never carries a delete sent
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { join } = require('node:path') as typeof import('node:path')
     const root = join(__dirname, '..', '..')
-    for (const path of ['app/api/media/upload/route.ts', 'app/api/media/upload-url/route.ts', 'utils/api-v1-resources.ts']) {
+    for (const path of [
+      'app/api/media/upload/route.ts',
+      'app/api/media/upload-url/route.ts',
+      // The v1 API's create writes through the data layer (AGL-4265).
+      '../../libs/tenant/data/admin/src/lib/server/media-ingest.ts',
+    ]) {
       const source = readFileSync(join(root, path), 'utf8')
       expect({ path, update: source.includes('cdnPath: mediaCdnPathUpdate(') }).toEqual({ path, update: false })
       expect(source).toContain('...mediaCdnPathCreateField(')

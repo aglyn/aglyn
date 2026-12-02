@@ -42,7 +42,9 @@ const mockFlag: { open: boolean; calls: Array<[string, unknown]> } = {
   calls: [],
 }
 
-jest.mock('@aglyn/tenant-data-admin', () => ({
+// The gate lives in the data layer since AGL-4265 and reads the flag module
+// there directly.
+jest.mock('../../../libs/tenant/data/admin/src/lib/server/release-flags', () => ({
   __esModule: true,
   isServerReleaseFlagOnForOrg: async (key: string, orgId: unknown) => {
     mockFlag.calls.push([key, orgId])
@@ -232,7 +234,8 @@ describe('every ingress asks the video flag (AGL-2830)', () => {
         'apps/console/app/api/media/upload/route.ts',
         'apps/console/app/api/media/upload-url/route.ts',
         'apps/console/app/api/media/replace/route.ts',
-        'apps/console/utils/api-v1-resources.ts',
+        // The v1 API's create inspects through the data layer (AGL-4265).
+        'libs/tenant/data/admin/src/lib/server/media-ingest.ts',
       ]),
     )
   })

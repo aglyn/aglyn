@@ -284,6 +284,14 @@ jest.mock('@aglyn/aglyn/server', () => ({
   }),
 }))
 
+// The video gate lives in the data layer since AGL-4265 and reads the flag
+// module there directly, so its answer is routed to the barrel's double.
+jest.mock('../../../libs/tenant/data/admin/src/lib/server/release-flags', () => ({
+  ...jest.requireActual('../../../libs/tenant/data/admin/src/lib/server/release-flags'),
+  isServerReleaseFlagOnForOrg: (...args: unknown[]) =>
+    jest.requireMock('@aglyn/tenant-data-admin').isServerReleaseFlagOnForOrg(...args),
+}))
+
 jest.mock('../utils/server/media-scope', () => ({
   __esModule: true,
   resolveMediaScope: async () => ({

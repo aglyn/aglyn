@@ -25,7 +25,6 @@
  * that plugin, found through the `/v1` resource registry (`dispatchResource`,
  * `handleSites`).
  */
-import { mediaFilterKeys } from '@aglyn/aglyn/app-utils/media-metadata'
 import { contentActorFromActivity } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { MEDIA_CDN_ROUTE } from '@aglyn/aglyn/app-utils/media-ref'
 import {
@@ -35,10 +34,7 @@ import {
   checkEntitlement,
   checkQuota,
   createResourceUid,
-  defaultScopeForNewResource,
-  inspectUploadBytes,
   isBlockedSubdomain,
-  readImageDimensions,
   screenRoutePathToUrl,
   SUBDOMAIN_PATTERN,
 } from '@aglyn/aglyn/server'
@@ -48,18 +44,17 @@ import {
   consumeRateLimit,
   decodeCursor,
   encodeCursor,
-  firebaseAdmin,
-  generateMediaVariants,
-  getMediaQuarantine,
-  mediaOriginalWantsDisplayCopy,
-  mediaVariantDocFields,
   listResponse,
   memberHasOrgPermission,
-  optimizeMediaOriginal,
   resolveOrgMembership,
-  uploadedOriginalQuarantineKeys,
   parseLimit,
 } from '@aglyn/tenant-data-admin'
+import {
+  commitMediaIngest,
+  isMediaIngestRefusal,
+  type MediaIngestRefusal,
+  prepareMediaIngest,
+} from '@aglyn/tenant-data-admin/server/media-ingest'
 import { runPluginDeclarationsRepair } from '@aglyn/aglyn/plugin-manager/plugin-declarations-repair'
 // The registry's leaf: a resource a plugin serves is found here (AGL-3080).
 import {
@@ -94,8 +89,6 @@ import {
   requireSitePermission,
   usageBand,
 } from '@aglyn/tenant-data-admin/server/api-v1-kit'
-import { createHash, randomUUID } from 'crypto'
-import { Timestamp } from 'firebase-admin/firestore'
 import { type ApiV1Context, apiUsageMonth, requireScope } from './api-v1'
 import { announceNewSite } from '../app/api/_lib/growth-announcements'
 import {
@@ -106,26 +99,15 @@ import {
   serialize,
 } from './api-v1/shared'
 import {
-  directUploadMaxBytes,
   isAllowedUploadType,
-  isImageUploadType,
   isVideoUploadType,
   normalizeUploadContentType,
-  requiresFileUploadEntitlement,
   UPLOAD_TYPES_MESSAGE,
   VIDEO_UPLOADS_PAUSED_CODE,
   VIDEO_UPLOADS_PAUSED_MESSAGE,
 } from './media-upload-limits'
 import { AUDIO_RIGHTS_FIELD, audioRightsVerdict, MEDIA_UPLOAD_PURPOSE_FIELD } from './media-audio-rights'
-import {
-  isSvgUploadType,
-  sanitizeSvgBuffer,
-} from '@aglyn/aglyn/app-utils/sanitize-svg'
-import { resolveOrgMediaBand } from './server/media-storage-band'
 import { videoUploadsOpenForOrg } from './server/video-uploads'
-import { scheduleMediaDeliveryCopies } from './server/media-delivery-copies'
-import { folderStoragePath, mediaCdnPathCreateField } from './server/media-scope'
-import { embeddedMetadataAtIngress } from './server/media-embedded'
 import { resolveUploadCompression } from '@aglyn/aglyn/app-utils/media-upload-compression'
 import { mediaEmbeddedPublicView } from '@aglyn/aglyn/app-utils/media-embedded-fields'
 import {
@@ -134,7 +116,6 @@ import {
 } from './server/provision-host'
 import { postTenantRevalidate } from './server/tenant-revalidate'
 import { pluginLivePaths } from '@aglyn/aglyn/plugin-manager/plugin-live-paths'
-import { mediaStorageGate, scopeBillsStorageOverage } from './storage-overage'
 
 // ── Sites & form submissions ────────────────────────────────────────────────
 
@@ -968,71 +949,37 @@ async function createMedia(
     })
   }
 
-  const maxBytes = Number(directUploadMaxBytes(contentType) ?? 0)
-  if (!maxBytes || decoded.length > maxBytes) {
-    return ApiErrors.payloadTooLarge({
-      message: `File is too large (${Math.round(maxBytes / 1024 / 1024)}MB max for ${contentType})`,
-      code: 'file_too_large',
-      headers: ctx.headers,
-    })
-  }
-
-  /**
-   * STRUCTURAL inspection (AGL-1475). AGL-2463 shipped this route with the
-   * gap written down — "no magic-byte sniffing anywhere in media ingress, the
-   * declared type is trusted" — and this is that sentence being retired.
-   *
-   * It matters more here than on the console routes, not less. This is the
-   * key-authenticated path: the caller is a migration tool or an agency's
-   * automation, not a person watching a progress bar, and `media:write` was
-   * added precisely so a key could fill a library unattended. A key that
-   * leaks fills it unattended too.
-   *
-   * Structure only — not an antivirus scan. See `upload-inspection.ts` for
-   * the exact boundary, and do not let it drift back into a scanning claim.
-   */
-  {
-    const refusal = inspectUploadBytes({
-      bytes: decoded,
-      contentType,
-      fileName,
-    })
-    if (refusal) {
-      return ApiErrors.unsupportedMediaType({
-        message: refusal.message,
-        code: refusal.code,
-        headers: ctx.headers,
-      })
-    }
-  }
-
-  // Sanitize BEFORE hashing and before measuring what we store, so the digest
-  // and the counter both describe the bytes that actually landed.
-  const svg = isSvgUploadType(contentType) ? sanitizeSvgBuffer(decoded) : null
-  // And optimize an image's original BEFORE hashing, for the same reason: the
-  // stored file is the optimized one (`optimizeMediaOriginal`), as on the
-  // console's upload routes.
-  const original = await optimizeMediaOriginal({
-    buffer: svg ? svg.buffer : decoded,
+  // The file itself (AGL-4265): the size cap on the DECODED bytes, the
+  // structural inspection (AGL-1475), the SVG sanitizer and the optimizer, in
+  // the data layer's `prepareMediaIngest` so a caller outside the console
+  // stores a file the same way. Refusals here sit above the idempotency claim
+  // like the ones above; the optimizer runs, and the digest is taken, before
+  // it, so the digest and the counter describe the bytes that land.
+  const prepared = await prepareMediaIngest({
+    orgId: ctx.orgId,
+    // Asked above, before the body was decoded: a video reaching here may be
+    // stored.
+    videoUploadsOpen: true,
+    bytes: decoded,
     contentType,
+    fileName,
     // `optimize` (AGL-4259): absent follows the workspace's "Compress images
     // on upload"; `false` is honored only when the connection's person, or
     // the member who created the API key, holds "Upload images without
     // compression" — and ignored otherwise, never refused.
-    enabled: await resolveUploadCompression({
-      org: ctx.org,
-      requested: body.optimize,
-      mayUploadUncompressed: async () => {
-        const person = ctx.uid ?? ctx.keyCreatedBy
-        if (!person) return false
-        const membership = await resolveOrgMembership(person, ctx.orgId)
-        return memberHasOrgPermission(ctx.orgId, membership?.member, 'org.uploadUncompressedMedia')
-      },
-    }),
+    optimize: () =>
+      resolveUploadCompression({
+        org: ctx.org,
+        requested: body.optimize,
+        mayUploadUncompressed: async () => {
+          const person = ctx.uid ?? ctx.keyCreatedBy
+          if (!person) return false
+          const membership = await resolveOrgMembership(person, ctx.orgId)
+          return memberHasOrgPermission(ctx.orgId, membership?.member, 'org.uploadUncompressedMedia')
+        },
+      }),
   })
-  const buffer = original.buffer
-  const contentSha256 = createHash('sha256').update(new Uint8Array(buffer)).digest('hex')
-  const contentHash = contentSha256.slice(0, 16)
+  if (isMediaIngestRefusal(prepared)) return mediaIngestRefusalResponse(prepared, ctx)
 
   const claimed = await claimWrite(
     ctx,
@@ -1044,182 +991,33 @@ async function createMedia(
   const { claim } = claimed
 
   try {
-    // The takedown ledger, matched on the digest we just computed — and on
-    // the upload's own, when the stored file is the optimized one.
-    const uploadedKeys = uploadedOriginalQuarantineKeys(original)
-    const quarantine =
-      (await getMediaQuarantine({ contentSha256, contentHash })) ??
-      (uploadedKeys ? await getMediaQuarantine(uploadedKeys) : null)
-    if (quarantine) {
-      await claim.release()
-      return ApiErrors.unavailableForLegalReasons({
-        code: 'media_quarantined',
-        headers: ctx.headers,
-      })
-    }
-
-    // Video and document uploads are a paid capability; images are not.
-    if (
-      requiresFileUploadEntitlement(contentType) &&
-      !checkEntitlement(ctx.org, 'videoMedia')
-    ) {
-      await claim.release()
-      return ApiErrors.planRequired({
-        message: 'Video and file uploads require a Pro plan',
-        code: 'media_type_plan',
-        headers: ctx.headers,
-      })
-    }
-
-    const band = await resolveOrgMediaBand({
+    // The takedown ledger, the plan entitlement and the org-wide storage band
+    // (`mediaStorageGate` through `resolveOrgMediaBand` and
+    // `scopeBillsStorageOverage`), then every write: the object, its CDN
+    // copies, the document, the billed counter and a video's delivery copies.
+    // A refusal RELEASES the claim, so a create that exactly fills the band
+    // stays retriable instead of replaying a `403` forever.
+    const added = await commitMediaIngest({
       firestore: ctx.firestore,
+      org: ctx.org,
       orgId: ctx.orgId,
-      org: ctx.org as never,
-      currentHostId: scope.collection === 'hosts' ? scope.hostId : null,
-    })
-    const gate = mediaStorageGate({
-      org: ctx.org as never,
-      // Includes the incoming file, and keeps the caller's `Math.ceil(x) - 1`
-      // convention (AGL-471) by handing the helper the same input the console
-      // does rather than a second rounding rule.
-      usedMb: (band.usedBytes + buffer.length) / (1024 * 1024),
-      allowanceMb: band.allowanceMb,
-      billsOverage: scopeBillsStorageOverage(scope.collection),
-    })
-    if (!gate.allowed) {
-      await claim.release()
-      return ApiErrors.planRequired({
-        message: gate.error ?? `Storage limit reached (${gate.limitMb} MB)`,
-        code: 'storage_quota',
-        headers: ctx.headers,
-      })
-    }
-
-    const mediaId = createResourceUid()
-    const token = randomUUID()
-    const folderId = body.folderId ? String(body.folderId).slice(0, 64) : null
-    const folderPath = await folderStoragePath(scopeRef, folderId)
-    // Built the same way the console's upload route builds it: the object
-    // lives INSIDE its folder's Storage prefix, so the bucket tree mirrors the
-    // library tree. (`mediaObjectPath` is the read-side helper — it derives a
-    // path from an EXISTING media document, which a create does not have.)
-    const objectPath =
-      `${scope.base}/media/` + (folderPath ? `${folderPath}/` : '') + mediaId
-    const bucket = firebaseAdmin
-      .app()
-      .storage()
-      .bucket(process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET)
-    await bucket.file(objectPath).save(buffer, {
-      contentType,
-      metadata: {
-        cacheControl: 'public, max-age=31536000, immutable',
-        metadata: { firebaseStorageDownloadTokens: token },
-      },
-    })
-    const downloadUrl =
-      `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/` +
-      `${encodeURIComponent(objectPath)}?alt=media&token=${token}`
-
-    const dimensions = isImageUploadType(contentType)
-      ? (readImageDimensions(new Uint8Array(buffer)) ?? {})
-      : {}
-    const isPrivate = body.private === true
-    const cdnAllowed = checkEntitlement(ctx.org, 'mediaCdn') && !isPrivate
-    const variants = cdnAllowed
-      ? await generateMediaVariants({
-          buffer,
-          contentType,
-          sourceWidth: (dimensions as { width?: number }).width,
-          objectPath,
-          // The display copy too (AGL-3486), as the console's routes make it:
-          // none for an original that is already the optimized file.
-          display: mediaOriginalWantsDisplayCopy(original.optimizedFrom),
-          saveVariant: async (path, bytes, type) => {
-            await bucket.file(path).save(bytes, { contentType: type })
-          },
-        }).catch(() => null)
-      : null
-    // What the file carries inside itself (AGL-3339), read the way the
-    // console's upload routes read it: time-boxed, and never a refusal.
-    const embeddedMetadata = await embeddedMetadataAtIngress({
-      contentType,
-      bytes: new Uint8Array(buffer),
-      contentSha256,
-    })
-
-    await scopeRef.collection('media').doc(mediaId).create({
-      fileName,
-      contentType,
-      sizeBytes: buffer.length,
-      url: downloadUrl,
-      storagePath: objectPath,
-      folderId,
-      ...dimensions,
-      ...(body.alt ? { alt: String(body.alt).slice(0, 500) } : {}),
-      // What the console library filters and searches by (AGL-3327).
-      ...mediaFilterKeys({
-        fileName,
-        contentType,
-        alt: body.alt ? String(body.alt).slice(0, 500) : '',
-        ...dimensions,
-        // The details read at ingress join the search (AGL-3339).
-        embeddedMetadata,
-        contentSha256,
-      }),
-      contentHash,
-      contentSha256,
-      ...(original.optimizedFrom ? { optimizedFrom: original.optimizedFrom } : {}),
-      ...(variants ? mediaVariantDocFields(variants) : { variants: [] }),
-      ...(embeddedMetadata ? { embeddedMetadata } : {}),
-      ...(svg?.removed?.length ? { svgSanitized: svg.removed } : {}),
-      // The org library is shared across sites, so a file written there needs
-      // a scope token or it matches no scoped read (AGL-1044).
-      ...(scope.collection === 'orgs'
-        ? { visibleTo: defaultScopeForNewResource({ hostId: null }) }
-        : {}),
-      // Stable, mediaId-keyed CDN URL (AGL-829). The helper applies the
-      // plan-and-private rule itself, so this is the same expression the
-      // console's three ingress routes write and cannot disagree with them.
-      ...mediaCdnPathCreateField({
-        billing: ctx.org as never,
-        cdnScope: scope.cdnScope,
-        mediaId,
-        isPrivate,
-      }),
-      ...(isPrivate ? { private: true } : {}),
+      scope,
+      scopeRef,
+      prepared,
+      alt: body.alt,
+      folderId: body.folderId,
+      isPrivate: body.private === true,
       // `sources.api`, beside the console's own uploads, so a merchant can see
       // which files an integration put there.
       uploadedBy: `api:${ctx.keyId}`,
       // Who confirmed an audio file's rights, and when (AGL-3716).
-      ...rights.fields,
-      createdAt: Timestamp.now(),
+      extraFields: rights.fields,
     })
-
-    // The billed counter, LAST and by increment — the same write and the same
-    // exclusion of generated variant bytes the console ingress routes make, so
-    // ingress and `report-usage` keep describing one number.
-    await scopeRef
-      .collection('counters')
-      .doc('media')
-      .set(
-        {
-          bytes: firebaseAdmin.firestore.FieldValue.increment(buffer.length),
-          count: firebaseAdmin.firestore.FieldValue.increment(1),
-        },
-        { merge: true },
-      )
-    // A video goes to the delivery provider after the response, like one
-    // uploaded in the console (AGL-2824). Nothing runs without a provider.
-    scheduleMediaDeliveryCopies({
-      scope: {
-        collection: scope.collection,
-        scopeId: scopeRef.id,
-        orgId: ctx.orgId,
-        scopeRef,
-      },
-      mediaId,
-      contentType,
-    })
+    if (isMediaIngestRefusal(added)) {
+      await claim.release()
+      return mediaIngestRefusalResponse(added, ctx)
+    }
+    const { mediaId } = added
 
     const view = mediaView(
       await scopeRef.collection('media').doc(mediaId).get(),
@@ -1232,6 +1030,32 @@ async function createMedia(
   } catch (error) {
     await claim.release()
     throw error
+  }
+}
+
+/**
+ * The v1 response for a file the data layer refused, with the status and
+ * code `POST /v1/media` has always answered: 415 for the file's type or
+ * structure, 413 for its size, 451 for the takedown ledger (with the
+ * response's own message, as before) and 403 for the plan, the storage band
+ * or a paused video.
+ */
+function mediaIngestRefusalResponse(
+  refusal: MediaIngestRefusal,
+  ctx: ApiV1Context,
+): Response {
+  const { code, message } = refusal
+  switch (refusal.status) {
+    case 413:
+      return ApiErrors.payloadTooLarge({ message, code, headers: ctx.headers })
+    case 451:
+      return ApiErrors.unavailableForLegalReasons({ code, headers: ctx.headers })
+    case 403:
+      return code === VIDEO_UPLOADS_PAUSED_CODE
+        ? ApiErrors.forbidden({ message, code, headers: ctx.headers })
+        : ApiErrors.planRequired({ message, code, headers: ctx.headers })
+    default:
+      return ApiErrors.unsupportedMediaType({ message, code, headers: ctx.headers })
   }
 }
 

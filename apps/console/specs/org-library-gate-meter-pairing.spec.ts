@@ -260,6 +260,8 @@ describe('every ingress door passes the pairing (AGL-2003)', () => {
     const roots = [
       path.join(__dirname, '..', 'app', 'api'),
       path.join(__dirname, '..', 'utils'),
+      // The /v1 upload's gate, in the data layer since AGL-4265.
+      path.join(__dirname, '..', '..', '..', 'libs', 'tenant', 'data', 'admin', 'src', 'lib', 'server'),
     ]
     const files: string[] = []
     const walk = (dir: string) => {
@@ -285,8 +287,8 @@ describe('every ingress door passes the pairing (AGL-2003)', () => {
     // Fails if a door is added and left unpaired, and fails if the doors
     // vanish — a zero-length sweep must not read as compliance. The doors: the
     // direct upload, the mint and finalize legs of both signed routes
-    // (`upload-url` and `replace`), the /v1 upload in
-    // `utils/api-v1-resources.ts`, and `/api/media/metadata`, whose write
+    // (`upload-url` and `replace`), the /v1 upload in the data layer's
+    // `media-ingest.ts` (AGL-4265), and `/api/media/metadata`, whose write
     // rewrites a file's own details and so changes its size (AGL-3331), and
     // the server's media door, `utils/server/media-ingest.ts`, which keeps a
     // stock photo in a site's library (AGL-3660), and the upload storage gate,

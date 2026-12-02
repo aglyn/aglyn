@@ -177,7 +177,12 @@ describe('the rights gate', () => {
   it('the routes that write a document store the answer', () => {
     expect(read('apps/console/app/api/media/upload/route.ts')).toContain('...rights.fields')
     expect(read('apps/console/app/api/media/upload-url/route.ts')).toContain('...rights.fields')
-    expect(read('apps/console/utils/api-v1-resources.ts')).toContain('...rights.fields')
+    // The v1 API hands the answer to the data layer's create (AGL-4265),
+    // which writes it into the document.
+    expect(read('apps/console/utils/api-v1-resources.ts')).toContain('extraFields: rights.fields')
+    expect(read('libs/tenant/data/admin/src/lib/server/media-ingest.ts')).toContain(
+      '...(input.extraFields ?? {})',
+    )
     expect(read('apps/console/app/api/media/replace/route.ts')).toContain('rightsConfirmation:')
   })
 
