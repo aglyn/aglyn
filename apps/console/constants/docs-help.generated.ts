@@ -1465,6 +1465,10 @@ export const DOCS_HELP_SECTION_TITLES: {
   connectADomain: {
     '#steps': 'Steps',
   },
+  connectTapstitch: {
+    '#before-you-start': 'Before you start',
+    '#connect': 'Connect Tapstitch',
+  },
   connectXero: {
     '#choose-an-organization': 'Choose an organization',
   },
