@@ -368,6 +368,13 @@ export interface PageRecordScope {
  * is the page's. A token naming a field the record leaves empty prints
  * nothing, exactly as in a repeat (AGL-3616). Returns the input when there is
  * no record.
+ *
+ * A node whose `hideIf` / `hideUnless` is bound to the page's `{{item.*}}`
+ * is answered here by the same rule a repeat's copy is (AGL-4263): when the
+ * record says hide, the node and its whole subtree leave the page and its
+ * parent's list; otherwise it draws, and the directive it spent is dropped.
+ * A directive bound to anything else (`{{host.*}}`) is left for the host
+ * prune that reads it.
  */
 export function substituteNodesRecordTokens<N>(
   nodes: Record<NodeId, N>,
@@ -375,14 +382,50 @@ export function substituteNodesRecordTokens<N>(
 ): Record<NodeId, N> {
   if (!scope) return nodes
   const next: Record<NodeId, N> = {}
+  const hidden: NodeId[] = []
   for (const [id, node] of Object.entries(nodes) as Array<[NodeId, N]>) {
-    const props = (node as { props?: unknown })?.props
-    next[id] = props
-      ? ({
-          ...node,
-          props: substituteValue(props, { ...scope, missing: 'empty' }),
-        } as N)
-      : node
+    const template = (node as { props?: Record<string, unknown> })?.props
+    if (!template) {
+      next[id] = node
+      continue
+    }
+    const props = substituteValue(template, {
+      ...scope,
+      missing: 'empty',
+    }) as Record<string, unknown>
+    if (isHiddenByRecord(template, props)) hidden.push(id)
+    for (const prop of [NODE_HIDE_IF_PROP, NODE_HIDE_UNLESS_PROP]) {
+      const bound = template[prop]
+      if (typeof bound === 'string' && namesItemToken(bound)) {
+        delete props[prop]
+      }
+    }
+    next[id] = { ...node, props } as N
+  }
+  if (!hidden.length) return next
+  // The hidden nodes and everything under them.
+  const gone = new Set<NodeId>()
+  const drop = (id: NodeId) => {
+    if (gone.has(id)) return
+    gone.add(id)
+    const children = (nodes[id] as { nodes?: unknown })?.nodes
+    if (Array.isArray(children)) {
+      for (const childId of children as NodeId[]) drop(childId)
+    }
+  }
+  hidden.forEach(drop)
+  for (const id of gone) delete next[id]
+  for (const [id, node] of Object.entries(next) as Array<[NodeId, N]>) {
+    const children = (node as { nodes?: unknown })?.nodes
+    if (
+      Array.isArray(children) &&
+      (children as NodeId[]).some((childId) => gone.has(childId))
+    ) {
+      next[id] = {
+        ...node,
+        nodes: (children as NodeId[]).filter((childId) => !gone.has(childId)),
+      } as N
+    }
   }
   return next
 }

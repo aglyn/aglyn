@@ -128,3 +128,128 @@ describe('a page rendered for one record', () => {
     expect(nodes.related.props.repeatFilter).toBe('category == {{item.category}}')
   })
 })
+
+describe('a page record answering hideIf / hideUnless (AGL-4263)', () => {
+  const projectPage = () =>
+    ({
+      root: { $id: 'root', componentId: 'div', nodes: ['title', 'watch', 'live', 'tools', 'brand'] },
+      title: {
+        $id: 'title',
+        componentId: 'muiTypography',
+        parentId: 'root',
+        props: { children: '{{item.name}}' },
+      },
+      watch: {
+        $id: 'watch',
+        componentId: 'muiBox',
+        parentId: 'root',
+        props: { component: 'section', hideUnless: '{{item.video}}' },
+        nodes: ['heading', 'embed'],
+      },
+      heading: {
+        $id: 'heading',
+        componentId: 'muiTypography',
+        parentId: 'watch',
+        props: { children: 'Watch' },
+      },
+      embed: {
+        $id: 'embed',
+        componentId: 'videoEmbed',
+        parentId: 'watch',
+        props: { src: '{{item.video}}' },
+      },
+      live: {
+        $id: 'live',
+        componentId: 'muiButton',
+        parentId: 'root',
+        props: {
+          href: '{{item.liveUrl}}',
+          hideUnless: '{{item.liveUrl}}',
+          children: 'Visit the live site',
+        },
+      },
+      tools: {
+        $id: 'tools',
+        componentId: 'muiTypography',
+        parentId: 'root',
+        props: { children: 'Built with {{item.tools}}', hideIf: '{{item.private}}' },
+      },
+      brand: {
+        $id: 'brand',
+        componentId: 'muiTypography',
+        parentId: 'root',
+        props: { children: 'Brand', hideUnless: '{{host.showBrand}}' },
+      },
+    }) as any
+
+  const record = (fields: Record<string, unknown>): PageRecordScope => ({
+    record: { $id: 'p1', name: 'Project', ...fields },
+  })
+
+  it('prunes a hideUnless subtree whose field is empty', () => {
+    const nodes = compose(projectPage(), {}, record({ video: '', tools: 'Aglyn' }))
+    expect(nodes.watch).toBeUndefined()
+    expect(nodes.heading).toBeUndefined()
+    expect(nodes.embed).toBeUndefined()
+    expect(nodes.live).toBeUndefined()
+    expect(nodes.root.nodes).toEqual(['title', 'tools', 'brand'])
+  })
+
+  it('draws a hideUnless subtree whose field is filled, and drops the spent directive', () => {
+    const video = 'https://www.youtube.com/watch?v=abc'
+    const nodes = compose(
+      projectPage(),
+      {},
+      record({ video, liveUrl: 'https://example.com' }),
+    )
+    expect(nodes.root.nodes).toEqual(['title', 'watch', 'live', 'tools', 'brand'])
+    expect(nodes.watch.nodes).toEqual(['heading', 'embed'])
+    expect(nodes.embed.props.src).toBe(video)
+    expect('hideUnless' in nodes.watch.props).toBe(false)
+    expect('hideUnless' in nodes.live.props).toBe(false)
+    expect(nodes.live.props.href).toBe('https://example.com')
+    expect('hideIf' in nodes.tools.props).toBe(false)
+  })
+
+  it('prunes a hideIf node whose field is truthy', () => {
+    const nodes = compose(projectPage(), {}, record({ video: 'v', private: true }))
+    expect(nodes.tools).toBeUndefined()
+    expect(nodes.root.nodes).not.toContain('tools')
+    expect(nodes.watch).toBeDefined()
+  })
+
+  it('leaves a host-token directive untouched', () => {
+    const nodes = compose(projectPage(), {}, record({}))
+    expect(nodes.brand.props.hideUnless).toBe('{{host.showBrand}}')
+    expect(nodes.root.nodes).toContain('brand')
+  })
+
+  it('leaves a repeat’s copies to the repeat’s own rule', () => {
+    const nodes = {
+      root: { $id: 'root', componentId: 'div', nodes: ['list'] },
+      list: {
+        $id: 'list',
+        componentId: 'muiStack',
+        parentId: 'root',
+        props: { repeatDataset: 'reviews' },
+        nodes: ['reply'],
+      },
+      reply: {
+        $id: 'reply',
+        componentId: 'muiTypography',
+        parentId: 'list',
+        props: { children: '{{item.reply}}', hideUnless: '{{item.reply}}' },
+      },
+    } as any
+    const reviews = {
+      records: [
+        { $id: 'r1', reply: 'Thanks!' },
+        { $id: 'r2', reply: '' },
+      ],
+    }
+    // The page's record has no reply; each copy answers from its own row.
+    const composed = compose(nodes, { reviews }, record({}))
+    const copies = (composed.list.nodes as string[]).map((id) => composed[id].props)
+    expect(copies).toEqual([{ children: 'Thanks!' }])
+  })
+})
