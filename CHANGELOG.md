@@ -9,6 +9,14 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.36.0 — 2026-12-02
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/bc3377105...v1.36.0)
+
+### Added
+
+- **aglyn:** repeat filters accept several clauses joined by &&
+
 ## v1.35.2 — 2026-12-02
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.35.1...v1.35.2)
