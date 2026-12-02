@@ -314,6 +314,22 @@ steps 3 and 5 the daily drift run would read the rule as undeclared.
 console's env, then a console deployment. In between, imports of our own sites
 meet the challenge and say so; nothing else changes.
 
+### Store apps on the WooCommerce API (AGL-4265)
+
+Every store answers WooCommerce's REST API at `/wp-json/…` on its own domain,
+so apps that link stores only through their WooCommerce connector (Tapstitch,
+a print-on-demand supplier) can link an Aglyn store. Those apps call from
+their own servers, which run no JavaScript, so bot protection answered every
+call with the challenge and no store could link.
+
+The tenant rule **WooCommerce API bypass** lifts the challenge for a path
+starting with `/wp-json`, and nothing else. A prefix without a trailing slash,
+because clients also read the bare `/wp-json` index. It does not open the
+store: every call but that public index needs the link's own key, which is
+bound to one site, and the route meters each site and address itself and
+answers WooCommerce's own 429. `/wc-auth/…` stays challenged, because a
+person's browser opens it to approve the link.
+
 ### How the console was closed, and why the order mattered
 
 The console had **no WAF config and never had one**: a scripted `User-Agent`
