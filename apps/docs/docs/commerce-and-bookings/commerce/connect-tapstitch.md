@@ -86,8 +86,9 @@ They're also listed with your workspace's other connected apps under
   workspace.
 - Every call an app makes is recorded for 30 days, so Aglyn support can see
   what it asked for if something doesn't sync.
-- Aglyn doesn't send the app live order notifications. Apps that rely on them
-  check your store for new orders on their own schedule instead.
+- Apps that ask to be told about orders are told as soon as an order is paid,
+  shipped, cancelled or refunded, the way a WooCommerce store tells them.
+  Apps that check for orders on their own schedule see the same changes there.
 - Your store doesn't become a WordPress site. Only the parts these apps use are
   answered.
 

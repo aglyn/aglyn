@@ -146,6 +146,8 @@ export interface StoredWebhook {
   secret: string
   atMs: number
   grantId: string
+  /** The store's address the app linked, sent as `X-WC-Webhook-Source`. */
+  source?: string
 }
 
 export async function readWebhooks(firestore: Firestore, hostId: string): Promise<StoredWebhook[]> {

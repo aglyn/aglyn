@@ -66,6 +66,16 @@ const ordersOf = (ctx: WooRequestContext) => ctx.api.firestore.collection('hosts
 type OrderData = Record<string, unknown>
 
 async function shapeOrders(ctx: WooRequestContext, orders: ReadonlyArray<{ id: string; data: OrderData }>, metas?: Map<string, OrderMeta>) {
+  return shapeStoreOrders(ctx.api.firestore, ctx.hostId, orders, metas)
+}
+
+/** Store orders as WooCommerce orders, as a GET and a webhook both send them. */
+export async function shapeStoreOrders(
+  firestore: FirebaseFirestore.Firestore,
+  hostId: string,
+  orders: ReadonlyArray<{ id: string; data: OrderData }>,
+  metas?: Map<string, OrderMeta>,
+) {
   const targets: WooIdTarget[] = []
   for (const order of orders) {
     for (const line of Array.isArray(order.data['lineItems']) ? (order.data['lineItems'] as Array<Record<string, unknown>>) : []) {
@@ -75,10 +85,10 @@ async function shapeOrders(ctx: WooRequestContext, orders: ReadonlyArray<{ id: s
       if (typeof line['variantId'] === 'string' && line['variantId']) targets.push({ kind: 'variant', productId, variantId: line['variantId'] })
     }
   }
-  const ns = await wooIdsFor(ctx.api.firestore, ctx.hostId, targets)
+  const ns = await wooIdsFor(firestore, hostId, targets)
   const lines = new Map<string, number>()
   targets.forEach((target, index) => lines.set(target.kind === 'product' ? lineIdKey(target.productId) : lineIdKey(target.productId, target.variantId), ns[index]))
-  const meta = metas ?? (await readOrderMetas(ctx.api.firestore, ctx.hostId, orders.map((order) => order.id)))
+  const meta = metas ?? (await readOrderMetas(firestore, hostId, orders.map((order) => order.id)))
   return orders.map((order) => {
     const stored = meta.get(order.id) ?? { meta: {}, notes: [] }
     const shaped = wooOrder(order.id, order.data, { order: wooOrderId(order.data) as number, lines }, {
