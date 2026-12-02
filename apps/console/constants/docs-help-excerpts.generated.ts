@@ -87,6 +87,7 @@ export const DOCS_HELP_EXCERPTS = {
   connectConversionsApi: 'Send purchases and leads to your own Meta, TikTok and Pinterest ad accounts from the server, paired with your browser tags — only for visitors who allow advertising.',
   connectQuickbooksOnline: 'Post every sale, refund, Aglyn fee and Stripe payout from your store to QuickBooks Online, mapped to the accounts you choose.',
   connectSmileIoOrYotpo: 'Keep your members\' points in your own Smile.io or Yotpo Loyalty account, earned and spent on every Aglyn order, online and at the register.',
+  connectTapstitch: 'Link your Aglyn store to Tapstitch, or another app that connects stores through WooCommerce, so its products publish into your store and your paid orders go to it to make and ship, with tracking emailed to your customer.',
   connectXero: 'Post every sale, refund, Aglyn fee and Stripe payout from your store to Xero, mapped to the accounts you choose.',
   consoleAndSite: 'Task-ordered recipes for nav/pages/widgets/providers and canvas components/site runtimes.',
   consoleSearch: 'What the console search palette can find, how it matches what you type, and the two things it deliberately does not search.',
