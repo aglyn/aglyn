@@ -743,6 +743,7 @@ export const DOCS_HELP_SECTION_EXCERPTS: {
     '#approved-form-destinations': 'Add a host to Approved form destinations only when a form on your site posts to another service.',
     '#approved-image-hosts': 'Most images on your site are ones you uploaded here, and those always work.',
     '#approved-media-hosts': 'Add a host to Approved media hosts when a page plays video or audio from a URL on another site.',
+    '#compress-images-on-upload': 'Image compression, on the workspace\'s Media page beside Default sharing, has one switch: Compress images on upload.',
     '#default-media-sharing': 'Default sharing for new media, at the top of the workspace\'s Media page, decides what a newly uploaded file or new folder is shared with: All sites, or only the site it was created in.',
     '#organization-library': 'The organization\'s Media page holds the workspace\'s shared library — folders, uploads, editing and a storage meter — for assets more than one site uses, such as a logo or brand photography.',
     '#photo-link': 'The quickest way to get a business\'s own photos into its site is to let them come straight from the phone that took them.',

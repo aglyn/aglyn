@@ -156,11 +156,19 @@ Two consequences worth designing around:
   always renders; the cost of guessing wrong is full-size bytes over a mobile
   connection, not a broken image. A `srcset` that stops at the file's own `width` never
   guesses wrong.
-- **The plain `cdnUrl` is not always the original.** A JPEG, PNG or WebP larger than
-  2560 pixels on its long edge, carrying details such as a GPS position, or relying on a
+- **A stored image is already optimized.** A JPEG, PNG or WebP is stored upright, at
+  most 2560 pixels on its long edge and compressed again in its own format, when that
+  makes it smaller — through this API as through the console — unless the workspace
+  turned off **Compress images on upload** or the upload sent `optimize: false` with the
+  permission to (see [Upload a file](#upload)). Its editable details
+  (title, caption, keywords, creator, copyright) stay in the file; its GPS position does
+  not. `sizeBytes`, `width` and `height` describe the stored file.
+- **The plain `cdnUrl` is not always the stored file.** An image that could not be made
+  smaller, or one stored before originals were optimized, that is larger than 2560
+  pixels on its long edge, carries details such as a GPS position, or relies on a
   camera's rotation flag is served as an upright copy in the same format, at most 2560
-  pixels on the long edge, with the details removed. Add `?download=1` for the original
-  exactly as uploaded.
+  pixels on the long edge, with the details removed. Add `?download=1` for the stored
+  file.
 - **Non-images never have variants.** An SVG, a PDF, a video or a document is served as
   uploaded whatever `?w=` says.
 
@@ -220,6 +228,7 @@ file (about 1.3 MB of base64) is 6 units.
 | `folderId` | string | no | Put the file in a folder, by its id. |
 | `alt` | string | no | Alt text. Worth setting — it's the field an accessibility audit reads. |
 | `private` | boolean | no | `true` stores it restricted: no `cdnUrl`, no public link. Left out or `false`, the file gets a public link that anyone can open. |
+| `optimize` | boolean | no | Whether a JPEG, PNG or WebP is resized to at most 2560 pixels and compressed before it is stored. Left out, the workspace's **Compress images on upload** setting decides (on unless the workspace turned it off). `true` always compresses. `false` stores the file exactly as sent, and is honored only when the credential acts with the **Upload images without compression** permission (`org.uploadUncompressedMedia`): for a connected app, the person who connected it; for an API key, the member who created the key, as their permissions stand at the time of the call. From any other credential `false` is ignored and the image is compressed — the request is not refused. |
 | `rightsConfirmed` | boolean | for audio | Must be `true` for an audio file other than a call recording, or the upload is a `400`. It says you own the audio or hold a license to use it on your site, and is stored on the file with who confirmed it and when. |
 | `purpose` | string | no | `callRecording` for a recording of a call or a meeting that you will attach to a CRM activity ([Attach a recording](activities.md#attach-a-recording)). It needs `private: true` (otherwise a `400`, `code: "call_recording_must_be_private"`) and no `rightsConfirmed`. |
 

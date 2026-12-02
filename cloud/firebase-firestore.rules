@@ -217,7 +217,9 @@ service cloud.firestore {
      * `display` (AGL-3486) records a display copy, and the CDN serves the
      * object it names under the type it records; `variantEncoderVersion` and
      * `variantRegeneration` decide when the CDN regenerates. All three are
-     * written by the server alone.
+     * written by the server alone. So is `optimizedFrom`, the record of what
+     * was uploaded when the stored original is the optimized file, and which
+     * decides that the asset needs no display copy.
      *
      * The rest — `cdnPath`, `contentHash`, `createdAt`, `sizeBytes`,
      * `svgSanitized`, `uploadedBy`, `url`, `variants`, `variantsError` — are
@@ -247,7 +249,7 @@ service cloud.firestore {
         'variantsError', 'svgSanitized', 'uploadedBy', 'createdAt',
         'video', 'poster', 'posterError', 'videoRenditions',
         'deliveryCopies', 'embeddedMetadata', 'variantEncoderVersion',
-        'display', 'variantRegeneration', 'visibleTo']);
+        'display', 'variantRegeneration', 'optimizedFrom', 'visibleTo']);
     }
     function mediaObjectFieldsUnchanged() {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
@@ -256,7 +258,7 @@ service cloud.firestore {
         'variantsError', 'svgSanitized', 'uploadedBy', 'createdAt',
         'video', 'poster', 'posterError', 'videoRenditions',
         'deliveryCopies', 'embeddedMetadata', 'variantEncoderVersion',
-        'display', 'variantRegeneration', 'visibleTo']);
+        'display', 'variantRegeneration', 'optimizedFrom', 'visibleTo']);
     }
 
     /**
@@ -721,6 +723,15 @@ service cloud.firestore {
              // through /api/orgs/settings, Admin SDK, so denying the direct
              // client write costs the product nothing.
              'defaultResourceScope', 'defaultMediaScope',
+             // AGL-4259. "Compress images on upload": `false` stores every later
+             // upload uncompressed, at the workspace's storage cost.
+             // `compressesImagesOnUpload` reads it in `libs/aglyn/src/lib/app-utils`,
+             // so it is a resolver input and server-owned by the AGL-3237
+             // argument. Its writer, /api/orgs/settings, asks the PERMISSION
+             // `org.uploadUncompressedMedia` (with `org.settings`), never a
+             // role; denying the direct client write is what makes that route
+             // the only door, for an owner as much as a member.
+             'compressImagesOnUpload',
              // AGL-2501. The SEARCH KEYS behind the staff organization list.
              // Derived from `name` by `nameSearchFields` on every writer, so
              // there is no state in which a client should set one — and a
@@ -791,8 +802,8 @@ service cloud.firestore {
        * whose `billing.view` an override revoked was refused by the console
        * and every route while Firestore still delivered the document. It read
        * the per-member layer only: a custom role deciding the key, which the
-       * page and the routes honour through `memberHasOrgPermission`, was not
-       * honoured here.
+       * page and the routes honor through `memberHasOrgPermission`, was not
+       * honored here.
        *
        * It asks the key alone now, through `memberKeyOrOverride` with the
        * key's default, the owner and admins: the member's `resolvedPermissions`
@@ -3536,7 +3547,7 @@ service cloud.firestore {
      * AGL-1965 declined to make its arm expiry-aware on its own.
      *
      * `suspendedUntilMs` is an optional expiry, documented as one on both
-     * `organization.types.ts` and `platform.types.ts`, and honoured
+     * `organization.types.ts` and `platform.types.ts`, and honored
      * server-side by `isLockdownActive()` since AGL-1512: past it, the tenant
      * middleware stops rewriting to `/api/locked` and the 38
      * `lockdownRefusal()` sites stop refusing. Rules read only `suspendedAt`,
@@ -5930,7 +5941,7 @@ service cloud.firestore {
     //
     // Delete stays closed to everything, Admin SDK aside. Opting back in is
     // `revokedAt` on the existing document: the record is the evidence that
-    // the request was honoured while it was in force, and a deleted record
+    // the request was honored while it was in force, and a deleted record
     // cannot show that.
     match /contactSuppressions/{phoneKey} {
       allow read: if isStaff();
@@ -5947,7 +5958,7 @@ service cloud.firestore {
     //
     // Delete stays closed. Putting an address back in circulation is
     // `releasedAt` on the existing document, not a delete: the record is the
-    // evidence that the suppression was honoured while it stood.
+    // evidence that the suppression was honored while it stood.
     //
     // Note this is NOT `hosts/{hostId}/suppressions`, which is a merchant's
     // own list of their own unsubscribes and is governed by the host rules.

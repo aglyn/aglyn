@@ -38,14 +38,18 @@ import { resolveUploadSite } from '../../../../utils/server/media-upload-site'
 import { scheduleMediaDeliveryCopies } from '../../../../utils/server/media-delivery-copies'
 import { videoUploadFields } from '../../../../utils/server/media-video-fields'
 import { embeddedMetadataAtIngress } from '../../../../utils/server/media-embedded'
+import { uploadCompresses } from '../../../../utils/server/media-compression'
 import { videoUploadPausedRefusal } from '../../../../utils/server/video-uploads'
 import {
   deleteMediaWithTombstone,
   emailUnverifiedResponse,
   firebaseAdmin,
   generateMediaVariants,
+  mediaOriginalWantsDisplayCopy,
   mediaVariantDocFields,
   isImpersonationSession,
+  optimizeMediaOriginal,
+  quarantinedUploadedOriginalRefusal,
   quarantinedUploadRefusal,
 } from '@aglyn/tenant-data-admin'
 import { createHash, randomUUID } from 'crypto'
@@ -258,7 +262,6 @@ async function handler(request: Request): Promise<Response> {
     // artifact clean. A clean SVG comes back as the identical buffer, so the
     // hash, the size and the counter are untouched for every honest upload.
     const svg = isSvgUploadType(contentType) ? sanitizeSvgBuffer(uploaded) : null
-    const buffer = svg ? svg.buffer : uploaded
     // Non-undefined for every allowed type, which the gate above established.
     const maxBytes = directUploadMaxBytes(contentType) as number
     // Measured on what was SENT: sanitizing only ever shrinks, and an
@@ -268,6 +271,19 @@ async function handler(request: Request): Promise<Response> {
         error: `File is empty or too large (${Math.round(maxBytes / 1024 / 1024)}MB max)`,
       }, { status: 413 })
     }
+    // The stored original is the optimized file (`optimizeMediaOriginal`):
+    // a JPEG, PNG or WebP upright, within the delivery edge and re-encoded,
+    // when that is smaller. Everything from here on — the digest, the
+    // quarantine key, the quota gate, the counter, the document — is about
+    // the bytes actually stored. Any other type comes back unchanged.
+    // Unless compression is off for this upload (AGL-4259): the workspace
+    // setting, or `optimize: false` from a caller allowed to ask for it.
+    const original = await optimizeMediaOriginal({
+      buffer: svg ? svg.buffer : uploaded,
+      contentType,
+      enabled: await uploadCompresses(scope, body?.['optimize']),
+    })
+    const buffer = original.buffer
 
     // Hashed ONCE, stored twice (AGL-1614). `contentHash` keeps its historic
     // 16-hex truncation because it is the ETag and the immutable URL's path
@@ -300,10 +316,11 @@ async function handler(request: Request): Promise<Response> {
     // room is left, and refusing first also means a refused upload never
     // reads `counters/media` at all.
     {
-      const refusal = await quarantinedUploadRefusal({
-        contentSha256,
-        contentHash,
-      })
+      const refusal =
+        (await quarantinedUploadRefusal({
+          contentSha256,
+          contentHash,
+        })) ?? (await quarantinedUploadedOriginalRefusal(original))
       if (refusal) return refusal
     }
 
@@ -411,14 +428,15 @@ async function handler(request: Request): Promise<Response> {
     //
     // The display copy rides the same call (AGL-3486): what the bare URL
     // serves for an original that is oversized, carries a GPS position, or
-    // leans on an EXIF orientation. The original stays exactly as uploaded.
+    // leans on an EXIF orientation. An original optimized above is already
+    // none of those, so it gets none.
     const variantOutcome = cdnAllowed
       ? await generateMediaVariants({
           buffer,
           contentType,
           sourceWidth: dimensions?.width,
           objectPath,
-          display: true,
+          display: mediaOriginalWantsDisplayCopy(original.optimizedFrom),
           saveVariant: (path, bytes, type) =>
             bucket.file(path).save(bytes, {
               contentType: type,
@@ -453,7 +471,8 @@ async function handler(request: Request): Promise<Response> {
     // What the file carries inside itself (AGL-3331) — its caption, credit,
     // camera, a PDF's title. Read here because this route already holds the
     // bytes; best-effort and time-boxed, and an asset it skips is read the
-    // first time its Details drawer opens.
+    // first time its Details drawer opens. Read from the STORED bytes, which
+    // for an optimized original still hold every editable detail but GPS.
     const embeddedMetadata = await embeddedMetadataAtIngress({
       contentType,
       bytes: new Uint8Array(buffer),
@@ -486,6 +505,8 @@ async function handler(request: Request): Promise<Response> {
       uploadedBy: decoded.uid,
       // Who confirmed an audio file's rights, and when (AGL-3716).
       ...rights.fields,
+      // What was uploaded, when the stored file is the optimized one.
+      ...(original.optimizedFrom ? { optimizedFrom: original.optimizedFrom } : {}),
       contentHash,
       contentSha256,
       // `variants`, the encoder generation that made them and the display

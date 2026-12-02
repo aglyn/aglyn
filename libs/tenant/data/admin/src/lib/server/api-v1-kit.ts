@@ -80,6 +80,13 @@ export interface ApiV1Context {
    * site document once. Absent outside a site path.
    */
   site?: { id: string; snapshot: FirebaseFirestore.DocumentSnapshot }
+  /**
+   * The member who created the API key behind this request (AGL-4259).
+   * Absent for a connection, whose person is {@link uid}. Read only where a
+   * call's effect is a member's permission rather than a key scope: a media
+   * upload's `optimize: false`.
+   */
+  keyCreatedBy?: string
   scopes: ApiScope[]
   org: Partial<AglynOrganization>
   firestore: FirebaseFirestore.Firestore

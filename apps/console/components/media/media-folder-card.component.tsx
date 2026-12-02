@@ -33,9 +33,18 @@ import {
 } from '@mui/material'
 import { type MouseEvent, useCallback, useState } from 'react'
 
+/** A folder card's count: `1 item`, `12 items`. */
+export function mediaFolderItemsLabel(count: number): string {
+  return count === 1 ? '1 item' : `${count} items`
+}
+
 export interface MediaFolderCardProps {
   folder: Aglyn.AglynHostMediaFolder
-  /** Number of assets directly in this folder. */
+  /**
+   * What is directly in this folder: its files and its subfolders, read as
+   * items the way Finder counts a folder, so a folder that only holds
+   * subfolders is not "0 files".
+   */
   count: number
   /** Open (navigate into) the folder. */
   onOpen: () => void
@@ -180,7 +189,7 @@ export function MediaFolderCard(props: MediaFolderCardProps) {
             noWrap
             component="div"
           >
-            {count === 1 ? '1 file' : `${count} files`}
+            {mediaFolderItemsLabel(count)}
           </Typography>
           {scopeLabel ? (
             <Tooltip title={`Shared with ${scopeLabel}`} enterDelay={600}>

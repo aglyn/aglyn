@@ -90,6 +90,8 @@ interface VerifiedCredential {
    * credential with no person behind it.
    */
   uid?: string
+  /** The member who created an API key (AGL-4259); see `VerifiedApiKey.createdBy`. */
+  createdBy?: string
 }
 
 /**
@@ -682,6 +684,10 @@ export async function authenticateApiV1(
       // The person that connection acts for (AGL-4235), which a site's own
       // permissions and lock are read against. An API key has none.
       ...(verified.uid ? { uid: verified.uid } : {}),
+      // The member who made an API key (AGL-4259), for the one call whose
+      // effect is a member's permission. Never set for a connection, whose
+      // person is `uid`.
+      ...(!verified.uid && verified.createdBy ? { keyCreatedBy: verified.createdBy } : {}),
       scopes: verified.scopes,
       org,
       firestore,

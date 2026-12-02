@@ -45,13 +45,18 @@ import {
   storageObjectReader,
 } from '../../../../utils/server/media-embedded'
 import { videoUploadPausedRefusal } from '../../../../utils/server/video-uploads'
+import { uploadCompresses } from '../../../../utils/server/media-compression'
 import {
   emailUnverifiedResponse,
   firebaseAdmin,
+  generateMediaVariants,
   generateStoredMediaVariants,
+  mediaOriginalWantsDisplayCopy,
   mediaVariantDocFields,
   isImpersonationSession,
   MEDIA_STRONG_DIGEST_MAX_BYTES,
+  optimizeStoredMediaOriginal,
+  quarantinedUploadedOriginalRefusal,
   quarantinedUploadRefusal,
   storedObjectSha256,
 } from '@aglyn/tenant-data-admin'
@@ -476,6 +481,36 @@ async function handler(request: Request): Promise<Response> {
      */
     let contentSha256: string | undefined
     let svgRemoved: string[] = []
+    /**
+     * The stored original is the optimized file (`optimizeMediaOriginal`),
+     * as on the direct route. This leg is where most large photos arrive —
+     * a phone picture over ~3 MB — so it is where the saving is largest. The
+     * image is fetched (up to the 15 MB image ceiling, which the variant
+     * generator below would fetch anyway), re-encoded and written back in
+     * place of the upload BEFORE the digest, the quarantine key, the quota
+     * gate and the counter measure it. The fetched bytes are kept, so the
+     * variants below generate from them instead of downloading again.
+     */
+    const original = await optimizeStoredMediaOriginal({
+      contentType,
+      sizeBytes: declaredBytes,
+      // Off for this upload when the workspace setting says so, or the
+      // caller may and did ask (AGL-4259). Read from the FINALIZE body: it is
+      // the request that decides what is stored.
+      enabled: await uploadCompresses(scope, body?.['optimize']),
+      readSource: async () => (await file.download())[0],
+      save: (bytes) => file.save(bytes, { contentType }).then(() => undefined),
+    })
+    if (original) {
+      contentSha256 = createHash('sha256')
+        .update(new Uint8Array(original.buffer))
+        .digest('hex')
+      if (original.optimizedFrom) {
+        const [rewritten] = await file.getMetadata()
+        actualBytes = Number(rewritten.size ?? original.buffer.length)
+        contentHash = storageContentHash(rewritten.md5Hash)
+      }
+    }
     if (isSvgUploadType(contentType)) {
       const [raw] = await file.download()
       const sanitized = sanitizeSvgBuffer(raw)
@@ -546,10 +581,13 @@ async function handler(request: Request): Promise<Response> {
      * derived artifacts.
      */
     {
-      const refusal = await quarantinedUploadRefusal({
-        contentSha256,
-        contentHash,
-      })
+      const refusal =
+        (await quarantinedUploadRefusal({
+          contentSha256,
+          contentHash,
+        })) ??
+        // The upload's own digest, when the stored file is the optimized one.
+        (original ? await quarantinedUploadedOriginalRefusal(original) : null)
       if (refusal) {
         await file.delete().catch(() => undefined)
         return refusal
@@ -669,23 +707,36 @@ async function handler(request: Request): Promise<Response> {
     // place.
     //
     // The display copy rides the same call (AGL-3486); see the direct route.
-    const variantOutcome = cdnAllowed
-      ? await generateStoredMediaVariants({
-          contentType,
-          sizeBytes: actualBytes,
-          sourceWidth: dimensions?.width,
-          objectPath,
-          display: true,
-          readSource: async () => (await file.download())[0],
-          saveVariant: (path, bytes, type) =>
-            bucket.file(path).save(bytes, {
-              contentType: type,
-              metadata: {
-                cacheControl: 'public, max-age=31536000, immutable',
-              },
-            }),
-        })
-      : null
+    // When the optimizer above already holds the bytes, they are generated
+    // from directly rather than fetched a second time.
+    const saveVariant = (path: string, bytes: Buffer, type: string) =>
+      bucket.file(path).save(bytes, {
+        contentType: type,
+        metadata: {
+          cacheControl: 'public, max-age=31536000, immutable',
+        },
+      })
+    const display = mediaOriginalWantsDisplayCopy(original?.optimizedFrom)
+    const variantOutcome = !cdnAllowed
+      ? null
+      : original
+        ? await generateMediaVariants({
+            buffer: original.buffer,
+            contentType,
+            sourceWidth: dimensions?.width,
+            objectPath,
+            display,
+            saveVariant,
+          })
+        : await generateStoredMediaVariants({
+            contentType,
+            sizeBytes: actualBytes,
+            sourceWidth: dimensions?.width,
+            objectPath,
+            display,
+            readSource: async () => (await file.download())[0],
+            saveVariant,
+          })
     const variantsError = variantOutcome?.error
 
     /*
@@ -780,6 +831,8 @@ async function handler(request: Request): Promise<Response> {
       uploadedBy: decoded.uid,
       // Who confirmed an audio file's rights, and when (AGL-3716).
       ...rights.fields,
+      // What was uploaded, when the stored file is the optimized one.
+      ...(original?.optimizedFrom ? { optimizedFrom: original.optimizedFrom } : {}),
       // `variants`, their encoder generation and the display copy
       // (AGL-3486), as the direct route writes them.
       ...(variantOutcome

@@ -273,6 +273,9 @@ private fun MediaLibrary(context: NativePluginContext, scope: MediaScope, scopeT
   var includeSubfolders by remember { mutableStateOf(false) }
   var view by rememberSaveable { mutableStateOf(MediaView.GRID) }
   var counts by remember(scope) { mutableStateOf<Map<String, Long>>(emptyMap()) }
+  // What is directly in each folder, as the console's folder card counts it: its files and its subfolders, so a folder
+  // that only holds subfolders is not "0 files".
+  val itemCounts = counts.mapValues { (id, files) -> files + folderList.count { it.parentId == id } }
   var countsVersion by remember { mutableStateOf(0) }
   var bulkTag by remember { mutableStateOf<Boolean?>(null) }
   var bulkDeleting by remember { mutableStateOf(false) }
@@ -429,6 +432,8 @@ private fun MediaLibrary(context: NativePluginContext, scope: MediaScope, scopeT
     model.drop(id)
     selection = selection - id
     if (phoneFile == id) phoneFile = null
+    // The folder it sat in holds one fewer item (a move or delete from the detail recounts like one from the grid).
+    countsVersion++
     undo = if (restorable) listOf(id) to listOf(name) else null
     if (!restorable) runner.notice = "${mediaDeletedMessage(listOf(name))}."
   }
@@ -441,7 +446,7 @@ private fun MediaLibrary(context: NativePluginContext, scope: MediaScope, scopeT
         libraryReport?.let { LibraryMoveReportBanner(it) { libraryReport = null } }
       }
       MediaDetail(
-        context, scope, phoneDetail, api, runner, folderList, foldersById, canEdit, onDeleted = onDeleted, onChanged = { model.refresh() },
+        context, scope, phoneDetail, api, runner, folderList, foldersById, canEdit, onDeleted = onDeleted, onChanged = { model.refresh(); countsVersion++ },
         moveLibraryLabel = moveLibraryLabel, onMoveLibrary = moveOneToLibrary?.let { move -> { move(phoneDetail) } },
       )
     }
@@ -484,7 +489,7 @@ private fun MediaLibrary(context: NativePluginContext, scope: MediaScope, scopeT
                   )
                 }
               } else if (view == MediaView.LIST && !phone) {
-                MediaListView(rows, visibleFolders, counts, selection, disabled, origin, edge, onFolder = { open(it) }, onFile = ::click)
+                MediaListView(rows, visibleFolders, itemCounts, selection, disabled, origin, edge, onFolder = { open(it) }, onFile = ::click)
               } else {
                 BoxWithConstraints(
                   Modifier.fillMaxSize()
@@ -507,7 +512,7 @@ private fun MediaLibrary(context: NativePluginContext, scope: MediaScope, scopeT
                   val across = if (phone) 3 else ((width + metrics.gap) / (metrics.tileMinWidth + metrics.gap)).toInt().coerceAtLeast(1)
                   LaunchedEffect(across) { columns = across }
                   MediaGrid(
-                    rows, visibleFolders, counts, across, phone, edge, selection, selecting, focusedFolder, disabled, origin, model.hasMore,
+                    rows, visibleFolders, itemCounts, across, phone, edge, selection, selecting, focusedFolder, disabled, origin, model.hasMore,
                     onLoadMore = model::loadMore, onFolder = { open(it) }, onFile = ::click,
                     folderMenu = { folder ->
                       if (canEdit) listOf(
@@ -523,7 +528,7 @@ private fun MediaLibrary(context: NativePluginContext, scope: MediaScope, scopeT
           }
           MediaBanners(runner, uploading, undo, dialogOpen = dialog != null || bulkTag != null || libraryMoving != null, edge, libraryReport, onDismissReport = { libraryReport = null }, onUndo = { ids, names ->
             undo = null
-            runner.run(mediaRestoredMessage(names), onDone = { model.refresh() }) { ids.forEach { api.restore(it) } }
+            runner.run(mediaRestoredMessage(names), onDone = { model.refresh(); countsVersion++ }) { ids.forEach { api.restore(it) } }
           }, onDismissUndo = { undo = null })
           if (phone && selecting && selection.isNotEmpty()) {
             PhoneBulkBar(selection.size, folderList, foldersById, enabled = canEdit && !runner.busy, edge,
@@ -538,7 +543,7 @@ private fun MediaLibrary(context: NativePluginContext, scope: MediaScope, scopeT
               key(selection.first()) {
                 MediaDetail(
                   context, scope, selection.first(), api, runner, folderList, foldersById, canEdit, onDeleted = onDeleted,
-                  onChanged = { model.refresh() }, onClose = { selection = emptySet() },
+                  onChanged = { model.refresh(); countsVersion++ }, onClose = { selection = emptySet() },
                   moveLibraryLabel = moveLibraryLabel, onMoveLibrary = moveOneToLibrary?.let { move -> { move(selection.first()) } },
                 )
               }
@@ -965,7 +970,7 @@ private fun MediaFolderTile(name: String, count: Long?, selected: Boolean, phone
     Icon(AglynIcons.named("folder_filled"), null, Modifier.size(metrics.folderSymbol), tint = scheme.primary)
     Column(Modifier.weight(1f)) {
       Text(name, fontSize = metrics.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-      Text(count?.let { mediaFilesCount(it.toInt()) } ?: " ", fontSize = metrics.caption, color = scheme.onSurfaceVariant, maxLines = 1)
+      Text(count?.let { mediaFolderItemsCount(it.toInt()) } ?: " ", fontSize = metrics.caption, color = scheme.onSurfaceVariant, maxLines = 1)
     }
     if (menu.isNotEmpty() && !phone) OverflowMenu(menu, contentDescription = "Folder actions")
   }
@@ -1071,7 +1076,7 @@ private fun MediaListView(
       Row(Modifier.fillMaxWidth().heightIn(min = metrics.rowHeight).clip(rowShape).clickable { onFolder(folder.id) }.padding(horizontal = space(1f)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space(1.5f))) {
         Box(Modifier.size(metrics.rowThumb), contentAlignment = Alignment.Center) { Icon(AglynIcons.named("folder_filled"), null, Modifier.size(metrics.rowFolderSymbol), tint = scheme.primary) }
         Text(folder.name, Modifier.weight(1f), fontSize = metrics.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(counts[folder.id]?.let { mediaFilesCount(it.toInt()) }.orEmpty(), fontSize = metrics.caption, color = scheme.onSurfaceVariant)
+        Text(counts[folder.id]?.let { mediaFolderItemsCount(it.toInt()) }.orEmpty(), fontSize = metrics.caption, color = scheme.onSurfaceVariant)
       }
     }
     items(rows, key = { it.id }) { item ->

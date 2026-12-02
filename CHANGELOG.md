@@ -9,6 +9,28 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.34.1 — 2026-12-01
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.34.0...v1.34.1)
+
+### Fixed
+
+- **commerce:** index the Subscriptions card's store-currency sums ([AGL-4257](https://linear.app/aglyn/issue/AGL-4257))
+- **seo:** canonical on store pages, share tags on sign-in, sign-up, recover and search
+- **crm:** the Also on the call picker empties after each pick ([AGL-4258](https://linear.app/aglyn/issue/AGL-4258))
+- **admin:** moving a site to another organization takes its site-only datasets ([AGL-4260](https://linear.app/aglyn/issue/AGL-4260))
+- **media:** folder cards count files and subfolders as items ([AGL-4254](https://linear.app/aglyn/issue/AGL-4254))
+- **apple/media:** solid move toast and folder counts that follow a move ([AGL-4254](https://linear.app/aglyn/issue/AGL-4254))
+- **android/media:** folder counts follow a move, delete or restore from a file's detail ([AGL-4254](https://linear.app/aglyn/issue/AGL-4254))
+
+### Added
+
+- **media:** store image originals optimized at upload ([AGL-4259](https://linear.app/aglyn/issue/AGL-4259))
+- **media:** compress images on upload is a setting, with a permission to opt out ([AGL-4259](https://linear.app/aglyn/issue/AGL-4259))
+- **mui:** an Image's link opens in a new tab like a Link Container's ([AGL-4261](https://linear.app/aglyn/issue/AGL-4261))
+- **ai:** page-content API takes record links in a repeat and a Link Container ([AGL-4261](https://linear.app/aglyn/issue/AGL-4261))
+- **ai:** page-content API reads and edits record templates, binds hideIf/hideUnless ([AGL-4261](https://linear.app/aglyn/issue/AGL-4261))
+
 ## v1.34.0 — 2026-12-01
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.33.2...v1.34.0)

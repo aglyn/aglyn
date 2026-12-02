@@ -337,6 +337,40 @@
       ]
     },
     {
+      "collectionGroup": "subscriptions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "interval",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "livemode",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "baseTotalsDelta.taxCents",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "baseTotalsDelta.totalCents",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "totals.taxCents",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "totals.totalCents",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "accountingSyncItems",
       "queryScope": "COLLECTION",
       "fields": [

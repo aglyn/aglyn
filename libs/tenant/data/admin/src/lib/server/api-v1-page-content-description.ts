@@ -81,7 +81,7 @@ const KIND_PROP: ApiV1Schema = {
   description: 'One setting a kind of element takes.',
   properties: {
     role: stringField(
-      'What the setting is for: `text` is copy a visitor reads, `media` a picture or file, `url` a link, `screen` a link to another page of the site by its id, `motion` an animation setting, `dataset` the dataset an element repeats over. Absent for a plain setting.',
+      'What the setting is for: `text` is copy a visitor reads, `media` a picture or file, `url` a link, `screen` a link to another page of the site by its id, `motion` an animation setting, `dataset` the dataset an element repeats over, `visibility` a `hideIf` or `hideUnless` that hides the element when, or unless, a record’s field has a value. Inside an element that repeats over a dataset, or on a dataset’s record page, a `url`, `media` or `visibility` setting may hold one of the record’s fields whole, such as `{{item.link}}`, `{{item.photo}}` or `{{item.url}}` (the record’s own page). Absent for a plain setting.',
     ),
     type: stringField('The type of value: `string`, `number`, `integer` or `boolean`.'),
     values: stringListField('The values a setting with a fixed list of choices takes.'),

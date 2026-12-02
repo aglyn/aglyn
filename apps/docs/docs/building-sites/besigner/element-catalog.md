@@ -248,8 +248,8 @@ a page or a URL:
   companion window. Leave the box empty and the link behaves as **Same tab**.
 
 Links that open elsewhere are marked up so the new page can't reach back into the one it
-came from. **Link Container** has the same choice as a simple **Open in a new tab**
-switch, which applies to external destinations only.
+came from. **Link Container** and **Image** have the same choice as a simple **Open in a
+new tab** switch, which applies to external destinations only.
 
 ### Linking to a listing, an entry, or a feed {#linking-to-a-collection-listing}
 
@@ -415,6 +415,12 @@ measured as small (a logo or an icon placed at the top of a page).
 **Sizes** *(advanced)* overrides all of this with an HTML `sizes` value used exactly as
 you type it, for example `(min-width: 900px) 33vw, 100vw`. Leave it empty unless you know
 you need it — a wrong value makes visitors download a file that is too large or blurry.
+
+**Making the image a link.** Pick a page in **Link to page**, or type an address in
+**External URL**, and the whole picture becomes a link — the way a card's photo goes to
+the same place as its title. Turn on **Open in a new tab** to send an outside address to
+a new tab; a link to one of your own pages always stays in the tab. A linked image
+follows its link, so **Open in a lightbox** does nothing on it.
 
 The file's address carries a version that changes when you **Replace** the file in the
 media library, so visitors' browsers keep each version as long as they like, and pick up

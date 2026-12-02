@@ -130,6 +130,11 @@ describe('a store with no product template', () => {
     expect(await resolve('/products/signature-soy-candle')).toBeDefined()
   })
 
+  it('names its own address, so the head writes the product’s canonical and og:url', async () => {
+    const page = await resolve('/products/signature-soy-candle')
+    expect(page.props.routePath).toBe('products/signature-soy-candle')
+  })
+
   it('draws the product block for the routed slug, then the related products', () => {
     const nodes = buildProductPageNodes('signature-soy-candle')
     const detail = Object.values(nodes).find((node) => node.componentId === 'product-detail')

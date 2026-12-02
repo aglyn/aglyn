@@ -167,6 +167,13 @@ const mockBucketFile = (path: string) => ({
 })
 
 jest.mock('@aglyn/tenant-data-admin', () => ({
+  // The original optimizer as a pass-through: these cases are about other
+  // gates. `media-original-at-upload.spec.ts` covers its wiring.
+  optimizeMediaOriginal: async ({ buffer }: { buffer: Buffer }) => ({ buffer }),
+  optimizeStoredMediaOriginal: async () => null,
+  mediaOriginalWantsDisplayCopy: (from: unknown) => !from,
+  uploadedOriginalQuarantineKeys: () => null,
+  quarantinedUploadedOriginalRefusal: async () => null,
   // The REAL resolver, not a pass-through (AGL-1881). `mediaObjectPath` calls
   // it to decide whether a document's recorded `storagePath` is inside its own
   // scope, and a double that echoed the input would make every media route

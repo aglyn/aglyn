@@ -25,6 +25,7 @@ import DashboardLayout from '../../../../components/layouts/dashboard.layout'
 import MainLayout from '../../../../components/layouts/main.layout'
 import { MediaLibraryComponent } from '../../../../components/media/media-library.component'
 import OrgDefaultSharingCard from '../../../../components/media/org-default-sharing-card.component'
+import OrgMediaCompressionCard from '../../../../components/media/org-media-compression-card.component'
 import { docsHelp } from '../../../../constants/docs-links'
 import { buildRoute, Route } from '../../../../constants/route-links'
 import { CONTENT_MAX_WIDTH } from '../../../../constants/shared'
@@ -65,6 +66,9 @@ const OrgMedia: NextPageWithLayout<Record<string, never>> = () => {
               what the library's next Create or Upload will apply. Datasets
               have their own, on the organization Data page. */}
           <OrgDefaultSharingCard kind="media" />
+          {/* Compress images on upload (AGL-4259): what the library's next
+              Upload stores, so it sits with Default sharing above it. */}
+          <OrgMediaCompressionCard />
           {/* Full library (org DAM parity): same card framing, folders,
               uploads, editing, references and quota meter as a site's
               media page (AGL-368). */}

@@ -94,10 +94,10 @@ describe('the org catalog carries the keys plugins declare', () => {
     const keys = [...ORG_PERMISSION_KEYS]
     // The twenty-two core keys first (AGL-4047 added three, the four site
     // keys, then five workspace keys).
-    expect(keys.slice(0, 22)).not.toContain('reviews.reply')
+    expect(keys.slice(0, 23)).not.toContain('reviews.reply')
     // Neither plugin is first-party, so they order by id.
-    expect(keys.slice(22)).toEqual(['bookings.refund', 'reviews.reply', 'reviews.export'])
-    expect(pluginOrgPermissionKeys()).toEqual(keys.slice(22))
+    expect(keys.slice(23)).toEqual(['bookings.refund', 'reviews.reply', 'reviews.export'])
+    expect(pluginOrgPermissionKeys()).toEqual(keys.slice(23))
     expect(ORG_PERMISSIONS.find((entry) => entry.key === 'reviews.reply')).toMatchObject({
       label: 'Reply to reviews',
       pluginId: 'acme-reviews',
@@ -134,7 +134,7 @@ describe('the org catalog carries the keys plugins declare', () => {
 
   it('a key never outlives its registration', () => {
     resetPluginEntitlementsForTests()
-    expect(ORG_PERMISSION_KEYS).toHaveLength(22)
+    expect(ORG_PERMISSION_KEYS).toHaveLength(23)
     expect(DEFAULT_ROLE_PERMISSIONS.editor['reviews.reply']).toBeUndefined()
     // The core's site keys stay (AGL-4047); a plugin's go with it.
     expect(hostPermissionKeys()).toEqual(['site.edit', 'site.publish', 'site.sensitive', 'site.manage'])
