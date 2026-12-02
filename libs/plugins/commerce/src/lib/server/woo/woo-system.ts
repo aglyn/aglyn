@@ -22,8 +22,10 @@
  * WooCommerce store they can work with: the WordPress REST index
  * (`/wp-json/`), the `wc/v3` namespace index, `system_status`, the general
  * settings (currency, units, address), and the webhooks they register. Every
- * store here sells in US dollars with weights in kilograms on this surface,
- * and reports UTC, so dates need no conversion.
+ * store here sells in US dollars with weights in grams, the unit the store
+ * keeps them in, and reports UTC, so dates need no conversion. The weight
+ * unit is answered wherever WooCommerce answers it, `settings/products`
+ * included: an app that can't read it guesses, and its guess may be wrong.
  *=========================================*/
 
 import { PLATFORM_BRAND_NAME } from '@aglyn/aglyn/app-utils/platform-brand'
@@ -100,7 +102,7 @@ function generalSettings(store: WooStoreFacts) {
     setting('woocommerce_price_thousand_sep', 'Thousand separator', ','),
     setting('woocommerce_price_decimal_sep', 'Decimal separator', '.'),
     setting('woocommerce_price_num_decimals', 'Number of decimals', '2'),
-    setting('woocommerce_weight_unit', 'Weight unit', 'kg'),
+    setting('woocommerce_weight_unit', 'Weight unit', 'g'),
     setting('woocommerce_dimension_unit', 'Dimensions unit', 'cm'),
     setting('woocommerce_calc_taxes', 'Enable taxes', 'yes'),
   ]
@@ -244,8 +246,11 @@ export async function handleWooSystem(ctx: WooRequestContext, store: WooStoreFac
       const one = settings.find((setting) => setting.id === third)
       return one ? Response.json(one) : wooError(404, 'rest_setting_setting_invalid', 'Invalid setting.')
     }
-    if (second === 'products' && third === undefined) {
-      return Response.json(generalSettings(store).filter((setting) => /weight|dimension/.test(setting.id)))
+    if (second === 'products') {
+      const settings = generalSettings(store).filter((setting) => /weight|dimension/.test(setting.id))
+      if (third === undefined) return Response.json(settings)
+      const one = settings.find((setting) => setting.id === third)
+      return one ? Response.json(one) : wooError(404, 'rest_setting_setting_invalid', 'Invalid setting.')
     }
   }
   if (first === 'data' && second === 'currencies' && third === 'current' && get) {
