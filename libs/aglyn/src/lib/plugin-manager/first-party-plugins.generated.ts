@@ -523,7 +523,7 @@ export const PLUGIN_HOST_COLLECTIONS_DECLARED: readonly ResolvedPluginHostCollec
     "pluginId": "commerce",
     "name": "wooIds",
     "mediaScan": "none",
-    "mediaScanReason": "The WooCommerce connector's integer id map (AGL-4265): a number per product, variation and order key, and the counter. Numbers and Aglyn ids only; scanning it would read the whole store's keys to find no media reference."
+    "mediaScanReason": "The WooCommerce connector's integer id map (AGL-4265): a number per product, variation and order key, and the counter. Numbers and record keys only; scanning it would read the whole store's keys to find no media reference."
   },
   {
     "pluginId": "commerce",
