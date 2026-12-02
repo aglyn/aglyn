@@ -192,6 +192,8 @@ const PLUGIN_TOPICS = {
   quotes: '/commerce-and-bookings/commerce/quotes-and-proofs',
   // The ShipStation card under the store's Settings (AGL-3613).
   shipStation: '/commerce-and-bookings/commerce/use-shipstation',
+  // The Connected store apps card on a store's Integrations page.
+  wooConnectApps: '/commerce-and-bookings/commerce/connect-tapstitch',
   // The ShippingEasy card under the store's Settings (AGL-3633).
   shippingEasy: '/commerce-and-bookings/commerce/use-shippingeasy',
   // The Local delivery card under the store's Settings (AGL-3707).

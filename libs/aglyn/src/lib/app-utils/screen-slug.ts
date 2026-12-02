@@ -18,6 +18,7 @@
 import { ENTRY_PREVIEW_ROUTE_SEGMENT } from './entry-preview-link'
 import { LEAVING_NOTICE_ROUTE_SEGMENT } from './leaving-notice'
 import { PLATFORM_BRAND_NAME } from './platform-brand'
+import { WOO_ROUTE_SEGMENTS } from './woo-compatible-path'
 
 /*
  * The address rules of a page's slug, in a leaf of their own so the native apps
@@ -103,6 +104,9 @@ export function normalizeScreenSlug(
  *  - `_aglyn` — the platform's own pages on every site, the leaving notice
  *    at `/_aglyn/leaving` first (AGL-3452). The middleware rewrites that path
  *    to an api route before the catch-all could see it.
+ *  - `wp-json`, `wc-auth` — the store's WooCommerce surface, which apps that
+ *    link stores through their WooCommerce connector call; the middleware
+ *    rewrites both to the commerce plugin's route (`woo-compatible-path`).
  *
  * NOT reserved, and deliberately so, because measuring found them fine:
  * `401`, `403`, `503` (`/401` returns 200 through the catch-all — two of the
@@ -123,6 +127,7 @@ export const RESERVED_SCREEN_ROUTE_SEGMENTS: readonly string[] = [
   '_next',
   '_static',
   LEAVING_NOTICE_ROUTE_SEGMENT,
+  ...WOO_ROUTE_SEGMENTS,
 ]
 
 /**

@@ -59,6 +59,9 @@ import {
 // Deep import for the same reason: one pure function with no imports, the
 // merge a site redirect applies to the visitor's query string.
 import { withVisitorQuery } from '@aglyn/aglyn/app-utils/redirect-query'
+// Deep import for the same reason: which paths are the store's WooCommerce
+// surface, from a leaf with no imports of its own.
+import { isWooCompatiblePath } from '@aglyn/aglyn/app-utils/woo-compatible-path'
 import { nativeAppAssociationRoute } from '@aglyn/aglyn/app-utils/native-app-association'
 // Deep import for the same reason: a leaf with no imports of its own.
 import { boundedAwait } from '@aglyn/shared-util-http/bounded-await'
@@ -1033,6 +1036,24 @@ export const middleware: NextMiddleware = async (req, event) => {
     return NextResponse.rewrite(leavingUrl, {
       request: { headers: leavingHeaders },
     })
+  }
+
+  // A store that answers like WooCommerce: apps that link stores only through
+  // their WooCommerce connector call `/wp-json/…` (or WordPress's plain form,
+  // `/?rest_route=…`) and send the owner to `/wc-auth/v1/authorize` on the
+  // store's own domain. All of it is the commerce plugin's machine route
+  // (`commerce/woo/:host`), handed the host label in the path and the
+  // original path in a header, because a rewrite target's query does not
+  // reach the handler (AGL-1501) while the original URL does. Below the
+  // lockdown branch, so a locked site answers nothing here either; above the
+  // redirects, so a site redirect can never capture an app's API call.
+  if (isWooCompatiblePath(req.nextUrl.pathname, req.nextUrl.searchParams)) {
+    const wooUrl = req.nextUrl.clone()
+    wooUrl.pathname = `/api/commerce/woo/${encodeURIComponent(tenantHost)}`
+    const wooHeaders = new Headers(req.headers)
+    wooHeaders.set('x-aglyn-tenant-host', tenantHost)
+    wooHeaders.set('x-aglyn-woo-path', req.nextUrl.pathname)
+    return NextResponse.rewrite(wooUrl, { request: { headers: wooHeaders } })
   }
 
   // Site redirects keep the visitor's query string: see `redirectVerdict`.
