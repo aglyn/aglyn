@@ -31,6 +31,8 @@ const mockEmit = jest.fn(async () => ({ alerts: [] }))
 jest.mock('@aglyn/tenant-runtime', () => ({ emitHostEvent: (...args: unknown[]) => mockEmit(...(args as [])) }))
 const mockDeliver = jest.fn(async () => ({ delivered: 0, failed: 0 }))
 jest.mock('./order-webhooks', () => ({ deliverOrderEventToWebhooks: (...args: unknown[]) => mockDeliver(...(args as [])) }))
+const mockDeliverWoo = jest.fn(async () => ({ delivered: 0, failed: 0 }))
+jest.mock('./woo/woo-webhooks', () => ({ deliverWooWebhooks: (...args: unknown[]) => mockDeliverWoo(...(args as [])) }))
 const mockScheduleReview = jest.fn(async () => undefined)
 jest.mock('./review-requests', () => ({
   scheduleReviewRequestFromEvent: (...args: unknown[]) => mockScheduleReview(...(args as [])),
@@ -74,6 +76,7 @@ it('declares every event and subscribes one named bridge to each', () => {
   expect(listPluginDomainEventSubscribers('order.paid')).toEqual([
     'commerce:workflow-triggers',
     'commerce:webhooks',
+    'commerce:woo-webhooks',
     'commerce:review-requests',
     'commerce:shippingeasy',
   ])
@@ -123,6 +126,8 @@ it('raises the host event its declaration names, with a flat scope', async () =>
   )
   // The merchant's webhooks take the same envelope, under their own name.
   expect(mockDeliver).toHaveBeenCalledWith(expect.objectContaining({ id: 'e1', event: 'order.fulfilled', attempt: 1 }))
+  // And so do webhooks an app registered through the WooCommerce connector.
+  expect(mockDeliverWoo).toHaveBeenCalledWith(expect.objectContaining({ id: 'e1', event: 'order.fulfilled' }))
 })
 
 it('hands a fulfilled order to the review-request scheduler (AGL-3736)', async () => {

@@ -174,9 +174,10 @@ function shapeWebhook(hook: StoredWebhook) {
 }
 
 /**
- * `webhooks…`: kept, listed and deleted, so an app that registers them sees
- * them registered. They are not delivered yet: the request log shows whether
- * an app depends on them rather than on polling.
+ * `webhooks…`: registered, listed, changed and deleted as WooCommerce does.
+ * Order topics are delivered from the store's order events
+ * (`woo-webhooks.ts`); a hook saved active is pinged first, as WooCommerce
+ * pings it.
  */
 async function webhooks(ctx: WooRequestContext, raw: string | undefined): Promise<Response | null> {
   const method = ctx.request.method
@@ -198,9 +199,12 @@ async function webhooks(ctx: WooRequestContext, raw: string | undefined): Promis
       secret: typeof ctx.body['secret'] === 'string' ? ctx.body['secret'].slice(0, 200) : randomBytes(16).toString('hex'),
       atMs: Date.now(),
       grantId: ctx.grantId,
+      source: ctx.origin,
     }
+    if (typeof ctx.body['status'] === 'string' && ['active', 'paused', 'disabled'].includes(ctx.body['status'])) hook.status = ctx.body['status']
     await writeWebhooks(ctx.api.firestore, ctx.hostId, [...list, hook])
-    ctx.note({ webhookTopic: topic })
+    const ping = hook.status === 'active' ? await (await import('./woo-webhooks')).pingWooWebhook(hook, ctx.origin) : null
+    ctx.note({ webhookTopic: topic, webhookPing: ping ? ping.status ?? ping.error : null })
     return Response.json(shapeWebhook(hook), { status: 201 })
   }
   const hook = list.find((entry) => entry.id === Number(raw))

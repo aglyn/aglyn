@@ -111,6 +111,16 @@ export function registerCommerceEventTriggers(): void {
       },
       { pluginId: BUNDLE_ID, name: 'webhooks' },
     )
+    // Webhooks an app registered through the store's WooCommerce connector
+    // (`server/woo/woo-webhooks.ts`). Its own name, so each is retried apart.
+    subscribePluginDomainEvent(
+      declaration.event,
+      async (envelope) => {
+        const { deliverWooWebhooks } = await import('./woo/woo-webhooks')
+        await deliverWooWebhooks(envelope)
+      },
+      { pluginId: BUNDLE_ID, name: 'woo-webhooks' },
+    )
   }
   // The review-request email (AGL-3736): a fulfilled or delivered order —
   // or a paid one with nothing to ship — is scheduled for its request. Its

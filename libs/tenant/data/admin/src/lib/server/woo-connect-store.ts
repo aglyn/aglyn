@@ -224,6 +224,27 @@ export interface PublicWooConnection {
   access: 'read' | 'read_write'
 }
 
+/**
+ * Whether a link still acts for its store: not ended, not expired, the site
+ * still in the link's workspace, and the person who approved it still able
+ * to. What a request's key is checked against, for a webhook the link
+ * registered. Does not slide the link's expiry: only the app's own calls do.
+ */
+export async function wooConnectionIsLive(
+  grantId: string,
+  hostId: string,
+  now = Date.now(),
+  options: { liveness?: typeof checkConnectorLiveness } = {},
+): Promise<boolean> {
+  if (!grantId) return false
+  const grantSnap = await db().collection(CONNECTOR_GRANTS_COLLECTION).doc(grantId).get()
+  const grant = grantSnap.data()
+  if (!grantSnap.exists || !grant || grant.revokedAt || grant.kind !== WOO_CONNECTION_KIND || grant.hostId !== hostId) return false
+  if (msOf(grant.expiresAt) <= now) return false
+  if ((await getOrgForHost(hostId))?.orgId !== grant.orgId) return false
+  return (await (options.liveness ?? checkConnectorLiveness)(String(grant.orgId), String(grant.uid))) === 'live'
+}
+
 /** One site's live links, newest first. */
 export async function listWooConnections(orgId: string, hostId: string, now = Date.now()): Promise<PublicWooConnection[]> {
   if (!orgId || !hostId) return []
