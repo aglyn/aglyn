@@ -46,6 +46,9 @@ export function wooIdKey(target: WooIdTarget): string {
   return target.kind === 'product' ? `p.${target.productId}` : `v.${target.productId}.${target.variantId}`
 }
 
+/** The document that maps a WooCommerce number back to its Aglyn key. */
+export const wooNumberKey = (n: number): string => `n.${n}`
+
 const idsOf = (firestore: Firestore, hostId: string) => firestore.collection('hosts').doc(hostId).collection('wooIds')
 
 /**
@@ -85,7 +88,7 @@ export async function wooIdsFor(firestore: Firestore, hostId: string, targets: r
         next += 1
         const target = targetByKey.get(key) as WooIdTarget
         tx.set(collection.doc(key), { n })
-        tx.set(collection.doc(`n.${n}`), {
+        tx.set(collection.doc(wooNumberKey(n)), {
           kind: target.kind,
           productId: target.productId,
           ...(target.kind === 'variant' ? { variantId: target.variantId } : {}),
@@ -103,7 +106,7 @@ export async function wooIdsFor(firestore: Firestore, hostId: string, targets: r
 /** What an integer names, or `null` when this site never showed it. */
 export async function wooIdTarget(firestore: Firestore, hostId: string, n: number): Promise<WooIdTarget | null> {
   if (!Number.isInteger(n) || n <= 0) return null
-  const snap = await idsOf(firestore, hostId).doc(`n.${n}`).get()
+  const snap = await idsOf(firestore, hostId).doc(wooNumberKey(n)).get()
   if (!snap.exists) return null
   const productId = String(snap.get('productId') ?? '')
   if (!productId) return null

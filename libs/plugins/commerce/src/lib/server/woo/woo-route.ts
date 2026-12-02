@@ -52,6 +52,7 @@
 
 import { PLATFORM_BRAND_NAME } from '@aglyn/aglyn/app-utils/platform-brand'
 import { readClientIp } from '@aglyn/aglyn/app-utils/request-ip'
+import { createResourceUid } from '@aglyn/aglyn/server'
 import {
   consumeRateLimit,
   firebaseAdmin,
@@ -177,7 +178,8 @@ async function writeLog(hostId: string, entry: Record<string, unknown>): Promise
     .collection('hosts')
     .doc(hostId)
     .collection('wooRequests')
-    .add({ ...entry, atMs: now, expiresAt: firebaseAdmin.firestore.Timestamp.fromMillis(now + WOO_REQUEST_LOG_TTL_MS) })
+    .doc(createResourceUid())
+    .set({ ...entry, atMs: now, expiresAt: firebaseAdmin.firestore.Timestamp.fromMillis(now + WOO_REQUEST_LOG_TTL_MS) })
     .catch((error: unknown) => console.warn('woo: request not logged', hostId, error instanceof Error ? error.message : error))
 }
 
