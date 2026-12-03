@@ -4,6 +4,8 @@ title: Connect QuickBooks Online
 description: Post every sale, refund, Aglyn fee and Stripe payout from your store to QuickBooks Online, mapped to the accounts you choose.
 ---
 
+import { PdfGuideCard } from '@site/src/components/PdfGuides';
+
 # Connect QuickBooks Online
 
 Connect your QuickBooks Online company and Aglyn posts your store's money to it
@@ -14,6 +16,8 @@ accounts in your chart.
 Accounting comes with every plan that includes selling online, at no extra
 cost. Connecting or changing it takes the **Manage accounting** permission, which
 organization owners and admins hold by default.
+
+<PdfGuideCard guide="quickbooks" />
 
 ## Before you start
 

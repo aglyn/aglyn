@@ -15,6 +15,8 @@
   "apps/console/constants/subprocessor-inventory.ts": 18,
   "apps/console/utils/tx-return-webfile.ts": 7,
   "apps/docs/docusaurus.config.ts": 6,
+  "apps/docs/src/components/PdfGuides.tsx": 2,
+  "apps/docs/src/data/pdf-guides.ts": 22,
   "apps/docs/src/pages/status.tsx": 1,
   "apps/tenant/middleware.ts": 1,
   "apps/zapier/authentication.js": 2,
