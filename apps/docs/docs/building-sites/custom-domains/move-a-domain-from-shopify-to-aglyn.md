@@ -1,8 +1,7 @@
 ---
-slug: /guides/printable-setup-guides/move-a-domain-from-shopify-to-aglyn
-sidebar_position: 5
+sidebar_position: 1.7
 title: "Transfer a domain from Shopify to Aglyn"
-sidebar_label: "Shopify domain (transfer)"
+sidebar_label: "Transfer a domain from Shopify"
 description: "Transfer a Shopify-bought domain into your Aglyn workspace: get the transfer code, move it, re-add email records, then close Shopify. With a printable PDF."
 keywords:
   - "transfer Shopify domain"
@@ -32,7 +31,7 @@ Bought your domain through Shopify? Move it, and its yearly bill, to your Aglyn 
 
 ## Before you start
 
-- **Your domain already shows your Aglyn site.** If it doesn’t yet, follow [Connect a Shopify domain to Aglyn](/guides/printable-setup-guides/connect-a-domain-bought-through-shopify) first, so your site is live the whole time.
+- **Your domain already shows your Aglyn site.** If it doesn’t yet, follow [Connect a Shopify domain to Aglyn](/building-sites/custom-domains/connect-a-domain-bought-through-shopify) first, so your site is live the whole time.
 - **Your Shopify login** as the store owner. Only the owner can move a domain to another provider.
 - **Your Aglyn login**, as the workspace owner or an admin, and a card on your Aglyn plan.
 - **About 15 minutes**, then up to about a week while the transfer completes.
@@ -90,7 +89,7 @@ Every step above is in the PDF, laid out to print on letter paper or to send to 
 
 ## Related
 
-- [Manage your domains](../../../building-sites/custom-domains/manage-domains.md)
-- [Switch from Shopify](../../switching-to-aglyn/switch-from-shopify.md)
-- [Connect a Shopify domain to Aglyn](/guides/printable-setup-guides/connect-a-domain-bought-through-shopify)
-- [All printable setup guides](/guides/printable-setup-guides)
+- [Manage your domains](/building-sites/custom-domains/manage-domains)
+- [Switch from Shopify](/guides/switching-to-aglyn/switch-from-shopify)
+- [Connect a Shopify domain to Aglyn](/building-sites/custom-domains/connect-a-domain-bought-through-shopify)
+- [All setup guides, with PDF downloads](/guides/setup-guides)

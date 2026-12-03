@@ -38,7 +38,7 @@ export const DOCS_HELP_TOPICS = {
     title: 'Abuse reports',
   },
   acceptYourInviteAndAddYourCard: {
-    path: '/guides/printable-setup-guides/your-workspace/accept-your-invite-and-add-your-card',
+    path: '/workspace-and-billing/teams-and-roles/accept-your-invite-and-add-your-card',
     title: 'Accept your Aglyn invite and start your plan',
   },
   account: {
@@ -223,10 +223,10 @@ export const DOCS_HELP_TOPICS = {
   },
   connectADomain: {
     path: '/building-sites/custom-domains/connect-a-domain',
-    title: 'Connect a domain',
+    title: 'Connect a custom domain to your site',
   },
   connectADomainBoughtThroughShopify: {
-    path: '/guides/printable-setup-guides/your-domain/connect-a-domain-bought-through-shopify',
+    path: '/building-sites/custom-domains/connect-a-domain-bought-through-shopify',
     title: 'Connect a Shopify domain to Aglyn',
   },
   connectAttentive: {
@@ -257,16 +257,12 @@ export const DOCS_HELP_TOPICS = {
     path: '/commerce-and-bookings/commerce/connect-xero',
     title: 'Connect Xero',
   },
-  connectYourDomain: {
-    path: '/guides/printable-setup-guides/your-domain/connect-your-domain',
-    title: 'How to connect your domain to Aglyn',
-  },
   connectYourDomainFromGodaddy: {
-    path: '/guides/printable-setup-guides/your-domain/connect-your-domain-from-godaddy',
+    path: '/building-sites/custom-domains/connect-your-domain-from-godaddy',
     title: 'Connect a GoDaddy domain to Aglyn',
   },
   connectYourDomainFromSquarespace: {
-    path: '/guides/printable-setup-guides/your-domain/connect-your-domain-from-squarespace',
+    path: '/building-sites/custom-domains/connect-your-domain-from-squarespace',
     title: 'Connect a Squarespace domain to Aglyn',
   },
   consoleAndSite: {
@@ -509,10 +505,6 @@ export const DOCS_HELP_TOPICS = {
     path: '/content-and-data/datasets/import-export',
     title: 'Import & export',
   },
-  index: {
-    path: '/guides/printable-setup-guides/index',
-    title: 'Printable setup guides (PDF)',
-  },
   injectionZones: {
     path: '/developers/plugins/reference/injection-zones',
     title: 'Injection zones',
@@ -634,7 +626,7 @@ export const DOCS_HELP_TOPICS = {
     title: 'Build a data model',
   },
   moveADomainFromShopifyToAglyn: {
-    path: '/guides/printable-setup-guides/your-domain/move-a-domain-from-shopify-to-aglyn',
+    path: '/building-sites/custom-domains/move-a-domain-from-shopify-to-aglyn',
     title: 'Transfer a domain from Shopify to Aglyn',
   },
   multilingual: {
@@ -706,7 +698,7 @@ export const DOCS_HELP_TOPICS = {
     title: 'Plugins & Marketplace',
   },
   pointOfSaleAndCardReaders: {
-    path: '/guides/printable-setup-guides/payments-and-selling/point-of-sale-and-card-readers',
+    path: '/commerce-and-bookings/commerce/point-of-sale-and-card-readers',
     title: 'Set up Aglyn POS and card readers',
   },
   pos: {
@@ -830,11 +822,11 @@ export const DOCS_HELP_TOPICS = {
     title: 'Environment variables',
   },
   sendQuotesAndProofs: {
-    path: '/guides/printable-setup-guides/payments-and-selling/send-quotes-and-proofs',
+    path: '/commerce-and-bookings/commerce/send-quotes-and-proofs',
     title: 'Send quotes and proofs customers pay online',
   },
   sendYourSalesToQuickbooks: {
-    path: '/guides/printable-setup-guides/payments-and-selling/send-your-sales-to-quickbooks',
+    path: '/commerce-and-bookings/commerce/send-your-sales-to-quickbooks',
     title: 'Connect Aglyn to QuickBooks Online',
   },
   seo: {
@@ -860,6 +852,10 @@ export const DOCS_HELP_TOPICS = {
   settings: {
     path: '/content-and-data/crm/settings',
     title: 'CRM settings',
+  },
+  setupGuides: {
+    path: '/guides/setup-guides',
+    title: 'Aglyn setup guides, step by step',
   },
   sharing: {
     path: '/content-and-data/crm/sharing',
@@ -998,7 +994,7 @@ export const DOCS_HELP_TOPICS = {
     title: 'Troubleshoot verification',
   },
   turnOnPaymentsAndSalesTax: {
-    path: '/guides/printable-setup-guides/payments-and-selling/turn-on-payments-and-sales-tax',
+    path: '/commerce-and-bookings/commerce/turn-on-payments-and-sales-tax',
     title: 'Set up payments and sales tax in Aglyn',
   },
   uptimeAndStatus: {
@@ -1108,12 +1104,12 @@ export const DOCS_HELP_ANCHORS = {
   catalog: ['#products-options-and-variants', '#product-list', '#more-than-100-combinations', '#add-ons', '#price-by-size', '#add-ons-on-the-product-page', '#picture-cards', '#free-mockup', '#write-ins', '#name-the-group-on-the-order', '#a-product-built-from-choices', '#sell-in-person-only', '#offer-on-the-kiosk', '#billing-modes-and-subscriptions', '#subscriptions-list', '#ai', '#categories-and-tags', '#collections', '#product-reviews', '#show-reviews', '#review-settings', '#review-moderation', '#slugs', '#merchant-center-feed', '#related'],
   claude: ['#connect-claude', '#other-assistants', '#what-claude-can-do', '#changes-show-on-your-live-site', '#what-it-cannot-do', '#good-habits', '#disconnect-claude', '#claude-code', '#for-developers'],
   comingSoonLaunch: ['#1-build-the-coming-soon-page', '#the-notify-me-form', '#2-make-it-the-home-page', '#3-keep-everything-else-out-of-search', '#while-nothing-is-ready-the-site-wide-switch', '#once-youre-launching-page-by-page-per-screen-visibility', '#4-collect-the-signups', '#5-launch-day-reverse-every-step', '#6-verify-it-actually-worked', '#related'],
-  commerce: ['#who-charges-what', '#products-hub', '#inventory', '#inventory-locations', '#reserved-stock', '#stock-movements', '#gift-cards', '#recovery-and-alerts', '#orders', '#orders-screen', '#order-statuses', '#order-money-tiles', '#a-lost-dispute', '#payment-methods', '#shipping--taxes', '#tax-settings', '#lodging-tax-on-reservations', '#storefront-sales-tax', '#destination-coverage', '#pickup-and-local-delivery', '#dropshipping', '#store-settings', '#discounts-and-coupons', '#discounts', '#coupons', '#commerce-glance', '#commerce-analytics', '#related'],
+  commerce: ['#who-charges-what', '#products-hub', '#inventory', '#inventory-locations', '#reserved-stock', '#stock-movements', '#gift-cards', '#recovery-and-alerts', '#orders', '#orders-screen', '#order-statuses', '#order-money-tiles', '#a-lost-dispute', '#payment-methods', '#shipping--taxes', '#tax-settings', '#lodging-tax-on-reservations', '#storefront-sales-tax', '#destination-coverage', '#pickup-and-local-delivery', '#dropshipping', '#store-settings', '#discounts-and-coupons', '#discounts', '#coupons', '#commerce-glance', '#commerce-analytics', '#step-by-step-setup-guides', '#related'],
   commerceEndToEnd: ['#1-connect-payments', '#2-create-products', '#3-design-the-storefront', '#catalog-search-filters-and-sort', '#category-pages', '#the-product-page-template', '#4-what-checkout-does', '#paying-without-leaving-your-site', '#5-run-orders-from-the-console', '#6-subscriptions--the-stripe-portal', '#member-updates', '#related'],
   companies: ['#the-companies-list', '#create-a-company', '#the-lists-behind-the-choices', '#a-companys-page', '#contact-roles', '#contacts-at-a-company', '#linked-on-capture', '#import', '#export', '#deleting-a-company', '#who-can-see-a-company', '#files', '#related'],
   components: ['#promote', '#insert-instances', '#properties', '#declare-them', '#make-a-property-conditional', '#use-them', '#save-then-publish', '#fill-them-in-per-page', '#restyle-one-instance', '#override-an-attribute-on-one-instance', '#retrofit-duplicated-sections', '#detach', '#nesting', '#used-by', '#manage', '#component-details-card', '#duplicate', '#reusable-email-blocks', '#make-a-header-or-footer', '#add-one-to-an-email', '#change-a-block-in-one-email', '#emails-you-have-not-designed', '#email-theme-colors', '#copy--paste-vs-reusable-components', '#tips', '#related'],
   connectADomain: ['#steps', '#after-it-connects', '#your-aglyn-subdomain-afterwards', '#registrar-quick-reference', '#one-domain-per-site', '#disconnect', '#related'],
-  connectADomainBoughtThroughShopify: ['#at-a-glance', '#what-changes-and-what-stays-the-same', '#what-changes', '#what-stays-the-same', '#what-youll-need', '#point-the-main-address-at-aglyn', '#step-1', '#step-2', '#point-the-www-address-at-aglyn', '#step-3', '#when-youre-done-your-website-records-should-read', '#connect-it-to-your-site', '#verify-and-connect', '#step-5', '#check-that-it-worked', '#step-6', '#download', '#related'],
+  connectADomainBoughtThroughShopify: ['#at-a-glance', '#what-changes-and-what-stays-the-same', '#what-changes', '#what-stays-the-same', '#what-youll-need', '#point-the-main-address-at-aglyn', '#step-1', '#step-2', '#point-the-www-address-at-aglyn', '#step-3', '#when-youre-done-your-website-records-should-read', '#add-your-shopify-domain-in-aglyn', '#verify-and-connect', '#step-5', '#check-that-it-worked', '#step-6', '#download', '#related'],
   connectAttentive: ['#before-you-start', '#connect', '#what-is-sent', '#who-is-sent', '#unsubscribes-stay-in-attentive', '#settings', '#sync-log', '#troubleshooting', '#disconnect'],
   connectAutomatically: ['#steps', '#no-button', '#problems'],
   connectConversionsApi: ['#conversions-api', '#meta-conversions-api', '#tiktok-events-api', '#pinterest-conversions-api', '#how-it-works', '#test-events', '#related'],
@@ -1121,9 +1117,8 @@ export const DOCS_HELP_ANCHORS = {
   connectSmileIoOrYotpo: ['#connect-your-account', '#who-earns', '#when-something-is-not-sent', '#disconnect'],
   connectTapstitch: ['#before-you-start', '#connect', '#products', '#orders', '#disconnect', '#good-to-know', '#related'],
   connectXero: ['#before-you-start', '#connect', '#choose-an-organization', '#choose-your-accounts', '#what-is-posted', '#how-each-payment-is-posted', '#automatic-sales-tax', '#one-summary-a-day-instead', '#currency', '#sales-before-you-connected', '#when-something-does-not-post', '#disconnect'],
-  connectYourDomain: ['#at-a-glance', '#what-changes-and-what-stays-the-same', '#what-changes', '#what-stays-the-same', '#what-youll-need', '#set-the-two-website-records', '#step-1', '#step-2', '#connect-it-to-your-site', '#verify-and-connect', '#step-4', '#check-that-it-worked', '#step-5', '#keep-your-domain-renewing', '#your-old-website', '#download', '#related'],
-  connectYourDomainFromGodaddy: ['#at-a-glance', '#what-changes-and-what-stays-the-same', '#what-changes', '#what-stays-the-same', '#what-youll-need', '#point-the-main-address-at-aglyn', '#step-1', '#step-2', '#point-the-www-address-at-aglyn', '#step-3', '#when-youre-done-your-website-records-read', '#connect-it-to-your-site', '#verify-and-connect', '#step-5', '#check-that-it-worked', '#step-6', '#keep-your-domain-renewing', '#your-old-website', '#download', '#related'],
-  connectYourDomainFromSquarespace: ['#at-a-glance', '#what-changes-and-what-stays-the-same', '#what-changes', '#what-stays-the-same', '#what-youll-need', '#open-dns-settings-and-clear-the-defaults', '#step-1', '#step-2', '#add-the-two-aglyn-records', '#step-3', '#when-youre-done-your-website-records-should-read', '#connect-it-to-your-site', '#verify-and-connect', '#step-5', '#check-that-it-worked', '#step-6', '#keep-your-domain-renewing', '#your-squarespace-website-plan', '#download', '#related'],
+  connectYourDomainFromGodaddy: ['#at-a-glance', '#what-changes-and-what-stays-the-same', '#what-changes', '#what-stays-the-same', '#what-youll-need', '#point-the-main-address-at-aglyn', '#step-1', '#step-2', '#point-the-www-address-at-aglyn', '#step-3', '#when-youre-done-your-website-records-read', '#add-your-godaddy-domain-in-aglyn', '#verify-and-connect', '#step-5', '#check-that-it-worked', '#step-6', '#keep-your-domain-renewing', '#your-old-website', '#download', '#related'],
+  connectYourDomainFromSquarespace: ['#at-a-glance', '#what-changes-and-what-stays-the-same', '#what-changes', '#what-stays-the-same', '#what-youll-need', '#open-dns-settings-and-clear-the-defaults', '#step-1', '#step-2', '#add-the-two-aglyn-records', '#step-3', '#when-youre-done-your-website-records-should-read', '#add-your-squarespace-domain-in-aglyn', '#verify-and-connect', '#step-5', '#check-that-it-worked', '#step-6', '#keep-your-domain-renewing', '#your-squarespace-website-plan', '#download', '#related'],
   consoleAndSite: ['#add-a-console-page', '#add-a-widget-to-a-shell-zone', '#wrap-every-console-page-providers', '#add-a-canvas-component-besigner--published-sites', '#add-a-site-runtime', '#troubleshooting'],
   consoleSearch: ['#what-it-searches', '#searching-from-the-organization', '#how-matching-works', '#what-it-does-not-search', '#why-a-group-sometimes-says-it-was-only-partly-searched'],
   consoleTour: ['#the-app-bar', '#choose-a-workspace', '#in-context-help', '#filter-and-search', '#primary-navigation', '#editing-vs-managing', '#the-sites-list', '#a-site-card', '#the-status-pill', '#how-the-pill-is-decided', '#your-site-allowance', '#a-sites-dashboard', '#recent-activity', '#next', '#workspace-settings--notifications', '#organization-settings', '#organization-general', '#the-notifications-feed', '#all-notifications', '#notification-levels', '#notification-settings', '#one-kind-at-a-time', '#workspace-and-site-overrides', '#daily-digests', '#notification-sound', '#alerts-on-this-device'],
@@ -1139,7 +1134,7 @@ export const DOCS_HELP_ANCHORS = {
   crm: ['#whats-in-the-crm-area', '#unified-ingestion', '#what-each-plan-includes', '#the-contacts-page', '#import-and-export', '#segments', '#everywhere-the-crm-shows-up', '#capture-replies', '#at-the-organization-level', '#known-by', '#who-can-open-the-crm', '#one-sender-one-crm', '#related'],
   crmByAi: ['#summarize-a-record', '#summaries-are-reused-until-the-record-changes', '#draft-an-email', '#match-columns', '#what-is-sent', '#set-up-the-crm', '#who-can-use-it', '#related'],
   currencies: ['#turn-on-other-currencies', '#how-shoppers-get-their-currency', '#exchange-rates', '#rounding', '#price-adjustment', '#fixed-prices', '#prices-that-include-tax', '#charging-and-payouts', '#what-stays-in-your-store-currency', '#ship-to-other-countries', '#related'],
-  customDomains: ['#connect-a-domain', '#related'],
+  customDomains: ['#connect-a-domain', '#step-by-step-guides-by-registrar', '#related'],
   customFields: ['#define-a-field', '#fields-per-record', '#where-values-show', '#currency-fields', '#save-a-form-field', '#picklist-values', '#task-picklists', '#over-the-api', '#retire-restore-delete', '#export-fields', '#recompute-next-activity', '#related'],
   customRoles: ['#create-a-custom-role', '#point-of-sale-permissions', '#site-access-narrows', '#workspace-permissions', '#dataset-permissions', '#site-permissions', '#order-permissions', '#reservation-permissions', '#booking-permissions', '#funnel-and-campaign-permissions', '#marketplace-site-permissions', '#marketplace-publisher-permissions', '#crm-settings-permission', '#crm-colleague-templates-permission', '#crm-move-stages-permission', '#automation-and-domain-permissions', '#integration-permissions', '#email-and-inbox-permissions', '#api-keys-privacy-and-holds', '#ai-permissions', '#effective-permissions', '#per-member-overrides', '#tips', '#related'],
   datasets: ['#organization-data-page', '#model-builder', '#typed-documents', '#sample-rows', '#filter-records', '#relations', '#query-layer', '#repeatable-components', '#record-pages', '#who-a-dataset-is-shared-with', '#default-dataset-sharing', '#import--export', '#related'],
@@ -1182,7 +1177,6 @@ export const DOCS_HELP_ANCHORS = {
   import: ['#the-site-an-import-files-under', '#the-steps', '#what-a-file-may-not-do', '#what-each-contact-field-reads', '#what-each-company-field-reads', '#where-new-records-go', '#undo', '#switching-from-an-online-store', '#marketing-email-choices', '#what-does-not-move', '#files-from-other-products', '#related'],
   importAndExport: ['#what-a-person-sees', '#open-it', '#show-only-what-the-person-may-do', '#one-instance-at-a-time', '#add-a-step-of-your-own', '#warn-about-what-only-you-can-see', '#lock-a-rule', '#resolve-a-column-that-names-another-record', '#offer-another-products-layout', '#when-a-record-is-several-rows', '#a-resource-that-only-exports', '#a-resource-that-is-only-exported', '#what-an-export-asks-of-your-server-half', '#move-things-a-person-builds-as-a-package', '#columns-that-follow-the-records', '#flag-rows-with-your-own-rules', '#match-on-two-fields-at-once', '#try-it-without-a-server'],
   importExport: ['#export', '#export-fields', '#export-records', '#export-contents', '#large-exports', '#import', '#import-upload', '#import-columns', '#import-values', '#import-matching', '#import-conflicts', '#import-dry-run', '#import-apply', '#import-undo', '#tips', '#related'],
-  index: ['#your-domain', '#selling', '#your-workspace', '#related'],
   injectionZones: ['#zones-a-plugin-hosts', '#how-a-zone-spaces-your-widget', '#staff-zones', '#column-zones', '#widgetid-is-a-persisted-identifier'],
   insights: ['#asking-a-question', '#how-an-answer-is-made', '#asking-about-datasets', '#weekly-insights', '#privacy'],
   installYourFirstPlugin: ['#before-you-start', '#step-1-open', '#step-2-browse', '#step-3-reviews', '#step-4-targeting', '#step-5-install', '#step-6-use', '#step-7-off', '#manage-plugins', '#find-plugins', '#built-in-plugins', '#a-plugins-page', '#where-a-plugin-runs', '#permissions-and-data', '#site-plugins', '#plugin-on-one-site', '#plugin-connections', '#what-to-do-next', '#related'],
@@ -1270,6 +1264,7 @@ export const DOCS_HELP_ANCHORS = {
   serverApis: ['#an-api-route', '#route-subject', '#webhooks-with-signature-verification', '#platform-billing-events', '#scheduled-jobs', '#lockdown--lockdown-is-required', '#troubleshooting'],
   serviceAndLocationPagesFromADataset: ['#1-model-the-data', '#2-design-the-template', '#3-make-it-the-record-template', '#4-link-to-the-pages', '#what-visitors-and-search-engines-get', '#when-records-go-away', '#locations-team-members-portfolio', '#related'],
   settings: ['#companies', '#create-companies-from-work-email-domains', '#default-owner', '#assignment-rules', '#round-robin', '#email-templates', '#email-capture', '#your-sending-addresses', '#recipes', '#related'],
+  setupGuides: ['#your-domain', '#selling', '#your-workspace', '#related'],
   sharing: ['#default-sharing-for-new-records', '#apply-to-existing-records', '#share-a-record-with-more-sites', '#all-sites-except-some', '#what-a-shared-record-looks-like', '#sharing-card', '#share-a-record-by-hand', '#several-records-at-once', '#sharing-rules', '#access-read-only-or-read-and-edit', '#sharing-is-not-consent', '#who-can-do-this', '#related'],
   shipping: ['#zones-and-rates', '#rate-conditions', '#ask-aglyn-ai', '#where-parcels-ship-from', '#labels-and-live-carrier-rates'],
   shippingLabelsAndLiveRates: ['#before-you-start', '#shipping-labels-settings', '#ship-from', '#boxes', '#label-options', '#checkout-services', '#paying-for-labels', '#carrier-accounts', '#product-shipping-fields', '#carrier-rates-at-checkout', '#address-checks', '#buy-a-label', '#void-a-label', '#batch-labels', '#return-labels', '#tracking', '#label-spend', '#troubleshooting', '#related'],
@@ -1518,7 +1513,7 @@ export const DOCS_HELP_SECTION_TITLES: {
     '#used-by': 'Used by',
   },
   connectADomain: {
-    '#steps': 'Steps',
+    '#steps': 'Steps to connect your domain',
   },
   connectTapstitch: {
     '#before-you-start': 'Before you start',

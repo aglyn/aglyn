@@ -1,8 +1,7 @@
 ---
-slug: /guides/printable-setup-guides/turn-on-payments-and-sales-tax
-sidebar_position: 1
+sidebar_position: 1.5
 title: "Set up payments and sales tax in Aglyn"
-sidebar_label: "Payments and sales tax"
+sidebar_label: "Set up payments and sales tax"
 description: "Turn on card payments for your Aglyn store: connect your payout bank account, check charges are enabled, set sales tax. About 15 minutes. Printable PDF."
 keywords:
   - "set up online payments"
@@ -96,7 +95,7 @@ Every step above is in the PDF, laid out to print on letter paper or to send to 
 
 ## Related
 
-- [Commerce overview](../../../commerce-and-bookings/commerce/overview.md)
-- [Tax services](../../../commerce-and-bookings/commerce/tax-services.md)
-- [Currencies](../../../commerce-and-bookings/commerce/currencies.md)
-- [All printable setup guides](/guides/printable-setup-guides)
+- [Commerce overview](/commerce-and-bookings/commerce/overview)
+- [Tax services](/commerce-and-bookings/commerce/tax-services)
+- [Currencies](/commerce-and-bookings/commerce/currencies)
+- [All setup guides, with PDF downloads](/guides/setup-guides)
