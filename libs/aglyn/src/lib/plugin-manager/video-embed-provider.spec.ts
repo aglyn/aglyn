@@ -18,6 +18,7 @@
 import { FIRST_PARTY_VIDEO_EMBED_PROVIDERS } from './video-embed-providers.generated'
 import {
   type ResolvedVideoEmbedProvider,
+  videoEmbedDomains,
   videoEmbedOf,
   videoEmbedPlayerOrigins,
   videoEmbedPlayerSrc,
@@ -259,5 +260,15 @@ describe('a host that publishes its own still of each film (AGL-4140)', () => {
 
   it('reads the compiled list by default, every still origin https', () => {
     for (const origin of videoEmbedPosterOrigins()) expect(origin.startsWith('https://')).toBe(true)
+  })
+})
+
+describe('videoEmbedDomains', () => {
+  it('lists every declared host’s link, player and still domains', () => {
+    const domains = videoEmbedDomains()
+    expect(domains).toEqual(
+      expect.arrayContaining(['vimeo.com', 'youtube.com', 'youtu.be', 'fast.wistia.net']),
+    )
+    expect(domains.some((domain) => domain.endsWith('wistia.com'))).toBe(true)
   })
 })
