@@ -111,7 +111,7 @@ export interface HostedPageScreenInput {
   ownDomains?: readonly (string | null | undefined)[]
   /**
    * Registrable domains of the video hosts a plugin declares
-   * (`videoEmbedDomains`). An account subdomain there (`aglyn.wistia.com`)
+   * (`videoEmbedDomains`). An account subdomain there (`<brand>.<video-host>`)
    * plays its owner's films and serves no form, so it is never a lookalike,
    * as a channel on a listed media host is not. Core names no vendor
    * (AGL-3362), so the caller hands them over.
