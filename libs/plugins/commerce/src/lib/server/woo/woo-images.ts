@@ -182,3 +182,26 @@ async function copyOne(
   if (!result || isMediaIngestRefusal(result)) return null
   return result.cdnPath || result.url || null
 }
+
+/**
+ * A product's `mediaUrls` from the copies made for its sources, in order and
+ * once each. A library address is page-relative (`/api/media/cdn/…`) and a
+ * product takes http(s) URLs only, so each is written on the store's own
+ * origin; written relative, the product write refused the whole update.
+ * A source with no copy is dropped rather than hotlinked.
+ */
+export function libraryImageUrls(sources: string[], copies: Map<string, string | null>, origin: string): string[] {
+  const urls: string[] = []
+  for (const src of sources) {
+    const address = copies.get(src)
+    if (!address) continue
+    let url: string
+    try {
+      url = new URL(address, origin).href
+    } catch {
+      continue
+    }
+    if (!urls.includes(url)) urls.push(url)
+  }
+  return urls
+}

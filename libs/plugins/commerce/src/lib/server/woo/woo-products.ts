@@ -41,7 +41,7 @@ import {
 } from '../api-v1/product-writes'
 import { jsonRequest, readAnswer, type WooRequestContext } from './woo-context'
 import { wooIdsFor, wooIdTarget, type WooIdTarget } from './woo-ids'
-import { copyWooImages } from './woo-images'
+import { copyWooImages, libraryImageUrls } from './woo-images'
 import { mergeMeta, metaList, type ProductMeta, readProductMeta, readProductMetas, writeProductMeta } from './woo-meta'
 import {
   imagesFromWoo,
@@ -231,7 +231,7 @@ async function withLibraryImages(ctx: WooRequestContext, values: Record<string, 
   if (!Array.isArray(values['mediaUrls'])) return
   const sources = (values['mediaUrls'] as unknown[]).map(String)
   const copies = await copyWooImages(ctx, productName, sources)
-  values['mediaUrls'] = [...new Set(sources.map((src) => copies.get(src)).filter((src): src is string => Boolean(src)))]
+  values['mediaUrls'] = libraryImageUrls(sources, copies, ctx.origin)
 }
 
 /** Create one product from a WooCommerce body; answers its id or a refusal. */
@@ -400,7 +400,7 @@ async function applyVariations(
   })
   const media = Array.isArray(current['mediaUrls']) ? (current['mediaUrls'] as string[]) : []
   const copies = images.length ? await copyWooImages(ctx, String(current['name'] ?? ''), images) : new Map<string, string | null>()
-  const newImages = [...new Set(images.map((src) => copies.get(src)).filter((src): src is string => Boolean(src)))].filter((src) => !media.includes(src))
+  const newImages = libraryImageUrls(images, copies, ctx.origin).filter((src) => !media.includes(src))
   if (variantWrites.length || newImages.length) {
     const body: Record<string, unknown> = {}
     if (variantWrites.length) body['variants'] = variantWrites

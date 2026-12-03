@@ -9,6 +9,31 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.37.1 — 2026-12-03
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.37.0...v1.37.1)
+
+### Fixed
+
+- **phishing-screen:** name no video vendor in the screen's docs
+- **phishing-screen:** keep the video vendor out of core comments
+- **phishing-screen:** an account on a declared video host is never a lookalike
+- **commerce:** woocommerce image copies are written as absolute urls ([AGL-4265](https://linear.app/aglyn/issue/AGL-4265))
+
+### Documentation
+
+- one page answers 'connect a custom domain'; the guide card opens Connect a custom domain to your site ([AGL-4268](https://linear.app/aglyn/issue/AGL-4268))
+- setup guides live beside their topics, not under a printables section ([AGL-4268](https://linear.app/aglyn/issue/AGL-4268))
+- a web page for every printable guide, grouped by topic ([AGL-4268](https://linear.app/aglyn/issue/AGL-4268))
+- printable PDF setup guides page and download cards ([AGL-4268](https://linear.app/aglyn/issue/AGL-4268))
+
+<details>
+<summary>Also in this release: 1 chore</summary>
+
+- record brand literals for the printable guides docs files ([AGL-4268](https://linear.app/aglyn/issue/AGL-4268))
+
+</details>
+
 ## v1.37.0 — 2026-12-02
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.36.0...v1.37.0)

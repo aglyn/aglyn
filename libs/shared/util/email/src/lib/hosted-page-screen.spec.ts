@@ -663,6 +663,39 @@ describe('media embeds and a workspace’s own brand (2026-09-28 aglyn.com outag
     },
   )
 
+  it('never flags a brand’s account on a plugin-declared video host, whoever links it', () => {
+    const verdict = screenHostedPage({
+      nodes: page('https://aglyn.wistia.com/medias/abc123'),
+      ownNames: ['Harborview Studio'],
+      ownDomains: ['harborview.aglyn.app'],
+      mediaDomains: ['wistia.com', 'wi.st', 'fast.wistia.net'],
+    })
+    expect(verdict.signals).toEqual([])
+  })
+
+  it('still flags the same host when no plugin declares it a video host', () => {
+    const verdict = screenHostedPage({
+      nodes: page('https://aglyn.wistia.com/medias/abc123'),
+      ownDomains: ['harborview.aglyn.app'],
+    })
+    expect(verdict.signals).toEqual([
+      expect.objectContaining({ code: 'lookalike-link', host: 'aglyn.wistia.com' }),
+    ])
+  })
+
+  it('a declared video host does not excuse a lookalike elsewhere on the page', () => {
+    const verdict = screenHostedPage({
+      nodes: {
+        ...page('https://aglyn.wistia.com/medias/abc123'),
+        c: { componentId: 'muiButton', props: { children: 'Billing', href: 'https://aglyn-billing.com/pay' } },
+      },
+      mediaDomains: ['wistia.com'],
+    })
+    expect(verdict.signals).toEqual([
+      expect.objectContaining({ code: 'lookalike-link', host: 'aglyn-billing.com' }),
+    ])
+  })
+
   it('still flags a lookalike when the workspace only CALLS itself the brand', () => {
     const verdict = screenHostedPage({
       nodes: page('https://poshmark.id63835663.shop/o/1'),

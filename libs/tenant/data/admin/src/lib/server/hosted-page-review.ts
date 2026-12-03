@@ -98,6 +98,7 @@
  *=========================================*/
 
 import { ABUSE_REPORT_COLLECTION } from '@aglyn/aglyn/app-utils/abuse-report'
+import { videoEmbedDomains } from '@aglyn/aglyn/plugin-manager/video-embed-provider'
 import {
   heldPageConsolePath,
   heldPageDetails,
@@ -284,7 +285,7 @@ function pageHeadline(subject: HeldPageSubject, siteName: string): string {
 export async function reviewHostedPage(
   request: HostedPageReviewRequest,
 ): Promise<HostedPageReviewOutcome> {
-  const found = screenHostedPage({ nodes: request.nodes })
+  const found = screenHostedPage({ nodes: request.nodes, mediaDomains: videoEmbedDomains() })
   // Every foreign host it points at, against the reputation list
   // (AGL-3451): a harvester known to be bad anywhere holds however plain the
   // page around it is. Strong, so it holds at any workspace age.
@@ -310,7 +311,11 @@ export async function reviewHostedPage(
     // Again, now knowing whose page it is: a brand in the workspace's own
     // name or domain is its own, and a link to its own site is not away.
     const identity = workspaceScreenIdentity({ org, host })
-    const verdict = screenHostedPage({ nodes: request.nodes, ...identity })
+    const verdict = screenHostedPage({
+      nodes: request.nodes,
+      ...identity,
+      mediaDomains: videoEmbedDomains(),
+    })
     // A listing of the workspace's own host is not a link away from it.
     const screened = [
       ...verdict.signals,
