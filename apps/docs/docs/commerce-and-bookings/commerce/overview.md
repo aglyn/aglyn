@@ -865,6 +865,15 @@ Storefront events such as `view_item`
 and `add_to_cart` also go to your site's Google Analytics when it is connected.
 The [Storefront sales tax](#storefront-sales-tax) card sits beside it.
 
+## Step-by-step setup guides
+
+Start to finish, each with a free PDF to print or send to whoever sets it up:
+
+- [Set up payments and sales tax](turn-on-payments-and-sales-tax.md)
+- [Send quotes and proofs customers pay online](send-quotes-and-proofs.md)
+- [Set up your POS and card readers](point-of-sale-and-card-readers.md)
+- [Send your sales to QuickBooks Online](send-your-sales-to-quickbooks.md)
+
 ## Related
 
 - [Product catalog](catalog.md)

@@ -1,8 +1,7 @@
 ---
-slug: /guides/printable-setup-guides/connect-your-domain-from-godaddy
-sidebar_position: 2
+sidebar_position: 2.2
 title: "Connect a GoDaddy domain to Aglyn"
-sidebar_label: "GoDaddy domain"
+sidebar_label: "Connect a GoDaddy domain"
 description: "Connect your GoDaddy domain to your Aglyn website: edit the A and www records in GoDaddy DNS, keep your email working. Step by step, plus a printable PDF."
 keywords:
   - "connect GoDaddy domain"
@@ -188,7 +187,7 @@ Every step above is in the PDF, laid out to print on letter paper or to send to 
 
 ## Related
 
-- [Connect a domain (full reference)](../../../building-sites/custom-domains/connect-a-domain.md)
-- [Troubleshoot a custom domain](../../../building-sites/custom-domains/troubleshooting.md)
-- [Connect your domain from any registrar](/guides/printable-setup-guides/connect-your-domain)
-- [All printable setup guides](/guides/printable-setup-guides)
+- [Connect a domain (full reference)](/building-sites/custom-domains/connect-a-domain)
+- [Troubleshoot a custom domain](/building-sites/custom-domains/troubleshooting)
+- [Connect your domain from any registrar](/building-sites/custom-domains/connect-your-domain)
+- [All setup guides, with PDF downloads](/guides/setup-guides)

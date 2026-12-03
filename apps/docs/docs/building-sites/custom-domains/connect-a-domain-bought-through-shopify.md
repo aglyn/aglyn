@@ -1,8 +1,7 @@
 ---
-slug: /guides/printable-setup-guides/connect-a-domain-bought-through-shopify
-sidebar_position: 4
+sidebar_position: 2.4
 title: "Connect a Shopify domain to Aglyn"
-sidebar_label: "Shopify domain (connect)"
+sidebar_label: "Connect a Shopify domain"
 description: "Moving off Shopify with a Shopify domain? Point it at Aglyn while your store is open, then keep it renewing. Step by step, with a free printable PDF guide."
 keywords:
   - "connect Shopify domain"
@@ -178,7 +177,7 @@ Your site is fully switched over. The domain itself, and its yearly renewal, sta
 
 :::warning[Closing Shopify? Move the domain first]
 
-Shopify’s help center says that when a store is deactivated, its domains are disconnected from it, and that domains on inactive accounts don’t auto-renew. A domain that doesn’t renew expires, and you could lose it. To move it and its bill to Aglyn, follow [Transfer a domain from Shopify to Aglyn](/guides/printable-setup-guides/move-a-domain-from-shopify-to-aglyn).
+Shopify’s help center says that when a store is deactivated, its domains are disconnected from it, and that domains on inactive accounts don’t auto-renew. A domain that doesn’t renew expires, and you could lose it. To move it and its bill to Aglyn, follow [Transfer a domain from Shopify to Aglyn](/building-sites/custom-domains/move-a-domain-from-shopify-to-aglyn).
 
 :::
 
@@ -196,7 +195,7 @@ Every step above is in the PDF, laid out to print on letter paper or to send to 
 
 ## Related
 
-- [Switch from Shopify](../../switching-to-aglyn/switch-from-shopify.md)
-- [Move a domain from Shopify to Aglyn](/guides/printable-setup-guides/move-a-domain-from-shopify-to-aglyn)
-- [Connect a domain (full reference)](../../../building-sites/custom-domains/connect-a-domain.md)
-- [All printable setup guides](/guides/printable-setup-guides)
+- [Switch from Shopify](/guides/switching-to-aglyn/switch-from-shopify)
+- [Move a domain from Shopify to Aglyn](/building-sites/custom-domains/move-a-domain-from-shopify-to-aglyn)
+- [Connect a domain (full reference)](/building-sites/custom-domains/connect-a-domain)
+- [All setup guides, with PDF downloads](/guides/setup-guides)
