@@ -357,6 +357,18 @@ const ALLOWED: Array<{ file: string; count: number; reason: string }> = [
       'Reader of DOCS_URL; the literal is its default (a docs build, not runtime).',
   },
   {
+    file: 'apps/docs/src/components/PdfGuides.tsx',
+    count: 1,
+    reason:
+      'schema.org publisher url for Aglyn\'s own setup guides (docs build, not runtime).',
+  },
+  {
+    file: 'apps/docs/src/data/pdf-guides.ts',
+    count: 1,
+    reason:
+      'Address of the setup-guide PDFs in Aglyn\'s own org media library, so they rank under aglyn.com (docs build, not runtime).',
+  },
+  {
     file: 'apps/tenant/app/[host]/[scheme]/[[...slug]]/site-analytics.tsx',
     count: 1,
     reason:
