@@ -375,6 +375,55 @@ export const PHISHING_SCREEN_BRANDS: readonly PhishingScreenBrand[] = [
     officialDomains: ['dhl.com'],
     countryDomains: true,
   },
+  // Resale marketplaces and a wallet seen impersonated by new workspaces
+  // (AGL-4267): "vlnted" (Vinted, 2026-11-16), "depop" (2026-12-02) and
+  // "xaman-wallet" (2026-11-06). The marketplace lure is the one Poshmark's
+  // was: "your item has sold, confirm to get paid".
+  {
+    id: 'depop',
+    label: 'Depop',
+    mention: /\bdepop\b/i,
+    hostTokens: ['depop'],
+    officialDomains: ['depop.com'],
+  },
+  {
+    id: 'vinted',
+    label: 'Vinted',
+    mention: /\bvinted\b/i,
+    hostTokens: ['vinted'],
+    officialDomains: ['vinted.com', 'vinted.net'],
+    countryDomains: true,
+  },
+  {
+    id: 'mercari',
+    label: 'Mercari',
+    mention: /\bmercari\b/i,
+    hostTokens: ['mercari'],
+    officialDomains: ['mercari.com', 'mercdn.net'],
+    countryDomains: true,
+  },
+  {
+    id: 'ebay',
+    label: 'eBay',
+    mention: /\bebay\b/i,
+    hostTokens: ['ebay'],
+    officialDomains: ['ebay.com', 'ebayimg.com', 'ebaystatic.com', 'ebay.us'],
+    countryDomains: true,
+  },
+  {
+    id: 'etsy',
+    label: 'Etsy',
+    mention: /\betsy\b/i,
+    hostTokens: ['etsy'],
+    officialDomains: ['etsy.com', 'etsystatic.com', 'etsy.me'],
+  },
+  {
+    id: 'xaman',
+    label: 'Xaman',
+    mention: /\bxaman\b|\bxumm\b/i,
+    hostTokens: ['xaman', 'xumm'],
+    officialDomains: ['xaman.app', 'xumm.app', 'xrpl-labs.com'],
+  },
   {
     // The platform itself (AGL-3365). A marketplace listing, a page or an
     // email that wears the platform's name — "Aglyn Support", a link to

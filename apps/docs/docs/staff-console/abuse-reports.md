@@ -340,6 +340,82 @@ workspace and account locks as `abuse` at [Lockdown](./lockdown.md). **To lift i
 lift the three locks there: the org, the site and the user, each by the id the alert
 and the row name.
 
+### The account screen {#account-screen}
+
+The page and email screens judge **content**, so an actor who has built nothing yet
+passes both. On 2026-12-02 a workspace and site named `depop`, made from a hosting
+company's IP by a throwaway-looking account, had only an untouched starter page and an
+empty campaign draft. Only a person's daily sweep caught it. The account screen judges
+the **account and the names it chose** instead, so no person has to.
+
+**When it runs.** On the same fifteen-minute tick that places page holds
+(`/api/admin/security-holds`). Every workspace created in the last few hours, or that
+gained a site, is judged once. It is judged again only when what was read changes: a
+new site, a new sign-in IP or a rename. Each review is recorded in
+`accountScreenReviews/{orgId}`, with the owner's sign-in IPs. That is what lets a later
+account be matched to the network of one banned since, because a locked account's
+sign-in records are not kept. Nothing runs on the sign-up path, so the screen can never
+slow or block a sign-up.
+
+**What it reads.**
+
+| Signal | Weight | Example |
+| -- | -- | -- |
+| A sign-in IP on the known-bad list (`ipPrefixes` in settings) | strong | the wetaxus phisher's 185.195.232.213 |
+| A sign-in IP on the same network (/24, or /48 for IPv6) as an account banned for `abuse` | strong | Seins, 11/19 |
+| A workspace or site name that **is** a brand from the phishing screen's list | brand | `depop`, `Depop Shop` |
+| The same, as a typosquat (letter swaps undone: `l`/`1`↔`i`, `0`→`o`, `rn`→`m`) | brand | `vlnted` |
+| A brand beside a word that claims to act for it | brand | `depop-support`, `Vinted Seller Support` |
+| A name that only mentions a brand | soft | `Vintage finds, also on Etsy` |
+| A name built from two or more lure words | soft | `Secure Document Portal` |
+| A sign-in IP on a hosting provider's network (`hostingPrefixes`) | soft | an Estonian VPS range |
+| A throwaway-looking account | soft | digits or random letters in the address, or a display name that shares nothing with it |
+
+A brand that is an ordinary word (Apple, Amazon) counts only when it is the whole
+name, so `Apple Pie Bakery` is never read as Apple.
+
+**What it does.**
+
+- **Hold:** a strong signal, or a brand signal plus any other signal. It files an
+  urgent row (source `account-screen`, reference `AS-…`) and places a `security` hold.
+  The hold covers the workspace, **every** site (as a takedown) and the owner account.
+  Unlike a page hold, **nothing is emailed to the owners**, as with the sweep's
+  precautionary holds. The person sees the lock notice and its `LK-…` appeal reference
+  when they sign in. Audit rows name `system:account-screen`. Staff get the **Automatic
+  security hold from the account screen** alert.
+- **Review:** a brand signal alone, or two soft signals. It files a high-severity row
+  and raises the **New workspace to review (account screen)** alert. Nothing is locked.
+- **Clear:** only the review record is written.
+
+**Where a person keeps the last word.**
+
+- A workspace 14 or more days old is only ever flagged for review, never held.
+- A row you dismissed is never escalated to a hold by a later review.
+- A row you closed is not re-opened for a review.
+- The house workspace, staff-owned workspaces and workspaces already locked are never
+  judged.
+
+**Confirm or lift it** exactly as for a page hold: re-place the workspace and account
+locks as `abuse` at [Lockdown](./lockdown.md), or lift them all there. Then save the
+row.
+
+**Settings** live in `platformSettings/accountScreen`. Every field is optional, and an
+install with no document runs the screen with empty lists. The name and identity
+signals still apply, and no operator's data is shipped in the code:
+
+| Field | Default | What it does |
+| -- | -- | -- |
+| `enabled` | `true` | `false` stops the screen. |
+| `holdEnabled` | `true` | `false` files rows and alerts but never holds. |
+| `ipPrefixes` | `[]` | Known-bad sign-in addresses or prefixes (`2.27.243.`). Add the IPs of each account you ban. |
+| `hostingPrefixes` | `[]` | Hosting-provider address prefixes you have seen abuse come from. |
+| `lookbackHours` | `6` | How far back each run looks for new workspaces and sites. |
+| `maxPerRun` | `40` | The most workspaces one run judges. |
+
+The brand list is the phishing screen's (`outbound-phishing-screen.ts`). Depop, Vinted,
+Mercari, eBay, Etsy and Xaman were added with this screen, so those names are now also
+refused as subdomains.
+
 ### Names and domains {#names-and-domains}
 
 - **Subdomains.** Creating or renaming a site to a brand's name or a lookalike
