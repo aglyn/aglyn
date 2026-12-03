@@ -132,15 +132,17 @@ notification an intake phishing report raises, once per row.
 | Site redirects that send visitors to another website | When the redirect would fire | The rule does not fire, and the address answers as if it had no rule. The row names the redirect and its source path. |
 | Live pages' outside links | Once a day, against Google Web Risk ([below](#web-risk)) | A page whose link was listed after it went live goes back through the page review. |
 
-A page row names the page by what it is and the route it serves, never by the
-site's root address:
+A page row names the page by what it is, never by the site's root address and
+never by a route pattern such as `/videos/:slug`:
 
-- a page, such as `the "Pricing" page (/pricing)`;
-- a collection list template, such as `(/blog)`;
-- a collection or product entry template, such as `(/videos/:slug)`, with the entry
-  address that was being shown;
+- a page, such as `the "Pricing" page`, with its address;
+- a collection list template, such as `the "Blog list" list template`;
+- a collection or product entry template, such as `the "Video detail" template`, with the
+  entry address that was being shown;
 - an experiment variant, together with its page;
 - an error page.
+
+A page with no name is named by its address, such as `the page /pricing`.
 
 When the flagged content comes from a shared layout or component rather than the page
 itself, the row names that layout or component and how many pages use it. **Open in
