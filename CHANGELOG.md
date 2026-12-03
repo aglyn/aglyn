@@ -22,6 +22,7 @@ content on the marketing site and is written separately.
 
 ### Documentation
 
+- setup guides live beside their topics, not under a printables section ([AGL-4268](https://linear.app/aglyn/issue/AGL-4268))
 - a web page for every printable guide, grouped by topic ([AGL-4268](https://linear.app/aglyn/issue/AGL-4268))
 - printable PDF setup guides page and download cards ([AGL-4268](https://linear.app/aglyn/issue/AGL-4268))
 
