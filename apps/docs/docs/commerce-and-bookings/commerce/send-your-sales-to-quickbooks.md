@@ -1,8 +1,7 @@
 ---
-slug: /guides/printable-setup-guides/send-your-sales-to-quickbooks
-sidebar_position: 4
+sidebar_position: 20.5
 title: "Connect Aglyn to QuickBooks Online"
-sidebar_label: "QuickBooks Online"
+sidebar_label: "Send your sales to QuickBooks"
 description: "Send every Aglyn sale, refund, fee and payout to QuickBooks Online, posted to the accounts you choose, with nothing to type in. Step by step, plus a PDF."
 keywords:
   - "QuickBooks Online integration"
@@ -121,7 +120,7 @@ Every step above is in the PDF, laid out to print on letter paper or to send to 
 
 ## Related
 
-- [Connect QuickBooks Online (full reference)](../../../commerce-and-bookings/commerce/connect-quickbooks-online.md)
-- [Connect Xero](../../../commerce-and-bookings/commerce/connect-xero.md)
-- [Other accounting software](../../../commerce-and-bookings/commerce/connect-other-accounting-software.md)
-- [All printable setup guides](/guides/printable-setup-guides)
+- [Connect QuickBooks Online (full reference)](/commerce-and-bookings/commerce/connect-quickbooks-online)
+- [Connect Xero](/commerce-and-bookings/commerce/connect-xero)
+- [Other accounting software](/commerce-and-bookings/commerce/connect-other-accounting-software)
+- [All setup guides, with PDF downloads](/guides/setup-guides)

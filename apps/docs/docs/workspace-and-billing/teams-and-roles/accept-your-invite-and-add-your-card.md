@@ -1,6 +1,5 @@
 ---
-slug: /guides/printable-setup-guides/accept-your-invite-and-add-your-card
-sidebar_position: 1
+sidebar_position: 2.5
 title: "Accept your Aglyn invite and start your plan"
 sidebar_label: "Accept your invite"
 description: "Was your Aglyn site built for you? Open the invitation, sign in, find your workspace and start your plan on Billing. Step by step, with a printable PDF."
@@ -86,7 +85,7 @@ A code takes money off what the window shows, for as long as it says. Usage past
 
 :::tip[You’re the owner]
 
-Owners hold the workspace, every site in it, and its billing, and only the owner can connect the bank account for payments. That’s next: see [Set up payments and sales tax](/guides/printable-setup-guides/turn-on-payments-and-sales-tax).
+Owners hold the workspace, every site in it, and its billing, and only the owner can connect the bank account for payments. That’s next: see [Set up payments and sales tax](/commerce-and-bookings/commerce/turn-on-payments-and-sales-tax).
 
 :::
 
@@ -104,7 +103,7 @@ Every step above is in the PDF, laid out to print on letter paper or to send to 
 
 ## Related
 
-- [Invite teammates](../../../workspace-and-billing/teams-and-roles/invite-teammates.md)
-- [Billing and plans](../../../workspace-and-billing/billing-and-plans/overview.md)
-- [Set up payments and sales tax](/guides/printable-setup-guides/turn-on-payments-and-sales-tax)
-- [All printable setup guides](/guides/printable-setup-guides)
+- [Invite teammates](/workspace-and-billing/teams-and-roles/invite-teammates)
+- [Billing and plans](/workspace-and-billing/billing-and-plans/overview)
+- [Set up payments and sales tax](/commerce-and-bookings/commerce/turn-on-payments-and-sales-tax)
+- [All setup guides, with PDF downloads](/guides/setup-guides)

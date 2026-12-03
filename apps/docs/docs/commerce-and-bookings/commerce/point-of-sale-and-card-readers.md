@@ -1,8 +1,7 @@
 ---
-slug: /guides/printable-setup-guides/point-of-sale-and-card-readers
-sidebar_position: 3
+sidebar_position: 3.4
 title: "Set up Aglyn POS and card readers"
-sidebar_label: "POS and card readers"
+sidebar_label: "Set up POS and card readers"
 description: "Set up your Aglyn point of sale: know your register, order and pair card readers, and make your first in-person sale. Step by step, with a printable PDF."
 keywords:
   - "point of sale setup"
@@ -46,7 +45,7 @@ A second register, $89 a month, is only for when another station needs its own s
 
 :::tip[Card payments need payments set up first]
 
-Cash works from day one. Card payments, at the counter or online, start working once your payments and sales tax are set up: see [Set up payments and sales tax](/guides/printable-setup-guides/turn-on-payments-and-sales-tax).
+Cash works from day one. Card payments, at the counter or online, start working once your payments and sales tax are set up: see [Set up payments and sales tax](/commerce-and-bookings/commerce/turn-on-payments-and-sales-tax).
 
 :::
 
@@ -116,7 +115,7 @@ Every step above is in the PDF, laid out to print on letter paper or to send to 
 
 ## Related
 
-- [POS hardware](../../../commerce-and-bookings/commerce/pos-hardware.md)
-- [POS and reservations](../../../commerce-and-bookings/commerce/pos-and-reservations.md)
-- [Running the register](../../../commerce-and-bookings/commerce/pos-operations.md)
-- [All printable setup guides](/guides/printable-setup-guides)
+- [POS hardware](/commerce-and-bookings/commerce/pos-hardware)
+- [POS and reservations](/commerce-and-bookings/commerce/pos-and-reservations)
+- [Running the register](/commerce-and-bookings/commerce/pos-operations)
+- [All setup guides, with PDF downloads](/guides/setup-guides)

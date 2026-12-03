@@ -1,8 +1,7 @@
 ---
-slug: /guides/printable-setup-guides/send-quotes-and-proofs
-sidebar_position: 2
+sidebar_position: 3.15
 title: "Send quotes and proofs customers pay online"
-sidebar_label: "Quotes and proofs"
+sidebar_label: "Send quotes and proofs"
 description: "Price a job, attach a proof and send one private link: your customer approves and pays on the same page, and it becomes an order. With a printable PDF."
 keywords:
   - "send a quote online"
@@ -88,7 +87,7 @@ You hear about it right away, in Aglyn and by email: **Proof approved** or **Rej
 
 Your customer clicks **Pay** on the same page and pays by card or a wallet such as Apple Pay. The paid quote becomes an order with the same number: your customer gets a receipt, you’re notified, and it shows in **Products › Orders**.
 
-Paying online needs your payments and sales tax set up first: see [Set up payments and sales tax](/guides/printable-setup-guides/turn-on-payments-and-sales-tax). Until then, the quote tells you what’s missing.
+Paying online needs your payments and sales tax set up first: see [Set up payments and sales tax](/commerce-and-bookings/commerce/turn-on-payments-and-sales-tax). Until then, the quote tells you what’s missing.
 
 ### Approve the proof before paying
 
@@ -138,7 +137,7 @@ Every step above is in the PDF, laid out to print on letter paper or to send to 
 
 ## Related
 
-- [Quotes and proofs (full reference)](../../../commerce-and-bookings/commerce/quotes-and-proofs.md)
-- [Orders and returns](../../../commerce-and-bookings/commerce/orders-and-returns.md)
-- [Set up payments and sales tax](/guides/printable-setup-guides/turn-on-payments-and-sales-tax)
-- [All printable setup guides](/guides/printable-setup-guides)
+- [Quotes and proofs (full reference)](/commerce-and-bookings/commerce/quotes-and-proofs)
+- [Orders and returns](/commerce-and-bookings/commerce/orders-and-returns)
+- [Set up payments and sales tax](/commerce-and-bookings/commerce/turn-on-payments-and-sales-tax)
+- [All setup guides, with PDF downloads](/guides/setup-guides)

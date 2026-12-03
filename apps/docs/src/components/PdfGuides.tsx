@@ -125,7 +125,7 @@ export function PdfGuideDownload({ guide: key }: { guide: string }) {
   );
 }
 
-/** The guides on one topic, as a grid of covers, for the printable guides page. */
+/** The guides on one topic, as a grid of covers, for the setup guides page. */
 export function PdfGuideGrid({ topic }: { topic: PdfGuideTopic }) {
   return (
     <div className="pdf-guide-library__grid">

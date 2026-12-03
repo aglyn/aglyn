@@ -1,8 +1,7 @@
 ---
-slug: /guides/printable-setup-guides/connect-your-domain
-sidebar_position: 1
+sidebar_position: 2.1
 title: "How to connect your domain to Aglyn"
-sidebar_label: "Connect your domain (any registrar)"
+sidebar_label: "Connect a domain, step by step"
 description: "Point a domain from any registrar at your Aglyn site: add two DNS records, verify and go live in about 15 minutes. Step by step, with a free printable PDF."
 keywords:
   - "connect domain to Aglyn"
@@ -154,7 +153,7 @@ Every step above is in the PDF, laid out to print on letter paper or to send to 
 
 ## Related
 
-- [Connect a domain (full reference)](../../../building-sites/custom-domains/connect-a-domain.md)
-- [Troubleshoot a custom domain](../../../building-sites/custom-domains/troubleshooting.md)
-- [Buy a domain in Aglyn](../../../building-sites/custom-domains/buy-a-domain.md)
-- [All printable setup guides](/guides/printable-setup-guides)
+- [Connect a domain (full reference)](/building-sites/custom-domains/connect-a-domain)
+- [Troubleshoot a custom domain](/building-sites/custom-domains/troubleshooting)
+- [Buy a domain in Aglyn](/building-sites/custom-domains/buy-a-domain)
+- [All setup guides, with PDF downloads](/guides/setup-guides)

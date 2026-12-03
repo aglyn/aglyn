@@ -1,8 +1,7 @@
 ---
-slug: /guides/printable-setup-guides/connect-your-domain-from-squarespace
-sidebar_position: 3
+sidebar_position: 2.3
 title: "Connect a Squarespace domain to Aglyn"
-sidebar_label: "Squarespace domain"
+sidebar_label: "Connect a Squarespace domain"
 description: "Keep your domain at Squarespace and point it at Aglyn: remove the Squarespace defaults, add two DNS records, verify. Step by step, plus a printable PDF."
 keywords:
   - "connect Squarespace domain"
@@ -183,7 +182,7 @@ Every step above is in the PDF, laid out to print on letter paper or to send to 
 
 ## Related
 
-- [Switch from Squarespace](../../switching-to-aglyn/switch-from-squarespace.md)
-- [Connect a domain (full reference)](../../../building-sites/custom-domains/connect-a-domain.md)
-- [Troubleshoot a custom domain](../../../building-sites/custom-domains/troubleshooting.md)
-- [All printable setup guides](/guides/printable-setup-guides)
+- [Switch from Squarespace](/guides/switching-to-aglyn/switch-from-squarespace)
+- [Connect a domain (full reference)](/building-sites/custom-domains/connect-a-domain)
+- [Troubleshoot a custom domain](/building-sites/custom-domains/troubleshooting)
+- [All setup guides, with PDF downloads](/guides/setup-guides)
