@@ -229,7 +229,9 @@ export const CORE_OPERATOR_ALERTS: readonly OperatorAlertDefinition[] = [
   },
   {
     // A new workspace the account screen wants a person to look at, but
-    // not enough to lock a stranger out on (AGL-4267).
+    // not enough to lock a stranger out on (AGL-4267). Its row is filed as
+    // high, not urgent, so it rides the generic operator alert at the tier's
+    // level rather than the urgent-abuse notification.
     type: 'security.accountScreenReview',
     label: 'New workspace to review (account screen)',
     description:
@@ -243,7 +245,6 @@ export const CORE_OPERATOR_ALERTS: readonly OperatorAlertDefinition[] = [
     delivery: 'immediate',
     dedupeWindowMinutes: DAY,
     defaultEnabled: true,
-    notificationType: 'system.abuseReportUrgent',
   },
   {
     type: 'security.paymentFraudHold',
