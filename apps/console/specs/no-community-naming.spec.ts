@@ -199,6 +199,19 @@ const ALLOWED = new Map<string, string>([
       'Forum meaning throughout; verified no occurrence is marketplace-sense.',
   ],
   [
+    'libs/shared/util/email/src/lib/outbound-phishing-screen.ts',
+    'The outbound phishing screen (AGL-4270) matches a PHISHER’S words, not ' +
+      'ours: a brandless lure says "our marketplace community" to pose as a ' +
+      'platform. The word is a pattern the screen must catch in tenant mail, ' +
+      'never Aglyn naming anything, and renaming it would blind the screen.',
+  ],
+  [
+    'libs/shared/util/email/src/lib/outbound-phishing-screen.spec.ts',
+    'The screen’s tests (AGL-4270): the verbatim lure the rule exists for ' +
+      '("our marketplace community") and a merchant newsletter that must pass. ' +
+      'Quoted tenant mail, not Aglyn naming.',
+  ],
+  [
     'apps/docs/docs/workspace-and-billing/support-and-community.md',
     'The forum’s own documentation page.',
   ],
