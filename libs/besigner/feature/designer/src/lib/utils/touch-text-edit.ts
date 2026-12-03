@@ -52,6 +52,53 @@ export function isTouchPointer(event: Event): boolean {
   return type === 'touch' || type === 'pen'
 }
 
+/**
+ * Whether a press landed on nothing at all (AGL-4269): its target is the
+ * document or its root element rather than anything drawn on the page.
+ *
+ * The iPad web view sends one of these at the start of some trackpad clicks:
+ * a `pointerdown` typed "mouse", aimed at `<html>`, with no position, ahead of
+ * the real press. The page covers the whole viewport, so no real press ever
+ * targets the root, and reading this one as a click away ended the edit
+ * under every double-click or drag meant to select its text.
+ */
+export function isPressOnNothing(event: Event): boolean {
+  const target = event.target as Node | null
+  if (!target) return true
+  if (target.nodeType === 9) return true // DOCUMENT_NODE
+  const doc = target.ownerDocument
+  return Boolean(doc && target === doc.documentElement)
+}
+
+/**
+ * Remembers which kind of pointer the author is using, for the layout of the
+ * NEXT edit (AGL-4269).
+ *
+ * Fed every `pointerdown` and `pointerup` on the page, and the latest real
+ * one wins. Both, not only the press: the iPad web view delivers a trackpad
+ * click through its touch pipeline, so the first click of a trackpad
+ * double-click reads as a finger's `pointerdown`, and its second click may
+ * bring no `pointerdown` at all. What is typed "mouse" there is the release
+ * that ends the double-click, which is the last pointer event before the
+ * `dblclick` that opens the edit. A finger's double-tap ends on a finger's
+ * release, so it still reads as touch.
+ */
+export class PointerKindTracker {
+  private touch: boolean | undefined = undefined
+
+  note(event: Event): void {
+    if (isPressOnNothing(event)) return
+    const type = (event as PointerEvent).pointerType
+    if (!type) return
+    this.touch = isTouchPointer(event)
+  }
+
+  /** Whether the latest pointer was a finger; undefined before any. */
+  get lastWasTouch(): boolean | undefined {
+    return this.touch
+  }
+}
+
 /** Whether the device's main pointer is a finger (a phone or a tablet). */
 export function prefersTouchEditing(win: Window | undefined): boolean {
   if (!win || typeof win.matchMedia !== 'function') return false
@@ -251,4 +298,79 @@ export function placeDockedToolbar(
     top: Math.max(area.top, edge === 'top' ? top : bottom),
     maxWidth: Math.max(0, area.width - gap * 2),
   }
+}
+
+/** Whether an `overflow` value cuts off what spills out ('' = unset). */
+function clips(overflow: string): boolean {
+  return overflow !== '' && overflow !== 'visible'
+}
+
+/** The part of `a` that is also inside `b`; empty when they do not meet. */
+function intersect(a: VisibleArea, b: Box): VisibleArea {
+  const left = Math.max(a.left, b.left)
+  const top = Math.max(a.top, b.top)
+  const right = Math.min(a.left + a.width, b.left + b.width)
+  const bottom = Math.min(a.top + a.height, b.top + b.height)
+  return {
+    left,
+    top,
+    width: Math.max(0, right - left),
+    height: Math.max(0, bottom - top),
+  }
+}
+
+/**
+ * The part of the page `element` can be seen through: the intersection of
+ * every ancestor that clips its content (AGL-4269). For a canvas overlay it
+ * is the canvas's own visible box, inside the editor chrome around it.
+ */
+export function readClippingBox(
+  element: Element | null | undefined,
+): VisibleArea | undefined {
+  const win = element?.ownerDocument?.defaultView
+  if (!element || !win) return undefined
+  let box: VisibleArea | undefined
+  for (
+    let el: Element | null = element;
+    el && el !== element.ownerDocument.body;
+    el = el.parentElement
+  ) {
+    const style = win.getComputedStyle(el)
+    if (!clips(style.overflowX) && !clips(style.overflowY)) continue
+    const rect = el.getBoundingClientRect()
+    const next = {
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+    }
+    box = box ? intersect(box, next) : next
+  }
+  return box
+}
+
+/**
+ * Where a finger's toolbar may dock (AGL-4269): the visible area, cut down to
+ * the canvas the text is on.
+ *
+ * The editor overlay paints inside the canvas, under the editor's own chrome
+ * that borders it — the element breadcrumb along the bottom and the panels
+ * at the sides. Docked to the bare visible area, the toolbar slid under that
+ * chrome whenever nothing covered the bottom of the screen: an iPad with a
+ * hardware keyboard and no iOS suggestion strip showed half a toolbar under
+ * the breadcrumb, and its first buttons under the left panel. Inside the
+ * canvas it is clear of both, and a keyboard still pushes it up, because the
+ * visible area already stops at the keyboard.
+ *
+ * A canvas too short to hold the toolbar (or none at all) leaves the visible
+ * area as it is: covered chrome is better than no toolbar.
+ */
+export function dockingArea(
+  area: VisibleArea,
+  canvas: VisibleArea | undefined,
+  minHeight: number,
+): VisibleArea {
+  if (!canvas) return area
+  const inside = intersect(area, canvas)
+  return inside.height >= minHeight && inside.width > 0 ? inside : area
 }

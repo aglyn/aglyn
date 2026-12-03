@@ -83,6 +83,16 @@ actor `system:page-screen`. Confirm it by re-placing the workspace and account l
 as `abuse` here, or lift all three if it is a false positive. See
 [the automatic security hold](./abuse-reports.md#security-hold).
 
+### The account-screen hold {#account-screen-hold}
+
+The third lock the platform places by itself is the **account screen's** hold. A new
+workspace whose name is a brand or a typosquat of one, with a second signal, is held.
+So is one whose owner signed in from a known-bad network or a banned account's network.
+It locks the workspace, every site (as a `takedown`) and the owner account as
+`security`, with **Email the owners** off. Its audit rows name the actor
+`system:account-screen`. Confirm it by re-placing it as `abuse` here, or lift it if it
+is a false positive. See [the account screen](./abuse-reports.md#account-screen).
+
 ### The payment-fraud hold {#payment-fraud-hold}
 
 The other lock the platform places by itself is for **payment fraud on a

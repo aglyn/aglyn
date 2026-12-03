@@ -559,7 +559,7 @@ describe('naming the held page', () => {
     expect(notified()).toMatchObject({
       kind: 'page-held',
       item: {
-        label: 'the "Review file" page (/reviewfile)',
+        label: 'the "Review file" page',
         path: '/host-1/screens/screen-1/versions/v2/view',
       },
       page: { kind: 'screen', visitorView: 'not-found' },
@@ -581,14 +581,14 @@ describe('naming the held page', () => {
     })
     const row = pageRow() as Record<string, any>
     expect(notified().item).toEqual({
-      label: 'the "Video detail" template (/videos/:slug)',
+      label: 'the "Video detail" template',
       path: '/host-1/screens/IhmjX3ymSg/versions/v2/view',
     })
     expect(notified().page).toMatchObject({ kind: 'entry-template', visitorView: 'built-in-design' })
     expect(row['url']).toMatch(/^https:\/\/harborview\.[^/]+\/videos\/intro$/)
     expect(row['url']).not.toMatch(/\/$/)
-    expect(row['heldSend']['subject']).toBe('the "Video detail" template (/videos/:slug)')
-    expect(row['details']).toContain('the "Video detail" template (/videos/:slug) of "Harbor View Hotel".')
+    expect(row['heldSend']['subject']).toBe('the "Video detail" template')
+    expect(row['details']).toContain('the "Video detail" template of "Harbor View Hotel".')
     expect(row['details']).toMatch(/Found while showing https:\/\/harborview\.[^/]+\/videos\/intro\./)
     expect(row['heldPage']['subject']).toMatchObject({ kind: 'entry-template', route: '/videos/:slug' })
   })
@@ -597,7 +597,7 @@ describe('naming the held page', () => {
     young()
     store.set('hosts/host-1/collections/c1', { slug: 'blog', displayName: 'Blog', listScreenId: 'list-1' })
     await reviewAs('list-1', { screen: { displayName: 'Blog list' } })
-    expect(notified().item.label).toBe('the "Blog list" list template (/blog)')
+    expect(notified().item.label).toBe('the "Blog list" list template')
     expect(notified().page).toMatchObject({ kind: 'list-template', visitorView: 'built-in-design' })
   })
 
@@ -611,7 +611,7 @@ describe('naming the held page', () => {
       ],
     })
     expect(notified().item).toEqual({
-      label: 'the "About" page (/reviewfile)',
+      label: 'the "About" page',
       path: '/host-1/layouts/main',
     })
     expect(notified().page.source).toMatchObject({ type: 'layout', id: 'main', name: 'Main' })
@@ -652,7 +652,7 @@ describe('naming the held page', () => {
       screen: { displayName: 'Pricing' },
       variant: { experimentId: 'exp-1', variantId: 'b', name: 'B' },
     })
-    expect(notified().item.label).toBe('variant "B" of the "Pricing" page (/reviewfile)')
+    expect(notified().item.label).toBe('variant "B" of the "Pricing" page')
     expect(notified().page).toMatchObject({ kind: 'variant', visitorView: 'published-version' })
   })
 
@@ -663,7 +663,7 @@ describe('naming the held page', () => {
     })
     expect(notified()).toMatchObject({
       kind: 'page-flagged',
-      item: { label: 'the "Video detail" template (/videos/:slug)' },
+      item: { label: 'the "Video detail" template' },
       page: { kind: 'entry-template', visitorView: 'live' },
     })
     expect(String(pageRow()?.['details'])).toMatch(/^LIVE: the "Video detail" template/)

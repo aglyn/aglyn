@@ -99,6 +99,7 @@ import {
   normalizeReputationLink,
   pickReputationUrls,
   setLinkReputationLookup,
+  setShortLinkFetch,
 } from '@aglyn/shared-util-email/link-reputation'
 import { boundedAwait } from '@aglyn/shared-util-http/bounded-await'
 import { getApp } from 'firebase-admin/app'
@@ -606,6 +607,12 @@ export async function reapExpiredWebRiskUrlVerdicts(
   }
 }
 
+/** One shortener hop's HEAD; the shared resolver's own deadline is the outer bound. */
+const SHORT_LINK_HEAD_TIMEOUT_MS = 2_000
+
+/** What a HEAD that never answered reads as: no `location`, so no redirect. */
+const NO_REDIRECT = { status: 0, headers: { get: (): string | null => null } }
+
 /**
  * Puts this lookup behind the shared screen's reputation seam, so the send
  * seam (`screenTenantMessage`) asks it. Called by
@@ -616,4 +623,27 @@ export function installLinkReputationLookup(): void {
   setLinkReputationLookup((hosts, options) =>
     lookupLinkReputation(hosts, { deadlineMs: options?.deadlineMs, urls: options?.urls }),
   )
+  // And the HEAD a shortened link is resolved with (AGL-4270). The shared
+  // resolver only ever hands it a public shortener's address, and bounds it
+  // with its own deadline; never cached, so a re-pointed link is re-read.
+  // Behind boundedAwait like every network call a tenant render can reach
+  // (AGL-3569): the screen runs on sends a page action can trigger. A
+  // request that outlives the deadline reads as "no redirect", the same answer
+  // as a link that never resolves.
+  if (typeof setShortLinkFetch === 'function') {
+    setShortLinkFetch(async (url, init) => {
+      const response = await boundedAwait(
+        (signal) =>
+          fetch(url, {
+            ...init,
+            cache: 'no-store',
+            signal: AbortSignal.any ? AbortSignal.any([init.signal, signal]) : signal,
+          }),
+        SHORT_LINK_HEAD_TIMEOUT_MS,
+        null,
+        'web-risk.short-link-head',
+      )
+      return response ?? NO_REDIRECT
+    })
+  }
 }

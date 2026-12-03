@@ -368,3 +368,62 @@ describe('an automatic security hold', () => {
     expect(mockOrgLocks).toEqual([])
   })
 })
+
+describe('an account-screen hold (AGL-4267)', () => {
+  const ACCOUNT_HOLD = {
+    ...HOLD,
+    source: 'account-screen',
+    orgId: 'org-squat',
+    hostId: 'host-a',
+    hostIds: ['host-a'],
+    accountUid: 'owner-9',
+    screenId: '',
+    versionId: '',
+    signals: [],
+    pageLabel: 'The account screen',
+    reviewId: 'review-acct',
+    reference: 'AS-REVIEWACCT',
+    evidence: 'The workspace name "depop" is the brand Depop.',
+  }
+
+  beforeEach(() => {
+    mockStore = {
+      'securityHolds/org-squat': { ...ACCOUNT_HOLD },
+      // A second site appeared after the screen judged the workspace.
+      'orgs/org-squat': { name: 'depop', ownerUid: 'owner-9', hosts: { 'host-a': true, 'host-b': true } },
+      'orgs/org-squat/members/owner-9': { role: 'owner' },
+      'hosts/host-a': { name: 'depop' },
+      'hosts/host-b': { name: 'depop two' },
+    }
+  })
+
+  it('locks the workspace, every site as a takedown and the judged account, as security, emailing nobody', async () => {
+    const sweep = await applyPendingSecurityHolds(mockFirestore)
+    expect(sweep).toMatchObject({ applied: 1, failed: 0 })
+    expect(mockHostLocks.map((lock) => lock['hostId']).sort()).toEqual(['host-a', 'host-b'])
+    expect(mockStore['lockdowns/user--owner-9']).toMatchObject({
+      reason: 'security',
+      actorUid: 'system:account-screen',
+    })
+    expect(mockNotices.every((notice) => notice['emailOwners'] === false)).toBe(true)
+  })
+
+  it('names the account screen as the actor on every audit row, and raises its own alert', async () => {
+    await applyPendingSecurityHolds(mockFirestore)
+    expect(mockAuditRows.length).toBe(4)
+    for (const row of mockAuditRows) {
+      expect(row['actorUid']).toBe('system:account-screen')
+      expect(row['after']).toMatchObject({ via: 'account-security-hold', reason: 'security' })
+      expect(row['note']).toContain('account screen')
+      expect(row['note']).toContain('AS-REVIEWACCT')
+    }
+    expect(mockAlerts.map((alert) => alert.type)).toEqual(['security.accountSecurityHold'])
+  })
+
+  it('falls back to the owner when the judged account is no longer a member', async () => {
+    mockStore['securityHolds/org-squat'] = { ...ACCOUNT_HOLD, accountUid: 'stranger' }
+    await applyPendingSecurityHolds(mockFirestore)
+    expect(mockStore['lockdowns/user--stranger']).toBeUndefined()
+    expect(mockStore['lockdowns/user--owner-9']).toMatchObject({ reason: 'security' })
+  })
+})

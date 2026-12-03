@@ -19,6 +19,7 @@ import {
   brandClaimedByName,
   brandForSubdomainLabel,
   describePhishingScreenSignals,
+  isPublicUrlShortenerHost,
   linkHostsIn,
   lookalikeBrandForHost,
   OUTBOUND_REVIEW_YOUNG_DAYS,
@@ -770,5 +771,140 @@ describe('a lookalike on a vendor account subdomain (2026-09-28 aglyn.com outage
     const lure = { code: 'lookalike-link', brand: 'poshmark', host: 'poshmark.id63835663.shop' }
     expect(phishingSignalTier(lure)).toBe('strong')
     expect(signalsThatHold([lure], { ageDays: 400 })).toEqual([lure])
+  })
+})
+
+describe('a brandless marketplace lure behind a shortener (AGL-4270)', () => {
+  // The 2026-12-01 message, as sent: no brand, no prefilled address, and the
+  // kit's host behind a public shortener.
+  const LURE =
+    "Hello, Thank you for joining our marketplace community! We're pleased to welcome you as a seller. " +
+    "Your registration has been received, and there's just one final step before your seller account is ready to use. " +
+    'To continue with the setup, visit the official seller registration page: https://vo.la/SeaKAke ' +
+    "Once your setup is complete, you'll be able to access your seller dashboard and start getting your store ready. " +
+    'Kind regards, The Marketplace Team'
+  const YOUNG_SHOP = {
+    ownNames: ['Northwind Goods', 'northwind'],
+    ownDomains: ['northwind.aglyn.app', 'northwindgoods.com'],
+  }
+
+  it('holds the incident’s message for a young workspace, on both brandless shapes', () => {
+    const verdict = screenOutboundEmail({ subject: '12321', bodies: [LURE], ...YOUNG_SHOP })
+    expect(verdict.hold).toBe(true)
+    expect(verdict.signals.map((signal) => signal.code)).toEqual([
+      'shortener-account-link',
+      'platform-lure-link',
+    ])
+    expect(verdict.signals[0]).toMatchObject({ code: 'shortener-account-link', host: 'vo.la' })
+    expect(verdict.signals[1]).toMatchObject({
+      code: 'platform-lure-link',
+      claim: 'our marketplace community',
+      host: 'vo.la',
+    })
+    expect(signalsThatHold(verdict.signals, { ageDays: 3 })).toHaveLength(2)
+  })
+
+  it('is soft: an established workspace and owed mail are not held by it', () => {
+    const verdict = screenOutboundEmail({ subject: '12321', bodies: [LURE], ...YOUNG_SHOP })
+    for (const signal of verdict.signals) expect(phishingSignalTier(signal)).toBe('soft')
+    expect(signalsThatHold(verdict.signals, { ageDays: 400 })).toEqual([])
+    expect(signalsThatHold(verdict.signals, { ageDays: 3, owed: true })).toEqual([])
+  })
+
+  it('reads where the shortener lands, when the send path resolved it', () => {
+    const verdict = screenOutboundEmail({
+      subject: '12321',
+      bodies: [LURE],
+      ...YOUNG_SHOP,
+      resolvedLinks: { 'https://vo.la/SeaKAke': 'https://activitystatus-check7.com/seller/' },
+    })
+    expect(verdict.signals).toContainEqual(
+      expect.objectContaining({
+        code: 'shortener-account-link',
+        host: 'vo.la',
+        target: 'activitystatus-check7.com',
+      }),
+    )
+    expect(verdict.signals).toContainEqual(
+      expect.objectContaining({ code: 'platform-lure-link', host: 'activitystatus-check7.com' }),
+    )
+  })
+
+  it('holds a shortener that lands on a lookalike for EVERY workspace', () => {
+    const verdict = screenOutboundEmail({
+      subject: 'Your order',
+      bodies: ['Track it here: https://bit.ly/3xYz'],
+      ...YOUNG_SHOP,
+      resolvedLinks: { 'https://bit.ly/3xYz': 'https://paypal-secure-check.com/login' },
+    })
+    expect(verdict.signals).toContainEqual({
+      code: 'lookalike-link',
+      brand: 'paypal',
+      host: 'paypal-secure-check.com',
+    })
+    expect(signalsThatHold(verdict.signals, { ageDays: 900 })).toHaveLength(1)
+  })
+
+  it('holds the platform lure without a shortener, when its link leaves the site', () => {
+    const verdict = screenOutboundEmail({
+      subject: 'Welcome',
+      bodies: [LURE.replace('https://vo.la/SeaKAke', 'https://activitystatus-check7.com/register')],
+      ...YOUNG_SHOP,
+    })
+    expect(verdict.signals.map((signal) => signal.code)).toEqual(['platform-lure-link'])
+  })
+
+  it('holds a shortened link beside account wording alone', () => {
+    const verdict = screenOutboundEmail({
+      subject: 'Action needed',
+      bodies: ['Please verify your account within 24 hours: https://bit.ly/4abcd'],
+      ...YOUNG_SHOP,
+    })
+    expect(verdict.signals.map((signal) => signal.code)).toContain('shortener-account-link')
+  })
+
+  it('passes a real marketplace’s seller invite that links to its own site', () => {
+    const verdict = screenOutboundEmail({
+      subject: 'Sell with us',
+      bodies: [
+        'Thank you for joining our marketplace community! We would love to welcome you as a seller. ' +
+          'Complete your seller registration and access your seller dashboard here: ' +
+          'https://northwindgoods.com/sell/register — Kind regards, The Marketplace Team. ' +
+          'Follow us on https://instagram.com/northwindgoods',
+      ],
+      ...YOUNG_SHOP,
+    })
+    expect(verdict).toEqual({ hold: false, signals: [] })
+  })
+
+  it('passes a newsletter with a shortened link to a sale and no account wording', () => {
+    const verdict = screenOutboundEmail({
+      subject: 'Winter sale starts today',
+      bodies: [
+        'Our winter sale is on: 30% off every candle through Sunday. Shop now: https://bit.ly/winter-candles ' +
+          'Thanks for being part of our community! — The Northwind team',
+      ],
+      ...YOUNG_SHOP,
+    })
+    expect(verdict).toEqual({ hold: false, signals: [] })
+  })
+
+  it('knows a public shortener from a brand’s own short domain', () => {
+    expect(isPublicUrlShortenerHost('vo.la')).toBe(true)
+    expect(isPublicUrlShortenerHost('www.bit.ly')).toBe(true)
+    expect(isPublicUrlShortenerHost('amzn.to')).toBe(false)
+    expect(isPublicUrlShortenerHost('northwindgoods.com')).toBe(false)
+  })
+
+  it('describes both signals for staff', () => {
+    const verdict = screenOutboundEmail({
+      subject: '12321',
+      bodies: [LURE],
+      ...YOUNG_SHOP,
+      resolvedLinks: { 'https://vo.la/SeaKAke': 'https://activitystatus-check7.com/' },
+    })
+    const lines = describePhishingScreenSignals(verdict.signals)
+    expect(lines[0]).toContain('vo.la, which lands on activitystatus-check7.com')
+    expect(lines[1]).toContain('unnamed marketplace or platform')
   })
 })

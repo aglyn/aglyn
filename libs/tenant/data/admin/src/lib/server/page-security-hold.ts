@@ -75,6 +75,25 @@ export const SECURITY_HOLD_COLLECTION = 'securityHolds'
 /** The actor every automatic hold's audit rows name. */
 export const SECURITY_HOLD_ACTOR_UID = 'system:page-screen'
 
+/** The actor an account-screen hold's audit rows name (AGL-4267). */
+export const ACCOUNT_SCREEN_ACTOR_UID = 'system:account-screen'
+
+/**
+ * Which screen asked for a hold. Absent on every hold written before
+ * AGL-4267, and those were all the page screen's.
+ */
+export type SecurityHoldSource = 'page-screen' | 'account-screen'
+
+/** The source a stored hold came from. */
+export function securityHoldSource(hold: { source?: unknown }): SecurityHoldSource {
+  return hold.source === 'account-screen' ? 'account-screen' : 'page-screen'
+}
+
+/** The actor a hold's audit rows name. */
+export function securityHoldActorUid(hold: { source?: unknown }): string {
+  return securityHoldSource(hold) === 'account-screen' ? ACCOUNT_SCREEN_ACTOR_UID : SECURITY_HOLD_ACTOR_UID
+}
+
 /** How long one console run may hold a claim before another may take it over. */
 export const SECURITY_HOLD_CLAIM_LEASE_MS = 10 * 60_000
 
@@ -109,6 +128,15 @@ export interface SecurityHoldRequest {
 
 /** The stored document. */
 export interface SecurityHoldRecord extends SecurityHoldRequest {
+  /** Absent = `page-screen`. */
+  source?: SecurityHoldSource
+  /**
+   * An account-screen hold names the account it judged, and every site the
+   * workspace had then. A page hold names neither: its account is resolved
+   * from the held version, its site is `hostId`.
+   */
+  accountUid?: string | null
+  hostIds?: string[]
   state: SecurityHoldState
   /** The signals, in the words staff read on the abuse row. */
   evidence: string
@@ -204,6 +232,74 @@ export async function requestPageSecurityHold(
     return created ? 'requested' : 'exists'
   } catch (error) {
     console.error('[security-hold] the hold could not be requested', request.orgId, error)
+    return 'failed'
+  }
+}
+
+/** What the account screen asks the console to hold (AGL-4267). */
+export interface AccountSecurityHoldRequest {
+  orgId: string
+  /** The account the screen judged: the workspace owner. */
+  accountUid: string
+  /** Every site of the workspace. */
+  hostIds: readonly string[]
+  /** The abuse row the screen filed, and its reference. */
+  reviewId: string
+  reference: string
+  /** The signals, in the words staff read on the abuse row. */
+  evidence: string
+  siteName: string | null
+  pageUrl: string | null
+  org?: Record<string, unknown> | null
+  nowMs?: number
+}
+
+/**
+ * Ask for a workspace the account screen judged to be held. Same document,
+ * same applier and same one-per-workspace rule as a page hold: a workspace
+ * that already has a hold document, from either screen, is left to it.
+ *
+ * Never throws.
+ */
+export async function requestAccountSecurityHold(
+  request: AccountSecurityHoldRequest,
+): Promise<SecurityHoldRequestOutcome> {
+  if (!request.orgId) return 'no-workspace'
+  if (isHouseWorkspace({ hostId: request.hostIds[0] ?? null, org: request.org })) return 'house'
+  try {
+    const firestore = firebaseAdmin.app().firestore()
+    const ref = holdsCollection(firestore).doc(request.orgId)
+    const record: SecurityHoldRecord = {
+      source: 'account-screen',
+      orgId: request.orgId,
+      hostId: request.hostIds[0] ?? '',
+      hostIds: [...request.hostIds],
+      accountUid: request.accountUid,
+      screenId: '',
+      versionId: '',
+      reviewId: request.reviewId,
+      reference: request.reference,
+      signals: [],
+      ageDays: null,
+      pageLabel: 'The account screen',
+      pageUrl: request.pageUrl ? String(request.pageUrl).slice(0, 500) : null,
+      siteName: request.siteName ? String(request.siteName).slice(0, 200) : null,
+      evidence: String(request.evidence ?? '').slice(0, 2000),
+      state: 'pending',
+      requestedAtMs: request.nowMs ?? Date.now(),
+      claimedAtMs: null,
+      settledAtMs: null,
+      outcome: null,
+    }
+    const created = await firestore.runTransaction(async (transaction) => {
+      const existing = await transaction.get(ref)
+      if (existing.exists) return false
+      transaction.set(ref, record)
+      return true
+    })
+    return created ? 'requested' : 'exists'
+  } catch (error) {
+    console.error('[security-hold] the account hold could not be requested', request.orgId, error)
     return 'failed'
   }
 }

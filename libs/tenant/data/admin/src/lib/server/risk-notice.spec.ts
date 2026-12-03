@@ -712,7 +712,7 @@ describe('listHostPageHolds', () => {
     reviewId: `${'b'.repeat(39)}${n.toString(16)}`.slice(-40),
     reference: `HS-P${n}`,
     item: {
-      label: 'the "Video detail" template (/videos/:slug)',
+      label: 'the "Video detail" template',
       path: '/host-1/screens/IhmjX3ymSg/versions/v2/view',
     },
     ...(page ? { page } : {}),
@@ -737,7 +737,7 @@ describe('listHostPageHolds', () => {
       kind: 'page-held',
       status: 'held',
       chip: { label: 'Held for review', color: 'warning' },
-      label: 'the "Video detail" template (/videos/:slug)',
+      label: 'the "Video detail" template',
       details: [
         'Found while showing https://aglyn.com/videos/intro.',
         'The flagged content is in the layout "Main", used on 4 pages, not on the page itself.',
@@ -793,7 +793,7 @@ describe('listHostPageHolds', () => {
     await notifyRiskEvent(legacy as never, h.deps)
     const [hold] = await listHostPageHolds({ hostId: 'host-1' }, h.deps)
     expect(hold.targets).toEqual([{ type: 'screen', id: 'IhmjX3ymSg' }])
-    expect(hold.label).toBe('the "Video detail" template (/videos/:slug)')
+    expect(hold.label).toBe('the "Video detail" template')
   })
 
   it('shows the owners the page by name on Holds & reviews', async () => {
@@ -806,9 +806,9 @@ describe('listHostPageHolds', () => {
     })
     await notifyRiskEvent(input as never, h.deps)
     const [view] = await listOwnerRiskNotices({ orgId: 'org-1', viewerUid: 'owner-1' }, h.deps)
-    expect(view.summary).toContain('the "Video detail" template (/videos/:slug)')
+    expect(view.summary).toContain('the "Video detail" template')
     expect(view.page).toMatchObject({
-      label: 'the "Video detail" template (/videos/:slug)',
+      label: 'the "Video detail" template',
       visitorSentence: 'Visitors see the site’s built-in design for these pages until the review is done.',
     })
     expect(view.actions.find((action) => action.id === 'view-details')?.href).toBe(

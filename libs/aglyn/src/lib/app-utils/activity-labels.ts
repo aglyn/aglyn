@@ -237,6 +237,8 @@ export const STAFF_AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'plugins.verifier.regression': 'Plugin verifier regression',
   'security.pageSecurityHold': 'Put a page on security hold',
   'security.paymentFraudHold': 'Put a workspace on hold for payment fraud',
+  'security.accountSecurityHold': 'Put a new workspace on hold (account screen)',
+  'security.accountScreenReview': 'Flagged a new workspace for review (account screen)',
   'security.staffGranted': 'Granted staff access',
   'site.package.apply': 'Applied a site package',
   'site.package.undo': 'Undid a site package',

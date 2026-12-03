@@ -28,12 +28,17 @@ import {
   foreignHostsForReputation,
   foreignLinksForReputation,
   MAX_REPUTATION_URL_PATH_LENGTH,
+  MAX_SHORT_LINKS_PER_MESSAGE,
   normalizeReputationLink,
   pickReputationUrls,
   type LinkReputationLookup,
   linkReputationSignals,
   resetLinkReputationLookupForTests,
+  resetShortLinkFetchForTests,
+  resolveShortLinks,
   setLinkReputationLookup,
+  setShortLinkFetch,
+  type ShortLinkFetch,
   webRiskSignals,
 } from './link-reputation'
 import {
@@ -319,6 +324,90 @@ describe('an address, as it may be looked up (AGL-3459)', () => {
         url: 'https://bakery.example/wp-content/x/login.html',
         threats: ['SOCIAL_ENGINEERING'],
       },
+    ])
+  })
+})
+
+describe('where a short link lands (AGL-4270)', () => {
+  /** A stand-in shortener web: each address answers with the next, recording what was asked. */
+  function shortenerWeb(redirects: Record<string, string>, asked: string[] = []): ShortLinkFetch {
+    return async (url) => {
+      asked.push(url)
+      const location = redirects[url]
+      return {
+        status: location ? 302 : 200,
+        headers: { get: (name: string) => (name.toLowerCase() === 'location' ? location ?? null : null) },
+      }
+    }
+  }
+
+  afterEach(() => resetShortLinkFetchForTests())
+
+  it('resolves nothing when nothing is installed', async () => {
+    expect(await resolveShortLinks(['https://vo.la/SeaKAke'])).toEqual({})
+  })
+
+  it('asks only the shortener, and reads the destination from its Location', async () => {
+    const asked: string[] = []
+    const resolved = await resolveShortLinks(
+      ['https://vo.la/SeaKAke?utm=1', 'https://northwind.example/shop', 'https://bit.ly/'],
+      { fetch: shortenerWeb({ 'https://vo.la/SeaKAke': 'https://activitystatus-check7.com/s/?id=9#x' }, asked) },
+    )
+    expect(resolved).toEqual({ 'https://vo.la/SeaKAke': 'https://activitystatus-check7.com/s/' })
+    // The destination itself, the merchant's own link and a bare shortener are never asked.
+    expect(asked).toEqual(['https://vo.la/SeaKAke'])
+  })
+
+  it('follows shortener to shortener, at most three hops, never fetching a non-shortener', async () => {
+    const asked: string[] = []
+    const resolved = await resolveShortLinks(['https://bit.ly/a'], {
+      fetch: shortenerWeb(
+        {
+          'https://bit.ly/a': 'https://tinyurl.com/b',
+          'https://tinyurl.com/b': 'https://is.gd/c',
+          'https://is.gd/c': 'https://cutt.ly/d',
+          'https://cutt.ly/d': 'https://kit.example/login',
+        },
+        asked,
+      ),
+    })
+    expect(asked).toEqual(['https://bit.ly/a', 'https://tinyurl.com/b', 'https://is.gd/c'])
+    expect(resolved).toEqual({ 'https://bit.ly/a': 'https://cutt.ly/d' })
+  })
+
+  it('resolves to nothing on an error, a non-redirect or the deadline', async () => {
+    const failing: ShortLinkFetch = async () => {
+      throw new Error('offline')
+    }
+    expect(await resolveShortLinks(['https://bit.ly/a'], { fetch: failing })).toEqual({})
+    expect(await resolveShortLinks(['https://bit.ly/a'], { fetch: shortenerWeb({}) })).toEqual({})
+    const hanging: ShortLinkFetch = (_url, init) =>
+      new Promise((_resolve, reject) => init.signal.addEventListener('abort', () => reject(new Error('aborted'))))
+    expect(await resolveShortLinks(['https://bit.ly/a'], { fetch: hanging, deadlineMs: 10 })).toEqual({})
+  })
+
+  it('caps the links one message resolves', async () => {
+    const asked: string[] = []
+    const links = Array.from({ length: 9 }, (_, index) => `https://bit.ly/x${index}`)
+    await resolveShortLinks(links, { fetch: shortenerWeb({}, asked) })
+    expect(asked).toHaveLength(MAX_SHORT_LINKS_PER_MESSAGE)
+  })
+
+  it('the send seam hands the destination to the reputation lookup', async () => {
+    const gate = jest.fn(async (_request: OutboundScreenGateRequest) => ({ outcome: 'held' as const, reference: 'HS-3' }))
+    setOutboundScreenGate(gate)
+    setShortLinkFetch(shortenerWeb({ 'https://bit.ly/menu': `https://${HARVESTER}/menu` }))
+    const asked: string[][] = []
+    setLinkReputationLookup(listing(asked))
+    const refusal = await screenTenantMessage({
+      workspace: ESTABLISHED,
+      subject: 'Our menu',
+      bodies: ['See the menu: https://bit.ly/menu'],
+    })
+    expect(asked[0]).toEqual(['bit.ly', HARVESTER])
+    expect(refusal).toMatchObject({ outcome: 'held', reference: 'HS-3' })
+    expect(gate.mock.calls[0][0].signals).toEqual([
+      { code: 'web-risk-link', host: HARVESTER, threats: ['SOCIAL_ENGINEERING'] },
     ])
   })
 })
