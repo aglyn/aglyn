@@ -132,7 +132,7 @@ And nothing else for the domain itself or for www still points at Shopify. Your 
 
 <p className="guide-part">Part 2 · In Aglyn</p>
 
-## Connect it to your site
+## Add your Shopify domain in Aglyn
 
 ### Step 4: Verify & connect {#verify-and-connect}
 
