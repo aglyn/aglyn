@@ -16,9 +16,13 @@
  */
 
 import {
+  dockingArea,
   isNearSelectionHandle,
+  isPressOnNothing,
   isTouchPointer,
   placeDockedToolbar,
+  PointerKindTracker,
+  readClippingBox,
   readVisibleArea,
   TOUCH_TAP_MAX_MS,
   TOUCH_TAP_SLOP_PX,
@@ -178,5 +182,159 @@ describe('readVisibleArea (AGL-4069)', () => {
       width: 1280,
       height: 800,
     })
+  })
+})
+
+const pressOn = (target: unknown, pointerType?: string): Event =>
+  ({ target, pointerType }) as unknown as Event
+
+describe('isPressOnNothing (AGL-4269)', () => {
+  it('is the stray press iPad WebKit aims at the page root during a trackpad click', () => {
+    expect(isPressOnNothing(pressOn(document.documentElement, 'mouse'))).toBe(true)
+    expect(isPressOnNothing(pressOn(document, 'mouse'))).toBe(true)
+    expect(isPressOnNothing(pressOn(null, 'mouse'))).toBe(true)
+  })
+
+  it('is not a press on anything the page draws', () => {
+    expect(isPressOnNothing(pressOn(document.body, 'mouse'))).toBe(false)
+    const text = document.createElement('p')
+    document.body.appendChild(text)
+    expect(isPressOnNothing(pressOn(text, 'touch'))).toBe(false)
+    text.remove()
+  })
+})
+
+describe('PointerKindTracker (AGL-4269)', () => {
+  const on = () => document.body
+
+  it('knows nothing before any pointer', () => {
+    expect(new PointerKindTracker().lastWasTouch).toBeUndefined()
+  })
+
+  it('reads a finger as touch: down and up both say touch', () => {
+    const kind = new PointerKindTracker()
+    kind.note(pressOn(on(), 'touch'))
+    kind.note(pressOn(on(), 'touch'))
+    expect(kind.lastWasTouch).toBe(true)
+  })
+
+  it('reads an iPad trackpad double-click as a pointer: it ends on a mouse pointerup', () => {
+    const kind = new PointerKindTracker()
+    // First click: WebKit routes it through the touch pipeline.
+    kind.note(pressOn(on(), 'touch'))
+    kind.note(pressOn(on(), 'touch'))
+    // Second click: no pointerdown, then a mouse pointerup before dblclick.
+    kind.note(pressOn(on(), 'mouse'))
+    expect(kind.lastWasTouch).toBe(false)
+  })
+
+  it('reads a mouse as not touch', () => {
+    const kind = new PointerKindTracker()
+    kind.note(pressOn(on(), 'mouse'))
+    expect(kind.lastWasTouch).toBe(false)
+  })
+
+  it('ignores the stray press on the page root, so a finger stays a finger', () => {
+    const kind = new PointerKindTracker()
+    kind.note(pressOn(on(), 'touch'))
+    kind.note(pressOn(document.documentElement, 'mouse'))
+    expect(kind.lastWasTouch).toBe(true)
+  })
+
+  it('ignores an event that names no pointer type', () => {
+    const kind = new PointerKindTracker()
+    kind.note(pressOn(on(), 'touch'))
+    kind.note(pressOn(on()))
+    expect(kind.lastWasTouch).toBe(true)
+  })
+})
+
+describe('readClippingBox (AGL-4269)', () => {
+  const box = (
+    el: HTMLElement,
+    left: number,
+    top: number,
+    width: number,
+    height: number,
+  ) => {
+    el.getBoundingClientRect = () =>
+      ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect
+  }
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('is the part of the screen every clipping ancestor leaves showing', () => {
+    // The designer: a canvas between a 290-wide left panel and the
+    // properties panel, with an element bar under it.
+    const page = document.createElement('div')
+    page.style.overflowX = 'hidden'
+    page.style.overflowY = 'hidden'
+    box(page, 0, 0, 1376, 958)
+    const canvas = document.createElement('div')
+    canvas.style.overflowX = 'auto'
+    canvas.style.overflowY = 'auto'
+    box(canvas, 290, 87, 710, 844)
+    const artboard = document.createElement('div')
+    box(artboard, 300, 100, 2000, 2000)
+    const overlay = document.createElement('div')
+    page.appendChild(canvas)
+    canvas.appendChild(artboard)
+    artboard.appendChild(overlay)
+    document.body.appendChild(page)
+
+    expect(readClippingBox(overlay)).toEqual({
+      left: 290,
+      top: 87,
+      width: 710,
+      height: 844,
+    })
+  })
+
+  it('is undefined when nothing clips', () => {
+    const plain = document.createElement('div')
+    document.body.appendChild(plain)
+    expect(readClippingBox(plain)).toBeUndefined()
+    expect(readClippingBox(null)).toBeUndefined()
+  })
+})
+
+describe('dockingArea (AGL-4269)', () => {
+  // An iPad with a hardware keyboard and no strip: the visible area is
+  // the whole window, and the designer chrome covers its edges.
+  const screen = { left: 0, top: 0, width: 1376, height: 958 }
+  const canvas = { left: 290, top: 87, width: 710, height: 844 }
+
+  it('docks inside the canvas, so the element bar and side panels never cover the toolbar', () => {
+    const area = dockingArea(screen, canvas, 60)
+    expect(area).toEqual(canvas)
+    const placed = placeDockedToolbar(
+      { left: 340, top: 230, width: 600, height: 28 },
+      area,
+      44,
+      8,
+    )
+    expect(placed.top + 44).toBeLessThanOrEqual(canvas.top + canvas.height)
+    expect(placed.left).toBeGreaterThanOrEqual(canvas.left)
+  })
+
+  it('keeps above the keyboard when the keyboard is up', () => {
+    const keyboardUp = { left: 0, top: 0, width: 1376, height: 457 }
+    expect(dockingArea(keyboardUp, canvas, 60)).toEqual({
+      left: 290,
+      top: 87,
+      width: 710,
+      height: 370,
+    })
+  })
+
+  it('falls back to the visible area when the canvas leaves too little room', () => {
+    const sliver = { left: 0, top: 0, width: 1376, height: 120 }
+    expect(dockingArea(sliver, canvas, 60)).toEqual(sliver)
+  })
+
+  it('is the visible area when there is no canvas box', () => {
+    expect(dockingArea(screen, undefined, 60)).toEqual(screen)
   })
 })
