@@ -339,7 +339,7 @@ export function videoEmbedPlayerSrc(
 /**
  * Every domain a declared host plays from: its link domains, its players'
  * and its stills' hosts. What the page screen reads as a media host, where
- * an account subdomain (`<name>.wistia.com`) never wears a brand.
+ * an account subdomain (`<name>.<video-host>`) never wears a brand.
  */
 export function videoEmbedDomains(
   providers: readonly ResolvedVideoEmbedProvider[] = videoEmbedProviders(),
