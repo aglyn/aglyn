@@ -27,8 +27,9 @@
 // Only `pages` and `size` are copied from the file, so change those two
 // when a replacement changes its length.
 //
-// Each guide also has a web version, docs/guides/printable-setup-guides/<topic>/<page>.md,
-// generated from the same source as the PDF so the two never disagree.
+// Each guide also has a web version, a docs page beside the other docs on its
+// topic (`path`), generated from the same source as the PDF so the two never
+// disagree. /guides/setup-guides lists them all.
 
 /** The org library's public address on aglyn.com, so the PDFs rank under aglyn.com. */
 const ORG_MEDIA = 'https://aglyn.com/api/media/cdn/org:jWmGooWE3L';
@@ -38,8 +39,8 @@ export type PdfGuideTopic = 'domain' | 'selling' | 'workspace';
 export interface PdfGuide {
   /** Key a docs page passes to `<PdfGuideCard guide="…" />`. */
   key: string;
-  /** The web version's slug, under /guides/printable-setup-guides/. */
-  page: string;
+  /** The web version's docs URL, beside the other docs on its topic. */
+  path: string;
   topic: PdfGuideTopic;
   /** The guide's title, as printed on its cover. */
   title: string;
@@ -67,7 +68,7 @@ export const PDF_GUIDE_TOPICS: Record<PdfGuideTopic, string> = {
 export const PDF_GUIDES: PdfGuide[] = [
   {
     key: 'connect-domain',
-    page: 'connect-your-domain',
+    path: '/building-sites/custom-domains/connect-your-domain',
     topic: 'domain',
     title: 'Connect your domain',
     summary:
@@ -83,7 +84,7 @@ export const PDF_GUIDES: PdfGuide[] = [
   },
   {
     key: 'connect-domain-godaddy',
-    page: 'connect-your-domain-from-godaddy',
+    path: '/building-sites/custom-domains/connect-your-domain-from-godaddy',
     topic: 'domain',
     title: 'Connect your domain from GoDaddy',
     summary:
@@ -99,7 +100,7 @@ export const PDF_GUIDES: PdfGuide[] = [
   },
   {
     key: 'connect-domain-squarespace',
-    page: 'connect-your-domain-from-squarespace',
+    path: '/building-sites/custom-domains/connect-your-domain-from-squarespace',
     topic: 'domain',
     title: 'Connect your domain from Squarespace',
     summary:
@@ -115,7 +116,7 @@ export const PDF_GUIDES: PdfGuide[] = [
   },
   {
     key: 'connect-domain-shopify',
-    page: 'connect-a-domain-bought-through-shopify',
+    path: '/building-sites/custom-domains/connect-a-domain-bought-through-shopify',
     topic: 'domain',
     title: 'Connect a domain bought through Shopify',
     summary:
@@ -131,7 +132,7 @@ export const PDF_GUIDES: PdfGuide[] = [
   },
   {
     key: 'move-domain-from-shopify',
-    page: 'move-a-domain-from-shopify-to-aglyn',
+    path: '/building-sites/custom-domains/move-a-domain-from-shopify-to-aglyn',
     topic: 'domain',
     title: 'Move a domain from Shopify to Aglyn',
     summary:
@@ -147,7 +148,7 @@ export const PDF_GUIDES: PdfGuide[] = [
   },
   {
     key: 'payments-and-sales-tax',
-    page: 'turn-on-payments-and-sales-tax',
+    path: '/commerce-and-bookings/commerce/turn-on-payments-and-sales-tax',
     topic: 'selling',
     title: 'Turn on payments and sales tax',
     summary:
@@ -163,7 +164,7 @@ export const PDF_GUIDES: PdfGuide[] = [
   },
   {
     key: 'quotes-and-proofs',
-    page: 'send-quotes-and-proofs',
+    path: '/commerce-and-bookings/commerce/send-quotes-and-proofs',
     topic: 'selling',
     title: 'Quotes and proofs, from request to paid',
     summary:
@@ -179,7 +180,7 @@ export const PDF_GUIDES: PdfGuide[] = [
   },
   {
     key: 'point-of-sale',
-    page: 'point-of-sale-and-card-readers',
+    path: '/commerce-and-bookings/commerce/point-of-sale-and-card-readers',
     topic: 'selling',
     title: 'Point of sale and card readers',
     summary:
@@ -195,7 +196,7 @@ export const PDF_GUIDES: PdfGuide[] = [
   },
   {
     key: 'quickbooks',
-    page: 'send-your-sales-to-quickbooks',
+    path: '/commerce-and-bookings/commerce/send-your-sales-to-quickbooks',
     topic: 'selling',
     title: 'Send your sales to QuickBooks',
     summary:
@@ -211,7 +212,7 @@ export const PDF_GUIDES: PdfGuide[] = [
   },
   {
     key: 'accept-invite',
-    page: 'accept-your-invite-and-add-your-card',
+    path: '/workspace-and-billing/teams-and-roles/accept-your-invite-and-add-your-card',
     topic: 'workspace',
     title: 'Accept your invite and add your card',
     summary:
@@ -227,10 +228,7 @@ export const PDF_GUIDES: PdfGuide[] = [
   },
 ];
 
-/** Where every guide's web version lives on the docs site. */
-export const PDF_GUIDES_BASE = '/guides/printable-setup-guides';
-
-export const pdfGuidePagePath = (guide: PdfGuide): string => `${PDF_GUIDES_BASE}/${guide.page}`;
+export const pdfGuidePagePath = (guide: PdfGuide): string => guide.path;
 export const pdfGuideUrl = (guide: PdfGuide): string => `${ORG_MEDIA}/${guide.pdfId}`;
 export const pdfGuideCoverUrl = (guide: PdfGuide): string => `${ORG_MEDIA}/${guide.coverId}`;
 
