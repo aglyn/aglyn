@@ -812,3 +812,33 @@ describe('a realtor’s own free-mail address (a self-serve business, any provid
     },
   )
 })
+
+describe('a shortened link beside onboarding wording (AGL-4270)', () => {
+  const SHOP = { ownNames: ['Northwind Goods'], ownDomains: ['northwind.aglyn.app'] }
+
+  it('holds the email lure published as a page, for a young workspace', () => {
+    const verdict = screenHostedPage({
+      nodes: page(
+        text("Welcome as a seller! There's just one final step before your seller account is ready to use."),
+        text('Visit the official seller registration page: https://vo.la/SeaKAke'),
+      ),
+      ...SHOP,
+    })
+    expect(verdict.signals).toEqual([
+      {
+        code: 'offsite-action-page',
+        action: 'a shortened link',
+        lure: 'one final step',
+        host: 'vo.la',
+      },
+    ])
+    expect(signalsThatHold(verdict.signals, { ageDays: 2 })).toHaveLength(1)
+    expect(signalsThatHold(verdict.signals, { ageDays: 400 })).toEqual([])
+  })
+
+  it('passes a page with a shortened link to a sale and no account wording', () => {
+    expect(
+      codes(page(text('Our winter sale is on.'), button('Shop the sale', 'https://bit.ly/winter-candles')), SHOP),
+    ).toEqual([])
+  })
+})

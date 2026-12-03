@@ -55,6 +55,26 @@
  *    carries the reader's own address, so the harvester's form opens with
  *    it filled in: `…/ss/c/…#victim@example.com`.
  *
+ * Two more shapes need no brand at all (AGL-4270). A young paid workspace
+ * mailed "there's just one final step before your seller account is ready
+ * … visit the official seller registration page: https://vo.la/…", signed
+ * "The Marketplace Team": no brand, no prefilled address, and the kit's
+ * host hidden behind a public shortener. Both are SOFT (young workspaces
+ * only, never owed mail):
+ *
+ * 5. **A shortened account link** — a link through a public URL shortener
+ *    ({@link PUBLIC_URL_SHORTENER_DOMAINS}) beside account or onboarding
+ *    phrasing ("one final step", "activate your account", "access your
+ *    dashboard"). A merchant shortens a link to a sale; a link that asks
+ *    the reader to finish an account has no reason to hide where it goes.
+ * 6. **A brandless platform lure** — copy that speaks as an unnamed
+ *    marketplace or platform ("welcome you as a seller", "our marketplace
+ *    community", "The Marketplace Team"), AND account or onboarding
+ *    phrasing, AND a link to a domain that is neither the workspace's, nor
+ *    a listed brand's, nor a common social or maps link. The own-domain
+ *    test is what keeps a real marketplace's "become a seller on our site"
+ *    invite clear: it links to its own site.
+ *
  * Mentioning a brand, alone, never holds. Brands and lures are read from
  * what the reader SEES ({@link visibleTextOf}), never from the raw HTML, in
  * which a kit splits every letter with a tag; links are read from the raw
@@ -504,6 +524,68 @@ export const PHISHING_LURE_PATTERNS: readonly RegExp[] = [
 ]
 
 /**
+ * Onboarding phrasing (AGL-4270): the lure that says an account is ONE step
+ * from ready and the step is behind the link. Counted only beside a
+ * shortened link or a brandless platform claim, never alone: a real
+ * service's welcome mail says several of these to its own site.
+ */
+export const ONBOARDING_LURE_PATTERNS: readonly RegExp[] = [
+  /\b(?:one|a|the|your)\s+(?:final|last|remaining)\s+step\b/i,
+  /\b(?:activate|reactivate)\s+your\s+(?:\w+\s+)?account\b/i,
+  /\b(?:verify|confirm)\s+your\s+(?:\w+\s+)?(?:account|registration|identity)\b/i,
+  /\bcomplete\s+(?:your|the)\s+(?:\w+\s+)?(?:setup|set-up|registration|verification|onboarding|account)\b/i,
+  /\b(?:access|open)\s+your\s+(?:\w+\s+)?dashboard\b/i,
+  /\b(?:registration|account)\s+(?:has\s+been|was)\s+(?:received|approved|created)\b/i,
+  /\b(?:seller|vendor|merchant)\s+(?:registration|verification|onboarding)\b/i,
+  /\baccount\s+is\s+(?:almost\s+|nearly\s+)?ready\b/i,
+]
+
+/**
+ * Account phrasing a shortened or platform-lure link is read beside: the
+ * credential lures and the onboarding ones.
+ */
+const ACCOUNT_OR_ONBOARDING_PATTERNS: readonly RegExp[] = [
+  ...ACCOUNT_LURE_PATTERNS,
+  ...ONBOARDING_LURE_PATTERNS,
+]
+
+/**
+ * Copy that speaks AS an unnamed marketplace or platform to someone it
+ * enrolled (AGL-4270): it welcomes the reader as a seller, names "our
+ * marketplace community", signs as a team with no business's name in front.
+ * A real marketplace says some of this too — which is why it counts only
+ * beside onboarding phrasing AND a link off the workspace's own site.
+ */
+export const PLATFORM_IMPERSONATION_PATTERNS: readonly RegExp[] = [
+  /\bour\s+(?:marketplace|seller|vendor|merchant)\s+(?:community|network|platform|program)\b/i,
+  /\bwelcome\s+you\s+(?:as|aboard\s+as)\s+(?:a|an|our)\s+(?:new\s+)?(?:seller|vendor|merchant|partner)\b/i,
+  /\b(?:seller|vendor|merchant)\s+(?:account|dashboard|registration|portal|center|centre)\b/i,
+  // A team signature with no business's name in front of it.
+  /(?:^|[\n.!,]\s*|\b(?:regards|sincerely|thanks|cheers),?\s+)the\s+(?:marketplace|seller|vendor|merchant|platform|support|account|verification|security)\s+(?:support\s+)?team\b/i,
+]
+
+/**
+ * Public URL shorteners (AGL-4270): anyone can mint a link on one that
+ * hides the host it lands on. A short link to a sale is ordinary; beside
+ * account phrasing it is the disguise. A brand's OWN shortener (`amzn.to`,
+ * `aka.ms`) is the brand's and is not listed.
+ */
+export const PUBLIC_URL_SHORTENER_DOMAINS: ReadonlySet<string> = new Set([
+  'bit.ly', 'bitly.com', 'tinyurl.com', 't.ly', 'cutt.ly', 'is.gd', 'v.gd',
+  'rb.gy', 'shorturl.at', 'rebrand.ly', 's.id', 'ow.ly', 't.co', 'tiny.cc',
+  'goo.su', 'clck.ru', 'u.to', 'vo.la', 'shorte.st', 'bl.ink', 'buff.ly',
+  'shorturl.asia', 'tny.im', 'cli.re', 'qr.ae',
+])
+
+/** Is this host a public URL shortener, or under one? */
+export function isPublicUrlShortenerHost(host: string): boolean {
+  const normalized = String(host ?? '').toLowerCase().replace(/\.+$/, '')
+  if (!normalized) return false
+  if (PUBLIC_URL_SHORTENER_DOMAINS.has(normalized)) return true
+  return PUBLIC_URL_SHORTENER_DOMAINS.has(registrableDomain(normalized))
+}
+
+/**
  * Link targets a merchant's mail ordinarily carries that are not theirs:
  * social profiles, maps, review sites, video. Counted as neither foreign nor
  * suspicious in the three-part lure, so "leave us a review on Google" with a
@@ -596,6 +678,18 @@ export type PhishingScreenSignal =
    */
   | { code: 'recipient-prefill-link'; host: string; lure: string; place: 'fragment' | 'parameter' }
   /**
+   * A link through a public URL shortener beside account or onboarding
+   * phrasing (AGL-4270). `target` is the host the shortener answered with,
+   * when the send path resolved it. Soft.
+   */
+  | { code: 'shortener-account-link'; host: string; lure: string; target?: string }
+  /**
+   * Copy that speaks as an unnamed marketplace or platform, beside account or
+   * onboarding phrasing, with a link off the workspace's own site (AGL-4270).
+   * No brand needed. Soft.
+   */
+  | { code: 'platform-lure-link'; claim: string; lure: string; host: string }
+  /**
    * A link, embed, redirect or form action whose host Google Web Risk lists
    * as phishing, malware or unwanted software (AGL-3451,
    * `link-reputation.ts`). Strong: a harvester already known to be bad
@@ -645,6 +739,15 @@ export interface PhishingScreenInput {
    * that attached it has attached the disguise.
    */
   ownDomains?: readonly (string | null | undefined)[]
+  /**
+   * Where the message's shortened links land, when the send path asked the
+   * shortener (`resolveShortLinks`, `link-reputation.ts`, AGL-4270): the
+   * short link → the address it answered with. Each destination is read as a
+   * link the message carries — a lookalike there holds as one in the body
+   * would — and is named on a `shortener-account-link`. Pure input: the
+   * screen never asks the network itself.
+   */
+  resolvedLinks?: Readonly<Record<string, string>> | null
 }
 
 export interface PhishingScreenVerdict {
@@ -1121,7 +1224,18 @@ export function screenOutboundEmail(input: PhishingScreenInput): PhishingScreenV
   const replyTo = Array.isArray(input.replyTo)
     ? input.replyTo.join(' ')
     : String(input.replyTo ?? '')
-  const linkHosts = linkHostsIn(copy)
+  // A shortened link's destination, when the send path resolved it, is a
+  // link the reader reaches by clicking (AGL-4270).
+  const resolved = Object.entries(input.resolvedLinks ?? {})
+  const resolvedHostOf = (host: string) => {
+    for (const [short, target] of resolved) {
+      if (linkHostsIn(short)[0] === host) return linkHostsIn(target)[0]
+    }
+    return undefined
+  }
+  const linkHosts = [
+    ...new Set([...linkHostsIn(copy), ...linkHostsIn(resolved.map(([, target]) => target).join('\n'))]),
+  ]
 
   // 1. A lookalike host, anywhere a recipient could click, write back, or
   //    read as the sender.
@@ -1194,6 +1308,37 @@ export function screenOutboundEmail(input: PhishingScreenInput): PhishingScreenV
     }
   }
 
+  // 5 and 6 need no brand (AGL-4270): account or onboarding phrasing beside
+  // a shortened link, or beside a brandless platform claim and a link off
+  // the workspace's own site.
+  const onboardingLure = ACCOUNT_OR_ONBOARDING_PATTERNS.map((pattern) => visibleCopy.match(pattern)?.[0]).find(
+    Boolean,
+  )
+  if (onboardingLure) {
+    const shortened = linkHosts.find((host) => !isOwnHost(host) && isPublicUrlShortenerHost(host))
+    if (shortened) {
+      const target = resolvedHostOf(shortened)
+      signals.push({
+        code: 'shortener-account-link',
+        host: shortened,
+        lure: onboardingLure.slice(0, 120),
+        ...(target && target !== shortened ? { target } : {}),
+      })
+    }
+    const claim = PLATFORM_IMPERSONATION_PATTERNS.map((pattern) => visibleCopy.match(pattern)?.[0]).find(Boolean)
+    // The landing host when a shortener answered, so staff read where it goes.
+    const foreign = linkHosts.find((host) => isElsewhere(host) && !isPublicUrlShortenerHost(host)) ??
+      linkHosts.find(isElsewhere)
+    if (claim && foreign) {
+      signals.push({
+        code: 'platform-lure-link',
+        claim: claim.replace(/^[\s.,!]*(?:(?:regards|sincerely|thanks|cheers),?\s+)?/i, '').slice(0, 120),
+        lure: onboardingLure.slice(0, 120),
+        host: foreign,
+      })
+    }
+  }
+
   return { hold: signals.length > 0, signals }
 }
 
@@ -1247,6 +1392,12 @@ export function describePhishingScreenSignals(
         }, so a sign-in form there opens filled in, beside "${signal.lure}".`
       case 'web-risk-link':
         return `Links to ${signal.url ?? signal.host}, which Google Web Risk lists as ${describeLinkThreats(signal.threats)}.`
+      case 'shortener-account-link':
+        return `Links through the public shortener ${signal.host}${
+          signal.target ? `, which lands on ${signal.target},` : ''
+        } beside account wording ("${signal.lure}").`
+      case 'platform-lure-link':
+        return `Speaks as an unnamed marketplace or platform ("${signal.claim}"), asks the reader to act ("${signal.lure}"), and links to ${signal.host}.`
       default:
         return 'Phishing signal.'
     }
@@ -1274,7 +1425,9 @@ export function describePhishingScreenSignals(
  * - SOFT: a brand in the sender name, the three-part lure, a call to
  *   action or a redirect that leaves the site beside account or
  *   document-share wording, the reader's address in a query beside account
- *   phrasing.
+ *   phrasing, a shortened link beside account or onboarding wording, and a
+ *   brandless marketplace or platform lure that links off the site
+ *   (AGL-4270).
  * - NEVER HOLDS: a brand's name on a published page (beside a call to
  *   action, or anywhere on a page that carries a lure). See
  *   {@link BRAND_MENTION_SIGNAL_CODES}.

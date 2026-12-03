@@ -59,7 +59,9 @@
  *    site's own, a listed brand's or a common link, on a page that carries an
  *    account or document-share lure. No brand needed: a "Secure Document
  *    Access Portal" whose one button leaves for the kit is the shape whatever
- *    name it wears.
+ *    name it wears. A link through a public URL shortener anywhere on a page
+ *    that carries account or onboarding wording ("one final step before
+ *    your seller account is ready") is read as the same shape (AGL-4270).
  *
  * Shapes 3 and 4 are found and described but never hold, for any workspace
  * (`BRAND_MENTION_SIGNAL_CODES`): a site moved here from another host names
@@ -84,7 +86,9 @@ import {
   linkHostsIn,
   linkUrlsIn,
   isBrandsOwnDomain,
+  isPublicUrlShortenerHost,
   lookalikeBrandForHost,
+  ONBOARDING_LURE_PATTERNS,
   mentionsBrand,
   PHISHING_LURE_PATTERNS,
   PHISHING_SCREEN_BRANDS,
@@ -541,6 +545,22 @@ export function screenHostedPage(input: HostedPageScreenInput): HostedPageScreen
       lure: pageLure.slice(0, 120),
       host: primary.host,
     })
+  } else {
+    // A link through a public URL shortener, anywhere on the page, beside
+    // account or onboarding wording (AGL-4270): the email's
+    // `shortener-account-link`, on a page. The shortener hides where the
+    // reader lands, which a page that asks them to finish an account has no
+    // reason to do.
+    const shortened = linkHosts.find((host) => !isOwnHost(host) && isPublicUrlShortenerHost(host))
+    const accountLure = shortened ? (pageLure ?? firstMatch(ONBOARDING_LURE_PATTERNS, prose)) : undefined
+    if (shortened && accountLure) {
+      signals.push({
+        code: 'offsite-action-page',
+        action: 'a shortened link',
+        lure: accountLure.slice(0, 120),
+        host: shortened,
+      })
+    }
   }
 
   return { signals, linkHosts, linkUrls: linkUrlsIn(pageText) }
