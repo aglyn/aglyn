@@ -17,7 +17,7 @@
  * @jest-environment node
  */
 
-import { copyWooImages, storeOwnImage, wooImageFileName, wooImageKey } from './woo-images'
+import { copyWooImages, libraryImageUrls, storeOwnImage, wooImageFileName, wooImageKey } from './woo-images'
 
 const fakeFirestore = { collection: () => ({ doc: () => ({}) }) }
 const ctx = {
@@ -92,5 +92,27 @@ describe('an app’s product images, copied into the site’s library', () => {
     expect(storeOwnImage('https://elsewhere.example/a.png', 'https://shop.example')).toBeNull()
     expect(storeOwnImage('//elsewhere.example/a.png', 'https://shop.example')).toBeNull()
     expect(wooImageFileName('', 0, 'image/webp')).toBe('product-1.webp')
+  })
+})
+
+describe('libraryImageUrls', () => {
+  const origin = 'https://shop.aglyn.app'
+  it('writes each library address on the store origin, since a product takes http(s) URLs only', () => {
+    const copies = new Map<string, string | null>([
+      ['https://cdn.example.com/a.png', '/api/media/cdn/host1/m1'],
+      ['https://cdn.example.com/b.png', 'https://shop.aglyn.app/api/media/cdn/host1/m2'],
+    ])
+    expect(libraryImageUrls(['https://cdn.example.com/a.png', 'https://cdn.example.com/b.png'], copies, origin)).toEqual([
+      'https://shop.aglyn.app/api/media/cdn/host1/m1',
+      'https://shop.aglyn.app/api/media/cdn/host1/m2',
+    ])
+  })
+  it('drops a source with no copy and writes each picture once, in order', () => {
+    const copies = new Map<string, string | null>([
+      ['a', '/api/media/cdn/host1/m1'],
+      ['b', null],
+      ['c', '/api/media/cdn/host1/m1'],
+    ])
+    expect(libraryImageUrls(['a', 'b', 'c'], copies, origin)).toEqual(['https://shop.aglyn.app/api/media/cdn/host1/m1'])
   })
 })
