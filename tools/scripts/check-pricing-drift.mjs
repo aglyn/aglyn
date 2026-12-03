@@ -59,7 +59,7 @@ import {
 } from './lib/pricing-drift.mjs'
 
 const PLAN_ENTITLEMENTS_TS = 'libs/aglyn/src/lib/app-utils/plan-entitlements.ts'
-const USAGE_METERING_TS = 'apps/console/utils/usage-metering.ts'
+const USAGE_METERING_TS = 'libs/aglyn/src/lib/app-utils/usage-metering.ts'
 const AI_CREDIT_BLOCKS_TS = 'libs/aglyn/src/lib/app-utils/ai-credit-blocks.ts'
 
 /**

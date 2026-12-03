@@ -41,6 +41,7 @@ import {
 } from '../api-v1/product-writes'
 import { jsonRequest, readAnswer, type WooRequestContext } from './woo-context'
 import { wooIdsFor, wooIdTarget, type WooIdTarget } from './woo-ids'
+import { copyWooImages, libraryImageUrls } from './woo-images'
 import { mergeMeta, metaList, type ProductMeta, readProductMeta, readProductMetas, writeProductMeta } from './woo-meta'
 import {
   imagesFromWoo,
@@ -222,6 +223,17 @@ async function hostDoc(ctx: WooRequestContext) {
   return ctx.api.site?.snapshot ?? (await ctx.api.firestore.collection('hosts').doc(ctx.hostId).get())
 }
 
+/**
+ * A write's `mediaUrls` as the store's own addresses: each picture an app
+ * named by its address, copied into the site's library (`woo-images.ts`).
+ */
+async function withLibraryImages(ctx: WooRequestContext, values: Record<string, unknown>, productName: string): Promise<void> {
+  if (!Array.isArray(values['mediaUrls'])) return
+  const sources = (values['mediaUrls'] as unknown[]).map(String)
+  const copies = await copyWooImages(ctx, productName, sources)
+  values['mediaUrls'] = libraryImageUrls(sources, copies, ctx.origin)
+}
+
 /** Create one product from a WooCommerce body; answers its id or a refusal. */
 async function createOne(ctx: WooRequestContext, body: Record<string, unknown>): Promise<{ productId: string } | { refusal: Response }> {
   const parsed = productWriteFromWoo(body, true)
@@ -230,6 +242,7 @@ async function createOne(ctx: WooRequestContext, body: Record<string, unknown>):
   const categoryIds = await storeCategoryIds(ctx, parsed.categoryIds)
   if (categoryIds?.length) values['categoryIds'] = categoryIds
   if (parsed.simpleVariant) values['variants'] = [{ options: {}, ...parsed.simpleVariant }]
+  await withLibraryImages(ctx, values, String(values['name'] ?? ''))
   const answer = await run(createProduct(jsonRequest('POST', values), ctx.api, ctx.hostId))
   if (answer.status >= 400) return { refusal: wooRefusalFrom(answer) }
   const productId = String((answer.body as { id?: unknown })?.id ?? '')
@@ -252,6 +265,10 @@ async function updateOne(ctx: WooRequestContext, productId: string, body: Record
   if (parsed.simpleVariant) {
     const stored = await reread(ctx, productId)
     if (stored && !optionsOf(stored).length && !values['options']) values['variants'] = [{ options: {}, ...parsed.simpleVariant }]
+  }
+  if (Array.isArray(values['mediaUrls'])) {
+    const stored = await reread(ctx, productId)
+    await withLibraryImages(ctx, values, String(values['name'] ?? stored?.['name'] ?? ''))
   }
   if (Object.keys(values).length) {
     const answer = await run(updateProduct(jsonRequest('PATCH', values), ctx.api, ctx.hostId, productId))
@@ -382,7 +399,8 @@ async function applyVariations(
     results.push({ variantId })
   })
   const media = Array.isArray(current['mediaUrls']) ? (current['mediaUrls'] as string[]) : []
-  const newImages = [...new Set(images)].filter((src) => !media.includes(src))
+  const copies = images.length ? await copyWooImages(ctx, String(current['name'] ?? ''), images) : new Map<string, string | null>()
+  const newImages = libraryImageUrls(images, copies, ctx.origin).filter((src) => !media.includes(src))
   if (variantWrites.length || newImages.length) {
     const body: Record<string, unknown> = {}
     if (variantWrites.length) body['variants'] = variantWrites

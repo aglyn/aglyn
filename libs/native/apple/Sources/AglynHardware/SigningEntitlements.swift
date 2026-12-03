@@ -5,7 +5,7 @@ import Foundation
 
 /// The entitlements the running build is signed with, read off its own executable: the code signature's entitlements
 /// (a device build) or the `__TEXT,__entitlements` section Xcode writes for a simulator build. iOS has no public API that
-/// asks this, and a capability Apple has not granted a build (Tap to Pay on iPhone's is development-only so far) must not
+/// asks this, and a capability a build is not signed with (Tap to Pay on iPhone's, when a profile lacks it) must not
 /// be offered by it: a store build would show an option that can only fail. Reading the signature itself means adding the
 /// key to that build's entitlements turns the option on, with no code or setting to change beside it.
 public struct SigningEntitlements: Sendable, Equatable {

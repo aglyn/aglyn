@@ -546,7 +546,10 @@ describe('/v1: every write handler of rendered data announces', () => {
         'data:datasets.ts#createRecord',
         'data:datasets.ts#updateDataset',
         'forms:form-submissions.ts#deleteFormSubmission',
-        'api-v1-resources.ts#createMedia',
+        // `createMedia` writes through the data layer's `commitMediaIngest`
+        // since AGL-4265, so it is classified above like `createSite` but not
+        // detected here.
+        'data:datasets.ts#deleteRecord',
       ]),
     )
   })

@@ -4,6 +4,8 @@ title: POS hardware
 description: Card readers (and buying them, rolling out), a customer display tablet, driverless receipt and kitchen printers, a cash drawer that opens on cash sales, barcode scanning, and product and shipping labels.
 ---
 
+import { PdfGuideCard } from '@site/src/components/PdfGuides';
+
 # POS hardware
 
 The register runs in a browser, so it works on an iPad, an Android tablet, a
@@ -17,6 +19,8 @@ printers, scanners or customer displays. You can
 [buy card readers from Aglyn](#buy-a-reader-from-aglyn) on any plan, and add
 POS when you set them up.
 :::
+
+<PdfGuideCard guide="point-of-sale" />
 
 ## Recommended kit
 

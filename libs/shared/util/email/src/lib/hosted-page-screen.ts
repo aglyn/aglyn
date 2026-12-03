@@ -109,6 +109,14 @@ export interface HostedPageScreenInput {
   ownNames?: readonly (string | null | undefined)[]
   /** The workspace's own hosts — a link to one is never "elsewhere". */
   ownDomains?: readonly (string | null | undefined)[]
+  /**
+   * Registrable domains of the video hosts a plugin declares
+   * (`videoEmbedDomains`). An account subdomain there (`<brand>.<video-host>`)
+   * plays its owner's films and serves no form, so it is never a lookalike,
+   * as a channel on a listed media host is not. Core names no vendor
+   * (AGL-3362), so the caller hands them over.
+   */
+  mediaDomains?: readonly (string | null | undefined)[]
 }
 
 export interface HostedPageScreenVerdict {
@@ -436,6 +444,11 @@ export function screenHostedPage(input: HostedPageScreenInput): HostedPageScreen
     .filter((domain) => domain.includes('.'))
   const ownRegistrables = new Set(ownHosts.map(registrableDomain))
   const isOwnHost = (host: string) => ownHosts.some((own) => host === own || host.endsWith(`.${own}`))
+  const mediaRegistrables = new Set(
+    (input.mediaDomains ?? [])
+      .map((domain) => registrableDomain(String(domain ?? '').trim().replace(/\.+$/, '')))
+      .filter((domain) => domain.includes('.')),
+  )
 
   const nodeStrings = nodes.map((node) => propStrings(node.props))
   let pageText = nodeStrings.map((strings) => strings.join('\n')).join('\n')
@@ -444,6 +457,7 @@ export function screenHostedPage(input: HostedPageScreenInput): HostedPageScreen
   // 1. A lookalike host anywhere the page links, embeds or posts to.
   const linkHosts = linkHostsIn(pageText)
   for (const host of linkHosts) {
+    if (mediaRegistrables.has(registrableDomain(host))) continue
     const brand = lookalikeBrandForHost(host)
     if (brand && !isBrandsOwnDomain(brand, ownRegistrables)) {
       signals.push({ code: 'lookalike-link', brand: brand.id, host })

@@ -4,6 +4,8 @@ title: Commerce
 description: Sell physical, digital, and service products with a full catalog, orders pipeline, shipping, taxes, and your own Stripe account.
 ---
 
+import { PdfGuideCard } from '@site/src/components/PdfGuides';
+
 # Commerce
 
 Aglyn commerce sells from **your own Stripe account**: buyers pay you
@@ -71,6 +73,8 @@ Moving a store from Shopify, Wix or Squarespace? See
 [Switching to Aglyn](../../guides/switching-to-aglyn/before-you-switch.md).
 
 ![The products hub](/img/commerce/products-page.png)
+
+<PdfGuideCard guide="payments-and-sales-tax" />
 
 ## Products hub
 

@@ -4,6 +4,8 @@ title: Switch from Shopify
 description: Move a Shopify store to Aglyn in order, from the files to export first to your site, products, customers, gift cards, payments, books and domain.
 ---
 
+import { PdfGuideCard } from '@site/src/components/PdfGuides';
+
 # Switch from Shopify
 
 Follow these steps in order. Your Shopify store keeps running the whole time, so close it
@@ -94,6 +96,8 @@ first time they buy from your new site.
 
 Then choose how you charge sales tax on **Products → Taxes**.
 
+<PdfGuideCard guide="payments-and-sales-tax" />
+
 ## 8. Your Shopify Balance card {#shopify-balance}
 
 Stripe pays your Aglyn sales into your own bank account, free for standard payouts, so use
@@ -110,11 +114,17 @@ date** to the day your new site takes its first order. On that day, disconnect S
 accounting app, so nothing is posted twice. See
 [Keep your books in one piece](before-you-switch.md#accounting).
 
+<PdfGuideCard guide="quickbooks" />
+
 ## 10. Move your domain {#domain}
 
 If you bought your domain through Shopify, you can keep it there and connect it, or transfer
 it to Aglyn. Write down your mail records first if you plan to move your domain's DNS. See
 [Your domain and your email](before-you-switch.md#domain-and-email).
+
+<PdfGuideCard guide="connect-domain-shopify" />
+
+<PdfGuideCard guide="move-domain-from-shopify" />
 
 ## 11. Go live {#go-live}
 

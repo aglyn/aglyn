@@ -229,10 +229,9 @@ struct RegisterScreen: View {
       try? await Task.sleep(for: .milliseconds(400))
       if !Task.isCancelled { await model.mirrorToDisplay() }
     }
-    .task {
-      model.permitTapToPayTerms(isStaff: context.staff != nil)
-      model.start()
-    }
+    .task { model.start() }
+    // Who may accept Apple's terms, again whenever the person's verdict changes (it can arrive after the register).
+    .task(id: context.mayAcceptTapToPayTerms) { model.permitTapToPayTerms(context.mayAcceptTapToPayTerms) }
     // Back at the front: the reader gets ready again (Apple 1.5; the SDK lets Tap to Pay go in the background).
     .onChange(of: scenePhase) { _, phase in
       if phase == .active { Task { await model.warmUpReader() } }

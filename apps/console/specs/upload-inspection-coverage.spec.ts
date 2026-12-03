@@ -45,8 +45,10 @@ const COVERED_INGRESSES = [
   'apps/console/app/api/media/upload-url/route.ts',
   // 3. Console DAM, replace — swaps bytes behind a live `cdnPath`.
   'apps/console/app/api/media/replace/route.ts',
-  // 4. The public `/v1` media write (AGL-2463), authenticated by API key.
-  'apps/console/utils/api-v1-resources.ts',
+  // 4. The public `/v1` media write (AGL-2463), authenticated by API key,
+  //    whose core is the data layer's library ingest since AGL-4265 — the
+  //    door a plugin outside the console stores a picture through too.
+  'libs/tenant/data/admin/src/lib/server/media-ingest.ts',
   // 5. Marketplace listing preview image — a publisher-supplied image served
   //    to unauthenticated browsers, and NOT through `serveMediaCdn`.
   'libs/plugins/marketplace/src/lib/server/preview-image.ts',

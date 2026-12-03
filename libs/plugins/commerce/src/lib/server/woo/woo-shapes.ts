@@ -33,6 +33,7 @@
  *=========================================*/
 
 import { htmlDescriptionToText, looksLikeHtml } from '@aglyn/aglyn/app-utils/html-description-text'
+import { absoluteMediaSrc } from '@aglyn/aglyn/app-utils/media-ref'
 import type { ProductWriteValues, VariantWrite } from '../api-v1/product-writes'
 
 // ── Money, dates, errors ────────────────────────────────────────────────────
@@ -213,8 +214,14 @@ export function wooImageId(src: string): number {
   return (Math.abs(hash) % 900_000_000) + 100_000
 }
 
-function wooImage(src: string, position: number, name: string) {
-  return { id: wooImageId(src), src, name, alt: name, position, date_created: null, date_created_gmt: null }
+/**
+ * An image as WooCommerce answers it. A library file is stored by its
+ * site-relative address, so an app is sent it absolute, on the store's own
+ * address; its id stays the stored address's.
+ */
+function wooImage(src: string, position: number, name: string, origin: string) {
+  const absolute = absoluteMediaSrc(src, { origin }) ?? src
+  return { id: wooImageId(src), src: absolute, name, alt: name, position, date_created: null, date_created_gmt: null }
 }
 
 /** A weight as WooCommerce writes it, in the store's unit: grams (`woocommerce_weight_unit`). */
@@ -311,7 +318,7 @@ export function wooProduct(data: Record<string, unknown>, ids: WooProductIds, co
       name: tag,
       slug: tag.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
     })),
-    images: media.map((src, position) => wooImage(src, position, name)),
+    images: media.map((src, position) => wooImage(src, position, name, context.origin)),
     attributes: options.map((option, position) => ({
       id: 0,
       name: option.name,
@@ -339,7 +346,7 @@ export function wooVariation(
   const modified = wooDate(Number(data['updatedAtMs'] ?? data['createdAtMs'] ?? 0))
   const tracked = typeof variant.inventory === 'number'
   const prices = pricesOf(variant)
-  const image = variant.imageUrl ? wooImage(variant.imageUrl, 0, String(data['name'] ?? '')) : null
+  const image = variant.imageUrl ? wooImage(variant.imageUrl, 0, String(data['name'] ?? ''), context.origin) : null
   return {
     id: variationId,
     date_created: created,

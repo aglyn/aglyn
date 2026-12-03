@@ -4,6 +4,8 @@ title: Switch from Wix
 description: Move a Wix site and store to Aglyn in order, from the files to export first to your site, products, contacts, payments, books and domain.
 ---
 
+import { PdfGuideCard } from '@site/src/components/PdfGuides';
+
 # Switch from Wix
 
 Follow these steps in order. Your Wix site keeps running the whole time, so close it only at
@@ -103,6 +105,8 @@ one. See [Customers' saved cards](before-you-switch.md#saved-cards).
 
 Then choose how you charge sales tax on **Products → Taxes**.
 
+<PdfGuideCard guide="payments-and-sales-tax" />
+
 ## 8. Connect your books {#accounting}
 
 Connect Xero or QuickBooks Online, choose the accounts you use today, and set the **Start
@@ -110,11 +114,15 @@ date** to the day your new site takes its first order. On that day, disconnect a
 accounting app your Wix store used, so nothing is posted twice. See
 [Keep your books in one piece](before-you-switch.md#accounting).
 
+<PdfGuideCard guide="quickbooks" />
+
 ## 9. Move your domain {#domain}
 
 If you bought your domain through Wix, you can keep it there and connect it, or transfer it
 to Aglyn. Write down your mail records first if you plan to move your domain's DNS. See
 [Your domain and your email](before-you-switch.md#domain-and-email).
+
+<PdfGuideCard guide="connect-domain" />
 
 ## 10. Go live {#go-live}
 

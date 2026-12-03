@@ -4,6 +4,8 @@ title: Invite teammates
 description: Add people to your site and understand how team members act within your organization.
 ---
 
+import { PdfGuideCard } from '@site/src/components/PdfGuides';
+
 # Invite teammates
 
 Bring collaborators into a site so they can build and manage alongside you.
@@ -129,6 +131,10 @@ Some rules hold for every handoff:
 
 The pending handoff is listed under **Pending invites**, with **Resend** and **Revoke** in
 its row's ⋮ menu, like any other invite.
+
+Handing a workspace to a client? Send them this printable guide to accepting it:
+
+<PdfGuideCard guide="accept-invite" />
 
 ## Aglyn staff on your team {#aglyn-staff}
 
