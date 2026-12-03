@@ -9,6 +9,21 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.38.0 — 2026-12-03
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.37.1...v1.38.0)
+
+### Added
+
+- **trust-safety:** the account screen holds brand-squat and bad-IP workspaces on its own ([AGL-4267](https://linear.app/aglyn/issue/AGL-4267))
+
+### Fixed
+
+- **email:** hold a brandless seller-onboarding lure behind a URL shortener ([AGL-4270](https://linear.app/aglyn/issue/AGL-4270))
+- **besigner:** iPad trackpad text edits stay in pointer mode; toolbar docks in the canvas ([AGL-4269](https://linear.app/aglyn/issue/AGL-4269))
+- **page-review:** a flagged page's notice names it without its route pattern
+- **trust-safety:** the account-screen review alert uses the generic operator alert ([AGL-4267](https://linear.app/aglyn/issue/AGL-4267))
+
 ## v1.37.1 — 2026-12-03
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.37.0...v1.37.1)
