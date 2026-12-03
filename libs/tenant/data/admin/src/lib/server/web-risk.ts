@@ -99,6 +99,7 @@ import {
   normalizeReputationLink,
   pickReputationUrls,
   setLinkReputationLookup,
+  setShortLinkFetch,
 } from '@aglyn/shared-util-email/link-reputation'
 import { boundedAwait } from '@aglyn/shared-util-http/bounded-await'
 import { getApp } from 'firebase-admin/app'
@@ -616,4 +617,10 @@ export function installLinkReputationLookup(): void {
   setLinkReputationLookup((hosts, options) =>
     lookupLinkReputation(hosts, { deadlineMs: options?.deadlineMs, urls: options?.urls }),
   )
+  // And the HEAD a shortened link is resolved with (AGL-4270). The shared
+  // resolver only ever hands it a public shortener's address, and bounds it
+  // with its own deadline; never cached, so a re-pointed link is re-read.
+  if (typeof setShortLinkFetch === 'function' && typeof fetch === 'function') {
+    setShortLinkFetch((url, init) => fetch(url, { ...init, cache: 'no-store' }))
+  }
 }
