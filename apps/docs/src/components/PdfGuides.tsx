@@ -17,6 +17,7 @@
 
 import Head from '@docusaurus/Head';
 import Link from '@docusaurus/Link';
+import { useLocation } from '@docusaurus/router';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import React from 'react';
 
@@ -88,18 +89,26 @@ const meta = (guide: PdfGuide) =>
 /** A single guide, inline on the docs page that covers the same task. */
 export function PdfGuideCard({ guide: key }: { guide: string }) {
   const guide = getPdfGuide(key);
+  // On the guide's own web page the card only offers the download.
+  const here = useLocation().pathname.replace(/\/$/, '') === pdfGuidePagePath(guide);
   return (
     <aside className="pdf-guide pdf-guide--inline" aria-label={`Printable guide: ${guide.title}`}>
       <Cover guide={guide} width={96} />
       <div className="pdf-guide__body">
         <p className="pdf-guide__eyebrow">Printable guide</p>
         <p className="pdf-guide__title">
-          <Link to={pdfGuidePagePath(guide)}>{guide.title}</Link>
+          {here ? guide.title : <Link to={pdfGuidePagePath(guide)}>{guide.title}</Link>}
         </p>
         <p className="pdf-guide__summary">{guide.summary}</p>
         <DownloadLink guide={guide} />
         <span className="pdf-guide__meta">
-          {meta(guide)} · <Link to={pdfGuidePagePath(guide)}>Read it online</Link>
+          {meta(guide)}
+          {!here && (
+            <>
+              {' · '}
+              <Link to={pdfGuidePagePath(guide)}>Read it online</Link>
+            </>
+          )}
         </span>
       </div>
     </aside>

@@ -46,7 +46,6 @@ your domain:
 - [Connect a Squarespace domain to Aglyn](connect-your-domain-from-squarespace.md)
 - [Connect a Shopify domain to Aglyn](connect-a-domain-bought-through-shopify.md)
 - [Transfer a domain from Shopify to Aglyn](move-a-domain-from-shopify-to-aglyn.md)
-- [Connect a domain from any other registrar, step by step](connect-your-domain.md)
 
 ## Related
 

@@ -91,7 +91,6 @@ export const DOCS_HELP_EXCERPTS = {
   connectSmileIoOrYotpo: 'Keep your members\' points in your own Smile.io or Yotpo Loyalty account, earned and spent on every Aglyn order, online and at the register.',
   connectTapstitch: 'Link your Aglyn store to Tapstitch, or another app that connects stores through WooCommerce, so its products publish into your store and your paid orders go to it to make and ship, with tracking emailed to your customer.',
   connectXero: 'Post every sale, refund, Aglyn fee and Stripe payout from your store to Xero, mapped to the accounts you choose.',
-  connectYourDomain: 'Point a domain from any registrar at your Aglyn site: add two DNS records, verify and go live in about 15 minutes. Step by step, with a free printable PDF.',
   connectYourDomainFromGodaddy: 'Connect your GoDaddy domain to your Aglyn website: edit the A and www records in GoDaddy DNS, keep your email working. Step by step, plus a printable PDF.',
   connectYourDomainFromSquarespace: 'Keep your domain at Squarespace and point it at Aglyn: remove the Squarespace defaults, add two DNS records, verify. Step by step, plus a printable PDF.',
   consoleAndSite: 'Task-ordered recipes for nav/pages/widgets/providers and canvas components/site runtimes.',

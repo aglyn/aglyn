@@ -123,7 +123,7 @@ And no other **A** record named **@**, and no other record named **www**. Your e
 
 <p className="guide-part">Part 2 · In Aglyn</p>
 
-## Connect it to your site
+## Add your Squarespace domain in Aglyn
 
 ### Step 4: Verify & connect {#verify-and-connect}
 

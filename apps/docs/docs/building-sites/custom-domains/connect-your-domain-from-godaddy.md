@@ -128,7 +128,7 @@ That’s everything in GoDaddy. Keep it open in case you need to check a record,
 
 <p className="guide-part">Part 2 · In Aglyn</p>
 
-## Connect it to your site
+## Add your GoDaddy domain in Aglyn
 
 ### Step 4: Verify & connect {#verify-and-connect}
 
@@ -189,5 +189,5 @@ Every step above is in the PDF, laid out to print on letter paper or to send to 
 
 - [Connect a domain (full reference)](/building-sites/custom-domains/connect-a-domain)
 - [Troubleshoot a custom domain](/building-sites/custom-domains/troubleshooting)
-- [Connect your domain from any registrar](/building-sites/custom-domains/connect-your-domain)
+- [Connect a domain from any registrar](/building-sites/custom-domains/connect-a-domain)
 - [All setup guides, with PDF downloads](/guides/setup-guides)

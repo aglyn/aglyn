@@ -1,12 +1,13 @@
 ---
 sidebar_position: 2
-title: Connect a domain
+title: Connect a custom domain to your site
+sidebar_label: Connect a domain
 description: Point your own domain at your Aglyn site — a CNAME for a subdomain, an ALIAS for a bare apex — and verify with one click.
 ---
 
 import { PdfGuideCard } from '@site/src/components/PdfGuides';
 
-# Connect a domain
+# Connect a custom domain to your site
 
 Move your site from its Aglyn subdomain to a domain you own. It's one card, one DNS
 record, and one button — there's no multi-step wizard.
@@ -18,7 +19,7 @@ Starter plan — see Billing to upgrade."*
 
 ![The Custom domain card in the site's Admin area, with the CNAME, ALIAS and A records, the Domain field and Verify & connect](/img/custom-domains/setup-domains.png)
 
-## Steps
+## Steps to connect your domain {#steps}
 
 1. In the site's **Admin** page, choose **Custom Domain** in its navigation. The card explains:
    *"Point your domain at Aglyn, then verify. A subdomain like www uses a CNAME. A bare

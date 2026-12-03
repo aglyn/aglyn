@@ -68,7 +68,7 @@ export const PDF_GUIDE_TOPICS: Record<PdfGuideTopic, string> = {
 export const PDF_GUIDES: PdfGuide[] = [
   {
     key: 'connect-domain',
-    path: '/building-sites/custom-domains/connect-your-domain',
+    path: '/building-sites/custom-domains/connect-a-domain',
     topic: 'domain',
     title: 'Connect your domain',
     summary:

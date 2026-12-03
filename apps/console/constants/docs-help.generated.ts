@@ -223,7 +223,7 @@ export const DOCS_HELP_TOPICS = {
   },
   connectADomain: {
     path: '/building-sites/custom-domains/connect-a-domain',
-    title: 'Connect a domain',
+    title: 'Connect a custom domain to your site',
   },
   connectADomainBoughtThroughShopify: {
     path: '/building-sites/custom-domains/connect-a-domain-bought-through-shopify',
@@ -256,10 +256,6 @@ export const DOCS_HELP_TOPICS = {
   connectXero: {
     path: '/commerce-and-bookings/commerce/connect-xero',
     title: 'Connect Xero',
-  },
-  connectYourDomain: {
-    path: '/building-sites/custom-domains/connect-your-domain',
-    title: 'How to connect your domain to Aglyn',
   },
   connectYourDomainFromGodaddy: {
     path: '/building-sites/custom-domains/connect-your-domain-from-godaddy',
@@ -1113,7 +1109,7 @@ export const DOCS_HELP_ANCHORS = {
   companies: ['#the-companies-list', '#create-a-company', '#the-lists-behind-the-choices', '#a-companys-page', '#contact-roles', '#contacts-at-a-company', '#linked-on-capture', '#import', '#export', '#deleting-a-company', '#who-can-see-a-company', '#files', '#related'],
   components: ['#promote', '#insert-instances', '#properties', '#declare-them', '#make-a-property-conditional', '#use-them', '#save-then-publish', '#fill-them-in-per-page', '#restyle-one-instance', '#override-an-attribute-on-one-instance', '#retrofit-duplicated-sections', '#detach', '#nesting', '#used-by', '#manage', '#component-details-card', '#duplicate', '#reusable-email-blocks', '#make-a-header-or-footer', '#add-one-to-an-email', '#change-a-block-in-one-email', '#emails-you-have-not-designed', '#email-theme-colors', '#copy--paste-vs-reusable-components', '#tips', '#related'],
   connectADomain: ['#steps', '#after-it-connects', '#your-aglyn-subdomain-afterwards', '#registrar-quick-reference', '#one-domain-per-site', '#disconnect', '#related'],
-  connectADomainBoughtThroughShopify: ['#at-a-glance', '#what-changes-and-what-stays-the-same', '#what-changes', '#what-stays-the-same', '#what-youll-need', '#point-the-main-address-at-aglyn', '#step-1', '#step-2', '#point-the-www-address-at-aglyn', '#step-3', '#when-youre-done-your-website-records-should-read', '#connect-it-to-your-site', '#verify-and-connect', '#step-5', '#check-that-it-worked', '#step-6', '#download', '#related'],
+  connectADomainBoughtThroughShopify: ['#at-a-glance', '#what-changes-and-what-stays-the-same', '#what-changes', '#what-stays-the-same', '#what-youll-need', '#point-the-main-address-at-aglyn', '#step-1', '#step-2', '#point-the-www-address-at-aglyn', '#step-3', '#when-youre-done-your-website-records-should-read', '#add-your-shopify-domain-in-aglyn', '#verify-and-connect', '#step-5', '#check-that-it-worked', '#step-6', '#download', '#related'],
   connectAttentive: ['#before-you-start', '#connect', '#what-is-sent', '#who-is-sent', '#unsubscribes-stay-in-attentive', '#settings', '#sync-log', '#troubleshooting', '#disconnect'],
   connectAutomatically: ['#steps', '#no-button', '#problems'],
   connectConversionsApi: ['#conversions-api', '#meta-conversions-api', '#tiktok-events-api', '#pinterest-conversions-api', '#how-it-works', '#test-events', '#related'],
@@ -1121,9 +1117,8 @@ export const DOCS_HELP_ANCHORS = {
   connectSmileIoOrYotpo: ['#connect-your-account', '#who-earns', '#when-something-is-not-sent', '#disconnect'],
   connectTapstitch: ['#before-you-start', '#connect', '#products', '#orders', '#disconnect', '#good-to-know', '#related'],
   connectXero: ['#before-you-start', '#connect', '#choose-an-organization', '#choose-your-accounts', '#what-is-posted', '#how-each-payment-is-posted', '#automatic-sales-tax', '#one-summary-a-day-instead', '#currency', '#sales-before-you-connected', '#when-something-does-not-post', '#disconnect'],
-  connectYourDomain: ['#at-a-glance', '#what-changes-and-what-stays-the-same', '#what-changes', '#what-stays-the-same', '#what-youll-need', '#set-the-two-website-records', '#step-1', '#step-2', '#connect-it-to-your-site', '#verify-and-connect', '#step-4', '#check-that-it-worked', '#step-5', '#keep-your-domain-renewing', '#your-old-website', '#download', '#related'],
-  connectYourDomainFromGodaddy: ['#at-a-glance', '#what-changes-and-what-stays-the-same', '#what-changes', '#what-stays-the-same', '#what-youll-need', '#point-the-main-address-at-aglyn', '#step-1', '#step-2', '#point-the-www-address-at-aglyn', '#step-3', '#when-youre-done-your-website-records-read', '#connect-it-to-your-site', '#verify-and-connect', '#step-5', '#check-that-it-worked', '#step-6', '#keep-your-domain-renewing', '#your-old-website', '#download', '#related'],
-  connectYourDomainFromSquarespace: ['#at-a-glance', '#what-changes-and-what-stays-the-same', '#what-changes', '#what-stays-the-same', '#what-youll-need', '#open-dns-settings-and-clear-the-defaults', '#step-1', '#step-2', '#add-the-two-aglyn-records', '#step-3', '#when-youre-done-your-website-records-should-read', '#connect-it-to-your-site', '#verify-and-connect', '#step-5', '#check-that-it-worked', '#step-6', '#keep-your-domain-renewing', '#your-squarespace-website-plan', '#download', '#related'],
+  connectYourDomainFromGodaddy: ['#at-a-glance', '#what-changes-and-what-stays-the-same', '#what-changes', '#what-stays-the-same', '#what-youll-need', '#point-the-main-address-at-aglyn', '#step-1', '#step-2', '#point-the-www-address-at-aglyn', '#step-3', '#when-youre-done-your-website-records-read', '#add-your-godaddy-domain-in-aglyn', '#verify-and-connect', '#step-5', '#check-that-it-worked', '#step-6', '#keep-your-domain-renewing', '#your-old-website', '#download', '#related'],
+  connectYourDomainFromSquarespace: ['#at-a-glance', '#what-changes-and-what-stays-the-same', '#what-changes', '#what-stays-the-same', '#what-youll-need', '#open-dns-settings-and-clear-the-defaults', '#step-1', '#step-2', '#add-the-two-aglyn-records', '#step-3', '#when-youre-done-your-website-records-should-read', '#add-your-squarespace-domain-in-aglyn', '#verify-and-connect', '#step-5', '#check-that-it-worked', '#step-6', '#keep-your-domain-renewing', '#your-squarespace-website-plan', '#download', '#related'],
   consoleAndSite: ['#add-a-console-page', '#add-a-widget-to-a-shell-zone', '#wrap-every-console-page-providers', '#add-a-canvas-component-besigner--published-sites', '#add-a-site-runtime', '#troubleshooting'],
   consoleSearch: ['#what-it-searches', '#searching-from-the-organization', '#how-matching-works', '#what-it-does-not-search', '#why-a-group-sometimes-says-it-was-only-partly-searched'],
   consoleTour: ['#the-app-bar', '#choose-a-workspace', '#in-context-help', '#filter-and-search', '#primary-navigation', '#editing-vs-managing', '#the-sites-list', '#a-site-card', '#the-status-pill', '#how-the-pill-is-decided', '#your-site-allowance', '#a-sites-dashboard', '#recent-activity', '#next', '#workspace-settings--notifications', '#organization-settings', '#organization-general', '#the-notifications-feed', '#all-notifications', '#notification-levels', '#notification-settings', '#one-kind-at-a-time', '#workspace-and-site-overrides', '#daily-digests', '#notification-sound', '#alerts-on-this-device'],
@@ -1518,7 +1513,7 @@ export const DOCS_HELP_SECTION_TITLES: {
     '#used-by': 'Used by',
   },
   connectADomain: {
-    '#steps': 'Steps',
+    '#steps': 'Steps to connect your domain',
   },
   connectTapstitch: {
     '#before-you-start': 'Before you start',
