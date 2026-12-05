@@ -728,7 +728,7 @@ export const DOCS_HELP_SECTION_EXCERPTS: {
     '#account-tabs': 'Manage Account has a tab for each part of your account — Account, Email addresses, Profile image, Basic info, Security and Close account — and each one saves on its own.',
     '#basic-info': 'Your first and last name. Saving also updates the display name your teammates see — the Team page, activity entries, and comments all pick it up.',
     '#email-addresses': 'You can keep up to five addresses on one account — a work address and a personal one, say — instead of running two accounts.',
-    '#product-updates': 'The Product updates card under the addresses is the switch for whether we may email you about product updates; turn it on or off at any time, and receipts, invites and security alerts keep arriving either way.',
+    '#product-updates': 'The Product updates card under the addresses is the switch for whether we may email you product updates and marketing offers; turn it on or off at any time, and receipts, invites and security alerts keep arriving…',
     '#profile-image': 'Your avatar, shown in the account menu, on the workspace team roster, and beside your activity.',
     '#security': 'The Security tab is where you change your password, manage your passkeys and check recent sign-ins.',
   },

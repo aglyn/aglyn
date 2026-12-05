@@ -241,6 +241,61 @@ describe('AGL-3185 · POST records the caller’s own decision', () => {
     expect(mockRecorded).toHaveLength(0)
   })
 
+  /*
+   * AGL-4271: the opt-in became a general marketing opt-in under a new
+   * wording version. Installed native apps still show the 2026-09-20
+   * sentence and present its version; their answer is accepted and recorded
+   * under the version they presented, so the record names what they saw.
+   */
+  describe('AGL-4271 · earlier wording still shown by installed apps', () => {
+    it('is on 2026-12-05 now', () => {
+      expect(PLATFORM_MARKETING_CONSENT_TEXT_VERSION).toBe('2026-12-05')
+    })
+
+    it('accepts the 2026-09-20 wording and records it as 2026-09-20', async () => {
+      const response = await post({
+        decision: 'granted',
+        source: 'console-signup',
+        textVersion: '2026-09-20',
+      })
+      expect(response.status).toBe(200)
+      expect((await response.json()).textVersion).toBe('2026-09-20')
+      expect(mockRecorded).toHaveLength(1)
+      expect(mockRecorded[0]).toMatchObject({
+        decision: 'granted',
+        source: 'console-signup',
+        textVersion: '2026-09-20',
+      })
+    })
+
+    it('records the current wording as 2026-12-05', async () => {
+      const response = await post({
+        decision: 'declined',
+        source: 'console-preferences',
+        textVersion: '2026-12-05',
+      })
+      expect(response.status).toBe(200)
+      expect((await response.json()).textVersion).toBe('2026-12-05')
+      expect(mockRecorded).toHaveLength(1)
+      expect(mockRecorded[0]).toMatchObject({
+        decision: 'declined',
+        source: 'console-preferences',
+        textVersion: '2026-12-05',
+      })
+    })
+
+    it('still refuses a version no client ships, with a 409', async () => {
+      const response = await post({
+        decision: 'granted',
+        source: 'console-prompt',
+        textVersion: '2026-10-01',
+      })
+      expect(response.status).toBe(409)
+      expect((await response.json()).reason).toBe('version-mismatch')
+      expect(mockRecorded).toHaveLength(0)
+    })
+  })
+
   it.each([
     ['an unknown source', { decision: 'granted', source: 'website', textVersion: PLATFORM_MARKETING_CONSENT_TEXT_VERSION }],
     // AGL-3305: the email doors are recorded by the marketing site's own

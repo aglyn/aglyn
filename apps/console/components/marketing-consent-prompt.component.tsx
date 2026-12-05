@@ -87,11 +87,11 @@ export function PlatformMarketingConsentPrompt() {
       setDue(false)
       if (decision === 'granted') {
         snackbar?.enqueueSnackbar(
-          `You will hear about product updates from ${PLATFORM_BRAND_NAME}.`,
+          `You will hear about product updates and marketing offers from ${PLATFORM_BRAND_NAME}.`,
           { variant: 'success' },
         )
       } else if (decision === 'declined') {
-        snackbar?.enqueueSnackbar('Noted — no product updates.', { variant: 'info' })
+        snackbar?.enqueueSnackbar('Noted — no product updates or marketing offers.', { variant: 'info' })
       }
     },
     [snackbar, user],
@@ -107,7 +107,7 @@ export function PlatformMarketingConsentPrompt() {
       onClose={() => void answer('dismissed')}
       slotProps={{ closeButton: { 'aria-label': 'Not now', disabled: busy !== null } }}
     >
-      <AlertTitle>{`Want product updates from ${PLATFORM_BRAND_NAME}?`}</AlertTitle>
+      <AlertTitle>{`Want product updates and marketing offers from ${PLATFORM_BRAND_NAME}?`}</AlertTitle>
       <Typography variant="body2">{PLATFORM_MARKETING_CONSENT_TEXT}</Typography>
       <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
         <Button

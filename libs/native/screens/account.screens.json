@@ -407,7 +407,7 @@
           "items": [
             {
               "id": "optIn",
-              "label": "Send me product updates",
+              "label": "Send me product updates and marketing offers",
               "icon": "bell|notifications",
               "when": "data.consent.decision != granted",
               "url": "/api/auth/marketing-consent",
@@ -420,7 +420,7 @@
             },
             {
               "id": "optOut",
-              "label": "Stop product updates",
+              "label": "Stop product updates and marketing offers",
               "icon": "bell.slash|unsubscribe",
               "when": "data.consent.decision == granted",
               "url": "/api/auth/marketing-consent",
