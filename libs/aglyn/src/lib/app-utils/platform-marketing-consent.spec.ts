@@ -46,7 +46,9 @@ import {
   PLATFORM_MARKETING_EMAIL_SOURCE_KINDS,
   PLATFORM_MARKETING_TOPIC_ID,
   PLATFORM_MARKETING_CONSENT_TEXT,
+  PLATFORM_MARKETING_CONSENT_ACCEPTED_TEXT_VERSIONS,
   PLATFORM_MARKETING_CONSENT_TEXT_VERSION,
+  isAcceptedPlatformMarketingConsentTextVersion,
   PLATFORM_MARKETING_PROMPT_SNOOZE_MS,
   type PlatformMarketingConsentState,
   platformMarketingConsentSource,
@@ -250,10 +252,23 @@ describe('the one-time prompt', () => {
 describe('the wording and its provenance', () => {
   it('names the brand and the way out', () => {
     expect(platformMarketingConsentText('Bramble')).toBe(
-      'Send me product updates from Bramble. You can opt out any time.',
+      'Send me product updates and marketing offers from Bramble. You can opt out any time.',
     )
     expect(PLATFORM_MARKETING_CONSENT_TEXT).toMatch(/opt out any time/)
-    expect(PLATFORM_MARKETING_CONSENT_TEXT_VERSION).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(PLATFORM_MARKETING_CONSENT_TEXT_VERSION).toBe('2026-12-05')
+  })
+
+  it('still accepts the wording installed apps show, and nothing unknown (AGL-4271)', () => {
+    expect(PLATFORM_MARKETING_CONSENT_ACCEPTED_TEXT_VERSIONS).toEqual([
+      PLATFORM_MARKETING_CONSENT_TEXT_VERSION,
+      '2026-09-20',
+    ])
+    expect(Object.isFrozen(PLATFORM_MARKETING_CONSENT_ACCEPTED_TEXT_VERSIONS)).toBe(true)
+    expect(isAcceptedPlatformMarketingConsentTextVersion('2026-12-05')).toBe(true)
+    expect(isAcceptedPlatformMarketingConsentTextVersion('2026-09-20')).toBe(true)
+    expect(isAcceptedPlatformMarketingConsentTextVersion('2026-01-01')).toBe(false)
+    expect(isAcceptedPlatformMarketingConsentTextVersion('')).toBe(false)
+    expect(isAcceptedPlatformMarketingConsentTextVersion(undefined)).toBe(false)
   })
 
   it('gives every console door a sentence for both decisions', () => {

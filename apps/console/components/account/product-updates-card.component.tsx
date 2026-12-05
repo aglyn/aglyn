@@ -182,10 +182,10 @@ export function ProductUpdatesCard() {
       const held = next && updated?.hold
       enqueueSnackbar(
         held
-          ? 'Saved, but product updates are still on hold.'
+          ? 'Saved, but product updates and marketing offers are still on hold.'
           : next
-            ? `You will hear about product updates from ${PLATFORM_BRAND_NAME}.`
-            : 'You will not receive product updates.',
+            ? `You will hear about product updates and marketing offers from ${PLATFORM_BRAND_NAME}.`
+            : 'You will not receive product updates or marketing offers.',
         { variant: held ? 'warning' : 'success' },
       )
     },
@@ -215,7 +215,7 @@ export function ProductUpdatesCard() {
               slotProps={{ input: { 'aria-label': 'Product updates' } }}
             />
           }
-          label={`Product updates from ${PLATFORM_BRAND_NAME}`}
+          label={`Product updates and marketing offers from ${PLATFORM_BRAND_NAME}`}
         />
         <Typography variant="body2" color="text.secondary">
           {status ? describe(status) : 'Loading your preference…'}

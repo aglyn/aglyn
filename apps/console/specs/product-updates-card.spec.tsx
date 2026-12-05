@@ -263,7 +263,7 @@ describe('ProductUpdatesCard · the email doors (AGL-3305)', () => {
     })
     await waitFor(() =>
       expect(mockEnqueue).toHaveBeenCalledWith(
-        'Saved, but product updates are still on hold.',
+        'Saved, but product updates and marketing offers are still on hold.',
         expect.objectContaining({ variant: 'warning' }),
       ),
     )

@@ -85,7 +85,7 @@ struct SignUpView: View {
           .accessibilityIdentifier("sign-up-consent-error")
       }
       // Below the required acceptance and never part of it: the terms gate the sign-up, this gates nothing.
-      AuthCheckRow(isOn: $marketing, accessibilityLabel: "Send me product updates", identifier: "sign-up-marketing") {
+      AuthCheckRow(isOn: $marketing, accessibilityLabel: "Send me product updates and marketing offers", identifier: "sign-up-marketing") {
         Text(MarketingConsent.text(brand: model.brandName))
       }
 
