@@ -23,7 +23,7 @@ struct ProductUpdatesAsk: View {
       if due {
         VStack(alignment: .leading, spacing: AglynSpace.one) {
           HStack(alignment: .top) {
-            Text("Want product updates from \(brand)?").font(AglynFont.headline)
+            Text("Want product updates and marketing offers from \(brand)?").font(AglynFont.headline)
             Spacer(minLength: AglynSpace.one)
             Button { answer("dismissed") } label: { Image(systemName: "xmark") }
               .buttonStyle(.borderless)
@@ -72,8 +72,8 @@ struct ProductUpdatesAsk: View {
         return
       }
       due = false
-      if decision == "granted" { toast = AglynToast("You will hear about product updates from \(brand).", tone: .success) }
-      if decision == "declined" { toast = AglynToast("Noted — no product updates.", tone: .info) }
+      if decision == "granted" { toast = AglynToast("You will hear about product updates and marketing offers from \(brand).", tone: .success) }
+      if decision == "declined" { toast = AglynToast("Noted — no product updates or marketing offers.", tone: .info) }
     }
   }
 }

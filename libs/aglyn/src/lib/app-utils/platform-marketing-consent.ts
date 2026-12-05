@@ -31,7 +31,10 @@
  * stores {@link PLATFORM_MARKETING_CONSENT_TEXT_VERSION} beside the exact
  * timestamp, so "what did this person agree to" is answered by a version and
  * not by whatever the checkbox says today. Changing the sentence is a bump of
- * the version in the same edit.
+ * the version in the same edit. Since AGL-4271 the question is a general
+ * marketing opt-in (product updates and marketing offers); an earlier
+ * version that installed apps still show stays accepted, and is recorded as
+ * itself (see {@link PLATFORM_MARKETING_CONSENT_ACCEPTED_TEXT_VERSIONS}).
  *
  * ## The record lives in two places, and the two do not disagree
  *
@@ -173,8 +176,36 @@ export function isPlatformMarketingConsentDecision(
  * The version of the consent wording every door shows. Bumped in the same
  * edit as {@link platformMarketingConsentText}; a record stores the version
  * it was shown under, so the two must move together.
+ *
+ * 2026-12-05 (AGL-4271): the opt-in became a general marketing opt-in —
+ * product updates AND marketing offers. 2026-09-20 was product updates only.
  */
-export const PLATFORM_MARKETING_CONSENT_TEXT_VERSION = '2026-09-20'
+export const PLATFORM_MARKETING_CONSENT_TEXT_VERSION = '2026-12-05'
+
+/**
+ * Every wording version the console route still records an answer under
+ * (AGL-4271): the current one, plus earlier ones that clients in the field
+ * still show. Installed iOS, Mac and Android apps carry their sentence and
+ * its version in the binary, so the day the wording changes they are still
+ * showing the earlier sentence and presenting its version. Their answer is
+ * accepted and recorded under THE VERSION THEY PRESENTED, so a record always
+ * names the sentence the person actually saw — never the newer one.
+ *
+ * A version leaves this list only when no supported client shows it any
+ * more. A version not on it is refused, as before.
+ */
+export const PLATFORM_MARKETING_CONSENT_ACCEPTED_TEXT_VERSIONS: readonly string[] =
+  Object.freeze([PLATFORM_MARKETING_CONSENT_TEXT_VERSION, '2026-09-20'])
+
+/** Whether the route records an answer given under `version`. */
+export function isAcceptedPlatformMarketingConsentTextVersion(
+  version: unknown,
+): version is string {
+  return (
+    typeof version === 'string' &&
+    PLATFORM_MARKETING_CONSENT_ACCEPTED_TEXT_VERSIONS.includes(version)
+  )
+}
 
 /**
  * The sentence the person agrees to, with the deployment's brand in it.
@@ -184,7 +215,7 @@ export const PLATFORM_MARKETING_CONSENT_TEXT_VERSION = '2026-09-20'
  * pre-ticked anywhere it is rendered.
  */
 export function platformMarketingConsentText(brandName: string): string {
-  return `Send me product updates from ${brandName}. You can opt out any time.`
+  return `Send me product updates and marketing offers from ${brandName}. You can opt out any time.`
 }
 
 /** {@link platformMarketingConsentText} for the brand this deployment wears. */
@@ -289,16 +320,16 @@ const PROVENANCE_REASONS: Record<
   Record<PlatformMarketingConsentDecision, string>
 > = {
   'console-signup': {
-    granted: 'Ticked the product-updates checkbox on the console sign-up form.',
-    declined: 'Declined product updates on the console sign-up form.',
+    granted: 'Ticked the marketing opt-in checkbox on the console sign-up form.',
+    declined: 'Declined the marketing opt-in on the console sign-up form.',
   },
   'console-preferences': {
-    granted: 'Turned product updates on in the console account preferences.',
-    declined: 'Turned product updates off in the console account preferences.',
+    granted: 'Turned the marketing opt-in on in the console account preferences.',
+    declined: 'Turned the marketing opt-in off in the console account preferences.',
   },
   'console-prompt': {
-    granted: 'Answered yes to the product-updates prompt in the console.',
-    declined: 'Answered no to the product-updates prompt in the console.',
+    granted: 'Answered yes to the marketing opt-in prompt in the console.',
+    declined: 'Answered no to the marketing opt-in prompt in the console.',
   },
 }
 

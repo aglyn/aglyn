@@ -203,7 +203,7 @@ const tickLegal = () =>
     screen.getByLabelText('Agree to the Terms of Service and Privacy Policy'),
   )
 const marketingBox = () =>
-  screen.getByLabelText('Send me product updates') as HTMLInputElement
+  screen.getByLabelText('Send me product updates and marketing offers') as HTMLInputElement
 const tickMarketing = () => fireEvent.click(marketingBox())
 const clickGoogle = () =>
   fireEvent.click(screen.getByRole('button', { name: 'Google' }))

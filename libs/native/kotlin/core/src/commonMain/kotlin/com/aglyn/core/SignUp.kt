@@ -226,8 +226,8 @@ object WorkspaceName {
 
 /** The marketing opt-in the sign-up form offers beside the terms (`PLATFORM_MARKETING_CONSENT_TEXT`). */
 object MarketingConsent {
-  const val TEXT_VERSION = "2026-09-20"
-  fun text(brand: String) = "Send me product updates from $brand. You can opt out any time."
+  const val TEXT_VERSION = "2026-12-05"
+  fun text(brand: String) = "Send me product updates and marketing offers from $brand. You can opt out any time."
 }
 
 /** A sign-up's door, the `context` its acceptance is recorded under (`LegalAcceptanceContext`). */

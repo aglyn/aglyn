@@ -118,7 +118,7 @@ final class SignUpTests: XCTestCase {
     XCTAssertEqual(transport.json(0) as NSDictionary, ["context": "signup-password"])
     XCTAssertEqual(transport.json(1) as NSDictionary, ["door": "signup-google"])
     XCTAssertEqual(
-      transport.json(2) as NSDictionary, ["decision": "granted", "source": "console-signup", "textVersion": "2026-09-20"])
+      transport.json(2) as NSDictionary, ["decision": "granted", "source": "console-signup", "textVersion": "2026-12-05"])
   }
 
   func testAFailedAcceptanceIsReportedNotThrown() async {

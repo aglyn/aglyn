@@ -142,7 +142,7 @@ class SignUpTest {
     assertEquals(Json.parseToJsonElement("""{"context":"signup-password"}"""), Json.parseToJsonElement(calls[0].body))
     assertEquals(Json.parseToJsonElement("""{"door":"signup-google"}"""), Json.parseToJsonElement(calls[1].body))
     assertEquals(
-      Json.parseToJsonElement("""{"decision":"granted","source":"console-signup","textVersion":"2026-09-20"}"""),
+      Json.parseToJsonElement("""{"decision":"granted","source":"console-signup","textVersion":"2026-12-05"}"""),
       Json.parseToJsonElement(calls[2].body),
     )
   }

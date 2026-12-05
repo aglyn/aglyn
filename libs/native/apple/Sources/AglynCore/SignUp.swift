@@ -202,8 +202,8 @@ public enum WorkspaceName {
 /// The marketing opt-in the sign-up form offers beside the terms (`PLATFORM_MARKETING_CONSENT_TEXT`): never
 /// pre-ticked, never required, and recorded under the wording's version.
 public enum MarketingConsent {
-  public static let textVersion = "2026-09-20"
-  public static func text(brand: String) -> String { "Send me product updates from \(brand). You can opt out any time." }
+  public static let textVersion = "2026-12-05"
+  public static func text(brand: String) -> String { "Send me product updates and marketing offers from \(brand). You can opt out any time." }
 }
 
 /// A sign-up's door, the `context` its acceptance is recorded under (`LegalAcceptanceContext`).
