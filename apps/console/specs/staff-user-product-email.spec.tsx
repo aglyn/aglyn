@@ -75,7 +75,7 @@ describe('product email on the staff user page (AGL-3292)', () => {
       <StaffUserProductEmail marketing={{ answer: answered('granted'), reach: read() }} />,
     )
     expect(
-      screen.getByText(`Product updates, their answer: Yes — at sign-up, ${at}`),
+      screen.getByText(`Marketing emails, their answer: Yes — at sign-up, ${at}`),
     ).toBeTruthy()
     expect(screen.getByText(`Can send — consented ${at}`)).toBeTruthy()
     expect(screen.getByText('Open contact').getAttribute('href')).toBe(
@@ -117,7 +117,7 @@ describe('product email on the staff user page (AGL-3292)', () => {
         }}
       />,
     )
-    expect(screen.getByText('Product updates, their answer: Not answered')).toBeTruthy()
+    expect(screen.getByText('Marketing emails, their answer: Not answered')).toBeTruthy()
     expect(screen.getByText('Won’t send — hard bounce, for every sender')).toBeTruthy()
   })
 
@@ -188,7 +188,7 @@ describe('the email doors and the product-updates list (AGL-3305)', () => {
         }}
       />,
     )
-    expect(screen.getByText(`Product updates, their answer: ${words}, ${at}`)).toBeTruthy()
+    expect(screen.getByText(`Marketing emails, their answer: ${words}, ${at}`)).toBeTruthy()
   })
 
   it('reads a left product-updates list as a send that will not go, and agrees with a mirrored No', () => {

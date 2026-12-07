@@ -40,7 +40,7 @@ export function AuthMarketingOptIn({ checked, onChange }: AuthMarketingOptInProp
     <AuthCheckboxRow
       checked={checked}
       onChange={onChange}
-      inputLabel="Send me product updates"
+      inputLabel="Send me product updates and marketing offers"
     >
       {PLATFORM_MARKETING_CONSENT_TEXT}
     </AuthCheckboxRow>

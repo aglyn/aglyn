@@ -9,6 +9,19 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.39.0 — 2026-12-05
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.38.0...v1.39.0)
+
+### Added
+
+- **consent:** the account opt-in becomes a general marketing opt-in ([AGL-4271](https://linear.app/aglyn/issue/AGL-4271))
+
+### Fixed
+
+- **native:** account product-updates buttons send a source the route accepts ([AGL-4272](https://linear.app/aglyn/issue/AGL-4272))
+- **console:** an address that cannot take mail answers 422 with what to do, not a 502 ([AGL-4273](https://linear.app/aglyn/issue/AGL-4273))
+
 ## v1.38.0 — 2026-12-03
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.37.1...v1.38.0)

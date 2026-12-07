@@ -27,7 +27,12 @@
  * deliverability preflight, which refuses a domain with no mail server, and
  * `/verify-email` said the send failed every time. On the emulator, an
  * address on a reserved test domain answers 200 and the link goes to the
- * log. Everywhere else the refusal is the 502 it always was.
+ * log. Everywhere else the refusal stands.
+ *
+ * AGL-4273 — that refusal is a 422, not a 502. An address whose domain takes
+ * no mail is the caller's typo (`name@outlook.con`), and answered as a 5xx it
+ * paged the server-error policy and told the person only that sending failed.
+ * A send that failed for any other reason is still the 502.
  */
 
 const mockVerifyIdToken = jest.fn()
@@ -105,21 +110,50 @@ describe('send-verification on a local stack (AGL-4061)', () => {
     expect(info.mock.calls.join(' ')).toContain('oobCode=x')
   })
 
-  it('CONTROL: without the emulator the same refusal is still the 502', async () => {
+  it('CONTROL: without the emulator the same address is still refused', async () => {
     delete process.env.FIREBASE_AUTH_EMULATOR_HOST
     const response = await post()
-    expect(response.status).toBe(502)
+    expect(response.status).toBe(422)
   })
 
-  it('CONTROL: on the emulator, a real domain that cannot take mail is still the 502', async () => {
+  it('CONTROL: on the emulator, a real domain that cannot take mail is still refused', async () => {
     process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:26099'
     mockVerifyIdToken.mockResolvedValue({ uid: 'u1', email: 'someone@nomail.com', email_verified: false })
-    expect((await post()).status).toBe(502)
+    expect((await post()).status).toBe(422)
   })
 
   it('CONTROL: on the emulator, a test address the provider refused for another reason is still the 502', async () => {
     process.env.FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:26099'
     mockSendEmail.mockResolvedValue({ sent: false, reason: 'network' })
     expect((await post()).status).toBe(502)
+  })
+})
+
+describe('send-verification to an address that cannot take mail (AGL-4273)', () => {
+  beforeEach(() => {
+    delete process.env.FIREBASE_AUTH_EMULATOR_HOST
+    mockVerifyIdToken.mockResolvedValue({ uid: 'u1', email: 'someone@outlook.con', email_verified: false })
+  })
+
+  it('answers 422, never a 5xx: a typo is not a server error', async () => {
+    const response = await post()
+    expect(response.status).toBe(422)
+    expect(response.status).toBeLessThan(500)
+  })
+
+  it('tells the person which address, why, and what to do', async () => {
+    const payload = (await (await post()).json()) as { error: string; code: string }
+    expect(payload.code).toBe('undeliverable')
+    expect(payload.error).toContain('someone@outlook.con')
+    expect(payload.error).toContain('outlook.con doesn’t accept mail')
+    expect(payload.error).toContain('typo')
+    expect(payload.error).toContain('sign up again')
+  })
+
+  it('CONTROL: a send the provider failed is still the 502, with the old words', async () => {
+    mockSendEmail.mockResolvedValue({ sent: false, reason: 'network' })
+    const response = await post()
+    expect(response.status).toBe(502)
+    expect(await response.json()).toEqual({ error: 'Sending the email failed' })
   })
 })
