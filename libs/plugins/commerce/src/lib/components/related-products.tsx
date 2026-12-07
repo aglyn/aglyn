@@ -67,6 +67,9 @@ interface CatalogItem {
   /** The cheapest variant's own prices per currency (AGL-4248). */
   fixedPrices?: Record<string, number>
   imageUrl?: string
+  /** The photo's library version and width (`PublicCatalogItem`). */
+  imageVersion?: string
+  imageWidth?: number
   /** Listed before it has a price (AGL-3676). */
   priceComingSoon?: boolean
 }
@@ -177,6 +180,7 @@ const RelatedProducts = forwardRef<HTMLDivElement, RelatedProductsProps>(
               // `product-detail.tsx`.
               const imageUrl = Aglyn.siteRelativeMediaSrc(item.imageUrl, {
                 hostId,
+                version: item.imageVersion,
               })
               const mediaSx = grid
                 ? { aspectRatio: '4 / 5', borderRadius: 2 }
@@ -201,6 +205,7 @@ const RelatedProducts = forwardRef<HTMLDivElement, RelatedProductsProps>(
                       {...storeImageSizing(
                         imageUrl,
                         grid ? gridImageSizes(4, 2) : '200px',
+                        item.imageWidth,
                       )}
                       // Deferred (AGL-2486). A related-products rail sits at
                       // the BOTTOM of a product page by construction, and it

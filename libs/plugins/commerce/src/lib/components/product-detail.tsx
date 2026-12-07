@@ -150,6 +150,11 @@ interface Detail {
   type?: CommerceModel.ProductType
   tags?: string[]
   mediaUrls: string[]
+  /**
+   * Each photo's version and pixel width, keyed by the stored value, read by
+   * the server off its library document (`withProductImageFacts`).
+   */
+  mediaFacts?: Record<string, { version?: string; width?: number }>
   options: CommerceModel.ProductOption[]
   variants: DetailVariant[]
   /** Recurring billing (AGL-303); framing + buyer choice on the PDP. */
@@ -836,12 +841,23 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
     // schema.org `image` array below is read out of band by a crawler, where
     // an absolute URL is the point. That one wants `absoluteMediaSrc` with
     // the site's own origin, which is the tenant page's job (AGL-1725).
-    const galleryImage = Aglyn.siteRelativeMediaSrc(
+    //
+    // Each photo also takes its library document's version (AGL-3485), read
+    // by the server into `mediaFacts`, so the URL is the one the browser
+    // keeps for a year rather than asking again every minute; and its width,
+    // so the `srcSet` stops at the photo's real size.
+    const photoSrc = (value: string | undefined) =>
+      Aglyn.siteRelativeMediaSrc(value, {
+        hostId,
+        version: value ? resolved.mediaFacts?.[value]?.version : undefined,
+      })
+    const photoWidth = (value: string | undefined) =>
+      value ? resolved.mediaFacts?.[value]?.width : undefined
+    const galleryValue =
       (activeImage !== null ? resolved.mediaUrls[activeImage] : undefined) ??
-        variant?.imageUrl ??
-        resolved.mediaUrls[0],
-      { hostId },
-    )
+      variant?.imageUrl ??
+      resolved.mediaUrls[0]
+    const galleryImage = photoSrc(galleryValue)
     const presentedOptions = optionPresentation(resolved.options, resolved.variants)
 
     // Subscription framing (AGL-545): subscription-only products price as
@@ -924,6 +940,7 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
               {...storeImageSizing(
                 galleryImage,
                 '(min-width: 900px) 50vw, 100vw',
+                photoWidth(galleryValue),
               )}
               // DELIBERATELY NOT DEFERRED (AGL-2486). This is the gallery
               // hero at the top of a product page — the one image on this
@@ -963,11 +980,8 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
                   component="img"
                   // Same resolver as the hero (AGL-1726) — a thumbnail is an
                   // `<img>` on the customer's page and leaks exactly as much.
-                  src={Aglyn.siteRelativeMediaSrc(url, { hostId })}
-                  {...storeImageSizing(
-                    Aglyn.siteRelativeMediaSrc(url, { hostId }),
-                    '64px',
-                  )}
+                  src={photoSrc(url)}
+                  {...storeImageSizing(photoSrc(url), '64px', photoWidth(url))}
                   alt=""
                   onClick={() => setActiveImage(index)}
                   sx={{

@@ -215,7 +215,10 @@ jest.mock('./firebase-admin', () => {
 })
 
 jest.mock('./lockdown', () => ({ getPlatformLockdown: async () => null }))
-jest.mock('./media-quarantine', () => ({ getMediaQuarantine: async () => null }))
+jest.mock('./media-quarantine', () => ({
+  getMediaQuarantine: async () => null,
+  hasMediaQuarantines: async () => false,
+}))
 jest.mock('./media-cdn-rate-limit', () => ({ mediaCdnRateLimitRefusal: async () => null }))
 jest.mock('./notifications', () => ({
   notifyHostManagers: async (hostId: string, payload: Data) => {

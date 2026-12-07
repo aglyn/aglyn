@@ -40,8 +40,14 @@ import * as Aglyn from '@aglyn/aglyn'
 export function storeImageSizing(
   src: string | undefined | null,
   sizes: string,
+  /**
+   * The photo's own pixel width, when the server read it off the library
+   * document (`readMediaImageFacts`): the list then stops at the photo's real
+   * size instead of offering copies larger than it (AGL-3486).
+   */
+  sourceWidth?: number | null,
 ): { srcSet?: string; sizes?: string } {
-  const srcSet = Aglyn.mediaCdnSrcSet(src)
+  const srcSet = Aglyn.mediaCdnSrcSet(src, { sourceWidth })
   return srcSet ? { srcSet, sizes } : {}
 }
 

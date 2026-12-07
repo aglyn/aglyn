@@ -136,6 +136,9 @@ interface CatalogItem {
   /** The cheapest variant's own prices per currency (AGL-4248). */
   fixedPrices?: Record<string, number>
   imageUrl?: string
+  /** The photo's library version and width (`PublicCatalogItem`). */
+  imageVersion?: string
+  imageWidth?: number
   soldOut: boolean
   tags?: string[]
   /** Listed before it has a price (AGL-3676): no price to print yet. */
@@ -839,7 +842,12 @@ const ProductGrid = forwardRef<HTMLDivElement, ProductGridProps>(
           // AGL-1726: resolved BEFORE the guard, so a stored value that is
           // truthy but resolves to nothing renders the placeholder rather
           // than an `<img>` with no `src`.
-          const imageUrl = Aglyn.siteRelativeMediaSrc(item.imageUrl, { hostId })
+          // The versioned URL when the server read the photo's version: the
+          // browser keeps it for a year instead of asking every minute.
+          const imageUrl = Aglyn.siteRelativeMediaSrc(item.imageUrl, {
+            hostId,
+            version: item.imageVersion,
+          })
           return (
           <Card
             key={item.id}
@@ -861,6 +869,7 @@ const ProductGrid = forwardRef<HTMLDivElement, ProductGridProps>(
                   {...storeImageSizing(
                     imageUrl,
                     gridImageSizes(desktopColumns, photoCards ? 2 : 1),
+                    item.imageWidth,
                   )}
                   sx={
                     photoCards

@@ -30,7 +30,11 @@ import getScreen from '@aglyn/tenant-runtime/get-screen'
 import { collectSocialImageFacts } from '@aglyn/tenant-runtime/social-image-facts'
 import { firebaseAdmin, getOrgForHost } from '@aglyn/tenant-data-admin'
 import * as CommerceModel from '../model'
-import { productAsksUseDateAnywhere, toPublicProductDetail } from './product'
+import {
+  productAsksUseDateAnywhere,
+  toPublicProductDetail,
+  withProductImageFacts,
+} from './product'
 import { readStoreDay } from './store-day'
 import { readProductReviews } from './reviews'
 import { productEditPath } from '../model/commerce-record-routes'
@@ -159,11 +163,14 @@ export const commerceSitePageResolver: SitePageResolver = async ({
                 // loaded here — hand it down so it renders server-side.
                 pageData: {
                   commerce: {
-                    product: toPublicProductDetail(
-                      productSnapshot.docs[0].id,
-                      product,
-                      // The store's calendar, for a pass that asks for a day.
-                      { timeZone: await passDayTimeZone(hostId, hostRes.host, product) },
+                    product: await withProductImageFacts(
+                      hostId,
+                      toPublicProductDetail(
+                        productSnapshot.docs[0].id,
+                        product,
+                        // The store's calendar, for a pass that asks for a day.
+                        { timeZone: await passDayTimeZone(hostId, hostRes.host, product) },
+                      ),
                     ),
                     // Rating aggregate (AGL-686): needed HERE because
                     // `aggregateRating` belongs nested inside the Product
@@ -542,9 +549,12 @@ async function composeBuiltInProductPage(
           // its Product structured data, as on a template page (AGL-659).
           pageData: {
             commerce: {
-              product: toPublicProductDetail(productId, product, {
-                timeZone: await passDayTimeZone(hostId, host, product),
-              }),
+              product: await withProductImageFacts(
+                hostId,
+                toPublicProductDetail(productId, product, {
+                  timeZone: await passDayTimeZone(hostId, host, product),
+                }),
+              ),
               ...(productReviews.aggregate.count ? { reviews: productReviews } : {}),
               // The Shipping & returns fold's return line, only when the
               // store takes returns of this product's kind.
