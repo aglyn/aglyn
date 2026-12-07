@@ -24,6 +24,10 @@ export interface StripePaymentMethodSummary {
   expYear: number | null
   /** Link and the wallet methods identify by email, not a PAN. */
   email: string | null
+  /** A US bank account's bank, as Stripe names it ("STRIPE TEST BANK"). */
+  bankName: string | null
+  /** A card's funding: `credit`, `debit`, `prepaid` or `unknown`. */
+  funding: string | null
 }
 
 /**
@@ -79,6 +83,8 @@ export function describeStripePaymentMethod(
     expMonth: card?.exp_month ?? null,
     expYear: card?.exp_year ?? null,
     email: detail?.email ?? method['billing_details']?.email ?? null,
+    bankName: type === 'us_bank_account' ? (detail?.bank_name ?? null) : null,
+    funding: card?.funding ?? null,
   }
 }
 
