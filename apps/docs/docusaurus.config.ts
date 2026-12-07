@@ -4,6 +4,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type * as Preset from '@docusaurus/preset-classic'
 import { firstTouchScriptUrl } from './src/first-touch-source'
+import { writeShareCards } from './src/share-card/render'
 
 // The GitHub repo docs live in — used for the "Edit this page" links.
 const editUrl = 'https://github.com/aglyn/aglyn/tree/main/apps/docs/'
@@ -236,6 +237,28 @@ function robotsTxtPlugin(): Plugin {
   }
 }
 
+/**
+ * A share card for every page (`src/share-card/`).
+ *
+ * Every page used to share one site-wide picture, so a link to any guide
+ * previewed as the home page. Each page now gets its own 1200×630 JPEG with
+ * its section, title and description, and its `og:image` names that card's
+ * size and alt text. A page whose front matter sets `image:` keeps its own.
+ */
+function shareCardsPlugin(): Plugin {
+  return {
+    name: 'aglyn-share-cards',
+    async postBuild({ siteConfig, outDir }) {
+      const { written, kept } = await writeShareCards({
+        outDir,
+        siteUrl: siteConfig.url,
+        siteTitle: siteConfig.title,
+      })
+      console.log(`[share-cards] ${written} cards drawn, ${kept} pages keep their own image`)
+    },
+  }
+}
+
 const config: Config = {
   title: 'Aglyn Docs',
   tagline: 'Build and run your site with Aglyn — the no-code website platform',
@@ -441,6 +464,7 @@ const config: Config = {
 
   plugins: [
     robotsTxtPlugin,
+    shareCardsPlugin,
     [
       // Separate "API" docs instance (AGL-611): the REST API reference lives
       // at /api with its own sidebar, distinct from the product docs.

@@ -1,0 +1,143 @@
+/**
+ * @license
+ * Copyright 2026 Aglyn LLC
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { dirname, join, relative, sep } from 'node:path'
+import {
+  CARD_HEIGHT,
+  CARD_WIDTH,
+  applyCard,
+  cardAlt,
+  cardContent,
+  cardPath,
+  cardTree,
+  describeOwnImage,
+  readPageMeta,
+  usesDefaultImage,
+} from './share-card'
+
+/**
+ * Draw a share card for every built page that would otherwise share the
+ * site-wide picture, and point the page at it. See `share-card.ts`.
+ *
+ * satori lays the card out and turns its text into outlines, so the result
+ * does not depend on which fonts the build machine has; sharp encodes it as
+ * a JPEG, the format every link previewer takes (iMessage drops WebP).
+ */
+export async function writeShareCards(opts: {
+  outDir: string
+  siteUrl: string
+  siteTitle: string
+}): Promise<{ written: number; kept: number }> {
+  const { outDir, siteTitle } = opts
+  const origin = opts.siteUrl.replace(/\/+$/, '')
+  const require = createRequire(__filename)
+  const satori = callable<typeof import('satori').default>(await import('satori'))
+  const sharp = callable<typeof import('sharp').default>(await import('sharp'))
+
+  const font = (weight: 500 | 600 | 700, subset: 'latin' | 'latin-ext') =>
+    readFile(
+      require.resolve(`@fontsource/raleway/files/raleway-${subset}-${weight}-normal.woff`),
+    ).then((data) => ({ name: 'Raleway', data, weight, style: 'normal' as const }))
+  const fonts = await Promise.all(
+    ([500, 600, 700] as const).flatMap((w) => [font(w, 'latin'), font(w, 'latin-ext')]),
+  )
+  const logo = await readFile(join(__dirname, 'aglyn-documentation-logo-full-dark.svg'))
+  const logoDataUri = `data:image/svg+xml;base64,${logo.toString('base64')}`
+
+  const pages = await htmlFiles(outDir)
+  let written = 0
+  let kept = 0
+
+  const one = async (file: string) => {
+    const html = await readFile(file, 'utf8')
+    if (!/<meta[^>]*property="og:image"/i.test(html)) return
+    const meta = readPageMeta(html, siteTitle)
+    if (!usesDefaultImage(meta.image)) {
+      kept += 1
+      // A picture of our own, served from this build: say its size too.
+      if (meta.image?.startsWith(`${origin}/`)) {
+        const local = join(outDir, decodeURIComponent(new URL(meta.image).pathname))
+        const info = await sharp(local).metadata()
+        if (info.width && info.height && info.format) {
+          const type = `image/${info.format}`
+          await writeFile(
+            file,
+            describeOwnImage(html, { width: info.width, height: info.height, type }, cardAlt(meta)),
+          )
+        }
+      }
+      return
+    }
+    const pathname = meta.url
+      ? new URL(meta.url).pathname
+      : `/${relative(outDir, file).split(sep).join('/')}`
+          .replace(/\.html$/, '')
+          .replace(/(^|\/)index$/, '')
+    const target = cardPath(pathname)
+    const svg = await satori(cardTree(cardContent(meta, pathname), logoDataUri) as never, {
+      width: CARD_WIDTH,
+      height: CARD_HEIGHT,
+      fonts,
+    })
+    const jpeg = await sharp(Buffer.from(svg))
+      .flatten({ background: '#1B2029' })
+      .jpeg({ quality: 86, mozjpeg: true })
+      .toBuffer()
+    await mkdir(dirname(join(outDir, target)), { recursive: true })
+    await writeFile(join(outDir, target), jpeg)
+    await writeFile(file, applyCard(html, `${origin}/${target}`, cardAlt(meta)))
+    written += 1
+  }
+
+  // A small pool: sharp is multi-threaded already, and 300 pages at once
+  // would hold every page's HTML and image in memory together.
+  const queue = [...pages]
+  await Promise.all(
+    Array.from({ length: 6 }, async () => {
+      for (let file = queue.shift(); file; file = queue.shift()) await one(file)
+    }),
+  )
+  return { written, kept }
+}
+
+/**
+ * The function a package exports, however the loader wrapped it. Docusaurus
+ * loads this file through jiti, which hands a CommonJS package (sharp) back
+ * as `{ default: { default: fn } }` rather than `{ default: fn }`.
+ */
+function callable<T>(mod: unknown): T {
+  let value = mod as { default?: unknown }
+  for (let depth = 0; depth < 3 && typeof value !== 'function'; depth += 1) {
+    value = value.default as { default?: unknown }
+  }
+  if (typeof value !== 'function') throw new TypeError('share cards: a renderer did not load')
+  return value as T
+}
+
+async function htmlFiles(dir: string): Promise<string[]> {
+  const entries = await readdir(dir, { withFileTypes: true })
+  const nested = await Promise.all(
+    entries.map((entry) => {
+      const path = join(dir, entry.name)
+      if (entry.isDirectory()) return entry.name === 'assets' ? [] : htmlFiles(path)
+      return entry.name.endsWith('.html') ? [path] : []
+    }),
+  )
+  return nested.flat()
+}
