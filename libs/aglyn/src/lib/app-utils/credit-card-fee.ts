@@ -82,6 +82,10 @@ export const CREDIT_CARD_FEE_STATE_CAPS: Readonly<Record<string, number>> = {
   // Capped at 2% AND a notice on the home page (14A O.S. 2-211, from
   // 2025-11-01). The fee stays off rather than carry a home-page notice.
   OK: 0,
+  // TX is charged ON PURPOSE (owner's decision, 2026-12-07). Bus. & Com.
+  // Code 604A.0021 still bans a seller's credit card surcharge, but Rowell v.
+  // Paxton (W.D. Tex. 2018) held it unconstitutional, and 604A.003 requires
+  // notice before any action. Do not add TX here without the owner.
 }
 
 export interface CreditCardFeeInput {
