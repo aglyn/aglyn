@@ -20,6 +20,7 @@ import {
   creditCardFeeCents,
   creditCardFeeIsOn,
   creditCardFeeNotice,
+  creditCardFeePercent,
   creditCardFeeRateCap,
 } from './credit-card-fee'
 
@@ -63,6 +64,16 @@ describe('credit card fee', () => {
   it.each(['CT', 'MA', 'ME', 'PR'])('is not charged in %s', (state) => {
     expect(creditCardFeeRateCap('US', state)).toBe(0)
     expect(creditCardFeeCents({ amountCents: 6900, ...texasCredit, state }, ON)).toBe(0)
+  })
+
+  it('stays off in Oklahoma, whose cap needs a home-page notice', () => {
+    expect(creditCardFeeRateCap('US', 'OK')).toBe(0)
+  })
+
+  it('states the exact rate for the checkout label', () => {
+    expect(creditCardFeePercent(207, 6900)).toBe(3)
+    expect(creditCardFeePercent(4380, 150000)).toBe(2.92)
+    expect(creditCardFeePercent(0, 6900)).toBe(0)
   })
 
   it('takes a lower state cap', () => {

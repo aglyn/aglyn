@@ -296,7 +296,7 @@ describe('the credit card fee is quoted before payment', () => {
   it('rides the preview as its own line for a credit card, inside the total', async () => {
     const payload = await (await post(loadCheckout(), { action: 'preview' })).json()
     // $25.00 at 3% = 75 cents; our cost would be $1.03, so 3% is the fee.
-    expect(payload.creditCardFee).toEqual({ amountCents: 75, label: 'Credit card fee' })
+    expect(payload.creditCardFee).toEqual({ amountCents: 75, label: 'Credit card fee (3%)', percent: 3 })
     const [without, withFee] = upcomingQueries()
     expect(without.get('invoice_items[0][price_data][product]')).toBeNull()
     expect(withFee.get('invoice_items[0][price_data][product]')).toBe('prod_card_fee')

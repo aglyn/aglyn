@@ -75,6 +75,7 @@ import {
   CREDIT_CARD_FEE,
   creditCardFeeCents,
   creditCardFeeIsOn,
+  creditCardFeePercent,
   creditCardFeeRateCap,
 } from '@aglyn/aglyn/app-utils/credit-card-fee'
 import {
@@ -365,7 +366,7 @@ async function firstInvoiceCardFee(
   paymentMethodId: string | null,
   customer: unknown,
   invoice: () => Promise<any | null>,
-): Promise<{ amountCents: number; productId: string } | null> {
+): Promise<{ amountCents: number; productId: string; percent: number } | null> {
   if (!creditCardFeeIsOn()) return null
   const payer = await readCreditCardFeePayer(paymentMethodId, customer, { secretKey })
   if (payer.funding !== 'credit' || creditCardFeeRateCap(payer.country, payer.state) <= 0) return null
@@ -376,11 +377,11 @@ async function firstInvoiceCardFee(
   }
   const figures = await invoice()
   if (!figures) return null
-  const amountCents = creditCardFeeCents({
-    amountCents: Number(figures.total_excluding_tax ?? figures.subtotal ?? 0),
-    ...payer,
-  })
-  return amountCents > 0 ? { amountCents, productId: product.productId } : null
+  const base = Number(figures.total_excluding_tax ?? figures.subtotal ?? 0)
+  const amountCents = creditCardFeeCents({ amountCents: base, ...payer })
+  return amountCents > 0
+    ? { amountCents, productId: product.productId, percent: creditCardFeePercent(amountCents, base) }
+    : null
 }
 
 /** The PaymentIntent states a new payment method can still be confirmed from. */
@@ -983,7 +984,8 @@ async function handler(request: Request): Promise<Response> {
             ? {
                 creditCardFee: {
                   amountCents: quotedCardFee.amountCents,
-                  label: CREDIT_CARD_FEE.label,
+                  label: `${CREDIT_CARD_FEE.label} (${quotedCardFee.percent}%)`,
+                  percent: quotedCardFee.percent,
                 },
               }
             : {}),

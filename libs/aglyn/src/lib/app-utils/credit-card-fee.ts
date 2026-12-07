@@ -60,7 +60,8 @@ export const CREDIT_CARD_FEE = {
 /**
  * The Stripe Tax code on the fee's line: the code the plan it rides on
  * carries (software as a service, business use), so the fee is taxed exactly
- * as the sale it is part of.
+ * as the sale it is part of. Texas taxes a separately stated card fee as part
+ * of the sales price (Comptroller memo 202406004M, Tax Code 151.007(a)(2)).
  */
 export const CREDIT_CARD_FEE_TAX_CODE = 'txcd_10103001'
 
@@ -70,14 +71,17 @@ export const CREDIT_CARD_FEE_TAX_CODE = 'txcd_10103001'
  * missing from this map takes the 3% cap.
  */
 export const CREDIT_CARD_FEE_STATE_CAPS: Readonly<Record<string, number>> = {
-  // Forbidden by statute.
+  // Forbidden by statute: Conn. Gen. Stat. 42-133ff, M.G.L. c.140D 28A,
+  // 9-A M.R.S. 8-509, 10 L.P.R.A. 11.
   CT: 0,
   MA: 0,
   ME: 0,
   PR: 0,
-  // Capped by statute below 3%.
+  // Capped at 2% (C.R.S. 5-2-212).
   CO: 0.02,
-  OK: 0.02,
+  // Capped at 2% AND a notice on the home page (14A O.S. 2-211, from
+  // 2025-11-01). The fee stays off rather than carry a home-page notice.
+  OK: 0,
 }
 
 export interface CreditCardFeeInput {
@@ -139,6 +143,16 @@ export function creditCardFeeCents(input: CreditCardFeeInput, startsOn = CREDIT_
 }
 
 /**
+ * The fee as a percentage of the amount it is charged on, to two decimals,
+ * for the checkout's "Credit card fee (3%)" label: the card networks ask for
+ * the exact rate at checkout, and above about $300 it is below 3%.
+ */
+export function creditCardFeePercent(feeCents: number, amountCents: number): number {
+  if (!(feeCents > 0) || !(amountCents > 0)) return 0
+  return Math.round((feeCents / amountCents) * 10000) / 100
+}
+
+/**
  * One line for where a payment method is chosen or shown, or `null` while
  * the fee is off. It names the cap, not an amount: the amount depends on the
  * invoice and is quoted before each payment.
@@ -146,7 +160,7 @@ export function creditCardFeeCents(input: CreditCardFeeInput, startsOn = CREDIT_
 export function creditCardFeeNotice(at: Date = new Date(), startsOn = CREDIT_CARD_FEE.startsOn): string | null {
   if (!creditCardFeeIsOn(at, startsOn)) return null
   return (
-    'Paying by credit card adds a fee of up to 3%, which covers what the card costs us. ' +
+    'We add a fee of up to 3% to payments by credit card, no more than what accepting the card costs us. ' +
     'Bank accounts and debit cards have no fee.'
   )
 }

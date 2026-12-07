@@ -96,7 +96,7 @@ interface QuoteState {
    * The credit card fee on this payment, when the saved payment method is a
    * credit card. Inside the Stripe figures above, like the build fee.
    */
-  creditCardFee?: { amountCents: number; label: string } | null
+  creditCardFee?: { amountCents: number; label: string; percent?: number } | null
 }
 
 /** The fee's own row: "Website build · one time". */
@@ -111,8 +111,9 @@ function BuildFeeRow({ fee, currency }: { fee: { amountCents: number; label: str
 
 /** Said under a total that carries a credit card fee. */
 export const CREDIT_CARD_FEE_QUOTE_CAPTION =
-  'The credit card fee covers what the card costs us. Pay with a bank account or a debit card ' +
-  'instead, under Payment methods, and there is no fee.'
+  'We add this fee because your payment method is a credit card. It applies to credit cards ' +
+  'only and is no more than what accepting the card costs us. To pay without it, add a bank ' +
+  'account or a debit card under Payment methods and make it your default.'
 
 /** Said under a total that carries a build fee. */
 export const BUILD_FEE_QUOTE_CAPTION =
