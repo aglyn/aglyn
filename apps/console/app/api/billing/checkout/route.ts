@@ -72,6 +72,17 @@ import {
   buildFeeSourceKey,
 } from '@aglyn/aglyn/app-utils/build-fee'
 import {
+  CREDIT_CARD_FEE,
+  creditCardFeeCents,
+  creditCardFeeIsOn,
+  creditCardFeeRateCap,
+} from '@aglyn/aglyn/app-utils/credit-card-fee'
+import {
+  creditCardFeeLineParams,
+  creditCardFeeProduct,
+  readCreditCardFeePayer,
+} from '@aglyn/tenant-data-admin/server/credit-card-fee'
+import {
   describeDiscountFullUse,
   orgDiscountFullUse,
 } from '@aglyn/aglyn/app-utils/full-use-cost'
@@ -296,6 +307,80 @@ function checkoutFingerprint(subParams: URLSearchParams): string {
     .sort()
     .join('&')
   return createHash('sha256').update(selling).digest('hex').slice(0, 32)
+}
+
+/**
+ * A subscription create's params as an `invoices/upcoming` query: the same
+ * customer, items, discounts and one-time lines, so a figure read off the
+ * preview is a figure of the invoice the create will make.
+ */
+function previewParamsFor(subParams: URLSearchParams): URLSearchParams {
+  const preview = new URLSearchParams()
+  for (const [key, value] of subParams.entries()) {
+    if (key === 'customer' || key === 'automatic_tax[enabled]' || key.startsWith('discounts[')) {
+      preview.append(key, value)
+    } else if (key.startsWith('items[')) {
+      preview.append(`subscription_details[items]${key.slice('items'.length)}`, value)
+    } else if (key.startsWith('add_invoice_items[')) {
+      preview.append(`invoice_items${key.slice('add_invoice_items'.length)}`, value)
+    }
+  }
+  return preview
+}
+
+/** The next free index of a `prefix[n]` list in `params`. */
+function nextListIndex(params: URLSearchParams, prefix: string): number {
+  let next = 0
+  for (const key of params.keys()) {
+    if (!key.startsWith(`${prefix}[`)) continue
+    const index = Number(key.slice(prefix.length + 1, key.indexOf(']', prefix.length)))
+    if (Number.isInteger(index) && index >= next) next = index + 1
+  }
+  return next
+}
+
+/** `invoices/upcoming` for `params`, or null when Stripe refuses. */
+async function fetchUpcomingInvoice(secretKey: string, params: URLSearchParams): Promise<any | null> {
+  const response = await fetch(`https://api.stripe.com/v1/invoices/upcoming?${params.toString()}`, {
+    headers: { Authorization: `Bearer ${secretKey}`, 'Stripe-Version': STRIPE_API_VERSION },
+  })
+  const invoice = await response.json()
+  if (!response.ok) {
+    console.error('[billing/checkout] preview failed', invoice?.error?.code)
+    return null
+  }
+  return invoice
+}
+
+/**
+ * The credit card fee the first invoice carries, or null for none: the fee
+ * is off, the method is not a credit card, the address rules it out, or the
+ * figures could not be read (a fee is never charged on a guess).
+ *
+ * `invoice` is the first invoice WITHOUT the fee, read only once the payer
+ * is known to owe one, so a bank or debit payer costs no extra Stripe call.
+ */
+async function firstInvoiceCardFee(
+  secretKey: string,
+  paymentMethodId: string | null,
+  customer: unknown,
+  invoice: () => Promise<any | null>,
+): Promise<{ amountCents: number; productId: string } | null> {
+  if (!creditCardFeeIsOn()) return null
+  const payer = await readCreditCardFeePayer(paymentMethodId, customer, { secretKey })
+  if (payer.funding !== 'credit' || creditCardFeeRateCap(payer.country, payer.state) <= 0) return null
+  const product = await creditCardFeeProduct({ secretKey })
+  if ('error' in product) {
+    console.error('[billing/checkout] credit card fee product unavailable', product.error)
+    return null
+  }
+  const figures = await invoice()
+  if (!figures) return null
+  const amountCents = creditCardFeeCents({
+    amountCents: Number(figures.total_excluding_tax ?? figures.subtotal ?? 0),
+    ...payer,
+  })
+  return amountCents > 0 ? { amountCents, productId: product.productId } : null
 }
 
 /** The PaymentIntent states a new payment method can still be confirmed from. */
@@ -852,26 +937,56 @@ async function handler(request: Request): Promise<Response> {
           preview.set(key, value)
         }
       }
-      const upcoming = await fetch(
-        `https://api.stripe.com/v1/invoices/upcoming?${preview.toString()}`,
-        {
-          headers: {
-            Authorization: `Bearer ${secretKey}`,
-            'Stripe-Version': STRIPE_API_VERSION,
-          },
-        },
-      )
-      const invoice = await upcoming.json()
-      if (!upcoming.ok) {
-        console.error('[billing/checkout] preview failed', invoice?.error?.code)
+      let invoice = await fetchUpcomingInvoice(secretKey, preview)
+      if (!invoice) {
         return Response.json(
           { error: 'We could not price that plan just now.' },
           { status: 502 },
         )
       }
+      // The credit card fee, quoted BEFORE the purchase on the same figures
+      // the purchase reads, as its own line inside the total. The networks
+      // require it shown before payment, with a way to pay otherwise.
+      const quotedPaymentMethod =
+        typeof quoteCustomerRecord?.invoice_settings?.default_payment_method === 'string'
+          ? quoteCustomerRecord.invoice_settings.default_payment_method
+          : (quoteCustomerRecord?.invoice_settings?.default_payment_method?.id ?? null)
+      const quotedCardFee = await firstInvoiceCardFee(
+        secretKey,
+        quotedPaymentMethod,
+        quoteCustomerRecord,
+        async () => invoice,
+      )
+      if (quotedCardFee) {
+        for (const [key, value] of Object.entries(
+          creditCardFeeLineParams(
+            `invoice_items[${nextListIndex(preview, 'invoice_items')}]`,
+            quotedCardFee.amountCents,
+            quotedCardFee.productId,
+          ),
+        )) {
+          preview.set(key, value)
+        }
+        const withFee = await fetchUpcomingInvoice(secretKey, preview)
+        if (!withFee) {
+          return Response.json(
+            { error: 'We could not price that plan just now.' },
+            { status: 502 },
+          )
+        }
+        invoice = withFee
+      }
       return Response.json(
         {
           preview: describeInvoiceAmounts(invoice),
+          ...(quotedCardFee
+            ? {
+                creditCardFee: {
+                  amountCents: quotedCardFee.amountCents,
+                  label: CREDIT_CARD_FEE.label,
+                },
+              }
+            : {}),
           // Never read anywhere before this. `exempt` and `reverse` are why a
           // legitimately zero tax is zero, and without them the customer who
           // is specifically checking cannot tell it from a bug.
@@ -1124,6 +1239,30 @@ async function handler(request: Request): Promise<Response> {
       ),
     )) {
       subParams.set(key, value)
+    }
+
+    // The credit card fee on the FIRST invoice, the amount the quote showed:
+    // read off a preview of this very create, and added as one more
+    // one-time line before the fingerprint, so a retry on another payment
+    // method is a different sale. A fee that cannot be priced is left off,
+    // never guessed: the payer then pays the listed price.
+    const cardFee = await firstInvoiceCardFee(
+      secretKey,
+      defaultPaymentMethod,
+      customerRecord,
+      () => fetchUpcomingInvoice(secretKey, previewParamsFor(subParams)),
+    )
+    if (cardFee) {
+      for (const [key, value] of Object.entries(
+        creditCardFeeLineParams(
+          `add_invoice_items[${nextListIndex(subParams, 'add_invoice_items')}]`,
+          cardFee.amountCents,
+          cardFee.productId,
+        ),
+      )) {
+        subParams.set(key, value)
+      }
+      subParams.set('metadata[credit_card_fee_cents]', String(cardFee.amountCents))
     }
 
     // ── A retry pays the invoice the last attempt already made ──

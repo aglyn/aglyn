@@ -92,6 +92,11 @@ interface QuoteState {
    * above when they are there; added to the list total when they are not.
    */
   buildFee?: { amountCents: number; label: string } | null
+  /**
+   * The credit card fee on this payment, when the saved payment method is a
+   * credit card. Inside the Stripe figures above, like the build fee.
+   */
+  creditCardFee?: { amountCents: number; label: string } | null
 }
 
 /** The fee's own row: "Website build · one time". */
@@ -103,6 +108,11 @@ function BuildFeeRow({ fee, currency }: { fee: { amountCents: number; label: str
     </Stack>
   )
 }
+
+/** Said under a total that carries a credit card fee. */
+export const CREDIT_CARD_FEE_QUOTE_CAPTION =
+  'The credit card fee covers what the card costs us. Pay with a bank account or a debit card ' +
+  'instead, under Payment methods, and there is no fee.'
 
 /** Said under a total that carries a build fee. */
 export const BUILD_FEE_QUOTE_CAPTION =
@@ -768,6 +778,16 @@ export default function BillingPlanQuoteComponent({
       {/* The build fee as its own line (AGL-4244). It is inside Stripe's
           subtotal below, which is why it is named rather than added. */}
       {quote?.buildFee ? <BuildFeeRow fee={quote.buildFee} currency={preview.currency} /> : null}
+      {/* The credit card fee as its own line, shown BEFORE payment, as the
+          card networks require; inside Stripe's subtotal like the build fee. */}
+      {quote?.creditCardFee ? (
+        <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
+          <Typography variant="body2">{quote.creditCardFee.label}</Typography>
+          <Typography variant="body2">
+            {money(quote.creditCardFee.amountCents, preview.currency)}
+          </Typography>
+        </Stack>
+      ) : null}
       <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
         <Typography variant="body2">{'Subtotal'}</Typography>
         <Typography variant="body2">
@@ -816,6 +836,11 @@ export default function BillingPlanQuoteComponent({
       {quote?.buildFee ? (
         <Typography variant="caption" color="text.secondary">
           {BUILD_FEE_QUOTE_CAPTION}
+        </Typography>
+      ) : null}
+      {quote?.creditCardFee ? (
+        <Typography variant="caption" color="text.secondary">
+          {CREDIT_CARD_FEE_QUOTE_CAPTION}
         </Typography>
       ) : null}
 

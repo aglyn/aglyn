@@ -62,6 +62,7 @@ import {
   writeOrgBilling,
 } from '@aglyn/tenant-data-admin'
 import { isPluginSale } from '@aglyn/aglyn/app-utils/plugin-sale'
+import { addCreditCardFeeToRenewal } from '@aglyn/tenant-data-admin/server/credit-card-fee'
 import { isLiveSubscriptionStatus } from '@aglyn/aglyn/app-utils/org-billing-doc'
 import { runPluginEventHandlers } from '@aglyn/aglyn/server'
 // The branch decision, kept in its own module so it can be exercised without
@@ -1995,6 +1996,38 @@ async function handler(request: Request): Promise<Response> {
     // "no default" would refuse a paying workspace's usage over a network
     // failure of ours. Leaving the standing where it was is the honest
     // answer to "we do not know".
+    // THE CREDIT CARD FEE ON A RENEWAL. A renewal's invoice is created as a
+    // draft and Stripe waits about an hour before finalizing it; this is the
+    // window in which a line can still be added. `addCreditCardFeeToRenewal`
+    // decides everything (fee on, renewal, credit card, address, Aglyn's own
+    // plan) and is idempotent. A fee that cannot be added is logged, never
+    // thrown: the invoice then charges the listed price, which is lawful,
+    // and a redelivery must not loop on it.
+    //
+    // `invoice.created` is NOT yet in the destination's events: it is added
+    // to `WEBHOOK_EVENTS` (tools/scripts/lib/stripe-webhook-health.mjs),
+    // `REQUIRED_WEBHOOK_EVENTS` and the live destination together, on the day
+    // `CREDIT_CARD_FEE.startsOn` is set, so the health check never reports it
+    // missing while the fee is off.
+    if (type === 'invoice.created') {
+      dispatchEntered = true // AGL-2157
+      routeHandled = true // AGL-1954
+      const stripeSecret = process.env.STRIPE_SECRET_KEY
+      if (!stripeSecret) ledger.skip('credit-card-fee-stripe-not-configured')
+      if (stripeSecret) {
+        const outcome = await addCreditCardFeeToRenewal(object, { secretKey: stripeSecret })
+        if (outcome.kind === 'added') ledger.effect('credit-card-fee-added-to-renewal')
+        if (outcome.kind === 'skipped') ledger.skip(`credit-card-fee-${outcome.reason}`)
+        if (outcome.kind === 'failed') {
+          console.error('[billing/webhook] credit card fee not added to the renewal', {
+            invoice: object?.id,
+            error: outcome.error,
+          })
+          ledger.skip('credit-card-fee-failed')
+        }
+      }
+    }
+
     if (
       type === 'customer.updated' ||
       type === 'payment_method.attached' ||
