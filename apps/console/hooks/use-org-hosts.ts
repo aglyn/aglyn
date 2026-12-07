@@ -17,6 +17,7 @@
 'use client'
 
 import type { HostAccessRole } from '@aglyn/aglyn'
+import { createListenRetryBudget } from '@aglyn/tenant-feature-instance'
 import {
   collection,
   doc,
@@ -176,7 +177,9 @@ export function useOrgHosts(
     let cancelled = false
     let membershipUnsub: (() => void) | null = null
     let timer: ReturnType<typeof setTimeout> | null = null
-    let attempt = 0
+    // Re-armed only by a server answer or a long healthy listen, never by a
+    // cached snapshot (see createListenRetryBudget).
+    const budget = createListenRetryBudget()
     // One-shot guard for the empty-result confirm; re-armed by any real result
     // so a session that empties, recovers and empties again confirms twice.
     let emptyConfirmed = false
@@ -353,11 +356,12 @@ export function useOrgHosts(
     }
 
     const subscribe = () => {
+      budget.opened()
       membershipUnsub = onSnapshot(
         membershipQuery,
         (snapshot) => {
           if (cancelled) return
-          attempt = 0
+          budget.answered(snapshot.metadata.fromCache)
           const ids = idsFrom(snapshot.docs)
 
           // An EMPTY live result is not yet trustworthy — it can also be a
@@ -392,8 +396,7 @@ export function useOrgHosts(
           if (cancelled) return
           membershipUnsub?.()
           membershipUnsub = null
-          if (attempt < MAX_RETRIES) {
-            attempt += 1
+          if (budget.spend() < MAX_RETRIES) {
             timer = setTimeout(subscribe, RETRY_DELAY_MS)
           } else {
             /**

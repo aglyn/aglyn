@@ -17,7 +17,11 @@
 'use client'
 
 import type { UserOrgMembership } from '@aglyn/aglyn'
-import { useFirestore, useUser } from '@aglyn/tenant-feature-instance'
+import {
+  createListenRetryBudget,
+  useFirestore,
+  useUser,
+} from '@aglyn/tenant-feature-instance'
 import {
   armFirestoreStallWatch,
   noteFirestoreServerAnswer,
@@ -42,7 +46,11 @@ import {
 } from 'react'
 import { isAuthFailure } from '../utils/auth-failure'
 import { currentWorkspaceSlug } from '../constants/workspace-domain'
-import { consolePathFor, hostOrgSlugFor, resolveNavSection } from './nav-section'
+import {
+  consolePathFor,
+  hostOrgSlugFor,
+  resolveNavSection,
+} from './nav-section'
 import { useAuthRecovery } from './use-auth-recovery'
 import { MAX_RETRIES, retryDelayMs } from './use-host-resolution'
 
@@ -188,7 +196,8 @@ export function OrgScopeProvider(props: { children?: ReactNode }) {
    * mistyped path) simply misses here as it always did, and the fallbacks
    * still catch it.
    */
-  const paramOrgSlug = typeof params?.orgSlug === 'string' ? params.orgSlug : null
+  const paramOrgSlug =
+    typeof params?.orgSlug === 'string' ? params.orgSlug : null
   // The workspace the HOST names, by the middleware's own rule (AGL-3295):
   // only a subdomain of the configured workspace domain names one.
   const orgSlug = useMemo(currentWorkspaceSlug, [])
@@ -267,7 +276,9 @@ export function OrgScopeProvider(props: { children?: ReactNode }) {
     // cache-served empty that the server agrees with would never re-fire,
     // and the guard below could neither 404 nor stop spinning.
     let seeded = false
-    let retried = 0
+    // Re-armed only by a server answer or a long healthy listen, never by a
+    // cached snapshot (see createListenRetryBudget).
+    const budget = createListenRetryBudget()
     let timer: ReturnType<typeof setTimeout> | null = null
     let unsubscribe: (() => void) | null = null
     /*
@@ -281,13 +292,19 @@ export function OrgScopeProvider(props: { children?: ReactNode }) {
     const disarmStall = armFirestoreStallWatch(firestore)
 
     const subscribe = () => {
+      budget.opened()
       unsubscribe = onSnapshot(
-        query(collection(firestore, 'users', user.uid, 'orgs'), limit(windowSize)),
+        query(
+          collection(firestore, 'users', user.uid, 'orgs'),
+          limit(windowSize),
+        ),
         { includeMetadataChanges: true },
         (snapshot) => {
-          // A delivered snapshot re-arms the budget: a listen that worked and
-          // later dies is a fresh outage, not attempt seven of this one.
-          retried = 0
+          // A SERVER answer re-arms the budget: a listen that worked and later
+          // dies is a fresh outage, not attempt seven of this one. A cached
+          // snapshot is not evidence the listen works — every resubscribe gets
+          // one before the server refuses it.
+          budget.answered(snapshot.metadata.fromCache)
           if (!snapshot.metadata.fromCache) {
             disarmStall()
             noteFirestoreServerAnswer(firestore)
@@ -321,9 +338,9 @@ export function OrgScopeProvider(props: { children?: ReactNode }) {
           // single transient denial never flashes an error screen.
           disarmStall()
           unsubscribe?.()
-          if (retried < MAX_RETRIES) {
-            timer = setTimeout(subscribe, retryDelayMs(retried))
-            retried += 1
+          const spent = budget.spend()
+          if (spent < MAX_RETRIES) {
+            timer = setTimeout(subscribe, retryDelayMs(spent))
           } else {
             setError(true)
             // The handler used to take no argument at all, which is how a
