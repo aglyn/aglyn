@@ -19,6 +19,7 @@
 
 import { useConfirmationContext, useLoading } from '@aglyn/shared-ui-jsx'
 import BillingCardFormComponent from '@aglyn/shared-ui-jsx/stripe/billing-card-form.component'
+import { creditCardFeeNotice } from '@aglyn/aglyn/app-utils/credit-card-fee'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import {
   Button,
@@ -97,6 +98,7 @@ export default function BillingPaymentMethodsCardComponent({
   const { confirm } = useConfirmationContext()
   const [setupClientSecret, setSetupClientSecret] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const cardFeeNotice = creditCardFeeNotice()
 
   /**
    * Ask the route for a SetupIntent and mount its client secret.
@@ -223,7 +225,11 @@ export default function BillingPaymentMethodsCardComponent({
                         ) : null}
                       </Stack>
                     }
-                    secondary={describeExpiry(method)}
+                    secondary={
+                      cardFeeNotice && method.type === 'card' && method.funding === 'credit'
+                        ? [describeExpiry(method), 'Adds a credit card fee'].filter(Boolean).join(' · ')
+                        : describeExpiry(method)
+                    }
                     slotProps={{ primary: { component: 'div' } }}
                   />
                   {canManage ? (
@@ -251,6 +257,14 @@ export default function BillingPaymentMethodsCardComponent({
               ))}
             </List>
           )}
+
+          {/* Where a payment method is chosen, the fee is said before any
+              charge, with the ways to pay that carry none. Null while off. */}
+          {cardFeeNotice ? (
+            <Typography variant="caption" color="text.secondary">
+              {cardFeeNotice}
+            </Typography>
+          ) : null}
 
           {/*
             Offered with or without a subscription. A card needs a Stripe
