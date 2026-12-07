@@ -72,7 +72,7 @@ Click the **Pay** button at the top of the card; it shows your total (it may rea
 A window titled **Upgrade to** and your plan’s name asks for what your plan needs:
 
 1. **Billing address**: your name and business address, then **Save**. Sales tax on your Aglyn invoices comes from it.
-2. **Payment method**: click **Add new card**, enter the card, then **Save card**. It stays on file for future invoices, so you’re not asked again.
+2. **Payment method**: click **Add payment method**. **US bank account** is the first choice: pick your bank and sign in to it, and it's checked there and then. Or choose **Card** and enter it. Then click **Save**. It stays on file for future invoices, so you’re not asked again.
 3. Click **Subscribe to** your plan. Aglyn shows the charge one last time, with any code and what the plan renews at; click **Pay** to confirm.
 
 Aglyn says you’re on your plan, and your workspace updates within moments.
