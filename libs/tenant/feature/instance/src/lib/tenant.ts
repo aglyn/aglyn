@@ -35,6 +35,7 @@ export * from './hooks/helpers/guarded-seed-write'
 export * from './hooks/use-seed-edits'
 
 export * from './hooks/firestore-denial-reporter'
+export * from './hooks/listen-retry-budget'
 export * from './hooks/use-firestore-collection'
 export * from './hooks/use-paged-collection'
 export * from './hooks/use-sorted-paged-collection'
