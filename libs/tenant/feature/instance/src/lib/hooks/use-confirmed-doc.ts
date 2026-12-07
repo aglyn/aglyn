@@ -26,6 +26,7 @@ import {
   type Firestore,
 } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
+import { createListenRetryBudget } from './listen-retry-budget'
 import { trackListenConfirmation } from './helpers/listen-confirmation'
 
 const RETRY_DELAY_MS = 400
@@ -181,7 +182,9 @@ export function useConfirmedDoc<T extends Record<string, unknown>>(
     let cancelled = false
     let unsubscribe: (() => void) | null = null
     let timer: ReturnType<typeof setTimeout> | null = null
-    let attempt = 0
+    // Re-armed only by a server answer or a long healthy listen, never by a
+    // cached snapshot (see createListenRetryBudget).
+    const budget = createListenRetryBudget()
     // One confirm per mount, and never once the server has answered.
     let confirmTimer: ReturnType<typeof setTimeout> | null = null
     let confirmRequested = false
@@ -223,12 +226,13 @@ export function useConfirmedDoc<T extends Record<string, unknown>>(
     }
 
     const subscribe = () => {
+      budget.opened()
       unsubscribe = onSnapshot(
         ref,
         (snapshot) => {
           if (cancelled) return
-          attempt = 0
           const fromCache = snapshot.metadata.fromCache
+          budget.answered(fromCache)
           if (!fromCache && confirmTimer) {
             // The server answered on its own; nothing left to confirm.
             clearTimeout(confirmTimer)
@@ -282,20 +286,25 @@ export function useConfirmedDoc<T extends Record<string, unknown>>(
         () => {
           if (cancelled) return
           unsubscribe?.()
-          if (attempt < MAX_RETRIES) {
+          const spent = budget.spend()
+          if (spent < MAX_RETRIES) {
             const delay = Math.min(
-              RETRY_DELAY_MS * 2 ** attempt,
+              RETRY_DELAY_MS * 2 ** spent,
               MAX_RETRY_DELAY_MS,
             )
-            attempt += 1
             timer = setTimeout(subscribe, delay)
           } else {
-            setState({
-              data: undefined,
+            // Keep whatever was already shown. A spent budget used to be
+            // reachable only on a cold load with nothing cached; now that a
+            // cached snapshot no longer re-arms it, a refused session spends
+            // it with a value on screen, and blanking that would read as "no
+            // such workspace" to callers that never look at `error`.
+            setState((previous) => ({
+              data: previous.data,
               ready: true,
               error: true,
               fromCache: true,
-            })
+            }))
           }
         },
       )

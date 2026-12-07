@@ -9,6 +9,25 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.41.0 — 2026-12-07
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.40.0...v1.41.0)
+
+### Added
+
+- **billing:** add a credit card fee on our own invoices, off until its start day
+
+### Fixed
+
+- **health:** one silent account listing no longer turns Ways in red
+- **console:** a cached snapshot no longer refills a refused listen's retry budget ([AGL-2949](https://linear.app/aglyn/issue/AGL-2949))
+- **billing:** state the exact card fee rate at checkout and keep it off in oklahoma
+
+### Documentation
+
+- **billing:** document the credit card fee product variable
+- **billing:** record that the credit card fee applies in texas by decision
+
 ## v1.40.0 — 2026-12-07
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.39.0...v1.40.0)

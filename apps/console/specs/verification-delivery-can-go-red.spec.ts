@@ -72,6 +72,9 @@ let mockDeliveryFailures: Set<string>
 let mockCredentialPresent: boolean
 let mockToolkitReplies: Record<string, { status: number; body: unknown }>
 let mockAddressesRead: string[]
+/** How many listing asks fail before one answers: a status, or 'silent'. */
+let mockListingFailures: (number | 'silent')[]
+let mockListingAsks: number
 
 jest.mock('@aglyn/tenant-data-admin', () => ({
   __esModule: true,
@@ -201,11 +204,19 @@ beforeEach(() => {
   mockDeliveryRows = {}
   mockDeliveryFailures = new Set()
   mockAddressesRead = []
+  mockListingFailures = []
+  mockListingAsks = 0
   mockToolkitReplies = healthyReplies()
   ;(global as unknown as { fetch: unknown }).fetch = jest.fn(
     async (url: string) => {
       const method = String(url).split('/v1/')[1]?.split('?')[0] ?? ''
       if (method === ACCOUNTS_QUERY) {
+        mockListingAsks += 1
+        const failure = mockListingFailures.shift()
+        if (failure === 'silent') throw new Error('timed out')
+        if (failure !== undefined) {
+          return { ok: false, status: failure, json: async () => ({}) }
+        }
         if (mockAccountRecords === null) {
           return { ok: false, status: 503, json: async () => ({}) }
         }
@@ -648,6 +659,56 @@ describe('the route', () => {
     const { status, body } = await invoke()
     expect(status).toBe(503)
     expect(deliveryCheck(body)).toMatchObject({ code: 'accounts-unavailable' })
+  })
+
+  /**
+   * 2026-12-07: one listing timed out from a slow instance while the provider
+   * answered everyone else in under a second, and the door went red for a
+   * whole fifteen-minute TTL. One failed ask is not an unreadable listing.
+   */
+  it.each([
+    ['gets no answer', 'silent' as const],
+    ['answers 503', 503],
+  ])('stays 200 when a single listing ask %s', async (_name, failure) => {
+    mockListingFailures = [failure]
+    mockAccountRecords = []
+    const { status, body } = await invoke()
+    expect(status).toBe(200)
+    expect(deliveryCheck(body)).toMatchObject({ code: 'not-enough-accounts' })
+    expect(mockListingAsks).toBe(2)
+  })
+
+  it('goes red at once, with no second ask, when the listing is refused', async () => {
+    mockListingFailures = [403, 403]
+    const { status, body } = await invoke()
+    expect(status).toBe(503)
+    expect(deliveryCheck(body)).toMatchObject({ code: 'accounts-unavailable' })
+    expect(mockListingAsks).toBe(1)
+  })
+
+  it('holds an unreadable verdict for the short TTL only, a readable one for the long', async () => {
+    const realNow = Date.now()
+    // Before the import: each memo binds `Date.now` when the module loads.
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(realNow)
+    try {
+      const route = await import('../app/api/health/auth-doors/route')
+      mockListingFailures = ['silent', 'silent']
+      expect((await route.GET()).status).toBe(503)
+      // Inside the short TTL the red is reused, so an outage is no stampede.
+      clock.mockReturnValue(realNow + 60_000)
+      expect((await route.GET()).status).toBe(503)
+      expect(mockListingAsks).toBe(2)
+      // Past it the listing is asked again, and its answer is believed.
+      clock.mockReturnValue(realNow + 3 * 60_000)
+      expect((await route.GET()).status).toBe(200)
+      expect(mockListingAsks).toBe(3)
+      // A readable verdict is then held well past the short TTL.
+      clock.mockReturnValue(realNow + 13 * 60_000)
+      expect((await route.GET()).status).toBe(200)
+      expect(mockListingAsks).toBe(3)
+    } finally {
+      clock.mockRestore()
+    }
   })
 
   it('stays 200 and spends no delivery read with the feed unconnected', async () => {
