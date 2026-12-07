@@ -77,7 +77,7 @@ import {
   mediaDeliveryCopiesStale,
   regenerateMediaDeliveryCopies,
 } from './media-delivery-regeneration'
-import { getMediaQuarantine } from './media-quarantine'
+import { getMediaQuarantine, hasMediaQuarantines } from './media-quarantine'
 import { verifyMediaAccess } from './media-signing'
 import { mediaStoragePathInScope } from './media-storage-path'
 import { serveMediaCdnIcon } from './media-cdn-icon'
@@ -1253,6 +1253,18 @@ export async function serveMediaCdn(
     return
   }
 
+  // Started NOW, beside the media document read rather than after it. Neither
+  // needs anything that document says: the scope verdict (platform lock, the
+  // site's and the org's documents) is keyed by the scope alone, and the
+  // quarantine deny list is one document for every asset. On a cold instance
+  // they were two to three Firestore round trips queued behind the media read
+  // on every edge miss, which is most image requests on a quiet site (an
+  // image miss measured 0.5–2.5 s, 2026-12-07). Both are deduped, TTL-cached
+  // and fail open without rejecting, so a request that never reaches the
+  // serve block simply leaves them warm for the next one, and the block below
+  // still awaits the same verdict before any byte is served.
+  void mediaCdnScopeVerdict(scope)
+  void hasMediaQuarantines()
   try {
     const firestore = firebaseAdmin.app().firestore()
     const snapshot = await firestore

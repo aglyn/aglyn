@@ -603,6 +603,10 @@ Image optimization is automatic, with nothing to set:
 - Each image gets WebP copies at a range of widths, and pages ask for the smallest one
   that still fills the space the image is shown in. No copy is ever wider than the image
   you uploaded, and none is kept when it would be larger than the file it stands in for.
+- A visitor's browser keeps each image it has loaded, so moving from page to page, or
+  coming back another day, shows it straight away. This covers images on your pages and
+  product photos in your shop, on product pages and in related products alike. When you
+  replace an image, visitors see the new one once the page refreshes, within a day at most.
 - Photos are turned upright, and the details inside the file — camera, date and the GPS
   position a phone records — are left out of every copy a visitor receives.
 - An image larger than **2560 pixels** on its long edge is delivered at 2560, in its own

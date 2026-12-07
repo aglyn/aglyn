@@ -19,6 +19,10 @@ import type { PluginApiHandler } from '@aglyn/aglyn/server'
 import * as Aglyn from '@aglyn/aglyn/server'
 import * as CommerceModel from '../model'
 import { firebaseAdmin } from '@aglyn/tenant-data-admin'
+import {
+  type MediaImageFacts,
+  readMediaImageFacts,
+} from '@aglyn/tenant-data-admin/server/media-image-facts'
 import { readStoreDay } from './store-day'
 
 export interface PublicProductDetail {
@@ -28,6 +32,14 @@ export interface PublicProductDetail {
   description?: string
   type: CommerceModel.ProductType
   mediaUrls: string[]
+  /**
+   * Each photo's facts from its library document, keyed by the stored value
+   * in `mediaUrls` or a variant's `imageUrl`: the version that makes its URL
+   * the one the browser keeps for a year (AGL-3485), and its pixel width.
+   * Laid on by {@link withProductImageFacts}; a photo with no entry renders
+   * its stable URL, as before.
+   */
+  mediaFacts?: Record<string, MediaImageFacts>
   options: CommerceModel.ProductOption[]
   variants: Array<{
     id: string
@@ -215,6 +227,26 @@ export function toPublicProductDetail(
   }
 }
 
+/**
+ * {@link PublicProductDetail} with its photos' facts laid on, in one read for
+ * the gallery and every variant's picture. Fail-open: a read that answers
+ * nothing returns the detail unchanged.
+ */
+export async function withProductImageFacts(
+  hostId: string,
+  detail: PublicProductDetail,
+): Promise<PublicProductDetail> {
+  const values = [
+    ...detail.mediaUrls,
+    ...detail.variants.map((variant) => variant.imageUrl),
+  ]
+  if (!values.some(Boolean)) return detail
+  const facts = await readMediaImageFacts({ hostId, values })
+  return facts.size
+    ? { ...detail, mediaFacts: Object.fromEntries(facts) }
+    : detail
+}
+
 /** Whether any variant of a product asks the buyer for a use day (AGL-4043). */
 export function productAsksUseDateAnywhere(
   product: Pick<ReturnType<typeof CommerceModel.liftLegacyProduct>, 'variants' | 'checkIn'>,
@@ -254,7 +286,10 @@ export const productHandler: PluginApiHandler = async (req, res) => {
     const timeZone = productAsksUseDateAnywhere(product)
       ? (await readStoreDay(firestore.collection('hosts').doc(hostId))).timeZone
       : null
-    const detail = toPublicProductDetail(docSnapshot.id, product, { timeZone })
+    const detail = await withProductImageFacts(
+      hostId,
+      toPublicProductDetail(docSnapshot.id, product, { timeZone }),
+    )
     res.setHeader(
       'Cache-Control',
       'public, s-maxage=60, stale-while-revalidate=300',

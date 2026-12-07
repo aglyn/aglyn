@@ -112,3 +112,27 @@ describe('the product page in NZD', () => {
     expect(JSON.parse(init.body).currency).toBe('NZD')
   })
 })
+
+/*
+ * The gallery names each photo's VERSIONED url when the server read its
+ * library document (AGL-3485), so the browser keeps it instead of asking
+ * again every minute; a photo with no answer keeps the stable url.
+ */
+describe('the product gallery’s photo URLs', () => {
+  it('uses the version and width the server read, and the stable URL otherwise', async () => {
+    const product = (mockSite.pageData as any).commerce.product
+    product.mediaUrls = ['/api/media/cdn/site1/p1', '/api/media/cdn/site1/p2']
+    product.mediaFacts = {
+      '/api/media/cdn/site1/p1': { version: 'aee020b6cd28ba74', width: 898 },
+    }
+    const { container } = render(<ProductDetail />)
+    const hero = screen.getByAltText('Candle Gift Set') as HTMLImageElement
+    expect(hero.getAttribute('src')).toMatch(/^\/api\/media\/cdn\/site1\/p1\?v=aee020b6cd28ba74\.\d+$/)
+    expect((hero.getAttribute('srcset') ?? '').trim().endsWith('898w')).toBe(true)
+    const thumbs = [...container.querySelectorAll('img[alt=""]')].map((img) => img.getAttribute('src'))
+    expect(thumbs).toEqual([
+      expect.stringMatching(/\/p1\?v=aee020b6cd28ba74\.\d+$/),
+      '/api/media/cdn/site1/p2',
+    ])
+  })
+})
