@@ -625,6 +625,10 @@ export const DOCS_HELP_TOPICS = {
     path: '/content-and-data/datasets/model-builder',
     title: 'Build a data model',
   },
+  moveADomainFromGodaddyToAglyn: {
+    path: '/building-sites/custom-domains/move-a-domain-from-godaddy-to-aglyn',
+    title: 'Transfer a domain from GoDaddy to Aglyn',
+  },
   moveADomainFromShopifyToAglyn: {
     path: '/building-sites/custom-domains/move-a-domain-from-shopify-to-aglyn',
     title: 'Transfer a domain from Shopify to Aglyn',
@@ -995,7 +999,7 @@ export const DOCS_HELP_TOPICS = {
   },
   turnOnPaymentsAndSalesTax: {
     path: '/commerce-and-bookings/commerce/turn-on-payments-and-sales-tax',
-    title: 'Set up payments and sales tax in Aglyn',
+    title: 'Set up payments with Stripe in Aglyn',
   },
   uptimeAndStatus: {
     path: '/enterprise/uptime-and-status',
@@ -1207,6 +1211,7 @@ export const DOCS_HELP_ANCHORS = {
   menusAndNavigation: ['#dropdown-menu', '#match-the-nav-item-to-your-links', '#mega-menu', '#drawer--menu-button', '#the-mobile-nav-preset', '#the-dropdown-panel-preset', '#interactions-for-menus', '#responsive-visibility', '#related'],
   migrationPatterns: ['#renamed-a-screen', '#consolidated-pages', '#moved-a-site-into-aglyn', '#moved-from-squarespace', '#avoiding-loops', '#related'],
   modelBuilder: ['#define-the-model', '#display-name-vs-reference-id', '#page-address-fields', '#image-fields', '#icon-fields', '#page-fields', '#edit-records', '#tips', '#related'],
+  moveADomainFromGodaddyToAglyn: ['#at-a-glance', '#before-you-start', '#cant-move-it-yet', '#email-through-godaddy', '#get-your-domain-ready-to-move', '#step-1', '#step-2', '#transfer-it-in-and-bring-its-dns-over', '#step-3', '#step-4', '#step-5', '#download', '#related'],
   moveADomainFromShopifyToAglyn: ['#at-a-glance', '#before-you-start', '#cant-move-it-yet', '#why-it-moves-before-shopify-closes', '#move-your-domain-and-its-bill-to-aglyn', '#step-1', '#step-2', '#step-3', '#step-4', '#download', '#related'],
   multilingual: ['#languages-card', '#locale-variants', '#hreflang--discovery', '#language-switcher', '#text-direction', '#related'],
   multiSelect: ['#select-multiple', '#move-the-whole-selection', '#what-the-inspector-shows', '#tips', '#related'],
@@ -1299,7 +1304,7 @@ export const DOCS_HELP_ANCHORS = {
   themeStyles: ['#why-a-name-beats-a-number', '#text-style-sets-everything-at-once', '#what-your-theme-offers', '#colors-spacing-and-shadows', '#checking-a-page-you-already-built'],
   transferHub: ['#what-you-can-move', '#export-records', '#import-records', '#1-upload', '#2-columns', '#3-values', '#4-matching', '#5-conflicts', '#6-dry-run', '#7-import', '#8-results', '#export-a-package', '#import-a-package', '#resume-an-import-you-left', '#undo-an-import', '#history'],
   troubleshooting: ['#checklist', '#verified-but-not-serving', '#the-site-loads-for-some-people-and-not-others', '#still-stuck', '#related'],
-  turnOnPaymentsAndSalesTax: ['#at-a-glance', '#what-youll-need', '#step-1', '#step-2', '#finish-up-then-choose-your-sales-tax', '#step-3', '#step-4', '#download', '#related'],
+  turnOnPaymentsAndSalesTax: ['#at-a-glance', '#what-youll-need', '#what-stripe-is', '#before-you-start', '#set-up-your-stripe-account', '#step-1', '#step-2', '#new-to-stripe', '#already-have-a-stripe-login', '#step-3', '#choose-your-sales-tax-then-test-an-order', '#step-4', '#step-5', '#download', '#related'],
   uptimeAndStatus: ['#the-status-page', '#there-is-no-committed-uptime-percentage', '#where-the-platform-runs', '#reporting-an-outage'],
   usePirateShip: ['#export', '#labels', '#import', '#related'],
   useShippingeasy: ['#before-you-start', '#connect', '#what-is-sent', '#ship', '#manage', '#troubleshooting', '#related'],

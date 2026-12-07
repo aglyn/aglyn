@@ -189,5 +189,5 @@ Every step above is in the PDF, laid out to print on letter paper or to send to 
 
 - [Connect a domain (full reference)](/building-sites/custom-domains/connect-a-domain)
 - [Troubleshoot a custom domain](/building-sites/custom-domains/troubleshooting)
-- [Connect a domain from any registrar](/building-sites/custom-domains/connect-a-domain)
+- [Transfer a domain from GoDaddy to Aglyn](/building-sites/custom-domains/move-a-domain-from-godaddy-to-aglyn)
 - [All setup guides, with PDF downloads](/guides/setup-guides)

@@ -45,7 +45,7 @@ A second register, $89 a month, is only for when another station needs its own s
 
 :::tip[Card payments need payments set up first]
 
-Cash works from day one. Card payments, at the counter or online, start working once your payments and sales tax are set up: see [Set up payments and sales tax](/commerce-and-bookings/commerce/turn-on-payments-and-sales-tax).
+Cash works from day one. Card payments, at the counter or online, start working once your payments and sales tax are set up: see [Set up payments with Stripe](/commerce-and-bookings/commerce/turn-on-payments-and-sales-tax).
 
 :::
 
