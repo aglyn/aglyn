@@ -17,7 +17,8 @@
 'use client'
 
 import type { HostAccessRole } from '@aglyn/aglyn'
-import { createListenRetryBudget } from '@aglyn/tenant-feature-instance'
+// The leaf, not the barrel: specs mock the barrel and would lose the budget.
+import { createListenRetryBudget } from '@aglyn/tenant-feature-instance/hooks/listen-retry-budget'
 import {
   collection,
   doc,
