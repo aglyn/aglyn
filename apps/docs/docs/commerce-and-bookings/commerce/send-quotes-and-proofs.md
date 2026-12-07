@@ -87,7 +87,7 @@ You hear about it right away, in Aglyn and by email: **Proof approved** or **Rej
 
 Your customer clicks **Pay** on the same page and pays by card or a wallet such as Apple Pay. The paid quote becomes an order with the same number: your customer gets a receipt, you’re notified, and it shows in **Products › Orders**.
 
-Paying online needs your payments and sales tax set up first: see [Set up payments and sales tax](/commerce-and-bookings/commerce/turn-on-payments-and-sales-tax). Until then, the quote tells you what’s missing.
+Paying online needs your payments and sales tax set up first: see [Set up payments with Stripe](/commerce-and-bookings/commerce/turn-on-payments-and-sales-tax). Until then, the quote tells you what’s missing.
 
 ### Approve the proof before paying
 
@@ -139,5 +139,5 @@ Every step above is in the PDF, laid out to print on letter paper or to send to 
 
 - [Quotes and proofs (full reference)](/commerce-and-bookings/commerce/quotes-and-proofs)
 - [Orders and returns](/commerce-and-bookings/commerce/orders-and-returns)
-- [Set up payments and sales tax](/commerce-and-bookings/commerce/turn-on-payments-and-sales-tax)
+- [Set up payments with Stripe](/commerce-and-bookings/commerce/turn-on-payments-and-sales-tax)
 - [All setup guides, with PDF downloads](/guides/setup-guides)

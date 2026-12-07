@@ -85,7 +85,7 @@ A code takes money off what the window shows, for as long as it says. Usage past
 
 :::tip[You’re the owner]
 
-Owners hold the workspace, every site in it, and its billing, and only the owner can connect the bank account for payments. That’s next: see [Set up payments and sales tax](/commerce-and-bookings/commerce/turn-on-payments-and-sales-tax).
+Owners hold the workspace, every site in it, and its billing, and only the owner can connect the bank account for payments. That’s next: see [Set up payments with Stripe](/commerce-and-bookings/commerce/turn-on-payments-and-sales-tax).
 
 :::
 
@@ -105,5 +105,5 @@ Every step above is in the PDF, laid out to print on letter paper or to send to 
 
 - [Invite teammates](/workspace-and-billing/teams-and-roles/invite-teammates)
 - [Billing and plans](/workspace-and-billing/billing-and-plans/overview)
-- [Set up payments and sales tax](/commerce-and-bookings/commerce/turn-on-payments-and-sales-tax)
+- [Set up payments with Stripe](/commerce-and-bookings/commerce/turn-on-payments-and-sales-tax)
 - [All setup guides, with PDF downloads](/guides/setup-guides)

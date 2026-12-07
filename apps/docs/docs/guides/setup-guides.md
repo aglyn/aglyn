@@ -2,13 +2,14 @@
 sidebar_position: 0.5
 title: Aglyn setup guides, step by step
 sidebar_label: Setup guides
-description: "Step-by-step Aglyn setup guides: connect a GoDaddy, Squarespace or Shopify domain, turn on payments, sell in person and more. Each has a free PDF."
+description: "Step-by-step Aglyn setup guides: connect or move a GoDaddy, Squarespace or Shopify domain, set up Stripe, sell in person and more. Each has a free PDF."
 keywords:
   - Aglyn setup guide
   - connect GoDaddy domain
   - connect Squarespace domain
   - transfer Shopify domain
-  - set up payments and sales tax
+  - transfer GoDaddy domain
+  - set up Stripe payments
   - POS card reader setup
   - QuickBooks Online setup
 image: /img/guides/og/setup-guides.jpg
@@ -28,7 +29,7 @@ job. Questions about a step? Email support@aglyn.com.
 
 ## Your domain {#your-domain}
 
-Point a domain you already own at your Aglyn site, or move one bought through Shopify.
+Point a domain you already own at your Aglyn site, or move one bought through Shopify or GoDaddy.
 Your domain stays registered where it is unless you choose to move it, and your email
 keeps working. The full reference is [Connect a domain](../building-sites/custom-domains/connect-a-domain.md).
 
