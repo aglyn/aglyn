@@ -160,6 +160,13 @@ describe('media CDN content-disposition (AGL-1411)', () => {
     }
   })
 
+  it('marks a ?download=1 address noindex, and leaves the inline one indexable', async () => {
+    const download = await serve(['org:acme', 'm1'], { download: '1' })
+    expect(download.headers['x-robots-tag']).toBe('noindex')
+    const inline = await serve(['org:acme', 'm1'])
+    expect(inline.headers['x-robots-tag']).toBeUndefined()
+  })
+
   it('falls back to the media id when the doc carries no fileName', async () => {
     mockState.doc = { ...ORG_WIDE }
     const res = await serve(['org:acme', 'm1'], { download: '1' })

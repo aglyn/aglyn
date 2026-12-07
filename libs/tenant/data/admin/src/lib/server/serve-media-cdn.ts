@@ -2084,6 +2084,13 @@ export async function serveMediaCdn(
         { download: download || !servesInline(servedType) },
       ),
     )
+    // A `?download=1` address is a second URL for bytes that already have
+    // one, and a "Save file" link is not a page. Google crawled the press
+    // kit's download links and filed them as Soft 404 and "Crawled -
+    // currently not indexed" (98 URLs on aglyn.com, 2026-12). `noindex`
+    // tells it what they are; the inline URL, the one an <img> uses, stays
+    // indexable for image search.
+    if (download) res.setHeader('X-Robots-Tag', 'noindex')
     // `immutable` for a year is the strongest possible caching, and on a
     // private asset it would be a permanent public copy of a file whose
     // whole point is that it expires (AGL-1051) — `setCacheControl` holds

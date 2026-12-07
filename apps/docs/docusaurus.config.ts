@@ -1,5 +1,7 @@
 import { themes as prismThemes } from 'prism-react-renderer'
-import type { Config } from '@docusaurus/types'
+import type { Config, Plugin } from '@docusaurus/types'
+import { writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import type * as Preset from '@docusaurus/preset-classic'
 import { firstTouchScriptUrl } from './src/first-touch-source'
 
@@ -213,6 +215,27 @@ const GTAG_HEAD_BOOTSTRAP: string =
   // copy here would read as a working stamp and stamp nothing.
   "try{var aq=new URLSearchParams(location.search).get('aglyn_internal');if(aq!==null){if(['0','false','off','no'].indexOf(aq.toLowerCase())>=0)localStorage.removeItem('aglyn_traffic_type');else localStorage.setItem('aglyn_traffic_type','internal');}if(localStorage.getItem('aglyn_traffic_type')==='internal')gtag('set',{'traffic_type':'internal'});}catch(e){}"
 
+/**
+ * `robots.txt`, written at build time from `url`.
+ *
+ * The site served none: `/robots.txt` was the Page Not Found document, so
+ * crawlers had no pointer to the sitemap. Built from `siteConfig.url` rather
+ * than a file in `static/` so a build published at another origin
+ * (`DOCS_URL`, AGL-2124) names its own sitemap, not ours.
+ */
+function robotsTxtPlugin(): Plugin {
+  return {
+    name: 'aglyn-robots-txt',
+    async postBuild({ siteConfig, outDir }) {
+      const origin = siteConfig.url.replace(/\/+$/, '')
+      await writeFile(
+        join(outDir, 'robots.txt'),
+        `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`,
+      )
+    },
+  }
+}
+
 const config: Config = {
   title: 'Aglyn Docs',
   tagline: 'Build and run your site with Aglyn — the no-code website platform',
@@ -223,6 +246,13 @@ const config: Config = {
   // their readers, and every crawler, to us.
   url: env('DOCS_URL') ?? 'https://docs.aglyn.com',
   baseUrl: '/',
+  // Matches `"trailingSlash": false` in `vercel.json`. Unset, Docusaurus
+  // gave each section's index page a slashed address — `/api/`, `/learn/`,
+  // `/help/` — in its canonical, `og:url` and the sitemap, while the host
+  // 308s every slashed URL to the bare one. Google read that as a loop:
+  // `/api` "Alternate page with proper canonical tag", `/api/` "Page with
+  // redirect", `/learn/` "Redirect error". One spelling, everywhere.
+  trailingSlash: false,
 
   organizationName: env('DOCS_ORGANIZATION_NAME') ?? 'aglyn',
   projectName: 'core',
@@ -410,6 +440,7 @@ const config: Config = {
   ],
 
   plugins: [
+    robotsTxtPlugin,
     [
       // Separate "API" docs instance (AGL-611): the REST API reference lives
       // at /api with its own sidebar, distinct from the product docs.
