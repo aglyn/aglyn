@@ -19,6 +19,7 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join, relative, sep } from 'node:path'
 import {
+  CARD_COLOURS,
   CARD_HEIGHT,
   CARD_WIDTH,
   applyCard,
@@ -78,7 +79,7 @@ export async function writeShareCards(opts: {
           const type = `image/${info.format}`
           await writeFile(
             file,
-            describeOwnImage(html, { width: info.width, height: info.height, type }, cardAlt(meta)),
+            describeOwnImage(html, { width: info.width, height: info.height, type }, cardAlt(meta, siteTitle)),
           )
         }
       }
@@ -96,12 +97,12 @@ export async function writeShareCards(opts: {
       fonts,
     })
     const jpeg = await sharp(Buffer.from(svg))
-      .flatten({ background: '#1B2029' })
+      .flatten({ background: CARD_COLOURS.ground })
       .jpeg({ quality: 86, mozjpeg: true })
       .toBuffer()
     await mkdir(dirname(join(outDir, target)), { recursive: true })
     await writeFile(join(outDir, target), jpeg)
-    await writeFile(file, applyCard(html, `${origin}/${target}`, cardAlt(meta)))
+    await writeFile(file, applyCard(html, `${origin}/${target}`, cardAlt(meta, siteTitle)))
     written += 1
   }
 

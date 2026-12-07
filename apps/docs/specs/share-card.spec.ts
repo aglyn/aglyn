@@ -116,14 +116,14 @@ describe('where the card goes', () => {
 describe('the page tags', () => {
   it('point og:image and twitter:image at the card and describe it', () => {
     const url = 'https://docs.aglyn.com/img/share/commerce-and-bookings/commerce/orders.jpg'
-    const html = applyCard(page(DEFAULT_HEAD), url, 'Orders & refunds — Aglyn documentation')
+    const html = applyCard(page(DEFAULT_HEAD), url, 'Orders & refunds — Aglyn Docs')
     expect(html).not.toContain('aglyn-social-card.png')
     expect(html).toContain(`property="og:image" content="${url}"`)
     expect(html).toContain(`name="twitter:image" content="${url}"`)
     expect(html).toContain('<meta property="og:image:width" content="1200">')
     expect(html).toContain('<meta property="og:image:height" content="630">')
     expect(html).toContain('<meta property="og:image:type" content="image/jpeg">')
-    expect(html).toContain('content="Orders &amp; refunds — Aglyn documentation"')
+    expect(html).toContain('content="Orders &amp; refunds — Aglyn Docs"')
     expect(html.match(/og:image:width/g)).toHaveLength(1)
   })
 
@@ -132,7 +132,7 @@ describe('the page tags', () => {
     const html = describeOwnImage(
       page(head),
       { width: 1200, height: 630, type: 'image/jpeg' },
-      'Setup guides — Aglyn documentation',
+      'Setup guides — Aglyn Docs',
     )
     expect(html).toContain('img/guides/og/setup-guides.jpg')
     expect(html).toContain('<meta property="og:image:width" content="1200">')

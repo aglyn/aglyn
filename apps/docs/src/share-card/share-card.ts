@@ -32,6 +32,19 @@
 /** The picture every page falls back to when it names none of its own. */
 export const DEFAULT_SOCIAL_IMAGE = 'img/aglyn-social-card.png'
 
+/**
+ * The card's colours. They are painted into a JPEG, so no theme token can
+ * reach them: the slate of the printable guides' covers, the brand blue
+ * lightened for small type on slate, and the site's gradient.
+ */
+export const CARD_COLOURS = {
+  ground: '#1B2029',
+  eyebrow: '#7FC8FF',
+  title: '#FFFFFF',
+  body: '#AEB9C7',
+  gradient: 'linear-gradient(90deg, #00B0FF, #7A5CF0 55%, #E040FB)',
+} as const
+
 export const CARD_WIDTH = 1200
 export const CARD_HEIGHT = 630
 
@@ -212,8 +225,8 @@ export function cardContent(meta: PageMeta, pathname: string): CardContent {
 }
 
 /** Alt text for the card: what a screen reader says about the preview. */
-export function cardAlt(meta: PageMeta): string {
-  return `${meta.title} — Aglyn documentation`
+export function cardAlt(meta: PageMeta, siteTitle: string): string {
+  return `${meta.title} — ${siteTitle}`
 }
 
 /**
@@ -285,7 +298,7 @@ export function cardTree(content: CardContent, logoDataUri: string): unknown {
       flexDirection: 'column',
       justifyContent: 'space-between',
       padding: '64px 72px 68px',
-      backgroundColor: '#1B2029',
+      backgroundColor: CARD_COLOURS.ground,
       fontFamily: 'Raleway',
       position: 'relative',
     },
@@ -303,7 +316,7 @@ export function cardTree(content: CardContent, logoDataUri: string): unknown {
             fontSize: 26,
             fontWeight: 600,
             letterSpacing: 3,
-            color: '#7FC8FF',
+            color: CARD_COLOURS.eyebrow,
             marginBottom: 20,
           },
           content.eyebrow,
@@ -315,7 +328,7 @@ export function cardTree(content: CardContent, logoDataUri: string): unknown {
             fontSize: titleSize(content.title),
             fontWeight: 700,
             lineHeight: 1.1,
-            color: '#FFFFFF',
+            color: CARD_COLOURS.title,
             maxWidth: 1000,
           },
           content.title,
@@ -328,7 +341,7 @@ export function cardTree(content: CardContent, logoDataUri: string): unknown {
                 fontSize: 28,
                 fontWeight: 500,
                 lineHeight: 1.4,
-                color: '#AEB9C7',
+                color: CARD_COLOURS.body,
                 marginTop: 24,
                 maxWidth: 980,
               },
@@ -345,7 +358,7 @@ export function cardTree(content: CardContent, logoDataUri: string): unknown {
           bottom: 0,
           height: 8,
           display: 'flex',
-          backgroundImage: 'linear-gradient(90deg, #00B0FF, #7A5CF0 55%, #E040FB)',
+          backgroundImage: CARD_COLOURS.gradient,
         },
         '',
       ),
