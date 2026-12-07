@@ -60,6 +60,15 @@ function isEmulatorSinkAddress(
   return Boolean(domain) && RESERVED_TEST_TLDS.includes(tld)
 }
 
+/** What the verify page shows someone whose address has no mail server behind it (AGL-4273). */
+function undeliverableAddressMessage(email: string): string {
+  const domain = email.slice(email.lastIndexOf('@') + 1)
+  return (
+    `We can’t send email to ${email}: ${domain} doesn’t accept mail. ` +
+    'Check the address for a typo. If it is wrong, sign out and sign up again with the right one.'
+  )
+}
+
 async function handler(request: Request): Promise<Response> {
   const {
     method,
@@ -175,6 +184,21 @@ async function handler(request: Request): Promise<Response> {
           `[auth/send-verification] local stack: ${email} has no mailbox; verify link: ${verifyUrl}`,
         )
         return Response.json({ ok: true, sink: true }, { status: 200 })
+      }
+      // AN ADDRESS THAT CANNOT TAKE MAIL IS THE CALLER'S INPUT, NOT OUR FAULT
+      // (AGL-4273). Someone signed up with `name@outlook.con`; the preflight
+      // refused it, correctly, and this answered 502. That paged the
+      // server-error policy (AGL-1921) for a typo, and told the person
+      // "Sending the email failed", which reads as something to retry. A 422
+      // keeps it out of the 5xx log, and the message names what is wrong and
+      // what to do: every client shows this string as it stands. Naming the
+      // address conceals nothing, since it is the caller's own, off the token.
+      // Any other unsent reason is still a failure of ours or the provider's.
+      if ('reason' in result && result.reason === 'undeliverable') {
+        return Response.json(
+          { error: undeliverableAddressMessage(email), code: 'undeliverable' },
+          { status: 422 },
+        )
       }
       return Response.json({ error: 'Sending the email failed' }, { status: 502 })
     }

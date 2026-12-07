@@ -413,7 +413,7 @@
               "url": "/api/auth/marketing-consent",
               "body": {
                 "decision": "granted",
-                "source": "account-settings",
+                "source": "console-preferences",
                 "textVersion": "{data.consent.currentTextVersion}"
               },
               "success": "Subscribed"
@@ -425,8 +425,8 @@
               "when": "data.consent.decision == granted",
               "url": "/api/auth/marketing-consent",
               "body": {
-                "decision": "denied",
-                "source": "account-settings",
+                "decision": "declined",
+                "source": "console-preferences",
                 "textVersion": "{data.consent.currentTextVersion}"
               },
               "success": "Unsubscribed"
