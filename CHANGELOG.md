@@ -16,9 +16,11 @@ content on the marketing site and is written separately.
 ### Added
 
 - **billing:** offer US bank account first when saving a payment method
+- **docs:** a share card for every page
 
 ### Fixed
 
+- **billing:** an expired checkout attempt never downgrades a paying workspace
 - **console:** a checkout retry after a declined card pays the first invoice
 - **seo:** clear the Search Console indexing reasons we cause
 
