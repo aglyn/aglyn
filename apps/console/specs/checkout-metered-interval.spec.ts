@@ -247,6 +247,10 @@ beforeEach(() => {
   })
   global.fetch = jest.fn(async (url: unknown, init: any) => {
       const href = String(url)
+      // The leftover-subscription lookup a retry makes first: nothing left over.
+      if (/\/v1\/subscriptions\?/.test(href)) {
+        return { ok: true, json: async () => ({ data: [] }) }
+      }
       if (/\/customers\//.test(href)) {
         return {
           ok: true,
