@@ -44,7 +44,7 @@ export interface BillingPaymentMethodsCardProps {
  *
  * ## The card number never touches us
  *
- * "Add new card" asks the server for a SetupIntent and mounts it in Stripe
+ * "Add payment method" asks the server for a SetupIntent and mounts it in Stripe
  * Elements, INLINE in this card. Every field is its own cross-origin iframe on
  * Stripe's domain, so the PAN, CVC and expiry are typed into Stripe's document
  * and posted to Stripe; they are never in our DOM, never in a request to our
@@ -69,6 +69,11 @@ function describeMethod(method: BillingPaymentMethod): string {
   // Not card-only. Link and the wallet methods have no `.card` at all and
   // identify by email; rendering them through a card-shaped template is what
   // once printed a Link method as "No payment method" (AGL-940).
+  // A bank account reads as its bank, never as `US_BANK_ACCOUNT`.
+  if (method.type === 'us_bank_account') {
+    const bank = method.bankName ?? 'Bank account'
+    return method.last4 ? `${bank} •••• ${method.last4}` : bank
+  }
   if (method.last4) {
     const brand = method.brand ?? method.type ?? 'Card'
     return `${brand.toUpperCase()} •••• ${method.last4}`
@@ -130,7 +135,7 @@ export default function BillingPaymentMethodsCardComponent({
       setupIntentId,
     })
     if (outcome.ok) {
-      enqueueSnackbar('Card saved.', { variant: 'success', persist: false })
+      enqueueSnackbar('Payment method saved.', { variant: 'success', persist: false })
     }
   }
 
@@ -261,6 +266,9 @@ export default function BillingPaymentMethodsCardComponent({
               */
               <BillingCardFormComponent
                 clientSecret={setupClientSecret}
+                // A bank account first: it costs a fraction of a card to
+                // charge, so it is the tab the form opens on.
+                paymentMethodOrder={['us_bank_account', 'card']}
                 onConfirmed={cardConfirmed}
                 onCancel={() => setSetupClientSecret(null)}
               />
@@ -272,7 +280,7 @@ export default function BillingPaymentMethodsCardComponent({
                   disabled={busy}
                   onClick={openCardForm}
                 >
-                  {'Add new card'}
+                  {'Add payment method'}
                 </Button>
               </Stack>
             )

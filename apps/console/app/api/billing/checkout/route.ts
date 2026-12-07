@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { createHash } from 'node:crypto'
 import {
   claimAttempt,
   isCustomPricedPlan,
@@ -271,6 +272,134 @@ function requestedAddons(body: any): {
   if (body?.aiAddon === true) addons.aiAddon = Math.max(1, addons.aiAddon ?? 0)
   if (body?.siteCare === true) addons.siteCare = 1
   return { addons, dropped: parsed.dropped }
+}
+
+/** The metadata key that records what a checkout subscription was created to sell. */
+const CHECKOUT_FINGERPRINT_KEY = 'checkout_fingerprint'
+
+/**
+ * What a subscription create would sell, as one short value: its items and
+ * quantities, its promotion code and its one-time build fee line.
+ *
+ * Read off the create's own params rather than rebuilt from the request, so
+ * it changes exactly when the subscription Stripe would make changes, and a
+ * new kind of line is covered without anyone remembering to add it here.
+ */
+function checkoutFingerprint(subParams: URLSearchParams): string {
+  const selling = [...subParams.entries()]
+    .filter(([key]) =>
+      key.startsWith('items[') ||
+      key.startsWith('discounts[') ||
+      key.startsWith('add_invoice_items['),
+    )
+    .map(([key, value]) => `${key}=${value}`)
+    .sort()
+    .join('&')
+  return createHash('sha256').update(selling).digest('hex').slice(0, 32)
+}
+
+/** The PaymentIntent states a new payment method can still be confirmed from. */
+const RETRYABLE_INTENT_STATUSES = new Set([
+  'requires_payment_method',
+  'requires_confirmation',
+  'requires_action',
+])
+
+/**
+ * What to do with the subscriptions an earlier checkout left `incomplete`.
+ *
+ * - `reuse`: one of them sells exactly what this request sells, and its first
+ *   invoice can still be paid. Pay that invoice instead of making another.
+ * - `create`: nothing to reuse. Create as before; any leftover that sells
+ *   something else has been cancelled.
+ * - `busy`: a leftover's first payment is still processing (a bank debit). A
+ *   new subscription now could charge the customer twice.
+ */
+type LeftoverOutcome =
+  | { kind: 'reuse'; subscription: any }
+  | { kind: 'create' }
+  | { kind: 'busy' }
+
+/**
+ * Settle the `incomplete` subscriptions a declined or abandoned checkout left
+ * on this customer, before this one creates anything.
+ *
+ * WHY: `payment_behavior: default_incomplete` FINALIZES the first invoice
+ * when the subscription is created, before any card is charged, and Stripe
+ * Tax bills its fee on every finalized invoice, paid or not. A declined card
+ * left that subscription and invoice behind; the Billing page asks for
+ * another card, and the next click ran this route again and created a SECOND
+ * subscription and invoice. The tax fee was paid on both, and the first sat
+ * `incomplete` until Stripe expired it 23 hours later. Paying the invoice
+ * that already exists is what a retry is.
+ *
+ * Only a leftover stamped with THIS checkout's fingerprint is reused, so a
+ * customer who changed plan, add-ons, code or fee between attempts gets what
+ * they chose now, never what they chose before. A leftover without the stamp
+ * predates it and is cancelled like any other mismatch.
+ *
+ * A lookup Stripe refuses is not a reason to refuse the purchase: the answer
+ * is `create`, which is exactly what this route did before.
+ */
+async function settleLeftoverSubscriptions(options: {
+  secretKey: string
+  customerId: string
+  orgId: string
+  fingerprint: string
+  stripeVersion: string
+  idempotencyKey: string | null
+}): Promise<LeftoverOutcome> {
+  const { secretKey, customerId, orgId, fingerprint, stripeVersion, idempotencyKey } = options
+  const query = new URLSearchParams({
+    customer: customerId,
+    status: 'incomplete',
+    limit: '10',
+    'expand[]': 'data.latest_invoice.payment_intent',
+  })
+  const listed = await fetch(`https://api.stripe.com/v1/subscriptions?${query.toString()}`, {
+    headers: { Authorization: `Bearer ${secretKey}`, 'Stripe-Version': stripeVersion },
+  })
+  const page = await listed.json().catch(() => null)
+  if (!listed.ok || !Array.isArray(page?.data)) {
+    console.warn('[billing/checkout] incomplete subscription lookup failed', page?.error?.code)
+    return { kind: 'create' }
+  }
+  // The customer is this workspace's, but a subscription another org's
+  // metadata names is not this checkout's to touch.
+  const leftovers = (page.data as any[]).filter(
+    (sub) => sub?.status === 'incomplete' && (!sub?.metadata?.orgId || sub.metadata.orgId === orgId),
+  )
+  const intentStatus = (sub: any) => String(sub?.latest_invoice?.payment_intent?.status ?? '')
+  const reusable = leftovers.find(
+    (sub) =>
+      sub?.metadata?.[CHECKOUT_FINGERPRINT_KEY] === fingerprint &&
+      sub?.latest_invoice?.status === 'open' &&
+      RETRYABLE_INTENT_STATUSES.has(intentStatus(sub)),
+  )
+  if (leftovers.some((sub) => sub !== reusable && intentStatus(sub) === 'processing')) {
+    return { kind: 'busy' }
+  }
+  for (const sub of leftovers) {
+    if (sub === reusable) continue
+    const cancelled = await fetch(
+      `https://api.stripe.com/v1/subscriptions/${encodeURIComponent(String(sub.id))}`,
+      {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+          'Stripe-Version': stripeVersion,
+          ...(idempotencyKey ? { 'Idempotency-Key': `${idempotencyKey}-cancel-${sub.id}` } : {}),
+        },
+      },
+    )
+    if (!cancelled.ok) {
+      // Left to Stripe's own 23-hour expiry rather than blocking a purchase
+      // the customer can make right now.
+      const body = await cancelled.json().catch(() => null)
+      console.warn('[billing/checkout] leftover subscription not cancelled', sub.id, body?.error?.code)
+    }
+  }
+  return reusable ? { kind: 'reuse', subscription: reusable } : { kind: 'create' }
 }
 
 /**
@@ -997,20 +1126,58 @@ async function handler(request: Request): Promise<Response> {
       subParams.set(key, value)
     }
 
-    const created = await fetch('https://api.stripe.com/v1/subscriptions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${secretKey}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'Stripe-Version': STRIPE_API_VERSION,
-        // The same Stripe-side replay protection the session had, on the same
-        // claim key: a lost response cannot open a second subscription.
-        ...(claim.stripeKey ? { 'Idempotency-Key': claim.stripeKey } : {}),
-      },
-      body: subParams.toString(),
+    // ── A retry pays the invoice the last attempt already made ──
+    //
+    // Stamped on every subscription this route creates, so the next attempt
+    // can tell whether a leftover `incomplete` one sells the same thing.
+    const fingerprint = checkoutFingerprint(subParams)
+    subParams.set(`metadata[${CHECKOUT_FINGERPRINT_KEY}]`, fingerprint)
+    const leftover = await settleLeftoverSubscriptions({
+      secretKey,
+      customerId: existingCustomerId,
+      orgId,
+      fingerprint,
+      stripeVersion: STRIPE_API_VERSION,
+      idempotencyKey: claim.stripeKey ?? null,
     })
-    const subscription = await created.json()
-    if (!created.ok) {
+    if (leftover.kind === 'busy') {
+      // Nothing was created or charged, so the key goes back for the next
+      // click once the earlier payment settles.
+      await claim.release()
+      claim = null
+      return Response.json(
+        {
+          error:
+            'An earlier payment for this workspace is still processing. ' +
+            'Wait for it to finish before subscribing again.',
+          code: 'payment_processing',
+        },
+        { status: 409 },
+      )
+    }
+    const reusing = leftover.kind === 'reuse'
+
+    const created = reusing
+      ? null
+      : await fetch('https://api.stripe.com/v1/subscriptions', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${secretKey}`,
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'Stripe-Version': STRIPE_API_VERSION,
+            // The same Stripe-side replay protection the session had, on the
+            // same claim key: a lost response cannot open a second
+            // subscription.
+            ...(claim.stripeKey ? { 'Idempotency-Key': claim.stripeKey } : {}),
+          },
+          body: subParams.toString(),
+        })
+    const subscription = created
+      ? await created.json()
+      : leftover.kind === 'reuse'
+        ? leftover.subscription
+        : null
+    if (created && !created.ok) {
       console.error('[billing/checkout] subscription failed', subscription?.error)
       // Stripe answered, so nothing needs reconciling — hand the key back and
       // let the same button work once the config or the network does.
@@ -1070,7 +1237,19 @@ async function handler(request: Request): Promise<Response> {
     // ⚠️ This still grants nothing. `succeeded` here means Stripe accepted the
     // charge, and the plan is mirrored onto the org by the webhook and by
     // nothing in this handler.
-    if (intent?.id && intent?.status === 'requires_confirmation') {
+    //
+    // A REUSED first invoice is confirmed from any state a new card can still
+    // pay it from, and with the card on file NOW: the one its intent holds is
+    // the card that was declined. Paying it saves that card as the
+    // subscription's default, as a first payment always has
+    // (`save_default_payment_method: on_subscription`).
+    const confirmBody = new URLSearchParams({ 'expand[]': 'payment_method' })
+    if (reusing) confirmBody.set('payment_method', defaultPaymentMethod)
+    if (
+      intent?.id &&
+      (intent?.status === 'requires_confirmation' ||
+        (reusing && RETRYABLE_INTENT_STATUSES.has(String(intent?.status))))
+    ) {
       const confirmed = await fetch(
         `https://api.stripe.com/v1/payment_intents/${encodeURIComponent(
           String(intent.id),
@@ -1088,7 +1267,7 @@ async function handler(request: Request): Promise<Response> {
               ? { 'Idempotency-Key': `${claim.stripeKey}-confirm` }
               : {}),
           },
-          body: new URLSearchParams({ 'expand[]': 'payment_method' }).toString(),
+          body: confirmBody.toString(),
         },
       )
       const confirmedIntent = await confirmed.json()

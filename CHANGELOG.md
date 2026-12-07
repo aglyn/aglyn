@@ -9,6 +9,21 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.40.0 — 2026-12-07
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.39.0...v1.40.0)
+
+### Added
+
+- **billing:** offer US bank account first when saving a payment method
+- **docs:** a share card for every page
+
+### Fixed
+
+- **billing:** an expired checkout attempt never downgrades a paying workspace
+- **console:** a checkout retry after a declined card pays the first invoice
+- **seo:** clear the Search Console indexing reasons we cause
+
 ## v1.39.0 — 2026-12-05
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.38.0...v1.39.0)

@@ -164,6 +164,10 @@ beforeEach(() => {
   // stored payment method and address, then creates the subscription. Only
   // the second is the money call this suite counts.
   mockStripeFetch.mockImplementation(async (url: unknown) => {
+    // The leftover-subscription lookup a retry makes first: nothing left over.
+    if (/\/v1\/subscriptions\?/.test(String(url))) {
+      return { ok: true, json: async () => ({ data: [] }) }
+    }
     if (/\/customers\//.test(String(url))) {
       return {
         ok: true,
@@ -247,7 +251,7 @@ describe('AGL-1510 · the checkout feature gate on billing/checkout', () => {
     })
     expect(
       mockStripeFetch.mock.calls.filter((call) =>
-        String(call[0]).includes('/subscriptions'),
+        /\/v1\/subscriptions$/.test(String(call[0])),
       ),
     ).toHaveLength(1)
   })
@@ -257,7 +261,7 @@ describe('AGL-1510 · the checkout feature gate on billing/checkout', () => {
     expect(response.status).toBe(200)
     expect(
       mockStripeFetch.mock.calls.filter((call) =>
-        String(call[0]).includes('/subscriptions'),
+        /\/v1\/subscriptions$/.test(String(call[0])),
       ),
     ).toHaveLength(1)
   })

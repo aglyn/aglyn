@@ -584,6 +584,13 @@ async function handler(request: Request): Promise<Response> {
         customer: customerId,
         usage: 'off_session',
         'automatic_payment_methods[enabled]': 'true',
+        // A bank account is verified by signing in to the bank, there and
+        // then. Microdeposits would leave it unusable for days, and the first
+        // invoice charged against it would sit unpaid meanwhile, so a bank
+        // that cannot verify instantly is not offered.
+        'payment_method_options[us_bank_account][verification_method]': 'instant',
+        'payment_method_options[us_bank_account][financial_connections][permissions][]':
+          'payment_method',
         // `any`, through the seam every card payment shares (AGL-3360).
         ...cardAuthenticationParams('off-session'),
         'metadata[orgId]': orgId,

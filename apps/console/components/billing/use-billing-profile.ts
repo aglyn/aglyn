@@ -32,6 +32,10 @@ export interface BillingPaymentMethod {
   expYear: number | null
   /** Link and the wallets identify by email, not a PAN. */
   email: string | null
+  /** A US bank account's bank, as Stripe names it. */
+  bankName?: string | null
+  /** A card's funding: `credit`, `debit`, `prepaid` or `unknown`. */
+  funding?: string | null
   isDefault: boolean
 }
 

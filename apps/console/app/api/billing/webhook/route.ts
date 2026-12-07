@@ -319,6 +319,47 @@ function invoiceEventMetadata(object: any): Record<string, string> {
  * an unexpanded default arrives as a bare id string and
  * `describeStripePaymentMethod` deliberately refuses to read one as a method.
  */
+/**
+ * The id of another LIVE subscription that this workspace pays on, when the
+ * event's own subscription is not live, so its event must not be mirrored.
+ * `null` when the event's subscription is live, when there is no such
+ * sibling, or when Stripe cannot be read: an unreadable list keeps the
+ * mirror exactly as it was before this guard, never stops a real
+ * cancellation from landing.
+ */
+async function supersedingSubscriptionId(
+  object: any,
+  type: string,
+  orgId: string,
+): Promise<string | null> {
+  const status =
+    type === 'customer.subscription.deleted' ? 'canceled' : String(object?.status ?? '')
+  if (isLiveSubscriptionStatus(status)) return null
+  const customerId =
+    typeof object?.customer === 'string' ? object.customer : object?.customer?.id
+  const secretKey = process.env.STRIPE_SECRET_KEY
+  if (!customerId || !secretKey) return null
+  try {
+    const response = await fetch(
+      `https://api.stripe.com/v1/subscriptions?customer=${encodeURIComponent(customerId)}` +
+        '&status=all&limit=100',
+      { headers: { Authorization: `Bearer ${secretKey}` } },
+    )
+    if (!response.ok) return null
+    const list: any = await response.json()
+    const sibling = (list?.data ?? []).find(
+      (sub: any) =>
+        sub?.id !== object?.id &&
+        String(sub?.metadata?.orgId ?? '') === orgId &&
+        isLiveSubscriptionStatus(String(sub?.status ?? '')),
+    )
+    return sibling ? String(sibling.id) : null
+  } catch (error) {
+    console.error('[billing/webhook] listing the customer\'s subscriptions failed', customerId, error)
+    return null
+  }
+}
+
 async function readDefaultPaymentMethodType(
   customerId: string,
 ): Promise<string | null | undefined> {
@@ -811,7 +852,20 @@ async function handler(request: Request): Promise<Response> {
         // route already handles deliberately.
         ledger.effect('orphan-recorded')
       }
-      if (orgRef && orgSnapshot?.exists) {
+      // A DEAD SUBSCRIPTION NEVER SPEAKS FOR A WORKSPACE THAT PAYS ON ANOTHER
+      // ONE. A checkout that fails and is retried leaves the first attempt
+      // `incomplete`; Stripe expires it 23 hours later, and that event used
+      // to mirror `plan: 'free'` over the paid subscription the retry
+      // created. Seen in production 2026-12-05: Pro + Site Care paid in
+      // full, shown as Free a day later. Only a subscription that is not
+      // live can be outranked, and only by a live one for the same
+      // workspace on the same customer.
+      const superseded =
+        orgRef && orgSnapshot?.exists
+          ? await supersedingSubscriptionId(object, type, String(orgId))
+          : null
+      if (superseded) ledger.skip('subscription-superseded-by-a-live-one')
+      if (orgRef && orgSnapshot?.exists && !superseded) {
         const canceled = type === 'customer.subscription.deleted'
         const items: any[] = object?.items?.data ?? []
         // With add-on items on the subscription (AGL-526), items[0] is no

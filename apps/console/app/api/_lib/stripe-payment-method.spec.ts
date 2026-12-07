@@ -25,7 +25,13 @@ import {
 
 const cardMethod = {
   type: 'card',
-  card: { brand: 'visa', last4: '4242', exp_month: 4, exp_year: 2030 },
+  card: {
+    brand: 'visa',
+    last4: '4242',
+    exp_month: 4,
+    exp_year: 2030,
+    funding: 'credit',
+  },
   billing_details: { email: 'card@example.com' },
 }
 
@@ -50,6 +56,27 @@ describe('describeStripePaymentMethod (AGL-940)', () => {
       expMonth: 4,
       expYear: 2030,
       email: 'card@example.com',
+      bankName: null,
+      funding: 'credit',
+    })
+  })
+
+  it('describes a US bank account by its bank and last four', () => {
+    expect(
+      describeStripePaymentMethod({
+        type: 'us_bank_account',
+        us_bank_account: { bank_name: 'STRIPE TEST BANK', last4: '6789' },
+        billing_details: { email: null },
+      }),
+    ).toEqual({
+      type: 'us_bank_account',
+      brand: null,
+      last4: '6789',
+      expMonth: null,
+      expYear: null,
+      email: null,
+      bankName: 'STRIPE TEST BANK',
+      funding: null,
     })
   })
 

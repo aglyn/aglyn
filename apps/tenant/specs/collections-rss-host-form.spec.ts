@@ -127,6 +127,7 @@ const feedFor = (host: string) =>
 const expectValidFeed = async (response: Response) => {
   expect(response.status).toBe(200)
   expect(response.headers.get('content-type')).toBe('application/rss+xml')
+  expect(response.headers.get('x-robots-tag')).toBe('noindex')
   const xml = await response.text()
   // Not `'<rss version="2.0">'`: the element carries the Atom namespace for
   // its self link (AGL-2391), so matching the closing bracket would pin this
