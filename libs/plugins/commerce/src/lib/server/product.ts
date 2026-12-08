@@ -119,6 +119,8 @@ export interface PublicModifierGroup {
     imageUrl?: string
     note?: string
     includes?: string[]
+    /** Priced in the shopper's quote, not at checkout: the card says so and checkout refuses it. */
+    quoted?: boolean
   }>
 }
 
@@ -154,6 +156,7 @@ export function publicModifierGroups(
       ...(typeof option.imageUrl === 'string' && option.imageUrl ? { imageUrl: option.imageUrl } : {}),
       ...(typeof option.note === 'string' && option.note.trim() ? { note: option.note.trim() } : {}),
       ...(CommerceModel.modifierOptionIsCombo(option) ? { includes: [...(option.includes ?? [])] } : {}),
+      ...(CommerceModel.modifierOptionIsQuoted(option) ? { quoted: true } : {}),
     })),
   }))
 }

@@ -355,7 +355,9 @@ private struct KioskItemSheet: View {
                   Text(option.name)
                   Spacer()
                   let extra = modifierOptionPriceCents(option, variantID: variantID)
-                  if extra > 0 { Text("+\(model.money(extra))").foregroundStyle(.secondary).monospacedDigit() }
+                  if option.isQuoted {
+                    Text("Priced in a quote").foregroundStyle(.secondary)
+                  } else if extra > 0 { Text("+\(model.money(extra))").foregroundStyle(.secondary).monospacedDigit() }
                   Image(
                     systemName: chosen
                       ? (group.isSingle ? "largecircle.fill.circle" : "checkmark.square.fill") : (group.isSingle ? "circle" : "square")

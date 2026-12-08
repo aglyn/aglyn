@@ -129,7 +129,14 @@ private fun modifierPriceIsValid(cents: Double): Boolean = cents.isWhole() && ce
  * A choice's price on the picked variant: its price by that variant where it has one, else its own
  * (`modifierOptionPriceCents`). A product with no options sells a `default` variant, which no price list names.
  */
+/** Whether a choice is priced in a quote, not at the register: it has no price yet. */
+fun ProductModifierOption.isQuoted(): Boolean = quoted == true
+
+/** What the register says when a line carries a quoted pick: it is never rung up at $0. */
+fun quotedPickRegisterProblem(optionName: String): String = "$optionName is priced in a quote: make a quote for it instead."
+
 fun modifierOptionPriceCents(option: ProductModifierOption, variantId: String?): Long {
+  if (option.isQuoted()) return 0
   val byVariant = if (variantId != null && variantId != "default") option.priceCentsByVariant?.get(variantId) else null
   return (if (byVariant != null && byVariant.isFinite()) byVariant else option.priceCents).toLong()
 }
@@ -157,6 +164,13 @@ fun modifierGroupsProblem(groups: List<ProductModifierGroup>): String? {
       if (option.id.isEmpty() || !optionIds.add(option.id)) return "Modifier choices need unique ids"
       if (option.name.isBlank()) return "Name every choice in “${group.name}”"
       if (!modifierPriceIsValid(option.priceCents)) return "“${option.name}” needs a price of $0 to $1,000"
+      if (option.isQuoted()) {
+        if (group.isWriteIn()) return "“${option.name}” is a write-in and cannot be priced in a quote"
+        val prices = listOf(option.priceCents) + option.priceCentsByVariant?.values.orEmpty() + option.fixedPriceCents?.values.orEmpty()
+        if (prices.any { it != 0.0 }) {
+          return "“${option.name}” is priced in your quote, so it takes no price: set it to $0 or turn off Priced in your quote"
+        }
+      }
       if (option.priceCentsByVariant?.values?.any { !modifierPriceIsValid(it) } == true) {
         return "“${option.name}” needs a price of $0 to $1,000 for each option it is priced by"
       }
@@ -197,7 +211,8 @@ sealed interface ResolvedModifiers {
  * Prices a line's chosen modifiers from the product, in group order, and
  * checks each group's minimum and maximum (`resolveLineModifiers`).
  */
-fun resolveLineModifiers(productName: String, groups: List<ProductModifierGroup>, picks: List<ModifierSelection>, variantId: String? = null): ResolvedModifiers {
+/** `allowQuoted` keeps quoted picks (a staff quote prices them on a line of its own); otherwise they are refused. */
+fun resolveLineModifiers(productName: String, groups: List<ProductModifierGroup>, picks: List<ModifierSelection>, variantId: String? = null, allowQuoted: Boolean = false): ResolvedModifiers {
   val usable = usableModifierGroups(groups)
   val seen = mutableSetOf<String>()
   for (pick in picks.take(POS_MAX_MODIFIER_GROUPS * POS_MAX_MODIFIER_OPTIONS)) {
@@ -205,6 +220,10 @@ fun resolveLineModifiers(productName: String, groups: List<ProductModifierGroup>
     val group = usable.firstOrNull { it.id == pick.groupId }
     if (group == null || group.options.none { it.id == pick.optionId }) {
       return ResolvedModifiers.Refused("A choice on $productName is no longer offered. Remove it and add it again.")
+    }
+    // Priced in a quote: never rung up at $0.
+    if (!allowQuoted) group.options.firstOrNull { it.id == pick.optionId && it.isQuoted() }?.let {
+      return ResolvedModifiers.Refused(quotedPickRegisterProblem(it.name))
     }
   }
   val modifiers = mutableListOf<LineModifier>()

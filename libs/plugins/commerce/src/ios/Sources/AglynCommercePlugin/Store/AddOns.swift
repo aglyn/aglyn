@@ -30,6 +30,20 @@ struct AddOnChoiceDraft: Identifiable, Equatable {
   var imageUrl = ""
   var note = ""
   var includes = ""
+  /// Priced in your quote: no price yet, so it is never sold, only sent with a free mockup request.
+  var quoted = false
+
+  /// The choice switched to "Priced in your quote" or back: switched on, it loses every price it had (the console's
+  /// `withQuoted`).
+  func withQuoted(_ on: Bool) -> AddOnChoiceDraft {
+    var copy = self
+    copy.quoted = on
+    if on {
+      copy.price = ""
+      copy.byVariant = [:]
+    }
+    return copy
+  }
 
   /// The choice with its price on one variant set, or cleared to the choice's own price when left empty.
   func withVariantPrice(_ variantID: String, _ text: String) -> AddOnChoiceDraft {
@@ -173,7 +187,8 @@ func addOnDrafts(_ data: [String: Any]) -> [AddOnGroupDraft] {
         return AddOnChoiceDraft(
           id: choiceID, name: option["name"] as? String ?? "", price: dollarsText(option["priceCents"]), byVariant: byVariant,
           imageUrl: option["imageUrl"] as? String ?? "", note: option["note"] as? String ?? "",
-          includes: (option["includes"] as? [Any] ?? []).compactMap { $0 as? String }.joined(separator: "\n"))
+          includes: (option["includes"] as? [Any] ?? []).compactMap { $0 as? String }.joined(separator: "\n"),
+          quoted: option["quoted"] as? Bool == true)
       },
       kind: group["kind"] as? String, maxLength: (group["maxLength"] as? NSNumber)?.intValue,
       digitsOnly: group["digitsOnly"] as? Bool == true, nameOnOrder: group["nameOnOrder"] as? Bool == true)
@@ -196,8 +211,8 @@ func addOnGroups(_ drafts: [AddOnGroupDraft]) -> [ProductModifierGroup] {
         let byVariant = choice.byVariant.filter { !$0.value.trimmingCharacters(in: .whitespaces).isEmpty }
           .mapValues { addOnCents($0) ?? -1 }
         return ProductModifierOption(
-          id: choice.id, name: choice.name, priceCents: addOnCents(choice.price) ?? -1,
-          priceCentsByVariant: byVariant.isEmpty ? nil : byVariant)
+          id: choice.id, name: choice.name, priceCents: choice.quoted ? 0 : addOnCents(choice.price) ?? -1,
+          priceCentsByVariant: choice.quoted || byVariant.isEmpty ? nil : byVariant, quoted: choice.quoted ? true : nil)
       })
   }
 }
@@ -244,6 +259,13 @@ func addOnsJSON(_ drafts: [AddOnGroupDraft], stored: JSONValue?) -> JSONValue {
             choice["priceCentsByVariant"] = .object(byVariant.mapValues { .number($0) })
           } else {
             choice.removeValue(forKey: "priceCentsByVariant")
+          }
+          // Priced in your quote: no price of its own in any currency either.
+          if option.quoted == true {
+            choice["quoted"] = .bool(true)
+            choice.removeValue(forKey: "fixedPriceCents")
+          } else {
+            choice.removeValue(forKey: "quoted")
           }
           // The picture card, as the console's `withChoiceCard` writes it: each kept only when it says something.
           if let card = drafts.first(where: { $0.id == group.id })?.choices.first(where: { $0.id == option.id }) {

@@ -26,6 +26,7 @@ import {
   modifierSelectionKey,
   modifierSelectionOf,
   productModifierGroups,
+  quotedPicks,
   resolveLineModifiers,
   resolveWebsiteLineModifiers,
   soldLineModifiers,
@@ -394,5 +395,83 @@ describe('write-ins: the gear set builder', () => {
 
   it('leaves a choice without a group name as it always printed', () => {
     expect(lineLabelWithModifiers('Large', [{ name: 'Oat milk', group: 'Milk' }])).toBe('Large / Oat milk')
+  })
+})
+
+describe('a choice priced in your quote', () => {
+  const WALLS: ProductModifierGroup = {
+    id: 'walls',
+    name: 'Walls',
+    min: 0,
+    max: 2,
+    online: true,
+    options: [
+      { id: 'back', name: 'Full back wall', priceCents: 0, quoted: true },
+      { id: 'side', name: 'Side wall', priceCents: 7500 },
+    ],
+  }
+  const canopy = { name: 'Canopy', modifierGroups: [WALLS] }
+
+  it('saves with no price, and is refused with any price', () => {
+    expect(modifierGroupsProblem([WALLS])).toBeNull()
+    const priced = (patch: object) =>
+      modifierGroupsProblem([{ ...WALLS, options: [{ ...WALLS.options[0], ...patch }] }])
+    const refusal =
+      '“Full back wall” is priced in your quote, so it takes no price: set it to $0 or turn off Priced in your quote'
+    expect(priced({ priceCents: 15000 })).toBe(refusal)
+    expect(priced({ priceCentsByVariant: { large: 9000 } })).toBe(refusal)
+    expect(priced({ fixedPriceCents: { CAD: 9000 } })).toBe(refusal)
+    expect(priced({ quoted: 'yes' })).toBe('“Full back wall” is priced in a quote or not')
+  })
+
+  it('is not offered as a write-in', () => {
+    const writeIn: ProductModifierGroup = {
+      id: 'name',
+      name: 'Name',
+      kind: 'text',
+      min: 0,
+      max: 1,
+      options: [{ id: 'n', name: 'Name', priceCents: 0, quoted: true }],
+    }
+    expect(modifierGroupsProblem([writeIn])).toBe('“Name” is a write-in and cannot be priced in a quote')
+  })
+
+  it('adds nothing to a price', () => {
+    expect(modifierOptionPriceCents({ priceCents: 0, quoted: true } as never, 'large')).toBe(0)
+  })
+
+  it('is refused by checkout, which points to the free mockup, and by the register', () => {
+    const picks = [
+      { groupId: 'walls', optionId: 'back' },
+      { groupId: 'walls', optionId: 'side' },
+    ]
+    expect(resolveWebsiteLineModifiers(canopy, picks)).toEqual({
+      ok: false,
+      modifiers: [],
+      extraCents: 0,
+      error: 'Full back wall is priced in your quote: use Get a free mockup.',
+    })
+    expect(resolveLineModifiers(canopy, picks).error).toBe(
+      'Full back wall is priced in a quote: make a quote for it instead.',
+    )
+    // Without the quoted pick the line sells as before.
+    expect(resolveWebsiteLineModifiers(canopy, [picks[1]])).toMatchObject({ ok: true, extraCents: 7500 })
+  })
+
+  it('rides a staff quote’s line at no price, named on its label', () => {
+    const chosen = resolveLineModifiers(canopy, [{ groupId: 'walls', optionId: 'back' }], null, {
+      allowQuoted: true,
+    })
+    expect(chosen).toMatchObject({ ok: true, extraCents: 0 })
+    expect(lineLabelWithModifiers('10x15', chosen.modifiers)).toBe('10x15 / Full back wall')
+  })
+
+  it('names the quoted picks among the rest, in group order', () => {
+    expect(
+      quotedPicks([WALLS], [
+        { groupId: 'walls', optionId: 'side' },
+        { groupId: 'walls', optionId: 'back' },
+      ]).map((option) => option.name),
+    ).toEqual(['Full back wall'])
   })
 })

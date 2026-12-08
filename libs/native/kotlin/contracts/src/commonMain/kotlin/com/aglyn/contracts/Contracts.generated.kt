@@ -3350,6 +3350,7 @@ data class ProductModifierOption(
     val note: String? = null,
     val priceCents: Double,
     val priceCentsByVariant: Map<String, Double>? = null,
+    val quoted: Boolean? = null,
 )
 
 @Serializable
