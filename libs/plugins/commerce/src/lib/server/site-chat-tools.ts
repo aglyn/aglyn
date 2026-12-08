@@ -126,9 +126,11 @@ export async function commerceProductDetails(request: SiteChatToolRequest): Prom
     const day = CommerceModel.productAsksUseDate(found.product, variant.id) ? '; asks for the day it will be used' : ''
     return `- ${optionName(variant)}: ${CommerceModel.variantHasPrice(variant) ? money(variant.priceUsd) : 'price coming soon'}${sale}${day}`
   })
-  const addOns = needsAddOns(found.product, variants[0]?.id)
-    ? 'It has add-ons the visitor must choose on its page, so it cannot be added from the chat.'
-    : ''
+  const addOns = CommerceModel.soldBySubscriptionOnly(found.product)
+    ? 'It is sold as a subscription: the visitor subscribes on its page, so it cannot be added to the cart.'
+    : needsAddOns(found.product, variants[0]?.id)
+      ? 'It has add-ons the visitor must choose on its page, so it cannot be added from the chat.'
+      : ''
   return {
     text: [
       `${str(found.data['name'])}${found.data['slug'] ? ` (page /products/${found.data['slug']})` : ''}`,
@@ -145,6 +147,14 @@ export async function commerceProductDetails(request: SiteChatToolRequest): Prom
 export async function commerceProposeAddToCart(request: SiteChatToolRequest): Promise<SiteChatToolAnswer> {
   const found = await findProduct(request.hostId, str(request.input['product']))
   if (!found) return { text: 'No product on this site matches that name.' }
+  // Sold only by subscription (AGL-4280): the cart bills once, so it is never
+  // offered to the cart; the visitor subscribes on its page.
+  if (CommerceModel.soldBySubscriptionOnly(found.product)) {
+    const slug = str(found.data['slug'])
+    return {
+      text: `${CommerceModel.subscriptionNotInCartMessage(str(found.data['name']))}${slug ? ` Send the visitor to /products/${slug}.` : ''}`,
+    }
+  }
   const variants = found.product.variants ?? []
   const asked = str(request.input['option']).toLowerCase()
   const variant =

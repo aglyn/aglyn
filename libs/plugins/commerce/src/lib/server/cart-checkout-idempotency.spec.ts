@@ -375,6 +375,31 @@ describe('a cart holding a product sold in person only (AGL-4060)', () => {
   })
 })
 
+describe('a cart holding a product sold only by subscription (AGL-4280)', () => {
+  it('refuses the checkout by name, so it never charges once, and opens no session', async () => {
+    docs.set('hosts/host-1/products/product-1', {
+      ...docs.get('hosts/host-1/products/product-1'),
+      subscription: { interval: 'month' },
+    })
+    const result = await post({}, { 'idempotency-key': 'attempt-subscription' })
+    expect(result.status).toBe(409)
+    expect(result.body.error).toBe('"Walnut desk" is a subscription. Subscribe from its page.')
+    expect(sessionCalls()).toHaveLength(0)
+    expect(checkoutDocs()).toHaveLength(0)
+  })
+
+  it('checks out a subscription product that also sells one time', async () => {
+    docs.set('hosts/host-1/products/product-1', {
+      ...docs.get('hosts/host-1/products/product-1'),
+      subscription: { interval: 'month' },
+      subscriptionOptional: true,
+    })
+    const result = await post({}, { 'idempotency-key': 'attempt-optional' })
+    expect(result.status).toBe(200)
+    expect(sessionCalls()).toHaveLength(1)
+  })
+})
+
 describe('cart checkout idempotency (AGL-1697)', () => {
   it('creates one session with a recoverable checkout doc and records the claim', async () => {
     const result = await post({}, { 'idempotency-key': 'attempt-a' })

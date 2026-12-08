@@ -1171,6 +1171,23 @@ export function stockTrackingApplies(
   )
 }
 
+/**
+ * Whether a product sells only as a subscription (AGL-4280): recurring
+ * billing set and no one-time choice beside it. The cart bills every line
+ * once, so such a product never goes in a cart; it is bought from its own
+ * page, which subscribes.
+ */
+export function soldBySubscriptionOnly(
+  product: Pick<HostProduct, 'subscription' | 'subscriptionOptional'> | null | undefined,
+): boolean {
+  return Boolean(product?.subscription) && product?.subscriptionOptional !== true
+}
+
+/** What a shopper is told when a subscription-only product is offered to a cart (AGL-4280). */
+export function subscriptionNotInCartMessage(name: string | undefined): string {
+  return `"${name || 'This product'}" is a subscription. Subscribe from its page.`
+}
+
 /** Buyer's requested billing mode on a checkout POST (AGL-545). */
 export type CheckoutBillingChoice = 'once' | 'subscribe'
 
