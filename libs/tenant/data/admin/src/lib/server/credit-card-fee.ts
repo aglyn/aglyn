@@ -30,6 +30,7 @@ import {
   creditCardFeeIsOn,
 } from '@aglyn/aglyn/app-utils/credit-card-fee'
 import { isPluginSale } from '@aglyn/aglyn/app-utils/plugin-sale'
+import { cardAuthenticationParams } from './stripe-card-authentication'
 import {
   siteCareStripeCall,
   siteCareStripeMessage,
@@ -336,6 +337,9 @@ export async function payInvoiceWithCardSurcharge(
       payment_method: input.paymentMethodId,
       'payment_method_types[]': 'card',
       'amount_details[surcharge][amount]': String(surcharge),
+      // One charge on a card already saved (and authenticated) on Billing:
+      // 3-D Secure only where the issuer or the rules require it.
+      ...cardAuthenticationParams('one-time'),
       description: `Invoice ${input.invoiceId}`,
       [`metadata[${CARD_SURCHARGE_INTENT_METADATA_KEY}]`]: CARD_SURCHARGE_INTENT_METADATA_VALUE,
       'metadata[invoice]': input.invoiceId,

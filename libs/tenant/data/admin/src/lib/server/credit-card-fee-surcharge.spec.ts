@@ -96,6 +96,7 @@ describe('settleRenewalCardFee', () => {
     expect(intent.get('amount')).toBe('10980')
     expect(intent.get('amount_details[surcharge][amount]')).toBe('300')
     expect(intent.get('payment_method')).toBe('pm_1')
+    expect(intent.get('payment_method_options[card][request_three_d_secure]')).toBe('automatic')
     expect(calls.find((c) => c.path === 'payment_intents/pi_s/confirm')?.body.get('off_session')).toBe('true')
   })
 

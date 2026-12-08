@@ -254,6 +254,10 @@ const PAYMENT_DOORS: Record<string, DoorClass> = {
     surface: 'signed-in',
     why: "the workspace's own card, behind the console session",
   },
+  'libs/tenant/data/admin/src/lib/server/credit-card-fee.ts': {
+    surface: 'signed-in',
+    why: "pays Aglyn's own invoice that carries the credit card fee: from the console checkout, or the billing webhook on a renewal",
+  },
 }
 
 /**
