@@ -83,7 +83,7 @@ editor dialog covers everything the
 - **Digital delivery** (digital products) — attach files from the media
   library, optionally versioned, with a **Download limit**. A product can hold
   several files: the receipt email and the **Downloads** list in the
-  customer's account show one link per file, labelled with the file name. The
+  customer's account show one link per file, labeled with the file name. The
   limit counts each file separately, per order, so a limit of 3 lets the buyer
   download every file three times. Buyers always download the current files;
   uploading a new version re-delivers.

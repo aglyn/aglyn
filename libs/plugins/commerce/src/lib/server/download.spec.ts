@@ -615,7 +615,7 @@ describe('a product with several files (AGL-4277)', () => {
 
   beforeEach(() => seedFiles())
 
-  it('builds one link per file, labelled with the file name', () => {
+  it('builds one link per file, labeled with the file name', () => {
     const built = links()
     expect(built.map((link) => [link.fileIndex, link.fileName])).toEqual([
       [0, 'one.jpg'],
