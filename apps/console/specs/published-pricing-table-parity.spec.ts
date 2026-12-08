@@ -249,30 +249,25 @@ describe('AGL-2469 · the published pricing table is still what the code does', 
      * covers its full-use cost plus 30% after Stripe's fee, storage first
      * because the site count multiplies it.
      */
-    it('Storage per site — 250 MB · 2 · 5 GB', () => {
-      const PUBLISHED: Row = [250, 2048, 5120]
-      expect(quotaColumn('storagePerHostMb')).toEqual(PUBLISHED)
-    })
-
     /**
-     * The row the page OWES, pinned ahead of its republish (2026-12-07).
-     *
-     * The row above is what the live page still says: "Storage per site",
-     * with the per-site figure. It is true and it misleads. Storage is
-     * one allowance for the workspace, the per-site figure times the sites
-     * the plan includes (AGL-2075), so Pro holds 15 GB and the page says 5.
-     * `tables.json` now generates the row as "Storage, shared across your
-     * sites" with the totals below, and
-     * `tools/scripts/publish-pricing-pooled-storage-row.mjs` puts it on the
-     * page. No allowance moved: the figures are the same bands, stated as
-     * the workspace holds them. When the page is republished, the row above
-     * is the one to retire.
+     * RE-TRANSCRIBED 2026-12-08 from the republish of screen `v0clP6xQl-` to
+     * version `oG28Eryd81` (was `Ti2VipenSW`): the row read "Storage per
+     * site — 250 MB · 2 GB · 5 GB", the per-site figure a plan's storage is
+     * sized from. Storage is one allowance for the workspace, that figure
+     * times the sites the plan includes (AGL-2075), so the row now reads
+     * "Storage, shared across your sites" with the totals. No allowance
+     * moved: the per-site pin below is the same bands as before.
      */
     it('Storage, shared across your sites — 250 MB · 2 · 15 GB', () => {
-      const OWED: Row = [250, 2048, 15360]
+      const PUBLISHED: Row = [250, 2048, 15360]
       expect(
         PUBLISHED_COLUMNS.map((plan) => pooledStorageMb(PLAN_ENTITLEMENTS[plan])),
-      ).toEqual(OWED)
+      ).toEqual(PUBLISHED)
+    })
+
+    /** Not on the page: the per-site figure the totals above are sized from. */
+    it('the per-site figure behind it — 250 MB · 2 · 5 GB', () => {
+      expect(quotaColumn('storagePerHostMb')).toEqual([250, 2048, 5120] satisfies Row)
     })
 
     /**

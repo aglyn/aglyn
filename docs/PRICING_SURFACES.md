@@ -153,13 +153,12 @@ workspace, that figure times the sites the plan includes, so Pro holds 15 GB
 and the row said 5. No allowance moved; the row is now generated as "Storage,
 shared across your sites" with the totals (`pooledStorageMb`).
 
-Surface #7 is still owed: `tools/scripts/publish-pricing-pooled-storage-row.mjs`
-changes the seven stored text nodes (the grid's label and Pro cell, the label
-in each of the four plan tabs, the Pro tab's value). It is a dry run without
-`--write`. Surface #8 is owed too: the four Pricing frames still draw the old
+Surface #7 was republished on 2026-12-08 to version `oG28Eryd81` (was
+`Ti2VipenSW`) with `tools/scripts/publish-pricing-pooled-storage-row.mjs`:
+seven stored text nodes, the grid's label and Pro cell, the label in each of
+the four plan tabs, and the Pro tab's value. The parity spec's literal moved in
+the same pass. Surface #8 is still owed: the four Pricing frames draw the old
 row, declared in `FRAME_STALE_CELLS` until they are redrawn and re-extracted.
-When the page is republished, retire the "Storage per site" literal in the
-parity spec in the same commit.
 
 ### 2026-10-01 — republished AHEAD of billing, and the rule that makes that safe
 
