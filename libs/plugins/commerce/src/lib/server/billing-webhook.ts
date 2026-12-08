@@ -65,7 +65,7 @@ import {
   type GiftCardRiskAction,
   notifyGiftCardHold,
 } from './gift-card-risk'
-import { mintDownloadToken, tokenSigningSecret } from './download'
+import { digitalDownloadLinks, tokenSigningSecret } from './download'
 import { alertLowStockCrossing } from './low-stock'
 import { decrementVariantStock } from './reserve-stock'
 import { giftCardSearchTokens } from '../model/gift-card-search'
@@ -4227,18 +4227,28 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
             .join('\n')
           // Digital delivery links (AGL-302); reuse the canonical mint the
           // tenant download endpoint verifies so the secret can never drift.
-          const downloadToken = mintDownloadToken(hostId, String(object.id))
+          // One link per file the product holds (AGL-4277).
           const siteOrigin = String(
             object?.success_url ?? '',
           ).replace(/\/\?.*$|\?.*$/, '')
           const downloadLines = lineItems
             .filter((line) => line.productType === 'digital')
-            .map(
-              (line) =>
-                `Download ${line.name}: ${siteOrigin}/api/commerce/download` +
-                `?hostId=${hostId}&orderId=${object.id}` +
-                `&productId=${line.productId}&token=${downloadToken}`,
-            )
+            .flatMap((line) => {
+              const links = digitalDownloadLinks({
+                origin: siteOrigin,
+                hostId,
+                orderId: String(object.id),
+                productId: line.productId,
+                files: productsById.get(line.productId)?.digitalFiles,
+              })
+              return links.map((link) =>
+                links.length === 1
+                  ? `Download ${line.name}: ${link.url}`
+                  : `Download ${line.name} — ${
+                      link.fileName || `file ${link.fileIndex + 1}`
+                    }: ${link.url}`,
+              )
+            })
             .join('\n')
           const orderTotal = saleMoney(Number(object?.amount_total ?? 0))
           // Where to collect it, or when it is coming (AGL-3624).

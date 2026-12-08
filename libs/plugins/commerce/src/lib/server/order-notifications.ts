@@ -41,7 +41,7 @@ import {
 } from '@aglyn/aglyn/plugin-manager/plugin-order-email-copies'
 import * as CommerceModel from '../model'
 import { orderViewFromData } from './api-v1/order-view'
-import { mintDownloadToken } from './download'
+import { digitalDownloadLinks, type DigitalDownloadLink } from './download'
 import { orderStatusUrl } from './order-status-token'
 
 /**
@@ -204,8 +204,11 @@ export function composeOrderBuyerMessage(input: {
   currency: string
   statusUrl: string
   receiptFooter?: string
-  /** Absolute digital-delivery links for a receipt, by product id. */
-  downloadLinks?: Record<string, string>
+  /**
+   * Absolute digital-delivery links for a receipt, by product id: one per
+   * file the product holds (AGL-4277).
+   */
+  downloadLinks?: Record<string, ReadonlyArray<DigitalDownloadLink>>
   options?: NotifyOrderBuyerOptions
 }): (ComposedMessage & { occurrence: string }) | null {
   const {
@@ -244,10 +247,20 @@ export function composeOrderBuyerMessage(input: {
         )
       })
       .join('\n')
+    // One line per file (AGL-4277). A product with a single file reads as it
+    // always did; several are told apart by file name, or by position when
+    // the seller left a file unnamed.
     const downloads = Object.entries(input.downloadLinks ?? {})
-      .map(([productId, url]) => {
+      .flatMap(([productId, links]) => {
         const line = lines.find((item) => item.productId === productId)
-        return `Download ${line?.name ?? 'your file'}: ${url}`
+        const name = line?.name ?? 'your file'
+        return links.map((link) =>
+          links.length === 1
+            ? `Download ${name}: ${link.url}`
+            : `Download ${name} — ${
+                link.fileName || `file ${link.fileIndex + 1}`
+              }: ${link.url}`,
+        )
       })
       .join('\n')
     const linesText = lines
@@ -687,35 +700,60 @@ async function deliverSms(
   }
 }
 
-/** Absolute download links for a receipt's digital lines. */
-function downloadLinksFor(
+/**
+ * Absolute download links for a receipt's digital lines: one per file each
+ * product holds today (AGL-4277), which takes a read of each product.
+ */
+async function downloadLinksFor(
   store: StoreContext,
   ref: OrderRef,
   order: CommerceModel.HostOrder,
-): Record<string, string> {
+): Promise<Record<string, DigitalDownloadLink[]>> {
   const origin = Aglyn.hostPublicOrigin({
     cname: typeof store.host['cname'] === 'string' ? store.host['cname'] : null,
     subdomain:
       typeof store.host['subdomain'] === 'string' ? store.host['subdomain'] : null,
   })
-  const digital = (order.lineItems ?? []).filter(
-    (line) => line.productType === 'digital',
+  const productIds = [
+    ...new Set(
+      (order.lineItems ?? [])
+        .filter((line) => line.productType === 'digital' && line.productId)
+        .map((line) => line.productId),
+    ),
+  ]
+  if (!origin || !productIds.length) return {}
+  // A product that cannot be read still gets its first-file link, as before.
+  const filesOf = await Promise.all(
+    productIds.map((productId) =>
+      store.hostRef
+        .collection('products')
+        .doc(productId)
+        .get()
+        .then(
+          (snapshot) =>
+            CommerceModel.liftLegacyProduct((snapshot.data() ?? {}) as never)
+              .digitalFiles ?? [],
+        )
+        .catch(() => []),
+    ),
   )
-  if (!origin || !digital.length) return {}
-  let token: string
   try {
-    token = mintDownloadToken(ref.hostId, ref.orderId)
+    return Object.fromEntries(
+      productIds.map((productId, index) => [
+        productId,
+        digitalDownloadLinks({
+          origin,
+          hostId: ref.hostId,
+          orderId: ref.orderId,
+          productId,
+          files: filesOf[index],
+        }),
+      ]),
+    )
   } catch {
+    // No signing secret: a receipt without links beats no receipt.
     return {}
   }
-  return Object.fromEntries(
-    digital.map((line) => [
-      line.productId,
-      `${origin}/api/commerce/download?hostId=${encodeURIComponent(ref.hostId)}` +
-        `&orderId=${encodeURIComponent(ref.orderId)}` +
-        `&productId=${encodeURIComponent(line.productId)}&token=${token}`,
-    ]),
-  )
 }
 
 async function readOrder(
@@ -776,7 +814,9 @@ export async function notifyOrderBuyer(
       // A sale of card reader hardware states the terms it is sold under (AGL-4038).
       receiptFooter: withPosHardwareReceiptNotice(String(store.settings['receiptFooter'] ?? ''), order),
       downloadLinks:
-        event === 'receipt' ? downloadLinksFor(store, ref, order) : undefined,
+        event === 'receipt'
+          ? await downloadLinksFor(store, ref, order)
+          : undefined,
       options,
     })
     if (!message) return { outcome: 'not_applicable' }
@@ -919,7 +959,7 @@ export async function sendOrderReceipt(
       statusUrl: statusLink(store, ref),
       // A sale of card reader hardware states the terms it is sold under (AGL-4038).
       receiptFooter: withPosHardwareReceiptNotice(String(store.settings['receiptFooter'] ?? ''), order),
-      downloadLinks: downloadLinksFor(store, ref, order),
+      downloadLinks: await downloadLinksFor(store, ref, order),
     })
     if (!message) return { outcome: 'failed', error: 'Nothing to send' }
     if (input.channel === 'email') {

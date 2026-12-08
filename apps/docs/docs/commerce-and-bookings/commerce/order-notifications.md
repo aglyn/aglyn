@@ -16,7 +16,7 @@ order, its shipments and their tracking.
 
 | When | Email | What it says |
 | -- | -- | -- |
-| An order is paid | **Order receipt** | The items, the total, any license keys and download links, and your receipt footer. Sent for checkout and Buy buttons, for payment links you send from a draft order, and for register sales when the customer gives an email. |
+| An order is paid | **Order receipt** | The items, the total, any license keys and a download link for each file, and your receipt footer. Sent for checkout and Buy buttons, for payment links you send from a draft order, and for register sales when the customer gives an email. |
 | You ship part or all of an order | **Order shipped** | The items in that package, the carrier and tracking number with a tracking link, and how many items are still to ship. One email per package. |
 | You mark an order delivered | **Order delivered** | The order and its items. |
 | You refund an order | **Order refunded** | The amount, the items you refunded by name (if you picked any), and whether the order is now refunded in full. One email per refund. |

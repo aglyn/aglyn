@@ -81,8 +81,12 @@ editor dialog covers everything the
   - Any subscription mode reveals **Free trial (days)** — the trial precedes
     the first charge.
 - **Digital delivery** (digital products) — attach files from the media
-  library, optionally versioned, with a per-order **Download limit**. Buyers
-  always download the current files; uploading a new version re-delivers.
+  library, optionally versioned, with a **Download limit**. A product can hold
+  several files: the receipt email and the **Downloads** list in the
+  customer's account show one link per file, labelled with the file name. The
+  limit counts each file separately, per order, so a limit of 3 lets the buyer
+  download every file three times. Buyers always download the current files;
+  uploading a new version re-delivers.
   An attached file is made private, and each download hands the buyer a link
   that works for one hour; see
   [Members videos are private files](../content-and-data/media/overview.md#members-videos-are-private).

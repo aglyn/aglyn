@@ -47,57 +47,167 @@ export function tokenSigningSecret(): string {
 /** Download links expire 90 days after minting (AGL-514). */
 const DOWNLOAD_TOKEN_TTL_MS = 90 * 24 * 60 * 60 * 1000
 
-function signDownload(hostId: string, orderId: string, exp: number): string {
+/** One file of one product in an order: what a per-file link is signed for. */
+export interface DownloadFileScope {
+  productId: string
+  fileIndex: number
+}
+
+/**
+ * The signed payload. With a `file` it names the product and the file's place
+ * in its list (AGL-4277), so a link minted for one file opens no other. The
+ * values are length-prefixed because a product id is free text: joining with
+ * `:` alone would let `a:1` + file `2` sign the same bytes as `a` + file `1:2`.
+ */
+function signDownload(
+  hostId: string,
+  orderId: string,
+  exp: number,
+  file?: DownloadFileScope,
+): string {
+  const payload = file
+    ? `download-file:${hostId}:${orderId}:${exp}` +
+      `:${file.productId.length}:${file.productId}:${file.fileIndex}`
+    : `download:${hostId}:${orderId}:${exp}`
   return createHmac('sha256', tokenSigningSecret())
-    .update(`download:${hostId}:${orderId}:${exp}`)
+    .update(payload)
     .digest('hex')
     .slice(0, 32)
 }
 
 /**
- * Order-scoped download token (AGL-302). Carries an embedded expiry (AGL-514)
- * so a leaked receipt link doesn't grant perpetual re-download; the per-order
- * download limit still bounds use within the window. Format: `${expMs}.${sig}`.
+ * Download token (AGL-302). Carries an embedded expiry (AGL-514) so a leaked
+ * receipt link doesn't grant perpetual re-download; the download limit still
+ * bounds use within the window. Format: `${expMs}.${sig}`.
+ *
+ * With `file` the token is good for that one file of that one product
+ * (AGL-4277), which is what every link minted today carries. Without it the
+ * token is the older order-wide one: receipts mailed before per-file links
+ * hold those, and the route honours them for a product's FIRST file only,
+ * which is all they were ever linked to.
  */
-export function mintDownloadToken(hostId: string, orderId: string): string {
-  const exp = Date.now() + DOWNLOAD_TOKEN_TTL_MS
-  return `${exp}.${signDownload(hostId, orderId, exp)}`
-}
-
-/** Constant-time verify of a download token, including its expiry. */
-export function verifyDownloadToken(
+export function mintDownloadToken(
   hostId: string,
   orderId: string,
-  token: string,
-): boolean {
-  const dot = token.indexOf('.')
-  if (dot <= 0) return false
-  const exp = Number(token.slice(0, dot))
-  const sig = token.slice(dot + 1)
-  if (!Number.isFinite(exp) || Date.now() > exp) return false
-  const expected = signDownload(hostId, orderId, exp)
-  const a = Buffer.from(sig)
+  file?: DownloadFileScope,
+  nowMs: number = Date.now(),
+): string {
+  const exp = nowMs + DOWNLOAD_TOKEN_TTL_MS
+  return `${exp}.${signDownload(hostId, orderId, exp, file)}`
+}
+
+function signaturesMatch(given: string, expected: string): boolean {
+  const a = Buffer.from(given)
   const b = Buffer.from(expected)
   if (a.length !== b.length) return false
   return timingSafeEqual(new Uint8Array(a), new Uint8Array(b))
 }
 
 /**
+ * Constant-time verify of a download token, including its expiry. Pass `file`
+ * to ask "does this token open THIS file": a per-file token must name it
+ * exactly, and an order-wide token (a receipt from before AGL-4277) opens
+ * index 0 and nothing else.
+ */
+export function verifyDownloadToken(
+  hostId: string,
+  orderId: string,
+  token: string,
+  file?: DownloadFileScope,
+): boolean {
+  const dot = token.indexOf('.')
+  if (dot <= 0) return false
+  const exp = Number(token.slice(0, dot))
+  const sig = token.slice(dot + 1)
+  if (!Number.isFinite(exp) || Date.now() > exp) return false
+  if (file && signaturesMatch(sig, signDownload(hostId, orderId, exp, file))) {
+    return true
+  }
+  if (file && file.fileIndex !== 0) return false
+  return signaturesMatch(sig, signDownload(hostId, orderId, exp))
+}
+
+/** One buyer link: a file's name (when the product names it) and its URL. */
+export interface DigitalDownloadLink {
+  fileIndex: number
+  fileName: string
+  url: string
+}
+
+/**
+ * The buyer's links for one digital product in one order: ONE PER FILE
+ * (AGL-4277), each signed for its own file. The receipt email, the account
+ * Downloads list and the webhook's fallback receipt all build theirs here, so
+ * the three cannot drift on what a link carries.
+ *
+ * A product with no file yet still gets one link, to index 0: the seller can
+ * attach the file after the sale and the link in the receipt starts working.
+ *
+ * `origin` is `''` for a same-site relative link. Throws when the signing
+ * secret is not configured, as {@link mintDownloadToken} does.
+ */
+export function digitalDownloadLinks(input: {
+  origin: string
+  hostId: string
+  orderId: string
+  productId: string
+  files: ReadonlyArray<{ fileName?: string }> | null | undefined
+  nowMs?: number
+}): DigitalDownloadLink[] {
+  const { origin, hostId, orderId, productId } = input
+  const nowMs = input.nowMs ?? Date.now()
+  const files = input.files?.length ? input.files : [{}]
+  return files.map((file, fileIndex) => ({
+    fileIndex,
+    fileName: String(file?.fileName ?? '').trim(),
+    url:
+      `${origin}/api/commerce/download?hostId=${encodeURIComponent(hostId)}` +
+      `&orderId=${encodeURIComponent(orderId)}` +
+      `&productId=${encodeURIComponent(productId)}` +
+      `&file=${fileIndex}` +
+      `&token=${mintDownloadToken(hostId, orderId, { productId, fileIndex }, nowMs)}`,
+  }))
+}
+
+/**
+ * Where an order keeps one file's attempt count, as a key of its
+ * `downloadAttempts` map (AGL-4277). The limit is PER FILE: a seller who
+ * attaches twelve photos and sets a limit of 3 means each photo three times,
+ * and a count shared by the product would lock the buyer out after the third
+ * photo. The first file keeps the bare product id, which is the key every
+ * order written before per-file links already holds, so those counts carry on.
+ */
+export function downloadAttemptsField(
+  productId: string,
+  fileIndex: number,
+): string {
+  return fileIndex === 0 ? productId : `${productId}:${fileIndex}`
+}
+
+/**
  * Digital delivery (AGL-302): token-gated download for a paid order's
  * digital product. Buyers always get the product's CURRENT files (new
  * versions re-deliver automatically); attempts count against the
- * product's download limit per order.
+ * product's download limit per file, per order (AGL-4277).
  */
 export const downloadHandler: PluginApiHandler = async (req, res) => {
   const hostId = String(req.query.hostId ?? '')
   const orderId = String(req.query.orderId ?? '')
   const token = String(req.query.token ?? '')
   const productId = String(req.query.productId ?? '')
-  const fileIndex = Math.max(0, Number(req.query.file ?? 0))
+  // A whole number or nothing: `1.5`, `-1` and `abc` name no file, and a
+  // value that is not what was signed must not be rounded into one that is.
+  const fileParam = String(req.query.file ?? '0')
   if (!hostId || !orderId || !token || !productId) {
     return res.status(400).send('Missing parameters')
   }
-  if (!verifyDownloadToken(hostId, orderId, token)) {
+  if (!/^\d{1,4}$/.test(fileParam)) {
+    return res.status(400).send('Unknown file')
+  }
+  const fileIndex = Number(fileParam)
+  // The signature covers the product and the file (AGL-4277): changing
+  // `file` or `productId` on a link is refused here, before any read.
+  if (!verifyDownloadToken(hostId, orderId, token, { productId, fileIndex })) {
     return res.status(403).send('Invalid or expired download link')
   }
   try {
@@ -221,7 +331,11 @@ export const downloadHandler: PluginApiHandler = async (req, res) => {
     // whose "document must exist" precondition the transaction's own read has
     // just satisfied. `set(..., { merge: true })` cannot express it: a dotted
     // key there is a literal field name with a dot in it.
-    const attemptsKey = `downloadAttempts.${productId}`
+    //
+    // PER FILE (AGL-4277): each file of a product has its own count, so a
+    // limit of 3 on twelve photos is each photo three times.
+    const attemptsField = downloadAttemptsField(productId, fileIndex)
+    const attemptsKey = `downloadAttempts.${attemptsField}`
     const limit =
       product.downloadLimit != null
         ? Math.max(1, product.downloadLimit)
@@ -230,7 +344,7 @@ export const downloadHandler: PluginApiHandler = async (req, res) => {
       const fresh = await transaction.get(orderRef)
       if (!fresh.exists) return false
       const attempts = Number(
-        (fresh.get('downloadAttempts') ?? {})[productId] ?? 0,
+        (fresh.get('downloadAttempts') ?? {})[attemptsField] ?? 0,
       )
       if (limit != null && attempts >= limit) return false
       transaction.update(orderRef, { [attemptsKey]: attempts + 1 })
