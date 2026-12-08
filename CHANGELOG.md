@@ -9,6 +9,14 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.41.2 — 2026-12-08
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.41.1...v1.41.2)
+
+### Fixed
+
+- **cloud:** the index file lists the two live WooCommerce cleanup policies ([AGL-4265](https://linear.app/aglyn/issue/AGL-4265))
+
 ## v1.41.1 — 2026-12-07
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.41.0...v1.41.1)
