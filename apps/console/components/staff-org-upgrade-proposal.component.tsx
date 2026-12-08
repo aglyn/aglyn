@@ -42,11 +42,22 @@ import {
 import { useState } from 'react'
 import {
   bundleDraftBody,
+  bundleDraftFromProposal,
   DEFAULT_BUNDLE_DRAFT,
   StaffBundleFields,
   type BundleDraft,
 } from './staff-bundle-fields.component'
 import { StaffBuildFeeFields } from './staff-build-fee-fields.component'
+
+const ASK_TO_UPGRADE_HELP =
+  "The owner is emailed, and the workspace's billing managers see " +
+  'the plan, with its add-ons, cadence and coupon, on the org ' +
+  'home and on Billing, preselected, until a subscription is ' +
+  'live. A sales-trial comp clears itself when they subscribe. ' +
+  'For a workspace that already subscribes, propose another plan ' +
+  'or cadence: it stands until they switch to it, its coupon ' +
+  'replaces their current discount on the switch, and add-ons ' +
+  'are bought from Billing’s add-ons card as usual.'
 
 export interface StaffOrgUpgradeProposalProps {
   orgId: string
@@ -69,6 +80,10 @@ export interface StaffOrgUpgradeProposalProps {
  * clears itself when they do. A workspace that already subscribes can be
  * asked to change plan or cadence (AGL-4160); its card stands until the
  * subscription moves to it, and the coupon is applied to the switch.
+ *
+ * A standing proposal can be CHANGED in place (AGL-4278): the dialog opens on
+ * what is stored, and saving emails nobody. Withdrawing and proposing again
+ * mails the owner a second time, which is what this is for avoiding.
  */
 export function StaffOrgUpgradeProposal(props: StaffOrgUpgradeProposalProps) {
   const { orgId, org, onChanged } = props
@@ -79,6 +94,8 @@ export function StaffOrgUpgradeProposal(props: StaffOrgUpgradeProposalProps) {
   const [draft, setDraft] = useState<BundleDraft>(DEFAULT_BUNDLE_DRAFT)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
+  // Whether the dialog is changing the standing proposal rather than asking.
+  const [revising, setRevising] = useState(false)
   // A subscriber is asked to CHANGE plan (AGL-4160): its first invoice is
   // behind it, so no build fee can ride the proposal (AGL-4244).
   const subscriptionLive = isLiveSubscriptionStatus(org?.billingStatus)
@@ -124,6 +141,27 @@ export function StaffOrgUpgradeProposal(props: StaffOrgUpgradeProposalProps) {
     onChanged?.()
   }
 
+  const openChange = () => {
+    if (!standing) return
+    setDraft(bundleDraftFromProposal(standing))
+    setNote(standing.note ?? '')
+    setRevising(true)
+    setOpen(true)
+  }
+
+  const revise = async () => {
+    const drafted = bundleDraftBody(draft)
+    const { buildFee, ...rest } = drafted
+    const bundle = subscriptionLive ? rest : drafted
+    const payload = await call({ action: 'revise', ...bundle, note })
+    if (!payload) return
+    const what = withBuildFee(describeBundle(bundle), subscriptionLive ? null : (buildFee ?? null))
+    enqueueSnackbar(`Proposal changed to ${what}. No email was sent`, { variant: 'success' })
+    setOpen(false)
+    setNote('')
+    onChanged?.()
+  }
+
   const withdraw = async () => {
     if (!(await call({ action: 'withdraw' }))) return
     enqueueSnackbar('Proposal withdrawn', { variant: 'success' })
@@ -140,6 +178,9 @@ export function StaffOrgUpgradeProposal(props: StaffOrgUpgradeProposalProps) {
                 ? ` (${new Date(standing.proposedAt).toLocaleDateString()})`
                 : '')}
           </Typography>
+          <Button size="small" disabled={busy} onClick={openChange}>
+            {'Change proposal'}
+          </Button>
           <Button size="small" color="error" disabled={busy} onClick={() => void withdraw()}>
             {'Withdraw proposal'}
           </Button>
@@ -148,7 +189,10 @@ export function StaffOrgUpgradeProposal(props: StaffOrgUpgradeProposalProps) {
         <Button
           size="small"
           variant="outlined"
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            setRevising(false)
+            setOpen(true)
+          }}
           sx={{ alignSelf: 'flex-start' }}
         >
           {'Ask to upgrade'}
@@ -160,18 +204,16 @@ export function StaffOrgUpgradeProposal(props: StaffOrgUpgradeProposalProps) {
         maxWidth="sm"
         fullWidth
       >
-        <DialogTitle>{'Ask to upgrade'}</DialogTitle>
+        <DialogTitle>{revising ? 'Change proposal' : 'Ask to upgrade'}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
             <DialogContentText>
-              {"The owner is emailed, and the workspace's billing managers see " +
-                'the plan, with its add-ons, cadence and coupon, on the org ' +
-                'home and on Billing, preselected, until a subscription is ' +
-                'live. A sales-trial comp clears itself when they subscribe. ' +
-                'For a workspace that already subscribes, propose another plan ' +
-                'or cadence: it stands until they switch to it, its coupon ' +
-                'replaces their current discount on the switch, and add-ons ' +
-                'are bought from Billing’s add-ons card as usual.'}
+              {revising
+                ? 'No email is sent. The owner sees the changed plan, add-ons, ' +
+                  'cadence, coupon, build fee and note on the org home and on ' +
+                  'Billing, and the button in the email they already have opens ' +
+                  'this bundle instead of the old one.'
+                : ASK_TO_UPGRADE_HELP}
             </DialogContentText>
             <StaffBundleFields value={draft} onChange={setDraft} disabled={busy} />
             <StaffBuildFeeFields
@@ -200,9 +242,9 @@ export function StaffOrgUpgradeProposal(props: StaffOrgUpgradeProposalProps) {
           <Button
             variant="contained"
             disabled={busy || (!subscriptionLive && !!buildFeeDraftProblem(draft.buildFee))}
-            onClick={() => void propose()}
+            onClick={() => void (revising ? revise() : propose())}
           >
-            {busy ? 'Sending…' : 'Propose plan'}
+            {revising ? (busy ? 'Saving…' : 'Save, no email') : busy ? 'Sending…' : 'Propose plan'}
           </Button>
         </DialogActions>
       </Dialog>

@@ -163,6 +163,80 @@ export async function proposeOrgUpgrade(
   return { proposal, emailed }
 }
 
+/** What a change keeps of the fee it replaces: its invoice and payment stamps. */
+function carryBuildFeeStamps(
+  next: OrgUpgradeProposal['buildFee'],
+  stored: OrgUpgradeProposal['buildFee'],
+): OrgUpgradeProposal['buildFee'] {
+  if (!next || !stored) return next
+  if (next.amountCents !== stored.amountCents || next.label !== stored.label) return next
+  return { ...stored, ...next }
+}
+
+/**
+ * Change a standing proposal in place (AGL-4278): another plan, cadence,
+ * add-ons, coupon, build fee or note, with NO email to the owner.
+ *
+ * Withdrawing and proposing again was the only way to correct a proposal,
+ * and it mails the owner a second time. This replaces what is stored, in one
+ * transaction with its audit row, and sends nothing: the owner meets the
+ * change on the org home and on Billing. The proposal keeps who proposed it
+ * and when, and is stamped `revisedAt`, which is what lets Billing price it
+ * over the link in the email already sent (`billingPlanIntent`).
+ *
+ * Refused when no proposal stands, since there is nothing to change, and
+ * for everything a new proposal is refused for. A fee left as it was keeps
+ * its invoice and payment stamps, so a fee already billed is not billed
+ * again.
+ */
+export async function reviseOrgUpgrade(
+  options: Omit<ProposeOrgUpgradeOptions, 'origin'> & { now?: number },
+): Promise<{ proposal: OrgUpgradeProposal }> {
+  const { orgId, actor } = options
+  const built = buildUpgradeProposal(options)
+  const db = firestore()
+  const orgRef = db.collection('orgs').doc(orgId)
+  const proposal = await db.runTransaction(async (tx) => {
+    const target = await readUpgradeProposalChange(tx, orgRef, built)
+    const stored = target.data.upgradeProposal
+    if (!stored || typeof stored !== 'object') {
+      throw new UpgradeProposalError(
+        'This workspace has no proposal to change. Propose a plan first.',
+        409,
+      )
+    }
+    if (target.live && built.buildFee) {
+      throw new UpgradeProposalError(BUILD_FEE_PAYING_WORKSPACE_REFUSAL, 409)
+    }
+    const buildFee = carryBuildFeeStamps(built.buildFee, stored.buildFee)
+    const staged: OrgUpgradeProposal = {
+      ...built,
+      proposedBy: typeof stored.proposedBy === 'string' ? stored.proposedBy : built.proposedBy,
+      proposedAt: Number.isFinite(stored.proposedAt) ? Number(stored.proposedAt) : built.proposedAt,
+      ...(buildFee ? { buildFee } : {}),
+      ...(target.live ? { forSubscriber: true as const } : {}),
+      revisedAt: built.proposedAt,
+      revisedBy: actor.uid,
+    }
+    stageUpgradeProposal(tx, db, {
+      orgId,
+      proposal: staged,
+      before: target.data,
+      actorUid: actor.uid,
+      action: 'org.upgradeProposal.revise',
+    })
+    return staged
+  })
+  await logOrgActivity(
+    orgId,
+    { uid: actor.uid, email: actor.email ?? null },
+    proposalActivityLine(proposal).replace(/^Proposed/, 'Changed the proposal to'),
+    { type: 'subscription', id: orgId },
+    { staffActorId: actor.uid },
+  )
+  return { proposal }
+}
+
 /**
  * The proposal as it will be stored, or the refusal: a plan the workspace
  * can buy itself, a bounded note, and the bundle fitted to the plan
@@ -271,17 +345,21 @@ export function stageUpgradeProposal(
     proposal: OrgUpgradeProposal
     before: Partial<AglynOrgBilling>
     actorUid: string
+    /** The audit row's action; a change in place names itself (AGL-4278). */
+    action?: 'org.upgradeProposal.propose' | 'org.upgradeProposal.revise'
   },
 ): void {
   const { orgId, proposal, before, actorUid } = options
-  tx.set(
-    db.collection('orgs').doc(orgId),
-    { upgradeProposal: proposal, updatedAt: FieldValue.serverTimestamp() },
-    { merge: true },
-  )
+  const orgRef = db.collection('orgs').doc(orgId)
+  const write = { upgradeProposal: proposal, updatedAt: FieldValue.serverTimestamp() }
+  // A change REPLACES the stored proposal (AGL-4278). A merged set keeps
+  // every key the new one leaves out, so a removed add-on, fee or note
+  // would stay behind; `update` writes the field whole.
+  if (options.action === 'org.upgradeProposal.revise') tx.update(orgRef, write)
+  else tx.set(orgRef, write, { merge: true })
   setAdminAudit(tx, db, {
     actorUid,
-    action: 'org.upgradeProposal.propose',
+    action: options.action ?? 'org.upgradeProposal.propose',
     target: `orgs/${orgId}`,
     before: { upgradeProposal: before.upgradeProposal ?? null },
     after: { upgradeProposal: proposal },

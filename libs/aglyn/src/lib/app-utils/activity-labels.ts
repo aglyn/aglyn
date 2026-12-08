@@ -225,6 +225,7 @@ export const STAFF_AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'org.successManagerCleared': 'Removed the success manager',
   'org.successManagerSet': 'Assigned a success manager',
   'org.upgradeProposal.propose': 'Proposed an upgrade',
+  'org.upgradeProposal.revise': 'Changed an upgrade proposal',
   'org.upgradeProposal.withdraw': 'Withdrew an upgrade proposal',
   'org.usageLevel': 'Set the workspace usage level',
   'orgs.unverified.reap': 'Removed unverified organizations',

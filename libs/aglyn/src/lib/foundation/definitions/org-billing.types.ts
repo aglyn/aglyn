@@ -1512,6 +1512,15 @@ export interface OrgUpgradeProposal {
    * proposal made to a workspace that already subscribes.
    */
   buildFee?: OrgBuildFee
+  /**
+   * Epoch millis staff last changed the proposal in place (AGL-4278), with
+   * no email to the owner. A changed proposal is newer than every link
+   * already sent for it, so Billing prices it over the plan, cadence,
+   * add-ons and code such a link names.
+   */
+  revisedAt?: number
+  /** The staff member who last changed it. */
+  revisedBy?: string
 }
 
 /**

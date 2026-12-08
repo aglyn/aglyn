@@ -504,7 +504,11 @@ at any step: staff take none of a workspace's seats.
 5. **Ask to upgrade** is for an owner who already has the workspace: pick the same
    bundle, a **Website build fee** if one is owed, and a note if you like. The owner gets an email, and the workspace's
    billing managers see a card on the workspace's home and on Billing with the
-   bundle preselected. **Withdraw proposal** takes it back. A workspace that already
+   bundle preselected. **Change proposal** opens the same dialog on what is stored and
+   saves it with no email: the owner sees the changed bundle on Billing, and the button
+   in the email they already have opens it too. Use it to correct a proposal rather than
+   withdrawing and proposing again, which emails the owner a second time.
+   **Withdraw proposal** takes it back. A workspace that already
    subscribes can be asked to **change**: another plan, or another billing cadence,
    usually with a coupon for the switch. Its email and card say to switch rather than
    to subscribe, the card stands until the subscription is on the proposed plan and
