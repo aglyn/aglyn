@@ -18,8 +18,9 @@
 /**
  * A Firestore stand-in for this plugin's specs (AGL-4098): documents by full
  * path in one map, the reads and writes the request routes make, a
- * transaction that applies its writes when its body resolves, and a
- * collection-group query on one field. Test-only.
+ * transaction that applies its writes when its body resolves, a
+ * collection-group query on one field, and the listing and recursive delete
+ * of a document's subcollections. Test-only.
  */
 export interface StandInFirestore {
   docs: Map<string, Record<string, any>>
@@ -67,11 +68,17 @@ export function standInFirestore(seed: Record<string, Record<string, any>> = {})
       },
       delete: async () => void docs.delete(path),
       collection: (name: string) => collection(`${path}/${name}`),
+      // The subcollections that hold a document, whether or not it exists.
+      listCollections: async () =>
+        [...new Set([...docs.keys()].filter((key) => key.startsWith(`${path}/`)).map((key) => key.slice(path.length + 1).split('/')[0] as string))].map(
+          (name) => collection(`${path}/${name}`),
+        ),
     }
   }
   let auto = 0
   function collection(path: string): any {
     return {
+      path,
       doc: (id?: string) => doc(`${path}/${id ?? `auto-${++auto}`}`),
       add: async (data: Record<string, any>) => {
         const ref = doc(`${path}/auto-${++auto}`)
@@ -95,6 +102,7 @@ export function standInFirestore(seed: Record<string, Record<string, any>> = {})
           order = field
           return query
         },
+        select: () => query,
         limit: (count: number) => {
           max = count
           return query
@@ -109,6 +117,10 @@ export function standInFirestore(seed: Record<string, Record<string, any>> = {})
         },
       }
       return query
+    },
+    // Everything at or under a collection's or document's path.
+    recursiveDelete: async (ref: { path: string }) => {
+      for (const key of [...docs.keys()]) if (key === ref.path || key.startsWith(`${ref.path}/`)) docs.delete(key)
     },
     runTransaction: async <T>(body: (transaction: any) => Promise<T>): Promise<T> => {
       const writes: Array<() => void> = []
