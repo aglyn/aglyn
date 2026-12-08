@@ -114,3 +114,76 @@ describe('the classified failure actually reaches the user', () => {
     }
   })
 })
+
+/**
+ * AGL-4279.
+ *
+ * `signInWithPopup` asks Identity Platform for the project's configuration as
+ * the provider window opens and rejects the whole sign-in if that call fails.
+ * On 2026-12-08 it answered 503 twice in a minute, and the person was told to
+ * contact their administrator about a service that was back seconds later.
+ */
+describe('the sign-in service not answering (AGL-4279)', () => {
+  /**
+   * Exactly what `@firebase/auth` 1.13.6 builds from a 503 whose body is
+   * `{ error: { message: 'The service is currently unavailable.' } }`: it has
+   * no code for a 5xx, so the server's sentence becomes one.
+   */
+  const unavailable = Object.assign(
+    new Error('Firebase: Error (auth/the-service-is-currently-unavailable.).'),
+    { code: 'auth/the-service-is-currently-unavailable.' },
+  )
+
+  it('is not the unclassified failure, and blames nobody', () => {
+    const failure = describeSsoError(unavailable)
+
+    expect(failure.code).toBe(AuthAppErrorCodes.SSO_UNAVAILABLE)
+    expect(failure.message.toLowerCase()).not.toContain('administrator')
+  })
+
+  it('tells the person to try again, never to contact an administrator', () => {
+    render(<AuthErrorAlertComponent error={describeSsoError(unavailable) as never} />)
+
+    expect(screen.getByText(/did not answer just now/i)).toBeTruthy()
+    expect(screen.getByText(/select Continue with SSO again/i)).toBeTruthy()
+    expect(screen.queryByText(/administrator/i)).toBeNull()
+  })
+
+  it('covers every way the service says "not now"', () => {
+    for (const caught of [
+      unavailable,
+      { code: 'auth/visibility-check-was-unavailable.-please-retry-the-request-and-contact-support-if-the-problem-persists' },
+      { code: 'auth/backend-error' },
+      { code: 'auth/deadline-exceeded' },
+      { code: 'auth/too-many-requests' },
+      { code: 'auth/network-request-failed' },
+      { code: 'auth/timeout' },
+    ]) {
+      expect(describeSsoError(caught).code).toBe(AuthAppErrorCodes.SSO_UNAVAILABLE)
+    }
+  })
+
+  it('leaves a refusal alone: waiting does not cure one', () => {
+    for (const caught of [
+      { code: 'auth/internal-error' },
+      { code: 'auth/unauthorized-domain' },
+      { code: 'auth/user-disabled' },
+      new Error('something we have never seen'),
+    ]) {
+      expect(describeSsoError(caught).code).toBe(AuthAppErrorCodes.SSO_FAILED)
+    }
+  })
+
+  it('shows the provider code on a failure nobody has classified yet', () => {
+    expect(describeSsoError({ code: 'auth/unauthorized-domain' }).message).toBe(
+      'Single sign-on did not complete (auth/unauthorized-domain).',
+    )
+    // A sentence the SDK turned into a code, or no code at all, shows none.
+    expect(
+      describeSsoError({ code: 'auth/some server sentence. with punctuation' }).message,
+    ).toBe('Single sign-on did not complete.')
+    expect(describeSsoError(new Error('unclassifiable')).message).toBe(
+      'Single sign-on did not complete.',
+    )
+  })
+})
