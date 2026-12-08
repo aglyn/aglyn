@@ -90,6 +90,10 @@ export function registerFormsServerDeclarations(): void {
       // and a person's erasure both say so here. Its files are kept under
       // its own id; the upload pipeline loads only for one that had files.
       if (payload.collection === 'formSubmissions') {
+        // And what was kept under it, the Inbox's sent replies (AGL-4276): a
+        // deleted document keeps its subcollections.
+        const { removeRemovedSubmissionsRemnants } = await import('./server/submission-remnants')
+        await removeRemovedSubmissionsRemnants(payload)
         const withFiles = payload.records.filter(
           (record) => Array.isArray(record.data['files']) && (record.data['files'] as unknown[]).length > 0,
         )
