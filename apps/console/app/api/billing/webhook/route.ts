@@ -62,7 +62,7 @@ import {
   writeOrgBilling,
 } from '@aglyn/tenant-data-admin'
 import { isPluginSale } from '@aglyn/aglyn/app-utils/plugin-sale'
-import { addCreditCardFeeToRenewal } from '@aglyn/tenant-data-admin/server/credit-card-fee'
+import { addCreditCardFeeToRenewal, settleRenewalCardFee } from '@aglyn/tenant-data-admin/server/credit-card-fee'
 import { isLiveSubscriptionStatus } from '@aglyn/aglyn/app-utils/org-billing-doc'
 import { runPluginEventHandlers } from '@aglyn/aglyn/server'
 // The branch decision, kept in its own module so it can be exercised without
@@ -2078,6 +2078,30 @@ async function handler(request: Request): Promise<Response> {
             error: outcome.error,
           })
           ledger.skip('credit-card-fee-failed')
+        }
+        // An invoice that now carries the fee is charged HERE, by our own
+        // PaymentIntent that flags the fee as a surcharge (Visa 5.5.1.7;
+        // Stripe cannot flag it on an invoice's own payment). It is
+        // finalized with Stripe's collection off; a payment that does not
+        // succeed credits the fee off and hands the invoice back to Stripe,
+        // which charges and retries the listed price as usual. Also run on a
+        // redelivery ("already-added", "not-a-draft") so a run cut short
+        // mid-way is finished, never left open with collection off.
+        const settle =
+          outcome.kind === 'added' ||
+          (outcome.kind === 'skipped' && (outcome.reason === 'already-added' || outcome.reason === 'not-a-draft'))
+        if (settle && typeof object?.id === 'string') {
+          const settled = await settleRenewalCardFee(object.id, { secretKey: stripeSecret })
+          if (settled.kind === 'paid') ledger.effect('credit-card-fee-renewal-paid')
+          if (settled.kind === 'fee-removed') ledger.effect('credit-card-fee-removed-from-renewal')
+          if (settled.kind === 'skipped') ledger.skip(`credit-card-fee-settle-${settled.reason}`)
+          if (settled.kind === 'failed') {
+            console.error('[billing/webhook] credit card fee renewal not settled', {
+              invoice: object.id,
+              error: settled.error,
+            })
+            ledger.skip('credit-card-fee-settle-failed')
+          }
         }
       }
     }
