@@ -15,7 +15,12 @@
  * limitations under the License.
  */
 
-import { isCredentialFieldName, screenHostedPage, screenSiteRedirect } from './hosted-page-screen'
+import {
+  isCredentialFieldName,
+  isNamedForWorkspace,
+  screenHostedPage,
+  screenSiteRedirect,
+} from './hosted-page-screen'
 import { signalsThatHold } from './outbound-phishing-screen'
 
 /**
@@ -307,6 +312,50 @@ describe('the document-share page (AGL-3447)', () => {
       },
     ])
     expect(signalsThatHold(verdict.signals, { ageDays: 0 })).toHaveLength(1)
+  })
+
+  describe('a link to the business’s own domain, before it is attached', () => {
+    // 2026-12-07: a new motorcycle shop's account page, built here before its
+    // own domain was attached, held for a partner sign-in on that domain.
+    const MOTO = { ownNames: ['RidgeMoto', 'RidgeMoto', 'ridge-moto'], ownDomains: ['ridge-moto.aglyn.app'] }
+    const accountPage = (href: string) =>
+      page(
+        text('My account'),
+        text('Sign in to your account to see your orders and saved bikes.'),
+        button('Pro Partner sign-in', href),
+      )
+
+    it('reads a domain named exactly for the workspace as its own: nothing to hold', () => {
+      expect(screenHostedPage({ nodes: accountPage('https://pro.ridge-moto.com/login'), ...MOTO }).signals).toEqual([])
+      expect(screenHostedPage({ nodes: accountPage('https://ridgemoto.shop/account'), ...MOTO }).signals).toEqual([])
+    })
+
+    it('still holds the same page when the button leaves for a domain named for something else', () => {
+      expect(
+        screenHostedPage({ nodes: accountPage('https://moto-partner-login.example.top/'), ...MOTO }).signals,
+      ).toEqual([expect.objectContaining({ code: 'offsite-action-page', host: 'moto-partner-login.example.top' })])
+      // A part of the name is not the name.
+      expect(
+        screenHostedPage({ nodes: accountPage('https://moto.example.top/'), ...MOTO }).signals.map((s) => s.code),
+      ).toEqual(['offsite-action-page'])
+    })
+
+    it('gives a workspace named for a brand nothing: the brand’s lookalike domain is still elsewhere', () => {
+      const verdict = screenHostedPage({
+        nodes: accountPage('https://paypal-login.com/'),
+        ownNames: ['paypal-login'],
+        ownDomains: ['paypal-login.aglyn.app'],
+      })
+      expect(verdict.signals.map((signal) => signal.code)).toEqual(
+        expect.arrayContaining(['lookalike-link', 'offsite-action-page']),
+      )
+    })
+
+    it('never matches a name shorter than four characters', () => {
+      expect(isNamedForWorkspace('abc.com', ['ABC'])).toBe(false)
+      expect(isNamedForWorkspace('ridge-moto.com', ['RidgeMoto'])).toBe(true)
+      expect(isNamedForWorkspace('ridge-moto.co.uk', ['Ridge Moto'])).toBe(true)
+    })
   })
 
   it('reads a brand page-wide: Microsoft in the body, the account lure in a heading, a sign-in button off the site', () => {
