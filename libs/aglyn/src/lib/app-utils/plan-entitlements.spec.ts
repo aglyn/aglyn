@@ -19,6 +19,7 @@ import {
   PLATFORM_BRANDING_PROFILE,
   formatQuotaLimit,
   isUnlimitedQuota,
+  pooledStorageMb,
   restoreQuotaLimit,
   brandMergeTokens,
   checkApiRequestQuota,
@@ -3211,5 +3212,28 @@ describe('Site Care add-on (AGL-3954)', () => {
     expect(planSellsSiteCare('enterprise')).toBe(false)
     expect(planSellsSiteCare('nonsense')).toBe(false)
     expect(planSellsSiteCare(undefined)).toBe(false)
+  })
+})
+
+describe('pooledStorageMb: storage is one allowance for the workspace', () => {
+  it('is the per-site figure times the sites the plan allows', () => {
+    expect(pooledStorageMb(PLAN_ENTITLEMENTS.free)).toBe(250)
+    expect(pooledStorageMb(PLAN_ENTITLEMENTS.starter)).toBe(2048)
+    expect(pooledStorageMb(PLAN_ENTITLEMENTS.pro)).toBe(15360)
+  })
+
+  it('counts add-on sites when given resolved entitlements', () => {
+    const resolved = resolveOrgEntitlements({
+      plan: 'pro',
+      seatAddons: { hosts: 2 },
+    } as never)
+    expect(pooledStorageMb(resolved)).toBe(
+      (PLAN_ENTITLEMENTS.pro.hostLimit + 2) * PLAN_ENTITLEMENTS.pro.storagePerHostMb,
+    )
+  })
+
+  it('never reads a zero site limit as no storage, and keeps unlimited unlimited', () => {
+    expect(pooledStorageMb({ hostLimit: 0, storagePerHostMb: 250 })).toBe(250)
+    expect(pooledStorageMb({ hostLimit: 3, storagePerHostMb: UNLIMITED })).toBe(UNLIMITED)
   })
 })

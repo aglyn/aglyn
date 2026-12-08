@@ -145,6 +145,21 @@ can see it, so the body of the page can be entirely correct while search
 results and every shared link still advertise the old price. Fix it in the
 same pass as the body; it is a different field and it will not follow.
 
+### 2026-12-07 — storage is stated as the workspace total
+
+The compare table's "Storage per site" row printed the per-site figure a plan's
+storage is sized from (250 MB · 2 GB · 5 GB). Storage is one allowance for the
+workspace, that figure times the sites the plan includes, so Pro holds 15 GB
+and the row said 5. No allowance moved; the row is now generated as "Storage,
+shared across your sites" with the totals (`pooledStorageMb`).
+
+Surface #7 was republished on 2026-12-08 to version `oG28Eryd81` (was
+`Ti2VipenSW`) with `tools/scripts/publish-pricing-pooled-storage-row.mjs`:
+seven stored text nodes, the grid's label and Pro cell, the label in each of
+the four plan tabs, and the Pro tab's value. The parity spec's literal moved in
+the same pass. Surface #8 is still owed: the four Pricing frames draw the old
+row, declared in `FRAME_STALE_CELLS` until they are redrawn and re-extracted.
+
 ### 2026-10-01 — republished AHEAD of billing, and the rule that makes that safe
 
 When a price rises — or a band shrinks, which is the same thing — the page goes

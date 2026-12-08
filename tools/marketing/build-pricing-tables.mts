@@ -44,6 +44,7 @@ import {
   PLAN_PRICING,
   PLAN_LABELS,
   UNLIMITED,
+  pooledStorageMb,
   aiAddonName,
   EVENT_CALENDAR_ADDON_MONTHLY_USD,
   SITE_CARE_ADDON_MONTHLY_USD,
@@ -243,7 +244,20 @@ const GROUPS: Array<{ title: string; rows: Row[] }> = [
     rows: [
       { label: 'Sites (hosts)', value: talk((p) => num(E(p).hostLimit)) },
       { label: 'Pages per site', value: talk((p) => num(E(p).screensPerHost)) },
-      { label: 'Storage per site', value: talk((p) => mb(E(p).storagePerHostMb)) },
+      /*
+       * The workspace's ONE storage allowance: the per-site figure times the
+       * sites the plan includes (`pooledStorageMb`). Every site's media
+       * library and the workspace's shared library draw on it together, and
+       * it is the figure uploads stop at on Free and usage is billed past on
+       * Starter and Pro. The row read "Storage per site" with the per-site
+       * figure, which on a three-site plan published a third of what the
+       * plan holds and read as a wall around each site.
+       */
+      {
+        label: 'Storage, shared across your sites',
+        frameLabel: 'Storage per site',
+        value: talk((p) => mb(pooledStorageMb(E(p)))),
+      },
       // 'Total site size' was emitted here from `totalSiteSizeMb` until
       // AGL-2133 retired that entitlement: it was enforced by nothing, and
       // the measurable org total can only reach 2.3-20.9% of it because
@@ -1206,7 +1220,12 @@ for (const [label, [why]] of injected('--declare-extra-row', 2)) {
  * matching and is reported as resolved, so it cannot outlive its reason. An
  * exemption that outlives its reason is just an untested cell.
  */
-const FRAME_STALE_CELLS: Record<string, { frame: string; why: string }> = {}
+const FRAME_STALE_CELLS: Record<string, { frame: string; why: string }> = {
+  'Storage, shared across your sites · Pro': {
+    frame: '5 GB',
+    why: 'the frames still draw the row as "Storage per site" with the per-site figure; the workspace holds one allowance of sites × that figure (15 GB on Pro), and the four Pricing frames owe the new label and cell',
+  },
+}
 
 /*
  * `--declare-stale-cell='<row> · <plan>|<frame value>'`, repeatable.
