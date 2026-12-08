@@ -105,6 +105,15 @@ jest.mock('@aglyn/tenant-data-admin', () => ({
   },
 }))
 
+const mockReadMediaImageFacts = jest.fn(
+  async (_options: { hostId: string; values: Iterable<unknown> }) =>
+    new Map<string, { version?: string; width?: number }>(),
+)
+jest.mock('@aglyn/tenant-data-admin/server/media-image-facts', () => ({
+  readMediaImageFacts: (options: { hostId: string; values: Iterable<unknown> }) =>
+    mockReadMediaImageFacts(options),
+}))
+
 const HOST = 'hosts/host-1'
 
 /**
@@ -712,6 +721,29 @@ describe('the card a catalog item draws', () => {
     seedProduct('tin', { name: 'Travel Tin', mediaUrls: ['  ', '/media/tin.jpg'] })
     const result = await run({ ids: 'tin' })
     expect(result.body.items[0]).toMatchObject({ imageUrl: '/media/tin.jpg' })
+  })
+
+  it('gives each card its photo’s version and width, in one read for the page', async () => {
+    mockReadMediaImageFacts.mockClear()
+    seedProduct('tin', { name: 'Travel Tin', mediaUrls: ['/api/media/cdn/host-1/p1'] })
+    seedProduct('cap', { name: 'Cap', mediaUrls: ['https://elsewhere.example/cap.jpg'] })
+    mockReadMediaImageFacts.mockResolvedValueOnce(
+      new Map([['/api/media/cdn/host-1/p1', { version: 'aee020b6cd28ba74', width: 449 }]]),
+    )
+    const result = await run({ ids: 'tin,cap' })
+    expect(mockReadMediaImageFacts).toHaveBeenCalledTimes(1)
+    expect([...mockReadMediaImageFacts.mock.calls[0][0].values]).toEqual(
+      expect.arrayContaining(['/api/media/cdn/host-1/p1', 'https://elsewhere.example/cap.jpg']),
+    )
+    const byName = Object.fromEntries(
+      result.body.items.map((item: { name: string }) => [item.name, item]),
+    )
+    expect(byName['Travel Tin']).toMatchObject({
+      imageVersion: 'aee020b6cd28ba74',
+      imageWidth: 449,
+    })
+    expect(byName['Cap'].imageVersion).toBeUndefined()
+    expect(byName['Cap'].imageWidth).toBeUndefined()
   })
 
   it('names the one variant a quick add sells, and counts several', async () => {

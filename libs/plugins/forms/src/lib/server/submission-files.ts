@@ -20,6 +20,7 @@ import { visitorUploadFinalPath } from '@aglyn/aglyn/app-utils/visitor-upload'
 import { firebaseAdmin } from '@aglyn/tenant-data-admin/server/firebase-admin'
 import { isRefusedIdToken } from '@aglyn/tenant-data-admin/server/id-token-refusal'
 import { formFileScope, readFormSubmissionFiles } from '../model/form-request'
+import { removeSubmissionRemnants } from './submission-remnants'
 import type { FormUploadCalls } from './form-uploads'
 import { memberMayReadSubmissions } from './submission-access'
 
@@ -35,7 +36,8 @@ import { memberMayReadSubmissions } from './submission-access'
  * upload's serving headers (`nosniff`, a sandboxing CSP, a download for
  * anything but the pictures a browser draws safely).
  *
- * RELEASE deletes the files of a submission that is gone. The Inbox deletes a
+ * RELEASE deletes the files of a submission that is gone, and whatever was
+ * kept under its document (the Inbox's sent replies, AGL-4276). The Inbox deletes a
  * submission from the browser, which cannot reach private storage, so it asks
  * here after the delete; the files go only once the document no longer
  * exists, so nothing a submission still names can be released. A submission
@@ -137,6 +139,8 @@ export async function handleSubmissionFiles(deps: SubmissionFilesDeps, req: Plug
     if (submission.exists) return refuse(409, 'This submission is still in the Inbox.')
     const uploads = await deps.uploads()
     await uploads.removeAll(formFileScope(hostId, submissionId))
+    // And the replies the Inbox kept under it (AGL-4276).
+    await removeSubmissionRemnants(firestore, hostId, submissionId)
     return { status: 200, body: { released: true } }
   }
 

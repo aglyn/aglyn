@@ -85,6 +85,8 @@ and press **Connect to a site**.
 
 <PdfGuideCard guide="move-domain-from-shopify" />
 
+<PdfGuideCard guide="move-domain-from-godaddy" />
+
 ## The registrant contact {#contact}
 
 The registrant contact is who the domain is registered to. Open the domain and press

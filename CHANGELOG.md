@@ -9,6 +9,27 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.41.1 — 2026-12-07
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.41.0...v1.41.1)
+
+### Fixed
+
+- **commerce:** store photos use the browser's copy and the CDN misses faster ([AGL-4274](https://linear.app/aglyn/issue/AGL-4274))
+- **console:** sso-lookup does not route an SSO-exempt address to single sign-on, so the app review demo login signs in to the apps with its password ([AGL-4275](https://linear.app/aglyn/issue/AGL-4275))
+- **forms:** deleting a form submission deletes the replies kept under it, from every door (Inbox, apps, API, erasure) ([AGL-4276](https://linear.app/aglyn/issue/AGL-4276))
+
+### Documentation
+
+- set up payments with Stripe guide, add GoDaddy domain transfer guide
+
+<details>
+<summary>Also in this release: 1 chore</summary>
+
+- **docs:** record the GoDaddy transfer guide's brand names in the docs guide data
+
+</details>
+
 ## v1.41.0 — 2026-12-07
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.40.0...v1.41.0)

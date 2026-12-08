@@ -82,6 +82,13 @@ async function detailsOf(bytes: Buffer, contentType: string) {
   return readMediaEmbeddedMetadata({ contentType, reader: bytesReader(new Uint8Array(bytes)) })
 }
 
+// Every case here builds a multi-megapixel photo in a JS loop and runs it
+// through sharp, twice or more. On a busy CI runner the first case, which also
+// pays for loading sharp, ran past the 30 s default twice in a row and held a
+// sign-in hotfix out of production (AGL-4275). The work is real; the limit was
+// sized for unit tests that do none.
+jest.setTimeout(120_000)
+
 describe('optimizeMediaOriginal', () => {
   it('stores a camera JPEG upright, capped to the delivery edge, smaller, with its details but no GPS', async () => {
     // Orientation 6: the 3600x2000 sensor image is a 2000x3600 portrait.
