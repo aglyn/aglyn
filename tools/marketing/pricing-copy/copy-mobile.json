@@ -371,8 +371,8 @@
               "figmaNodeId": "268:2021",
               "name": "row",
               "cells": [
-                "Storage per site",
-                "5 GB"
+                "Storage, shared across your sites",
+                "15 GB"
               ]
             },
             {
