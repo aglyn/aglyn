@@ -536,9 +536,10 @@ from another domain will render without those parts.
 
 ### Storage {#storage}
 
-Storage is one allowance for the whole workspace: your plan's storage per site, times
-the number of sites your plan allows, add-on sites included (the figures are on
-[the pricing page](https://aglyn.com/pricing)).
+Storage is one allowance for the whole workspace, not a limit on each site: 250 MB on
+Free, 2 GB on Starter and 15 GB on Pro (the figures are on
+[the pricing page](https://aglyn.com/pricing)). A site you add to your plan adds its
+share to the same allowance: 2 GB on Starter, 5 GB on Pro.
 Every site's library and the organization's shared library count toward it together,
 so room one library isn't using is there for the others.
 

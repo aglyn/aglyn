@@ -30,6 +30,7 @@ import {
 import { useCallback, useEffect, useState } from 'react'
 import { useUser } from '@aglyn/tenant-feature-instance'
 import { authorizedFetch } from '@aglyn/shared-util-http/authorized-token'
+import { formatStorageMb } from '../../utils/usage-alert-notice'
 
 /** The `get` payload of `/api/billing/storage-overage`. */
 interface StorageOverageState {
@@ -42,6 +43,12 @@ interface StorageOverageState {
   defaultCapUsd: number
   maxCapUsd: number
   includedStoragePerSiteMb: number
+  /**
+   * The workspace's whole allowance in MB: the per-site figure times the
+   * sites the plan allows, add-on sites counted. Absent from a route that
+   * predates it, and then the card says how the allowance is sized instead.
+   */
+  includedStorageMb?: number
   /** True when the plan's storage is UNLIMITED (Enterprise). */
   includedStorageUnlimited?: boolean
   /** One metered GB-month, markup included — the rate the invoice uses. */
@@ -296,9 +303,17 @@ export default function BillingStorageOverageCardComponent({
     monthlyCapUsd,
     maxCapUsd,
     includedStoragePerSiteMb,
+    includedStorageMb,
     includedStorageUnlimited,
     pricePerGbUsd,
   } = state
+
+  // "15 GB of storage" where the route states the total; "5,120 MB of storage
+  // for each site it allows" from one that does not yet.
+  const includedStorage =
+    Number(includedStorageMb) > 0
+      ? `${formatStorageMb(Number(includedStorageMb))} of storage`
+      : `${Math.round(includedStoragePerSiteMb)} MB of storage for each site it allows`
 
   // A plan that never bills for storage has no overage for a cap to bound, so
   // there is nothing to configure. Say that plainly rather than rendering a
@@ -340,18 +355,16 @@ export default function BillingStorageOverageCardComponent({
         // One allowance for the workspace (AGL-2075, AGL-3479): the figure
         // is per site the plan allows, and every library draws on the sum.
         <Alert severity="info">
-          Your plan includes a fixed {Math.round(includedStoragePerSiteMb)} MB
-          of storage for each site it allows, shared by every site and the
-          organization library. Uploads stop at that shared allowance and you
+          Your plan includes a fixed {includedStorage}, shared by every site
+          and the organization library. Uploads stop at that shared allowance and you
           are <strong>never charged</strong> for storage, so there is no
           overage to cap. Upgrade above to store more.
         </Alert>
       ) : !capSet ? (
         <>
           <Typography variant="body2" color="text.secondary">
-            Your plan includes {Math.round(includedStoragePerSiteMb)} MB of
-            storage for each site it allows, shared by every site and the
-            organization library. Past that allowance, uploads{' '}
+            Your plan includes {includedStorage}, shared by every site and
+            the organization library. Past that allowance, uploads{' '}
             <strong>keep working</strong> and the extra storage is billed at
             about ${pricePerGbUsd.toFixed(3)} per GB a month. We
             alert you as you approach your included storage and again when you

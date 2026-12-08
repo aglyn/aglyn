@@ -30,6 +30,7 @@ import {
   bandwidthGbFromPageViews,
   pageViewsFromBandwidthGb,
   planMetersInfraOverage,
+  pooledStorageMb,
   priceRunOverage,
   resolveOrgEntitlements,
   RUN_BAND_KEYS,
@@ -559,7 +560,7 @@ export function meteredIncludedAllowance(
   const entitlements = resolveOrgEntitlements(org)
   const hostLimit = Math.max(1, entitlements.hostLimit)
   return {
-    storageGb: (hostLimit * entitlements.storagePerHostMb) / 1024,
+    storageGb: pooledStorageMb(entitlements) / 1024,
     pageViews: pageViewsFromBandwidthGb(entitlements.bandwidthGb),
     meters: Object.fromEntries(
       meteredBands().map((band) => [
