@@ -79,7 +79,7 @@ describe('AGL-4278 · changing a standing proposal', () => {
       <StaffOrgUpgradeProposal orgId="org-1" org={{ upgradeProposal: STANDING } as never} onChanged={onChanged} />,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Change proposal' }))
-    expect(screen.getByText(/No email is sent\./)).toBeTruthy()
+    expect(screen.getByText(/No email is sent unless you turn it on below/)).toBeTruthy()
     expect((screen.getByLabelText('Note to the owner (optional)') as HTMLTextAreaElement).value).toBe(
       'No need to pay yet.',
     )
@@ -104,5 +104,51 @@ describe('AGL-4278 · changing a standing proposal', () => {
       'Proposal changed to Pro with Site Care, billed yearly, plus Online store build, $500 one time. ' +
         'No email was sent',
     )
+  })
+
+  it('emails the current owner only when staff turn that on', async () => {
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ ok: true, emailed: true }) })
+    render(<StaffOrgUpgradeProposal orgId="org-1" org={{ upgradeProposal: STANDING } as never} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Change proposal' }))
+    fireEvent.click(screen.getByLabelText(/Email the current owner about the change/))
+    fireEvent.click(screen.getByRole('button', { name: 'Save and email' }))
+    await waitFor(() => expect(mockSnackbar).toHaveBeenCalled())
+    const [, , init] = mockFetch.mock.calls[0] as [unknown, string, { body: string }]
+    expect(JSON.parse(init.body)).toMatchObject({ action: 'revise', notify: true })
+    expect(mockSnackbar.mock.calls[0][0]).toContain('The current owner was emailed')
+  })
+
+  it('offers no change once the workspace pays: the plan is changed from Billing', () => {
+    render(
+      <StaffOrgUpgradeProposal
+        orgId="org-1"
+        org={{ billingStatus: 'active', upgradeProposal: { ...STANDING, forSubscriber: true } } as never}
+      />,
+    )
+    expect(screen.queryByRole('button', { name: 'Change proposal' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Withdraw proposal' })).toBeTruthy()
+  })
+
+  it('emails the current owner only when staff turn that on', async () => {
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ ok: true, emailed: true }) })
+    render(<StaffOrgUpgradeProposal orgId="org-1" org={{ upgradeProposal: STANDING } as never} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Change proposal' }))
+    fireEvent.click(screen.getByLabelText(/Email the current owner about the change/))
+    fireEvent.click(screen.getByRole('button', { name: 'Save and email' }))
+    await waitFor(() => expect(mockSnackbar).toHaveBeenCalled())
+    const [, , init] = mockFetch.mock.calls[0] as [unknown, string, { body: string }]
+    expect(JSON.parse(init.body)).toMatchObject({ action: 'revise', notify: true })
+    expect(mockSnackbar.mock.calls[0][0]).toContain('The current owner was emailed')
+  })
+
+  it('offers no change once the workspace pays: the plan is changed from Billing', () => {
+    render(
+      <StaffOrgUpgradeProposal
+        orgId="org-1"
+        org={{ billingStatus: 'active', upgradeProposal: { ...STANDING, forSubscriber: true } } as never}
+      />,
+    )
+    expect(screen.queryByRole('button', { name: 'Change proposal' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Withdraw proposal' })).toBeTruthy()
   })
 })

@@ -88,7 +88,7 @@ beforeEach(() => {
   })
   mockPropose.mockResolvedValue({ proposal: { plan: 'starter' }, emailed: true })
   mockWithdraw.mockResolvedValue(true)
-  mockRevise.mockResolvedValue({ proposal: { plan: 'pro', revisedAt: 2 } })
+  mockRevise.mockResolvedValue({ proposal: { plan: 'pro', revisedAt: 2 }, emailed: false })
 })
 
 describe('asking a workspace to upgrade (AGL-3466)', () => {
@@ -156,6 +156,28 @@ describe('asking a workspace to upgrade (AGL-3466)', () => {
       actor: { uid: 'staff-1', email: 'zed@aglyn.test' },
     })
     expect(mockPropose).not.toHaveBeenCalled()
+  })
+
+  it('a change emails the current owner only when staff ask, and then carries the origin', async () => {
+    mockRevise.mockResolvedValue({ proposal: { plan: 'pro', revisedAt: 2 }, emailed: true })
+    const response = await post({ action: 'revise', plan: 'pro', notify: true })
+    expect(await response.json()).toMatchObject({ ok: true, emailed: true })
+    expect(mockRevise).toHaveBeenCalledWith(
+      expect.objectContaining({ notify: true, origin: 'https://app.aglyn.com' }),
+    )
+    // Anything but `true` is not a request to email.
+    await post({ action: 'revise', plan: 'pro', notify: 'yes' })
+    expect(mockRevise.mock.calls[1][0]).not.toHaveProperty('notify')
+    expect(mockRevise.mock.calls[1][0]).not.toHaveProperty('origin')
+  })
+
+  it('a change refused because the workspace now pays answers 409 with the reason', async () => {
+    mockRevise.mockRejectedValue(
+      new UpgradeProposalError('This workspace has a live subscription, so its proposal can no longer be changed.', 409),
+    )
+    const response = await post({ action: 'revise', plan: 'pro' })
+    expect(response.status).toBe(409)
+    expect((await response.json()).error).toContain('live subscription')
   })
 
   it('a change is staff only, like the proposal it changes', async () => {

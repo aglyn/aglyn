@@ -557,7 +557,8 @@ describe('changing a standing proposal in place, with no email (AGL-4278)', () =
 
   it('replaces the proposal, audits it, and emails nobody', async () => {
     seedTrial({ upgradeProposal: STANDING })
-    const { proposal } = await revise()
+    const { proposal, emailed } = await revise()
+    expect(emailed).toBe(false)
     expect(mockSent).toHaveLength(0)
     expect(proposal).toEqual({
       plan: 'pro',
@@ -600,6 +601,40 @@ describe('changing a standing proposal in place, with no email (AGL-4278)', () =
     seedTrial({ upgradeProposal: STANDING })
     const { proposal } = await revise({ buildFee: { amountCents: 25000, label: 'Online store build' } })
     expect(proposal.buildFee).toEqual({ amountCents: 25000, label: 'Online store build' })
+  })
+
+  it('works the same after the invited owner has taken the workspace over, before they pay', async () => {
+    // Accepting moves `ownerUid` to the client and leaves the proposal alone.
+    seedTrial({ ownerUid: 'client', upgradeProposal: STANDING, billingStatus: 'none' })
+    const { proposal, emailed } = await revise()
+    expect(emailed).toBe(false)
+    expect(mockSent).toHaveLength(0)
+    expect(org()['upgradeProposal']).toEqual(proposal)
+    expect(proposal.addons).toEqual({ siteCare: 1 })
+  })
+
+  it('emails the current owner only when staff ask for it', async () => {
+    seedTrial({ upgradeProposal: STANDING })
+    const { emailed } = await revise({ notify: true, origin: 'https://app.aglyn.test' })
+    expect(emailed).toBe(true)
+    expect(mockSent).toHaveLength(1)
+    expect(mockSent[0]['to']).toBe('client@acme.test')
+    expect(String(mockSent[0]['text'])).toContain(
+      'https://app.aglyn.test/acme/billing?plan=pro&interval=year&addons=siteCare',
+    )
+  })
+
+  it('refuses once a subscription is live, with a plain reason, writing nothing', async () => {
+    seedTrial({ upgradeProposal: { ...STANDING, forSubscriber: true }, plan: 'starter' })
+    store.set(`orgs/${ORG}/billing/stripe`, { subscription: { status: 'active', interval: 'month' } })
+    const before = org()['upgradeProposal']
+    await expect(revise({ notify: true, origin: 'https://app.aglyn.test' })).rejects.toThrow(
+      'has a live subscription, so its proposal can no longer be changed',
+    )
+    await expect(revise()).rejects.toMatchObject({ status: 409 })
+    expect(org()['upgradeProposal']).toEqual(before)
+    expect(audits()).toHaveLength(0)
+    expect(mockSent).toHaveLength(0)
   })
 
   it('refuses when no proposal stands, writing nothing', async () => {

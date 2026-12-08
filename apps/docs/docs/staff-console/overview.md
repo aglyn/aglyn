@@ -505,9 +505,13 @@ at any step: staff take none of a workspace's seats.
    bundle, a **Website build fee** if one is owed, and a note if you like. The owner gets an email, and the workspace's
    billing managers see a card on the workspace's home and on Billing with the
    bundle preselected. **Change proposal** opens the same dialog on what is stored and
-   saves it with no email: the owner sees the changed bundle on Billing, and the button
-   in the email they already have opens it too. Use it to correct a proposal rather than
-   withdrawing and proposing again, which emails the owner a second time.
+   saves it with no email: the owner sees the changed bundle on Billing the next time it
+   loads, and the button in the email they already have opens it too. It works before the
+   invited owner accepts and after they have taken the workspace over, until they
+   subscribe; after that the plan is changed from Billing. Turn on **Email the current
+   owner about the change** only if you want an email to go out. Use it to correct a
+   proposal rather than withdrawing and proposing again, which emails the owner a second
+   time.
    **Withdraw proposal** takes it back. A workspace that already
    subscribes can be asked to **change**: another plan, or another billing cadence,
    usually with a coupon for the switch. Its email and card say to switch rather than

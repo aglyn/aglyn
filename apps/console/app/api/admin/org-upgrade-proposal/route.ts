@@ -36,7 +36,8 @@ import { invalidIdTokenResponse } from '../../_lib/invalid-id-token-response'
  * on the org, audits it and emails the owner; while it stands with no live
  * subscription, the workspace's billing managers see it on the org home and
  * on Billing with the plan preselected. `revise` changes a standing one in
- * place and emails nobody (AGL-4278). `withdraw` removes it. A live
+ * place, emailing nobody unless asked, until a subscription is live
+ * (AGL-4278). `withdraw` removes it. A live
  * subscription removes it on its own, from the Stripe webhook.
  *
  * Staff only, and written through the Admin SDK: the rules deny
@@ -90,11 +91,14 @@ async function handler(request: Request): Promise<Response> {
       return Response.json({ ok: true, proposal, emailed }, { status: 200 })
     }
 
-    // Change the standing proposal in place (AGL-4278). Nothing is emailed:
-    // the owner meets the change on the org home and on Billing, and the
-    // link in the email they already have opens the changed bundle.
+    // Change the standing proposal in place (AGL-4278), before or after the
+    // invited owner has taken the workspace over, until a subscription is
+    // live. Nothing is emailed unless staff ask (`notify`): the owner meets
+    // the change on the org home and on Billing, and the link in the email
+    // they already have opens the changed bundle.
     if (action === 'revise') {
-      const { proposal } = await reviseOrgUpgrade({
+      const notify = body?.notify === true
+      const { proposal, emailed } = await reviseOrgUpgrade({
         orgId,
         plan: body?.plan,
         note: body?.note,
@@ -104,8 +108,9 @@ async function handler(request: Request): Promise<Response> {
         aiTier: body?.aiTier,
         buildFee: body?.buildFee,
         actor,
+        ...(notify ? { notify, origin: headers.origin ?? `https://${headers.host}` } : {}),
       })
-      return Response.json({ ok: true, proposal, emailed: false }, { status: 200 })
+      return Response.json({ ok: true, proposal, emailed }, { status: 200 })
     }
 
     if (action === 'withdraw') {
