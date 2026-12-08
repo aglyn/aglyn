@@ -1,6 +1,6 @@
 {
   "name": "@aglyn/plugins-delivery-apps",
-  "version": "1.41.2",
+  "version": "1.42.0",
   "private": true,
   "license": "Apache-2.0",
   "homepage": "https://aglyn.com",
@@ -26,14 +26,14 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@aglyn/aglyn": "1.41.2",
-    "@aglyn/shared-ui-jsx": "1.41.2",
-    "@aglyn/shared-ui-snackstack": "1.41.2",
-    "@aglyn/shared-util-http": "1.41.2",
-    "@aglyn/shared-util-tools": "1.41.2",
-    "@aglyn/tenant-data-admin": "1.41.2",
-    "@aglyn/tenant-feature-instance": "1.41.2",
-    "@aglyn/tenant-runtime": "1.41.2",
+    "@aglyn/aglyn": "1.42.0",
+    "@aglyn/shared-ui-jsx": "1.42.0",
+    "@aglyn/shared-ui-snackstack": "1.42.0",
+    "@aglyn/shared-util-http": "1.42.0",
+    "@aglyn/shared-util-tools": "1.42.0",
+    "@aglyn/tenant-data-admin": "1.42.0",
+    "@aglyn/tenant-feature-instance": "1.42.0",
+    "@aglyn/tenant-runtime": "1.42.0",
     "@swc/helpers": "0.5.24"
   },
   "peerDependencies": {

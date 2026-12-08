@@ -9,6 +9,15 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.42.0 — 2026-12-08
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.41.2...v1.42.0)
+
+### Added
+
+- **staff:** a proposal change works after takeover, until paid ([AGL-4278](https://linear.app/aglyn/issue/AGL-4278))
+- **staff:** change a pending upgrade proposal with no email to the owner ([AGL-4278](https://linear.app/aglyn/issue/AGL-4278))
+
 ## v1.41.2 — 2026-12-08
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.41.1...v1.41.2)
