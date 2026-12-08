@@ -9,6 +9,23 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.42.0 — 2026-12-08
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.41.2...v1.42.0)
+
+### Added
+
+- **staff:** a proposal change works after takeover, until paid ([AGL-4278](https://linear.app/aglyn/issue/AGL-4278))
+- **staff:** change a pending upgrade proposal with no email to the owner ([AGL-4278](https://linear.app/aglyn/issue/AGL-4278))
+
+## v1.41.2 — 2026-12-08
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.41.1...v1.41.2)
+
+### Fixed
+
+- **cloud:** the index file lists the two live WooCommerce cleanup policies ([AGL-4265](https://linear.app/aglyn/issue/AGL-4265))
+
 ## v1.41.1 — 2026-12-07
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.41.0...v1.41.1)
@@ -17,6 +34,7 @@ content on the marketing site and is written separately.
 
 - **commerce:** store photos use the browser's copy and the CDN misses faster ([AGL-4274](https://linear.app/aglyn/issue/AGL-4274))
 - **console:** sso-lookup does not route an SSO-exempt address to single sign-on, so the app review demo login signs in to the apps with its password ([AGL-4275](https://linear.app/aglyn/issue/AGL-4275))
+- **forms:** deleting a form submission deletes the replies kept under it, from every door (Inbox, apps, API, erasure) ([AGL-4276](https://linear.app/aglyn/issue/AGL-4276))
 
 ### Documentation
 
