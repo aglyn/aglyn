@@ -252,6 +252,14 @@ gcloud firestore fields ttls update expiresAt \
 gcloud firestore fields ttls update expiresAt \
   --collection-group=posHardwareSales --enable-ttl \
   --project=aglyn-main --database='(default)'
+# AGL-4265 — applied (live since the WooCommerce connector shipped):
+gcloud firestore fields ttls update expiresAt \
+  --collection-group=wooCredentials --enable-ttl \
+  --project=aglyn-main --database='(default)'
+# AGL-4265 — applied (live since the WooCommerce connector shipped):
+gcloud firestore fields ttls update expiresAt \
+  --collection-group=wooRequests --enable-ttl \
+  --project=aglyn-main --database='(default)'
 # verify:
 gcloud firestore fields ttls list --project=aglyn-main --database='(default)'
 ```
