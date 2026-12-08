@@ -25,6 +25,7 @@ import {
   isCustomPricedPlan,
   isUnlimitedQuota,
   PLAN_ENTITLEMENTS,
+  pooledStorageMb,
   PLAN_LABELS,
   PLAN_PRICING,
   PLATFORM_BRAND_NAME,
@@ -155,7 +156,7 @@ export const ENTERPRISE_HIGHLIGHTS: Array<{
     label:
       `Up to ${PLAN_ENTITLEMENTS.enterprise.hostLimit} sites, ` +
       `${PLAN_ENTITLEMENTS.enterprise.managersPerOrg} team seats and ` +
-      `${PLAN_ENTITLEMENTS.enterprise.storagePerHostMb / 1024} GB a site, ` +
+      `${mbLabel(pooledStorageMb(PLAN_ENTITLEMENTS.enterprise))} of shared storage, ` +
       'unlimited pages, and more by agreement',
     holds: (org) => {
       const entitlements = resolveOrgEntitlements(org)
@@ -224,8 +225,27 @@ const quotaLabel = (value: number, unit?: string) =>
 const quotaCount = (value: number) =>
   value === UNLIMITED ? 'Unlimited' : value.toLocaleString()
 
-const mbLabel = (mb: number) =>
-  mb === UNLIMITED ? 'Unlimited' : mb >= 1024 ? `${mb / 1024} GB` : `${mb} MB`
+// A declaration, so the module-level claim list above can call it.
+function mbLabel(mb: number): string {
+  if (mb === UNLIMITED) return 'Unlimited'
+  return mb >= 1024 ? `${(mb / 1024).toLocaleString('en-US')} GB` : `${mb} MB`
+}
+
+/**
+ * A card's storage line: the workspace's one allowance, never the per-site
+ * figure it is sized from (`pooledStorageMb`). A plan with more than one site
+ * says the total is shared, because "15 GB storage" beside "3 sites" would
+ * otherwise read as 15 GB for each of them.
+ */
+export function planStorageLine(entitlements: {
+  hostLimit: number
+  storagePerHostMb: number
+}): string {
+  const total = pooledStorageMb(entitlements)
+  return total !== UNLIMITED && entitlements.hostLimit > 1
+    ? `${mbLabel(total)} storage, shared across sites`
+    : `${mbLabel(total)} storage`
+}
 
 type FeatureKey = keyof (typeof PLAN_ENTITLEMENTS)['free']['features']
 
@@ -620,7 +640,7 @@ function headlineLimits(
     }${per(pricing.extraHostMonthlyUsd, '/extra')}`,
     `${quotaLabel(entitlements.screensPerHost)} pages per host`,
     `${quotaLabel(entitlements.sharedLayoutsPerHost)} shared layouts`,
-    `${mbLabel(entitlements.storagePerHostMb)} storage`,
+    planStorageLine(entitlements),
     `${
       entitlements.bandwidthGb === UNLIMITED
         ? 'Unlimited'
@@ -1489,7 +1509,7 @@ function PlanCardBody({
           do not back. The entitlement stays as an internal
           signal. */}
       <Typography variant="body2">
-        {`${mbLabel(entitlements.storagePerHostMb)} storage`}
+        {planStorageLine(entitlements)}
       </Typography>
       <Typography variant="body2">
         {`${

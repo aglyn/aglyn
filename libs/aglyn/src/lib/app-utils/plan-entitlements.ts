@@ -126,6 +126,28 @@ export function isUnlimitedQuota(limit: number | null | undefined): boolean {
 }
 
 /**
+ * A plan's media storage as the workspace actually holds it: ONE allowance,
+ * the per-site figure times the sites the plan allows (AGL-2075).
+ *
+ * `storagePerHostMb` is how the allowance is SIZED, not a cap on any one
+ * site. Every site's library, the organization's shared library and the
+ * files kept with quotes and forms draw on this one total, which is what
+ * uploads are refused at, what the invoice subtracts and what the usage
+ * alerts warn on. So this is the figure a customer-facing surface states;
+ * the per-site figure printed alone reads as a wall around each site that
+ * does not exist, and understates a three-site plan by two thirds.
+ *
+ * Pass RESOLVED entitlements for an org and add-on sites are counted, as
+ * they are everywhere else; pass a plan's row for the published figure.
+ */
+export function pooledStorageMb(entitlements: {
+  hostLimit: number
+  storagePerHostMb: number
+}): number {
+  return Math.max(1, entitlements.hostLimit) * entitlements.storagePerHostMb
+}
+
+/**
  * A quota cap, written the way every surface in the console must write it:
  * `Unlimited` for an uncapped plan, the number otherwise.
  *

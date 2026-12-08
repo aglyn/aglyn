@@ -65,12 +65,12 @@
             }
           },
           {
-            "label": "Storage per site",
+            "label": "Storage, shared across your sites",
             "duplicateOf": null,
             "values": {
               "free": "250 MB",
               "starter": "2 GB",
-              "pro": "5 GB",
+              "pro": "15 GB",
               "enterprise": "Talk to us"
             }
           },

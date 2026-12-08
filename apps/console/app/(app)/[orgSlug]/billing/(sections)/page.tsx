@@ -317,7 +317,12 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
   // intent is keyed by the proposal as stored.
   const upgradeProposalKey = upgradeProposal ? JSON.stringify(upgradeProposal) : ''
   const planIntent = useMemo(
-    () => billingPlanIntent(parseOnboardingPlanIntent(searchParams), upgradeProposal),
+    () =>
+      // A proposal staff changed after its email went out is priced over
+      // that email's link (AGL-4278); a staff bundle link still wins.
+      billingPlanIntent(parseOnboardingPlanIntent(searchParams), upgradeProposal, {
+        staffBundleLink: Boolean(searchParams?.get('bundle')?.trim()),
+      }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [searchParams, upgradeProposalKey],
   )

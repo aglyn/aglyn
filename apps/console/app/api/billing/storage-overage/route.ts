@@ -18,6 +18,7 @@
 import {
   planMetersInfraOverage,
   pluginRequestFromWeb,
+  pooledStorageMb,
   resolveOrgEntitlements,
 } from '@aglyn/aglyn/server'
 import {
@@ -129,6 +130,13 @@ async function handler(request: Request): Promise<Response> {
             ? entitlements.storagePerHostMb
             : 0,
           includedStorageUnlimited: !Number.isFinite(entitlements.storagePerHostMb),
+          // The workspace's ONE allowance, add-on sites counted: what uploads
+          // stop at and what the invoice subtracts. The card states this
+          // total; the per-site figure above is how it is sized, and printed
+          // alone it read as a cap on each site.
+          includedStorageMb: Number.isFinite(pooledStorageMb(entitlements))
+            ? pooledStorageMb(entitlements)
+            : 0,
           // The card quotes the price storage bills at, and it must be the
           // rate the rollup bills (AGL-1957) — so it is served from the same
           // constants rather than duplicated into the client bundle. This

@@ -165,6 +165,32 @@ describe('upgrade proposals (AGL-3466)', () => {
       expect(billingPlanIntent(link, bundled as never)?.coupon).toBeUndefined()
     })
 
+    it('a proposal staff changed after it was sent is priced over an old link (AGL-4278)', () => {
+      // The first email's button: Pro yearly, no add-ons.
+      const oldLink = parseOnboardingPlanIntent(new URLSearchParams('plan=pro&interval=year'))
+      const changed = {
+        plan: 'pro',
+        interval: 'year',
+        addons: { siteCare: 1 },
+        proposedBy: 'staff-1',
+        proposedAt: 1_700_000_000_000,
+        revisedAt: 1_700_000_100_000,
+        revisedBy: 'staff-2',
+      }
+      expect(readUpgradeProposal({ upgradeProposal: changed } as never)).toEqual(changed)
+      expect(billingPlanIntent(oldLink, changed as never)).toMatchObject({
+        plan: 'pro',
+        interval: 'year',
+        intervalStated: true,
+        addons: { siteCare: 1 },
+      })
+      // A staff bundle link is its own record and still says what is bought.
+      expect(billingPlanIntent(oldLink, changed as never, { staffBundleLink: true })).toBe(oldLink)
+      // A proposal that was never changed gives way to a link, as before.
+      const { revisedAt: _at, revisedBy: _by, ...sent } = changed
+      expect(billingPlanIntent(oldLink, sent as never)).toBe(oldLink)
+    })
+
     it('prices nothing with neither a link nor a proposal', () => {
       expect(billingPlanIntent(null, null)).toBeNull()
     })
