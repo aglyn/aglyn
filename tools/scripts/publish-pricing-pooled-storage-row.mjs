@@ -51,9 +51,11 @@
  *    against, and nothing is written;
  *  - refuses when nothing is left to change;
  *  - writes a NEW version cut from whatever is live at that moment and moves
- *    the screen's `versionId` to it. The page is routed, so that move IS the
- *    publish. The previous version stays in history as the revert path:
- *    point `versionId` back at the one this prints.
+ *    the screen's `versionId` to it, in one transaction with a `publishOutbox`
+ *    entry for `/pricing`, which the console's drain turns into the tenant's
+ *    refresh. The previous version stays in history as the revert path: point
+ *    `versionId` back at the one this prints and add an outbox entry the same
+ *    way.
  */
 
 import { readFileSync } from 'node:fs'
@@ -67,6 +69,7 @@ import { createResourceUid } from './lib/resource-uid.mjs'
 
 const HOST = 'DXnRbPH4CQ' // aglyn-marketing
 const SCREEN = 'v0clP6xQl-' // /pricing
+const ROUTE = '/pricing'
 
 const OLD_LABEL = 'Storage per site'
 const NEW_LABEL = 'Storage, shared across your sites'
@@ -255,16 +258,36 @@ if (!WRITE) {
 }
 
 const newVersionRef = versionsRef.doc(createResourceUid())
+const outboxRef = firestore.collection('publishOutbox').doc(createResourceUid())
 const { $id: _id, createdAt: _createdAt, ...carried } = source
-await newVersionRef.set({
-  ...carried,
-  nodes: encodeNodes(nodes, storedAsBytes),
-  hostId: HOST,
-  screenId: SCREEN,
-  createdAt: FieldValue.serverTimestamp(),
-  updatedAt: FieldValue.serverTimestamp(),
+await firestore.runTransaction(async (tx) => {
+  const live = await tx.get(screenRef)
+  if (live.get('versionId') !== sourceVersionId) {
+    throw new Error(`the live version moved to ${live.get('versionId')} while this ran; nothing written`)
+  }
+  tx.create(newVersionRef, {
+    ...carried,
+    nodes: encodeNodes(nodes, storedAsBytes),
+    hostId: HOST,
+    screenId: SCREEN,
+    createdAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  })
+  tx.update(screenRef, { versionId: newVersionRef.id, updatedAt: FieldValue.serverTimestamp() })
+  // The page is cached for days, and a version moved by a script announces
+  // nothing. The outbox entry is what the console's drain turns into the
+  // tenant's refresh of this route.
+  tx.create(outboxRef, {
+    hostId: HOST,
+    paths: [ROUTE],
+    createdAt: FieldValue.serverTimestamp(),
+    attempts: 0,
+  })
 })
-await screenRef.update({ versionId: newVersionRef.id, updatedAt: FieldValue.serverTimestamp() })
 
 console.log(`\nPublished NEW version ${newVersionRef.id} (was ${sourceVersionId}).`)
-console.log(`Revert: set hosts/${HOST}/screens/${SCREEN}.versionId back to ${sourceVersionId}.`)
+console.log(`Announced ${ROUTE} in publishOutbox/${outboxRef.id}; the console's drain refreshes it.`)
+console.log(
+  `Revert: set hosts/${HOST}/screens/${SCREEN}.versionId back to ${sourceVersionId}, ` +
+    `then add a publishOutbox entry { hostId: '${HOST}', paths: ['${ROUTE}'], attempts: 0 }.`,
+)
