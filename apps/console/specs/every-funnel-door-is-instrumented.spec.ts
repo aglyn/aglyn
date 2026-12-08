@@ -211,6 +211,9 @@ describe('every sign-in door reports a login (AGL-2587)', () => {
       'apps/console/utils/legal-consent.ts',
       'apps/console/utils/popup-loading-guard.ts',
       'apps/console/utils/passkeys.ts',
+      // Classifies what the SSO door's sign-in threw, and says in a comment
+      // which SDK call threw it (AGL-4279). It signs nobody in.
+      'apps/console/utils/sso-errors.ts',
       'apps/console/hooks/use-presence.ts',
       'apps/console/hooks/use-session-cookie.tsx',
       'apps/console/hooks/use-delegate-workspace-signin.tsx',
