@@ -48,7 +48,10 @@ import { PLAN_ENTITLEMENTS } from '@aglyn/aglyn/app-utils/plan-entitlements'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { BillingPlanCardsComponent } from './billing-plan-cards.component'
+import {
+  BillingPlanCardsComponent,
+  planStorageLine,
+} from './billing-plan-cards.component'
 
 /**
  * `useBranding` (AGL-2319 gave this surface its brand-aware copy). Mocked
@@ -558,7 +561,7 @@ describe('the Enterprise card in the comparison grid', () => {
     expect(enterprise.getByText(/pages per host/)).toBeTruthy()
     expect(enterprise.getByText(/shared layouts/)).toBeTruthy()
     expect(enterprise.getByText(/saved templates per host/)).toBeTruthy()
-    expect(enterprise.getAllByText(/ storage$/).length).toBeGreaterThan(0)
+    expect(enterprise.getAllByText(/ storage(, shared across sites)?$/).length).toBeGreaterThan(0)
     expect(enterprise.getByText(/bandwidth$/)).toBeTruthy()
     expect(enterprise.getAllByText(/team seats?$/).length).toBeGreaterThan(0)
     expect(enterprise.getAllByText(/site collaborators?$/).length).toBeGreaterThan(0)
@@ -690,7 +693,7 @@ describe('the Enterprise card in the comparison grid', () => {
     expect(enterprise.queryByText('YOUR AGREEMENT')).toBeNull()
     for (const restated of [
       // Named in the row's own figures since pricing v4 retired Agency.
-      'Up to 200 sites, 20 team seats and 40 GB a site, unlimited pages, and more by agreement',
+      'Up to 200 sites, 20 team seats and 8,000 GB of shared storage, unlimited pages, and more by agreement',
       'SAML / OIDC single sign-on for your whole team',
       'Full white-label — your brand, not ours',
     ]) {
@@ -1583,5 +1586,42 @@ describe('the reusable-components-per-site row', () => {
         expect.stringMatching(/forms? per site$/),
       ])
     }
+  })
+})
+
+/**
+ * Storage is one allowance for the workspace: the per-site figure times the
+ * sites the plan allows. The cards printed the per-site figure alone, so Pro
+ * read "5 GB storage" for a workspace that holds 15 GB.
+ */
+describe('the storage line states the workspace total', () => {
+  afterEach(cleanup)
+
+  it('is the per-site figure times the sites the plan allows', () => {
+    expect(planStorageLine(PLAN_ENTITLEMENTS.free)).toBe('250 MB storage')
+    expect(planStorageLine(PLAN_ENTITLEMENTS.starter)).toBe('2 GB storage')
+    expect(planStorageLine(PLAN_ENTITLEMENTS.pro)).toBe(
+      '15 GB storage, shared across sites',
+    )
+  })
+
+  it('counts sites added to a plan', () => {
+    expect(
+      planStorageLine({ ...PLAN_ENTITLEMENTS.pro, hostLimit: 5 }),
+    ).toBe('25 GB storage, shared across sites')
+  })
+
+  it('never multiplies an unlimited allowance into a number', () => {
+    expect(
+      planStorageLine({ hostLimit: 10, storagePerHostMb: Number.POSITIVE_INFINITY }),
+    ).toBe('Unlimited storage')
+  })
+
+  it('prints the total on the Pro card, not the per-site figure', () => {
+    renderGrid({ plan: 'starter' })
+    expect(
+      screen.getAllByText('15 GB storage, shared across sites').length,
+    ).toBeGreaterThan(0)
+    expect(screen.queryByText('5 GB storage')).toBeNull()
   })
 })

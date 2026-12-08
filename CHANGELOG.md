@@ -9,6 +9,25 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.42.2 — 2026-12-08
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/2a883bd0e...v1.42.2)
+
+### Fixed
+
+- **pricing:** the storage-row republish announces itself to the publish outbox
+- **pricing:** pin the republished storage row, regenerate the docs index
+- **pricing:** state plan storage as the workspace total, not per site ([AGL-2075](https://linear.app/aglyn/issue/AGL-2075))
+
+<details>
+<summary>Also in this release: 1 test</summary>
+
+- **console:** the screen-create sweep knows the storage-row republish script
+
+</details>
+
+1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
+
 ## v1.42.1 — 2026-12-08
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.42.0...v1.42.1)

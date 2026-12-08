@@ -782,6 +782,15 @@ describe('the card a catalog item draws', () => {
     expect(latte).not.toHaveProperty('requiresChoices')
     expect(latte).toMatchObject({ defaultVariantId: 'default' })
   })
+
+  it('marks a product sold only by subscription, which its card sends to its page (AGL-4280)', async () => {
+    seedProduct('program', { name: 'Program', subscription: { interval: 'month' } })
+    seedProduct('box', { name: 'Box', subscription: { interval: 'month' }, subscriptionOptional: true })
+    const result = await run({ ids: 'program,box' })
+    const [program, box] = result.body.items
+    expect(program).toMatchObject({ subscriptionOnly: true })
+    expect(box).not.toHaveProperty('subscriptionOnly')
+  })
 })
 
 describe('a product sold in person only (AGL-4060)', () => {

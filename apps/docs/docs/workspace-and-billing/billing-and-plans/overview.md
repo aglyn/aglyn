@@ -355,10 +355,12 @@ them requires **Manage billing**. See
 
 ## Storage overage
 
-Your plan includes an amount of storage for each of its sites, and the workspace shares
-it as one allowance: every site's media library, the organization library, and the
-[files kept with quotes and forms](#files-on-quotes-and-forms) draw on the same total. On a paid
-plan, going past it is **not** a wall:
+Your plan includes one storage allowance for the whole workspace: 250 MB on Free, 2 GB
+on Starter and 15 GB on Pro. It is not a limit on each site. Every site's media library,
+the organization library, and the
+[files kept with quotes and forms](#files-on-quotes-and-forms) draw on the same total, and a
+site you add to your plan adds its share to it (2 GB on Starter, 5 GB on Pro). On Free,
+uploads stop when the allowance is full. On a paid plan, going past it is **not** a wall:
 
 - **Uploads keep working.** You are never stopped from adding files because you reached
   your included storage.
