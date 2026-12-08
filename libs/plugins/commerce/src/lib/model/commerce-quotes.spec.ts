@@ -445,6 +445,9 @@ describe('the quote editor’s add-on menu', () => {
   it('prices an add-on for the size picked on the line, as the total does', () => {
     expect(quoteModifierOptionLabel(backWall, 'large', money)).toBe('Back wall (+$150.00)')
     expect(quoteModifierOptionLabel(backWall, 'small', money)).toBe('Back wall (+$90.00)')
+    expect(quoteModifierOptionLabel({ ...backWall, priceCents: 0, priceCentsByVariant: undefined, quoted: true }, 'large', money)).toBe(
+      'Back wall (priced in your quote)',
+    )
     expect(quoteModifierOptionLabel(backWall, '', money)).toBe('Back wall (+$90.00)')
   })
 

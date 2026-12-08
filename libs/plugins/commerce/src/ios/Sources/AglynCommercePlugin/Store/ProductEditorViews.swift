@@ -390,7 +390,8 @@ struct ProductEditorSheet: View {
     return Group {
       HStack {
         TextField("Choice", text: choice.name).accessibilityIdentifier("addon-choice-name-\(current.id)")
-        TextField("Adds ($)", text: choice.price)
+        TextField(current.quoted ? "In quote" : "Adds ($)", text: choice.price)
+          .disabled(current.quoted)
           .multilineTextAlignment(.trailing)
           .monospacedDigit()
           .frame(maxWidth: 110)
@@ -409,7 +410,12 @@ struct ProductEditorSheet: View {
         .buttonStyle(.borderless)
         .accessibilityLabel("Remove \(current.name.isEmpty ? "choice" : current.name)")
       }
-      if variants.count > 1 {
+      Toggle(
+        "Priced in your quote",
+        isOn: Binding(get: { current.quoted }, set: { choice.wrappedValue = choice.wrappedValue.withQuoted($0) })
+      )
+      .accessibilityIdentifier("addon-choice-quoted-\(current.id)")
+      if variants.count > 1 && !current.quoted {
         DisclosureGroup(byLabel) {
           Text("What “\(current.name.isEmpty ? "this choice" : current.name)” adds on each. Leave one blank to use the price above.")
             .font(.caption)

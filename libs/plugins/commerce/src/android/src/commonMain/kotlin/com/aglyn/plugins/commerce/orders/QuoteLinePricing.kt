@@ -10,6 +10,7 @@ import com.aglyn.contracts.QuoteLineRequest
 import com.aglyn.contracts.formatOrderMoney
 import com.aglyn.contracts.liftLegacyProduct
 import com.aglyn.plugins.commerce.pos.ResolvedModifiers
+import com.aglyn.plugins.commerce.pos.isQuoted
 import com.aglyn.plugins.commerce.pos.lineLabelWithModifiers
 import com.aglyn.plugins.commerce.pos.modifierGroupsProblem
 import com.aglyn.plugins.commerce.pos.modifierOptionPriceCents
@@ -38,6 +39,7 @@ fun modifierGroupRequired(group: ProductModifierGroup): Boolean = group.min > 0
 
 /** An add-on as the editor's menu names it: `Back wall (+$150.00)`; a free one is its name alone (`quoteModifierOptionLabel`). */
 fun quoteModifierOptionLabel(option: ProductModifierOption, variantId: String?): String {
+  if (option.isQuoted()) return "${option.name} (priced in your quote)"
   val cents = modifierOptionPriceCents(option, variantId)
   return if (cents != 0L) "${option.name} (+${formatOrderMoney(cents.toDouble())})" else option.name
 }
@@ -60,7 +62,8 @@ fun priceQuoteCatalogLine(rawProduct: HostProduct?, request: QuoteLineRequest.Ca
   if (!request.included && !variantHasPrice(variant.priceUsd)) {
     return PricedQuoteLine.Refused("Set a price for $name before quoting it.")
   }
-  val chosen = resolveLineModifiers(name, productModifierGroups(product), request.modifiers, variant.id)
+  // A choice priced in the quote rides the line's label; staff price it on a line of its own.
+  val chosen = resolveLineModifiers(name, productModifierGroups(product), request.modifiers, variant.id, allowQuoted = true)
   if (chosen is ResolvedModifiers.Refused) return PricedQuoteLine.Refused(chosen.error)
   chosen as ResolvedModifiers.Ok
   val label = lineLabelWithModifiers(variantOptionsLabel(variant.options), chosen.modifiers).ifEmpty { null }

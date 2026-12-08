@@ -28,6 +28,7 @@ import TextField from '@mui/material/TextField'
 import {
   modifierGroupIsWriteIn,
   modifierGroupRequired,
+  modifierOptionIsQuoted,
   modifierOptionPriceCents,
   writeInMaxLength,
   writeInProblem,
@@ -161,6 +162,7 @@ export function addOnGroupHint(group: Pick<ProductModifierGroup, 'min' | 'max'>)
 export function ProductAddOns(props: ProductAddOnsProps) {
   const { groups, variantId, value, onChange, formatCents, formatAddOn, disabled } = props
   const priceLabel = (option: ProductModifierOption) => {
+    if (modifierOptionIsQuoted(option)) return `${option.name} (priced in your quote)`
     const cents = modifierOptionPriceCents(option, variantId)
     return cents > 0
       ? `${option.name} (+${addOnMoney(option, variantId, formatCents, formatAddOn)})`

@@ -262,7 +262,9 @@ export function PosItemDialog(props: PosItemDialogProps) {
                         key={option.id}
                         label={
                           // A choice priced by variant shows its price on this one (AGL-4100).
-                          CommerceModel.modifierOptionPriceCents(option, variant?.id)
+                          CommerceModel.modifierOptionIsQuoted(option)
+                            ? `${option.name} (priced in a quote)`
+                            : CommerceModel.modifierOptionPriceCents(option, variant?.id)
                             ? `${option.name} +${money(CommerceModel.modifierOptionPriceCents(option, variant?.id))}`
                             : option.name
                         }
@@ -331,6 +333,9 @@ export function PosItemDialog(props: PosItemDialogProps) {
         >
           {missing
             ? `Choose ${missing.name.toLowerCase()}`
+            : CommerceModel.quotedPicks(groups, modifiers).length
+              ? // Priced in a quote: never rung up at $0.
+                'Priced in a quote'
             : `${props.onRemove ? 'Update' : 'Add'} · ${money(unitCents * quantity)}`}
         </Button>
       </DialogActions>

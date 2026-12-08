@@ -97,7 +97,18 @@ private func priceIsValid(_ cents: Double) -> Bool { isWhole(cents) && cents >= 
 
 /// A choice's price on the picked variant: its price by that variant where it has one, else its own
 /// (`modifierOptionPriceCents`). A product with no options sells a `default` variant, which no price list names.
+extension ProductModifierOption {
+  /// Priced in a quote, not at the register: the choice has no price yet.
+  var isQuoted: Bool { quoted == true }
+}
+
+/// What the register says when a line carries a quoted pick: it is never rung up at $0.
+func quotedPickRegisterProblem(_ optionName: String) -> String {
+  "\(optionName) is priced in a quote: make a quote for it instead."
+}
+
 func modifierOptionPriceCents(_ option: ProductModifierOption, variantID: String?) -> Int {
+  if option.isQuoted { return 0 }
   if let variantID, variantID != "default", let cents = option.priceCentsByVariant?[variantID], cents.isFinite { return Int(cents) }
   return Int(option.priceCents)
 }
@@ -130,6 +141,14 @@ func modifierGroupsProblem(_ groups: [ProductModifierGroup]) -> String? {
       if !priceIsValid(option.priceCents) { return "“\(option.name)” needs a price of $0 to $1,000" }
       if option.priceCentsByVariant?.values.contains(where: { !priceIsValid($0) }) == true {
         return "“\(option.name)” needs a price of $0 to $1,000 for each option it is priced by"
+      }
+      if option.isQuoted {
+        if group.isWriteIn { return "“\(option.name)” is a write-in and cannot be priced in a quote" }
+        let prices = [option.priceCents] + Array((option.priceCentsByVariant ?? [:]).values)
+          + Array((option.fixedPriceCents ?? [:]).values)
+        if prices.contains(where: { $0 != 0 }) {
+          return "“\(option.name)” is priced in your quote, so it takes no price: set it to $0 or turn off Priced in your quote"
+        }
       }
     }
     if !isWhole(group.min) || group.min < 0 { return "“\(group.name)” needs a minimum of 0 or more" }
@@ -175,7 +194,8 @@ enum ResolvedModifiers: Equatable {
 /// checks each group's minimum and maximum (`resolveLineModifiers`). A
 /// write-in's answer is checked, cleaned and kept.
 func resolveLineModifiers(
-  _ productName: String, _ groups: [ProductModifierGroup], _ raw: [ModifierSelection], variantID: String? = nil
+  _ productName: String, _ groups: [ProductModifierGroup], _ raw: [ModifierSelection], variantID: String? = nil,
+  allowQuoted: Bool = false
 ) -> ResolvedModifiers {
   let usable = usableModifierGroups(groups)
   let picks = modifierSelectionFrom(raw)
@@ -187,6 +207,10 @@ func resolveLineModifiers(
     guard let group = usable.first(where: { $0.id == pick.groupId }),
       group.options.contains(where: { $0.id == pick.optionId })
     else { return .refused("A choice on \(productName) is no longer offered. Remove it and add it again.") }
+    // Priced in a quote: never rung up at $0.
+    if !allowQuoted, let quoted = group.options.first(where: { $0.id == pick.optionId && $0.isQuoted }) {
+      return .refused(quotedPickRegisterProblem(quoted.name))
+    }
   }
   var modifiers: [LineModifier] = []
   for group in usable {
