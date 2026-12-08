@@ -81,6 +81,8 @@ import {
 import {
   creditCardFeeLineParams,
   creditCardFeeProduct,
+  payInvoiceWithCardSurcharge,
+  payerMayOweCreditCardFee,
   readCreditCardFeePayer,
 } from '@aglyn/tenant-data-admin/server/credit-card-fee'
 import {
@@ -369,7 +371,7 @@ async function firstInvoiceCardFee(
 ): Promise<{ amountCents: number; productId: string; percent: number } | null> {
   if (!creditCardFeeIsOn()) return null
   const payer = await readCreditCardFeePayer(paymentMethodId, customer, { secretKey })
-  if (payer.funding !== 'credit' || creditCardFeeRateCap(payer.country, payer.state) <= 0) return null
+  if (!payerMayOweCreditCardFee(payer) || creditCardFeeRateCap(payer.country, payer.state) <= 0) return null
   const product = await creditCardFeeProduct({ secretKey })
   if ('error' in product) {
     console.error('[billing/checkout] credit card fee product unavailable', product.error)
@@ -1384,13 +1386,62 @@ async function handler(request: Request): Promise<Response> {
     // the card that was declined. Paying it saves that card as the
     // subscription's default, as a first payment always has
     // (`save_default_payment_method: on_subscription`).
+    //
+    // AN INVOICE CARRYING THE CREDIT CARD FEE is not confirmed this way.
+    // Stripe cannot flag a surcharge on an invoice's own payment, and Visa
+    // requires it flagged (Core Rules 5.5.1.7), so the invoice is paid by our
+    // own PaymentIntent with `amount_details[surcharge]` = the fee, attached
+    // to the invoice before it is confirmed; Stripe then cancels the
+    // invoice's own intent and the subscription activates exactly as below.
+    // A 3-D Secure challenge comes back as `requires_action` on OUR intent,
+    // which the page finishes the same way; a decline cancels our intent and
+    // is reported as `declined`, so the retry reuses this invoice.
     const confirmBody = new URLSearchParams({ 'expand[]': 'payment_method' })
     if (reusing) confirmBody.set('payment_method', defaultPaymentMethod)
-    if (
+    const payable =
       intent?.id &&
       (intent?.status === 'requires_confirmation' ||
         (reusing && RETRYABLE_INTENT_STATUSES.has(String(intent?.status))))
-    ) {
+    if (payable && cardFee && invoice?.id && defaultPaymentMethod) {
+      const customerId =
+        typeof invoice.customer === 'string' ? invoice.customer : String(invoice.customer?.id ?? '')
+      const surcharged = await payInvoiceWithCardSurcharge(
+        {
+          invoiceId: String(invoice.id),
+          customerId,
+          paymentMethodId: defaultPaymentMethod,
+          amountCents: Number(invoice.amount_remaining ?? invoice.amount_due ?? 0),
+          surchargeCents: cardFee.amountCents,
+          offSession: false,
+          idempotencyKey: claim.stripeKey ?? `aglyn-checkout-${String(invoice.id)}-${Date.now()}`,
+        },
+        { secretKey },
+      )
+      if (surcharged.kind === 'failed') {
+        console.error('[billing/checkout] surcharge payment failed', surcharged.error)
+        intent = { ...intent, status: 'requires_payment_method' }
+      } else if (surcharged.kind === 'declined') {
+        console.error('[billing/checkout] surcharge payment declined', surcharged.code)
+        intent = { ...intent, status: 'requires_payment_method' }
+      } else if (surcharged.kind === 'requires_action') {
+        intent = { id: surcharged.paymentIntentId, status: 'requires_action', client_secret: surcharged.clientSecret }
+      } else {
+        intent = { id: surcharged.paymentIntentId, status: 'succeeded' }
+        // Our own intent does not run `save_default_payment_method`, so a
+        // reused subscription is pointed at the card that just paid.
+        if (reusing && subscription?.id) {
+          await fetch(`https://api.stripe.com/v1/subscriptions/${encodeURIComponent(String(subscription.id))}`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${secretKey}`,
+              'Content-Type': 'application/x-www-form-urlencoded',
+              'Stripe-Version': STRIPE_API_VERSION,
+            },
+            body: new URLSearchParams({ default_payment_method: defaultPaymentMethod }).toString(),
+          }).catch((error) => console.error('[billing/checkout] default payment method not saved', error))
+        }
+      }
+    } else if (payable) {
       const confirmed = await fetch(
         `https://api.stripe.com/v1/payment_intents/${encodeURIComponent(
           String(intent.id),

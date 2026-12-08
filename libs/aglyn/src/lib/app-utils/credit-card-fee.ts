@@ -31,6 +31,7 @@
  * - on the invoice's amount after discounts and before tax;
  * - US billing addresses only, and none in a state that forbids it or caps
  *   it lower ({@link CREDIT_CARD_FEE_STATE_CAPS});
+ * - no card brand in {@link CREDIT_CARD_FEE_EXCLUDED_BRANDS};
  * - not before {@link CREDIT_CARD_FEE.startsOn}. While it is `null` the fee
  *   is off everywhere, and the checkout, the payment method card and the
  *   renewal hook all read that from here.
@@ -38,6 +39,14 @@
  * The checkout quotes it and adds it to the first invoice, and the billing
  * webhook adds it to a renewal's draft invoice; both read the amount from
  * {@link creditCardFeeCents}, so the quote is what is charged.
+ *
+ * An invoice that carries the fee is never charged by Stripe's own invoice
+ * payment: Stripe cannot flag a surcharge on an invoice's payment (its
+ * support, 2026-12-08), and Visa requires the surcharge identified in the
+ * transaction (Core Rules 5.5.1.7). It is paid by our own PaymentIntent with
+ * `amount_details[surcharge]` set to the fee, attached to the invoice
+ * (`payInvoiceWithCardSurcharge` in `@aglyn/tenant-data-admin`). Stripe then
+ * enforces credit-only and the 3% cap on its side too.
  */
 
 export const CREDIT_CARD_FEE = {
@@ -88,11 +97,23 @@ export const CREDIT_CARD_FEE_STATE_CAPS: Readonly<Record<string, number>> = {
   // notice before any action. Do not add TX here without the owner.
 }
 
+/**
+ * Card brands that pay no fee, as Stripe names them (`card.brand`).
+ *
+ * American Express requires a surcharge on its cards to be no higher than
+ * the one on "Other Payment Products", debit included, and the fee is never
+ * charged on debit. Until American Express confirms how its rule applies to
+ * a credit-only fee, Amex cards pay none.
+ */
+export const CREDIT_CARD_FEE_EXCLUDED_BRANDS: ReadonlySet<string> = new Set(['amex'])
+
 export interface CreditCardFeeInput {
   /** The invoice's amount after discounts, before tax, in cents. */
   amountCents: number
   /** The card's funding as Stripe reports it: `credit`, `debit`, `prepaid` or `unknown`. */
   funding: string | null | undefined
+  /** The card's brand as Stripe reports it (`visa`, `amex`, …). */
+  brand?: string | null | undefined
   /** The billing address's country (ISO 3166-1 alpha-2). */
   country: string | null | undefined
   /** The billing address's state (`US-TX` or `TX`). */
@@ -137,6 +158,7 @@ export function creditCardFeeRateCap(country: string | null | undefined, state: 
 export function creditCardFeeCents(input: CreditCardFeeInput, startsOn = CREDIT_CARD_FEE.startsOn): number {
   if (!creditCardFeeIsOn(input.at ?? new Date(), startsOn)) return 0
   if (String(input.funding ?? '').toLowerCase() !== 'credit') return 0
+  if (CREDIT_CARD_FEE_EXCLUDED_BRANDS.has(String(input.brand ?? '').toLowerCase())) return 0
   const amount = Math.floor(Number(input.amountCents))
   if (!Number.isFinite(amount) || amount <= 0) return 0
   const rate = creditCardFeeRateCap(input.country, input.state)

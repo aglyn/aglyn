@@ -66,6 +66,12 @@ describe('credit card fee', () => {
     expect(creditCardFeeCents({ amountCents: 6900, ...texasCredit, state }, ON)).toBe(0)
   })
 
+  it('is not charged on American Express, and is on other brands', () => {
+    expect(creditCardFeeCents({ amountCents: 6900, ...texasCredit, brand: 'amex' }, ON)).toBe(0)
+    expect(creditCardFeeCents({ amountCents: 6900, ...texasCredit, brand: 'AMEX' }, ON)).toBe(0)
+    expect(creditCardFeeCents({ amountCents: 6900, ...texasCredit, brand: 'visa' }, ON)).toBe(207)
+  })
+
   it('stays off in Oklahoma, whose cap needs a home-page notice', () => {
     expect(creditCardFeeRateCap('US', 'OK')).toBe(0)
   })
