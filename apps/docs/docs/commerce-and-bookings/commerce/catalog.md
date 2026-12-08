@@ -21,7 +21,8 @@ compare-at price, weight, image, and inventory count. Choices that don't need
 their own stock, like walls or printing on a canopy, are
 [add-ons](#add-ons) instead, and they don't count toward the 100.
 
-- **Types**: `physical` (shippable), `digital` (delivered as downloads), or
+- **Types**: `physical` (shippable), `digital` (delivered as downloads, with
+  one link per file in the receipt and in the customer's account), or
   `service`.
 - **Status**: `draft` (invisible to visitors), `active`, or `archived`. Draft
   and archived products can't be bought online, from the cart or with Buy now.
