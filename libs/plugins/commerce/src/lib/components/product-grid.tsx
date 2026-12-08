@@ -149,20 +149,25 @@ interface CatalogItem {
   defaultVariantId?: string
   /** Its page asks a required add-on first (AGL-4100). */
   requiresChoices?: boolean
+  /** Sold only by subscription (AGL-4280): subscribed to from its page, never carted. */
+  subscriptionOnly?: boolean
 }
 
 /**
  * What a card's quick add offers for one product. A product whose page asks
  * a required add-on (AGL-4100) sends the shopper there to choose it, even
- * with one variant: the cart refuses the line without the choice.
+ * with one variant: the cart refuses the line without the choice. A product
+ * sold only by subscription (AGL-4280) sends the shopper to its page to
+ * subscribe: the cart bills once and refuses it.
  */
 export function quickAddAction(
   item: Pick<
     CatalogItem,
-    'priceComingSoon' | 'soldOut' | 'variantCount' | 'defaultVariantId' | 'requiresChoices'
+    'priceComingSoon' | 'soldOut' | 'variantCount' | 'defaultVariantId' | 'requiresChoices' | 'subscriptionOnly'
   >,
-): 'add' | 'options' | null {
+): 'add' | 'options' | 'subscribe' | null {
   if (item.priceComingSoon || item.soldOut) return null
+  if (item.subscriptionOnly) return 'subscribe'
   if (item.requiresChoices) return 'options'
   if (item.defaultVariantId) return 'add'
   if ((item.variantCount ?? 0) > 1) return 'options'
@@ -1075,7 +1080,7 @@ function QuickAddButton({
   const action = inert ? 'add' : quickAddAction(item)
   if (!action) return null
   const sx = photoCards ? { mt: 0.5, mx: 0.5, mb: 1 } : { mx: 2, mb: 2 }
-  if (action === 'options') {
+  if (action === 'options' || action === 'subscribe') {
     return (
       <Box sx={sx}>
         <Button
@@ -1085,7 +1090,7 @@ function QuickAddButton({
           href={`/products/${item.slug}`}
           onClick={(event) => event.stopPropagation()}
         >
-          {'Choose options'}
+          {action === 'subscribe' ? 'Subscribe' : 'Choose options'}
         </Button>
       </Box>
     )

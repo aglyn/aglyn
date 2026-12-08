@@ -52,7 +52,10 @@ export function productSiteOffer(
   const caption = CommerceModel.productPriceText(product, minPrice, maxPrice)
   const variants = product.variants ?? []
   const variantId = variants[0]?.id
+  // A subscription-only product (AGL-4280) is subscribed to on its page;
+  // the cart bills once and refuses it.
   const needsChoice =
+    CommerceModel.soldBySubscriptionOnly(product) ||
     variants.length > 1 ||
     (product.modifierGroups ?? []).some((group) => (group?.min ?? 0) > 0)
   const base = {

@@ -84,6 +84,11 @@ export interface PublicCatalogItem {
    * than adding it, as the cart would refuse the line without the choice.
    */
   requiresChoices?: true
+  /**
+   * Sold only by subscription (AGL-4280): the cart bills once, so its card
+   * sends the shopper to its page to subscribe rather than adding it.
+   */
+  subscriptionOnly?: true
 }
 
 /**
@@ -443,6 +448,7 @@ function toItem(row: CatalogRow): PublicCatalogItem {
     variantCount: product.variants.length,
     ...(product.variants.length === 1 && primary?.id ? { defaultVariantId: primary.id } : {}),
     ...(CommerceModel.websiteModifiersRequired(product) ? { requiresChoices: true as const } : {}),
+    ...(CommerceModel.soldBySubscriptionOnly(product) ? { subscriptionOnly: true as const } : {}),
   }
 }
 

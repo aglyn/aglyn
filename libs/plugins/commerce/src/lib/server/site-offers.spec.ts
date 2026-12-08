@@ -87,6 +87,11 @@ describe('productSiteOffer', () => {
     })
   })
 
+  it('opens the product page for a product sold only by subscription (AGL-4280)', () => {
+    const offer = productSiteOffer('host-1', 'p1', { ...pass, subscription: { interval: 'month' } })
+    expect(offer?.action).toEqual({ kind: 'link', href: '/products/night-pass' })
+  })
+
   it('offers nothing the storefront does not list', () => {
     expect(
       productSiteOffer('host-1', 'p1', { ...pass, status: 'draft' }),

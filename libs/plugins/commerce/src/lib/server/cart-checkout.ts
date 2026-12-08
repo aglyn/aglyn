@@ -311,7 +311,10 @@ export const cartCheckoutHandler: PluginApiHandler = async (req, res) => {
     // Cart checkout never builds subscription sessions — every line bills
     // one-time in `payment` mode (recurring products subscribe through the
     // PDP's direct checkout, AGL-303) — so the buyer-chosen billing field
-    // (AGL-545) does not apply here.
+    // (AGL-545) does not apply here. A subscription-only product therefore
+    // never reaches this session (AGL-4280): the cart's add door refuses it,
+    // the product page and grid offer no Add to cart for it, and the line
+    // loop below refuses a cart that still holds one from before.
     const params = new URLSearchParams({
       mode: 'payment',
       // 3-D Secure, from the one seam every card payment shares (AGL-3360).
@@ -329,6 +332,13 @@ export const cartCheckoutHandler: PluginApiHandler = async (req, res) => {
       if (!product || !CommerceModel.productListedOnline(product)) {
         throw Object.assign(new Error('unavailable'), {
           visible: `"${product?.name ?? 'A product'}" is no longer available`,
+        })
+      }
+      // Sold only as a subscription (AGL-4280): this session bills once, so
+      // it would charge one period and start nothing recurring.
+      if (CommerceModel.soldBySubscriptionOnly(product)) {
+        throw Object.assign(new Error('unavailable'), {
+          visible: CommerceModel.subscriptionNotInCartMessage(product.name),
         })
       }
       const variant = line.variantId

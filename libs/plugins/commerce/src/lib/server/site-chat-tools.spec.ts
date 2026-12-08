@@ -91,4 +91,23 @@ describe('commerce site chat tools (AGL-4250)', () => {
     const answer = await commerceProposeAddToCart({ hostId: 'h', input: { product: 'Ride pass', option: 'Day', quantity: 1, day: '' } })
     expect(answer.proposal).toBeUndefined()
   })
+
+  it('never proposes a product sold only by subscription, and sends the visitor to its page (AGL-4280)', async () => {
+    products['p1'] = product({ subscription: { interval: 'month' }, variants: [{ id: 'v1', priceUsd: 200 }] })
+    const answer = await commerceProposeAddToCart({ hostId: 'h', input: { product: 'Ride pass', option: '', quantity: 1, day: '' } })
+    expect(answer.proposal).toBeUndefined()
+    expect(answer.text).toBe('"Ride pass" is a subscription. Subscribe from its page. Send the visitor to /products/ride-pass.')
+    const details = await commerceProductDetails({ hostId: 'h', input: { product: 'ride pass' } })
+    expect(details.text).toContain('sold as a subscription')
+  })
+
+  it('still proposes a subscription product that also sells one time', async () => {
+    products['p1'] = product({
+      subscription: { interval: 'month' },
+      subscriptionOptional: true,
+      variants: [{ id: 'v1', priceUsd: 200 }],
+    })
+    const answer = await commerceProposeAddToCart({ hostId: 'h', input: { product: 'Ride pass', option: '', quantity: 1, day: '' } })
+    expect(answer.proposal).toMatchObject({ kind: 'add-to-cart' })
+  })
 })

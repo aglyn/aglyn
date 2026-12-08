@@ -160,6 +160,13 @@ export const cartHandler: PluginApiHandler = async (req, res) => {
             (held) => CommerceModel.cartLineKey(held) === CommerceModel.cartLineKey(line),
           )
           const product = productSnapshot.exists ? CommerceModel.liftLegacyProduct(productSnapshot.data() as any) : null
+          // A subscription-only product (AGL-4280) never enters a basket: the
+          // cart bills every line once, so it would charge one month and
+          // start no subscription. Its page subscribes. A line already held
+          // stays removable (`remove`, or `set` to 0, never reach here).
+          if (product && CommerceModel.soldBySubscriptionOnly(product)) {
+            return res.status(400).json({ error: CommerceModel.subscriptionNotInCartMessage(product.name) })
+          }
           if (useDayKey && (action === 'add' || isNewLine)) {
             const variantId = line.variantId ?? product?.variants[0]?.id
             if (!product || !CommerceModel.productAsksUseDate(product, variantId)) {

@@ -1192,15 +1192,19 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
               sx={{ width: (theme) => theme.spacing(12) }}
               slotProps={{ htmlInput: { inputMode: 'numeric' } }}
             />
-            <Button
-              variant="outlined"
-              color="primary"
-              size="large"
-              disabled={!hostId || !priced || variant?.soldOut || !pageAddOns.ready}
-              onClick={handleAddToCart}
-            >
-              {added ? 'Added ✓' : 'Add to cart'}
-            </Button>
+            {/* The cart bills once (AGL-4280): while this sale is a
+                subscription, Subscribe is the only way to buy it. */}
+            {subscribing ? null : (
+              <Button
+                variant="outlined"
+                color="primary"
+                size="large"
+                disabled={!hostId || !priced || variant?.soldOut || !pageAddOns.ready}
+                onClick={handleAddToCart}
+              >
+                {added ? 'Added ✓' : 'Add to cart'}
+              </Button>
+            )}
             <Button
               variant="contained"
               color="primary"
