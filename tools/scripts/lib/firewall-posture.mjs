@@ -356,6 +356,52 @@ const SOCIAL_CRAWLER_BYPASS_RULE = Object.freeze({
 })
 
 /**
+ * Let website technology detectors read the platform fingerprint (AGL-2096).
+ *
+ * ## The finding
+ *
+ * Every published, non-white-label page carries `<meta name="generator"
+ * content="Aglyn">` and the middleware's `x-powered-by: Aglyn` (AGL-2088).
+ * Measured 2026-12-08, a server-side fetch of any tenant page with
+ * WappalyzerBot's, BuiltWith's or a desktop Chrome User-Agent was answered
+ * `429` + `x-vercel-mitigated: challenge`, and the challenge page carries
+ * neither signal. So a detector that adds an Aglyn rule would match no site
+ * in its own scans, and the submission would be pointless.
+ *
+ * ## The agents, from each vendor's own page
+ *
+ * - `WappalyzerBot/1.0 (+https://www.wappalyzer.com/)`, wappalyzer.com/crawler,
+ *   used for both the dataset crawl and on-demand lookups.
+ * - `BuiltWith/1.x; …`, builtwith.com/biup (the older `BW/1.x` form is
+ *   retired there and left out: two letters are too easy to collide with).
+ * - `NetcraftSurveyAgent/1.0` and the older `Netcraft Web Server Survey`.
+ *
+ * W3Techs publishes no User-Agent, so it is not named; it is added when its
+ * requests are seen in the logs, never guessed. HTTP Archive drives a real
+ * Chrome through WebPageTest, which is not a User-Agent case.
+ *
+ * ## What it costs
+ *
+ * The same bounded cost as the social and AI agent rules beside it: a
+ * User-Agent anyone can send lifts the bot CHALLENGE and nothing else, on
+ * public HTML. `bot_name` would verify these by signature, and answers 401 on
+ * our plan. It sits behind the media CDN's rate limit (`follows`, asserted),
+ * so a detector's image requests are counted like anyone's.
+ */
+const TECH_DETECTOR_BYPASS_RULE = Object.freeze({
+  name: 'Technology detector bypass',
+  why: "Wappalyzer's, BuiltWith's and Netcraft's crawlers were answered with a challenge on every tenant page, so none of them could read the generator tag or x-powered-by header that identify an Aglyn site",
+  conditions: Object.freeze([
+    Object.freeze({
+      type: 'user_agent',
+      op: 're',
+      value: 'WappalyzerBot/|BuiltWith/|NetcraftSurveyAgent/|Netcraft Web Server Survey',
+    }),
+  ]),
+  follows: 'Media CDN per-IP rate limit',
+})
+
+/**
  * The media CDN's edge rate limit (AGL-2812), named once so the tenant and
  * console entries cannot drift apart by transcription. Both projects mount the
  * same `serveMediaCdn`, and the per-caller limit inside it keeps one counter
@@ -891,6 +937,7 @@ export const EXPECTED_POSTURE = Object.freeze([
         // `/wc-auth/` stays challenged: a person's browser opens it.
         conditions: Object.freeze([Object.freeze({ type: 'path', op: 'pre', value: '/wp-json' })]),
       }),
+      TECH_DETECTOR_BYPASS_RULE,
     ]),
     rateLimitRules: Object.freeze([MEDIA_CDN_RATE_LIMIT_RULE]),
   }),

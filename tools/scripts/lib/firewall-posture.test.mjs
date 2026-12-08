@@ -79,6 +79,11 @@ const AI_AGENT_UA_PATTERN = EXPECTED_POSTURE.find(
   (e) => e.project === 'aglyn-tenant',
 ).bypassRules.find((r) => r.name === 'AI agent bypass').conditions[0].value
 
+/** The technology detector allowlist (AGL-2096), read off the declaration. */
+const TECH_DETECTOR_UA_PATTERN = EXPECTED_POSTURE.find(
+  (e) => e.project === 'aglyn-tenant',
+).bypassRules.find((r) => r.name === 'Technology detector bypass').conditions[0].value
+
 /**
  * The media CDN's edge rate limit as the API returns it (AGL-2812), built off
  * the declaration so the window, limit and key are never transcribed. Both
@@ -215,6 +220,9 @@ function healthyTenantConfig() {
             // below states: a WAF matches the path the CLIENT asked for.
             '/.well-known/api-catalog',
             '/api/api-catalog',
+            // The site's own icon for favicon services (declared in the table).
+            '/favicon.ico',
+            '/_static/favicon.ico',
           ].map((value) => ({ conditions: [{ type: 'path', op: 'eq', value }] })),
           // The sixth mouth, added live 2026-09-03: `/sitemap.xml` is an index
           // now, and the children it names live under this prefix (AGL-2520).
@@ -325,6 +333,16 @@ function healthyTenantConfig() {
         valid: true,
         action: bypass(),
         conditionGroup: [{ conditions: [{ type: 'path', op: 'pre', value: '/wp-json' }] }],
+      },
+      // AGL-2096: technology detectors (Wappalyzer, BuiltWith, Netcraft).
+      // One User-Agent group, appended last as it was inserted live.
+      {
+        name: 'Technology detector bypass',
+        id: 'rule_tech_detector_bypass',
+        active: true,
+        valid: true,
+        action: bypass(),
+        conditionGroup: [{ conditions: [{ type: 'user_agent', op: 're', value: TECH_DETECTOR_UA_PATTERN }] }],
       },
     ],
   }
@@ -501,6 +519,15 @@ function healthyConsoleConfig() {
             ],
           },
         ],
+      },
+      // AGL-4225: the console's tab icon for favicon services, one anchored path.
+      {
+        name: 'Console favicon bypass',
+        id: 'rule_console_favicon',
+        active: true,
+        valid: true,
+        action: bypass(),
+        conditionGroup: [{ conditions: [{ type: 'path', op: 're', value: '^/favicon\\.ico$' }] }],
       },
       {
         name: 'Native app API bypass',
