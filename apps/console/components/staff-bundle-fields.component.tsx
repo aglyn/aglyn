@@ -128,6 +128,30 @@ export function bundleDraftFromClientBuildIntent(intent: ClientBuildIntent): Bun
   }
 }
 
+/**
+ * The draft a standing proposal opens its Change dialog on (AGL-4278): the
+ * plan, add-ons, cadence, coupon and build fee exactly as stored, so saving
+ * without touching anything changes nothing.
+ */
+export function bundleDraftFromProposal(proposal: {
+  plan: OrgPlan
+  addons?: BundleAddons | null
+  interval?: 'month' | 'year'
+  coupon?: string
+  buildFee?: { amountCents: number; label: string } | null
+}): BundleDraft {
+  const fee = proposal.buildFee
+  return {
+    plan: proposal.plan,
+    addons: fitBundleAddonsToPlan(proposal.addons ?? {}, proposal.plan).addons,
+    interval: proposal.interval ?? 'year',
+    coupon: normalizeBundleCoupon(proposal.coupon) ?? '',
+    ...(fee && fee.amountCents > 0
+      ? { buildFee: { amount: String(fee.amountCents / 100), label: fee.label } }
+      : {}),
+  }
+}
+
 function priceLabel(kind: AddonKind, plan: OrgPlan): string {
   const unit = addonUnitUsd(kind, plan)
   if (unit == null) return ''

@@ -83,6 +83,10 @@ function mockFirestore(): any {
             store.set(ref.path, mockMerge(store.get(ref.path), data, Boolean(options?.merge))),
           )
         },
+        // `update` writes each named field whole, unlike a merged `set`.
+        update: (ref: { path: string }, data: Doc) => {
+          writes.push(() => store.set(ref.path, { ...(store.get(ref.path) ?? {}), ...data }))
+        },
       }
       const result = await fn(tx)
       for (const write of writes) write()
@@ -138,6 +142,7 @@ jest.mock('@aglyn/shared-util-email', () => ({
 const {
   buildUpgradeProposal,
   proposeOrgUpgrade,
+  reviseOrgUpgrade,
   settleSubscriptionStart,
   UpgradeProposalError,
   withdrawOrgUpgrade,
@@ -524,5 +529,128 @@ describe('a website build fee on the proposal (AGL-4244)', () => {
     expect(() =>
       buildUpgradeProposal({ plan: 'starter', buildFee: { amountCents: 1 }, actor: { uid: 'staff' } }),
     ).toThrow('between $1 and $50,000')
+  })
+})
+
+describe('changing a standing proposal in place, with no email (AGL-4278)', () => {
+  const STANDING = {
+    plan: 'pro',
+    interval: 'year',
+    note: 'No need to pay yet.',
+    coupon: 'BOOTH25',
+    buildFee: { amountCents: 50000, label: 'Online store build', invoiceId: 'in_1' },
+    proposedBy: 'staff',
+    proposedAt: 1_700_000_000_000,
+  }
+  const revise = (extra: Record<string, unknown> = {}) =>
+    reviseOrgUpgrade({
+      orgId: ORG,
+      plan: 'pro',
+      interval: 'year',
+      addons: { siteCare: 1 },
+      note: 'No need to pay yet.',
+      buildFee: { amountCents: 50000, label: 'Online store build' },
+      actor: { uid: 'staff-2', email: 'zed@aglyn.test' },
+      now: 1_700_000_100_000,
+      ...extra,
+    })
+
+  it('replaces the proposal, audits it, and emails nobody', async () => {
+    seedTrial({ upgradeProposal: STANDING })
+    const { proposal, emailed } = await revise()
+    expect(emailed).toBe(false)
+    expect(mockSent).toHaveLength(0)
+    expect(proposal).toEqual({
+      plan: 'pro',
+      interval: 'year',
+      addons: { siteCare: 1 },
+      note: 'No need to pay yet.',
+      // The fee was left as it was, so the invoice that carried it stays on it.
+      buildFee: { amountCents: 50000, label: 'Online store build', invoiceId: 'in_1' },
+      // Who proposed it and when are kept; the change is stamped beside them.
+      proposedBy: 'staff',
+      proposedAt: 1_700_000_000_000,
+      revisedAt: 1_700_000_100_000,
+      revisedBy: 'staff-2',
+    })
+    // Stored whole: the coupon the change left out is gone, not merged back.
+    expect(org()['upgradeProposal']).toEqual(proposal)
+    expect(audits()).toHaveLength(1)
+    expect(audits()[0]).toMatchObject({
+      action: 'org.upgradeProposal.revise',
+      actorUid: 'staff-2',
+      before: { upgradeProposal: STANDING },
+      after: { upgradeProposal: proposal },
+    })
+    expect(mockActivity.map((row) => row.action)).toEqual([
+      'Changed the proposal to the Pro plan (Pro with Site Care, billed yearly), ' +
+        'with Online store build, $500 one time',
+    ])
+  })
+
+  it('drops the note, the add-ons and the fee when the change leaves them out', async () => {
+    seedTrial({ upgradeProposal: { ...STANDING, addons: { siteCare: 1 } } })
+    const { proposal } = await revise({ addons: {}, note: '', buildFee: null })
+    expect(proposal.note).toBeUndefined()
+    expect(proposal.addons).toBeUndefined()
+    expect(proposal.buildFee).toBeUndefined()
+    expect(org()['upgradeProposal']).toEqual(proposal)
+  })
+
+  it('a fee that changed starts clean, with no invoice carried over', async () => {
+    seedTrial({ upgradeProposal: STANDING })
+    const { proposal } = await revise({ buildFee: { amountCents: 25000, label: 'Online store build' } })
+    expect(proposal.buildFee).toEqual({ amountCents: 25000, label: 'Online store build' })
+  })
+
+  it('works the same after the invited owner has taken the workspace over, before they pay', async () => {
+    // Accepting moves `ownerUid` to the client and leaves the proposal alone.
+    seedTrial({ ownerUid: 'client', upgradeProposal: STANDING, billingStatus: 'none' })
+    const { proposal, emailed } = await revise()
+    expect(emailed).toBe(false)
+    expect(mockSent).toHaveLength(0)
+    expect(org()['upgradeProposal']).toEqual(proposal)
+    expect(proposal.addons).toEqual({ siteCare: 1 })
+  })
+
+  it('emails the current owner only when staff ask for it', async () => {
+    seedTrial({ upgradeProposal: STANDING })
+    const { emailed } = await revise({ notify: true, origin: 'https://app.aglyn.test' })
+    expect(emailed).toBe(true)
+    expect(mockSent).toHaveLength(1)
+    expect(mockSent[0]['to']).toBe('client@acme.test')
+    expect(String(mockSent[0]['text'])).toContain(
+      'https://app.aglyn.test/acme/billing?plan=pro&interval=year&addons=siteCare',
+    )
+  })
+
+  it('refuses once a subscription is live, with a plain reason, writing nothing', async () => {
+    seedTrial({ upgradeProposal: { ...STANDING, forSubscriber: true }, plan: 'starter' })
+    store.set(`orgs/${ORG}/billing/stripe`, { subscription: { status: 'active', interval: 'month' } })
+    const before = org()['upgradeProposal']
+    await expect(revise({ notify: true, origin: 'https://app.aglyn.test' })).rejects.toThrow(
+      'has a live subscription, so its proposal can no longer be changed',
+    )
+    await expect(revise()).rejects.toMatchObject({ status: 409 })
+    expect(org()['upgradeProposal']).toEqual(before)
+    expect(audits()).toHaveLength(0)
+    expect(mockSent).toHaveLength(0)
+  })
+
+  it('refuses when no proposal stands, writing nothing', async () => {
+    seedTrial()
+    await expect(revise()).rejects.toThrow('no proposal to change')
+    expect(org()['upgradeProposal']).toBeUndefined()
+    expect(audits()).toHaveLength(0)
+    expect(mockSent).toHaveLength(0)
+  })
+
+  it('refuses what a new proposal is refused for', async () => {
+    seedTrial({ upgradeProposal: STANDING })
+    await expect(revise({ plan: 'enterprise' })).rejects.toBeInstanceOf(UpgradeProposalError)
+    await expect(revise({ buildFee: { amountCents: 50, label: '' } })).rejects.toThrow(
+      'between $1 and $50,000',
+    )
+    expect(org()['upgradeProposal']).toEqual(STANDING)
   })
 })
