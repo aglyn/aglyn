@@ -157,8 +157,16 @@ Surface #7 was republished on 2026-12-08 to version `oG28Eryd81` (was
 `Ti2VipenSW`) with `tools/scripts/publish-pricing-pooled-storage-row.mjs`:
 seven stored text nodes, the grid's label and Pro cell, the label in each of
 the four plan tabs, and the Pro tab's value. The parity spec's literal moved in
-the same pass. Surface #8 is still owed: the four Pricing frames draw the old
-row, declared in `FRAME_STALE_CELLS` until they are redrawn and re-extracted.
+the same pass.
+
+Surface #8 caught up on 2026-12-08: in the four Pricing frames (`77:38`,
+`572:1218`, `572:2890`, `247:3566`) the row's label and Pro cell were edited in
+place (text nodes `87:119`/`87:125`, `572:1510`/`572:1516`,
+`572:3182`/`572:3188`, `268:2022`/`268:2023`). The frames as they stood before
+were kept beside them as `history · Pricing … · storage per site (before
+2026-12-08)`. The frames were otherwise current, so `copy-*.json` was patched
+on that one row rather than re-extracted, and the `FRAME_STALE_CELLS` entry and
+the row's `frameLabel` are gone.
 
 ### 2026-10-01 — republished AHEAD of billing, and the rule that makes that safe
 
