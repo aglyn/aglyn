@@ -713,6 +713,37 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
         : 0
     const addOnsKey = CommerceModel.modifierSelectionKey(addOns)
 
+    // The builder's picture column stays in view while the steps scroll
+    // (cards, wide screens), clear of a header that stays on screen. A
+    // page card that clips with `overflow: hidden` would stop it (and the
+    // build bar) from sticking, so those ancestors are switched to `clip`
+    // for as long as the builder is on the page.
+    const galleryColumnRef = useRef<HTMLDivElement | null>(null)
+    const [stickyTop, setStickyTop] = useState(16)
+    // Pinned (cards, wide screens): square, and short enough to leave room for the thumbnails.
+    const pinnedWidth = cards
+      ? { xs: '100%', md: `min(100%, calc(100vh - ${stickyTop + 96}px))` }
+      : '100%'
+    useEffect(() => {
+      const column = galleryColumnRef.current
+      if (!cards || !column) return
+      let restore: () => void = () => undefined
+      let gone = false
+      let measure: () => void = () => undefined
+      void import('./sticky-ancestors').then(({ releaseClippingAncestors, stickyTopOffset }) => {
+        if (gone) return
+        restore = releaseClippingAncestors(column)
+        measure = () => setStickyTop(stickyTopOffset(column.ownerDocument))
+        measure()
+        window.addEventListener('resize', measure)
+      })
+      return () => {
+        gone = true
+        restore()
+        window.removeEventListener('resize', measure)
+      }
+    }, [cards])
+
     // The builder keeps the build in the address (cards): a shared link
     // reopens it. Read once per product, then written on every pick.
     const builderReadFor = useRef<string | null>(null)
@@ -1098,6 +1129,8 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
           }
           onClick={handleBuy}
           sx={{ flex: 1 }}
+          // The builder's bar keeps this one beside the total on a phone.
+          {...(cards && !quotedPicked ? { 'data-builder-primary': '' } : {})}
         >
           {variant?.soldOut
             ? 'Sold out'
@@ -1127,7 +1160,17 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
         ]}
       >
         <CheckoutReturnNotice hostId={hostId} siteFetch={siteFetch} />
-        <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Box
+          ref={galleryColumnRef}
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            // The builder (cards): the picture stays beside the steps on a wide screen.
+            ...(cards
+              ? { position: { md: 'sticky' }, top: { md: stickyTop }, alignSelf: { md: 'flex-start' } }
+              : {}),
+          }}
+        >
           {galleryImage ? (
             <Box
               component="img"
@@ -1154,7 +1197,9 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
               // flight, and a page whose real LCP is the product NAME would
               // pay for that claim.
               sx={{
-                width: '100%',
+                width: pinnedWidth,
+                display: 'block',
+                mx: 'auto',
                 aspectRatio: '1 / 1',
                 objectFit: 'cover',
                 borderRadius: 1,
@@ -1163,7 +1208,8 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
           ) : (
             <Box
               sx={{
-                width: '100%',
+                width: pinnedWidth,
+                mx: 'auto',
                 aspectRatio: '1 / 1',
                 bgcolor: 'action.hover',
                 borderRadius: 1,
@@ -1410,6 +1456,7 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
                       aria-expanded={mockupSignal > 0}
                       onClick={() => setMockupSignal((count) => count + 1)}
                       sx={priced && !quotedPicked ? undefined : { flex: 1 }}
+                      {...(priced && !quotedPicked ? {} : { 'data-builder-primary': '' })}
                     >
                       {mockupLabel?.trim() || MOCKUP_LABEL_FALLBACK}
                     </Button>
