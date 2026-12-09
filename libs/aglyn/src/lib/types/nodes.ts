@@ -642,6 +642,20 @@ export interface ComponentSchema<P = any> {
   attributes?: AttributeSchema[]
 
   /**
+   * "Convert to elements" in the Besigner's element menu: a block that draws
+   * several visible parts offers to replace itself with the same layout built
+   * from separate elements, each selectable and styleable on the canvas.
+   * `build` gets the element in the nested form and returns the subtree to
+   * put in its place; the element keeps its id and position, and undo
+   * restores it.
+   */
+  convertTo?: {
+    /** The menu item's words, such as "Convert to elements". */
+    label: string
+    build: (node: ConvertibleNode) => ConvertibleNode
+  }
+
+  /**
    * Which groups of formatting the inline rich-text toolbar offers for this
    * component (AGL-2557). Read only where `flags.richTextEditable` is on.
    *
@@ -762,4 +776,14 @@ export interface ScreenSchema {
   createdAt?: ITimestamp
   updatedAt?: ITimestamp
   hostId?: HostUid
+}
+
+/** An element and its children in the nested form `convertTo.build` reads and returns. */
+export interface ConvertibleNode {
+  $id?: string | null
+  componentId: string
+  pluginId?: string
+  props?: Record<string, unknown>
+  sx?: Record<string, unknown>
+  nodes?: ConvertibleNode[]
 }

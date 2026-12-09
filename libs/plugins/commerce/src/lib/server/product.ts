@@ -278,20 +278,19 @@ export function productAsksUseDateAnywhere(
 export const productHandler: PluginApiHandler = async (req, res) => {
   const hostId = String(req.query.hostId ?? '')
   const slug = String(req.query.slug ?? '')
-  if (!hostId || !slug) {
+  // A product picked by id (the Product element's picker), else by its
+  // address name. Either way the same public, listed-online detail.
+  const productId = String(req.query.productId ?? '')
+  if (!hostId || (!slug && !productId) || productId.includes('/')) {
     return res.status(400).json({ error: 'Missing hostId or slug' })
   }
   try {
     const firestore = firebaseAdmin.app().firestore()
-    const snapshot = await firestore
-      .collection('hosts')
-      .doc(hostId)
-      .collection('products')
-      .where('slug', '==', slug)
-      .limit(1)
-      .get()
-    const docSnapshot = snapshot.docs[0]
-    const raw = docSnapshot?.data() as any
+    const products = firestore.collection('hosts').doc(hostId).collection('products')
+    const docSnapshot = productId
+      ? await products.doc(productId).get()
+      : (await products.where('slug', '==', slug).limit(1).get()).docs[0]
+    const raw = (docSnapshot?.exists === false ? undefined : docSnapshot?.data()) as any
     // A product sold in person only (AGL-4060) has no page online: the same
     // 404 as a draft, so its address says nothing about it.
     if (!CommerceModel.productListedOnline(raw)) {

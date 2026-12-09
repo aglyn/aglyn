@@ -601,6 +601,28 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
     },
     presets: ['Share Bar'],
   },
+  'commerce-product': {
+    pluginId: 'commerce',
+    kind: 'element',
+    category: 'Commerce',
+    displayName: 'Product',
+    summary: 'One product and the pieces that show it.',
+    acceptsChildren: true,
+    propsSchema: {
+      type: 'object',
+      properties: {},
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {},
+    propFields: {},
+    textLimits: {},
+    presets: [
+      'Product (all pieces)',
+      'Product builder (all pieces)',
+      'Product',
+    ],
+  },
   contentAuthorProfile: {
     pluginId: 'mui',
     kind: 'element',
@@ -4923,6 +4945,183 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
     },
     presets: ['Product'],
   },
+  'product-add-to-cart': {
+    pluginId: 'commerce',
+    kind: 'element',
+    category: 'Commerce',
+    displayName: 'Add to cart button',
+    summary: 'Adds the product with its picks to the cart.',
+    acceptsChildren: false,
+    propsSchema: {
+      type: 'object',
+      properties: {
+        label: {
+          type: 'string',
+          maxLength: 200,
+        },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {
+      label: 'text',
+    },
+    propFields: {
+      label: 'text-field',
+    },
+    textLimits: {
+      label: 200,
+    },
+    presets: ['Add to cart button'],
+  },
+  'product-billing': {
+    pluginId: 'commerce',
+    kind: 'element',
+    category: 'Commerce',
+    displayName: 'One-time or subscribe',
+    summary: 'For a product a shopper may subscribe to: buy once or subscribe.',
+    acceptsChildren: false,
+    propsSchema: {
+      type: 'object',
+      properties: {},
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {},
+    propFields: {},
+    textLimits: {},
+    presets: ['One-time or subscribe'],
+  },
+  'product-build-bar': {
+    pluginId: 'commerce',
+    kind: 'element',
+    category: 'Commerce',
+    displayName: 'Build bar',
+    summary:
+      'A bar for the total, the picks and the buttons placed in it, that stays at the bottom of the screen.',
+    acceptsChildren: true,
+    propsSchema: {
+      type: 'object',
+      properties: {
+        sticky: {
+          type: 'boolean',
+        },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {},
+    propFields: {
+      sticky: 'switch',
+    },
+    textLimits: {},
+    presets: ['Build bar'],
+  },
+  'product-buy-now': {
+    pluginId: 'commerce',
+    kind: 'element',
+    category: 'Commerce',
+    displayName: 'Buy now button',
+    summary: 'Goes straight to checkout with the product and its picks.',
+    acceptsChildren: false,
+    propsSchema: {
+      type: 'object',
+      properties: {
+        label: {
+          type: 'string',
+          maxLength: 200,
+        },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {
+      label: 'text',
+    },
+    propFields: {
+      label: 'text-field',
+    },
+    textLimits: {
+      label: 200,
+    },
+    presets: ['Buy now button'],
+  },
+  'product-checkout': {
+    pluginId: 'commerce',
+    kind: 'element',
+    category: 'Commerce',
+    displayName: 'Checkout questions',
+    summary:
+      'Where delivery, the destination and the payment form open when a shopper buys.',
+    acceptsChildren: false,
+    propsSchema: {
+      type: 'object',
+      properties: {},
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {},
+    propFields: {},
+    textLimits: {},
+    presets: ['Checkout questions'],
+  },
+  'product-choices': {
+    pluginId: 'commerce',
+    kind: 'element',
+    category: 'Commerce',
+    displayName: 'Choices',
+    summary:
+      'The product’s options and add-ons: picture cards in numbered steps, or menus.',
+    acceptsChildren: false,
+    propsSchema: {
+      type: 'object',
+      properties: {
+        style: {
+          type: 'string',
+          enum: ['cards', 'menus'],
+        },
+        only: {
+          type: 'string',
+          maxLength: 200,
+        },
+        numbered: {
+          type: 'boolean',
+        },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {
+      only: 'text',
+    },
+    propFields: {
+      style: 'select',
+      only: 'text-field',
+      numbered: 'switch',
+    },
+    textLimits: {
+      only: 200,
+    },
+    presets: ['Choices'],
+  },
+  'product-description': {
+    pluginId: 'commerce',
+    kind: 'element',
+    category: 'Commerce',
+    displayName: 'Product description',
+    summary: 'The product’s description.',
+    acceptsChildren: false,
+    propsSchema: {
+      type: 'object',
+      properties: {},
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {},
+    propFields: {},
+    textLimits: {},
+    presets: ['Product description'],
+  },
   'product-detail': {
     pluginId: 'commerce',
     kind: 'element',
@@ -4986,6 +5185,64 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
       mockupLabel: 200,
     },
     presets: ['Product detail'],
+  },
+  'product-discount-code': {
+    pluginId: 'commerce',
+    kind: 'element',
+    category: 'Commerce',
+    displayName: 'Discount code',
+    summary: 'A field for a discount or coupon code before buying.',
+    acceptsChildren: false,
+    propsSchema: {
+      type: 'object',
+      properties: {
+        label: {
+          type: 'string',
+          maxLength: 200,
+        },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {
+      label: 'text',
+    },
+    propFields: {
+      label: 'text-field',
+    },
+    textLimits: {
+      label: 200,
+    },
+    presets: ['Discount code'],
+  },
+  'product-gallery': {
+    pluginId: 'commerce',
+    kind: 'element',
+    category: 'Commerce',
+    displayName: 'Product pictures',
+    summary:
+      'The main picture and the row of small ones; a pick with its own picture shows it.',
+    acceptsChildren: false,
+    propsSchema: {
+      type: 'object',
+      properties: {
+        pinned: {
+          type: 'boolean',
+        },
+        thumbnails: {
+          type: 'boolean',
+        },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {},
+    propFields: {
+      pinned: 'switch',
+      thumbnails: 'switch',
+    },
+    textLimits: {},
+    presets: ['Product pictures'],
   },
   'product-grid': {
     pluginId: 'commerce',
@@ -5128,6 +5385,103 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
     },
     presets: ['Product grid', 'Shop catalog'],
   },
+  'product-info-panels': {
+    pluginId: 'commerce',
+    kind: 'element',
+    category: 'Commerce',
+    displayName: 'Details and shipping',
+    summary: 'Folds with the facts the product holds and how it ships.',
+    acceptsChildren: false,
+    propsSchema: {
+      type: 'object',
+      properties: {
+        show: {
+          type: 'string',
+          enum: ['both', 'details', 'shipping'],
+        },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {},
+    propFields: {
+      show: 'select',
+    },
+    textLimits: {},
+    presets: ['Details and shipping'],
+  },
+  'product-mockup-button': {
+    pluginId: 'commerce',
+    kind: 'element',
+    category: 'Commerce',
+    displayName: 'Free mockup button',
+    summary: 'Opens the request form with the shopper’s picks.',
+    acceptsChildren: false,
+    propsSchema: {
+      type: 'object',
+      properties: {
+        label: {
+          type: 'string',
+          maxLength: 200,
+        },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {
+      label: 'text',
+    },
+    propFields: {
+      label: 'text-field',
+    },
+    textLimits: {
+      label: 200,
+    },
+    presets: ['Free mockup button'],
+  },
+  'product-name': {
+    pluginId: 'commerce',
+    kind: 'element',
+    category: 'Commerce',
+    displayName: 'Product name',
+    summary: 'The product’s name, as a heading.',
+    acceptsChildren: false,
+    propsSchema: {
+      type: 'object',
+      properties: {
+        variant: {
+          type: 'string',
+          enum: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'],
+        },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {},
+    propFields: {
+      variant: 'select',
+    },
+    textLimits: {},
+    presets: ['Product name'],
+  },
+  'product-notes': {
+    pluginId: 'commerce',
+    kind: 'element',
+    category: 'Commerce',
+    displayName: 'Notes',
+    summary: 'What is still to choose, or why the buttons are off.',
+    acceptsChildren: false,
+    propsSchema: {
+      type: 'object',
+      properties: {},
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {},
+    propFields: {},
+    textLimits: {},
+    presets: ['Notes'],
+  },
   'product-options-field': {
     pluginId: 'commerce',
     kind: 'element',
@@ -5168,6 +5522,103 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
       name: 200,
     },
     presets: ['Product and options'],
+  },
+  'product-picks': {
+    pluginId: 'commerce',
+    kind: 'element',
+    category: 'Commerce',
+    displayName: 'Your picks',
+    summary: 'A toggle that lists every pick so far.',
+    acceptsChildren: false,
+    propsSchema: {
+      type: 'object',
+      properties: {
+        label: {
+          type: 'string',
+          maxLength: 200,
+        },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {
+      label: 'text',
+    },
+    propFields: {
+      label: 'text-field',
+    },
+    textLimits: {
+      label: 200,
+    },
+    presets: ['Your picks'],
+  },
+  'product-price': {
+    pluginId: 'commerce',
+    kind: 'element',
+    category: 'Commerce',
+    displayName: 'Price',
+    summary: 'The price of one, with the picks so far, or the total.',
+    acceptsChildren: false,
+    propsSchema: {
+      type: 'object',
+      properties: {
+        show: {
+          type: 'string',
+          enum: ['price', 'total'],
+        },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {},
+    propFields: {
+      show: 'select',
+    },
+    textLimits: {},
+    presets: ['Price', 'Total'],
+  },
+  'product-quantity': {
+    pluginId: 'commerce',
+    kind: 'element',
+    category: 'Commerce',
+    displayName: 'Quantity',
+    summary: 'How many the shopper buys.',
+    acceptsChildren: false,
+    propsSchema: {
+      type: 'object',
+      properties: {
+        style: {
+          type: 'string',
+          enum: ['stepper', 'field'],
+        },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {},
+    propFields: {
+      style: 'select',
+    },
+    textLimits: {},
+    presets: ['Quantity'],
+  },
+  'product-request-form': {
+    pluginId: 'commerce',
+    kind: 'element',
+    category: 'Commerce',
+    displayName: 'Request form',
+    summary: 'Holds the form the free mockup button opens.',
+    acceptsChildren: true,
+    propsSchema: {
+      type: 'object',
+      properties: {},
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {},
+    propFields: {},
+    textLimits: {},
+    presets: ['Request form'],
   },
   'product-reviews': {
     pluginId: 'commerce',
@@ -5215,6 +5666,64 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
       maxItems: 200,
     },
     presets: ['Product reviews'],
+  },
+  'product-save': {
+    pluginId: 'commerce',
+    kind: 'element',
+    category: 'Commerce',
+    displayName: 'Save button',
+    summary: 'Saves the product to the shopper’s list.',
+    acceptsChildren: false,
+    propsSchema: {
+      type: 'object',
+      properties: {
+        label: {
+          type: 'string',
+          maxLength: 200,
+        },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {
+      label: 'text',
+    },
+    propFields: {
+      label: 'text-field',
+    },
+    textLimits: {
+      label: 200,
+    },
+    presets: ['Save button'],
+  },
+  'product-use-day': {
+    pluginId: 'commerce',
+    kind: 'element',
+    category: 'Commerce',
+    displayName: 'Day of use',
+    summary: 'For a pass: the day the shopper will use it.',
+    acceptsChildren: false,
+    propsSchema: {
+      type: 'object',
+      properties: {
+        label: {
+          type: 'string',
+          maxLength: 200,
+        },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+    propRoles: {
+      label: 'text',
+    },
+    propFields: {
+      label: 'text-field',
+    },
+    textLimits: {
+      label: 200,
+    },
+    presets: ['Day of use'],
   },
   'quote-page': {
     pluginId: 'commerce',
