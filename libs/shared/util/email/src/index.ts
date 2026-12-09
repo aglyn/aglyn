@@ -97,4 +97,5 @@ export * from './lib/link-reputation'
 // author picked resolves in mail. Built without MUI; `shared-ui-theme`'s
 // parity spec holds it equal to the theme.
 export * from './lib/email-palette'
+export * from './lib/email-fonts'
 export * from './lib/email-design-chrome'
