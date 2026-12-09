@@ -37,6 +37,8 @@ import {
   modifierOptionIsCombo,
   modifierOptionIsQuoted,
   modifierOptionPriceCents,
+  shownModifierGroups,
+  withoutHiddenPicks,
   type ModifierSelection,
   type ProductModifierGroup,
   type ProductModifierOption,
@@ -54,7 +56,27 @@ import { storeImageSizing } from './store-image-sizing'
  * that takes one choice behaves as radio buttons, one that takes several as
  * check boxes up to its maximum, and a required group is marked and cannot
  * be emptied. Its own chunk: only a page that shows cards downloads it.
+ *
+ * THE STEPS. Each option and group is a numbered step in the product's
+ * order, under its heading and the owner's line, with a row of steps above
+ * that jumps to each and ticks the answered ones. A group set to show only
+ * with a choice appears once that choice is picked, and un-picking the
+ * choice takes its picks with it.
  */
+
+/** A step as the row of steps above the cards draws it. */
+export interface BuilderStep {
+  /** The section's element id, for the jump. */
+  anchorId: string
+  label: string
+  answered: boolean
+  required: boolean
+}
+
+/** The section id of a step, unique on the page. */
+export function builderStepAnchor(prefix: string, key: string): string {
+  return `${prefix}-${key.replace(/[^A-Za-z0-9_-]/g, '_')}`
+}
 
 /** A variant as the cards read it. */
 export interface CardVariant {
@@ -133,12 +155,14 @@ interface ChoiceCardProps {
   role: 'radio' | 'checkbox'
   onPress: () => void
   badge?: ReactNode
+  /** The owner's tag on the card: "Most popular". */
+  tag?: string
   includes?: readonly string[]
 }
 
 /** One card: picture, name, price and note, pressed to pick; a combo's contents fold out below. */
 function ChoiceCard(props: ChoiceCardProps) {
-  const { name, price, note, imageUrl, selected, disabled, role, onPress, badge, includes } = props
+  const { name, price, note, imageUrl, selected, disabled, role, onPress, badge, tag, includes } = props
   const { hostId } = Aglyn.useSite()
   const [open, setOpen] = useState(false)
   const contentsId = useId()
@@ -179,6 +203,9 @@ function ChoiceCard(props: ChoiceCardProps) {
             </Typography>
             {badge}
           </Stack>
+          {tag ? (
+            <Chip size="small" color="primary" variant="outlined" label={tag} sx={{ my: 0.5, maxWidth: '100%' }} />
+          ) : null}
           <Typography variant="body2" color={selected ? 'primary' : 'text.primary'} sx={{ fontWeight: 600 }}>
             {price}
           </Typography>
@@ -214,19 +241,50 @@ function ChoiceCard(props: ChoiceCardProps) {
   )
 }
 
+/** A step's number in a small circle before its heading. */
+function StepNumber(props: { step: number; done: boolean }) {
+  return (
+    <Box
+      aria-hidden
+      sx={{
+        width: 24,
+        height: 24,
+        flex: 'none',
+        borderRadius: '50%',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        typography: 'caption',
+        fontWeight: 700,
+        bgcolor: props.done ? 'primary.main' : 'action.selected',
+        color: props.done ? 'primary.contrastText' : 'text.primary',
+      }}
+    >
+      {props.done ? '✓' : props.step}
+    </Box>
+  )
+}
+
 /** A heading, its hint, and the grid of cards under it. */
 function CardGroup(props: {
   label: string
   hint: string
   required: boolean
   role: 'radiogroup' | 'group'
+  /** The step's number; absent draws no number. */
+  step?: number
+  answered?: boolean
+  /** The owner's line under the heading. */
+  note?: string
+  anchorId?: string
   children: ReactNode
 }) {
-  const { label, hint, required, role, children } = props
+  const { label, hint, required, role, step, answered, note, anchorId, children } = props
   const labelId = useId()
   return (
-    <Box component="section" aria-labelledby={labelId}>
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1 }}>
+    <Box component="section" aria-labelledby={labelId} id={anchorId} sx={{ scrollMarginTop: 80 }}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: note ? 0.25 : 1 }}>
+        {step ? <StepNumber step={step} done={Boolean(answered)} /> : null}
         <Typography id={labelId} variant="subtitle1" component="h2">
           {label}
         </Typography>
@@ -237,6 +295,11 @@ function CardGroup(props: {
           label={hint}
         />
       </Stack>
+      {note ? (
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+          {note}
+        </Typography>
+      ) : null}
       <Box
         role={role}
         aria-labelledby={labelId}
@@ -249,6 +312,35 @@ function CardGroup(props: {
       >
         {children}
       </Box>
+    </Box>
+  )
+}
+
+/** The row of steps above the cards: each jumps to its section, answered ones ticked. */
+export function BuilderStepRow(props: { steps: readonly BuilderStep[] }) {
+  const { steps } = props
+  if (steps.length < 2) return null
+  return (
+    <Box
+      component="nav"
+      aria-label="Steps"
+      sx={{ display: 'flex', gap: 1, overflowX: 'auto', pb: 0.5, scrollbarWidth: 'thin' }}
+    >
+      {steps.map((step, index) => (
+        <Chip
+          key={step.anchorId}
+          clickable
+          size="small"
+          color={step.answered ? 'primary' : 'default'}
+          variant={step.answered ? 'filled' : 'outlined'}
+          label={`${step.answered ? '✓' : index + 1} ${step.label}`}
+          aria-label={`Step ${index + 1}: ${step.label}${step.answered ? ', chosen' : step.required ? ', to choose' : ', optional'}`}
+          onClick={() =>
+            document.getElementById(step.anchorId)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+          }
+          sx={{ flex: 'none' }}
+        />
+      ))}
     </Box>
   )
 }
@@ -277,6 +369,8 @@ export interface ProductChoiceCardsProps {
   /** What a card says where a variant has no price yet. */
   unpricedLabel: string
   disabled?: boolean
+  /** Number the steps and draw the row of steps above them; on unless false. */
+  steps?: boolean
 }
 
 /** The product's options and add-ons as picture cards (AGL-4205). */
@@ -295,7 +389,28 @@ export function ProductChoiceCards(props: ProductChoiceCardsProps) {
     formatVariant,
     unpricedLabel,
     disabled,
+    steps: numbered = true,
   } = props
+  const prefix = useId().replace(/:/g, '')
+  // Only when: groups whose choice is not picked are not offered yet.
+  const shown = shownModifierGroups(groups, value)
+  const change = (next: ModifierSelection[]) => onChange(withoutHiddenPicks(groups, next))
+  const groupAnswered = (group: ProductModifierGroup) =>
+    value.some((pick) => pick.groupId === group.id && (!modifierGroupIsWriteIn(group) || Boolean(pick.text?.trim())))
+  const steps: BuilderStep[] = [
+    ...options.map((option) => ({
+      anchorId: builderStepAnchor(prefix, `o-${option.name}`),
+      label: option.name,
+      answered: Boolean(selections[option.name]),
+      required: true,
+    })),
+    ...shown.map((group) => ({
+      anchorId: builderStepAnchor(prefix, `g-${group.id}`),
+      label: group.name,
+      answered: groupAnswered(group),
+      required: modifierGroupRequired(group),
+    })),
+  ]
   const addOnCard = (group: ProductModifierGroup, option: ProductModifierOption, chosen: string[]) => {
     const selected = chosen.includes(option.id)
     const full = group.max > 1 && chosen.length >= group.max
@@ -314,15 +429,26 @@ export function ProductChoiceCards(props: ProductChoiceCardsProps) {
         disabled={disabled || (!selected && full)}
         role={group.max === 1 ? 'radio' : 'checkbox'}
         badge={modifierOptionIsCombo(option) ? <Chip size="small" color="secondary" label="Combo" /> : null}
+        tag={option.badge?.trim() || undefined}
         includes={modifierOptionIsCombo(option) ? option.includes : undefined}
-        onPress={() => onChange(withGroupAnswer(groups, value, group.id, pressChoice(group, chosen, option.id)))}
+        onPress={() => change(withGroupAnswer(groups, value, group.id, pressChoice(group, chosen, option.id)))}
       />
     )
   }
   return (
     <Stack spacing={3} sx={{ mb: 2 }}>
-      {options.map((option) => (
-        <CardGroup key={option.name} label={option.name} hint="Choose one" required role="radiogroup">
+      {numbered ? <BuilderStepRow steps={steps} /> : null}
+      {options.map((option, index) => (
+        <CardGroup
+          key={option.name}
+          label={option.name}
+          hint="Choose one"
+          required
+          role="radiogroup"
+          step={numbered ? index + 1 : undefined}
+          answered={steps[index]?.answered}
+          anchorId={steps[index]?.anchorId}
+        >
           {option.values.map((choice) => {
             const variant = variantForOptionValue(variants, selections, option.name, choice)
             return (
@@ -347,21 +473,28 @@ export function ProductChoiceCards(props: ProductChoiceCardsProps) {
           })}
         </CardGroup>
       ))}
-      {groups.map((group) => {
+      {shown.map((group, index) => {
+        const step = steps[options.length + index]
         // A write-in (write-ins) is a text field among the cards: there is nothing to picture.
         if (modifierGroupIsWriteIn(group)) {
           return (
-            <ProductWriteInField
-              key={group.id}
-              group={group}
-              groups={groups}
-              variantId={variantId}
-              value={value}
-              onChange={onChange}
-              formatCents={formatCents}
-              formatAddOn={formatAddOn}
-              disabled={disabled}
-            />
+            <Box key={group.id} id={step?.anchorId} sx={{ scrollMarginTop: 80 }}>
+              {group.note ? (
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                  {group.note}
+                </Typography>
+              ) : null}
+              <ProductWriteInField
+                group={group}
+                groups={groups}
+                variantId={variantId}
+                value={value}
+                onChange={change}
+                formatCents={formatCents}
+                formatAddOn={formatAddOn}
+                disabled={disabled}
+              />
+            </Box>
           )
         }
         const chosen = value.filter((pick) => pick.groupId === group.id).map((pick) => pick.optionId)
@@ -372,6 +505,10 @@ export function ProductChoiceCards(props: ProductChoiceCardsProps) {
             hint={addOnGroupHint(group)}
             required={modifierGroupRequired(group)}
             role={group.max === 1 ? 'radiogroup' : 'group'}
+            step={numbered ? options.length + index + 1 : undefined}
+            answered={step?.answered}
+            note={group.note}
+            anchorId={step?.anchorId}
           >
             {group.options.map((option) => addOnCard(group, option, chosen))}
           </CardGroup>

@@ -677,7 +677,8 @@ private fun ItemSheetContent(model: RegisterModel, sheet: ItemSheet) {
         if (variant.soldOut()) Text("Sold out by the count. The sale may refuse it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
       }
     }
-    for (group in item.modifierGroups) {
+    // Only when: a group waits for the choice it goes with.
+    for (group in shownModifierGroups(item.modifierGroups, sheet.picks)) {
       if (group.isWriteIn()) {
         // A write-in (write-ins): the cashier types the answer the customer gives.
         WriteInField(group, item.modifierGroups, variant.id, sheet.picks, { money(it, model.currency) }, "pos-writein-${group.id}") {
@@ -700,7 +701,8 @@ private fun ItemSheetContent(model: RegisterModel, sheet: ItemSheet) {
                   on -> chosen - option.id
                   else -> chosen + option.id
                 }
-                model.sheet = sheet.copy(picks = others + mine.map { ModifierSelection(group.id, it) }, problem = null)
+                // Un-picking a choice takes the picks of the groups that went with it.
+                model.sheet = sheet.copy(picks = withoutHiddenPicks(item.modifierGroups, others + mine.map { ModifierSelection(group.id, it) }), problem = null)
               },
               label = { Text(if (option.isQuoted()) "${option.name} (priced in a quote)" else if (modifierOptionPriceCents(option, variant.id) > 0) "${option.name} +${money(modifierOptionPriceCents(option, variant.id), model.currency)}" else option.name) },
               leadingIcon = if (on) ({ Icon(AglynIcons.named("check"), null, Modifier.size(18.dp)) }) else null,

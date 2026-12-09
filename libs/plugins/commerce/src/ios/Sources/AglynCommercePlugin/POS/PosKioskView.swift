@@ -335,7 +335,8 @@ private struct KioskItemSheet: View {
             }
           }
         }
-        ForEach(item.modifierGroups, id: \.id) { group in
+        // Only when: a group waits for the choice it goes with.
+        ForEach(shownModifierGroups(item.modifierGroups, picks), id: \.id) { group in
           if group.isWriteIn {
             // A write-in (write-ins): the customer types the answer, such as the text to engrave.
             WriteInFieldSection(
@@ -416,6 +417,8 @@ private struct KioskItemSheet: View {
       if group.isSingle { picks.removeAll { $0.groupId == group.id } }
       picks.append(selection)
     }
+    // Un-picking a choice takes the picks of the groups that went with it.
+    picks = withoutHiddenPicks(item.modifierGroups, picks)
     problem = nil
   }
 

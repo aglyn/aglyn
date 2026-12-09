@@ -182,3 +182,34 @@ describe('the quantity a request carries into a quote', () => {
     expect(builderPicksLabel('Canopy', undefined, [])).toBe('Canopy')
   })
 })
+
+describe('the builder’s steps on the page', () => {
+  it('sends a group’s condition, its line and picture switch, and a choice’s tag', () => {
+    const groups: ProductModifierGroup[] = [
+      {
+        id: 'walls',
+        name: 'Walls',
+        min: 0,
+        max: 1,
+        online: true,
+        note: ' Pick the wall that shows off your brand ',
+        previewOnPick: true,
+        options: [{ id: 'back', name: 'Back wall', priceCents: 9000, badge: ' Most popular ' }],
+      },
+      {
+        id: 'print',
+        name: 'Wall print',
+        min: 1,
+        max: 1,
+        online: true,
+        showWhen: { groupId: 'walls', optionIds: ['back'] },
+        options: [{ id: 'one', name: 'One side', priceCents: 5000, badge: '  ' }],
+      },
+    ]
+    const [shownWalls, print] = publicModifierGroups({ modifierGroups: groups })
+    expect(shownWalls).toMatchObject({ note: 'Pick the wall that shows off your brand', previewOnPick: true })
+    expect(shownWalls.options[0].badge).toBe('Most popular')
+    expect(print.showWhen).toEqual({ groupId: 'walls', optionIds: ['back'] })
+    expect('badge' in print.options[0] || 'note' in print || 'previewOnPick' in print).toBe(false)
+  })
+})

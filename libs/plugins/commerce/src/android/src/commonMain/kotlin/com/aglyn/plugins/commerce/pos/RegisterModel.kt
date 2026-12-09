@@ -456,7 +456,11 @@ class RegisterModel(
   }
 
   fun open(item: PosItem, variant: PosVariant) {
-    val defaults = item.modifierGroups.filter { it.single() && it.required() && !it.isWriteIn() }.map { ModifierSelection(it.id, it.options.first().id) }
+    // A required one-choice group starts on its first choice, unless it waits for a choice not yet picked.
+    val defaults = withoutHiddenPicks(
+      item.modifierGroups,
+      item.modifierGroups.filter { it.single() && it.required() && !it.isWriteIn() }.map { ModifierSelection(it.id, it.options.first().id) },
+    )
     sheet = ItemSheet(item, variant.id, defaults, 1)
   }
 

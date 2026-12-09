@@ -566,7 +566,8 @@ struct ItemSheetView: View {
               }
             }
           }
-          ForEach(sheet.item.modifierGroups, id: \.id) { group in
+          // Only when: a group waits for the choice it goes with.
+          ForEach(shownModifierGroups(sheet.item.modifierGroups, sheet.picks), id: \.id) { group in
             if group.isWriteIn {
               // A write-in (write-ins): the cashier types the answer the customer gives.
               WriteInFieldSection(
@@ -660,6 +661,8 @@ struct ItemSheetView: View {
       if group.isSingle { sheet.picks.removeAll { $0.groupId == group.id } }
       sheet.picks.append(selection)
     }
+    // Un-picking a choice takes the picks of the groups that went with it.
+    sheet.picks = withoutHiddenPicks(sheet.item.modifierGroups, sheet.picks)
     sheet.problem = nil
     model.sheet = sheet
   }

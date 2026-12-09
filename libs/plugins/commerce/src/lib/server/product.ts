@@ -107,6 +107,11 @@ export interface PublicModifierGroup {
   maxLength?: number
   digitsOnly?: boolean
   nameOnOrder?: boolean
+  /** Offered only once one of these choices in an earlier group is picked. */
+  showWhen?: CommerceModel.ProductModifierGroupCondition
+  /** The line under the group's heading, and whether a pick becomes the main picture. */
+  note?: string
+  previewOnPick?: boolean
   options: Array<{
     id: string
     name: string
@@ -121,6 +126,8 @@ export interface PublicModifierGroup {
     includes?: string[]
     /** Priced in the shopper's quote, not at checkout: the card says so and checkout refuses it. */
     quoted?: boolean
+    /** The tag on the choice's card. */
+    badge?: string
   }>
 }
 
@@ -141,6 +148,11 @@ export function publicModifierGroups(
         }
       : {}),
     ...(group.nameOnOrder === true ? { nameOnOrder: true } : {}),
+    ...(group.showWhen
+      ? { showWhen: { groupId: group.showWhen.groupId, optionIds: [...group.showWhen.optionIds] } }
+      : {}),
+    ...(typeof group.note === 'string' && group.note.trim() ? { note: group.note.trim() } : {}),
+    ...(group.previewOnPick === true ? { previewOnPick: true } : {}),
     options: group.options.map((option) => ({
       id: option.id,
       name: option.name,
@@ -157,6 +169,7 @@ export function publicModifierGroups(
       ...(typeof option.note === 'string' && option.note.trim() ? { note: option.note.trim() } : {}),
       ...(CommerceModel.modifierOptionIsCombo(option) ? { includes: [...(option.includes ?? [])] } : {}),
       ...(CommerceModel.modifierOptionIsQuoted(option) ? { quoted: true } : {}),
+      ...(typeof option.badge === 'string' && option.badge.trim() ? { badge: option.badge.trim() } : {}),
     })),
   }))
 }

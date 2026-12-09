@@ -30,6 +30,8 @@ import {
   modifierGroupRequired,
   modifierOptionIsQuoted,
   modifierOptionPriceCents,
+  shownModifierGroups,
+  withoutHiddenPicks,
   writeInMaxLength,
   writeInProblem,
   type ModifierSelection,
@@ -160,7 +162,9 @@ export function addOnGroupHint(group: Pick<ProductModifierGroup, 'min' | 'max'>)
  * product that has add-ons on the website.
  */
 export function ProductAddOns(props: ProductAddOnsProps) {
-  const { groups, variantId, value, onChange, formatCents, formatAddOn, disabled } = props
+  const { groups, variantId, value, onChange: setValue, formatCents, formatAddOn, disabled } = props
+  // Only when: a group waits for its choice, and un-picking it takes its picks along.
+  const onChange = (next: ModifierSelection[]) => setValue(withoutHiddenPicks(groups, next))
   const priceLabel = (option: ProductModifierOption) => {
     if (modifierOptionIsQuoted(option)) return `${option.name} (priced in your quote)`
     const cents = modifierOptionPriceCents(option, variantId)
@@ -170,7 +174,7 @@ export function ProductAddOns(props: ProductAddOnsProps) {
   }
   return (
     <Stack spacing={1.5} sx={{ mb: 1.5 }}>
-      {groups.map((group) => {
+      {shownModifierGroups(groups, value).map((group) => {
         if (modifierGroupIsWriteIn(group)) {
           return (
             <ProductWriteInField

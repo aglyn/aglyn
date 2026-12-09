@@ -120,11 +120,19 @@ func modifierGroups(_ raw: Any?) -> [ProductModifierGroup] {
     } else {
       maxLength = nil
     }
+    // Only when: offered once one of these choices in an earlier group is picked.
+    var showWhen: ProductModifierGroupCondition?
+    if let stored = group["showWhen"] {
+      guard let condition = stored as? [String: Any], let parentID = condition["groupId"] as? String,
+        let optionIDs = condition["optionIds"] as? [String]
+      else { return [] }
+      showWhen = ProductModifierGroupCondition(groupId: parentID, optionIds: optionIDs)
+    }
     groups.append(
       ProductModifierGroup(
         digitsOnly: group["digitsOnly"] as? Bool, id: group["id"] as? String ?? "", kind: group["kind"] as? String, max: max,
         maxLength: maxLength, min: min, name: group["name"] as? String ?? "", nameOnOrder: group["nameOnOrder"] as? Bool,
-        online: group["online"] as? Bool, options: options))
+        online: group["online"] as? Bool, options: options, showWhen: showWhen))
   }
   return usableModifierGroups(groups)
 }

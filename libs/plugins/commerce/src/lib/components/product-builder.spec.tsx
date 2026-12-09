@@ -93,6 +93,8 @@ const CANOPY = {
 }
 
 beforeEach(() => {
+  // The builder keeps the build in the address: each test starts on a clean one.
+  window.history.replaceState(null, '', '/')
   mockSite.hostId = 'host-1'
   mockSite.pageData = { commerce: { product: CANOPY } }
   fetchMock.mockReset()
@@ -469,14 +471,14 @@ describe('a choice priced in your quote', () => {
     expect(within(pvc).queryByText('No extra charge')).toBeNull()
 
     fireEvent.click(card(/Aluminum frame/))
-    expect(screen.getByText('Total: $1,100.00', { selector: 'p.MuiTypography-subtitle1' })).toBeTruthy()
+    expect(screen.getByText('Total: $1,100.00', { selector: 'p.MuiTypography-h6' })).toBeTruthy()
     const mockup = button(MOCKUP_LABEL_DEFAULT)
     expect(mockup.className).not.toMatch(/MuiButton-contained/)
     expect(button('Buy now').disabled).toBe(false)
 
     fireEvent.click(pvc)
     // The total is unchanged: the window is priced in the quote.
-    expect(screen.getByText('Total: $1,100.00', { selector: 'p.MuiTypography-subtitle1' })).toBeTruthy()
+    expect(screen.getByText('Total: $1,100.00', { selector: 'p.MuiTypography-h6' })).toBeTruthy()
     expect(
       screen.getByText('Full wall with a PVC window is priced in your quote: use Get a free mockup.'),
     ).toBeTruthy()
