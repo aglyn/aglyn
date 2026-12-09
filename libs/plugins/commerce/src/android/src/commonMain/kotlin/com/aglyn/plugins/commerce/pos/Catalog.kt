@@ -2,6 +2,7 @@ package com.aglyn.plugins.commerce.pos
 
 import com.aglyn.contracts.ModifierSelection
 import com.aglyn.contracts.ProductModifierGroup
+import com.aglyn.contracts.ProductModifierGroupCondition
 import com.aglyn.contracts.ProductModifierOption
 import com.aglyn.contracts.Contracts
 import com.aglyn.contracts.ListFilterRequest
@@ -96,6 +97,14 @@ fun modifierGroupsFrom(raw: Any?): List<ProductModifierGroup> {
       maxLength = group["maxLength"].asDouble(),
       digitsOnly = group["digitsOnly"] as? Boolean,
       nameOnOrder = group["nameOnOrder"] as? Boolean,
+      // Only when: offered once one of these choices in an earlier group is picked.
+      showWhen = group["showWhen"]?.let { stored ->
+        val condition = stored.asMap() ?: return emptyList()
+        ProductModifierGroupCondition(
+          groupId = condition["groupId"] as? String ?: return emptyList(),
+          optionIds = condition["optionIds"].asList().map { it as? String ?: return emptyList() },
+        )
+      },
       options = group["options"].asList().map { item ->
         val option = item.asMap() ?: return emptyList()
         ProductModifierOption(

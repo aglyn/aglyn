@@ -96,7 +96,7 @@ describe('the Product page section', () => {
         pick={jest.fn()}
       />,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Picture & combo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Picture, tag & combo' }))
     fireEvent.blur(screen.getByRole('textbox', { name: 'Combo: what it includes' }), {
       target: { value: 'Side wall ×2\nCarry bag' },
     })
@@ -112,5 +112,47 @@ describe('the Product page section', () => {
         },
       ],
     })
+  })
+
+  it('sets a tag, the line under a heading, the picture switch and “Only show when”, and moves and copies a group', () => {
+    const groups = [
+      {
+        id: 'walls',
+        name: 'Walls',
+        min: 0,
+        max: 1,
+        online: true,
+        options: [
+          { id: 'none', name: 'No wall', priceCents: 0 },
+          { id: 'back', name: 'Back wall', priceCents: 9000 },
+        ],
+      },
+      { id: 'print', name: 'Wall print', min: 0, max: 1, online: true, options: [{ id: 'one', name: 'One side', priceCents: 0 }] },
+    ]
+    const update = jest.fn()
+    render(<ProductAddOnsFields modifierGroups={groups} options={[]} variants={[{ id: 'default' }]} update={update} pick={jest.fn()} />)
+    const last = () => update.mock.calls[update.mock.calls.length - 1][0].modifierGroups
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Picture, tag & combo' })[1])
+    fireEvent.blur(screen.getByRole('textbox', { name: 'Tag' }), { target: { value: 'Most popular' } })
+    expect(last()[0].options[1].badge).toBe('Most popular')
+
+    fireEvent.blur(screen.getAllByRole('textbox', { name: 'Line under the heading' })[0], {
+      target: { value: 'Pick the wall that shows off your brand' },
+    })
+    expect(last()[0].note).toBe('Pick the wall that shows off your brand')
+    fireEvent.click(screen.getAllByRole('switch', { name: 'Show the picked choice’s picture as the main picture' })[0])
+    expect(last()[0].previewOnPick).toBe(true)
+
+    // The first group has nothing above it to wait for; the second can wait for the walls.
+    expect(screen.getAllByRole('combobox', { name: 'Show this group' })).toHaveLength(1)
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Show this group' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Only with a choice in “Walls”' }))
+    expect(last()[1].showWhen).toEqual({ groupId: 'walls', optionIds: ['none', 'back'] })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Move Wall print up' }))
+    expect(last().map((group: { id: string }) => group.id)).toEqual(['print', 'walls'])
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate Walls' }))
+    expect(last().map((group: { name: string }) => group.name)).toEqual(['Walls', 'Walls (copy)', 'Wall print'])
   })
 })

@@ -3336,12 +3336,22 @@ data class ProductModifierGroup(
     val min: Double,
     val name: String,
     val nameOnOrder: Boolean? = null,
+    val note: String? = null,
     val online: Boolean? = null,
     val options: List<ProductModifierOption>,
+    val previewOnPick: Boolean? = null,
+    val showWhen: ProductModifierGroupCondition? = null,
+)
+
+@Serializable
+data class ProductModifierGroupCondition(
+    val groupId: String,
+    val optionIds: List<String>,
 )
 
 @Serializable
 data class ProductModifierOption(
+    val badge: String? = null,
     val fixedPriceCents: Map<String, Double>? = null,
     val id: String,
     val imageUrl: String? = null,

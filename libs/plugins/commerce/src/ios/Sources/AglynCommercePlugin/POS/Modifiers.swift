@@ -156,8 +156,63 @@ func modifierGroupsProblem(_ groups: [ProductModifierGroup]) -> String? {
       return "“\(group.name)” allows 1 to \(group.options.count) choices"
     }
     if group.min > group.max { return "“\(group.name)” requires more choices than it allows" }
+    if let problem = showWhenProblem(group, earlier: Array(groups.prefix { $0.id != group.id })) { return problem }
   }
   return nil
+}
+
+/*
+ * ONLY WHEN (`product-modifiers.ts`). A group may be offered only once a choice in an EARLIER group is picked
+ * (`showWhen`): a wall print only with a wall. A group not offered is not asked, its minimum does not hold, and a pick
+ * in it is refused, so the register agrees with the website and the server.
+ */
+
+/// Why a group's "Only show when" cannot be used, or nil when it can (`showWhenProblem`).
+private func showWhenProblem(_ group: ProductModifierGroup, earlier: [ProductModifierGroup]) -> String? {
+  guard let condition = group.showWhen else { return nil }
+  guard let parent = earlier.first(where: { $0.id == condition.groupId }), !parent.isWriteIn else {
+    return "“\(group.name)” can only depend on a group of choices above it"
+  }
+  let ids = condition.optionIds
+  if ids.isEmpty || Set(ids).count != ids.count || ids.contains(where: { id in !parent.options.contains { $0.id == id } }) {
+    return "Choose which “\(parent.name)” choices show “\(group.name)”"
+  }
+  return nil
+}
+
+/// Whether a group is offered with these picks (`modifierGroupShown`): always, or once a choice it waits for is picked
+/// in a group that is itself offered.
+func modifierGroupShown(_ group: ProductModifierGroup, _ groups: [ProductModifierGroup], _ picks: [ModifierSelection], depth: Int = 0)
+  -> Bool
+{
+  guard let condition = group.showWhen else { return true }
+  if depth > posMaxModifierGroups { return false }
+  guard let parent = groups.first(where: { $0.id == condition.groupId }),
+    modifierGroupShown(parent, groups, picks, depth: depth + 1)
+  else { return false }
+  return picks.contains { $0.groupId == parent.id && condition.optionIds.contains($0.optionId) }
+}
+
+/// The groups offered with these picks, in order (`shownModifierGroups`).
+func shownModifierGroups(_ groups: [ProductModifierGroup], _ picks: [ModifierSelection]) -> [ProductModifierGroup] {
+  groups.filter { modifierGroupShown($0, groups, picks) }
+}
+
+/// The picks with those in groups no longer offered taken out (`withoutHiddenPicks`): un-picking the wall takes the
+/// wall print with it.
+func withoutHiddenPicks(_ groups: [ProductModifierGroup], _ picks: [ModifierSelection]) -> [ModifierSelection] {
+  var kept = picks
+  for group in groups where !modifierGroupShown(group, groups, kept) {
+    kept.removeAll { $0.groupId == group.id }
+  }
+  return kept
+}
+
+/// What a pick in a group not offered says (`shownOnlyWithProblem`).
+private func shownOnlyWithProblem(_ group: ProductModifierGroup, _ groups: [ProductModifierGroup], _ productName: String) -> String {
+  let parent = groups.first { $0.id == group.showWhen?.groupId }
+  let names = (parent?.options ?? []).filter { group.showWhen?.optionIds.contains($0.id) == true }.map(\.name)
+  return "\(group.name) on \(productName) goes with \(names.isEmpty ? "another choice" : names.joined(separator: " or "))."
 }
 
 /// The product's groups, or none when they are malformed.
@@ -212,8 +267,14 @@ func resolveLineModifiers(
       return .refused(quotedPickRegisterProblem(quoted.name))
     }
   }
+  // Only when: a pick in a group not offered with these picks is refused.
+  for group in usable where !modifierGroupShown(group, usable, picks) && picks.contains(where: { $0.groupId == group.id }) {
+    return .refused(shownOnlyWithProblem(group, usable, productName))
+  }
   var modifiers: [LineModifier] = []
   for group in usable {
+    // A group not offered is not asked: its minimum does not hold.
+    if !modifierGroupShown(group, usable, picks) { continue }
     if group.isWriteIn {
       let option = group.options[0]
       let pick = picks.first { $0.groupId == group.id && $0.optionId == option.id }
@@ -241,9 +302,10 @@ func resolveLineModifiers(
 /// The modifiers a PAID line names (`soldLineModifiers`): every pick the product still offers, in group order, priced
 /// as it is now, with no minimum or maximum asked.
 func soldLineModifiers(_ groups: [ProductModifierGroup], _ raw: [ModifierSelection], variantID: String? = nil) -> [LineModifier] {
-  let picks = modifierSelectionFrom(raw)
+  let usable = usableModifierGroups(groups)
+  let picks = withoutHiddenPicks(usable, modifierSelectionFrom(raw))
   var modifiers: [LineModifier] = []
-  for group in usableModifierGroups(groups) {
+  for group in usable {
     for option in group.options {
       guard let pick = picks.first(where: { $0.groupId == group.id && $0.optionId == option.id }) else { continue }
       let text = group.isWriteIn ? cleanWriteIn(pick.text, maxLength: group.maxLength) : nil

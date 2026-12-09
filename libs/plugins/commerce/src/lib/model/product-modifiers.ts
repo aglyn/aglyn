@@ -61,6 +61,13 @@
  * never sold at $0. A quoted choice carries no price of its own (0, by
  * variant and by currency alike). A staff quote may name it, priced on a line
  * of its own ({@link resolveLineModifiers} with `allowQuoted`).
+ *
+ * ONLY WHEN (the builder's steps). A group may be offered only once a
+ * choice in an EARLIER group is picked (`showWhen`): a wall print only with
+ * a wall, a lining only with a jacket. A group not shown is not asked, its
+ * minimum does not hold, and a pick in it is refused, so the website, the
+ * register and every sale door agree on what the line can carry. Earlier
+ * only, so a chain of them always ends.
  *=========================================*/
 
 /** One choice in a modifier group. `priceCents` is added to the item, 0 for free. */
@@ -94,6 +101,17 @@ export interface ProductModifierOption {
    * one is never sold; it rides the free mockup request instead.
    */
   quoted?: boolean
+  /**
+   * A short tag on the choice's card: "Most popular", "10-year warranty".
+   * Display only; checked at save with the card's other fields.
+   */
+  badge?: string
+}
+
+/** A group offered only once one of these choices in an earlier group is picked. */
+export interface ProductModifierGroupCondition {
+  groupId: string
+  optionIds: string[]
 }
 
 /**
@@ -129,6 +147,18 @@ export interface ProductModifierGroup {
    * console makes new groups with it on.
    */
   online?: boolean
+  /**
+   * Offered only once one of these choices in an earlier group is picked
+   * ("Only show when"). Absent: always offered.
+   */
+  showWhen?: ProductModifierGroupCondition
+  /** A line under the group's heading on the product page: "Pick the wall for full branding". Display only. */
+  note?: string
+  /**
+   * The picked choice's picture becomes the product's main picture on the
+   * page, so the shopper sees what they built. Display only.
+   */
+  previewOnPick?: boolean
 }
 
 /** What a group is: choices to pick from, or a write-in the shopper types. */
@@ -331,6 +361,8 @@ export function modifierGroupsProblem(groups: unknown): string | null {
     if (group.online != null && typeof group.online !== 'boolean') {
       return `“${group.name}” is shown on the website or not`
     }
+    const conditionProblem = showWhenProblem(group, (groups as ProductModifierGroup[]).slice(0, groupIds.size - 1))
+    if (conditionProblem) return conditionProblem
     const { min, max } = group
     if (!Number.isInteger(min) || min < 0) return `“${group.name}” needs a minimum of 0 or more`
     if (!Number.isInteger(max) || max < 1 || max > options.length) {
@@ -339,6 +371,85 @@ export function modifierGroupsProblem(groups: unknown): string | null {
     if (min > max) return `“${group.name}” requires more choices than it allows`
   }
   return null
+}
+
+/**
+ * Why a group's "Only show when" cannot be saved, or null when it can: it
+ * names an earlier group of choices and some of that group's choices.
+ */
+function showWhenProblem(group: ProductModifierGroup, earlier: readonly ProductModifierGroup[]): string | null {
+  const condition = group.showWhen
+  if (condition == null) return null
+  const parent =
+    typeof condition === 'object' && typeof condition.groupId === 'string'
+      ? earlier.find((entry) => entry?.id === condition.groupId)
+      : undefined
+  if (!parent || modifierGroupIsWriteIn(parent)) {
+    return `“${group.name}” can only depend on a group of choices above it`
+  }
+  const ids = Array.isArray(condition.optionIds) ? condition.optionIds : []
+  if (
+    !ids.length ||
+    new Set(ids).size !== ids.length ||
+    ids.some((id) => !(parent.options ?? []).some((option) => option?.id === id))
+  ) {
+    return `Choose which “${parent.name}” choices show “${group.name}”`
+  }
+  return null
+}
+
+/**
+ * Whether a group is offered with these picks: always, or once a choice it
+ * depends on is picked in a group that is itself offered. A group that
+ * depends on one not in `groups` (a register-only group, on the website) is
+ * never offered there.
+ */
+export function modifierGroupShown(
+  group: Pick<ProductModifierGroup, 'showWhen'>,
+  groups: readonly ProductModifierGroup[],
+  picks: readonly Pick<ModifierSelection, 'groupId' | 'optionId'>[],
+  depth = 0,
+): boolean {
+  const condition = group.showWhen
+  if (!condition) return true
+  if (depth > POS_MAX_MODIFIER_GROUPS) return false
+  const parent = groups.find((entry) => entry.id === condition.groupId)
+  if (!parent || !modifierGroupShown(parent, groups, picks, depth + 1)) return false
+  return picks.some((pick) => pick.groupId === parent.id && condition.optionIds.includes(pick.optionId))
+}
+
+/** The groups offered with these picks, in order. */
+export function shownModifierGroups(
+  groups: readonly ProductModifierGroup[],
+  picks: readonly Pick<ModifierSelection, 'groupId' | 'optionId'>[],
+): ProductModifierGroup[] {
+  return groups.filter((group) => modifierGroupShown(group, groups, picks))
+}
+
+/**
+ * The picks with those in groups no longer offered taken out: un-picking
+ * the wall takes the wall print with it. Earlier groups first, so a chain
+ * clears in one pass.
+ */
+export function withoutHiddenPicks<P extends Pick<ModifierSelection, 'groupId' | 'optionId'>>(
+  groups: readonly ProductModifierGroup[],
+  picks: readonly P[],
+): P[] {
+  let kept = [...picks]
+  for (const group of groups) {
+    if (!modifierGroupShown(group, groups, kept)) kept = kept.filter((pick) => pick.groupId !== group.id)
+  }
+  return kept
+}
+
+/** The words that say what a hidden group goes with: "Wall print goes with Full wall or Half wall." */
+function shownOnlyWithProblem(group: ProductModifierGroup, groups: readonly ProductModifierGroup[], productName?: string): string {
+  const parent = groups.find((entry) => entry.id === group.showWhen?.groupId)
+  const names = (parent?.options ?? [])
+    .filter((option) => group.showWhen?.optionIds.includes(option.id))
+    .map((option) => option.name)
+  const choices = names.length ? names.join(' or ') : 'another choice'
+  return `${group.name}${productName ? ` on ${productName}` : ''} goes with ${choices}.`
 }
 
 /** How a variant is named in a choice's price list, in the editor and in an import file. */
@@ -367,7 +478,14 @@ export function modifierGroupRequired(group: ProductModifierGroup): boolean {
  * a shopper, never asked of one and never priced on an online order.
  */
 export function websiteModifierGroups(product: { modifierGroups?: unknown }): ProductModifierGroup[] {
-  return productModifierGroups(product).filter((group) => group.online === true)
+  // A group waiting on one the website does not offer is never offered there either.
+  const shown: ProductModifierGroup[] = []
+  for (const group of productModifierGroups(product)) {
+    if (group.online !== true) continue
+    if (group.showWhen && !shown.some((entry) => entry.id === group.showWhen?.groupId)) continue
+    shown.push(group)
+  }
+  return shown
 }
 
 /** Whether the website must ask a shopper a choice before the item goes in a cart. */
@@ -478,6 +596,12 @@ export function resolveLineModifiers(
       return refuse(`A choice on ${product.name} is no longer offered. Remove it and add it again.`)
     }
   }
+  for (const group of groups) {
+    // Only when: a pick in a group not offered with these picks is refused.
+    if (!modifierGroupShown(group, groups, picks) && picks.some((pick) => pick.groupId === group.id)) {
+      return refuse(shownOnlyWithProblem(group, groups, product.name))
+    }
+  }
   if (!options.allowQuoted) {
     // Priced in the quote, not here: never sold at $0.
     const quoted = quotedPicks(groups, picks)[0]
@@ -485,6 +609,8 @@ export function resolveLineModifiers(
   }
   const modifiers: OrderLineModifier[] = []
   for (const group of groups) {
+    // A group not offered is not asked: its minimum does not hold.
+    if (!modifierGroupShown(group, groups, picks)) continue
     if (modifierGroupIsWriteIn(group)) {
       // A write-in (write-ins): its answer is checked, cleaned and kept.
       const option = group.options[0]
@@ -547,9 +673,10 @@ export function soldLineModifiers(
   raw: unknown,
   variantId?: string | null,
 ): OrderLineModifier[] {
-  const picks = modifierSelectionFrom(raw)
+  const groups = productModifierGroups(product)
+  const picks = withoutHiddenPicks(groups, modifierSelectionFrom(raw))
   const modifiers: OrderLineModifier[] = []
-  for (const group of productModifierGroups(product)) {
+  for (const group of groups) {
     const writeIn = modifierGroupIsWriteIn(group)
     for (const option of group.options) {
       const pick = picks.find((entry) => entry.groupId === group.id && entry.optionId === option.id)

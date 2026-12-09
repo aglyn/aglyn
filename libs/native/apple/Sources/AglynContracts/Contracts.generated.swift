@@ -5142,10 +5142,13 @@ public struct ProductModifierGroup: Codable, Hashable, Sendable {
   public var min: Double
   public var name: String
   public var nameOnOrder: Bool?
+  public var note: String?
   public var online: Bool?
   public var options: [ProductModifierOption]
+  public var previewOnPick: Bool?
+  public var showWhen: ProductModifierGroupCondition?
 
-  public init(digitsOnly: Bool? = nil, id: String, kind: String? = nil, max: Double, maxLength: Double? = nil, min: Double, name: String, nameOnOrder: Bool? = nil, online: Bool? = nil, options: [ProductModifierOption]) {
+  public init(digitsOnly: Bool? = nil, id: String, kind: String? = nil, max: Double, maxLength: Double? = nil, min: Double, name: String, nameOnOrder: Bool? = nil, note: String? = nil, online: Bool? = nil, options: [ProductModifierOption], previewOnPick: Bool? = nil, showWhen: ProductModifierGroupCondition? = nil) {
     self.digitsOnly = digitsOnly
     self.id = id
     self.kind = kind
@@ -5154,12 +5157,26 @@ public struct ProductModifierGroup: Codable, Hashable, Sendable {
     self.min = min
     self.name = name
     self.nameOnOrder = nameOnOrder
+    self.note = note
     self.online = online
     self.options = options
+    self.previewOnPick = previewOnPick
+    self.showWhen = showWhen
+  }
+}
+
+public struct ProductModifierGroupCondition: Codable, Hashable, Sendable {
+  public var groupId: String
+  public var optionIds: [String]
+
+  public init(groupId: String, optionIds: [String]) {
+    self.groupId = groupId
+    self.optionIds = optionIds
   }
 }
 
 public struct ProductModifierOption: Codable, Hashable, Sendable {
+  public var badge: String?
   public var fixedPriceCents: [String: Double]?
   public var id: String
   public var imageUrl: String?
@@ -5170,7 +5187,8 @@ public struct ProductModifierOption: Codable, Hashable, Sendable {
   public var priceCentsByVariant: [String: Double]?
   public var quoted: Bool?
 
-  public init(fixedPriceCents: [String: Double]? = nil, id: String, imageUrl: String? = nil, includes: [String]? = nil, name: String, note: String? = nil, priceCents: Double, priceCentsByVariant: [String: Double]? = nil, quoted: Bool? = nil) {
+  public init(badge: String? = nil, fixedPriceCents: [String: Double]? = nil, id: String, imageUrl: String? = nil, includes: [String]? = nil, name: String, note: String? = nil, priceCents: Double, priceCentsByVariant: [String: Double]? = nil, quoted: Bool? = nil) {
+    self.badge = badge
     self.fixedPriceCents = fixedPriceCents
     self.id = id
     self.imageUrl = imageUrl

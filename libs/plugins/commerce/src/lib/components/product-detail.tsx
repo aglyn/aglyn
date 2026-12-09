@@ -196,6 +196,15 @@ const ProductChoiceCards = lazy(() => import('./product-choice-cards'))
  */
 const ProductBuilderMockup = lazy(() => import('./product-builder-mockup'))
 
+/**
+ * The builder's sticky summary bar: total, every pick, quantity and the buy
+ * buttons, in its own chunk: only a page that shows cards downloads it.
+ */
+const ProductBuilderSummary = lazy(() => import('./product-builder-summary'))
+
+/** The free-mockup button's words when the site builder typed none (as the mockup chunk's default). */
+const MOCKUP_LABEL_FALLBACK = 'Get a free mockup'
+
 /** The back-in-stock alert, only on a sold-out variant (split out for AGL-4205). */
 const ProductRestockNotify = lazy(() => import('./product-restock-notify'))
 
@@ -272,6 +281,84 @@ export function productPageAddOns(
   return checked.ok
     ? { ready: true, extraCents, quoted }
     : { ready: false, extraCents, quoted, ...(checked.error ? { error: checked.error } : {}) }
+}
+
+/**
+ * The picture the builder shows for the picks: in a group set to show its
+ * pick as the main picture, the picked choice's picture, the last such group
+ * winning. Empty when none applies, and the variant's own picture shows.
+ */
+export function builderPreviewImage(
+  groups: readonly CommerceModel.ProductModifierGroup[],
+  picks: readonly CommerceModel.ModifierSelection[],
+): string {
+  let preview = ''
+  for (const group of CommerceModel.shownModifierGroups(groups, picks)) {
+    if (group.previewOnPick !== true) continue
+    for (const option of group.options) {
+      if (option.imageUrl && picks.some((pick) => pick.groupId === group.id && pick.optionId === option.id)) {
+        preview = option.imageUrl
+      }
+    }
+  }
+  return preview
+}
+
+/** The address's prefixes for a build: `o.Size=10x10`, `a.<group>=<choice>.<choice>`. */
+const BUILD_OPTION_PREFIX = 'o.'
+const BUILD_ADD_ON_PREFIX = 'a.'
+
+/**
+ * The address with the build in it (the builder), so a link reopens the
+ * same picks: each option as picked and each group's choices, by id. Other
+ * parameters stay. A write-in's answer is never put in an address.
+ */
+export function builderSearch(
+  search: string,
+  selections: Readonly<Record<string, string>>,
+  picks: readonly CommerceModel.ModifierSelection[],
+  groups: readonly CommerceModel.ProductModifierGroup[],
+): string {
+  const params = new URLSearchParams(search)
+  for (const key of [...params.keys()]) {
+    if (key.startsWith(BUILD_OPTION_PREFIX) || key.startsWith(BUILD_ADD_ON_PREFIX)) params.delete(key)
+  }
+  for (const [name, value] of Object.entries(selections)) {
+    if (value) params.set(`${BUILD_OPTION_PREFIX}${name}`, value)
+  }
+  for (const group of groups) {
+    if (CommerceModel.modifierGroupIsWriteIn(group)) continue
+    const ids = picks.filter((pick) => pick.groupId === group.id).map((pick) => pick.optionId)
+    if (ids.length) params.set(`${BUILD_ADD_ON_PREFIX}${group.id}`, ids.join('.'))
+  }
+  const text = params.toString()
+  return text ? `?${text}` : ''
+}
+
+/**
+ * The build an address names, kept to what the product offers: option
+ * values it sells, choices its groups hold, no more per group than the
+ * group takes, and no pick in a group its choices do not show.
+ */
+export function builderFromSearch(
+  search: string,
+  product: Pick<Detail, 'options' | 'modifierGroups'>,
+): { selections: Record<string, string>; picks: CommerceModel.ModifierSelection[] } {
+  const params = new URLSearchParams(search)
+  const selections: Record<string, string> = {}
+  for (const option of product.options ?? []) {
+    const value = params.get(`${BUILD_OPTION_PREFIX}${option.name}`)
+    if (value && (option.values ?? []).includes(value)) selections[option.name] = value
+  }
+  const groups = product.modifierGroups ?? []
+  const picks: CommerceModel.ModifierSelection[] = []
+  for (const group of groups) {
+    if (CommerceModel.modifierGroupIsWriteIn(group)) continue
+    const named = (params.get(`${BUILD_ADD_ON_PREFIX}${group.id}`) ?? '').split('.')
+    const ids = group.options.map((option) => option.id).filter((id) => named.includes(id)).slice(0, group.max)
+    for (const optionId of ids) picks.push({ groupId: group.id, optionId })
+  }
+  return { selections, picks: CommerceModel.withoutHiddenPicks(groups, picks) }
 }
 
 /** The page's add-ons as {@link productPageAddOns} reads them. */
@@ -456,6 +543,8 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
     const [quantity, setQuantity] = useState(1)
     /** The add-ons picked (AGL-4100), ids only. */
     const [addOns, setAddOns] = useState<CommerceModel.ModifierSelection[]>([])
+    /** Each press of the summary bar's mockup button (cards): opens the request form. */
+    const [mockupSignal, setMockupSignal] = useState(0)
     /** Why the cart refused the line, when it did. */
     const [addRefusal, setAddRefusal] = useState('')
     /**
@@ -623,6 +712,25 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
           productPageAddOnsMinor(resolved, addOns, variant.id, shopper.amountMinor)
         : 0
     const addOnsKey = CommerceModel.modifierSelectionKey(addOns)
+
+    // The builder keeps the build in the address (cards): a shared link
+    // reopens it. Read once per product, then written on every pick.
+    const builderReadFor = useRef<string | null>(null)
+    useEffect(() => {
+      if (!cards || !hostId || !resolved || resolved.id === 'sample' || typeof window === 'undefined') return
+      if (builderReadFor.current !== resolved.id) {
+        builderReadFor.current = resolved.id
+        const named = builderFromSearch(window.location.search, resolved)
+        if (Object.keys(named.selections).length) setSelections((prev) => ({ ...prev, ...named.selections }))
+        if (named.picks.length) setAddOns(named.picks)
+        return
+      }
+      const next = builderSearch(window.location.search, variant?.options ?? selections, addOns, resolved.modifierGroups ?? [])
+      if (next !== window.location.search && (next || window.location.search)) {
+        window.history.replaceState(window.history.state, '', `${window.location.pathname}${next}${window.location.hash}`)
+      }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [cards, hostId, resolved?.id, variant?.id, addOnsKey])
 
     // The day to send with this variant: only when it asks for one and the
     // buyer chose a day (AGL-4043).
@@ -886,6 +994,8 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
       value ? resolved.mediaFacts?.[value]?.width : undefined
     const galleryValue =
       (activeImage !== null ? resolved.mediaUrls[activeImage] : undefined) ??
+      // The builder: a pick set to show as the main picture shows what was built.
+      ((cards && builderPreviewImage(resolved.modifierGroups ?? [], addOns)) || undefined) ??
       variant?.imageUrl ??
       resolved.mediaUrls[0]
     const galleryImage = photoSrc(galleryValue)
@@ -945,6 +1055,63 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
               : {}),
           }
         : null
+
+    // The buy buttons, in the row under the choices, or in the builder's summary bar.
+    const buyButtons = (
+      <>
+            {/* The cart bills once (AGL-4280): while this sale is a
+            subscription, Subscribe is the only way to buy it. */}
+        {subscribing ? null : (
+          <Button
+            variant="outlined"
+            color="primary"
+            size="large"
+            disabled={!hostId || !priced || variant?.soldOut || !pageAddOns.ready || quotedPicked}
+            onClick={handleAddToCart}
+          >
+            {added ? 'Added ✓' : 'Add to cart'}
+          </Button>
+        )}
+        <Button
+          variant="contained"
+          color="primary"
+          size="large"
+          disabled={
+            !hostId ||
+            !priced ||
+            status === 'sending' ||
+            variant?.soldOut ||
+            // A required add-on unanswered (AGL-4100).
+            !pageAddOns.ready ||
+            // A choice priced in the quote: the free mockup is the way on.
+            quotedPicked ||
+            // No payments on this deployment: the same 501 every time, so
+            // the control latches off rather than inviting a retry that
+            // cannot succeed (AGL-2019).
+            status === 'unconfigured' ||
+            // Asked but unanswered: the server would only refuse again.
+            (fulfillment.method === 'shipping' && shipCountries !== null && !shipTo) ||
+            (fulfillment.method === 'shipping' && askPostal && !shipPostal.trim()) ||
+            !fulfillment.ready ||
+            // Card reader hardware: both boxes ticked (AGL-4038).
+            (hardwareTermsAsked && !hardwareTermsAnswered(hardwareTerms))
+          }
+          onClick={handleBuy}
+          sx={{ flex: 1 }}
+        >
+          {variant?.soldOut
+            ? 'Sold out'
+            : status === 'sending'
+              ? // "Redirecting" is a lie once the form opens in place, and
+                // it is the shopper's only clue about what is about to
+                // happen to their page (AGL-1944).
+                nativeCheckout
+                ? 'Opening…'
+                : 'Redirecting…'
+              : buyLabel || (subscribing ? 'Subscribe' : 'Buy now')}
+        </Button>
+      </>
+    )
 
     return (
       <Box
@@ -1117,7 +1284,11 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
                 groups={showAddOns ? addOnGroups : []}
                 variantId={variant?.id}
                 value={addOns}
-                onChange={setAddOns}
+                onChange={(next) => {
+                  // A new pick shows its own picture, not the last thumbnail.
+                  setActiveImage(null)
+                  setAddOns(next)
+                }}
                 formatCents={shopper.formatBaseCents}
                 formatAddOn={shopper.formatAddOn}
                 formatVariant={shopper.formatVariant}
@@ -1206,6 +1377,47 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
               </Suspense>
             </Box>
           ) : null}
+          {cards ? (
+            // The builder's sticky bar: total, every pick, quantity and the buttons.
+            priced || offersMockup ? (
+              <Suspense fallback={null}>
+                <ProductBuilderSummary
+                  picks={{
+                    options: variant?.options ?? selections,
+                    optionOrder: presentedOptions.filter((option) => option.mode !== 'hidden').map((option) => option.name),
+                    groups: showAddOns ? addOnGroups : [],
+                    picks: addOns,
+                  }}
+                  total={priced ? shopper.format(shopperUnitMinor * quantity) : undefined}
+                  quantity={quantity}
+                  onQuantity={priced ? setQuantity : undefined}
+                  quantityDisabled={Boolean(variant?.soldOut)}
+                  note={
+                    !pageAddOns.ready && pageAddOns.error && !variant?.soldOut
+                      ? pageAddOns.error
+                      : quotedPicked
+                        ? productPageQuotedNote(pageAddOns.quoted, offersMockup ? (mockupLabel ?? '') : undefined)
+                        : undefined
+                  }
+                >
+                  {priced ? buyButtons : null}
+                  {offersMockup ? (
+                    <Button
+                      variant={priced && !quotedPicked ? 'text' : 'contained'}
+                      color="primary"
+                      size="large"
+                      // The form opens under the bar and stays open.
+                      aria-expanded={mockupSignal > 0}
+                      onClick={() => setMockupSignal((count) => count + 1)}
+                      sx={priced && !quotedPicked ? undefined : { flex: 1 }}
+                    >
+                      {mockupLabel?.trim() || MOCKUP_LABEL_FALLBACK}
+                    </Button>
+                  ) : null}
+                </ProductBuilderSummary>
+              </Suspense>
+            ) : null
+          ) : (
           <Box sx={{ display: priced ? 'flex' : 'none', gap: 1.5, alignItems: 'center', mb: 2 }}>
             <TextField
               label="Qty"
@@ -1223,63 +1435,14 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
               sx={{ width: (theme) => theme.spacing(12) }}
               slotProps={{ htmlInput: { inputMode: 'numeric' } }}
             />
-            {/* The cart bills once (AGL-4280): while this sale is a
-                subscription, Subscribe is the only way to buy it. */}
-            {subscribing ? null : (
-              <Button
-                variant="outlined"
-                color="primary"
-                size="large"
-                disabled={!hostId || !priced || variant?.soldOut || !pageAddOns.ready || quotedPicked}
-                onClick={handleAddToCart}
-              >
-                {added ? 'Added ✓' : 'Add to cart'}
-              </Button>
-            )}
-            <Button
-              variant="contained"
-              color="primary"
-              size="large"
-              disabled={
-                !hostId ||
-                !priced ||
-                status === 'sending' ||
-                variant?.soldOut ||
-                // A required add-on unanswered (AGL-4100).
-                !pageAddOns.ready ||
-                // A choice priced in the quote: the free mockup is the way on.
-                quotedPicked ||
-                // No payments on this deployment: the same 501 every time, so
-                // the control latches off rather than inviting a retry that
-                // cannot succeed (AGL-2019).
-                status === 'unconfigured' ||
-                // Asked but unanswered: the server would only refuse again.
-                (fulfillment.method === 'shipping' && shipCountries !== null && !shipTo) ||
-                (fulfillment.method === 'shipping' && askPostal && !shipPostal.trim()) ||
-                !fulfillment.ready ||
-                // Card reader hardware: both boxes ticked (AGL-4038).
-                (hardwareTermsAsked && !hardwareTermsAnswered(hardwareTerms))
-              }
-              onClick={handleBuy}
-              sx={{ flex: 1 }}
-            >
-              {variant?.soldOut
-                ? 'Sold out'
-                : status === 'sending'
-                  ? // "Redirecting" is a lie once the form opens in place, and
-                    // it is the shopper's only clue about what is about to
-                    // happen to their page (AGL-1944).
-                    nativeCheckout
-                    ? 'Opening…'
-                    : 'Redirecting…'
-                  : buyLabel || (subscribing ? 'Subscribe' : 'Buy now')}
-            </Button>
+            {buyButtons}
           </Box>
+          )}
           {/*
             The live price with add-ons (AGL-4100): one configured unit
             times the quantity, and what is still to choose.
           */}
-          {(addOnGroups.length || cards) && priced ? (
+          {addOnGroups.length && !cards && priced ? (
             <Box sx={{ mb: 2 }} aria-live="polite">
               <Typography variant="subtitle1" component="p">
                 {quantity > 1
@@ -1320,6 +1483,8 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
                 priced={priced && !quotedPicked}
                 canvas={!hostId}
                 hasRequestForm={hasRequestForm}
+                // The builder's bar carries the button.
+                openSignal={cards ? mockupSignal : undefined}
               >
                 {children}
               </ProductBuilderMockup>
