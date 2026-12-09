@@ -304,14 +304,17 @@ export function useProductPageState(input: ProductPageStateInput) {
     // page card that clips with `overflow: hidden` would stop it (and the
     // build bar) from sticking, so those ancestors are switched to `clip`
     // for as long as the builder is on the page.
-    const galleryColumnRef = useRef<HTMLDivElement | null>(null)
+    // A callback ref held in state, not a ref object: the column is not there
+    // on the first render (the page shows a skeleton while the product
+    // loads), and the effect below must run again when it arrives.
+    const [galleryColumn, galleryColumnRef] = useState<HTMLDivElement | null>(null)
     const [stickyTop, setStickyTop] = useState(16)
     // Pinned (cards, wide screens): square, and short enough to leave room for the thumbnails.
     const pinnedWidth = cards
       ? { xs: '100%', md: `min(100%, calc(100vh - ${stickyTop + 96}px))` }
       : '100%'
     useEffect(() => {
-      const column = galleryColumnRef.current
+      const column = galleryColumn
       if (!cards || !column) return
       let restore: () => void = () => undefined
       let unwatch: () => void = () => undefined
@@ -326,7 +329,7 @@ export function useProductPageState(input: ProductPageStateInput) {
         restore()
         unwatch()
       }
-    }, [cards])
+    }, [cards, galleryColumn])
 
     // The builder keeps the build in the address (cards): a shared link
     // reopens it. Read once per product, then written on every pick.

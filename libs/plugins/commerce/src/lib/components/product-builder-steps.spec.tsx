@@ -48,6 +48,11 @@ import {
 
 const mockSite: { hostId: string; pageData?: unknown } = { hostId: 'host-1' }
 
+jest.mock('./sticky-ancestors', () => {
+  const actual = jest.requireActual('./sticky-ancestors')
+  return { ...actual, watchStickyTopOffset: jest.fn(actual.watchStickyTopOffset) }
+})
+
 jest.mock('@aglyn/aglyn', () => ({
   ...jest.requireActual('@aglyn/aglyn'),
   useSite: () => mockSite,
@@ -374,6 +379,22 @@ describe('a product page built in steps', () => {
     fireEvent.click(within(bar).getByRole('button', { name: '2 picks ▾' }))
     expect(bar.getAttribute('data-open')).toBe('true')
     expect(within(bar).getByRole('button', { name: '2 picks ▴' }).getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('pins the picture once a product that loads after the page arrives', async () => {
+    // No product with the page: a skeleton first, the product from the server after.
+    mockSite.pageData = {}
+    ;(global as any).fetch = jest.fn(async (url: string) =>
+      String(url).startsWith('/api/commerce/product?')
+        ? { ok: true, status: 200, json: async () => ({ product: PRODUCT }) }
+        : { ok: false, status: 404, json: async () => ({}) },
+    )
+    const { watchStickyTopOffset } = jest.requireMock('./sticky-ancestors') as { watchStickyTopOffset: jest.Mock }
+    watchStickyTopOffset.mockClear()
+    render(<ProductDetail choiceStyle="cards" slug="tent" />)
+    await waitFor(() => radio(/10x10/))
+    // The header offset is watched for the picture column that arrived with the product.
+    await waitFor(() => expect(watchStickyTopOffset).toHaveBeenCalled())
   })
 
   it('keeps the build in the address and reopens it from a link', async () => {

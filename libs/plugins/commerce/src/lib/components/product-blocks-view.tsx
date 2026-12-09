@@ -417,14 +417,12 @@ export interface ProductGalleryProps {
 
 export const ProductGallery = forwardRef<HTMLDivElement, PieceProps<ProductGalleryProps>>((props, ref) => {
   const { pinned, thumbnails, sx: _sx, children: _children, ...rest } = props
-  const columnRef = useRef<HTMLDivElement | null>(null)
+  // In state, not a ref object: the effect runs again whenever the column itself changes.
+  const [column, setColumn] = useState<HTMLDivElement | null>(null)
   const [stickyTop, setStickyTop] = useState(16)
-  const page = useProductPage()
-  const ready = Boolean(page?.state.resolved)
   // Pinned: a page card that clips with `overflow: hidden` would stop the
   // picture sticking, so those ancestors are switched to `clip` while it is here.
   useEffect(() => {
-    const column = columnRef.current
     if (!pinned || !column) return
     let restore: () => void = () => undefined
     let unwatch: () => void = () => undefined
@@ -439,10 +437,10 @@ export const ProductGallery = forwardRef<HTMLDivElement, PieceProps<ProductGalle
       restore()
       unwatch()
     }
-  }, [pinned, ready])
+  }, [pinned, column])
   const setRefs = useCallback(
     (element: HTMLDivElement | null) => {
-      columnRef.current = element
+      setColumn(element)
       if (typeof ref === 'function') ref(element)
       else if (ref) ref.current = element
     },
