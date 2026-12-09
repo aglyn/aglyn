@@ -140,7 +140,17 @@ export interface ProductBuilderSummaryProps {
   children: ReactNode
 }
 
-/** The sticky bar: the total, a fold-out of every pick, and the buy buttons. */
+/** What the picks toggle says: "3 picks". */
+export function builderPicksLabel(count: number): string {
+  return count ? `${count} pick${count === 1 ? '' : 's'}` : 'More'
+}
+
+/**
+ * The sticky bar: the total, a fold-out of every pick, and the buy buttons.
+ * On a phone it is one row, the total beside the main button (the child
+ * marked `data-builder-primary`); the picks, the quantity and the other
+ * buttons open from the picks toggle, so the bar never covers the steps.
+ */
 export function ProductBuilderSummary(props: ProductBuilderSummaryProps) {
   const { picks, total, quantity, onQuantity, quantityDisabled, note, children } = props
   const lines = builderSummaryLines(picks)
@@ -151,30 +161,58 @@ export function ProductBuilderSummary(props: ProductBuilderSummaryProps) {
       elevation={6}
       aria-label="Your build"
       component="section"
-      sx={{
+      data-open={open ? 'true' : 'false'}
+      sx={(theme) => ({
         position: 'sticky',
         bottom: 0,
         zIndex: 2,
         mb: 2,
         px: 2,
         py: 1.5,
-        // Square at the screen's edge on a phone, as a bar; rounded in the column on a computer.
-        mx: { xs: -2, sm: 0 },
-        borderRadius: { xs: 0, sm: 1 },
-      }}
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        columnGap: 1,
+        rowGap: 1,
+        // A button label never breaks onto a second line.
+        '& .MuiButton-root': { whiteSpace: 'nowrap' },
+        borderRadius: 1,
+        [theme.breakpoints.down('sm')]: {
+          // Square at the screen's edge on a phone, as a bar.
+          mx: -2,
+          borderRadius: 0,
+          py: 1,
+          rowGap: 0.5,
+          '& [data-builder-head]': { order: -2, flex: '1 1 0', flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
+          '& [data-builder-primary]': { order: -1, flex: 'none', minHeight: 40, px: 2, py: 0.75 },
+          '& [data-builder-note]': { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
+          // Closed: only the total, the toggle and the main button.
+          '&[data-open="false"] [data-builder-more], &[data-open="false"] [data-builder-actions] > :not([data-builder-primary])': {
+            display: 'none',
+          },
+        },
+      })}
     >
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline', justifyContent: 'space-between' }}>
-        <Typography variant="h6" component="p" aria-live="polite">
+      <Box
+        data-builder-head=""
+        sx={{ flex: '1 1 100%', minWidth: 0, display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1 }}
+      >
+        <Typography variant="h6" component="p" aria-live="polite" sx={{ lineHeight: 1.3 }}>
           {total ? (quantity > 1 ? `Total for ${quantity}: ${total}` : `Total: ${total}`) : 'Your build'}
         </Typography>
-        {lines.length ? (
-          <Button size="small" aria-expanded={open} aria-controls={listId} onClick={() => setOpen((was) => !was)}>
-            {open ? 'Hide your picks' : `Your picks (${lines.length})`}
-          </Button>
-        ) : null}
-      </Stack>
-      <Collapse in={open} id={listId}>
-        <Box component="dl" sx={{ m: 0, mb: 1, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 1.5, rowGap: 0.25 }}>
+        <Button
+          size="small"
+          aria-expanded={open}
+          aria-controls={listId}
+          onClick={() => setOpen((was) => !was)}
+          // A computer shows the quantity and buttons already: the toggle is only for the picks.
+          sx={{ display: { xs: 'inline-flex', sm: lines.length ? 'inline-flex' : 'none' }, minWidth: 0, px: 0.5, ml: -0.5 }}
+        >
+          {`${builderPicksLabel(lines.length)} ${open ? '▴' : '▾'}`}
+        </Button>
+      </Box>
+      <Collapse in={open} id={listId} sx={{ flexBasis: '100%' }}>
+        <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 1.5, rowGap: 0.25 }}>
           {lines.map((line) => (
             <Box key={line.label} sx={{ display: 'contents' }}>
               <Typography component="dt" variant="body2" color="text.secondary">
@@ -188,14 +226,18 @@ export function ProductBuilderSummary(props: ProductBuilderSummaryProps) {
         </Box>
       </Collapse>
       {note ? (
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+        <Typography data-builder-note="" title={note} variant="body2" color="text.secondary" sx={{ flexBasis: '100%', minWidth: 0 }}>
           {note}
         </Typography>
       ) : null}
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 1 }}>
-        {onQuantity ? <QuantityStepper value={quantity} onChange={onQuantity} disabled={quantityDisabled} /> : null}
+      {onQuantity ? (
+        <Box data-builder-more="" sx={{ display: 'flex' }}>
+          <QuantityStepper value={quantity} onChange={onQuantity} disabled={quantityDisabled} />
+        </Box>
+      ) : null}
+      <Box data-builder-actions="" sx={{ display: 'contents' }}>
         {children}
-      </Stack>
+      </Box>
     </Paper>
   )
 }
