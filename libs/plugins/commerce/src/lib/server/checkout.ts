@@ -40,6 +40,7 @@ import {
 } from './carrier-shipping'
 import { readActiveMemberSession } from './membership'
 import { readStoreDay } from './store-day'
+import { storeOnlineOrdersPaused } from './online-orders-paused'
 import { readClientIp } from '@aglyn/aglyn/app-utils/request-ip'
 import { POS_HARDWARE_TAX_CODE } from '../model/pos-hardware'
 import { posHardwareTermsMetadata } from '../model/pos-hardware-terms'
@@ -215,6 +216,11 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
     // cart asks it, so a legacy document with no status still sells.
     if (!CommerceModel.productListedOnline(lifted)) {
       return res.status(404).json({ error: 'Unknown product' })
+    }
+    // The store has paused online orders: the page still shows the product,
+    // but Buy now takes nothing. Asked before anything is held.
+    if (await storeOnlineOrdersPaused(hostRef)) {
+      return res.status(409).json(CommerceModel.ONLINE_ORDERS_PAUSED_BODY)
     }
     const variant = variantId
       ? lifted.variants.find((item) => item.id === variantId)

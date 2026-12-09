@@ -71,6 +71,8 @@ export interface Detail {
   modifierGroups?: CommerceModel.ProductModifierGroup[]
   /** The page offers "Get a free mockup" (AGL-4205). */
   mockupRequests?: true
+  /** The store has paused online orders: prices show, nothing can be bought. */
+  onlineOrdersPaused?: true
 }
 
 /** What the page says where a variant with no price yet would show one (AGL-3676). */

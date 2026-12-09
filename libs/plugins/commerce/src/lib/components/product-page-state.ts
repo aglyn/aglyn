@@ -283,6 +283,10 @@ export function useProductPageState(input: ProductPageStateInput) {
       : { ready: true, extraCents: 0, quoted: [] as string[] }
     // A quoted pick (priced in the quote): the line is sent for a mockup, never bought at $0.
     const quotedPicked = pageAddOns.quoted.length > 0
+    // The store has paused online orders: everything shows, nothing is bought.
+    // The free mockup, where offered, becomes the way on, as for a quoted pick.
+    const ordersPaused = resolved?.onlineOrdersPaused === true
+    const buyBlocked = quotedPicked || ordersPaused
     const unitCents =
       typeof variant?.priceUsd === 'number'
         ? Math.round(variant.priceUsd * 100) + pageAddOns.extraCents
@@ -357,7 +361,7 @@ export function useProductPageState(input: ProductPageStateInput) {
     const handleAddToCart = async () => {
       // A required add-on unanswered is refused here, before any request
       // (AGL-4100); the button says so too.
-      if (!hostId || !resolved || !variant || !pageAddOns.ready || quotedPicked) return
+      if (!hostId || !resolved || !variant || !pageAddOns.ready || buyBlocked) return
       setAdded(false)
       setAddRefusal('')
       // Priced (AGL-1591's shape, completed): the resolved variant's price
@@ -417,7 +421,7 @@ export function useProductPageState(input: ProductPageStateInput) {
     }, [resolved?.id, variant?.id, quantity, billing, shipTo, shipPostal, coupon, fulfillment.signature, chosenUseDay, addOnsKey])
 
     const handleBuy = async () => {
-      if (!hostId || !resolved || !variant || status === 'sending' || !pageAddOns.ready || quotedPicked) return
+      if (!hostId || !resolved || !variant || status === 'sending' || !pageAddOns.ready || buyBlocked) return
       setStatus('sending')
       setMessage('')
       if (!attemptKey.current) {
@@ -713,6 +717,8 @@ export function useProductPageState(input: ProductPageStateInput) {
     addOnGroups,
     pageAddOns,
     quotedPicked,
+    ordersPaused,
+    buyBlocked,
     unitCents,
     shopperUnitMinor,
     addOnsKey,

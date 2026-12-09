@@ -709,7 +709,7 @@ export const ProductAddToCart = forwardRef<HTMLButtonElement, PieceProps<Product
       color="primary"
       size="large"
       data-builder-more=""
-      disabled={!s.hostId || s.variant?.soldOut || !s.pageAddOns.ready || s.quotedPicked}
+      disabled={!s.hostId || s.variant?.soldOut || !s.pageAddOns.ready || s.buyBlocked}
       onClick={s.handleAddToCart}
       sx={[{ whiteSpace: 'nowrap' }, ...nodeSxOf(props)]}
     >
@@ -727,7 +727,8 @@ function buyDisabled(s: ProductPageState): boolean {
     s.status === 'sending' ||
     Boolean(s.variant?.soldOut) ||
     !s.pageAddOns.ready ||
-    s.quotedPicked ||
+    // A choice priced in the quote, or online orders paused.
+    s.buyBlocked ||
     s.status === 'unconfigured' ||
     (s.fulfillment.method === 'shipping' && s.shipCountries !== null && !s.shipTo) ||
     (s.fulfillment.method === 'shipping' && s.askPostal && !s.shipPostal.trim()) ||
@@ -755,7 +756,7 @@ export const ProductBuyNow = forwardRef<HTMLButtonElement, PieceProps<ProductBut
       disabled={buyDisabled(s)}
       onClick={s.handleBuy}
       // The build bar keeps the main button beside the total on a phone.
-      {...(!s.quotedPicked ? { 'data-builder-primary': '' } : { 'data-builder-more': '' })}
+      {...(!s.buyBlocked ? { 'data-builder-primary': '' } : { 'data-builder-more': '' })}
       sx={[{ whiteSpace: 'nowrap', flex: 1 }, ...nodeSxOf(props)]}
     >
       {s.variant?.soldOut
@@ -790,8 +791,9 @@ export const ProductMockupButton = forwardRef<HTMLButtonElement, PieceProps<Prod
       />
     ) : null
   }
-  // A priced product's button sits beside Buy now; otherwise it is the main action.
-  const main = !s.priced || s.quotedPicked
+  // A priced product's button sits beside Buy now; otherwise (no price, a
+  // quoted pick, online orders paused) it is the main action.
+  const main = !s.priced || s.buyBlocked
   return (
     <Button
       ref={ref}
@@ -1016,7 +1018,9 @@ export const ProductNotes = forwardRef<HTMLDivElement, PieceProps<object>>((prop
   const offersMockup = canvas ? s.view.mockupRequests === true || page!.hasRequestForm : s.offersMockup
   const note = !s.priced
     ? 'Not on sale yet — check back soon.'
-    : !s.pageAddOns.ready && s.pageAddOns.error && !s.variant?.soldOut
+    : s.ordersPaused
+      ? CommerceModel.onlineOrdersPausedNote(offersMockup ? (page!.labels.mockup ?? '') : undefined)
+      : !s.pageAddOns.ready && s.pageAddOns.error && !s.variant?.soldOut
       ? s.pageAddOns.error
       : s.quotedPicked
         ? productPageQuotedNote(s.pageAddOns.quoted, offersMockup ? (page!.labels.mockup ?? '') : undefined)
