@@ -552,6 +552,10 @@ describe('Upgrade with nothing on file', () => {
     await waitFor(() =>
       expect(profileAction('create-setup-intent')).toHaveLength(1),
     )
+    // The form says why it opens on a bank account (the card fee is off).
+    await waitFor(() =>
+      expect(dialog.textContent).toContain('We recommend a bank account.'),
+    )
     await pressIn(dialog, 'Save')
     await waitFor(() =>
       expect(profileAction('finalize-card-setup')).toHaveLength(1),
