@@ -46,6 +46,7 @@ import PosDayTotalsCard from './console/pos-ops/pos-day-totals-card.component'
 import PosShiftHistoryCard from './console/pos-ops/pos-shift-history-card.component'
 import PosStaffPinsCard from './console/pos-ops/pos-staff-pins-card.component'
 import PaymentMethodsCard from './console/payment-methods-card.component'
+import OnlineOrdersCard from './console/online-orders-card.component'
 import ProductsHubCard from './console/products-hub-card.component'
 import QuoteSettingsCard from './console/quote-settings-card.component'
 import RecoveryQueueCard from './console/recovery-queue-card.component'
@@ -276,6 +277,9 @@ function sectionBody(
     case 'checkout':
       return settingsPage(section, hostId, [
         <StoreSettingsCard key="store" hostId={hostId} />,
+        // Pause online orders, store-wide: the site keeps showing every
+        // product, and in-person sales, invoices and quotes keep working.
+        <OnlineOrdersCard key="online-orders" hostId={hostId} />,
         // Which other currencies shoppers see and pay in (AGL-4248), beside
         // the store currency above.
         <CurrenciesCard key="currencies" hostId={hostId} />,

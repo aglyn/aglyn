@@ -23,6 +23,7 @@ import { firebaseAdmin } from '@aglyn/tenant-data-admin'
 import { isDocumentId } from '@aglyn/tenant-data-admin/server/document-id'
 import { cartCookieName, mintCartId, readCartId } from './cart-cookie'
 import { readStoreDay } from './store-day'
+import { storeOnlineOrdersPaused } from './online-orders-paused'
 import { planCheckoutShippingWithCarriers } from './carrier-shipping'
 import {
   checkoutAmountMinor,
@@ -146,6 +147,15 @@ export const cartHandler: PluginApiHandler = async (req, res) => {
       } else if (action === 'remove') {
         cart.lines = CommerceModel.removeCartLine(cart, line)
       } else {
+        // The store has paused online orders: nothing new goes in a basket.
+        // A line already held stays removable, and `set` may lower it.
+        const growing =
+          line.quantity > 0 &&
+          (action === 'add' ||
+            !cart.lines.some((held) => CommerceModel.cartLineKey(held) === CommerceModel.cartLineKey(line)))
+        if (growing && (await storeOnlineOrdersPaused(hostRef))) {
+          return res.status(409).json(CommerceModel.ONLINE_ORDERS_PAUSED_BODY)
+        }
         // A product sold in person only (AGL-4060) never enters a basket: it
         // answers as no product at all, as its page does. A line already in
         // the cart stays removable and resolves as unavailable below.

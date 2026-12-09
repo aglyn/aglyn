@@ -94,6 +94,12 @@ export interface PublicProductDetail {
    * from the product.
    */
   modifierGroups?: PublicModifierGroup[]
+  /**
+   * The store has paused online orders (`settings/store.onlineOrdersPaused`):
+   * the page shows the product and its prices but offers nothing to buy.
+   * Absent: orders are open. Display-only; every sale door asks again.
+   */
+  onlineOrdersPaused?: true
 }
 
 /** An add-on group as the product page shows it (AGL-4100). */
@@ -202,7 +208,7 @@ export function publicFixedPrices(raw: unknown): Record<string, number> | undefi
 export function toPublicProductDetail(
   id: string,
   product: ReturnType<typeof CommerceModel.liftLegacyProduct>,
-  options: { timeZone?: string | null } = {},
+  options: { timeZone?: string | null; onlineOrdersPaused?: boolean } = {},
 ): PublicProductDetail {
   const asksUseDate = productAsksUseDateAnywhere(product)
   const modifierGroups = publicModifierGroups(product)
@@ -240,6 +246,7 @@ export function toPublicProductDetail(
       ? { subscriptionOptional: true }
       : {}),
     ...(modifierGroups.length ? { modifierGroups } : {}),
+    ...(options.onlineOrdersPaused ? { onlineOrdersPaused: true as const } : {}),
   }
 }
 
@@ -283,13 +290,13 @@ export const productHandler: PluginApiHandler = async (req, res) => {
   }
   try {
     const firestore = firebaseAdmin.app().firestore()
-    const snapshot = await firestore
-      .collection('hosts')
-      .doc(hostId)
-      .collection('products')
-      .where('slug', '==', slug)
-      .limit(1)
-      .get()
+    const hostRef = firestore.collection('hosts').doc(hostId)
+    // The store's settings ride the same round trip, for whether online
+    // orders are paused: the page learns it with the product, no second call.
+    const [snapshot, storeSettings] = await Promise.all([
+      hostRef.collection('products').where('slug', '==', slug).limit(1).get(),
+      hostRef.collection('settings').doc('store').get(),
+    ])
     const docSnapshot = snapshot.docs[0]
     const raw = docSnapshot?.data() as any
     // A product sold in person only (AGL-4060) has no page online: the same
@@ -300,11 +307,14 @@ export const productHandler: PluginApiHandler = async (req, res) => {
     const product = CommerceModel.liftLegacyProduct(raw)
     // The store's calendar, only for a product that asks for a use day.
     const timeZone = productAsksUseDateAnywhere(product)
-      ? (await readStoreDay(firestore.collection('hosts').doc(hostId))).timeZone
+      ? (await readStoreDay(hostRef)).timeZone
       : null
     const detail = await withProductImageFacts(
       hostId,
-      toPublicProductDetail(docSnapshot.id, product, { timeZone }),
+      toPublicProductDetail(docSnapshot.id, product, {
+        timeZone,
+        onlineOrdersPaused: CommerceModel.onlineOrdersPaused(storeSettings.data?.() ?? null),
+      }),
     )
     res.setHeader(
       'Cache-Control',
