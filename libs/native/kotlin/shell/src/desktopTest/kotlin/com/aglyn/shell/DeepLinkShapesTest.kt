@@ -16,6 +16,8 @@ class DeepLinkShapesTest {
   private val pluginRoutes = listOf(
     NativeDeepLink("commerce", "commerce.orders-page", "/products/orders", "commerce.orders"),
     NativeDeepLink("commerce", "commerce.products-page", "/products", "commerce.products"),
+    NativeDeepLink("commerce", "commerce.catalog-page", "/products/catalog", "commerce.products"),
+    NativeDeepLink("commerce", "commerce.product-link", "/products/catalog?product=:productId", "commerce.product"),
     NativeDeepLink("commerce", "commerce.order-link", "/products/orders?order=:orderId", "commerce.order"),
     NativeDeepLink("commerce", "commerce.quote-link", "/products/orders?quote=:quote", "commerce.quote"),
     NativeDeepLink("commerce", "commerce.returns-page", "/products/returns", "commerce.returns"),
@@ -48,6 +50,8 @@ class DeepLinkShapesTest {
       "/acme/hosts/shop/products/orders?order=" to screen("commerce.orders", *site, "order" to ""),
       "/acme/hosts/shop/products/returns?return=r%201" to screen("commerce.return", *site, "return" to "r 1", "returnId" to "r 1"),
       "/acme/hosts/shop/products/returns" to screen("commerce.returns", *site),
+      "/acme/hosts/shop/products/catalog" to screen("commerce.products", *site),
+      "/acme/hosts/shop/products/catalog?product=p1" to screen("commerce.product", *site, "product" to "p1", "productId" to "p1"),
       "/acme/hosts/shop/products/shipping" to screen("commerce.shipping", *site),
       "/acme/hosts/shop/products/notifications" to screen("commerce.notifications", *site),
       // No native screen: the shell's nearest answer, never a listing or an order.

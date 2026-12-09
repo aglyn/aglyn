@@ -497,7 +497,7 @@
           "tabs": ["commerce.orders-tab", "commerce.products-tab"],
           "widgets": ["commerce.today", "commerce.sales-trend", "commerce.to-ship", "commerce.glance", "commerce.needs-you", "commerce.newest-site-users", "commerce.quote-from-request", "commerce.quote-from-contact", "commerce.new-store-tax"],
           "quickActions": ["commerce.orders-to-ship", "commerce.new-product", "commerce.scan"],
-          "deepLinks": ["commerce.orders-page", "commerce.products-page", "commerce.order-link", "commerce.quote-link", "commerce.returns-page", "commerce.return-link", "commerce.shipping-page", "commerce.notifications-page", "commerce.pos-page", "commerce.tap-to-pay-link", "commerce.reservations.link", "commerce.settingsPayments.link", "commerce.settingsCheckout.link", "commerce.settingsTaxes.link", "commerce.settingsChannels.link", "commerce.settings.link", "commerce.subscriptions.link", "commerce.subscription.link"]
+          "deepLinks": ["commerce.orders-page", "commerce.products-page", "commerce.catalog-page", "commerce.product-link", "commerce.order-link", "commerce.quote-link", "commerce.returns-page", "commerce.return-link", "commerce.shipping-page", "commerce.notifications-page", "commerce.pos-page", "commerce.tap-to-pay-link", "commerce.reservations.link", "commerce.settingsPayments.link", "commerce.settingsCheckout.link", "commerce.settingsTaxes.link", "commerce.settingsChannels.link", "commerce.settings.link", "commerce.subscriptions.link", "commerce.subscription.link"]
         }
       },
       "requiredPersonEraser": true,
