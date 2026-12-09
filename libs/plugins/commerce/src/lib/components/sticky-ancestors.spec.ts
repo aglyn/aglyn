@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { releaseClippingAncestors, stickyTopOffset } from './sticky-ancestors'
+import { releaseClippingAncestors, stickyTopOffset, watchStickyTopOffset } from './sticky-ancestors'
 
 describe('releaseClippingAncestors', () => {
   const originalCss = (window as { CSS?: unknown }).CSS
@@ -85,6 +85,47 @@ describe('stickyTopOffset', () => {
     const header = document.querySelector('header') as HTMLElement
     header.getBoundingClientRect = () => ({ top: 0, bottom: 64, height: 64 }) as DOMRect
     expect(stickyTopOffset(document)).toBe(80)
+  })
+
+  const place = (selector: string, top: number, height: number) => {
+    const element = document.querySelector(selector) as HTMLElement
+    element.getBoundingClientRect = () => ({ top, bottom: top + height, height }) as DOMRect
+  }
+
+  it('counts a sticky header where it settles, under an announcement bar', () => {
+    // A 37 px bar holds the header down on load; scrolled, it sits at its own top: 0.
+    document.body.innerHTML = '<div id="bar"></div><header style="position: sticky; top: 0px"></header>'
+    place('header', 37, 81)
+    expect(stickyTopOffset(document)).toBe(97)
+  })
+
+  it('adds a sticky header’s own top to its height', () => {
+    document.body.innerHTML = '<header style="position: sticky; top: 8px"></header>'
+    place('header', 120, 60)
+    expect(stickyTopOffset(document)).toBe(84)
+  })
+
+  it('ignores a sticky header that never sticks to the top, and a bar fixed along the bottom', () => {
+    document.body.innerHTML =
+      '<header style="position: sticky; top: auto"></header><div role="banner" style="position: fixed; bottom: 0"></div>'
+    place('header', 0, 60)
+    place('[role="banner"]', window.innerHeight - 50, 50)
+    expect(stickyTopOffset(document)).toBe(16)
+  })
+
+  it('measures again when the window resizes, and stops when asked', () => {
+    document.body.innerHTML = '<header style="position: sticky; top: 0px"></header>'
+    place('header', 0, 64)
+    const seen: number[] = []
+    const stop = watchStickyTopOffset(document, (offset) => seen.push(offset))
+    place('header', 0, 100)
+    window.dispatchEvent(new Event('resize'))
+    // An unchanged offset is not reported twice.
+    window.dispatchEvent(new Event('resize'))
+    stop()
+    place('header', 0, 40)
+    window.dispatchEvent(new Event('resize'))
+    expect(seen).toEqual([80, 116])
   })
 
   it('ignores a header that scrolls away', () => {
