@@ -365,10 +365,11 @@ export interface QuoteStoreSettings {
  * server prices the line; a free one is its name alone.
  */
 export function quoteModifierOptionLabel(
-  option: Pick<ProductModifierOption, 'name' | 'priceCents' | 'priceCentsByVariant'>,
+  option: Pick<ProductModifierOption, 'name' | 'priceCents' | 'priceCentsByVariant' | 'quoted'>,
   variantId: string | null | undefined,
   money: (cents: number) => string,
 ): string {
+  if (option.quoted === true) return `${option.name} (priced in your quote)`
   const cents = modifierOptionPriceCents(option, variantId)
   return cents ? `${option.name} (+${money(cents)})` : option.name
 }
@@ -921,7 +922,8 @@ export function priceQuoteCatalogLine(
   if (!request.included && !variantHasPrice(variant)) {
     return { ok: false, error: `Set a price for ${product.name} before quoting it.` }
   }
-  const chosen = resolveLineModifiers(product, request.modifiers, variant.id)
+  // A choice priced in the quote rides the line's label; staff price it on a line of its own.
+  const chosen = resolveLineModifiers(product, request.modifiers, variant.id, { allowQuoted: true })
   if (!chosen.ok) return { ok: false, error: chosen.error ?? `Check the choices on ${product.name}.` }
   const variantLabel = lineLabelWithModifiers(variantOptionsLabel(variant.options), chosen.modifiers)
   return {

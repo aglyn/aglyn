@@ -52,6 +52,15 @@
  * pick ({@link cleanWriteIn}) and prints on the line as "Engraving: For
  * Sam". With write-ins and required size groups, one variant sells a set
  * of pieces in any combination of sizes, with no cap on combinations.
+ *
+ * PRICED IN YOUR QUOTE. A choice marked `quoted` has no price the shop has
+ * published yet: a wall, a window, a heavier frame. Its card says "Priced in
+ * your quote", the running total leaves it out, and the pick rides the free
+ * mockup request, where the shop prices it. No sale door sells it: a line
+ * with a quoted pick is refused at the cart, checkout and register, so it is
+ * never sold at $0. A quoted choice carries no price of its own (0, by
+ * variant and by currency alike). A staff quote may name it, priced on a line
+ * of its own ({@link resolveLineModifiers} with `allowQuoted`).
  *=========================================*/
 
 /** One choice in a modifier group. `priceCents` is added to the item, 0 for free. */
@@ -79,6 +88,12 @@ export interface ProductModifierOption {
    * choice with any is shown as a combo whose contents fold out.
    */
   includes?: string[]
+  /**
+   * Priced in the shopper's quote, not at checkout: the shop has not
+   * published a price for it. Valid only with no price at all. A pick of
+   * one is never sold; it rides the free mockup request instead.
+   */
+  quoted?: boolean
 }
 
 /**
@@ -193,6 +208,39 @@ export function writeInProblem(
   if (group.digitsOnly && !/^[0-9]+$/.test(typed)) return `${group.name} takes numbers only.`
   return null
 }
+/** Whether a choice is priced in the shopper's quote rather than at checkout. */
+export function modifierOptionIsQuoted(option: Pick<ProductModifierOption, 'quoted'> | null | undefined): boolean {
+  return option?.quoted === true
+}
+
+/** What a sale door says when a line carries a quoted pick (website). */
+export function quotedPickWebsiteProblem(optionName: string): string {
+  return `${optionName} is priced in your quote: use Get a free mockup.`
+}
+
+/** What the register says when a line carries a quoted pick. */
+export function quotedPickRegisterProblem(optionName: string): string {
+  return `${optionName} is priced in a quote: make a quote for it instead.`
+}
+
+/**
+ * The quoted choices among the picks, in group order: those the shop prices
+ * in the quote rather than at checkout.
+ */
+export function quotedPicks(
+  groups: readonly ProductModifierGroup[],
+  picks: readonly Pick<ModifierSelection, 'groupId' | 'optionId'>[],
+): ProductModifierOption[] {
+  const quoted: ProductModifierOption[] = []
+  for (const group of groups) {
+    for (const option of group.options) {
+      if (!modifierOptionIsQuoted(option)) continue
+      if (picks.some((pick) => pick.groupId === group.id && pick.optionId === option.id)) quoted.push(option)
+    }
+  }
+  return quoted
+}
+
 /** Whether a choice is a combo: it lists what it includes (AGL-4205). */
 export function modifierOptionIsCombo(option: Pick<ProductModifierOption, 'includes'>): boolean {
   return (
@@ -255,6 +303,20 @@ export function modifierGroupsProblem(groups: unknown): string | null {
       const price = option.priceCents
       if (!modifierPriceIsValid(price)) {
         return `“${option.name}” needs a price of $0 to $1,000`
+      }
+      if (option.quoted != null && typeof option.quoted !== 'boolean') {
+        return `“${option.name}” is priced in a quote or not`
+      }
+      if (option.quoted === true) {
+        if (modifierGroupIsWriteIn(group)) return `“${option.name}” is a write-in and cannot be priced in a quote`
+        const prices = [
+          price,
+          ...Object.values(option.priceCentsByVariant ?? {}),
+          ...Object.values(option.fixedPriceCents ?? {}),
+        ]
+        if (prices.some((cents) => cents !== 0)) {
+          return `“${option.name}” is priced in your quote, so it takes no price: set it to $0 or turn off Priced in your quote`
+        }
       }
       const byVariant = option.priceCentsByVariant
       if (byVariant != null) {
@@ -321,6 +383,7 @@ export function modifierOptionPriceCents(
   option: Pick<ProductModifierOption, 'priceCents' | 'priceCentsByVariant'>,
   variantId?: string | null,
 ): number {
+  if ((option as Pick<ProductModifierOption, 'quoted'>).quoted === true) return 0
   const byVariant = variantId ? option.priceCentsByVariant?.[variantId] : undefined
   return typeof byVariant === 'number' && Number.isFinite(byVariant) ? byVariant : option.priceCents
 }
@@ -334,6 +397,18 @@ export interface ResolvedLineModifiers {
   extraCents: number
   /** What to fix, when not `ok`. */
   error?: string
+}
+
+/** How {@link resolveLineModifiers} treats a quoted pick. */
+export interface ResolveLineModifiersOptions {
+  /**
+   * Keep quoted picks (a staff quote, the product page's own check): they
+   * add nothing and are priced elsewhere. Absent: a quoted pick is refused,
+   * so no sale door sells it at $0.
+   */
+  allowQuoted?: boolean
+  /** What a refused quoted pick says; the register's words when absent. */
+  quotedProblem?: (optionName: string) => string
 }
 
 /** The picks a request names, as ids only, bounded; nothing for a value that is not a list. */
@@ -383,6 +458,7 @@ export function resolveLineModifiers(
   product: { name?: string; modifierGroups?: unknown },
   raw: unknown,
   variantId?: string | null,
+  options: ResolveLineModifiersOptions = {},
 ): ResolvedLineModifiers {
   const refuse = (error: string): ResolvedLineModifiers => ({
     ok: false,
@@ -401,6 +477,11 @@ export function resolveLineModifiers(
     if (!group || !group.options.some((option) => option.id === pick.optionId)) {
       return refuse(`A choice on ${product.name} is no longer offered. Remove it and add it again.`)
     }
+  }
+  if (!options.allowQuoted) {
+    // Priced in the quote, not here: never sold at $0.
+    const quoted = quotedPicks(groups, picks)[0]
+    if (quoted) return refuse((options.quotedProblem ?? quotedPickRegisterProblem)(quoted.name))
   }
   const modifiers: OrderLineModifier[] = []
   for (const group of groups) {
@@ -450,6 +531,7 @@ export function resolveWebsiteLineModifiers(
     { name: product.name, modifierGroups: websiteModifierGroups(product) },
     raw,
     variantId,
+    { quotedProblem: quotedPickWebsiteProblem },
   )
 }
 

@@ -38,7 +38,11 @@
 
 process.env.TOKEN_SIGNING_SECRET = 'download-spec-secret'
 
-import { downloadHandler, mintDownloadToken } from './download'
+import {
+  digitalDownloadLinks,
+  downloadHandler,
+  mintDownloadToken,
+} from './download'
 import type { PluginApiRequest, PluginApiResponse } from '@aglyn/aglyn/server'
 
 const docs = new Map<string, Record<string, any>>()
@@ -549,5 +553,189 @@ describe('AGL-2847 · the redirect lands on a link that expires', () => {
     expect(result.status).toBe(404)
     expect(result.redirectedTo).toBe('')
     expect(storedOrder().downloadAttempts).toBeUndefined()
+  })
+})
+
+// ---------------------------------------------------------------------------
+
+/**
+ * A product with several files (AGL-4277).
+ *
+ * The route always took a `file` index and no buyer link ever carried one, so
+ * a buyer of twelve photos could reach the first. These follow the links the
+ * receipt and the account page are now given, through the real handler.
+ */
+describe('a product with several files (AGL-4277)', () => {
+  const FILES = [
+    { url: 'https://files.example/one.jpg', fileName: 'one.jpg' },
+    { url: 'https://files.example/two.jpg', fileName: 'two.jpg' },
+    { url: 'https://files.example/three.jpg', fileName: '' },
+  ]
+
+  function seedFiles(downloadLimit?: number) {
+    docs.set(`hosts/${HOST}/products/prod-pdf`, {
+      name: 'Race day photos',
+      type: 'digital',
+      variants: [{ id: 'default', priceUsd: 75 }],
+      digitalFiles: FILES,
+      ...(downloadLimit === undefined ? {} : { downloadLimit }),
+    })
+  }
+
+  function links() {
+    return digitalDownloadLinks({
+      origin: 'https://shop.example',
+      hostId: HOST,
+      orderId: ORDER,
+      productId: 'prod-pdf',
+      files: FILES,
+    })
+  }
+
+  /** Follows a link as a browser would, optionally with its query edited. */
+  async function follow(url: string, edit: Record<string, string> = {}) {
+    const { res, result } = makeResponse()
+    const query = {
+      ...Object.fromEntries(new URL(url).searchParams),
+      ...edit,
+    }
+    await downloadHandler(
+      {
+        method: 'GET',
+        query,
+        body: {},
+        headers: {},
+        cookies: {},
+        socket: {},
+      } as unknown as PluginApiRequest,
+      res,
+    )
+    return result
+  }
+
+  beforeEach(() => seedFiles())
+
+  it('builds one link per file, labeled with the file name', () => {
+    const built = links()
+    expect(built.map((link) => [link.fileIndex, link.fileName])).toEqual([
+      [0, 'one.jpg'],
+      [1, 'two.jpg'],
+      [2, ''],
+    ])
+    expect(new Set(built.map((link) => link.url)).size).toBe(3)
+    for (const link of built) {
+      expect(link.url).toContain(
+        `https://shop.example/api/commerce/download?hostId=${HOST}`,
+      )
+      expect(new URL(link.url).searchParams.get('file')).toBe(
+        String(link.fileIndex),
+      )
+    }
+  })
+
+  it('still builds a first-file link for a product with no file yet', () => {
+    const [only, ...rest] = digitalDownloadLinks({
+      origin: '',
+      hostId: HOST,
+      orderId: ORDER,
+      productId: 'prod-pdf',
+      files: [],
+    })
+    expect(rest).toEqual([])
+    expect(only.fileIndex).toBe(0)
+    expect(only.url.startsWith('/api/commerce/download?')).toBe(true)
+  })
+
+  it('serves each link its own file', async () => {
+    const served: string[] = []
+    for (const link of links()) {
+      const result = await follow(link.url)
+      expect(result.status).toBe(302)
+      served.push(result.redirectedTo)
+    }
+    expect(served).toEqual(FILES.map((file) => file.url))
+  })
+
+  it('refuses a link whose file index was changed', async () => {
+    const [first, second] = links()
+    for (const file of ['1', '2', '7']) {
+      const result = await follow(first.url, { file })
+      expect(result.status).toBe(403)
+      expect(result.redirectedTo).toBe('')
+    }
+    expect((await follow(second.url, { file: '0' })).status).toBe(403)
+    expect(storedOrder().downloadAttempts).toBeUndefined()
+  })
+
+  it('refuses a link moved to another product of the same order', async () => {
+    const [first] = links()
+    const result = await follow(first.url, { productId: 'prod-other' })
+    expect(result.status).toBe(403)
+    expect(storedOrder().downloadAttempts).toBeUndefined()
+  })
+
+  it('refuses a file index that is not a whole number', async () => {
+    const [first] = links()
+    for (const file of ['1.5', '-1', 'abc', '']) {
+      expect((await follow(first.url, { file })).status).toBe(400)
+    }
+  })
+
+  it('answers "no file" for a signed index the product no longer holds', async () => {
+    const built = links()
+    docs.set(`hosts/${HOST}/products/prod-pdf`, {
+      ...docs.get(`hosts/${HOST}/products/prod-pdf`),
+      digitalFiles: FILES.slice(0, 1),
+    })
+    expect((await follow(built[2].url)).status).toBe(404)
+  })
+
+  /**
+   * Receipts mailed before per-file links hold an order-wide token and no
+   * `file`. They keep opening the first file, and nothing else.
+   */
+  it('honours an order-wide token for the first file only', async () => {
+    const legacy =
+      `https://shop.example/api/commerce/download?hostId=${HOST}` +
+      `&orderId=${ORDER}&productId=prod-pdf&token=${mintDownloadToken(HOST, ORDER)}`
+    const first = await follow(legacy)
+    expect(first.status).toBe(302)
+    expect(first.redirectedTo).toBe(FILES[0].url)
+    expect((await follow(legacy, { file: '1' })).status).toBe(403)
+  })
+
+  it('counts the download limit per file', async () => {
+    seedFiles(2)
+    const [first, second] = links()
+    expect((await follow(second.url)).status).toBe(302)
+    expect((await follow(second.url)).status).toBe(302)
+    // The second file is spent; the first has not been touched.
+    expect((await follow(second.url)).status).toBe(429)
+    expect((await follow(first.url)).status).toBe(302)
+    expect(storedOrder().downloadAttempts).toEqual({
+      'prod-pdf': 1,
+      'prod-pdf:1': 2,
+    })
+  })
+
+  it('carries on from the count an order held before per-file limits', async () => {
+    seedFiles(2)
+    docs.set(`hosts/${HOST}/orders/${ORDER}`, {
+      ...storedOrder(),
+      downloadAttempts: { 'prod-pdf': 2 },
+    })
+    const [first, second] = links()
+    expect((await follow(first.url)).status).toBe(429)
+    expect((await follow(second.url)).status).toBe(302)
+  })
+
+  it('refuses every file of a refunded order', async () => {
+    docs.set(`hosts/${HOST}/orders/${ORDER}`, {
+      ...storedOrder(),
+      status: 'refunded',
+    })
+    for (const link of links()) {
+      expect((await follow(link.url)).status).toBe(403)
+    }
   })
 })

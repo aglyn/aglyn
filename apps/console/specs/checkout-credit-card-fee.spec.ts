@@ -220,7 +220,10 @@ const previewQuery = () => {
 }
 
 let funding = 'credit'
+let brand = 'visa'
 let state = 'TX'
+let firstIntentStatus = 'succeeded'
+let surchargeConfirm: 'succeeded' | 'requires_action' | 'declined' = 'succeeded'
 
 const upcomingQueries = () =>
   stripeCalls.filter((entry) => entry.href.includes('/invoices/upcoming')).map((entry) => new URL(entry.href).searchParams)
@@ -228,7 +231,10 @@ const upcomingQueries = () =>
 beforeEach(() => {
   stripeCalls = []
   funding = 'credit'
+  brand = 'visa'
   state = 'TX'
+  firstIntentStatus = 'succeeded'
+  surchargeConfirm = 'succeeded'
   mockAttemptDocs.clear()
   mockDocs.clear()
   mockUpdates.length = 0
@@ -249,7 +255,28 @@ beforeEach(() => {
       }
     }
     if (/\/payment_methods\/pm_saved_1/.test(href)) {
-      return { ok: true, json: async () => ({ id: 'pm_saved_1', type: 'card', card: { funding } }) }
+      return { ok: true, json: async () => ({ id: 'pm_saved_1', type: 'card', card: { funding, brand } }) }
+    }
+    if (/\/v1\/payment_intents$/.test(href)) {
+      return { ok: true, json: async () => ({ id: 'pi_surcharge', status: 'requires_confirmation' }) }
+    }
+    if (/\/invoices\/in_first\/attach_payment$/.test(href)) {
+      return { ok: true, json: async () => ({ id: 'in_first', status: 'open' }) }
+    }
+    if (/\/payment_intents\/pi_surcharge\/confirm$/.test(href)) {
+      if (surchargeConfirm === 'declined') {
+        return { ok: false, status: 402, json: async () => ({ error: { code: 'card_declined' } }) }
+      }
+      return {
+        ok: true,
+        json: async () => ({ id: 'pi_surcharge', status: surchargeConfirm, client_secret: 'pi_surcharge_secret' }),
+      }
+    }
+    if (/\/payment_intents\/pi_surcharge\/cancel$/.test(href)) {
+      return { ok: true, json: async () => ({ id: 'pi_surcharge', status: 'canceled' }) }
+    }
+    if (/\/payment_intents\/pi_invoice\/confirm$/.test(href)) {
+      return { ok: true, json: async () => ({ id: 'pi_invoice', status: 'succeeded' }) }
     }
     if (/\/products\/search/.test(href)) {
       return { ok: true, json: async () => ({ data: [{ id: 'prod_card_fee' }] }) }
@@ -275,12 +302,14 @@ beforeEach(() => {
         status: 'active',
         latest_invoice: {
           id: 'in_first',
+          customer: 'cus_test_1',
           subtotal: 2575,
           tax: 170,
           total: 2745,
+          amount_remaining: 2745,
           currency: 'usd',
           automatic_tax: { status: 'complete' },
-          payment_intent: { status: 'succeeded' },
+          payment_intent: { id: 'pi_invoice', status: firstIntentStatus },
         },
       }),
     }
@@ -337,6 +366,60 @@ describe('the credit card fee is charged on the first invoice', () => {
     await post(loadCheckout(), {})
     expect(subscribeBody()?.get('add_invoice_items[0][price_data][product]')).toBeNull()
     expect(subscribeBody()?.get('metadata[credit_card_fee_cents]')).toBeNull()
+  })
+
+  it('is not charged on an American Express card', async () => {
+    brand = 'amex'
+    await post(loadCheckout(), {})
+    expect(subscribeBody()?.get('add_invoice_items[0][price_data][product]')).toBeNull()
+  })
+})
+
+describe('an invoice carrying the fee is paid with the fee flagged as a surcharge', () => {
+  const posted = (pattern: RegExp) => stripeCalls.filter((call) => call.method === 'POST' && pattern.test(call.href))
+
+  it('pays the first invoice with our own PaymentIntent, attached before it is confirmed', async () => {
+    firstIntentStatus = 'requires_confirmation'
+    const response = await post(loadCheckout(), {})
+    expect(response.status).toBe(200)
+    const [intent] = posted(/\/v1\/payment_intents$/)
+    expect(intent.body.get('amount')).toBe('2745')
+    expect(intent.body.get('amount_details[surcharge][amount]')).toBe('75')
+    expect(intent.body.get('customer')).toBe('cus_test_1')
+    expect(intent.body.get('payment_method')).toBe('pm_saved_1')
+    expect(intent.body.get('confirm')).toBeNull()
+    const order = stripeCalls.map((call) => call.href)
+    const attachAt = order.findIndex((href) => href.endsWith('/invoices/in_first/attach_payment'))
+    const confirmAt = order.findIndex((href) => href.endsWith('/payment_intents/pi_surcharge/confirm'))
+    expect(attachAt).toBeGreaterThan(-1)
+    expect(confirmAt).toBeGreaterThan(attachAt)
+    // Stripe's own invoice intent is never confirmed.
+    expect(posted(/\/payment_intents\/pi_invoice\/confirm$/)).toHaveLength(0)
+    expect(await response.json()).not.toHaveProperty('declined')
+  })
+
+  it('hands a 3-D Secure challenge on our intent to the page', async () => {
+    firstIntentStatus = 'requires_confirmation'
+    surchargeConfirm = 'requires_action'
+    const body = await (await post(loadCheckout(), {})).json()
+    expect(body.requiresAction).toBe(true)
+    expect(body.paymentClientSecret).toBe('pi_surcharge_secret')
+  })
+
+  it('reports a decline and cancels our intent', async () => {
+    firstIntentStatus = 'requires_confirmation'
+    surchargeConfirm = 'declined'
+    const body = await (await post(loadCheckout(), {})).json()
+    expect(body.declined).toBe(true)
+    expect(posted(/\/payment_intents\/pi_surcharge\/cancel$/)).toHaveLength(1)
+  })
+
+  it('confirms the invoice intent as before when there is no fee', async () => {
+    firstIntentStatus = 'requires_confirmation'
+    funding = 'debit'
+    await post(loadCheckout(), {})
+    expect(posted(/\/v1\/payment_intents$/)).toHaveLength(0)
+    expect(posted(/\/payment_intents\/pi_invoice\/confirm$/)).toHaveLength(1)
   })
 })
 

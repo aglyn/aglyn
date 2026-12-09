@@ -9,6 +9,28 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.43.0 — 2026-12-08
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.42.2...v1.43.0)
+
+### Added
+
+- **commerce:** add-on choices priced in your quote (#3071)
+- **billing:** pay an invoice carrying the card fee with a flagged surcharge
+
+### Fixed
+
+- **billing:** surcharge payment asks for 3-D Secure through the shared helper
+- **pricing:** the Pricing frames draw the shared storage row ([AGL-2075](https://linear.app/aglyn/issue/AGL-2075))
+- **page-review:** a link to the workspace's own-named domain is not off the site
+- **commerce:** a digital product with several files delivers every file ([AGL-4277](https://linear.app/aglyn/issue/AGL-4277))
+
+### Documentation
+
+- **commerce:** use the American spelling in the several-files download wording ([AGL-4277](https://linear.app/aglyn/issue/AGL-4277))
+
+1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
+
 ## v1.42.2 — 2026-12-08
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/2a883bd0e...v1.42.2)

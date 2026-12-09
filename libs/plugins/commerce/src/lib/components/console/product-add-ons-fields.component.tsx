@@ -157,6 +157,26 @@ export function withCurrencyPrice(
 }
 
 /**
+ * A choice switched to "Priced in your quote" or back. Switched on, it loses
+ * every price it had (its own, by option and by currency): the shop prices it
+ * in the quote, and a priced quoted choice cannot be saved.
+ */
+export function withQuoted(
+  option: CommerceModel.ProductModifierOption,
+  quoted: boolean,
+): CommerceModel.ProductModifierOption {
+  const { quoted: _was, priceCentsByVariant, fixedPriceCents, ...rest } = option
+  if (!quoted) {
+    return {
+      ...rest,
+      ...(priceCentsByVariant ? { priceCentsByVariant } : {}),
+      ...(fixedPriceCents ? { fixedPriceCents } : {}),
+    }
+  }
+  return { ...rest, priceCents: 0, quoted: true }
+}
+
+/**
  * A choice with its card changed (AGL-4205): its picture, its note, or what
  * it includes as a combo, typed one item per line. A cleared field is
  * dropped, never stored as `undefined`.
@@ -336,7 +356,9 @@ export const ProductAddOnsFields = memo(function ProductAddOnsFields(
           'printing on a canopy, or a milk in a latte. Each can be free or add to the price, and can ' +
           'cost more on a larger size. Show a group on the website to offer it on the product’s page; ' +
           'the register offers every group. A write-in asks the customer to type an answer, such as ' +
-          'a name to print, an engraving or a cake message, and puts it on the order.'}
+          'a name to print, an engraving or a cake message, and puts it on the order. A choice ' +
+          'priced in your quote has no price yet: the customer can pick it and send it with a free ' +
+          'mockup request, and it cannot be bought until you quote it.'}
       </Typography>
       {modifierGroups.map((group, groupIndex) => (
         <Box
@@ -438,17 +460,31 @@ export const ProductAddOnsFields = memo(function ProductAddOnsFields(
                       sx={{ flex: 1, minWidth: (theme) => theme.spacing(20) }}
                     />
                     <TextField
+                      // Remounted when the switch below clears the price.
+                      key={option.quoted ? 'quoted' : 'priced'}
                       label="Adds ($)"
                       size="small"
-                      defaultValue={dollarsFromCents(option.priceCents)}
-                      placeholder="0.00"
+                      disabled={option.quoted === true}
+                      defaultValue={option.quoted ? '' : dollarsFromCents(option.priceCents)}
+                      placeholder={option.quoted ? 'In quote' : '0.00'}
                       onBlur={(event) =>
                         editOption(groupIndex, optionIndex, { priceCents: centsFromDollars(event.target.value) })
                       }
                       sx={{ width: (theme) => theme.spacing(15) }}
                       slotProps={{ htmlInput: { inputMode: 'decimal' } }}
                     />
-                    {variesByVariant ? (
+                    <FormControlLabel
+                      control={
+                        <Switch
+                          checked={option.quoted === true}
+                          onChange={(event) =>
+                            replaceOption(groupIndex, optionIndex, withQuoted(option, event.target.checked))
+                          }
+                        />
+                      }
+                      label="Priced in your quote"
+                    />
+                    {variesByVariant && !option.quoted ? (
                       <Button
                         size="small"
                         aria-expanded={byVariantOpen}
@@ -459,7 +495,7 @@ export const ProductAddOnsFields = memo(function ProductAddOnsFields(
                         {byLabel}
                       </Button>
                     ) : null}
-                    {others.length ? (
+                    {others.length && !option.quoted ? (
                       <Button
                         size="small"
                         aria-expanded={currenciesShown}
@@ -490,7 +526,7 @@ export const ProductAddOnsFields = memo(function ProductAddOnsFields(
                     </IconButton>
                   </Stack>
                   {variesByVariant ? (
-                    <Collapse in={byVariantOpen} unmountOnExit>
+                    <Collapse in={byVariantOpen && !option.quoted} unmountOnExit>
                       <Stack spacing={1} sx={{ pl: 2, pt: 1.5 }}>
                         <Typography variant="caption" color="text.secondary">
                           {`What “${option.name || 'this choice'}” adds on each. Leave one blank to use ` +
@@ -529,7 +565,7 @@ export const ProductAddOnsFields = memo(function ProductAddOnsFields(
                     </Collapse>
                   ) : null}
                   {others.length && currencies ? (
-                    <Collapse in={currenciesShown} unmountOnExit>
+                    <Collapse in={currenciesShown && !option.quoted} unmountOnExit>
                       <Stack spacing={1} sx={{ pl: 2, pt: 1.5 }}>
                         <Typography variant="caption" color="text.secondary">
                           {`What “${choiceLabel}” adds in each currency. Leave one blank to convert ` +

@@ -42,7 +42,13 @@ data class AddOnChoiceDraft(
   val imageUrl: String = "",
   val note: String = "",
   val includes: String = "",
+  /** Priced in your quote: no price yet, so it is never sold, only sent with a free mockup request. */
+  val quoted: Boolean = false,
 )
+
+/** A choice switched to "Priced in your quote" or back: switched on, it loses every price it had (the console's `withQuoted`). */
+fun AddOnChoiceDraft.withQuoted(on: Boolean): AddOnChoiceDraft =
+  if (on) copy(quoted = true, price = "", byVariant = emptyMap()) else copy(quoted = false)
 
 /** A choice's note, at most this long (the console's `PRODUCT_CHOICE_NOTE_MAX`). */
 const val PRODUCT_CHOICE_NOTE_MAX = 160
@@ -141,6 +147,7 @@ fun addOnDrafts(data: Map<String, Any?>): List<AddOnGroupDraft> =
           imageUrl = option["imageUrl"] as? String ?: "",
           note = option["note"] as? String ?: "",
           includes = (option["includes"] as? List<*>).orEmpty().filterIsInstance<String>().joinToString("\n"),
+          quoted = option["quoted"] == true,
         )
       },
     )
@@ -167,8 +174,9 @@ fun addOnGroups(drafts: List<AddOnGroupDraft>): List<ProductModifierGroup> =
         ProductModifierOption(
           id = choice.id,
           name = choice.name,
-          priceCents = addOnCents(choice.price) ?: -1.0,
-          priceCentsByVariant = byVariant.ifEmpty { null },
+          priceCents = if (choice.quoted) 0.0 else addOnCents(choice.price) ?: -1.0,
+          priceCentsByVariant = if (choice.quoted) null else byVariant.ifEmpty { null },
+          quoted = if (choice.quoted) true else null,
         )
       },
     )
@@ -225,6 +233,11 @@ fun addOnsJson(drafts: List<AddOnGroupDraft>, stored: JsonElement?): JsonArray {
           val byVariant = option.priceCentsByVariant
           if (byVariant.isNullOrEmpty()) choice.remove("priceCentsByVariant")
           else choice["priceCentsByVariant"] = JsonObject(byVariant.mapValues { JsonPrimitive(it.value.toLong()) })
+          // Priced in your quote: no price of its own in any currency either.
+          if (option.quoted == true) {
+            choice["quoted"] = JsonPrimitive(true)
+            choice.remove("fixedPriceCents")
+          } else choice.remove("quoted")
           // The picture card, as the console's `withChoiceCard` writes it: each kept only when it says something.
           val card = choiceCards[group.id to option.id]
           if (card != null) {

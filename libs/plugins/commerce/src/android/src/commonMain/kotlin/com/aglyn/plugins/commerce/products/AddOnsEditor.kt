@@ -214,19 +214,21 @@ private fun ChoiceFields(context: NativePluginContext, draft: ProductDraft, choi
         modifier = Modifier.weight(1f).testTag("addon-choice-name-$tag"),
       )
       OutlinedTextField(
-        choice.price, { update(choice.copy(price = it)) }, label = { Text("Adds") }, prefix = { Text("$") }, placeholder = { Text("0.00") }, singleLine = true,
+        choice.price, { update(choice.copy(price = it)) }, label = { Text("Adds") }, prefix = { Text("$") },
+        placeholder = { Text(if (choice.quoted) "In quote" else "0.00") }, singleLine = true, enabled = !choice.quoted,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.width(120.dp).testTag("addon-choice-price-$tag"),
       )
       val label = "Remove ${choice.name.ifBlank { "choice" }}"
       WithTooltip(label) { IconButton(onClick = remove) { Icon(AglynIcons.named("close"), contentDescription = label) } }
     }
+    SwitchLine("Priced in your quote", choice.quoted, "addon-choice-quoted-$tag") { update(choice.withQuoted(it)) }
     Row(horizontalArrangement = Arrangement.spacedBy(space(1f))) {
-      if (draft.variants.size > 1) {
+      if (draft.variants.size > 1 && !choice.quoted) {
         TextButton(onClick = { byVariantOpen = !byVariantOpen }, modifier = Modifier.testTag("addon-choice-by-variant-$tag")) { Text(priceByLabel(draft.options)) }
       }
       TextButton(onClick = { cardOpen = !cardOpen }, modifier = Modifier.testTag("addon-choice-card-$tag")) { Text("Picture & combo") }
     }
-    if (draft.variants.size > 1) {
+    if (draft.variants.size > 1 && !choice.quoted) {
       if (byVariantOpen) {
         Column(Modifier.padding(start = space(2f)), verticalArrangement = Arrangement.spacedBy(space(0.5f))) {
           Text(

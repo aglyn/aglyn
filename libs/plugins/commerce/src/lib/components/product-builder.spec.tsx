@@ -139,6 +139,7 @@ describe('the cards’ rules', () => {
     const money = (cents: number) => `$${(cents / 100).toFixed(2)}`
     expect(addOnPriceLabel(4500, money)).toBe('+$45.00')
     expect(addOnPriceLabel(0, money)).toBe('No extra charge')
+    expect(addOnPriceLabel(0, money, true)).toBe('Priced in your quote')
   })
 })
 
@@ -434,5 +435,64 @@ describe('the picks a request form reads', () => {
       answer: 'Mug',
       value: JSON.stringify({ productId: 'mug' }),
     })
+  })
+})
+
+describe('a choice priced in your quote', () => {
+  const QUOTED = {
+    ...CANOPY,
+    mockupRequests: true,
+    modifierGroups: [
+      ...CANOPY.modifierGroups,
+      {
+        id: 'windows',
+        name: 'Window walls',
+        min: 0,
+        max: 1,
+        online: true,
+        options: [{ id: 'pvc', name: 'Full wall with a PVC window', priceCents: 0, quoted: true }],
+      },
+    ],
+  }
+  const requestForm = (
+    <form aria-label="Mockup request">
+      <ProductOptionsField name="product" label="Your canopy" required />
+    </form>
+  )
+
+  it('labels the card, leaves the total alone, steps the buttons back and sends the pick with the mockup', async () => {
+    mockSite.pageData = { commerce: { product: QUOTED } }
+    const { container } = render(<ProductDetail choiceStyle="cards">{requestForm}</ProductDetail>)
+    await waitFor(() => card(/10x10/))
+    const pvc = card(/PVC window/)
+    expect(within(pvc).getByText('Priced in your quote')).toBeTruthy()
+    expect(within(pvc).queryByText('No extra charge')).toBeNull()
+
+    fireEvent.click(card(/Aluminum frame/))
+    expect(screen.getByText('Total: $1,100.00', { selector: 'p.MuiTypography-subtitle1' })).toBeTruthy()
+    const mockup = button(MOCKUP_LABEL_DEFAULT)
+    expect(mockup.className).not.toMatch(/MuiButton-contained/)
+    expect(button('Buy now').disabled).toBe(false)
+
+    fireEvent.click(pvc)
+    // The total is unchanged: the window is priced in the quote.
+    expect(screen.getByText('Total: $1,100.00', { selector: 'p.MuiTypography-subtitle1' })).toBeTruthy()
+    expect(
+      screen.getByText('Full wall with a PVC window is priced in your quote: use Get a free mockup.'),
+    ).toBeTruthy()
+    expect(button('Buy now').disabled).toBe(true)
+    expect(button('Add to cart').disabled).toBe(true)
+    // The mockup is the main action now, as on a product with no price.
+    expect(mockup.className).toMatch(/MuiButton-contained/)
+
+    fireEvent.click(mockup)
+    const answer = () => container.querySelector('input[name="product"]') as HTMLInputElement
+    await waitFor(() =>
+      expect(answer().value).toBe('Canopy — 10x10 + Aluminum frame, Full wall with a PVC window'),
+    )
+
+    // Cleared, the line sells again.
+    fireEvent.click(pvc)
+    expect(button('Buy now').disabled).toBe(false)
   })
 })

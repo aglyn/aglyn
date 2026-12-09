@@ -1117,7 +1117,7 @@ const ProductDigitalFields = memo(function ProductDigitalFields(props: {
           size="small"
           sx={COUNT_FIELD}
           slotProps={NUMERIC_INPUT}
-          helperText="Attempts per order"
+          helperText="Attempts per file, per order"
         />
       </Stack>
       <Typography variant="caption" color="text.secondary">

@@ -255,7 +255,6 @@ const GROUPS: Array<{ title: string; rows: Row[] }> = [
        */
       {
         label: 'Storage, shared across your sites',
-        frameLabel: 'Storage per site',
         value: talk((p) => mb(pooledStorageMb(E(p)))),
       },
       // 'Total site size' was emitted here from `totalSiteSizeMb` until
@@ -1220,12 +1219,7 @@ for (const [label, [why]] of injected('--declare-extra-row', 2)) {
  * matching and is reported as resolved, so it cannot outlive its reason. An
  * exemption that outlives its reason is just an untested cell.
  */
-const FRAME_STALE_CELLS: Record<string, { frame: string; why: string }> = {
-  'Storage, shared across your sites · Pro': {
-    frame: '5 GB',
-    why: 'the frames still draw the row as "Storage per site" with the per-site figure; the workspace holds one allowance of sites × that figure (15 GB on Pro), and the four Pricing frames owe the new label and cell',
-  },
-}
+const FRAME_STALE_CELLS: Record<string, { frame: string; why: string }> = {}
 
 /*
  * `--declare-stale-cell='<row> · <plan>|<frame value>'`, repeatable.

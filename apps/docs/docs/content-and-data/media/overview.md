@@ -890,7 +890,7 @@ its links expire. The product editor marks it **Hosted elsewhere**.
 Files a product sells as **digital downloads** work the same way. Adding one makes it private
 after the same check, and the download link in a buyer's receipt hands over a link to the file
 that works for **one hour**. A file that is still public is refused rather than handed out,
-and a refused download does not count against the order's download limit.
+and a refused download does not count against that file's download limit.
 
 ## Approved image hosts {#approved-image-hosts}
 

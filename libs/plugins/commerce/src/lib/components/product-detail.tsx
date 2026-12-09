@@ -257,18 +257,47 @@ export function productPageAddOns(
   product: Pick<Detail, 'name' | 'modifierGroups'>,
   picks: readonly CommerceModel.ModifierSelection[],
   variantId: string | undefined,
-): { ready: boolean; extraCents: number; error?: string } {
+): ProductPageAddOns {
   const groups = product.modifierGroups ?? []
-  if (!groups.length) return { ready: true, extraCents: 0 }
+  if (!groups.length) return { ready: true, extraCents: 0, quoted: [] }
   const source = { name: product.name, modifierGroups: groups }
-  const checked = CommerceModel.resolveLineModifiers(source, picks, variantId)
+  // Answered is answered with a quoted pick too: the free mockup carries it.
+  const checked = CommerceModel.resolveLineModifiers(source, picks, variantId, { allowQuoted: true })
+  // A quoted pick adds nothing: the running total leaves it out.
   const extraCents = CommerceModel.soldLineModifiers(source, picks, variantId).reduce(
     (sum, modifier) => sum + modifier.priceCents,
     0,
   )
+  const quoted = CommerceModel.quotedPicks(groups, picks).map((option) => option.name)
   return checked.ok
-    ? { ready: true, extraCents }
-    : { ready: false, extraCents, ...(checked.error ? { error: checked.error } : {}) }
+    ? { ready: true, extraCents, quoted }
+    : { ready: false, extraCents, quoted, ...(checked.error ? { error: checked.error } : {}) }
+}
+
+/** The page's add-ons as {@link productPageAddOns} reads them. */
+export interface ProductPageAddOns {
+  /** Every required group answered (a quoted pick answers it). */
+  ready: boolean
+  /** What the priced picks add to one unit; quoted picks add nothing. */
+  extraCents: number
+  /** The quoted picks' names: while any is picked the line cannot be bought, only sent for a mockup. */
+  quoted: string[]
+  error?: string
+}
+
+/**
+ * What the page says while a quoted choice is picked: the shop prices it in
+ * the quote, so the free mockup is the way on. The same words checkout uses.
+ */
+export function productPageQuotedNote(quoted: readonly string[], mockupLabel?: string): string {
+  if (!quoted.length) return ''
+  const names =
+    quoted.length === 1 ? quoted[0] : `${quoted.slice(0, -1).join(', ')} and ${quoted[quoted.length - 1]}`
+  const verb = quoted.length === 1 ? 'is' : 'are'
+  // Without a mockup to send, the note only says why the buttons are off.
+  return mockupLabel === undefined
+    ? `${names} ${verb} priced in your quote.`
+    : `${names} ${verb} priced in your quote: use ${mockupLabel.trim() || 'Get a free mockup'}.`
 }
 
 /**
@@ -580,7 +609,9 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
     const addOnGroups = resolved?.modifierGroups ?? []
     const pageAddOns = resolved
       ? productPageAddOns(resolved, addOns, variant?.id)
-      : { ready: true, extraCents: 0 }
+      : { ready: true, extraCents: 0, quoted: [] as string[] }
+    // A quoted pick (priced in the quote): the line is sent for a mockup, never bought at $0.
+    const quotedPicked = pageAddOns.quoted.length > 0
     const unitCents =
       typeof variant?.priceUsd === 'number'
         ? Math.round(variant.priceUsd * 100) + pageAddOns.extraCents
@@ -605,7 +636,7 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
     const handleAddToCart = async () => {
       // A required add-on unanswered is refused here, before any request
       // (AGL-4100); the button says so too.
-      if (!hostId || !resolved || !variant || !pageAddOns.ready) return
+      if (!hostId || !resolved || !variant || !pageAddOns.ready || quotedPicked) return
       setAdded(false)
       setAddRefusal('')
       // Priced (AGL-1591's shape, completed): the resolved variant's price
@@ -665,7 +696,7 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
     }, [resolved?.id, variant?.id, quantity, billing, shipTo, shipPostal, coupon, fulfillment.signature, chosenUseDay, addOnsKey])
 
     const handleBuy = async () => {
-      if (!hostId || !resolved || !variant || status === 'sending' || !pageAddOns.ready) return
+      if (!hostId || !resolved || !variant || status === 'sending' || !pageAddOns.ready || quotedPicked) return
       setStatus('sending')
       setMessage('')
       if (!attemptKey.current) {
@@ -1199,7 +1230,7 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
                 variant="outlined"
                 color="primary"
                 size="large"
-                disabled={!hostId || !priced || variant?.soldOut || !pageAddOns.ready}
+                disabled={!hostId || !priced || variant?.soldOut || !pageAddOns.ready || quotedPicked}
                 onClick={handleAddToCart}
               >
                 {added ? 'Added ✓' : 'Add to cart'}
@@ -1216,6 +1247,8 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
                 variant?.soldOut ||
                 // A required add-on unanswered (AGL-4100).
                 !pageAddOns.ready ||
+                // A choice priced in the quote: the free mockup is the way on.
+                quotedPicked ||
                 // No payments on this deployment: the same 501 every time, so
                 // the control latches off rather than inviting a retry that
                 // cannot succeed (AGL-2019).
@@ -1257,6 +1290,10 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
                 <Typography variant="body2" color="text.secondary">
                   {pageAddOns.error}
                 </Typography>
+              ) : quotedPicked ? (
+                <Typography variant="body2" color="text.secondary">
+                  {productPageQuotedNote(pageAddOns.quoted, offersMockup ? (mockupLabel ?? '') : undefined)}
+                </Typography>
               ) : null}
             </Box>
           ) : null}
@@ -1279,7 +1316,8 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
                   total: priced ? shopper.format(shopperUnitMinor * quantity) : undefined,
                 }}
                 label={mockupLabel}
-                priced={priced}
+                // A quoted pick makes the mockup the main action, as on an unpriced product.
+                priced={priced && !quotedPicked}
                 canvas={!hostId}
                 hasRequestForm={hasRequestForm}
               >

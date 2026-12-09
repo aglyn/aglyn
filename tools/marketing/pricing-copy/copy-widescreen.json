@@ -344,10 +344,10 @@
               "figmaNodeId": "572:1508",
               "name": "row",
               "cells": [
-                "Storage per site",
+                "Storage, shared across your sites",
                 "250 MB",
                 "2 GB",
-                "5 GB",
+                "15 GB",
                 "Talk to us"
               ]
             },

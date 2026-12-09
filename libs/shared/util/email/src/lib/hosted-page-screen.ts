@@ -439,6 +439,32 @@ function protocolRelativeUrls(strings: readonly string[]): string {
  * Screen one page as it will be served. The caller applies the tiers with
  * `signalsThatHold` and decides what a hold does.
  */
+/** A name reduced to its letters and digits: `Ridge Moto`, `ridge-moto` → `ridgemoto`. */
+function nameKey(value: string | null | undefined): string {
+  return String(value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
+}
+
+/**
+ * Is a registrable domain the workspace's own business, by NAME: its label is
+ * exactly the workspace's, the site's or the subdomain's name
+ * (`ridge-moto.com` for the RidgeMoto workspace on `ridge-moto.<apex>`). A
+ * business building its site here links its existing domain (a partner
+ * portal, a shop, an app) before it attaches that domain, so to the
+ * call-to-action rules it is the site's own, not "somewhere else". Exact
+ * only, and four characters or more: `moto.com` is not RidgeMoto's, and a
+ * short name matches too much. A domain that wears a listed brand is never
+ * covered (the caller checks `lookalikeBrandForHost`), so a workspace
+ * named "paypal-login" gains nothing.
+ */
+export function isNamedForWorkspace(
+  registrable: string,
+  ownNames: readonly (string | null | undefined)[] | undefined,
+): boolean {
+  const label = nameKey(registrable.split('.')[0])
+  if (label.length < 4) return false
+  return (ownNames ?? []).some((name) => nameKey(name) === label)
+}
+
 export function screenHostedPage(input: HostedPageScreenInput): HostedPageScreenVerdict {
   const signals: PhishingScreenSignal[] = []
   const nodes = walkNodes(input.nodes)
@@ -491,6 +517,9 @@ export function screenHostedPage(input: HostedPageScreenInput): HostedPageScreen
   const isElsewhere = (host: string) => {
     if (isOwnHost(host)) return false
     const registrable = registrableDomain(host)
+    if (isNamedForWorkspace(registrable, input.ownNames) && !lookalikeBrandForHost(host)) {
+      return false
+    }
     return !isAnyOfficialBrandDomain(registrable) && !isCommonLinkDomain(registrable)
   }
   const foreign = linkHosts.find(isElsewhere)

@@ -208,7 +208,11 @@ Redirects page also refuses to save a destination that is a brand lookalike.
   maps link, and the page carries account or document-share wording. No brand
   is needed. A redirect whose source path reads that way
   (`/secure-document-access`) and that sends visitors to such a website holds
-  the same way.
+  the same way. A website whose name is exactly the workspace's, the site's or
+  its subdomain's (`ridge-moto.com` for RidgeMoto on `ridge-moto.aglyn.app`)
+  counts as the workspace's own, even before it is attached, unless it also
+  imitates a listed brand: a business links its existing domain while it builds
+  here.
 - **The reader's address in a link's query.** The same account wording beside a
   link elsewhere that carries the reader's address as a parameter
   (`?email=…`) or inside a longer fragment. A SaaS login link does this too,

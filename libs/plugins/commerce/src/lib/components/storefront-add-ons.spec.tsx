@@ -94,6 +94,7 @@ describe('the page’s add-ons, checked and priced as the server will', () => {
     expect(productPageAddOns(CANOPY, [], 'small')).toEqual({
       ready: false,
       extraCents: 0,
+      quoted: [],
       error: 'Choose frame for Canopy.',
     })
     expect(
@@ -105,8 +106,34 @@ describe('the page’s add-ons, checked and priced as the server will', () => {
         ],
         'large',
       ),
-    ).toEqual({ ready: true, extraCents: 35000 })
-    expect(productPageAddOns({ name: 'Mug' }, [], 'default')).toEqual({ ready: true, extraCents: 0 })
+    ).toEqual({ ready: true, extraCents: 35000, quoted: [] })
+    expect(productPageAddOns({ name: 'Mug' }, [], 'default')).toEqual({ ready: true, extraCents: 0, quoted: [] })
+  })
+})
+
+describe('the menus style', () => {
+  it('names a quoted choice as priced in your quote', async () => {
+    mockSite.pageData = {
+      commerce: {
+        product: {
+          ...CANOPY,
+          modifierGroups: [
+            ...CANOPY.modifierGroups,
+            {
+              id: 'windows',
+              name: 'Window walls',
+              min: 0,
+              max: 1,
+              online: true,
+              options: [{ id: 'pvc', name: 'PVC window wall', priceCents: 0, quoted: true }],
+            },
+          ],
+        },
+      },
+    }
+    render(<ProductDetail />)
+    fireEvent.mouseDown(await screen.findByRole('combobox', { name: /Window walls/ }))
+    expect(within(screen.getByRole('listbox')).getByText('PVC window wall (priced in your quote)')).toBeTruthy()
   })
 })
 

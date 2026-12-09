@@ -35,6 +35,7 @@ import {
   modifierGroupIsWriteIn,
   modifierGroupRequired,
   modifierOptionIsCombo,
+  modifierOptionIsQuoted,
   modifierOptionPriceCents,
   type ModifierSelection,
   type ProductModifierGroup,
@@ -106,8 +107,19 @@ export function pressChoice(
   return group.options.map((option) => option.id).filter((id) => id === optionId || chosen.includes(id))
 }
 
-/** What a card says a choice adds: its price, or that it adds nothing. */
-export function addOnPriceLabel(cents: number, formatCents: (cents: number) => string): string {
+/** What a card says a quoted choice costs: the shop prices it in the quote. */
+export const QUOTED_PRICE_LABEL = 'Priced in your quote'
+
+/**
+ * What a card says a choice adds: its price, that the shop prices it in the
+ * quote, or that it adds nothing.
+ */
+export function addOnPriceLabel(
+  cents: number,
+  formatCents: (cents: number) => string,
+  quoted = false,
+): string {
+  if (quoted) return QUOTED_PRICE_LABEL
   return cents > 0 ? `+${formatCents(cents)}` : 'No extra charge'
 }
 
@@ -291,8 +303,10 @@ export function ProductChoiceCards(props: ProductChoiceCardsProps) {
       <ChoiceCard
         key={option.id}
         name={option.name}
-        price={addOnPriceLabel(modifierOptionPriceCents(option, variantId), () =>
-          addOnMoney(option, variantId, formatCents, formatAddOn),
+        price={addOnPriceLabel(
+          modifierOptionPriceCents(option, variantId),
+          () => addOnMoney(option, variantId, formatCents, formatAddOn),
+          modifierOptionIsQuoted(option),
         )}
         note={option.note}
         imageUrl={option.imageUrl}

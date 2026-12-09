@@ -63,7 +63,7 @@ enum ProductMediaEdit: Equatable {
   case removeFile(Int)
   case addVideo(url: String, title: String)
   case removeVideo(Int)
-  /// Attempts per order; nil is unlimited.
+  /// Attempts per file, per order; nil is unlimited.
   case setDownloadLimit(Int?)
 }
 
