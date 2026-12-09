@@ -50,6 +50,7 @@ import {
   type CarrierShippingPlan,
 } from './carrier-shipping'
 import { readCartId } from './cart-cookie'
+import { storeOnlineOrdersPaused } from './online-orders-paused'
 import { readClientIp } from '@aglyn/aglyn/app-utils/request-ip'
 import { POS_HARDWARE_TAX_CODE } from '../model/pos-hardware'
 import { posHardwareTermsMetadata } from '../model/pos-hardware-terms'
@@ -193,6 +194,11 @@ export const cartCheckoutHandler: PluginApiHandler = async (req, res) => {
     }
     if (cart.lines.length === 0) {
       return res.status(400).json({ error: 'Your cart is empty' })
+    }
+    // The store has paused online orders: the basket stays as it is, and
+    // checkout takes nothing. Asked before anything is held.
+    if (await storeOnlineOrdersPaused(hostRef)) {
+      return res.status(409).json(CommerceModel.ONLINE_ORDERS_PAUSED_BODY)
     }
 
     const ownerOrg = await getOrgForHost(hostId)

@@ -462,6 +462,7 @@ export const DOCS_HELP_SECTION_EXCERPTS: {
     '#gift-cards': 'Gift cards lists every card your store has issued, what is left on each one, and what that adds up to.',
     '#inventory-locations': 'The Inventory locations card, on Products → Shipping & delivery, splits your stock across warehouses or storefronts: add a location for each place you keep stock, then set each variant\'s count per location.',
     '#orders-screen': 'Open your site\'s Products hub and choose the Orders tab. Before your first sale the tab is an invitation rather than a table: it explains where orders come from and offers Draft order, so you can invoice a customer…',
+    '#pause-online-orders': 'Need a break from online sales, for a holiday, a busy season or while you restock?',
     '#payment-methods': 'The Payment methods card, on Products → Payments, chooses what shoppers may pay with besides a card, once your Stripe account is connected on the Payments card.',
     '#pickup-and-local-delivery': 'Buyers can choose to pick up an order at one of your locations, or have your own driver deliver it, instead of shipping.',
     '#products-hub': 'The Products page is the catalog manager: Products with up to 3 options and 100 variants each — per-variant SKU, barcode, price, compare-at (sale badge), weight, and stock — and add-ons priced on the product\'s page.',

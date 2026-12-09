@@ -33,6 +33,7 @@ import {
   reservationAvailabilityQuery,
   reservationsOnPlan,
 } from './reservation-availability-query'
+import { storeOnlineOrdersPaused } from './online-orders-paused'
 
 /**
  * Reserve a stay (AGL-310): server-side quote + availability check,
@@ -73,6 +74,12 @@ export const reserveHandler: PluginApiHandler = async (req, res) => {
   try {
     const firestore = firebaseAdmin.app().firestore()
     const hostRef = firestore.collection('hosts').doc(hostId)
+    // The store has paused online orders: a stay booked and paid on the
+    // website is an online order too. Above the claim, like the refusals
+    // below, so the guest's attempt key is not spent.
+    if (await storeOnlineOrdersPaused(hostRef)) {
+      return res.status(409).json(CommerceModel.ONLINE_ORDERS_PAUSED_BODY)
+    }
     // Owner + payment readiness, HOISTED above the claim (AGL-1697): both are
     // deterministic refusals a merchant fixes out of band, and neither should
     // burn the guest's attempt key.

@@ -824,6 +824,27 @@ link and the receipt footer.
 Taxes and shipping have their own pages, **Taxes** and **Shipping & delivery**. Store password and maintenance mode
 live under Site Protection.
 
+### Pause online orders {#pause-online-orders}
+
+Need a break from online sales, for a holiday, a busy season or while you
+restock? Turn on **Pause online orders** in the **Online orders** card, on
+**Products → Checkout**.
+
+While orders are paused:
+
+- Your products, prices and choices stay on your site, and your product grids,
+  collections and search still show them.
+- **Add to cart**, **Buy now** and **Subscribe** are turned off, and each product
+  page says online orders are paused. When a product offers a free mockup, the
+  mockup button becomes the main way to reach you; otherwise the page asks
+  customers to contact you.
+- Customers can't check out a cart or book a stay online.
+- In-person sales on your registers, the kiosk and the point-of-sale apps,
+  invoices, quotes and their pay links, and orders you create yourself all keep
+  working.
+
+Turn the switch off to take online orders again. Your site updates right away.
+
 ## Discounts and coupons {#discounts-and-coupons}
 
 Money off lives on the **Promotions** tab of your site's **Products** page.
