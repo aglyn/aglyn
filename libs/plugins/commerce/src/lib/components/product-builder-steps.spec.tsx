@@ -26,7 +26,7 @@
 
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import ProductDetail, { builderFromSearch, builderPreviewImage, builderSearch } from './product-detail'
-import { builderSummaryLines } from './product-builder-summary'
+import { builderPicksLabel, builderSummaryLines } from './product-builder-summary'
 import {
   modifierGroupShown,
   modifierGroupsProblem,
@@ -267,6 +267,12 @@ describe('the builder’s page helpers', () => {
     expect(builderFromSearch('?a.print=one', PRODUCT).picks).toEqual([])
   })
 
+  it('counts the picks on the bar’s toggle', () => {
+    expect(builderPicksLabel(0)).toBe('More')
+    expect(builderPicksLabel(1)).toBe('1 pick')
+    expect(builderPicksLabel(3)).toBe('3 picks')
+  })
+
   it('lists every pick in step order for the summary', () => {
     expect(
       builderSummaryLines({
@@ -348,10 +354,26 @@ describe('a product page built in steps', () => {
     expect(within(bar).getByText('Total for 2: $1,680.00')).toBeTruthy()
     fireEvent.change(within(bar).getByLabelText('Qty'), { target: { value: '10' } })
     expect(within(bar).getByText('Total for 10: $8,400.00')).toBeTruthy()
-    fireEvent.click(within(bar).getByRole('button', { name: 'Your picks (4)' }))
+    fireEvent.click(within(bar).getByRole('button', { name: '4 picks ▾' }))
     expect(within(bar).getByText('Wall print')).toBeTruthy()
     expect(within(bar).getByText('One side')).toBeTruthy()
     expect((within(bar).getByRole('button', { name: 'Add to cart' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('keeps Buy now beside the total on a phone and folds the rest behind the picks', async () => {
+    render(<ProductDetail choiceStyle="cards" />)
+    await waitFor(() => radio(/10x10/))
+    const bar = await screen.findByRole('region', { name: 'Your build' })
+    const buy = within(bar).getByRole('button', { name: 'Buy now' })
+    expect(buy.hasAttribute('data-builder-primary')).toBe(true)
+    expect(within(bar).getByRole('button', { name: 'Add to cart' }).hasAttribute('data-builder-primary')).toBe(false)
+    expect(bar.getAttribute('data-open')).toBe('false')
+    // The quantity is one of the folded ones on a phone.
+    expect(within(bar).getByRole('group', { name: 'Quantity' }).closest('[data-builder-more]')).toBeTruthy()
+    fireEvent.click(radio(/Back wall/))
+    fireEvent.click(within(bar).getByRole('button', { name: '2 picks ▾' }))
+    expect(bar.getAttribute('data-open')).toBe('true')
+    expect(within(bar).getByRole('button', { name: '2 picks ▴' }).getAttribute('aria-expanded')).toBe('true')
   })
 
   it('keeps the build in the address and reopens it from a link', async () => {

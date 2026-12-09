@@ -168,8 +168,12 @@ export const commerceSitePageResolver: SitePageResolver = async ({
                       toPublicProductDetail(
                         productSnapshot.docs[0].id,
                         product,
-                        // The store's calendar, for a pass that asks for a day.
-                        { timeZone: await passDayTimeZone(hostId, hostRes.host, product) },
+                        {
+                          // The store's calendar, for a pass that asks for a day.
+                          timeZone: await passDayTimeZone(hostId, hostRes.host, product),
+                          // Paused online orders: the page shows, nothing sells.
+                          onlineOrdersPaused: CommerceModel.onlineOrdersPaused(storeSettings.data?.() ?? null),
+                        },
                       ),
                     ),
                     // Rating aggregate (AGL-686): needed HERE because
@@ -235,6 +239,7 @@ export const commerceSitePageResolver: SitePageResolver = async ({
         productSnapshot.docs[0].id,
         CommerceModel.liftLegacyProduct(productRaw),
         storeSettings.get('returns'),
+        CommerceModel.onlineOrdersPaused(storeSettings.data?.() ?? null),
       )
     }
   }
@@ -518,6 +523,7 @@ async function composeBuiltInProductPage(
   productId: string,
   product: ReturnType<typeof CommerceModel.liftLegacyProduct>,
   rawReturns?: unknown,
+  onlineOrdersPaused = false,
 ) {
   try {
     const [layoutId, productReviews, reviewsOn] = await Promise.all([
@@ -553,6 +559,7 @@ async function composeBuiltInProductPage(
                 hostId,
                 toPublicProductDetail(productId, product, {
                   timeZone: await passDayTimeZone(hostId, host, product),
+                  onlineOrdersPaused,
                 }),
               ),
               ...(productReviews.aggregate.count ? { reviews: productReviews } : {}),

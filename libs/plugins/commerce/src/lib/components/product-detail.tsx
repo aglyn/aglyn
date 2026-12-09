@@ -170,6 +170,8 @@ interface Detail {
   modifierGroups?: CommerceModel.ProductModifierGroup[]
   /** The page offers "Get a free mockup" (AGL-4205). */
   mockupRequests?: true
+  /** The store has paused online orders: prices show, nothing can be bought. */
+  onlineOrdersPaused?: true
 }
 
 /**
@@ -701,6 +703,10 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
       : { ready: true, extraCents: 0, quoted: [] as string[] }
     // A quoted pick (priced in the quote): the line is sent for a mockup, never bought at $0.
     const quotedPicked = pageAddOns.quoted.length > 0
+    // The store has paused online orders: everything shows, nothing is bought.
+    // The free mockup, where offered, becomes the way on, as for a quoted pick.
+    const ordersPaused = resolved?.onlineOrdersPaused === true
+    const buyBlocked = quotedPicked || ordersPaused
     const unitCents =
       typeof variant?.priceUsd === 'number'
         ? Math.round(variant.priceUsd * 100) + pageAddOns.extraCents
@@ -712,6 +718,37 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
           productPageAddOnsMinor(resolved, addOns, variant.id, shopper.amountMinor)
         : 0
     const addOnsKey = CommerceModel.modifierSelectionKey(addOns)
+
+    // The builder's picture column stays in view while the steps scroll
+    // (cards, wide screens), clear of a header that stays on screen. A
+    // page card that clips with `overflow: hidden` would stop it (and the
+    // build bar) from sticking, so those ancestors are switched to `clip`
+    // for as long as the builder is on the page.
+    const galleryColumnRef = useRef<HTMLDivElement | null>(null)
+    const [stickyTop, setStickyTop] = useState(16)
+    // Pinned (cards, wide screens): square, and short enough to leave room for the thumbnails.
+    const pinnedWidth = cards
+      ? { xs: '100%', md: `min(100%, calc(100vh - ${stickyTop + 96}px))` }
+      : '100%'
+    useEffect(() => {
+      const column = galleryColumnRef.current
+      if (!cards || !column) return
+      let restore: () => void = () => undefined
+      let gone = false
+      let measure: () => void = () => undefined
+      void import('./sticky-ancestors').then(({ releaseClippingAncestors, stickyTopOffset }) => {
+        if (gone) return
+        restore = releaseClippingAncestors(column)
+        measure = () => setStickyTop(stickyTopOffset(column.ownerDocument))
+        measure()
+        window.addEventListener('resize', measure)
+      })
+      return () => {
+        gone = true
+        restore()
+        window.removeEventListener('resize', measure)
+      }
+    }, [cards])
 
     // The builder keeps the build in the address (cards): a shared link
     // reopens it. Read once per product, then written on every pick.
@@ -744,7 +781,7 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
     const handleAddToCart = async () => {
       // A required add-on unanswered is refused here, before any request
       // (AGL-4100); the button says so too.
-      if (!hostId || !resolved || !variant || !pageAddOns.ready || quotedPicked) return
+      if (!hostId || !resolved || !variant || !pageAddOns.ready || buyBlocked) return
       setAdded(false)
       setAddRefusal('')
       // Priced (AGL-1591's shape, completed): the resolved variant's price
@@ -804,7 +841,7 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
     }, [resolved?.id, variant?.id, quantity, billing, shipTo, shipPostal, coupon, fulfillment.signature, chosenUseDay, addOnsKey])
 
     const handleBuy = async () => {
-      if (!hostId || !resolved || !variant || status === 'sending' || !pageAddOns.ready || quotedPicked) return
+      if (!hostId || !resolved || !variant || status === 'sending' || !pageAddOns.ready || buyBlocked) return
       setStatus('sending')
       setMessage('')
       if (!attemptKey.current) {
@@ -1022,6 +1059,8 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
       ? resolved.mockupRequests === true && hasRequestForm
       : resolved.mockupRequests === true || hasRequestForm
     const showAddOns = addOnGroups.length > 0 && (priced || offersMockup)
+    // Where the buy buttons are, while online orders are paused.
+    const pausedNote = CommerceModel.onlineOrdersPausedNote(offersMockup ? (mockupLabel ?? '') : undefined)
 
     // schema.org Product/Offer (AGL-299). Kept ONLY for the case where this
     // block renders without server-seeded page data — the besigner preview,
@@ -1066,7 +1105,7 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
             variant="outlined"
             color="primary"
             size="large"
-            disabled={!hostId || !priced || variant?.soldOut || !pageAddOns.ready || quotedPicked}
+            disabled={!hostId || !priced || variant?.soldOut || !pageAddOns.ready || buyBlocked}
             onClick={handleAddToCart}
           >
             {added ? 'Added ✓' : 'Add to cart'}
@@ -1083,8 +1122,9 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
             variant?.soldOut ||
             // A required add-on unanswered (AGL-4100).
             !pageAddOns.ready ||
-            // A choice priced in the quote: the free mockup is the way on.
-            quotedPicked ||
+            // A choice priced in the quote, or online orders paused: the
+            // free mockup (or contacting the store) is the way on.
+            buyBlocked ||
             // No payments on this deployment: the same 501 every time, so
             // the control latches off rather than inviting a retry that
             // cannot succeed (AGL-2019).
@@ -1098,6 +1138,8 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
           }
           onClick={handleBuy}
           sx={{ flex: 1 }}
+          // The builder's bar keeps this one beside the total on a phone.
+          {...(cards && !quotedPicked ? { 'data-builder-primary': '' } : {})}
         >
           {variant?.soldOut
             ? 'Sold out'
@@ -1127,7 +1169,17 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
         ]}
       >
         <CheckoutReturnNotice hostId={hostId} siteFetch={siteFetch} />
-        <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Box
+          ref={galleryColumnRef}
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            // The builder (cards): the picture stays beside the steps on a wide screen.
+            ...(cards
+              ? { position: { md: 'sticky' }, top: { md: stickyTop }, alignSelf: { md: 'flex-start' } }
+              : {}),
+          }}
+        >
           {galleryImage ? (
             <Box
               component="img"
@@ -1154,7 +1206,9 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
               // flight, and a page whose real LCP is the product NAME would
               // pay for that claim.
               sx={{
-                width: '100%',
+                width: pinnedWidth,
+                display: 'block',
+                mx: 'auto',
                 aspectRatio: '1 / 1',
                 objectFit: 'cover',
                 borderRadius: 1,
@@ -1163,7 +1217,8 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
           ) : (
             <Box
               sx={{
-                width: '100%',
+                width: pinnedWidth,
+                mx: 'auto',
                 aspectRatio: '1 / 1',
                 bgcolor: 'action.hover',
                 borderRadius: 1,
@@ -1393,23 +1448,26 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
                   onQuantity={priced ? setQuantity : undefined}
                   quantityDisabled={Boolean(variant?.soldOut)}
                   note={
-                    !pageAddOns.ready && pageAddOns.error && !variant?.soldOut
-                      ? pageAddOns.error
-                      : quotedPicked
-                        ? productPageQuotedNote(pageAddOns.quoted, offersMockup ? (mockupLabel ?? '') : undefined)
-                        : undefined
+                    ordersPaused && priced
+                      ? pausedNote
+                      : !pageAddOns.ready && pageAddOns.error && !variant?.soldOut
+                        ? pageAddOns.error
+                        : quotedPicked
+                          ? productPageQuotedNote(pageAddOns.quoted, offersMockup ? (mockupLabel ?? '') : undefined)
+                          : undefined
                   }
                 >
                   {priced ? buyButtons : null}
                   {offersMockup ? (
                     <Button
-                      variant={priced && !quotedPicked ? 'text' : 'contained'}
+                      variant={priced && !buyBlocked ? 'text' : 'contained'}
                       color="primary"
                       size="large"
                       // The form opens under the bar and stays open.
                       aria-expanded={mockupSignal > 0}
                       onClick={() => setMockupSignal((count) => count + 1)}
-                      sx={priced && !quotedPicked ? undefined : { flex: 1 }}
+                      sx={priced && !buyBlocked ? undefined : { flex: 1 }}
+                      {...(priced && !buyBlocked ? {} : { 'data-builder-primary': '' })}
                     >
                       {mockupLabel?.trim() || MOCKUP_LABEL_FALLBACK}
                     </Button>
@@ -1438,6 +1496,11 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
             {buyButtons}
           </Box>
           )}
+          {ordersPaused && priced && !cards ? (
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }} role="status">
+              {pausedNote}
+            </Typography>
+          ) : null}
           {/*
             The live price with add-ons (AGL-4100): one configured unit
             times the quantity, and what is still to choose.
@@ -1479,8 +1542,9 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
                   total: priced ? shopper.format(shopperUnitMinor * quantity) : undefined,
                 }}
                 label={mockupLabel}
-                // A quoted pick makes the mockup the main action, as on an unpriced product.
-                priced={priced && !quotedPicked}
+                // A quoted pick, or paused online orders, makes the mockup the
+                // main action, as on an unpriced product.
+                priced={priced && !buyBlocked}
                 canvas={!hostId}
                 hasRequestForm={hasRequestForm}
                 // The builder's bar carries the button.
