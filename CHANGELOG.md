@@ -17,6 +17,7 @@ content on the marketing site and is written separately.
 
 - **native:** open the Products page and one product from their console links
 - **commerce:** the builder's picture stays beside the steps, and its bar is one row on a phone ([AGL-4282](https://linear.app/aglyn/issue/AGL-4282))
+- **commerce:** pause online orders, a store-wide switch that keeps the site but stops online checkout (#3078)
 
 ## v1.44.0 — 2026-12-09
 
