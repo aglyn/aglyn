@@ -114,6 +114,10 @@ public func registerCommerceNative(_ r: NativePluginRegistrar) {
   }
   r.deepLink("commerce.orders-page", path: "/products/orders", screen: commerceOrdersScreen)
   r.deepLink("commerce.products-page", path: "/products", screen: commerceProductsScreen)
+  // The Products page's own address (its Catalog section, where the sidebar and every "Edit product" link land) and one
+  // product on it (`?product=`, the site's edit bar and the page and order links).
+  r.deepLink("commerce.catalog-page", path: "/products/catalog", screen: commerceProductsScreen)
+  r.deepLink("commerce.product-link", path: "/products/catalog?product=:productId", screen: commerceProductScreen)
   // The console's own addresses for one order or quote (`?order=`, the Orders card and order notices; `?quote=`) and for
   // the store pages the app has a screen for: returns, one return, shipping and customer notifications (AGL-4215).
   r.deepLink("commerce.order-link", path: "/products/orders?order=:orderId", screen: commerceOrderScreen)

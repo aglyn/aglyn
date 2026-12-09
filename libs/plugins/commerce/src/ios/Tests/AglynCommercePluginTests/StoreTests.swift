@@ -260,6 +260,9 @@ final class CommerceRegistrationTests: XCTestCase {
       ("/acme/hosts/shop/products/orders?quote=q1", .screen("commerce.quote", with(["quote": "q1"])), #line),
       ("/acme/hosts/shop/products/returns?return=r1", .screen("commerce.return", with(["return": "r1", "returnId": "r1"])), #line),
       ("/acme/hosts/shop/products/returns", .screen("commerce.returns", site), #line),
+      // The Products page's own address and one product on it, as the sidebar and "Edit product" links write them.
+      ("/acme/hosts/shop/products/catalog", .screen("commerce.products", site), #line),
+      ("/acme/hosts/shop/products/catalog?product=p1", .screen("commerce.product", with(["product": "p1", "productId": "p1"])), #line),
       // The Products hub's Reservations section is the native Reservations screen (AGL-4059).
       ("/acme/hosts/shop/products/reservations", .screen("commerce.reservations", site), #line),
       ("/acme/hosts/shop/products/shipping", .screen("commerce.settingsShipping", site), #line),
