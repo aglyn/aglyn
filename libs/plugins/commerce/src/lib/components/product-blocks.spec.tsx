@@ -25,7 +25,6 @@
 
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import {
-  convertProductDetailToElements,
   Product,
   ProductAddToCart,
   ProductBuildBar,
@@ -36,6 +35,9 @@ import {
   ProductName,
   ProductPrice,
   ProductRequestForm,
+} from './product-blocks-view'
+import {
+  convertProductDetailToElements,
   PRODUCT_BLOCKS,
   PRODUCT_BUILD_BAR_ID,
   PRODUCT_ID,

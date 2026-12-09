@@ -344,3 +344,6 @@ export function slugFromLocation(): string {
   const match = window.location.pathname.match(/\/products\/([^/?#]+)/)
   return match ? decodeURIComponent(match[1]) : ''
 }
+
+/** What the free-mockup button says when the page has not named it. */
+export const MOCKUP_LABEL_DEFAULT = 'Get a free mockup'

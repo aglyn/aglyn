@@ -658,9 +658,19 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     why: "The packing slips and the label sheet a batch prints (AGL-3612), opened in a tab of their own from the console's orders list batch widget. Both markers are a `<style>` holding PAGE_STYLE, a literal in this file. Neither page has an image: each label is an `Open label` link written only when the carrier's URL is https, and every typed value is escaped.",
   },
   'libs/plugins/commerce/src/lib/components/product-detail.tsx': {
-    markers: 3,
+    markers: 2,
+    guard: 'projection',
+    why: 'The gallery and its thumbnail strip render galleryImage and photoSrc from useProductPageState (product-page-state.ts), which resolve through siteRelativeMediaSrc with the site id. The Product JSON-LD moved there too.',
+  },
+  'libs/plugins/commerce/src/lib/components/product-blocks-view.tsx': {
+    markers: 2,
+    guard: 'projection',
+    why: "The Product gallery element (the product page built from separate Besigner elements): the hero and thumbnails render galleryImage and photoSrc from useProductPageState (product-page-state.ts), resolved through siteRelativeMediaSrc with the site id, the same as Product detail.",
+  },
+  'libs/plugins/commerce/src/lib/components/product-page-state.ts': {
+    markers: 1,
     guard: 'raw',
-    why: 'The gallery and its thumbnail strip take siteRelativeMediaSrc, but the Product JSON-LD emits resolved.mediaUrls wholesale with no resolver, deliberately — and that is the copy a crawler fetches.',
+    why: 'The Product JSON-LD shared by Product detail and the Product element emits view.mediaUrls wholesale with no resolver, deliberately — and that is the copy a crawler fetches.',
   },
   'libs/plugins/commerce/src/lib/components/product-choice-cards.tsx': {
     markers: 1,
@@ -936,7 +946,7 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
 const RAW_SINK_FILES = [
   'apps/tenant/app/[host]/[scheme]/[[...slug]]/page.tsx',
   'libs/aglyn/src/lib/app-utils/content-authors.ts',
-  'libs/plugins/commerce/src/lib/components/product-detail.tsx',
+  'libs/plugins/commerce/src/lib/components/product-page-state.ts',
   'libs/plugins/commerce/src/lib/server/site-page-resolver.ts',
 ]
 
