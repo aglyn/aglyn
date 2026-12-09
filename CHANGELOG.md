@@ -9,6 +9,18 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.45.0 — 2026-12-09
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.44.1...v1.45.0)
+
+### Added
+
+- **billing:** say why the payment form opens on a bank account (#3081)
+
+### Fixed
+
+- **email:** designed emails and their preview use the site's colors and fonts ([AGL-3370](https://linear.app/aglyn/issue/AGL-3370))
+
 ## v1.44.1 — 2026-12-09
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.44.0...v1.44.1)

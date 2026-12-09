@@ -54,20 +54,66 @@ export function releaseClippingAncestors(element: HTMLElement | null): () => voi
   }
 }
 
+/** The site headers that stay on screen: fixed, or sticky to the top. */
+function stayingHeaders(doc: Document): Array<{ header: HTMLElement; style: CSSStyleDeclaration }> {
+  const view = doc.defaultView
+  if (!view) return []
+  return Array.from(doc.querySelectorAll<HTMLElement>('header, [role="banner"]'))
+    .map((header) => ({ header, style: view.getComputedStyle(header) }))
+    .filter(({ style }) => style.position === 'fixed' || style.position === 'sticky')
+}
+
 /**
- * How far below the top of the screen a sticky column sits: clear of a
- * site header that stays on screen (fixed or sticky at the top), plus a gap.
+ * How far below the top of the screen a sticky column sits: clear of every
+ * site header that stays on screen, plus a gap. A header is counted where it
+ * SETTLES, not where it is now: an announcement bar above a sticky header
+ * holds it lower on load, and the header slides up to its own `top` once the
+ * bar scrolls away. So a sticky header counts as its CSS `top` plus its
+ * height, and a fixed one where it sits (it never moves).
  */
 export function stickyTopOffset(doc: Document, gap = 16): number {
   const view = doc.defaultView
   if (!view) return gap
   let bottom = 0
-  for (const header of Array.from(doc.querySelectorAll<HTMLElement>('header, [role="banner"]'))) {
-    const style = view.getComputedStyle(header)
-    if (style.position !== 'fixed' && style.position !== 'sticky') continue
+  for (const { header, style } of stayingHeaders(doc)) {
     const rect = header.getBoundingClientRect()
-    // Only a header that sits at the top of the screen.
-    if (rect.top <= 1 && rect.height > 0) bottom = Math.max(bottom, rect.bottom)
+    if (rect.height <= 0) continue
+    if (style.position === 'sticky') {
+      // `top: auto` never sticks to the top of the screen.
+      const top = parseFloat(style.top)
+      if (Number.isFinite(top)) bottom = Math.max(bottom, top + rect.height)
+      continue
+    }
+    // Fixed: only a bar along the top of the screen, not one along the bottom.
+    if (rect.top < view.innerHeight / 2) bottom = Math.max(bottom, rect.bottom)
   }
   return Math.round(bottom) + gap
+}
+
+/**
+ * Calls `onChange` with {@link stickyTopOffset} now and whenever it can
+ * change: the window resizes, or a staying header changes height (a menu
+ * that wraps, a header that shrinks once the page scrolls). Returns what
+ * stops it.
+ */
+export function watchStickyTopOffset(doc: Document, onChange: (offset: number) => void, gap = 16): () => void {
+  const view = doc.defaultView
+  if (!view) return () => undefined
+  let last = -1
+  const measure = () => {
+    const next = stickyTopOffset(doc, gap)
+    if (next !== last) {
+      last = next
+      onChange(next)
+    }
+  }
+  measure()
+  view.addEventListener('resize', measure)
+  const Observer = (view as Window & { ResizeObserver?: typeof ResizeObserver }).ResizeObserver
+  const observer = Observer ? new Observer(measure) : null
+  for (const { header } of stayingHeaders(doc)) observer?.observe(header)
+  return () => {
+    view.removeEventListener('resize', measure)
+    observer?.disconnect()
+  }
 }

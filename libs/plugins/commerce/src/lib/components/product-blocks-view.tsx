@@ -427,19 +427,17 @@ export const ProductGallery = forwardRef<HTMLDivElement, PieceProps<ProductGalle
     const column = columnRef.current
     if (!pinned || !column) return
     let restore: () => void = () => undefined
+    let unwatch: () => void = () => undefined
     let gone = false
-    let measure: () => void = () => undefined
-    void import('./sticky-ancestors').then(({ releaseClippingAncestors, stickyTopOffset }) => {
+    void import('./sticky-ancestors').then(({ releaseClippingAncestors, watchStickyTopOffset }) => {
       if (gone) return
       restore = releaseClippingAncestors(column)
-      measure = () => setStickyTop(stickyTopOffset(column.ownerDocument))
-      measure()
-      window.addEventListener('resize', measure)
+      unwatch = watchStickyTopOffset(column.ownerDocument, setStickyTop)
     })
     return () => {
       gone = true
       restore()
-      window.removeEventListener('resize', measure)
+      unwatch()
     }
   }, [pinned, ready])
   const setRefs = useCallback(

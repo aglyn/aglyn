@@ -21,8 +21,13 @@ import {
   EMAIL_NODE_ROOT_ID,
   renderEmailHtml,
   renderTextEmailHtml,
+  type EmailTheme,
 } from '@aglyn/shared-util-email'
 import { sanitizeAuthorHtml } from '@aglyn/aglyn/app-utils/author-html'
+import {
+  siteEmailTheme,
+  type SiteEmailThemeHost,
+} from '@aglyn/aglyn/app-utils/site-email-theme'
 import { collectReferencedComponentIds } from '@aglyn/aglyn/app-utils/compose-reusable-components'
 import {
   composeReferencedComponents,
@@ -99,6 +104,14 @@ export interface EmailDesignPreviewProps {
  * doing so would put a catalog read on every preview for a picture that can
  * change between now and the send anyway.
  *
+ * The site's theme is NOT one of them either. The send draws a site's mail
+ * in the site's palette, button shape and fonts (AGL-3370), read off the
+ * host document through `siteEmailTheme`; the preview reads the same
+ * document and hands it to the same function, so an email previews in the
+ * site's brand rather than the console's. Until that read answers, the frame
+ * shows the loading line rather than a picture in the wrong colors; a failed
+ * read draws the email unthemed, as the send does.
+ *
  * The site's reusable blocks are NOT one of the differences (AGL-3287). A
  * shared header or footer placed in the design is grafted from the site's
  * published components before rendering, by the same composition the send
@@ -145,6 +158,37 @@ export function EmailDesignPreview(props: EmailDesignPreviewProps) {
   useEffect(() => setOrigin(window.location.origin), [])
 
   const firestore = useFirestore()
+
+  /*
+   * THE SITE'S THEME, AS THE SEND READS IT. One host read per site shown,
+   * tagged with the site it is for so a stale answer is never drawn.
+   */
+  const [siteTheme, setSiteTheme] = useState<{
+    hostId: string
+    theme: EmailTheme
+  } | null>(null)
+  const theme = siteTheme?.hostId === hostId ? siteTheme.theme : null
+  useEffect(() => {
+    if (theme) return
+    let active = true
+    Promise.resolve()
+      .then(() => getDoc(doc(firestore, 'hosts', hostId)))
+      .then((snapshot) => {
+        if (!active) return
+        const host = snapshot.exists()
+          ? (snapshot.data() as SiteEmailThemeHost)
+          : null
+        setSiteTheme({ hostId, theme: siteEmailTheme(host) })
+      })
+      .catch((error) => {
+        console.error(error)
+        if (active) setSiteTheme({ hostId, theme: {} })
+      })
+    return () => {
+      active = false
+    }
+  }, [firestore, hostId, theme])
+
   const stored = useMemo(
     () => decodeStoredNodes<Record<string, any>>(rawNodes) ?? {},
     [rawNodes],
@@ -226,6 +270,8 @@ export function EmailDesignPreview(props: EmailDesignPreviewProps) {
       const html = renderTextEmailHtml(body, subject, preheader)
       return html ? { html, text: body } : null
     }
+    // Still reading the site's theme: no picture in the wrong colors.
+    if (!theme) return null
     return renderEmailHtml({
       /*
        * The same policy the send path applies, so what is previewed here is
@@ -242,13 +288,17 @@ export function EmailDesignPreview(props: EmailDesignPreviewProps) {
       preheader,
       mediaOrigin: origin,
       mediaHostId: hostId,
+      // The site's palette, button shape and fonts, as the send draws them.
+      ...theme,
     })
-  }, [nodes, text, subject, preheader, origin, hostId])
+  }, [nodes, theme, text, subject, preheader, origin, hostId])
 
   if (!rendered) {
     return (
       <Typography variant="body2" color="text.secondary">
-        {loading || composing ? 'Loading this email…' : emptyMessage}
+        {loading || composing || (!theme && Object.keys(nodes ?? {}).length)
+          ? 'Loading this email…'
+          : emptyMessage}
       </Typography>
     )
   }

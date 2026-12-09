@@ -278,14 +278,26 @@ export default function BillingPaymentMethodsCardComponent({
                 Stripe's fields, inline. Nothing opens over the page and the
                 customer stays exactly where they were.
               */
-              <BillingCardFormComponent
-                clientSecret={setupClientSecret}
-                // A bank account first: it costs a fraction of a card to
-                // charge, so it is the tab the form opens on.
-                paymentMethodOrder={['us_bank_account', 'card']}
-                onConfirmed={cardConfirmed}
-                onCancel={() => setSetupClientSecret(null)}
-              />
+              <Stack spacing={1}>
+                {/* Says why the form opens on a bank account. Left out once
+                    the card fee is on: its notice above already names the
+                    ways to pay without a fee. */}
+                {cardFeeNotice ? null : (
+                  <Typography variant="body2" color="text.secondary">
+                    {
+                      'We recommend a bank account. You connect it by signing in to your bank, and it is ready to use right away.'
+                    }
+                  </Typography>
+                )}
+                <BillingCardFormComponent
+                  clientSecret={setupClientSecret}
+                  // A bank account first: it costs a fraction of a card to
+                  // charge, so it is the tab the form opens on.
+                  paymentMethodOrder={['us_bank_account', 'card']}
+                  onConfirmed={cardConfirmed}
+                  onCancel={() => setSetupClientSecret(null)}
+                />
+              </Stack>
             ) : (
               <Stack direction="row" spacing={1}>
                 <Button
