@@ -376,7 +376,8 @@ private fun KioskItemSheet(model: PosKioskModel, product: PosKioskProduct, close
             )
           }
         }
-        for (group in item.modifierGroups) {
+        // Only when: a group waits for the choice it goes with.
+        for (group in shownModifierGroups(item.modifierGroups, picks)) {
           if (group.isWriteIn()) {
             // A write-in (write-ins): the customer types the answer.
             WriteInField(group, item.modifierGroups, variantId, picks, { model.money(it) }, "kiosk-writein-${group.id}") {
@@ -400,7 +401,8 @@ private fun KioskItemSheet(model: PosKioskModel, product: PosKioskProduct, close
                       on -> chosen - option.id
                       else -> chosen + option.id
                     }
-                    picks = others + mine.map { ModifierSelection(group.id, it) }
+                    // Un-picking a choice takes the picks of the groups that went with it.
+                    picks = withoutHiddenPicks(item.modifierGroups, others + mine.map { ModifierSelection(group.id, it) })
                     problem = null
                   },
                   label = { Text(if (option.isQuoted()) "${option.name} (priced in a quote)" else if (modifierOptionPriceCents(option, variantId) > 0) "${option.name} +${model.money(modifierOptionPriceCents(option, variantId))}" else option.name) },

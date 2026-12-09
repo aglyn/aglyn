@@ -9,6 +9,14 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.44.0 — 2026-12-09
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.43.0...v1.44.0)
+
+### Added
+
+- **commerce:** the product builder works in steps, like a full configurator (AGL-4281) (#3073) ([AGL-4281](https://linear.app/aglyn/issue/AGL-4281))
+
 ## v1.43.0 — 2026-12-08
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.42.2...v1.43.0)

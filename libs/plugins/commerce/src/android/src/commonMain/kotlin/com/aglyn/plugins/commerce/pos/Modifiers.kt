@@ -178,8 +178,56 @@ fun modifierGroupsProblem(groups: List<ProductModifierGroup>): String? {
     if (!group.min.isWhole() || group.min < 0) return "“${group.name}” needs a minimum of 0 or more"
     if (!group.max.isWhole() || group.max < 1 || group.max > group.options.size) return "“${group.name}” allows 1 to ${group.options.size} choices"
     if (group.min > group.max) return "“${group.name}” requires more choices than it allows"
+    showWhenProblem(group, groups.takeWhile { it.id != group.id })?.let { return it }
   }
   return null
+}
+
+/*
+ * ONLY WHEN (`product-modifiers.ts`). A group may be offered only once a choice in an EARLIER group is picked
+ * (`showWhen`): a wall print only with a wall. A group not offered is not asked, its minimum does not hold, and a pick
+ * in it is refused, so the register agrees with the website and the server.
+ */
+
+/** Why a group's "Only show when" cannot be used, or null when it can (`showWhenProblem`). */
+private fun showWhenProblem(group: ProductModifierGroup, earlier: List<ProductModifierGroup>): String? {
+  val condition = group.showWhen ?: return null
+  val parent = earlier.firstOrNull { it.id == condition.groupId }
+  if (parent == null || parent.isWriteIn()) return "“${group.name}” can only depend on a group of choices above it"
+  val ids = condition.optionIds
+  if (ids.isEmpty() || ids.toSet().size != ids.size || ids.any { id -> parent.options.none { it.id == id } }) {
+    return "Choose which “${parent.name}” choices show “${group.name}”"
+  }
+  return null
+}
+
+/** Whether a group is offered with these picks (`modifierGroupShown`): always, or once a choice it waits for is picked in a group that is itself offered. */
+fun modifierGroupShown(group: ProductModifierGroup, groups: List<ProductModifierGroup>, picks: List<ModifierSelection>, depth: Int = 0): Boolean {
+  val condition = group.showWhen ?: return true
+  if (depth > POS_MAX_MODIFIER_GROUPS) return false
+  val parent = groups.firstOrNull { it.id == condition.groupId } ?: return false
+  if (!modifierGroupShown(parent, groups, picks, depth + 1)) return false
+  return picks.any { it.groupId == parent.id && it.optionId in condition.optionIds }
+}
+
+/** The groups offered with these picks, in order (`shownModifierGroups`). */
+fun shownModifierGroups(groups: List<ProductModifierGroup>, picks: List<ModifierSelection>): List<ProductModifierGroup> =
+  groups.filter { modifierGroupShown(it, groups, picks) }
+
+/** The picks with those in groups no longer offered taken out (`withoutHiddenPicks`): un-picking the wall takes the wall print with it. */
+fun withoutHiddenPicks(groups: List<ProductModifierGroup>, picks: List<ModifierSelection>): List<ModifierSelection> {
+  var kept = picks
+  for (group in groups) {
+    if (!modifierGroupShown(group, groups, kept)) kept = kept.filter { it.groupId != group.id }
+  }
+  return kept
+}
+
+/** What a pick in a group not offered says (`shownOnlyWithProblem`). */
+private fun shownOnlyWithProblem(group: ProductModifierGroup, groups: List<ProductModifierGroup>, productName: String): String {
+  val parent = groups.firstOrNull { it.id == group.showWhen?.groupId }
+  val names = parent?.options.orEmpty().filter { it.id in group.showWhen?.optionIds.orEmpty() }.map { it.name }
+  return "${group.name} on $productName goes with ${if (names.isEmpty()) "another choice" else names.joinToString(" or ")}."
 }
 
 /** The product's groups, or none when they are malformed. */
@@ -226,8 +274,16 @@ fun resolveLineModifiers(productName: String, groups: List<ProductModifierGroup>
       return ResolvedModifiers.Refused(quotedPickRegisterProblem(it.name))
     }
   }
+  // Only when: a pick in a group not offered with these picks is refused.
+  for (group in usable) {
+    if (!modifierGroupShown(group, usable, picks) && picks.any { it.groupId == group.id }) {
+      return ResolvedModifiers.Refused(shownOnlyWithProblem(group, usable, productName))
+    }
+  }
   val modifiers = mutableListOf<LineModifier>()
   for (group in usable) {
+    // A group not offered is not asked: its minimum does not hold.
+    if (!modifierGroupShown(group, usable, picks)) continue
     if (group.isWriteIn()) {
       // A write-in (write-ins): its answer is checked, cleaned and kept.
       val option = group.options.first()

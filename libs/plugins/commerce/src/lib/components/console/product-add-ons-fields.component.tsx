@@ -19,9 +19,12 @@
 import {
   Box,
   Button,
+  Checkbox,
   Collapse,
   FormControlLabel,
+  FormGroup,
   IconButton,
+  MenuItem,
   Stack,
   Switch,
   TextField,
@@ -29,7 +32,13 @@ import {
 } from '@mui/material'
 import { memo, useCallback, useId, useState } from 'react'
 import * as CommerceModel from '../../model'
-import { PRODUCT_CHOICE_NOTE_MAX, PRODUCT_COMBO_ITEM_MAX, PRODUCT_COMBO_MAX_ITEMS } from '../../model/product-card-rules'
+import {
+  PRODUCT_CHOICE_BADGE_MAX,
+  PRODUCT_CHOICE_NOTE_MAX,
+  PRODUCT_COMBO_ITEM_MAX,
+  PRODUCT_COMBO_MAX_ITEMS,
+  PRODUCT_GROUP_NOTE_MAX,
+} from '../../model/product-card-rules'
 import { CardPictureField, type ProductMediaPick } from './product-builder-fields.component'
 import type { ConsoleCurrencySetup } from './use-currency-setup'
 
@@ -103,6 +112,177 @@ export function newWriteInGroup(): CommerceModel.ProductModifierGroup {
     online: true,
     options: [{ id: newId('o'), name: '', priceCents: 0 }],
   }
+}
+
+/**
+ * The groups with every "Only show when" that no longer holds taken off: a
+ * group whose choices were removed, or that now sits above the group it
+ * depends on, is offered always again. Choices that are gone are dropped
+ * from the condition; a condition with none left is dropped.
+ */
+export function withConditionsKept(
+  groups: readonly CommerceModel.ProductModifierGroup[],
+): CommerceModel.ProductModifierGroup[] {
+  return groups.map((group, index) => {
+    if (!group.showWhen) return group
+    const parent = groups.slice(0, index).find((entry) => entry.id === group.showWhen?.groupId)
+    const optionIds = (group.showWhen.optionIds ?? []).filter((id) =>
+      parent?.options.some((option) => option.id === id),
+    )
+    if (!parent || CommerceModel.modifierGroupIsWriteIn(parent) || !optionIds.length) {
+      const { showWhen: _gone, ...rest } = group
+      return rest
+    }
+    return optionIds.length === group.showWhen.optionIds.length
+      ? group
+      : { ...group, showWhen: { groupId: parent.id, optionIds } }
+  })
+}
+
+/**
+ * The groups with one moved up (-1) or down (+1): the order the product's
+ * page asks them in, its steps. Unchanged at either end, and never past the
+ * group it depends on or one that depends on it.
+ */
+export function withGroupMoved(
+  groups: readonly CommerceModel.ProductModifierGroup[],
+  index: number,
+  by: -1 | 1,
+): CommerceModel.ProductModifierGroup[] {
+  const other = index + by
+  if (index < 0 || index >= groups.length || other < 0 || other >= groups.length) return [...groups]
+  const [first, second] = by < 0 ? [groups[other], groups[index]] : [groups[index], groups[other]]
+  if (second.showWhen?.groupId === first.id) return [...groups]
+  const next = [...groups]
+  next[index] = groups[other]
+  next[other] = groups[index]
+  return next
+}
+
+/**
+ * The groups with a copy of one right after it: new ids for the group and
+ * its choices, the same settings, "(copy)" on its name. One wall group
+ * becomes left, back and right walls in two presses.
+ */
+export function withGroupCopied(
+  groups: readonly CommerceModel.ProductModifierGroup[],
+  index: number,
+): CommerceModel.ProductModifierGroup[] {
+  const group = groups[index]
+  if (!group || groups.length >= CommerceModel.POS_MAX_MODIFIER_GROUPS) return [...groups]
+  const copy: CommerceModel.ProductModifierGroup = {
+    ...(JSON.parse(JSON.stringify(group)) as CommerceModel.ProductModifierGroup),
+    id: newId('g'),
+    name: group.name ? `${group.name} (copy)` : '',
+    options: group.options.map((option) => ({
+      ...(JSON.parse(JSON.stringify(option)) as CommerceModel.ProductModifierOption),
+      id: newId('o'),
+    })),
+  }
+  return [...groups.slice(0, index + 1), copy, ...groups.slice(index + 1)]
+}
+
+/** A group's "Only show when" set to these choices of an earlier group, or cleared. */
+export function withShowWhen(
+  group: CommerceModel.ProductModifierGroup,
+  groupId: string,
+  optionIds: readonly string[],
+): CommerceModel.ProductModifierGroup {
+  const { showWhen: _was, ...rest } = group
+  return groupId && optionIds.length ? { ...rest, showWhen: { groupId, optionIds: [...optionIds] } } : rest
+}
+
+/**
+ * A group's line under its heading set or cleared, and its pick shown as
+ * the main picture or not. A cleared value is dropped, never stored empty.
+ */
+export function withGroupDisplay(
+  group: CommerceModel.ProductModifierGroup,
+  patch: { note?: string | null; previewOnPick?: boolean },
+): CommerceModel.ProductModifierGroup {
+  const next = { ...group }
+  if ('note' in patch) {
+    const note = String(patch.note ?? '').trim().slice(0, PRODUCT_GROUP_NOTE_MAX)
+    if (note) next.note = note
+    else delete next.note
+  }
+  if ('previewOnPick' in patch) {
+    if (patch.previewOnPick) next.previewOnPick = true
+    else delete next.previewOnPick
+  }
+  return next
+}
+
+/**
+ * "Only show when": the earlier group of choices this group waits for, and
+ * which of its choices show it. Offered from the second group on.
+ */
+function ShowWhenField(props: {
+  group: CommerceModel.ProductModifierGroup
+  earlier: readonly CommerceModel.ProductModifierGroup[]
+  replace: (next: CommerceModel.ProductModifierGroup) => void
+}) {
+  const { group, earlier, replace } = props
+  const parents = earlier.filter((entry) => !CommerceModel.modifierGroupIsWriteIn(entry))
+  if (!parents.length) return null
+  const parent = parents.find((entry) => entry.id === group.showWhen?.groupId)
+  const chosen = group.showWhen?.optionIds ?? []
+  return (
+    <Stack spacing={1}>
+      <TextField
+        select
+        size="small"
+        label="Show this group"
+        value={parent?.id ?? ''}
+        onChange={(event) => {
+          const id = String(event.target.value)
+          const next = parents.find((entry) => entry.id === id)
+          // A new group to wait for starts with all its choices; untick the ones that should not show this.
+          replace(withShowWhen(group, id, next ? next.options.map((option) => option.id) : []))
+        }}
+        helperText={
+          parent
+            ? `Shown on the product’s page and at the register once one of these is picked. Its picks are dropped if that choice is taken back.`
+            : 'Or wait for a choice in a group above, like a wall print that only shows with a wall.'
+        }
+        sx={{ maxWidth: (theme) => theme.spacing(48) }}
+      >
+        <MenuItem value="">{'Always'}</MenuItem>
+        {parents.map((entry) => (
+          <MenuItem key={entry.id} value={entry.id}>
+            {`Only with a choice in “${entry.name || 'Untitled group'}”`}
+          </MenuItem>
+        ))}
+      </TextField>
+      {parent ? (
+        <FormGroup row aria-label={`Choices in ${parent.name || 'the group'} that show ${group.name || 'this group'}`}>
+          {parent.options.map((option) => (
+            <FormControlLabel
+              key={option.id}
+              control={
+                <Checkbox
+                  size="small"
+                  checked={chosen.includes(option.id)}
+                  onChange={(event) =>
+                    replace(
+                      withShowWhen(
+                        group,
+                        parent.id,
+                        parent.options
+                          .map((entry) => entry.id)
+                          .filter((id) => (id === option.id ? event.target.checked : chosen.includes(id))),
+                      ),
+                    )
+                  }
+                />
+              }
+              label={option.name || 'Untitled choice'}
+            />
+          ))}
+        </FormGroup>
+      ) : null}
+    </Stack>
+  )
 }
 
 /**
@@ -183,7 +363,7 @@ export function withQuoted(
  */
 export function withChoiceCard(
   option: CommerceModel.ProductModifierOption,
-  patch: { imageUrl?: string | null; note?: string | null; includes?: string | null },
+  patch: { imageUrl?: string | null; note?: string | null; includes?: string | null; badge?: string | null },
 ): CommerceModel.ProductModifierOption {
   const next: CommerceModel.ProductModifierOption = { ...option }
   if ('imageUrl' in patch) {
@@ -195,6 +375,11 @@ export function withChoiceCard(
     const note = String(patch.note ?? '').trim().slice(0, PRODUCT_CHOICE_NOTE_MAX)
     if (note) next.note = note
     else delete next.note
+  }
+  if ('badge' in patch) {
+    const badge = String(patch.badge ?? '').trim().slice(0, PRODUCT_CHOICE_BADGE_MAX)
+    if (badge) next.badge = badge
+    else delete next.badge
   }
   if ('includes' in patch) {
     const items = String(patch.includes ?? '')
@@ -325,9 +510,12 @@ export const ProductAddOnsFields = memo(function ProductAddOnsFields(
   const others = currencies?.others ?? []
   const [cardOpen, setCardOpen] = useState<Record<string, boolean>>({})
   const setGroups = useCallback(
-    (groups: CommerceModel.ProductModifierGroup[]) => update({ modifierGroups: groups }),
+    // Every change keeps the "Only show when" conditions that still hold, and drops the rest.
+    (groups: CommerceModel.ProductModifierGroup[]) => update({ modifierGroups: withConditionsKept(groups) }),
     [update],
   )
+  const replaceGroup = (index: number, next: CommerceModel.ProductModifierGroup) =>
+    setGroups(modifierGroups.map((group, at) => (at === index ? next : group)))
   const editGroup = (index: number, patch: Partial<CommerceModel.ProductModifierGroup>) =>
     setGroups(modifierGroups.map((group, at) => (at === index ? { ...group, ...patch } : group)))
   const replaceOption = (
@@ -367,6 +555,38 @@ export const ProductAddOnsFields = memo(function ProductAddOnsFields(
           aria-label={group.name || 'Add-on group'}
           sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 2 }}
         >
+          <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', mb: 1, flexWrap: 'wrap' }}>
+            <Typography variant="overline" color="text.secondary" sx={{ mr: 'auto' }}>
+              {`Group ${groupIndex + 1} of ${modifierGroups.length}`}
+            </Typography>
+            <Button
+              size="small"
+              aria-label={`Move ${group.name || 'group'} up`}
+              disabled={groupIndex === 0 || group.showWhen?.groupId === modifierGroups[groupIndex - 1]?.id}
+              onClick={() => setGroups(withGroupMoved(modifierGroups, groupIndex, -1))}
+            >
+              {'Move up'}
+            </Button>
+            <Button
+              size="small"
+              aria-label={`Move ${group.name || 'group'} down`}
+              disabled={
+                groupIndex === modifierGroups.length - 1 ||
+                modifierGroups[groupIndex + 1]?.showWhen?.groupId === group.id
+              }
+              onClick={() => setGroups(withGroupMoved(modifierGroups, groupIndex, 1))}
+            >
+              {'Move down'}
+            </Button>
+            <Button
+              size="small"
+              aria-label={`Duplicate ${group.name || 'group'}`}
+              disabled={modifierGroups.length >= CommerceModel.POS_MAX_MODIFIER_GROUPS}
+              onClick={() => setGroups(withGroupCopied(modifierGroups, groupIndex))}
+            >
+              {'Duplicate'}
+            </Button>
+          </Stack>
           {CommerceModel.modifierGroupIsWriteIn(group) ? (
             <WriteInFields
               group={group}
@@ -434,6 +654,28 @@ export const ProductAddOnsFields = memo(function ProductAddOnsFields(
               }
               label="Name the group on the order"
             />
+            <TextField
+              label="Line under the heading"
+              size="small"
+              defaultValue={group.note ?? ''}
+              placeholder="Pick the wall that shows off your brand"
+              helperText="Shown under the group’s name when the product page shows picture cards."
+              onBlur={(event) =>
+                replaceGroup(groupIndex, withGroupDisplay(modifierGroups[groupIndex], { note: event.target.value }))
+              }
+              slotProps={{ htmlInput: { maxLength: PRODUCT_GROUP_NOTE_MAX } }}
+            />
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={group.previewOnPick === true}
+                  onChange={(event) =>
+                    replaceGroup(groupIndex, withGroupDisplay(group, { previewOnPick: event.target.checked }))
+                  }
+                />
+              }
+              label="Show the picked choice’s picture as the main picture"
+            />
             <Typography variant="caption" color="text.secondary">
               {group.nameOnOrder === true
                 ? `The order says “${group.name || 'Size'}: ${group.options[0]?.name || 'M'}”.`
@@ -444,7 +686,7 @@ export const ProductAddOnsFields = memo(function ProductAddOnsFields(
               const optionKey = `${group.id}:${option.id}`
               const byVariantOpen =
                 pricedByVariant[optionKey] ?? Object.keys(option.priceCentsByVariant ?? {}).length > 0
-              const hasCard = Boolean(option.imageUrl || option.note || option.includes?.length)
+              const hasCard = Boolean(option.imageUrl || option.note || option.badge || option.includes?.length)
               const cardShown = cardOpen[optionKey] ?? hasCard
               const currenciesShown =
                 inCurrenciesOpen[optionKey] ?? Object.keys(option.fixedPriceCents ?? {}).length > 0
@@ -511,7 +753,7 @@ export const ProductAddOnsFields = memo(function ProductAddOnsFields(
                       aria-expanded={cardShown}
                       onClick={() => setCardOpen((open) => ({ ...open, [optionKey]: !cardShown }))}
                     >
-                      {'Picture & combo'}
+                      {'Picture, tag & combo'}
                     </Button>
                     <IconButton
                       aria-label={`Remove ${option.name || 'choice'}`}
@@ -649,6 +891,23 @@ export const ProductAddOnsFields = memo(function ProductAddOnsFields(
                         slotProps={{ htmlInput: { maxLength: PRODUCT_CHOICE_NOTE_MAX } }}
                       />
                       <TextField
+                        label="Tag"
+                        size="small"
+                        defaultValue={option.badge ?? ''}
+                        placeholder="Most popular"
+                        helperText="A short tag on the card, like “Best value” or “10-year warranty”."
+                        onBlur={(event) =>
+                          replaceOption(
+                            groupIndex,
+                            optionIndex,
+                            withChoiceCard(modifierGroups[groupIndex].options[optionIndex], {
+                              badge: event.target.value,
+                            }),
+                          )
+                        }
+                        slotProps={{ htmlInput: { maxLength: PRODUCT_CHOICE_BADGE_MAX } }}
+                      />
+                      <TextField
                         label="Combo: what it includes"
                         size="small"
                         multiline
@@ -685,6 +944,13 @@ export const ProductAddOnsFields = memo(function ProductAddOnsFields(
             </Box>
           </Stack>
           )}
+          <Box sx={{ mt: 1.5 }}>
+            <ShowWhenField
+              group={group}
+              earlier={modifierGroups.slice(0, groupIndex)}
+              replace={(next) => replaceGroup(groupIndex, next)}
+            />
+          </Box>
         </Box>
       ))}
       <Box>

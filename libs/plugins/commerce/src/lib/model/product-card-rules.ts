@@ -34,6 +34,10 @@ export const PRODUCT_CHOICE_NOTE_MAX = 160
 /** The most items a combo lists, and the longest each may be (AGL-4205). */
 export const PRODUCT_COMBO_MAX_ITEMS = 12
 export const PRODUCT_COMBO_ITEM_MAX = 80
+/** The longest tag a choice's card carries: "Most popular". */
+export const PRODUCT_CHOICE_BADGE_MAX = 24
+/** The longest line under a group's heading. */
+export const PRODUCT_GROUP_NOTE_MAX = 120
 /** The longest picture address a card keeps. */
 export const PRODUCT_CHOICE_IMAGE_URL_MAX = 2000
 
@@ -76,13 +80,42 @@ export function comboIncludesProblem(includes: unknown, what: string): string | 
   return null
 }
 
+/** Why a choice's tag cannot be saved, or null when it can. */
+export function choiceBadgeProblem(badge: unknown, what: string): string | null {
+  if (badge == null) return null
+  if (typeof badge !== 'string') return `The tag on “${what}” must be text`
+  if (badge.length > PRODUCT_CHOICE_BADGE_MAX) {
+    return `Keep the tag on “${what}” to ${PRODUCT_CHOICE_BADGE_MAX} characters`
+  }
+  return null
+}
+
+/** Why a group's line under its heading or its picture switch cannot be saved, or null when they can. */
+export function builderGroupProblem(group: Partial<ProductModifierGroup> | null | undefined): string | null {
+  const what = String(group?.name ?? 'this group')
+  if (group?.note != null) {
+    if (typeof group.note !== 'string') return `The line under “${what}” must be text`
+    if (group.note.length > PRODUCT_GROUP_NOTE_MAX) {
+      return `Keep the line under “${what}” to ${PRODUCT_GROUP_NOTE_MAX} characters`
+    }
+  }
+  if (group?.previewOnPick != null && typeof group.previewOnPick !== 'boolean') {
+    return `Showing “${what}” as the main picture is on or off`
+  }
+  return null
+}
+
 /** Why a product's add-on choices' cards cannot be saved, or null when they can. */
 export function modifierCardsProblem(groups: unknown): string | null {
   if (!Array.isArray(groups)) return null
   for (const group of groups as ProductModifierGroup[]) {
+    const groupProblem = builderGroupProblem(group)
+    if (groupProblem) return groupProblem
     for (const option of Array.isArray(group?.options) ? group.options : []) {
       const problem =
-        choiceCardProblem(option, option.name) ?? comboIncludesProblem(option.includes, option.name)
+        choiceCardProblem(option, option.name) ??
+        comboIncludesProblem(option.includes, option.name) ??
+        choiceBadgeProblem(option.badge, option.name)
       if (problem) return problem
     }
   }

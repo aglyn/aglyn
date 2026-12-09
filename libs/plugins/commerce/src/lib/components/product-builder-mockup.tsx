@@ -21,7 +21,7 @@ import Button from '@mui/material/Button'
 import Collapse from '@mui/material/Collapse'
 import Paper from '@mui/material/Paper'
 import Typography from '@mui/material/Typography'
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   cleanWriteIn,
   modifierGroupIsWriteIn,
@@ -97,30 +97,41 @@ export interface ProductBuilderMockupProps {
   /** On the canvas the form stays open, and an empty block says what to drop in. */
   canvas: boolean
   hasRequestForm: boolean
+  /**
+   * The builder's summary bar carries the button: each new number opens the
+   * form and scrolls to it, and this block draws no button of its own.
+   */
+  openSignal?: number
   children?: ReactNode
 }
 
 /** "Get a free mockup" and the request form it opens. */
 export function ProductBuilderMockup(props: ProductBuilderMockupProps) {
-  const { picks, label, priced, canvas, hasRequestForm, children } = props
+  const { picks, label, priced, canvas, hasRequestForm, openSignal, children } = props
   const [open, setOpen] = useState(false)
   const formRef = useRef<HTMLDivElement>(null)
   const shown = open || canvas
+  const openForm = () => {
+    setOpen(true)
+    // After the form has opened, so it is where the page scrolls to.
+    window.setTimeout(() => formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 50)
+  }
+  useEffect(() => {
+    if (openSignal) openForm()
+  }, [openSignal])
   return (
     <Box sx={{ mb: 2 }}>
+      {openSignal === undefined ? (
       <Button
         variant={priced ? 'text' : 'contained'}
         color="primary"
         size="large"
         aria-expanded={shown}
-        onClick={() => {
-          setOpen(true)
-          // After the form has opened, so it is where the page scrolls to.
-          window.setTimeout(() => formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 50)
-        }}
+        onClick={openForm}
       >
         {label?.trim() || MOCKUP_LABEL_DEFAULT}
       </Button>
+      ) : null}
       <Collapse in={shown} ref={formRef}>
         <Paper variant="outlined" sx={{ p: 2, mt: 1 }}>
           <ProductBuilderContext.Provider value={productBuilderPicks(picks)}>
