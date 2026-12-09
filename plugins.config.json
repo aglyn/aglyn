@@ -1133,7 +1133,27 @@
             "return-request",
             "order-status",
             "quote-page",
-            "product-options-field"
+            "product-options-field",
+            "commerce-product",
+            "product-name",
+            "product-price",
+            "product-gallery",
+            "product-description",
+            "product-choices",
+            "product-quantity",
+            "product-add-to-cart",
+            "product-buy-now",
+            "product-mockup-button",
+            "product-request-form",
+            "product-build-bar",
+            "product-picks",
+            "product-notes",
+            "product-checkout",
+            "product-save",
+            "product-discount-code",
+            "product-billing",
+            "product-use-day",
+            "product-info-panels"
           ]
         },
         "console": {

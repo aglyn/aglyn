@@ -285,7 +285,10 @@ export function productAsksUseDateAnywhere(
 export const productHandler: PluginApiHandler = async (req, res) => {
   const hostId = String(req.query.hostId ?? '')
   const slug = String(req.query.slug ?? '')
-  if (!hostId || !slug) {
+  // A product picked by id (the Product element's picker), else by its
+  // address name. Either way the same public, listed-online detail.
+  const productId = String(req.query.productId ?? '')
+  if (!hostId || (!slug && !productId) || productId.includes('/')) {
     return res.status(400).json({ error: 'Missing hostId or slug' })
   }
   try {
@@ -293,12 +296,14 @@ export const productHandler: PluginApiHandler = async (req, res) => {
     const hostRef = firestore.collection('hosts').doc(hostId)
     // The store's settings ride the same round trip, for whether online
     // orders are paused: the page learns it with the product, no second call.
-    const [snapshot, storeSettings] = await Promise.all([
-      hostRef.collection('products').where('slug', '==', slug).limit(1).get(),
+    const products = hostRef.collection('products')
+    const [docSnapshot, storeSettings] = await Promise.all([
+      productId
+        ? products.doc(productId).get()
+        : products.where('slug', '==', slug).limit(1).get().then((snapshot) => snapshot.docs[0]),
       hostRef.collection('settings').doc('store').get(),
     ])
-    const docSnapshot = snapshot.docs[0]
-    const raw = docSnapshot?.data() as any
+    const raw = (docSnapshot?.exists === false ? undefined : docSnapshot?.data()) as any
     // A product sold in person only (AGL-4060) has no page online: the same
     // 404 as a draft, so its address says nothing about it.
     if (!CommerceModel.productListedOnline(raw)) {

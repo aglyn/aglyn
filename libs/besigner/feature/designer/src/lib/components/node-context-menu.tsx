@@ -16,7 +16,7 @@
  */
 
 import type * as Aglyn from '@aglyn/aglyn'
-import { canvas } from '@aglyn/aglyn'
+import { canvas, components } from '@aglyn/aglyn'
 import * as Besigner from '@aglyn/besigner'
 import {
   BesignerPanelTabFlag,
@@ -45,7 +45,7 @@ import {
   type PaperProps,
   Typography,
 } from '@mui/material'
-import { action } from 'mobx'
+import { action, toJS } from 'mobx'
 import { observer } from 'mobx-react-lite'
 import { ChangeEvent, forwardRef, useCallback, useState } from 'react'
 import useAglynBesignerFlag from '../hooks/use-aglyn-besigner-flag'
@@ -67,7 +67,7 @@ import {
   nodePropsWithHiddenOnSite,
 } from '../utils/canvas-reveal'
 import { canvasContextMenuTableCell } from '../utils/canvas-context-menu'
-import { openSubtreeJson } from './subtree-json-dialog.component'
+import { openSubtreeJson, replaceSubtree, validateSubtree } from './subtree-json-dialog.component'
 import { tableMenuItems } from './table-menu-items'
 
 export interface NodeContextMenuProps extends PaperProps {
@@ -206,6 +206,22 @@ export const NodeContextMenu = observer(
       onAction?.()
       openSubtreeJson(node)
     }, [node, onAction])
+
+    // A block that draws several parts may offer to become separate elements,
+    // each selectable and styleable (its schema's `convertTo`).
+    const convertTo = multi || isRootNode ? undefined : components.getSchema(node?.componentId)?.convertTo
+    const handleConvertClick = useCallback(() => {
+      onAction?.()
+      if (!node || !convertTo) return
+      const nested = toJS(canvas.makeNested(node as any)) as unknown as Aglyn.ConvertibleNode
+      const built = convertTo.build(JSON.parse(JSON.stringify(nested)))
+      const problem = validateSubtree(withNodeIdentity(built, node) as any)
+      if (problem) {
+        console.error('Convert to elements refused:', problem)
+        return
+      }
+      replaceSubtree(node as any, built)
+    }, [node, onAction, convertTo])
 
     // Observed, so the item enables the moment something is copied — even
     // from another document, where the entry arrives via localStorage.
@@ -361,6 +377,11 @@ export const NodeContextMenu = observer(
               <ListItemText inset>Add element</ListItemText>
             </MenuItem>
           )}
+          {convertTo ? (
+            <MenuItem onClick={handleConvertClick}>
+              <ListItemText inset>{convertTo.label}</ListItemText>
+            </MenuItem>
+          ) : null}
           {multi ? null : <Divider />}
           <MenuItem
             onClick={handleParentOnClick}
@@ -550,3 +571,8 @@ export const NodeContextMenu = observer(
 NodeContextMenu.displayName = 'NodeContextMenu'
 
 export default NodeContextMenu
+
+/** The built subtree with the element's own id, as the replacement will carry it. */
+function withNodeIdentity(built: Aglyn.ConvertibleNode, node: { $id?: string }): Aglyn.ConvertibleNode {
+  return { ...built, $id: node.$id }
+}

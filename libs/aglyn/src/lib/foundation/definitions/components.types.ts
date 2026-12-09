@@ -110,6 +110,20 @@ export interface AglynComponentSchema<P = any> {
   attributes?: AglynAttributeSchema[]
 
   /**
+   * "Convert to elements" in the Besigner's element menu: a block that draws
+   * several visible parts can offer to replace itself with the same layout
+   * built from separate elements, each one selectable and styleable on the
+   * canvas. `build` gets the element in the nested form (`$id`,
+   * `componentId`, `props`, `sx`, `nodes`) and returns the subtree to put in
+   * its place; the element keeps its id and position. Undo restores it.
+   */
+  convertTo?: {
+    /** The menu item's words, such as "Convert to elements". */
+    label: string
+    build: (node: AglynConvertibleNode) => AglynConvertibleNode
+  }
+
+  /**
    * Which groups of formatting the inline rich-text toolbar offers for this
    * component (AGL-2557). Read only where `flags.richTextEditable` is on.
    *
@@ -422,4 +436,14 @@ export interface AglynNodeSchema<P = JSX.AnyProps> {
   sx?: JSX.SxProps
   props?: P
   nodes?: NodeId[] | AglynNodeSchema[]
+}
+
+/** An element and its children in the nested form `convertTo.build` reads and returns. */
+export interface AglynConvertibleNode {
+  $id?: string | null
+  componentId: string
+  pluginId?: string
+  props?: Record<string, unknown>
+  sx?: Record<string, unknown>
+  nodes?: AglynConvertibleNode[]
 }
