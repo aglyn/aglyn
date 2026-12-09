@@ -20,6 +20,7 @@ content on the marketing site and is written separately.
 ### Fixed
 
 - **email:** designed emails and their preview use the site's colors and fonts ([AGL-3370](https://linear.app/aglyn/issue/AGL-3370))
+- **commerce:** the builder's pinned picture clears a sticky header held down by an announcement bar ([AGL-4282](https://linear.app/aglyn/issue/AGL-4282))
 
 ## v1.44.1 — 2026-12-09
 
