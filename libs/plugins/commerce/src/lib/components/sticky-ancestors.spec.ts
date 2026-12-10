@@ -128,6 +128,26 @@ describe('stickyTopOffset', () => {
     expect(seen).toEqual([80, 116])
   })
 
+  it('measures again when a script sets the header’s top after the page loads, and on scroll', async () => {
+    document.body.innerHTML = '<header style="position: sticky; top: 0px"></header>'
+    place('header', 0, 81)
+    const seen: number[] = []
+    const stop = watchStickyTopOffset(document, (offset) => seen.push(offset))
+    // A bar above the header measures itself and pushes the header down: no resize.
+    ;(document.querySelector('header') as HTMLElement).style.top = '40px'
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    // A header added later is picked up on the next scroll.
+    const late = document.createElement('div')
+    late.setAttribute('role', 'banner')
+    late.style.position = 'fixed'
+    document.body.appendChild(late)
+    place('[role="banner"]', 0, 150)
+    window.dispatchEvent(new Event('scroll'))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    stop()
+    expect(seen).toEqual([97, 137, 166])
+  })
+
   it('ignores a header that scrolls away', () => {
     document.body.innerHTML = '<header style="position: static"></header>'
     expect(stickyTopOffset(document)).toBe(16)
