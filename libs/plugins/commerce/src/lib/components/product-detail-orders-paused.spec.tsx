@@ -120,6 +120,21 @@ describe('the product page while online orders are paused', () => {
     expect(mockup.getAttribute('aria-expanded')).toBe('true')
   })
 
+  it('has one main button on the builder bar, and never squeezes a button under its label', async () => {
+    pageWith({ ...MUG, mockupRequests: true, onlineOrdersPaused: true })
+    render(<ProductDetail choiceStyle="cards">{requestForm}</ProductDetail>)
+    const mockup = await waitFor(() => button(MOCKUP_LABEL_DEFAULT))
+    const bar = screen.getByRole('region', { name: 'Your build' })
+    // On a phone only the main button sits beside the total: the mockup, not a Buy now that cannot buy.
+    expect([...bar.querySelectorAll('[data-builder-primary]')]).toEqual([mockup])
+    expect(button('Buy now').hasAttribute('data-builder-primary')).toBe(false)
+    // Each button is sized from its label, so one that does not fit wraps
+    // to the next row rather than being squeezed until its label spills out.
+    for (const name of ['Add to cart', 'Buy now', MOCKUP_LABEL_DEFAULT]) {
+      expect(getComputedStyle(button(name)).flexBasis).toBe('auto')
+    }
+  })
+
   it('names the free mockup under the menus too', async () => {
     pageWith({ ...MUG, mockupRequests: true, onlineOrdersPaused: true })
     render(<ProductDetail mockupLabel="Send me a mockup">{requestForm}</ProductDetail>)

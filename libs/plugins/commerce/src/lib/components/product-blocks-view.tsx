@@ -733,7 +733,7 @@ export const ProductBuyNow = forwardRef<HTMLButtonElement, PieceProps<ProductBut
       onClick={s.handleBuy}
       // The build bar keeps the main button beside the total on a phone.
       {...(!s.buyBlocked ? { 'data-builder-primary': '' } : { 'data-builder-more': '' })}
-      sx={[{ whiteSpace: 'nowrap', flex: 1 }, ...nodeSxOf(props)]}
+      sx={[{ whiteSpace: 'nowrap', flex: '1 1 auto' }, ...nodeSxOf(props)]}
     >
       {s.variant?.soldOut
         ? 'Sold out'
@@ -780,7 +780,7 @@ export const ProductMockupButton = forwardRef<HTMLButtonElement, PieceProps<Prod
       aria-expanded={page!.mockupSignal > 0}
       onClick={page!.openMockup}
       {...(main ? { 'data-builder-primary': '' } : { 'data-builder-more': '' })}
-      sx={[{ whiteSpace: 'nowrap' }, main ? { flex: 1 } : {}, ...nodeSxOf(props)]}
+      sx={[{ whiteSpace: 'nowrap' }, main ? { flex: '1 1 auto' } : {}, ...nodeSxOf(props)]}
     >
       {words || MOCKUP_LABEL_DEFAULT}
     </Button>
@@ -892,13 +892,18 @@ export const ProductBuildBar = forwardRef<HTMLDivElement, PieceProps<ProductBuil
           columnGap: 1,
           rowGap: 1,
           borderRadius: 1,
+          // A button is never narrower than its label: sized from the label
+          // (not from 0), one that does not fit beside the others moves to
+          // the next row and fills it, whatever the width or the count.
+          '& .MuiButton-root': { flexBasis: 'auto' },
           [theme.breakpoints.down('sm')]: {
             // Square at the screen's edge on a phone, as a bar.
             mx: -2,
             borderRadius: 0,
             py: 1,
             rowGap: 0.5,
-            '& [data-builder-head]': { order: -2, flex: '1 1 0' },
+            // The total keeps its width: a main button that does not fit beside it goes under it.
+            '& [data-builder-head]': { order: -2, flex: '1 1 0', minWidth: 'auto' },
             '& [data-builder-primary]': { order: -1, flex: 'none', minHeight: 40, px: 2, py: 0.75 },
             // Closed: the total, the picks toggle and the main button.
             '&[data-open="false"] [data-builder-more]': { display: 'none' },
