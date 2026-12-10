@@ -92,9 +92,10 @@ export function stickyTopOffset(doc: Document, gap = 16): number {
 
 /**
  * Calls `onChange` with {@link stickyTopOffset} now and whenever it can
- * change: the window resizes, or a staying header changes height (a menu
- * that wraps, a header that shrinks once the page scrolls). Returns what
- * stops it.
+ * change: the window resizes, a staying header changes height (a menu
+ * that wraps, a header that shrinks once the page scrolls), a header's
+ * style or class changes (a script that sets its `top` after the page
+ * loads), or the page scrolls. Returns what stops it.
  */
 export function watchStickyTopOffset(doc: Document, onChange: (offset: number) => void, gap = 16): () => void {
   const view = doc.defaultView
@@ -108,12 +109,34 @@ export function watchStickyTopOffset(doc: Document, onChange: (offset: number) =
     }
   }
   measure()
+  // A header can move without changing size: a script that sets its `top`
+  // once a bar above it has measured itself, a bar that is closed, a header
+  // added after the page. So besides resizes, the headers' own style and
+  // class changes and the page's scroll (at most once a frame) re-measure.
+  let frame = 0
+  const soon = () => {
+    if (frame) return
+    if (!view.requestAnimationFrame) return measure()
+    frame = view.requestAnimationFrame(() => {
+      frame = 0
+      measure()
+    })
+  }
   view.addEventListener('resize', measure)
+  view.addEventListener('scroll', soon, { passive: true })
   const Observer = (view as Window & { ResizeObserver?: typeof ResizeObserver }).ResizeObserver
   const observer = Observer ? new Observer(measure) : null
-  for (const { header } of stayingHeaders(doc)) observer?.observe(header)
+  const Mutations = (view as Window & { MutationObserver?: typeof MutationObserver }).MutationObserver
+  const mutations = Mutations ? new Mutations(measure) : null
+  for (const { header } of stayingHeaders(doc)) {
+    observer?.observe(header)
+    mutations?.observe(header, { attributes: true, attributeFilter: ['style', 'class'] })
+  }
   return () => {
     view.removeEventListener('resize', measure)
+    view.removeEventListener('scroll', soon)
+    if (frame) view.cancelAnimationFrame?.(frame)
     observer?.disconnect()
+    mutations?.disconnect()
   }
 }
