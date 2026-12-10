@@ -174,8 +174,11 @@ export function ProductBuilderSummary(props: ProductBuilderSummaryProps) {
         alignItems: 'center',
         columnGap: 1,
         rowGap: 1,
-        // A button label never breaks onto a second line.
-        '& .MuiButton-root': { whiteSpace: 'nowrap' },
+        // A button label never breaks onto a second line, and a button is
+        // never narrower than its label: sized from the label (not from 0),
+        // a button that does not fit beside the others moves to the next
+        // row and fills it, whatever the bar's width or the buttons' count.
+        '& .MuiButton-root': { whiteSpace: 'nowrap', flexBasis: 'auto' },
         borderRadius: 1,
         [theme.breakpoints.down('sm')]: {
           // Square at the screen's edge on a phone, as a bar.
@@ -183,7 +186,9 @@ export function ProductBuilderSummary(props: ProductBuilderSummaryProps) {
           borderRadius: 0,
           py: 1,
           rowGap: 0.5,
-          '& [data-builder-head]': { order: -2, flex: '1 1 0', flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
+          // The total keeps its width: a main button that does not fit beside it goes under it.
+          '& [data-builder-head]': { order: -2, flex: '1 1 0', minWidth: 'auto', flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
+          '& [data-builder-head] > p': { whiteSpace: 'nowrap' },
           '& [data-builder-primary]': { order: -1, flex: 'none', minHeight: 40, px: 2, py: 0.75 },
           '& [data-builder-note]': { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' },
           // Closed: only the total, the toggle and the main button.
