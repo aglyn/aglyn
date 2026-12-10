@@ -351,9 +351,12 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
             (hardwareTermsAsked && !hardwareTermsAnswered(hardwareTerms))
           }
           onClick={handleBuy}
-          sx={{ flex: 1 }}
-          // The builder's bar keeps this one beside the total on a phone.
-          {...(cards && !quotedPicked ? { 'data-builder-primary': '' } : {})}
+          // Grows from its label's width, never shrinks below it (see the build bar).
+          sx={{ flex: '1 1 auto' }}
+          // The builder's bar keeps this one beside the total on a phone,
+          // while it can buy: with a quoted pick or online orders paused,
+          // the mockup button is the main one instead (one main button).
+          {...(cards && !buyBlocked ? { 'data-builder-primary': '' } : {})}
         >
           {variant?.soldOut
             ? 'Sold out'
@@ -680,7 +683,7 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
                       // The form opens under the bar and stays open.
                       aria-expanded={mockupSignal > 0}
                       onClick={() => setMockupSignal((count) => count + 1)}
-                      sx={priced && !buyBlocked ? undefined : { flex: 1 }}
+                      sx={priced && !buyBlocked ? undefined : { flex: '1 1 auto' }}
                       {...(priced && !buyBlocked ? {} : { 'data-builder-primary': '' })}
                     >
                       {mockupLabel?.trim() || MOCKUP_LABEL_FALLBACK}
