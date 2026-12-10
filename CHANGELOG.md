@@ -9,6 +9,14 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.46.2 — 2026-12-10
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.46.1...v1.46.2)
+
+### Fixed
+
+- **commerce:** the builder bar's buttons wrap instead of spilling out, and it has one main button ([AGL-4282](https://linear.app/aglyn/issue/AGL-4282))
+
 ## v1.46.1 — 2026-12-10
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.46.0...v1.46.1)
