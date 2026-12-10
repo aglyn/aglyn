@@ -29,6 +29,7 @@ import * as MemberSignup from './components/member-signup'
 import * as NewsletterSignup from './components/newsletter-signup'
 import * as OrderStatus from './components/order-status'
 import * as ProductDetail from './components/product-detail'
+import { PRODUCT_BLOCKS } from './components/product-blocks'
 import * as ReservationWidget from './components/reservation-widget'
 import * as ProductGrid from './components/product-grid'
 import * as ProductReviews from './components/product-reviews'
@@ -58,6 +59,9 @@ export const COMMERCE_BUNDLE: Aglyn.FeatureBundleEntry[] = [
     schema: ProductDetail.schema,
     presets: ProductDetail.presets,
   },
+  // A product page built from separate elements (12/2026): the Product and
+  // its pieces, each selectable and styleable on the canvas.
+  ...PRODUCT_BLOCKS,
   {
     component: Cart.default,
     schema: Cart.schema,

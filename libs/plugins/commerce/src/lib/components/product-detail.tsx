@@ -65,7 +65,9 @@ import { ID as RELATED_PRODUCTS_ID } from './related-products'
 import { readLocalWishlist, toggleWishlist } from './wishlist'
 import { StorefrontPaymentElementFallback } from './storefront-payment-element-fallback'
 import { CheckoutReturnNotice } from './checkout-return-notice'
-import { useShopperCurrency } from './shopper-currency'
+import { useProductPageState } from './product-page-state'
+import { convertProductDetailToElements } from './product-blocks'
+import { PRICE_COMING_SOON_LABEL, productPageQuotedNote } from './product-page-model'
 import { zonedDayKey } from '@aglyn/shared-util-timestamp/zoned-time'
 
 /**
@@ -122,57 +124,20 @@ export interface ProductDetailProps {
   children?: ReactNode
 }
 
-interface DetailVariant {
-  id: string
-  options?: Record<string, string>
-  /** `null` while the product is listed before it has a price (AGL-3676). */
-  priceUsd: number | null
-  compareAtPriceUsd?: number
-  /** The merchant's own price per currency (AGL-4248), major units. */
-  fixedPrices?: Record<string, number>
-  soldOut: boolean
-  imageUrl?: string
-  sku?: string
-  /** The buyer may choose the day they will use it (AGL-4043). */
-  asksUseDate?: true
-  /** A short line on the variant's picture card (AGL-4205). */
-  note?: string
-}
 
-/** What the page says where a variant with no price yet would show one (AGL-3676). */
-const PRICE_COMING_SOON_LABEL = 'Price coming soon'
-
-interface Detail {
-  id: string
-  name: string
-  slug: string
-  description?: string
-  type?: CommerceModel.ProductType
-  tags?: string[]
-  mediaUrls: string[]
-  /**
-   * Each photo's version and pixel width, keyed by the stored value, read by
-   * the server off its library document (`withProductImageFacts`).
-   */
-  mediaFacts?: Record<string, { version?: string; width?: number }>
-  options: CommerceModel.ProductOption[]
-  variants: DetailVariant[]
-  /** Recurring billing (AGL-303); framing + buyer choice on the PDP. */
-  subscription?: { interval: 'month' | 'year'; trialDays?: number }
-  /** Buyer picks one-time or subscribe at the same price (AGL-545). */
-  subscriptionOptional?: boolean
-  /** The store's time zone, when a variant asks for a use day (AGL-4043). */
-  useDayTimeZone?: string
-  /**
-   * The add-ons the page offers (AGL-4100): only groups shown on the
-   * website ever arrive here.
-   */
-  modifierGroups?: CommerceModel.ProductModifierGroup[]
-  /** The page offers "Get a free mockup" (AGL-4205). */
-  mockupRequests?: true
-  /** The store has paused online orders: prices show, nothing can be bought. */
-  onlineOrdersPaused?: true
-}
+// The model moved to its own module so the Product element's pieces share it;
+// these names stay importable from here.
+export {
+  builderFromSearch,
+  builderPreviewImage,
+  builderSearch,
+  optionPresentation,
+  productPageAddOns,
+  productPageAddOnsMinor,
+  productPageQuotedNote,
+  type OptionPresentation,
+  type ProductPageAddOns,
+} from './product-page-model'
 
 /**
  * The use-day picker (AGL-4043), in its own chunk: only a product whose
@@ -214,275 +179,6 @@ const ProductRestockNotify = lazy(() => import('./product-restock-notify'))
 const ProductDetailPanels = lazy(() => import('./product-detail-panels'))
 
 
-const SAMPLE: Detail = {
-  id: 'sample',
-  name: 'Sample product',
-  slug: '#',
-  description: 'Drop this block on your product page template.',
-  mediaUrls: [],
-  options: [{ name: 'Size', values: ['S', 'M', 'L'] }],
-  variants: [
-    { id: 'a', options: { Size: 'S' }, priceUsd: 29, soldOut: false },
-    { id: 'b', options: { Size: 'M' }, priceUsd: 29, soldOut: false },
-    { id: 'c', options: { Size: 'L' }, priceUsd: 32, soldOut: true },
-  ],
-}
-
-/**
- * The GA4 `items` entry for one line of this product.
- *
- * `item_id` is the PRODUCT id and never the variant's, matching the
- * `view_item` above and the cart's lines below: GA joins the funnel on that
- * id, and a `begin_checkout` keyed on a variant would report a product nothing
- * else on the storefront had ever mentioned.
- *
- * `price` is the resolved variant's, which arrived from the server's product
- * payload — the same figure `checkout` prices the charge from, so the reported
- * value and the amount Stripe collects come from one source.
- */
-function buyItem(
-  product: Detail,
-  variant: DetailVariant | undefined,
-  quantity: number,
-  /** What one unit costs with its add-ons (AGL-4100), when the page has some. */
-  unitCents?: number,
-): AnalyticsItem {
-  return {
-    item_id: product.id,
-    item_name: product.name,
-    price:
-      unitCents !== undefined && typeof variant?.priceUsd === 'number'
-        ? unitCents / 100
-        : (variant?.priceUsd ?? undefined),
-    quantity,
-  }
-}
-
-/**
- * The page's add-ons for the variant picked (AGL-4100): whether every
- * required group is answered — the server's own check, run on the groups the
- * page was sent — and what the picks so far add to one unit, for the live
- * price. Display only; every sale door prices them again from the product.
- */
-export function productPageAddOns(
-  product: Pick<Detail, 'name' | 'modifierGroups'>,
-  picks: readonly CommerceModel.ModifierSelection[],
-  variantId: string | undefined,
-): ProductPageAddOns {
-  const groups = product.modifierGroups ?? []
-  if (!groups.length) return { ready: true, extraCents: 0, quoted: [] }
-  const source = { name: product.name, modifierGroups: groups }
-  // Answered is answered with a quoted pick too: the free mockup carries it.
-  const checked = CommerceModel.resolveLineModifiers(source, picks, variantId, { allowQuoted: true })
-  // A quoted pick adds nothing: the running total leaves it out.
-  const extraCents = CommerceModel.soldLineModifiers(source, picks, variantId).reduce(
-    (sum, modifier) => sum + modifier.priceCents,
-    0,
-  )
-  const quoted = CommerceModel.quotedPicks(groups, picks).map((option) => option.name)
-  return checked.ok
-    ? { ready: true, extraCents, quoted }
-    : { ready: false, extraCents, quoted, ...(checked.error ? { error: checked.error } : {}) }
-}
-
-/**
- * The picture the builder shows for the picks: in a group set to show its
- * pick as the main picture, the picked choice's picture, the last such group
- * winning. Empty when none applies, and the variant's own picture shows.
- */
-export function builderPreviewImage(
-  groups: readonly CommerceModel.ProductModifierGroup[],
-  picks: readonly CommerceModel.ModifierSelection[],
-): string {
-  let preview = ''
-  for (const group of CommerceModel.shownModifierGroups(groups, picks)) {
-    if (group.previewOnPick !== true) continue
-    for (const option of group.options) {
-      if (option.imageUrl && picks.some((pick) => pick.groupId === group.id && pick.optionId === option.id)) {
-        preview = option.imageUrl
-      }
-    }
-  }
-  return preview
-}
-
-/** The address's prefixes for a build: `o.Size=10x10`, `a.<group>=<choice>.<choice>`. */
-const BUILD_OPTION_PREFIX = 'o.'
-const BUILD_ADD_ON_PREFIX = 'a.'
-
-/**
- * The address with the build in it (the builder), so a link reopens the
- * same picks: each option as picked and each group's choices, by id. Other
- * parameters stay. A write-in's answer is never put in an address.
- */
-export function builderSearch(
-  search: string,
-  selections: Readonly<Record<string, string>>,
-  picks: readonly CommerceModel.ModifierSelection[],
-  groups: readonly CommerceModel.ProductModifierGroup[],
-): string {
-  const params = new URLSearchParams(search)
-  for (const key of [...params.keys()]) {
-    if (key.startsWith(BUILD_OPTION_PREFIX) || key.startsWith(BUILD_ADD_ON_PREFIX)) params.delete(key)
-  }
-  for (const [name, value] of Object.entries(selections)) {
-    if (value) params.set(`${BUILD_OPTION_PREFIX}${name}`, value)
-  }
-  for (const group of groups) {
-    if (CommerceModel.modifierGroupIsWriteIn(group)) continue
-    const ids = picks.filter((pick) => pick.groupId === group.id).map((pick) => pick.optionId)
-    if (ids.length) params.set(`${BUILD_ADD_ON_PREFIX}${group.id}`, ids.join('.'))
-  }
-  const text = params.toString()
-  return text ? `?${text}` : ''
-}
-
-/**
- * The build an address names, kept to what the product offers: option
- * values it sells, choices its groups hold, no more per group than the
- * group takes, and no pick in a group its choices do not show.
- */
-export function builderFromSearch(
-  search: string,
-  product: Pick<Detail, 'options' | 'modifierGroups'>,
-): { selections: Record<string, string>; picks: CommerceModel.ModifierSelection[] } {
-  const params = new URLSearchParams(search)
-  const selections: Record<string, string> = {}
-  for (const option of product.options ?? []) {
-    const value = params.get(`${BUILD_OPTION_PREFIX}${option.name}`)
-    if (value && (option.values ?? []).includes(value)) selections[option.name] = value
-  }
-  const groups = product.modifierGroups ?? []
-  const picks: CommerceModel.ModifierSelection[] = []
-  for (const group of groups) {
-    if (CommerceModel.modifierGroupIsWriteIn(group)) continue
-    const named = (params.get(`${BUILD_ADD_ON_PREFIX}${group.id}`) ?? '').split('.')
-    const ids = group.options.map((option) => option.id).filter((id) => named.includes(id)).slice(0, group.max)
-    for (const optionId of ids) picks.push({ groupId: group.id, optionId })
-  }
-  return { selections, picks: CommerceModel.withoutHiddenPicks(groups, picks) }
-}
-
-/** The page's add-ons as {@link productPageAddOns} reads them. */
-export interface ProductPageAddOns {
-  /** Every required group answered (a quoted pick answers it). */
-  ready: boolean
-  /** What the priced picks add to one unit; quoted picks add nothing. */
-  extraCents: number
-  /** The quoted picks' names: while any is picked the line cannot be bought, only sent for a mockup. */
-  quoted: string[]
-  error?: string
-}
-
-/**
- * What the page says while a quoted choice is picked: the shop prices it in
- * the quote, so the free mockup is the way on. The same words checkout uses.
- */
-export function productPageQuotedNote(quoted: readonly string[], mockupLabel?: string): string {
-  if (!quoted.length) return ''
-  const names =
-    quoted.length === 1 ? quoted[0] : `${quoted.slice(0, -1).join(', ')} and ${quoted[quoted.length - 1]}`
-  const verb = quoted.length === 1 ? 'is' : 'are'
-  // Without a mockup to send, the note only says why the buttons are off.
-  return mockupLabel === undefined
-    ? `${names} ${verb} priced in your quote.`
-    : `${names} ${verb} priced in your quote: use ${mockupLabel.trim() || 'Get a free mockup'}.`
-}
-
-/**
- * What the picks add to one unit in the shopper's currency (AGL-4248): each
- * add-on converted on its own, its fixed amount winning, as the cart and
- * checkout price it.
- */
-export function productPageAddOnsMinor(
-  product: Pick<Detail, 'name' | 'modifierGroups'>,
-  picks: readonly CommerceModel.ModifierSelection[],
-  variantId: string | undefined,
-  amountMinor: (baseCents: number, fixedMinor?: Record<string, number>) => number,
-): number {
-  const groups = product.modifierGroups ?? []
-  if (!groups.length) return 0
-  return CommerceModel.soldLineModifiers({ modifierGroups: groups }, picks, variantId).reduce(
-    (sum, modifier) => {
-      const option = groups
-        .find((group) => group.id === modifier.groupId)
-        ?.options.find((entry) => entry.id === modifier.optionId)
-      return sum + amountMinor(modifier.priceCents, option?.fixedPriceCents)
-    },
-    0,
-  )
-}
-
-/** How one option is offered on the page. */
-export interface OptionPresentation {
-  name: string
-  /** The values a shopper can actually get, in the option's own order. */
-  values: string[]
-  /**
-   * `select` only when there is a real choice — two or more values that
-   * variants carry; `text` for the one value every variant has ("Scent:
-   * Lavender"); `hidden` for an option with no value at all.
-   */
-  mode: 'select' | 'text' | 'hidden'
-}
-
-/**
- * Which options are a CHOICE (AGL-3676 follow-up). A select with one entry —
- * or with entries no variant carries — is not a choice, and on a live store
- * it read as a broken control: an AI-built candle listed a "Scent" select
- * that offered nothing to pick. Decided from the variants, which are what is
- * sold: an option's values count only where a variant carries them, and only
- * when no variant names the option at all do its listed values stand in —
- * and then as a choice only when there are several variants to choose among.
- */
-export function optionPresentation(
-  options: readonly CommerceModel.ProductOption[],
-  variants: ReadonlyArray<Pick<DetailVariant, 'options'>>,
-): OptionPresentation[] {
-  return options.map((option) => {
-    const listed = [
-      ...new Set(
-        (option.values ?? []).map((value) => String(value).trim()).filter(Boolean),
-      ),
-    ]
-    const carried = new Set(
-      variants
-        .map((variant) => variant.options?.[option.name])
-        .filter(
-          (value): value is string => typeof value === 'string' && value.trim() !== '',
-        ),
-    )
-    const values = carried.size
-      ? [
-          ...listed.filter((value) => carried.has(value)),
-          ...[...carried].filter((value) => !listed.includes(value)),
-        ]
-      : variants.length > 1 || listed.length === 1
-        ? listed
-        : []
-    return {
-      name: option.name,
-      values,
-      mode: values.length >= 2 ? 'select' : values.length === 1 ? 'text' : 'hidden',
-    }
-  })
-}
-
-/** The selections a page opens on: the first variant on sale, else the first. */
-function initialSelections(
-  product: Pick<Detail, 'variants'> | undefined,
-): Record<string, string> {
-  const first =
-    product?.variants.find((variant) => !variant.soldOut) ?? product?.variants[0]
-  return { ...(first?.options ?? {}) }
-}
-
-function slugFromLocation(): string {
-  if (typeof window === 'undefined') return ''
-  const match = window.location.pathname.match(/\/products\/([^/?#]+)/)
-  return match ? decodeURIComponent(match[1]) : ''
-}
-
 /**
  * Product detail block (AGL-292): gallery, option pickers that resolve
  * the variant (price/media/stock follow), quantity, and a buy button
@@ -508,476 +204,86 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
     const cards = choiceStyle === 'cards'
     // Node styles ride the renderer-merged sx; recompose (stack.ts pattern).
     const nodeSx = Array.isArray(props['sx']) ? props['sx'] : [props['sx']]
-    const site = Aglyn.useSite()
-    const siteFetch = Aglyn.useSiteFetch()
-    const { hostId } = site
-    // Prices in the shopper's currency (AGL-4248), once the store answers;
-    // the cached page and its structured data stay in the store currency.
-    const shopper = useShopperCurrency()
-
-    // The single-product ("buy now") path returns the shopper to this page
-    // rather than to the cart, so the PDP is the second of the two surfaces
-    // that has to be able to report `purchase` (AGL-1641). Both mount points
-    // share one guard, so a page carrying a cart AND a PDP still sends one.
-    useStorefrontPurchaseEvent(hostId, siteFetch)
-    // Seeded from the server-resolved page data (AGL-659) so the PDP renders
-    // its real content in the SSR HTML. Starting at null meant the server
-    // emitted a <Skeleton> and the crawler got a product page with no
-    // product in it. Absent in the besigner/preview, where the effect below
-    // still fetches — so this is an optimisation, not a new requirement.
-    const seededCommerce = (
-      site.pageData as
-        | { commerce?: { product?: Detail; returns?: { windowDays: number } } }
-        | undefined
-    )?.commerce
-    const seededProduct = seededCommerce?.product
-    // The store's return window, seeded with the built-in product page only
-    // when the store takes returns of this product's kind.
-    const seededReturns = seededCommerce?.returns
-    const [detail, setDetail] = useState<Detail | null | 'missing'>(
-      seededProduct ?? null,
-    )
-    // Opened on the first variant on sale. A seeded page skips the fetch that
-    // used to set this, so it opened with nothing selected — an empty select.
-    const [selections, setSelections] = useState<Record<string, string>>(() =>
-      initialSelections(seededProduct),
-    )
-    const [quantity, setQuantity] = useState(1)
-    /** The add-ons picked (AGL-4100), ids only. */
-    const [addOns, setAddOns] = useState<CommerceModel.ModifierSelection[]>([])
-    /** Each press of the summary bar's mockup button (cards): opens the request form. */
-    const [mockupSignal, setMockupSignal] = useState(0)
-    /** Why the cart refused the line, when it did. */
-    const [addRefusal, setAddRefusal] = useState('')
-    /**
-     * The day the buyer chose to use a pass (AGL-4043), `YYYY-MM-DD` on the
-     * store's calendar; '' is the day they buy, which is also the default.
-     */
-    const [useDay, setUseDay] = useState('')
-    /** A discount or coupon code typed on the product page. */
-    const [coupon, setCoupon] = useState('')
-    // A thumbnail the shopper picked; null follows the variant's own photo.
-    const [activeImage, setActiveImage] = useState<number | null>(null)
-    /** The canvas's builder sample (AGL-4205), loaded only there, only for picture cards. */
-    const [sampleBuilder, setSampleBuilder] = useState<Detail | null>(null)
-    useEffect(() => {
-      if (hostId || !cards || sampleBuilder) return
-      let active = true
-      void import('./product-builder-sample').then((module) => {
-        if (active) setSampleBuilder(module.SAMPLE_BUILDER as Detail)
-      })
-      return () => {
-        active = false
-      }
-    }, [hostId, cards, sampleBuilder])
-    // `unconfigured` is not an `error` with softer words (AGL-2019). A store
-    // with no Stripe key answers 501, and rendering that at `severity="error"`
-    // tells a shopper their payment failed when nothing was ever attempted —
-    // the same distinction `ask` already makes, and the same one the cart's
-    // 423 lockdown branch makes. It is the terminal one: it latches Buy off,
-    // because every further click gets the identical refusal.
-    const [status, setStatus] = useState<
-      'idle' | 'sending' | 'error' | 'ask' | 'unconfigured'
-    >('idle')
-    const [message, setMessage] = useState('')
-    // The terms of sale and business use, once a checkout of card reader
-    // hardware asked for them (AGL-4038).
-    const [hardwareTerms, setHardwareTerms] = useState<HardwareTermsAnswer>(NO_HARDWARE_TERMS_ANSWER)
-    const [hardwareTermsAsked, setHardwareTermsAsked] = useState(false)
-    // Buy-now's half of AGL-1721: asked only when the server refuses to price
-    // shipping without a destination, so a digital product, a subscription, or
-    // a merchant whose rates are the same everywhere never shows it. `null` is
-    // "not asked" — the field appearing is the server's answer, not a guess.
-    const [shipTo, setShipTo] = useState('')
-    const [shipCountries, setShipCountries] = useState<string[] | null>(null)
-    // Live carrier rates price by postal code (AGL-3612): asked only when the
-    // store prices that way and the server says so.
-    const [shipPostal, setShipPostal] = useState('')
-    const [askPostal, setAskPostal] = useState(false)
-    const [added, setAdded] = useState(false)
-    const [wishlisted, setWishlisted] = useState(false)
-    // Buyer-chosen billing (AGL-545): only meaningful when the product
-    // is subscriptionOptional; defaults to a one-time purchase.
-    const [billing, setBilling] = useState<CommerceModel.CheckoutBillingChoice>(
-      'once',
-    )
-    /**
-     * The in-page checkout session (AGL-1944), null on every store until the
-     * flag AND a publishable key say otherwise. A `clientSecret` is Stripe's
-     * instruction to the browser; holding it says nothing about money having
-     * moved, and nothing in this component ever claims it has.
-     */
-    const [nativeCheckout, setNativeCheckout] = useState<{
-      clientSecret: string
-      publishableKey: string
-      /** The seller's account for a direct-charge session. */
-      stripeAccount?: string
-      /** The wallets the merchant hid (AGL-3629). */
-      wallets?: CommerceModel.StorefrontCheckoutWallets
-    } | null>(null)
-
-    // A product-page template in Preview (AGL-4211): no product pinned and no
-    // `/products/{slug}` address, so it shows the store's first listed product
-    // (the sample when it lists none). The lookup is its own chunk.
-    const template = Boolean(site.preview && hostId && !slugProp && !slugFromLocation())
-    const [previewSlug, setPreviewSlug] = useState<string | null>(null)
-    useEffect(() => {
-      if (!template) return
-      let active = true
-      void import('./product-preview-slug')
-        .then((module) => module.firstListedProductSlug(String(hostId)))
-        .then((found) => active && setPreviewSlug(found))
-      return () => {
-        active = false
-      }
-    }, [template, hostId])
-    const slug = slugProp || slugFromLocation() || previewSlug || ''
-
-    useEffect(() => {
-      if (hostId && resolvedId) {
-        setWishlisted(readLocalWishlist(hostId).includes(resolvedId))
-      }
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [hostId, detail])
-
-    useEffect(() => {
-      if (!hostId || !slug) return
-      // Already delivered with the page (AGL-659) — refetching the identical
-      // payload on hydrate would just be a wasted round trip per visitor.
-      if (seededProduct && seededProduct.slug === slug) return
-      let active = true
-      void fetch(
-        `/api/commerce/product?hostId=${encodeURIComponent(hostId)}` +
-          `&slug=${encodeURIComponent(slug)}`,
-      )
-        .then((response) => (response.ok ? response.json() : null))
-        .then((payload) => {
-          if (!active) return
-          const product = payload?.product as Detail | undefined
-          setDetail(product ?? 'missing')
-          if (product) {
-            // GA4 ecommerce mirror (AGL-327), through the shared taxonomy
-            // since AGL-1591 rather than raw gtag — same consent gate, same
-            // sanitizer, and the name is now checked by the compiler.
-            trackEvent('view_item', {
-              items: [{ item_id: product.id, item_name: product.name }],
-            })
-            setSelections(initialSelections(product))
-            setAddOns([])
-          }
-        })
-        .catch(() => {
-          if (active) setDetail('missing')
-        })
-      return () => {
-        active = false
-      }
-    }, [hostId, slug])
-
-    const resolvedId =
-      hostId && detail && detail !== 'missing' ? detail.id : null
-    // The template in Preview of a store with no listed product: the sample.
-    const previewSample = template && previewSlug === ''
-    const resolved: Detail | null = hostId && !previewSample
-      ? detail === 'missing'
-        ? null
-        : detail
-      : cards
-        ? (sampleBuilder ?? SAMPLE)
-        : SAMPLE
-
-    const variant = useMemo(() => {
-      if (!resolved) return undefined
-      return (
-        CommerceModel.findVariant(
-          { variants: resolved.variants as any },
-          selections,
-        ) as DetailVariant | undefined
-      ) ?? resolved.variants[0]
-    }, [resolved, selections])
-
-    // The add-ons picked, checked and priced on this variant (AGL-4100).
-    const addOnGroups = resolved?.modifierGroups ?? []
-    const pageAddOns = resolved
-      ? productPageAddOns(resolved, addOns, variant?.id)
-      : { ready: true, extraCents: 0, quoted: [] as string[] }
-    // A quoted pick (priced in the quote): the line is sent for a mockup, never bought at $0.
-    const quotedPicked = pageAddOns.quoted.length > 0
-    // The store has paused online orders: everything shows, nothing is bought.
-    // The free mockup, where offered, becomes the way on, as for a quoted pick.
-    const ordersPaused = resolved?.onlineOrdersPaused === true
-    const buyBlocked = quotedPicked || ordersPaused
-    const unitCents =
-      typeof variant?.priceUsd === 'number'
-        ? Math.round(variant.priceUsd * 100) + pageAddOns.extraCents
-        : 0
-    // The same unit in the shopper's currency, as the cart and checkout price it.
-    const shopperUnitMinor =
-      resolved && typeof variant?.priceUsd === 'number'
-        ? shopper.variantMinor(variant) +
-          productPageAddOnsMinor(resolved, addOns, variant.id, shopper.amountMinor)
-        : 0
-    const addOnsKey = CommerceModel.modifierSelectionKey(addOns)
-
-    // The builder's picture column stays in view while the steps scroll
-    // (cards, wide screens), clear of a header that stays on screen. A
-    // page card that clips with `overflow: hidden` would stop it (and the
-    // build bar) from sticking, so those ancestors are switched to `clip`
-    // for as long as the builder is on the page.
-    const galleryColumnRef = useRef<HTMLDivElement | null>(null)
-    const [stickyTop, setStickyTop] = useState(16)
-    // Pinned (cards, wide screens): square, and short enough to leave room for the thumbnails.
-    const pinnedWidth = cards
-      ? { xs: '100%', md: `min(100%, calc(100vh - ${stickyTop + 96}px))` }
-      : '100%'
-    useEffect(() => {
-      const column = galleryColumnRef.current
-      if (!cards || !column) return
-      let restore: () => void = () => undefined
-      let unwatch: () => void = () => undefined
-      let gone = false
-      void import('./sticky-ancestors').then(({ releaseClippingAncestors, watchStickyTopOffset }) => {
-        if (gone) return
-        restore = releaseClippingAncestors(column)
-        unwatch = watchStickyTopOffset(column.ownerDocument, setStickyTop)
-      })
-      return () => {
-        gone = true
-        restore()
-        unwatch()
-      }
-    }, [cards])
-
-    // The builder keeps the build in the address (cards): a shared link
-    // reopens it. Read once per product, then written on every pick.
-    const builderReadFor = useRef<string | null>(null)
-    useEffect(() => {
-      if (!cards || !hostId || !resolved || resolved.id === 'sample' || typeof window === 'undefined') return
-      if (builderReadFor.current !== resolved.id) {
-        builderReadFor.current = resolved.id
-        const named = builderFromSearch(window.location.search, resolved)
-        if (Object.keys(named.selections).length) setSelections((prev) => ({ ...prev, ...named.selections }))
-        if (named.picks.length) setAddOns(named.picks)
-        return
-      }
-      const next = builderSearch(window.location.search, variant?.options ?? selections, addOns, resolved.modifierGroups ?? [])
-      if (next !== window.location.search && (next || window.location.search)) {
-        window.history.replaceState(window.history.state, '', `${window.location.pathname}${next}${window.location.hash}`)
-      }
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [cards, hostId, resolved?.id, variant?.id, addOnsKey])
-
-    // The day to send with this variant: only when it asks for one and the
-    // buyer chose a day (AGL-4043).
-    const chosenUseDay = variant?.asksUseDate && useDay ? useDay : ''
-    // Today on the store's calendar, the first day the picker offers.
-    const storeTodayKey = resolved?.useDayTimeZone
-      ? zonedDayKey(Date.now(), resolved.useDayTimeZone)
-      : ''
-
-    // Add to cart (AGL-293) beside instant buy; badge refresh via event.
-    const handleAddToCart = async () => {
-      // A required add-on unanswered is refused here, before any request
-      // (AGL-4100); the button says so too.
-      if (!hostId || !resolved || !variant || !pageAddOns.ready || buyBlocked) return
-      setAdded(false)
-      setAddRefusal('')
-      // Priced (AGL-1591's shape, completed): the resolved variant's price
-      // and the chosen quantity both come from the server's product payload,
-      // so GA4's "value added to cart" is a real number. The funnel step
-      // (AGL-3605) and the badge refresh ride the same shared helper the
-      // product grid's quick add uses.
-      const ok = await addToCart({
-        hostId,
-        siteFetch,
-        productId: resolved.id,
-        variantId: variant.id,
-        quantity,
-        ...(chosenUseDay ? { useDayKey: chosenUseDay } : {}),
-        ...(addOns.length ? { modifiers: addOns } : {}),
-        item: buyItem(resolved, variant, quantity, addOnGroups.length ? unitCents : undefined),
-        onRefused: setAddRefusal,
-      })
-      if (ok) setAdded(true)
-    }
-
-    /**
-     * Idempotency key for ONE buy-now attempt (AGL-1697).
-     *
-     * Minted lazily on the first buy click, retired whenever the purchase
-     * changes shape — a different product, variant, quantity, billing choice
-     * or destination is a different attempt. A retry of THIS attempt presents
-     * the same key, so the server replays the original session instead of
-     * opening a second one (for a subscription product, a second RECURRING
-     * subscription).
-     */
-    // Pickup or the store's own delivery (AGL-3624), for a one-time sale; the
-    // server offers nothing for a product with nothing physical to collect.
-    const fulfillment = useCartFulfillment(
+    const state = useProductPageState({
+      slug: slugProp,
+      cards,
+      hasRequestForm: Children.toArray(children).length > 0,
+    })
+    const {
+      site,
+      siteFetch,
       hostId,
-      resolved?.id ?? '[]',
-      resolved &&
-        variant &&
-        !(resolved.subscription && (!resolved.subscriptionOptional || billing === 'subscribe'))
-        ? {
-            productId: resolved.id,
-            variantId: variant.id,
-            quantity,
-            ...(addOns.length ? { modifiers: addOns } : {}),
-          }
-        : null,
-    )
-    const attemptKey = useRef('')
-    useEffect(() => {
-      attemptKey.current = ''
-      // `coupon` is in here because it CHANGES THE PRICE. Without it a shopper
-      // who buys, comes back, types a code and buys again presents the same
-      // key, and the server replays the original full-price session — a quoted
-      // number that is not the number charged, which is the whole defect class
-      // this path has been cleared of.
-      // `addOnsKey` too: different add-ons are a different price (AGL-4100).
-    }, [resolved?.id, variant?.id, quantity, billing, shipTo, shipPostal, coupon, fulfillment.signature, chosenUseDay, addOnsKey])
+      shopper,
+      seededProduct,
+      seededReturns,
+      detail,
+      selections,
+      setSelections,
+      quantity,
+      setQuantity,
+      addOns,
+      setAddOns,
+      mockupSignal,
+      setMockupSignal,
+      addRefusal,
+      useDay,
+      setUseDay,
+      coupon,
+      setCoupon,
+      activeImage,
+      setActiveImage,
+      status,
+      message,
+      hardwareTerms,
+      setHardwareTerms,
+      hardwareTermsAsked,
+      shipTo,
+      setShipTo,
+      shipCountries,
+      shipPostal,
+      setShipPostal,
+      askPostal,
+      added,
+      wishlisted,
+      setWishlisted,
+      billing,
+      setBilling,
+      nativeCheckout,
+      setNativeCheckout,
+      template,
+      slug,
+      resolved,
+      variant,
+      addOnGroups,
+      pageAddOns,
+      quotedPicked,
+      ordersPaused,
+      buyBlocked,
+      shopperUnitMinor,
+      galleryColumnRef,
+      stickyTop,
+      pinnedWidth,
+      storeTodayKey,
+      handleAddToCart,
+      fulfillment,
+      attemptKey,
+      handleBuy,
+      photoSrc,
+      photoWidth,
+      galleryValue,
+      galleryImage,
+      presentedOptions,
+      subscription,
+      intervalSuffix,
+      subscribing,
+      priced,
+      hasRequestForm,
+      offersMockup,
+      showAddOns,
+      structuredData,
+    } = state
 
-    const handleBuy = async () => {
-      if (!hostId || !resolved || !variant || status === 'sending' || !pageAddOns.ready || buyBlocked) return
-      setStatus('sending')
-      setMessage('')
-      if (!attemptKey.current) {
-        attemptKey.current =
-          globalThis.crypto?.randomUUID?.() ??
-          `${Date.now()}-${Math.random().toString(36).slice(2)}`
-      }
-      try {
-        const response = await siteFetch('/api/commerce/checkout', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Idempotency-Key': attemptKey.current,
-          },
-          body: JSON.stringify({
-            hostId,
-            productId: resolved.id,
-            variantId: variant.id,
-            quantity,
-            // The day the buyer will use it (AGL-4043); the server checks it
-            // against the product and the store's calendar.
-            ...(chosenUseDay ? { useDayKey: chosenUseDay } : {}),
-            // The add-ons picked (AGL-4100), ids only: the server checks every
-            // required one is answered and prices them from the product.
-            ...(addOns.length ? { modifiers: addOns } : {}),
-            // Billing choice (AGL-545): the server re-validates against
-            // the product doc, so this is a request, not an instruction.
-            ...(resolved.subscriptionOptional ? { billing } : {}),
-            // Likewise a request (AGL-1721): the server resolves this
-            // country's rates AND restricts the session to addresses in it,
-            // so naming a cheap zone here cannot ship a parcel anywhere else.
-            ...(shipTo && !fulfillment.request ? { shippingCountry: shipTo } : {}),
-            ...(shipPostal.trim() && !fulfillment.request ? { shippingPostalCode: shipPostal.trim() } : {}),
-            // Where and when, never the fee (AGL-3624).
-            ...(fulfillment.request ? { fulfillment: fulfillment.request } : {}),
-            // The currency the shopper sees (AGL-4248), a request: the server
-            // charges in it only where the store sells in it.
-            ...(shopper.ready ? { currency: shopper.code } : {}),
-            // The server resolves this against the discounts hub first and the
-            // legacy coupons second, and refuses a code it cannot apply with a
-            // reason — never a silent full-price charge.
-            ...(coupon.trim() ? { couponCode: coupon.trim() } : {}),
-            // The buyer's answers for card reader hardware (AGL-4038), once asked.
-            ...(hardwareTermsAsked ? { hardwareTerms } : {}),
-            // The visitor's advertising consent and the vendors' browser ids, only
-            // where that consent grants advertising (AGL-3694); absent otherwise.
-            ...advertisingConsentField(hostId),
-          }),
-        })
-        const payload = await response.json().catch(() => ({}))
-        // In-page payment (AGL-1944). A native session returns a client secret
-        // and NO url — the two are mutually exclusive by construction, so the
-        // redirect branch below is unreachable in native mode and vice versa.
-        // Checked FIRST so a server that somehow sent both cannot silently
-        // navigate the shopper away from the form we just decided to show.
-        if (response.ok && payload?.clientSecret && payload?.publishableKey) {
-          // Buy-now's `begin_checkout`. The cart path has reported this since
-          // AGL-1591 and this one never did, so a storefront whose shoppers
-          // skip the cart showed `view_item` → `add_to_cart` → nothing →
-          // `purchase`: GA4's shopping funnel put every single-product sale in
-          // the "abandoned checkout" bucket, and the merchant's checkout rate
-          // read as a collapse rather than as an unmeasured path.
-          //
-          // Reported on BOTH branches, and from the same place, for the reason
-          // the cart states: a count that halved the day the in-page payment
-          // flag flipped would look like a conversion collapse.
-          trackEvent(
-            'begin_checkout',
-            buildBeginCheckoutParams({
-              items: [buyItem(resolved, variant, quantity, addOnGroups.length ? unitCents : undefined)],
-            }),
-          )
-          setNativeCheckout({
-            clientSecret: String(payload.clientSecret),
-            publishableKey: String(payload.publishableKey),
-            ...(payload.stripeAccount
-              ? { stripeAccount: String(payload.stripeAccount) }
-              : {}),
-            wallets: CommerceModel.readStorefrontCheckoutWallets(payload.wallets),
-          })
-          setStatus('idle')
-          return
-        }
-        if (response.ok && payload?.url) {
-          // Awaited before the redirect (AGL-1580), for the reason spelled out
-          // on the cart's matching branch: delivery here is a synchronous
-          // `window.gtag` call today and the await costs nothing, but the
-          // property that makes a bare call safe is invisible from this file.
-          await trackEventBeforeNavigation(
-            'begin_checkout',
-            buildBeginCheckoutParams({
-              items: [buyItem(resolved, variant, quantity, addOnGroups.length ? unitCents : undefined)],
-            }),
-          )
-          window.location.assign(payload.url)
-          return
-        }
-        // Card reader hardware needs the terms of sale ticked (AGL-4038).
-        if (payload?.needsHardwareTerms) {
-          setHardwareTermsAsked(true)
-          setMessage(String(payload?.error ?? ''))
-          setStatus('ask')
-          return
-        }
-        // Buy-now's half of AGL-2019. The server's own 501 wording is not
-        // rendered to a visitor; this surface is public.
-        if (payload?.fulfillmentChanged) {
-          fulfillment.reload()
-          setMessage(String(payload?.error ?? ''))
-          setStatus('error')
-          return
-        }
-        if (isPaymentsNotConfigured(response.status)) {
-          setMessage(storefrontPaymentsNotConfiguredText())
-          setStatus('unconfigured')
-          return
-        }
-        if (payload?.needsShippingCountry) {
-          if (payload?.needsShippingPostalCode) setAskPostal(true)
-          setShipCountries(
-            (payload.shippingCountries as string[] | undefined)?.length
-              ? (payload.shippingCountries as string[])
-              : [...CommerceModel.CHECKOUT_SHIPPING_COUNTRIES],
-          )
-          setMessage(String(payload?.error ?? ''))
-          // An unserved destination is a refusal and reads as one; being
-          // asked the first time is not.
-          setStatus(shipTo ? 'error' : 'ask')
-          return
-        }
-        setMessage(String(payload?.error ?? ''))
-        setStatus('error')
-      } catch {
-        setStatus('error')
-      }
-    }
-
-    if (hostId && !previewSample && detail === null) {
+    if (state.loading) {
       return (
         <Box ref={ref} {...rest} sx={[{ display: 'flex', gap: 3 }, ...nodeSx]}>
           <Skeleton variant="rectangular" width={320} height={320} />
@@ -999,99 +305,9 @@ const ProductDetail = forwardRef<HTMLDivElement, ProductDetailProps>(
       )
     }
 
-    // Every rendered `<img src>` on this page goes through
-    // `siteRelativeMediaSrc` (AGL-1726). Commerce called NO resolver at all,
-    // which cost it two things at once: a `media:` reference — writable via
-    // the resources API and the CSV importer — would have reached an `<img>`
-    // as the literal string, and a stored absolute
-    // `https://{subdomain}.aglyn.app/api/media/cdn/…` stayed absolute, so a
-    // white-label storefront on the customer's own domain served product
-    // photos naming OUR platform, cross-origin, in page source and in every
-    // visitor's request. Production carried exactly one such document; the
-    // resolver fixes it at READ time, so no backfill stands between the
-    // defect and the fix.
-    //
-    // Deliberately NOT applied to `resolved.mediaUrls` wholesale: the
-    // schema.org `image` array below is read out of band by a crawler, where
-    // an absolute URL is the point. That one wants `absoluteMediaSrc` with
-    // the site's own origin, which is the tenant page's job (AGL-1725).
-    //
-    // Each photo also takes its library document's version (AGL-3485), read
-    // by the server into `mediaFacts`, so the URL is the one the browser
-    // keeps for a year rather than asking again every minute; and its width,
-    // so the `srcSet` stops at the photo's real size.
-    const photoSrc = (value: string | undefined) =>
-      Aglyn.siteRelativeMediaSrc(value, {
-        hostId,
-        version: value ? resolved.mediaFacts?.[value]?.version : undefined,
-      })
-    const photoWidth = (value: string | undefined) =>
-      value ? resolved.mediaFacts?.[value]?.width : undefined
-    const galleryValue =
-      (activeImage !== null ? resolved.mediaUrls[activeImage] : undefined) ??
-      // The builder: a pick set to show as the main picture shows what was built.
-      ((cards && builderPreviewImage(resolved.modifierGroups ?? [], addOns)) || undefined) ??
-      variant?.imageUrl ??
-      resolved.mediaUrls[0]
-    const galleryImage = photoSrc(galleryValue)
-    const presentedOptions = optionPresentation(resolved.options, resolved.variants)
 
-    // Subscription framing (AGL-545): subscription-only products price as
-    // $X/mo|/yr with a "Subscribe" button; subscriptionOptional products
-    // surface the one-time/subscribe toggle instead. Same price either way
-    // — the server re-prices from the product doc regardless.
-    const subscription = resolved.subscription
-    const intervalSuffix = subscription?.interval === 'year' ? '/yr' : '/mo'
-    const subscribing =
-      Boolean(subscription) &&
-      (!resolved.subscriptionOptional || billing === 'subscribe')
-    // Listed before it has a price (AGL-3676): no price to show and nothing
-    // to buy; every sale door would refuse it anyway.
-    const priced = typeof variant?.priceUsd === 'number'
-    // The add-ons are offered where they can be priced, and on a product that
-    // offers a free mockup, whose request carries them (AGL-4205).
-    // Live, the button shows only where the block holds a request form to
-    // open; on the canvas the block shows the space to drop one in.
-    const hasRequestForm = Children.toArray(children).length > 0
-    const offersMockup = hostId
-      ? resolved.mockupRequests === true && hasRequestForm
-      : resolved.mockupRequests === true || hasRequestForm
-    const showAddOns = addOnGroups.length > 0 && (priced || offersMockup)
     // Where the buy buttons are, while online orders are paused.
     const pausedNote = CommerceModel.onlineOrdersPausedNote(offersMockup ? (mockupLabel ?? '') : undefined)
-
-    // schema.org Product/Offer (AGL-299). Kept ONLY for the case where this
-    // block renders without server-seeded page data — the besigner preview,
-    // or a page whose resolver didn't supply it. When the tenant page seeds
-    // us it emits the same Product node server-side (AGL-660), and two
-    // Product nodes for one item is worse than one, so we stand down.
-    const structuredData =
-      hostId && resolvedId && !seededProduct
-        ? {
-            '@context': 'https://schema.org',
-            '@type': 'Product',
-            name: resolved.name,
-            ...(resolved.description
-              ? { description: resolved.description }
-              : {}),
-            ...(resolved.mediaUrls.length
-              ? { image: resolved.mediaUrls }
-              : {}),
-            // No offer without a price: a price of 0 would read as free.
-            ...(priced
-              ? {
-                  offers: {
-                    '@type': 'Offer',
-                    priceCurrency: 'USD',
-                    price: String(variant?.priceUsd),
-                    availability: variant?.soldOut
-                      ? 'https://schema.org/OutOfStock'
-                      : 'https://schema.org/InStock',
-                  },
-                }
-              : {}),
-          }
-        : null
 
     // The buy buttons, in the row under the choices, or in the builder's summary bar.
     const buyButtons = (
@@ -1675,6 +891,12 @@ export const schema: Aglyn.ComponentSchema<ProductDetailProps> = {
   description: "One product's gallery, options and buy button.",
   category: Aglyn.ComponentCategory.COMMERCE,
   icon: { path: mdiTagOutline.path, sx: { color: '#2e7d32' } },
+  // One block that draws the whole page: "Convert to elements" replaces it
+  // with a Product and its pieces, each selectable and styleable.
+  convertTo: {
+    label: 'Convert to elements',
+    build: (node) => convertProductDetailToElements(node),
+  },
   // Not self-closing since AGL-4205: what is dropped in is the request form
   // "Get a free mockup" opens, shown only for a product that offers one.
   attributes: [

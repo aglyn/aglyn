@@ -9,6 +9,18 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.46.0 — 2026-12-10
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.45.0...v1.46.0)
+
+### Added
+
+- **besigner, commerce:** a product page built from separate Besigner elements (name, price, choices, pictures, build bar, buttons, request form), a Convert to elements action on the classic product block, and the real product drawn on the canvas (#3079)
+
+### Fixed
+
+- **commerce:** pin the builder's picture when the product loads after the page (AGL-4282) (#3084) ([AGL-4282](https://linear.app/aglyn/issue/AGL-4282))
+
 ## v1.45.0 — 2026-12-09
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.44.1...v1.45.0)
@@ -60,8 +72,6 @@ content on the marketing site and is written separately.
 
 - **commerce:** use the American spelling in the several-files download wording ([AGL-4277](https://linear.app/aglyn/issue/AGL-4277))
 
-1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
-
 ## v1.42.2 — 2026-12-08
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/2a883bd0e...v1.42.2)
@@ -78,8 +88,6 @@ content on the marketing site and is written separately.
 - **console:** the screen-create sweep knows the storage-row republish script
 
 </details>
-
-1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
 
 ## v1.42.1 — 2026-12-08
 
@@ -233,8 +241,6 @@ content on the marketing site and is written separately.
 ### Changed
 
 - **media:** move library ingest into tenant-data-admin ([AGL-4265](https://linear.app/aglyn/issue/AGL-4265))
-
-1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
 
 ## v1.36.0 — 2026-12-02
 
@@ -439,8 +445,6 @@ content on the marketing site and is written separately.
 - **mui:** use a neutral example handle in the social links TikTok spec
 
 </details>
-
-1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
 
 ## v1.32.0 — 2026-11-26
 
@@ -872,8 +876,6 @@ content on the marketing site and is written separately.
 ## v1.26.1 — 2026-11-17
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.26.0...v1.26.1)
-
-1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
 
 ## v1.26.0 — 2026-11-17
 
@@ -2449,8 +2451,6 @@ content on the marketing site and is written separately.
 
 </details>
 
-1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
-
 ## v1.0.0-beta.298 — 2026-11-01
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.0.0-beta.297...v1.0.0-beta.298)
@@ -2458,8 +2458,6 @@ content on the marketing site and is written separately.
 ### Fixed
 
 - **ai:** AI page changes open on their draft; Assist reads the whole page ([AGL-4116](https://linear.app/aglyn/issue/AGL-4116))
-
-1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
 
 ## v1.0.0-beta.297 — 2026-10-30
 
@@ -2612,8 +2610,6 @@ content on the marketing site and is written separately.
 
 - **assist:** regenerate the docs index for the add-ons sections ([AGL-4100](https://linear.app/aglyn/issue/AGL-4100))
 
-1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
-
 ## v1.0.0-beta.291 — 2026-10-29
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/554f125c9...v1.0.0-beta.291)
@@ -2639,8 +2635,6 @@ content on the marketing site and is written separately.
 - **tenant:** declare the quote email's proof images as off-tenant image sinks ([AGL-4097](https://linear.app/aglyn/issue/AGL-4097))
 
 </details>
-
-1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
 
 ## v1.0.0-beta.290 — 2026-10-29
 
@@ -3809,8 +3803,6 @@ content on the marketing site and is written separately.
 
 </details>
 
-1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
-
 ## v1.0.0-beta.265 — 2026-10-18
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.0.0-beta.264...v1.0.0-beta.265)
@@ -4366,8 +4358,6 @@ content on the marketing site and is written separately.
 
 </details>
 
-1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
-
 ## v1.0.0-beta.254 — 2026-10-15
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.0.0-beta.253...v1.0.0-beta.254)
@@ -4635,8 +4625,6 @@ content on the marketing site and is written separately.
 - **release:** v1.0.0-beta.250 ([AGL-2089](https://linear.app/aglyn/issue/AGL-2089))
 
 </details>
-
-1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
 
 ## v1.0.0-beta.249 — 2026-10-13
 
@@ -4989,8 +4977,6 @@ content on the marketing site and is written separately.
 
 </details>
 
-1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
-
 ## v1.0.0-beta.234 — 2026-10-08
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.0.0-beta.233...v1.0.0-beta.234)
@@ -5081,8 +5067,6 @@ content on the marketing site and is written separately.
 
 </details>
 
-1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
-
 ## v1.0.0-beta.233 — 2026-10-08
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.0.0-beta.232...v1.0.0-beta.233)
@@ -5148,8 +5132,6 @@ content on the marketing site and is written separately.
 - **native:** regenerate the contracts for the email lane's sorts ([AGL-3680](https://linear.app/aglyn/issue/AGL-3680))
 
 </details>
-
-1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
 
 ## v1.0.0-beta.232 — 2026-10-08
 
@@ -11836,8 +11818,6 @@ content on the marketing site and is written separately.
 - **tenant:** prove the shared gtag library is fetched once, not twice ([AGL-1152](https://linear.app/aglyn/issue/AGL-1152))
 
 </details>
-
-1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
 
 ## v1.0.0-beta.27 — 2026-08-27
 
