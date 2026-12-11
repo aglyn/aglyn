@@ -54,10 +54,14 @@ import {
  *   alt          `hasAlt`, so "missing" is a value a query can find
  *   orientation  `orientation`, from the stored pixel size
  *   name         `nameLower`, for the Name sort and "starts with"
- *   search       `nameTokens`, the word prefixes of the file name
+ *   search       `nameTokens`, the word prefixes of the file name, then
+ *                of its custom fields' values and keys, then of the details
+ *                read from inside the file — all in the one array, so a
+ *                custom field is searchable with no index of its own
  *
- * Not offered, because no query serves them: custom metadata (its keys are
- * the reader's own, and each would need composites of its own), the width
+ * Not offered, because no query serves them: a FILTER per custom field (its
+ * keys are the reader's own, and each would need composites of its own —
+ * the search box finds a custom value instead, through `nameTokens`), the width
  * and the height as ranges (each a range field that would have to lead the
  * order, with composites for every other field — Orientation answers the
  * question people ask of them), and "contains" on the alt text itself.

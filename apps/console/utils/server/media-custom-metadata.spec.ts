@@ -132,4 +132,28 @@ describe('the custom-metadata action', () => {
   it('sends the Storage object the map with removals in it', () => {
     expect(action).toContain('customMetadataStorageMap(')
   })
+  it('re-stamps the search keys from the pairs it saves', () => {
+    // A field typed into the drawer is found by the library's search: the
+    // same write that stores the pairs re-derives `nameTokens` from them,
+    // not from the map the document held before.
+    expect(action).toMatch(
+      /customMetadata: clean,\s*nameTokens: mediaFilterKeys\(\{ \.\.\.snapshot\.data\(\), customMetadata: clean \}\)\.nameTokens/,
+    )
+  })
+})
+
+describe('the other writers keep the custom fields in the search', () => {
+  const read = (path: string) => readFileSync(join(__dirname, '../../app/api/media', path), 'utf8')
+
+  it('an edit of the details inside the file', () => {
+    const source = read('metadata/route.ts')
+    // Each call, up to the field after it.
+    const calls = source.split('nameTokens: mediaNameTokens(').slice(1).map((rest) => rest.slice(0, 200))
+    expect(calls).toHaveLength(2)
+    for (const call of calls) expect(call).toContain("snapshot.get('customMetadata'),\n")
+  })
+
+  it('a replace', () => {
+    expect(read('replace/route.ts')).toContain("customMetadata: mediaSnapshot.get('customMetadata')")
+  })
 })
