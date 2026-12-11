@@ -66,9 +66,12 @@ func salesAccess(_ org: [String: Any]?) -> SalesAccess {
 }
 
 /// What a plan without analytics reads in place of the figures.
-func salesLockedText(_ plan: String?) -> String {
+/// A store build takes no payment to Aglyn (the owner's decision of 2026-11-19), so it drops the call to upgrade.
+func salesLockedText(_ plan: String?, buying: Bool = StoreBilling.buying) -> String {
   "Commerce analytics (revenue trend, orders, average order value, channel split and top products) is included from \(plan ?? "a higher plan"). "
-    + "Every order is still being recorded, so the numbers are waiting the moment you upgrade."
+    + (buying
+      ? "Every order is still being recorded, so the numbers are waiting the moment you upgrade."
+      : "Every order is still being recorded.")
 }
 
 private func deltaPct(_ current: Double, _ previous: Double) -> Double? {

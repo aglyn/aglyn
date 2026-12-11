@@ -1676,8 +1676,19 @@
           "type": "notice",
           "id": "paid",
           "tone": "info",
-          "when": "data.plan.features && !data.plan.features.commerce",
+          "when": "data.plan.features && !data.plan.features.commerce && app.billing",
           "text": "Selling requires a paid plan — upgrade on the billing page."
+        },
+        {
+          "type": "notice",
+          "id": "paid-store",
+          "tone": "info",
+          "when": "data.plan.features && !data.plan.features.commerce && !app.billing",
+          "text": "Selling requires a paid plan."
+        },
+        {
+          "type": "billingOnWeb",
+          "when": "data.plan.features && !data.plan.features.commerce && !app.billing && org.can[billing.manage]"
         },
         {
           "type": "fields",

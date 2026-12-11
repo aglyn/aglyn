@@ -45,7 +45,7 @@ struct ProductsScreen: View {
     // buttons on a phone.
     .aglynPrimaryAction(
       id: "new-product", "New product", systemImage: "plus", enabled: quota.hasRoom,
-      help: quota.hasRoom ? "Add a product to this site" : "Your plan includes \(Int(quota.limit ?? 0)) products — upgrade for more"
+      help: quota.hasRoom ? "Add a product to this site" : "Your plan includes \(Int(quota.limit ?? 0)) products" + (StoreBilling.buying ? " — upgrade for more" : "")
     ) {
       creating = .creating()
     }
