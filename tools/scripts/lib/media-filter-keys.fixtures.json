@@ -473,6 +473,56 @@
         "hasAlt": false,
         "orientation": null
       }
+    },
+    {
+      "media": {
+        "fileName": "DSC_0412.jpg",
+        "contentType": "image/jpeg",
+        "alt": "",
+        "width": 6000,
+        "height": 4000,
+        "customMetadata": {
+          "Rider #": "247",
+          "Class": "250 B",
+          "broken": {
+            "nested": true
+          }
+        }
+      },
+      "keys": {
+        "kind": "image",
+        "nameLower": "dsc_0412.jpg",
+        "nameTokens": [
+          "d",
+          "ds",
+          "dsc",
+          "0",
+          "04",
+          "041",
+          "0412",
+          "j",
+          "jp",
+          "jpg",
+          "2",
+          "25",
+          "250",
+          "b",
+          "24",
+          "247",
+          "c",
+          "cl",
+          "cla",
+          "clas",
+          "class",
+          "r",
+          "ri",
+          "rid",
+          "ride",
+          "rider"
+        ],
+        "hasAlt": false,
+        "orientation": "landscape"
+      }
     }
   ]
 }

@@ -476,4 +476,50 @@ describe('a file is found by what it says about itself (AGL-3339)', () => {
       mediaFilterKeys({ fileName: 'IMG_2041.jpg', embeddedMetadata: harbor, contentSha256: 's1' }).nameTokens,
     ).toEqual(mediaNameTokens('IMG_2041.jpg', harbor, 's1'))
   })
+
+  describe('custom fields', () => {
+    it('finds a file by a custom value, and by its key', () => {
+      const tokens = mediaNameTokens('DSC_0001.jpg', null, undefined, { 'Rider #': '247' })
+      expect(tokens.slice(0, 3)).toEqual(['d', 'ds', 'dsc'])
+      expect(tokens).toEqual(expect.arrayContaining(['247', 'rider']))
+    })
+
+    it('puts the values before the keys and the embedded details after both', () => {
+      const tokens = mediaNameTokens('a.jpg', harbor, 's1', { Rider: '247' })
+      const at = (token: string) => tokens.indexOf(token)
+      expect(at('247')).toBeGreaterThan(-1)
+      expect(at('247')).toBeLessThan(at('rider'))
+      expect(at('rider')).toBeLessThan(at('harbor'))
+    })
+
+    it('is the same whatever order the map arrives in', () => {
+      expect(mediaNameTokens('a.jpg', null, undefined, { b: 'two', a: 'one' })).toEqual(
+        mediaNameTokens('a.jpg', null, undefined, { a: 'one', b: 'two' }),
+      )
+    })
+
+    it('reads text values only, and nothing from a map that is not one', () => {
+      const name = mediaNameTokens('a.jpg')
+      // A stray non-text value adds neither itself nor its key.
+      expect(mediaNameTokens('a.jpg', null, undefined, { n: 7, o: { x: 'y' } })).toEqual(name)
+      expect(mediaNameTokens('a.jpg', null, undefined, ['247'])).toEqual(name)
+      expect(mediaNameTokens('a.jpg', null, undefined, 'Rider=247')).toEqual(name)
+    })
+
+    it('keeps the name whole when the fields would overrun the budget', () => {
+      const many = Object.fromEntries(
+        Array.from({ length: 40 }, (_, at) => [`k${at}`, `v${at}abcdefgh`]),
+      )
+      const name = mediaNameTokens('quarterly-report.pdf')
+      const tokens = mediaNameTokens('quarterly-report.pdf', null, undefined, many)
+      expect(tokens).toHaveLength(120)
+      expect(tokens.slice(0, name.length)).toEqual(name)
+    })
+
+    it('is what mediaFilterKeys stores', () => {
+      expect(
+        mediaFilterKeys({ fileName: 'DSC_0001.jpg', customMetadata: { 'Rider #': '247' } }).nameTokens,
+      ).toEqual(mediaNameTokens('DSC_0001.jpg', null, undefined, { 'Rider #': '247' }))
+    })
+  })
 })
