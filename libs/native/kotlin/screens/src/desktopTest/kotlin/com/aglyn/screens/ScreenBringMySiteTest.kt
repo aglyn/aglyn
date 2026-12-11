@@ -274,6 +274,7 @@ class ScreenBringMySiteTest {
     val spec = screen("ai.import.start")
     val model = ScreenModel(spec, json("""{"org":{"id":"o1"},"site":{"id":"h1"}}"""), routed("siteImport=1" to """{"jobs":[],"siteImport":"plan"}"""))
     model.load()
-    assertEquals(listOf("Bring your current website in, every page and photo, on any paid plan. Upgrade to bring yours in."), shown(spec, model))
+    // Tests run as a store build (buying off), which names the plan and sends no one to buy.
+    assertEquals(listOf("Bring your current website in, every page and photo, on any paid plan."), shown(spec, model))
   }
 }
