@@ -884,8 +884,12 @@ async function handler(request: Request): Promise<Response> {
       // or renamed field came back the next time the drawer opened. An
       // update replaces the field whole, which is what "save these pairs"
       // means; the document is known to exist from the read above.
+      //
+      // The search keys are re-derived with the new pairs, so a file is
+      // found by what its custom fields now say and not by what they said.
       await snapshot.ref.update({
         customMetadata: clean,
+        nameTokens: mediaFilterKeys({ ...snapshot.data(), customMetadata: clean }).nameTokens,
         updatedAt: firebaseAdmin.firestore.FieldValue.serverTimestamp(),
       })
       return Response.json({ ok: true, customMetadata: clean }, { status: 200 })

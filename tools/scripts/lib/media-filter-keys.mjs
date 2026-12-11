@@ -118,16 +118,34 @@ export function mediaEmbeddedSearchText(stored) {
 }
 
 /**
- * `mediaNameTokens`: the name's word prefixes, then the details' (AGL-3339),
- * inside the one `NAME_TOKEN_LIMIT`.
+ * `mediaCustomMetadataSearchText`: a file's custom fields as search text —
+ * every text value, then every key, in key order.
  */
-export function mediaNameTokens(fileName, embeddedMetadata, contentSha256) {
+export function mediaCustomMetadataSearchText(customMetadata) {
+  if (!customMetadata || typeof customMetadata !== 'object' || Array.isArray(customMetadata)) return ''
+  const entries = Object.entries(customMetadata)
+    .filter((entry) => typeof entry[1] === 'string')
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  return [...entries.map(([, value]) => value), ...entries.map(([key]) => key)]
+    .map((text) => text.trim())
+    .filter(Boolean)
+    .join(' ')
+}
+
+/**
+ * `mediaNameTokens`: the name's word prefixes, then the custom fields',
+ * then the details' (AGL-3339), inside the one `NAME_TOKEN_LIMIT`.
+ */
+export function mediaNameTokens(fileName, embeddedMetadata, contentSha256, customMetadata) {
   const tokens = new Set(nameSearchTokens(mediaNameWords(fileName)))
-  if (!embeddedIsCurrent(embeddedMetadata, contentSha256)) return [...tokens]
-  for (const token of nameSearchTokens(mediaNameWords(mediaEmbeddedSearchText(embeddedMetadata)))) {
-    if (tokens.size >= NAME_TOKEN_LIMIT) break
-    tokens.add(token)
+  const add = (text) => {
+    for (const token of nameSearchTokens(mediaNameWords(text))) {
+      if (tokens.size >= NAME_TOKEN_LIMIT) return
+      tokens.add(token)
+    }
   }
+  add(mediaCustomMetadataSearchText(customMetadata))
+  if (embeddedIsCurrent(embeddedMetadata, contentSha256)) add(mediaEmbeddedSearchText(embeddedMetadata))
   return [...tokens]
 }
 
@@ -138,14 +156,20 @@ export function mediaNameTokens(fileName, embeddedMetadata, contentSha256) {
  *
  * @param {{ fileName?: unknown, contentType?: unknown, alt?: unknown,
  *   width?: unknown, height?: unknown, video?: unknown,
- *   embeddedMetadata?: unknown, contentSha256?: unknown }} media
+ *   embeddedMetadata?: unknown, contentSha256?: unknown,
+ *   customMetadata?: unknown }} media
  */
 export function mediaFilterKeys(media) {
   const fileName = String(media?.fileName ?? '')
   return {
     kind: mediaKindOf(media?.contentType),
     nameLower: nameSearchKey(fileName),
-    nameTokens: mediaNameTokens(fileName, media?.embeddedMetadata, media?.contentSha256),
+    nameTokens: mediaNameTokens(
+      fileName,
+      media?.embeddedMetadata,
+      media?.contentSha256,
+      media?.customMetadata,
+    ),
     hasAlt: String(media?.alt ?? '').trim().length > 0,
     orientation: mediaOrientationOf(media ?? {}),
   }

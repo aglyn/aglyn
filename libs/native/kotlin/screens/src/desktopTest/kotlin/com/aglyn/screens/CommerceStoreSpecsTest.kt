@@ -250,7 +250,9 @@ class CommerceStoreSpecsTest : SpecTestBase() {
     val paid = payments("""{}""", plan)
     assertEquals(listOf("2%", "0%"), rows(paid, "fees"))
     assertTrue("higher" in paid.shown() && "paid" !in paid.shown())
-    assertTrue("paid" in payments("""{}""", """{"features":{"commerce":false},"quotas":{"transactionFeePhysicalPct":0,"transactionFeeDigitalPct":0}}""").shown())
+    // Tests run as a store build (buying off): the plan is named, with no call to upgrade.
+    val unpaid = payments("""{}""", """{"features":{"commerce":false},"quotas":{"transactionFeePhysicalPct":0,"transactionFeeDigitalPct":0}}""").shown()
+    assertTrue("paid-store" in unpaid && "paid" !in unpaid)
     val failed = payments("""{"lastPayoutFailureAtMs":1791590400000,"lastPayoutFailureCents":12500,"lastPayoutFailureReason":"Account closed."}""")
     assertTrue(ScreenValues.render(failed.block("payout").string("text")!!, failed.context).startsWith("A payout of ${'$'}125.00 did not reach your bank on Oct 10, 2026"))
   }

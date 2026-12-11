@@ -48,30 +48,35 @@ struct SignUpView: View {
       }
       if flow.consentBounceUID != nil {
         AglynAuthNotice(
-          "Looks like you’re new here — please accept the Terms of Service and Privacy Policy to finish setting up your account.",
+          "Looks like you’re new here — please accept the Terms of Service and Privacy Policy, then continue with the same sign-in button to finish setting up your account.",
           systemImage: "info.circle", tone: .info)
       }
-      HStack(alignment: .top, spacing: 12) {
+      // Someone who used Sign in with Apple (or Google) on the sign-in screen and turned out to be new is only asked to
+      // accept the terms and press their provider again: the provider already gave the name and address, so the form is
+      // not shown (App Review guideline 4, Sign in with Apple).
+      if !bounced {
+        HStack(alignment: .top, spacing: 12) {
+          AuthField(
+            label: "First name", text: $firstName, content: .name, message: tried ? problems[0] : nil,
+            identifier: "sign-up-first-name")
+          AuthField(
+            label: "Last name", text: $lastName, content: .familyName, message: tried ? problems[1] : nil,
+            identifier: "sign-up-last-name")
+        }
         AuthField(
-          label: "First name", text: $firstName, content: .name, message: tried ? problems[0] : nil,
-          identifier: "sign-up-first-name")
+          label: "Organization name", text: $organization, content: .organization, message: tried ? problems[2] : nil,
+          supporting: WorkspaceName.helper(workspaceDomain: model.config?.workspaceDomain ?? "aglyn.com"),
+          identifier: "sign-up-organization")
         AuthField(
-          label: "Last name", text: $lastName, content: .familyName, message: tried ? problems[1] : nil,
-          identifier: "sign-up-last-name")
+          label: "Email", text: $email, content: .email, placeholder: "you@example.com",
+          message: tried ? problems[3] : nil, identifier: "sign-up-email")
+        AuthField(
+          label: "Password", text: $password, secure: true, content: .newPassword, message: tried ? problems[4] : nil,
+          supporting: SignUpView.passwordHelp, identifier: "sign-up-password")
+        AuthField(
+          label: "Confirm password", text: $confirm, secure: true, content: .newPassword,
+          message: tried ? problems[5] : nil, identifier: "sign-up-confirm")
       }
-      AuthField(
-        label: "Organization name", text: $organization, content: .organization, message: tried ? problems[2] : nil,
-        supporting: WorkspaceName.helper(workspaceDomain: model.config?.workspaceDomain ?? "aglyn.com"),
-        identifier: "sign-up-organization")
-      AuthField(
-        label: "Email", text: $email, content: .email, placeholder: "you@example.com",
-        message: tried ? problems[3] : nil, identifier: "sign-up-email")
-      AuthField(
-        label: "Password", text: $password, secure: true, content: .newPassword, message: tried ? problems[4] : nil,
-        supporting: SignUpView.passwordHelp, identifier: "sign-up-password")
-      AuthField(
-        label: "Confirm password", text: $confirm, secure: true, content: .newPassword,
-        message: tried ? problems[5] : nil, identifier: "sign-up-confirm")
 
       AuthCheckRow(
         isOn: $consented, accessibilityLabel: "Agree to the Terms of Service and Privacy Policy",
@@ -89,8 +94,10 @@ struct SignUpView: View {
         Text(MarketingConsent.text(brand: model.brandName))
       }
 
-      AuthPrimaryButton(title: "Next", busy: submitting, enabled: paused == nil, action: submit)
-        .accessibilityIdentifier("sign-up-submit")
+      if !bounced {
+        AuthPrimaryButton(title: "Next", busy: submitting, enabled: paused == nil, action: submit)
+          .accessibilityIdentifier("sign-up-submit")
+      }
       if let error { AuthMessage(text: error) }
       ProviderSignInButtons(
         mode: .signUp, enabled: paused == nil, gate: gate, busy: $busy, error: $error, marketing: marketing,
@@ -100,6 +107,9 @@ struct SignUpView: View {
     }
     .task { paused = await model.signUpService?.signupsPaused() }
   }
+
+  /// Whether this sign-up is the provider bounce: a new account from the sign-in screen sent here only to accept the terms.
+  private var bounced: Bool { flow.consentBounceUID != nil }
 
   /// The password rule (`SignUpRules.password`) as one line under the field.
   static let passwordHelp = "6–30 characters, with a lowercase and an uppercase letter, a number and a symbol."

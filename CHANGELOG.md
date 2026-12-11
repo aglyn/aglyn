@@ -9,6 +9,23 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.47.0 — 2026-12-11
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.46.2...v1.47.0)
+
+### Added
+
+- **media:** search finds a file by its custom fields
+
+<details>
+<summary>Also in this release: 1 test</summary>
+
+- **native:** kotlin screen tests follow the store-build notices
+
+</details>
+
+2 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
+
 ## v1.46.2 — 2026-12-10
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.46.1...v1.46.2)

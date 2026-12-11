@@ -48,9 +48,10 @@ func canImportRedirects(_ context: NativePluginContext) -> Bool {
 
 /// Add redirect's refusal at the cap, in the page's words, once the plan is known; nil lets the add through (the route
 /// counts again). An unread count counts as none, as the page's does.
-func redirectLimitRefusal(planReady: Bool, used: Int?, limit: Double?) -> String? {
+/// A store build (the owner's decision of 2026-11-19) names the cap without the call to upgrade.
+func redirectLimitRefusal(planReady: Bool, used: Int?, limit: Double?, buying: Bool = StoreBilling.buying) -> String? {
   guard planReady, let limit, limit.isFinite, Double(used ?? 0) >= limit else { return nil }
-  return "Redirect limit reached (\(Int(limit))) — upgrade in Billing"
+  return "Redirect limit reached (\(Int(limit)))" + (buying ? " — upgrade in Billing" : "")
 }
 
 /// The tester's request: the site and the path as typed.

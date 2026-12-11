@@ -2122,8 +2122,18 @@
         {
           "type": "notice",
           "tone": "info",
-          "when": "data.offer.siteImport == plan",
+          "when": "data.offer.siteImport == plan && app.billing",
           "text": "Bring your current website in, every page and photo, on any paid plan. Upgrade to bring yours in."
+        },
+        {
+          "type": "notice",
+          "tone": "info",
+          "when": "data.offer.siteImport == plan && !app.billing",
+          "text": "Bring your current website in, every page and photo, on any paid plan."
+        },
+        {
+          "type": "billingOnWeb",
+          "when": "data.offer.siteImport == plan && !app.billing && org.can[billing.manage]"
         },
         {
           "type": "notice",
