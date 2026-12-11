@@ -187,6 +187,8 @@ final class StoreOrdersTests: XCTestCase {
       salesAccess(["plan": "starter", "entitlements": ["features": ["commerceAnalytics": true]]]).carried,
       "a feature granted to the workspace itself counts, as it does in the console")
     XCTAssertTrue(salesLockedText(starter.plan).contains("included from Pro"))
+    XCTAssertTrue(salesLockedText(starter.plan, buying: true).hasSuffix("the moment you upgrade."))
+    XCTAssertFalse(salesLockedText(starter.plan, buying: false).contains("upgrade"))
   }
 }
 
