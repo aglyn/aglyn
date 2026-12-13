@@ -90,7 +90,7 @@ public struct EntryTrafficCard: View {
     case false?:
       AglynUpgradeNotice(
         "Per-page traffic — how many people read this entry, day by day — is a Pro feature. Data is already being "
-          + "collected, so history is waiting the moment you upgrade.",
+          + (StoreBilling.buying ? "collected, so history is waiting the moment you upgrade." : "collected."),
         action: planUpgradeAction(upgrade))
     case true?:
       if let path {

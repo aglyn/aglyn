@@ -614,7 +614,8 @@ public struct SitePagesTrafficCard: View {
       }
     case false?:
       AglynUpgradeNotice(
-        "Seeing which pages, products and posts get visited is a Pro feature. Data is already being collected, so history is waiting the moment you upgrade.",
+        "Seeing which pages, products and posts get visited is a Pro feature. Data is already being collected"
+          + (StoreBilling.buying ? ", so history is waiting the moment you upgrade." : "."),
         action: upgrade
       )
       .accessibilityIdentifier("analytics-pages-upgrade")
@@ -769,7 +770,8 @@ public struct PageTrafficCard: View {
       }
     case false?:
       AglynUpgradeNotice(
-        "Per-page traffic — the views, devices and referrers of each page — is a Pro feature. Data is already being collected, so history is waiting the moment you upgrade.",
+        "Per-page traffic — the views, devices and referrers of each page — is a Pro feature. Data is already being collected"
+          + (StoreBilling.buying ? ", so history is waiting the moment you upgrade." : "."),
         action: upgrade
       )
       .accessibilityIdentifier("page-traffic-upgrade")

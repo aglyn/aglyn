@@ -76,7 +76,7 @@ struct OrgAutomationsSection: View {
     guard let entitlements else { return }
     guard entitlements.has("actions") else {
       return AutomationToasts.shared.show(
-        "Org automations are built from the actions builder, which requires a Pro plan — see Billing to upgrade", .warning)
+        ("Org automations are built from the actions builder, which requires a Pro plan" + (StoreBilling.buying ? " — see Billing to upgrade" : "")), .warning)
     }
     context.navigate(orgAutomationScreen, ["id": "new"])
   }

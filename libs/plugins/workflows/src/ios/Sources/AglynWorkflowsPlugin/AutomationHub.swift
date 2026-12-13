@@ -426,11 +426,11 @@ struct WorkflowsSection: View {
   private func add(used: Int) {
     guard let entitlements else { return }
     if !entitlements.has("workflows") {
-      return AutomationToasts.shared.show("Workflows require a Starter plan — see Billing to upgrade", .warning)
+      return AutomationToasts.shared.show(("Workflows require a Starter plan" + (StoreBilling.buying ? " — see Billing to upgrade" : "")), .warning)
     }
     if !entitlements.allows("workflowsPerHost", used: used) {
       let cap = entitlements.quota("workflowsPerHost")?.cap.map { jsNumberString($0) } ?? ""
-      return AutomationToasts.shared.show("Workflow limit reached (\(cap)) — upgrade in Billing", .warning)
+      return AutomationToasts.shared.show("Workflow limit reached (\(cap))" + (StoreBilling.buying ? " — upgrade in Billing" : ""), .warning)
     }
     context.navigate(workflowScreen, ["id": "new", "hostId": hostID])
   }
@@ -640,7 +640,7 @@ struct ActionsSection: View {
   private func add() {
     guard let entitlements else { return }
     guard entitlements.has("actions") else {
-      return AutomationToasts.shared.show("The actions builder requires a Pro plan — see Billing to upgrade", .warning)
+      return AutomationToasts.shared.show(("The actions builder requires a Pro plan" + (StoreBilling.buying ? " — see Billing to upgrade" : "")), .warning)
     }
     context.navigate(actionScreen, ["id": "new", "hostId": hostID])
   }
@@ -840,7 +840,7 @@ struct WebhooksSection: View {
   private func add(count: Int) {
     guard let entitlements else { return }
     if !entitlements.has("webhooks") {
-      return AutomationToasts.shared.show("Webhooks require a Business plan — see Billing to upgrade", .warning)
+      return AutomationToasts.shared.show(("Webhooks require a Business plan" + (StoreBilling.buying ? " — see Billing to upgrade" : "")), .warning)
     }
     if count >= webhookMaxPerHost {
       return AutomationToasts.shared.show("Webhooks are capped at \(webhookMaxPerHost) per site", .warning)

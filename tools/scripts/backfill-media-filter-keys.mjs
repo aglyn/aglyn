@@ -32,7 +32,8 @@
  * normally and is invisible to every filter and to search.
  *
  * Each key is derived from what the document already says — `kind` from
- * `contentType`, the name keys from `fileName` and then from the details read
+ * `contentType`, the name keys from `fileName`, then from the file's custom
+ * fields (`customMetadata`, values then keys), then from the details read
  * from inside the file (`embeddedMetadata`, AGL-3339), `hasAlt` from `alt`,
  * `orientation` from the stored pixel size — through `lib/media-filter-keys.mjs`,
  * which is held to the fixtures the TypeScript function's spec runs
@@ -147,7 +148,16 @@ function selfTest() {
       { ...current, contentSha256: 's1', embeddedMetadata: detailed },
       { update: { nameTokens: mediaFilterKeys({ ...legacy, contentSha256: 's1', embeddedMetadata: detailed }).nameTokens } },
     ],
+    [
+      'a document with custom fields gains their words, and only nameTokens changes',
+      { ...current, customMetadata: { 'Rider #': '247' } },
+      { update: { nameTokens: mediaFilterKeys({ ...legacy, customMetadata: { 'Rider #': '247' } }).nameTokens } },
+    ],
   ]
+  check(
+    'a custom value is searchable',
+    mediaFilterKeys({ ...legacy, customMetadata: { 'Rider #': '247' } }).nameTokens.includes('247'),
+  )
   for (const [name, data, expected] of planCases) {
     const got = planMedia(data)
     if (expected) {

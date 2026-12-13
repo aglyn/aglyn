@@ -35,8 +35,10 @@ final class RedirectsPageToolsTests: XCTestCase {
   }
 
   func testAddIsRefusedAtThePlansCapInThePagesWords() {
-    XCTAssertEqual(redirectLimitRefusal(planReady: true, used: 25, limit: 25), "Redirect limit reached (25) — upgrade in Billing")
-    XCTAssertEqual(redirectLimitRefusal(planReady: true, used: 0, limit: 0), "Redirect limit reached (0) — upgrade in Billing")
+    XCTAssertEqual(redirectLimitRefusal(planReady: true, used: 25, limit: 25, buying: true), "Redirect limit reached (25) — upgrade in Billing")
+    XCTAssertEqual(redirectLimitRefusal(planReady: true, used: 0, limit: 0, buying: true), "Redirect limit reached (0) — upgrade in Billing")
+    // A store build names the cap and sends no one to buy.
+    XCTAssertEqual(redirectLimitRefusal(planReady: true, used: 25, limit: 25, buying: false), "Redirect limit reached (25)")
     XCTAssertNil(redirectLimitRefusal(planReady: true, used: 24, limit: 25))
     // Unlimited, an unknown plan, and an unread count (as none) let it through: the route counts again.
     XCTAssertNil(redirectLimitRefusal(planReady: true, used: 900, limit: nil))

@@ -99,8 +99,8 @@ public struct PageSettings: Equatable, Sendable {
     switch schedule?.status {
     case "skipped-unentitled":
       return "Scheduled publishing is a \(PlanFeatureDefaults.grantedFrom[scheduledPublishingFeature] ?? "Pro") feature. "
-        + "This schedule came due on a plan without it, so it was not applied — and it will not run later if you "
-        + "upgrade. Schedule it again to publish."
+        + "This schedule came due on a plan without it, so it was not applied — and it will not run later"
+        + (StoreBilling.buying ? " if you upgrade" : "") + ". Schedule it again to publish."
     case "skipped-unroutable":
       return "The scheduled publish ran, but this page has no address it could be published at — its slug (or a "
         + "parent page's) is missing, or another page is already published at that path. Set the slug below, publish "

@@ -829,6 +829,8 @@ async function handler(request: Request): Promise<Response> {
           // it (AGL-3339).
           embeddedMetadata,
           contentSha256,
+          // The asset's own fields stay searchable across a replace.
+          customMetadata: mediaSnapshot.get('customMetadata'),
         }),
         sizeBytes: uploadedBytes,
         // What was uploaded when the stored file is the optimized one, or
