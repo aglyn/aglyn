@@ -16,7 +16,7 @@
  */
 
 import { getCountFromServer, query, where, type Query } from 'firebase/firestore'
-import { liveDocumentCount, TOMBSTONE_FIELD } from './live-document-count'
+import { liveDocumentCount, SAMPLE_FIELD, TOMBSTONE_FIELD } from './live-document-count'
 
 /**
  * The web SDK's half of the live-count rule (AGL-3918): how many of
@@ -29,9 +29,15 @@ import { liveDocumentCount, TOMBSTONE_FIELD } from './live-document-count'
  * fallback it already has rather than reading a confident 0.
  */
 export async function getLiveCountFromServer(documents: Query): Promise<number> {
-  const [total, tombstones] = await Promise.all([
+  const [total, tombstones, samples] = await Promise.all([
     getCountFromServer(documents),
     getCountFromServer(query(documents, where(TOMBSTONE_FIELD, '!=', null))),
+    // A new site's samples (AGL-4285) use no allowance, as the server's
+    // count (`leaveOutSamples`) leaves them out. Unreadable, it subtracts 0.
+    getCountFromServer(query(documents, where(SAMPLE_FIELD, '==', true))).catch((): null => null),
   ])
-  return liveDocumentCount(total.data().count, tombstones.data().count)
+  return Math.max(
+    0,
+    liveDocumentCount(total.data().count, tombstones.data().count) - (samples?.data().count ?? 0),
+  )
 }

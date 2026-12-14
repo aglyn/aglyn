@@ -798,6 +798,12 @@ describe('summarizeOrderWindow', () => {
     ...extra,
   })
 
+  it('leaves a new site\'s sample orders out of revenue (AGL-4285)', () => {
+    const summary = summarizeOrderWindow([order(1, 6000), order(2, 4000, { sample: true })], { nowMs: NOW })
+    expect(summary.revenueCents).toBe(6000)
+    expect(summary.orders).toBe(1)
+  })
+
   it('splits current and prior 30-day windows and computes the delta', () => {
     const summary = summarizeOrderWindow(
       [

@@ -2012,6 +2012,8 @@ export function summarizeOrderWindow(
   for (const order of orders) {
     const lifted = liftLegacyOrder(order)
     if (lifted.status === 'pending' || lifted.status === 'cancelled') continue
+    // A new site's sample order (AGL-4285) is never revenue.
+    if ((order as { sample?: unknown }).sample === true) continue
     const age = nowMs - orderCreatedAtMs(order)
     if (age < 0) continue
     if (age < spanMs) {

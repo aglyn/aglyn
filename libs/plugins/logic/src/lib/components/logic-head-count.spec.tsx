@@ -88,6 +88,7 @@ const aggregate: { variables: number | null; functions: number | null } = {
 const tombstones: { variables: number; functions: number } = { variables: 0, functions: 0 }
 /** The suffix the mocked `query` gives the tombstone aggregate's target. */
 const TOMBSTONES = ':tombstones'
+const SAMPLES = ':samples'
 type Counted = 'variables' | 'functions'
 
 /** Stable, like the real hook — `firestore` keys the head-count effect. */
@@ -112,7 +113,7 @@ jest.mock('@aglyn/tenant-feature-instance', () => ({
 
 const limitSpy = jest.fn((value: number) => value)
 const countSpy = jest.fn(async (target: string) => {
-  const name = target.replace(TOMBSTONES, '') as Counted
+  const name = target.replace(TOMBSTONES, '').replace(SAMPLES, '') as Counted
   // A server aggregate is a NETWORK round-trip: its answer cannot land in
   // the same drain as the mount that asked for it. Resolving it there was
   // the fixture's own fiction, and it is what let a settle helper that
@@ -130,6 +131,7 @@ const countSpy = jest.fn(async (target: string) => {
   if (aggregate[name] == null) {
     throw Object.assign(new Error('denied'), { code: 'permission-denied' })
   }
+  if (target.endsWith(SAMPLES)) return { data: () => ({ count: 0 }) } as any
   const count = target.endsWith(TOMBSTONES) ? tombstones[name] : aggregate[name]
   return { data: () => ({ count }) } as any
 })
@@ -140,10 +142,13 @@ jest.mock('firebase/firestore', () => ({
     segments[segments.length - 1],
   // The tombstone aggregate (`deletedAt != null`) is told apart by its
   // filter; every other query keeps the collection's name.
+  // The sample aggregate (`sample == true`, AGL-4285) is told apart too.
   query: (name: string, ...constraints: Array<{ field?: string; op?: string }>) =>
     constraints.some((constraint) => constraint?.field === 'deletedAt' && constraint.op === '!=')
       ? `${name}${TOMBSTONES}`
-      : name,
+      : constraints.some((constraint) => constraint?.field === 'sample' && constraint.op === '==')
+        ? `${name}${SAMPLES}`
+        : name,
   where: (field: string, op: string) => ({ field, op }),
   limit: (value: number) => limitSpy(value),
   doc: () => ({}),
@@ -271,7 +276,9 @@ describe('the variables cap is a server aggregate (AGL-1716)', () => {
       [...new Set(limitSpy.mock.calls.map(([value]) => value))].sort(),
     ).toEqual([101])
     // Two aggregates, once: every variable, and the deleted ones (AGL-3918).
-    expect(countSpy).toHaveBeenCalledTimes(2)
+    // And the samples (AGL-4285), which use no room.
+    expect(countSpy).toHaveBeenCalledTimes(3)
+    expect(countSpy).toHaveBeenCalledWith(`variables${SAMPLES}`)
     expect(countSpy).toHaveBeenCalledWith('variables')
     expect(countSpy).toHaveBeenCalledWith(`variables${TOMBSTONES}`)
   })
@@ -345,7 +352,8 @@ describe('the functions cap is a server aggregate (AGL-1716)', () => {
     // set asserting to stop a sibling read satisfying it.
     expect(limitSpy).toHaveBeenCalledWith(101)
     expect(limitSpy).not.toHaveBeenCalledWith(100)
-    expect(countSpy).toHaveBeenCalledTimes(2)
+    expect(countSpy).toHaveBeenCalledTimes(3)
+    expect(countSpy).toHaveBeenCalledWith(`functions${SAMPLES}`)
     expect(countSpy).toHaveBeenCalledWith('functions')
     expect(countSpy).toHaveBeenCalledWith(`functions${TOMBSTONES}`)
   })

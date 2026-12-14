@@ -174,7 +174,11 @@ jest.mock('firebase/firestore', () => ({
     const tombstones = (target?.constraints ?? []).some(
       (constraint) => constraint?.field === 'deletedAt' && constraint.op === '!=',
     )
-    return { data: () => ({ count: tombstones ? 0 : SERVER_PRODUCTS }) }
+    // Nor any samples (AGL-4285).
+    const samples = (target?.constraints ?? []).some(
+      (constraint) => constraint?.field === 'sample' && constraint.op === '==',
+    )
+    return { data: () => ({ count: tombstones || samples ? 0 : SERVER_PRODUCTS }) }
   },
   addDoc: jest.fn().mockResolvedValue(undefined),
   deleteDoc: jest.fn().mockResolvedValue(undefined),

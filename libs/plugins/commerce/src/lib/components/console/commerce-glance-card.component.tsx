@@ -152,7 +152,9 @@ export function CommerceGlanceCard(props: { hostId: string }) {
         order.status !== 'cancelled' &&
         // A rehearsal is not revenue — the same exclusion the
         // analytics card applies, from the same helper.
-        !orderIsTestMode(order),
+        !orderIsTestMode(order) &&
+        // A new site's sample order (AGL-4285) is never revenue.
+        (order as { sample?: unknown }).sample !== true,
     )
     // Net of what went back, rather than dropping the order. The legacy flat
     // `amountCents` is the fallback, matching every other money reader
