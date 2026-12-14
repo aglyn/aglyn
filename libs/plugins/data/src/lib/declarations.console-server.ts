@@ -31,6 +31,7 @@ import {
   registerApiV1UsageFigures,
 } from '@aglyn/tenant-data-admin/server/api-v1-resources'
 import { registerPluginTransferResource } from '@aglyn/aglyn/plugin-manager/plugin-transfer-resources'
+import { registerLazyPluginSampleData } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { firebaseAdmin } from '@aglyn/tenant-data-admin/server/firebase-admin'
 import { BUNDLE_ID, DATASET_SCHEMA_ARTIFACT_TYPE } from './constants/bundle-common'
 import { registerDatasetFigureReaders } from './server/dataset-figures'
@@ -105,6 +106,13 @@ export function registerDataConsoleServerDeclarations(): void {
   registerPluginTransferResource(DATASET_TRANSFER_RESOURCE, DATASET_TRANSFER_HOOKS, {
     pluginId: BUNDLE_ID,
   })
+  // A new site's sample dataset (AGL-4285), and its removal. Loaded with the
+  // first seed or removal.
+  registerLazyPluginSampleData(
+    'A dataset',
+    async () => (await import('./server/sample-data')).dataSampleDataProvider(),
+    { pluginId: BUNDLE_ID },
+  )
 }
 
 const loadDatasetIndex = async () => (await import('./server/dataset-record-index')).datasetRecordIndex

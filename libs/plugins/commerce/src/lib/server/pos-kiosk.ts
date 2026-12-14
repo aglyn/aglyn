@@ -16,6 +16,7 @@
  */
 
 import { createHmac, timingSafeEqual } from 'crypto'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import * as Aglyn from '@aglyn/aglyn/server'
 import type { PluginApiHandler, PluginApiRequest, PluginApiResponse } from '@aglyn/aglyn/server'
 import { resolveMediaSrc } from '@aglyn/aglyn/app-utils/media-ref'
@@ -374,7 +375,8 @@ async function catalog(gate: KioskGate, body: Record<string, any>): Promise<Outc
   ])
   const value: CommerceModel.PosKioskCatalog = {
     products: sellable.products,
-    categories: (categories?.docs ?? []).map((doc: any) => ({
+    // A new site's sample category (AGL-4285) is never a chip a customer sees.
+    categories: (categories?.docs ?? []).filter((doc: any) => !isSampleRecord(doc.data())).map((doc: any) => ({
       id: String(doc.id),
       name: String(doc.get('name') ?? 'Category').slice(0, 60),
     })),

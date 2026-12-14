@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { SAMPLE_RECORD_REFUSAL, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { holdsCommerceSiteKey } from './commerce-site-keys'
 import { commerceSitePermissionRefusal } from '../model/plugin-permissions'
 import * as Aglyn from '@aglyn/aglyn/server'
@@ -712,7 +713,11 @@ export const returnRequestHandler: PluginApiHandler = async (req, res) => {
     const firestore = firebaseAdmin.app().firestore()
     const hostRef = hostRefFor(firestore, hostId)
     const orderSnapshot = await hostRef.collection('orders').doc(orderId).get()
-    const order = orderSnapshot.exists ? CommerceModel.liftLegacyOrder((orderSnapshot.data() ?? {}) as never) : null
+    // A new site's sample order (AGL-4285) has no buyer: to the return page it does not exist.
+    const order =
+      orderSnapshot.exists && !isSampleRecord(orderSnapshot.data())
+        ? CommerceModel.liftLegacyOrder((orderSnapshot.data() ?? {}) as never)
+        : null
     if (!order || !(await buyerMayActFor(req, hostId, orderId, token, order))) {
       return res.status(404).json({ error: 'We could not find that order' })
     }
@@ -760,6 +765,21 @@ export const returnRequestHandler: PluginApiHandler = async (req, res) => {
 // The merchant's door (console)
 // ---------------------------------------------------------------------------
 
+/** Whether a merchant action is on a sample return, or would open one on a sample order (AGL-4285). */
+async function touchesSample(
+  firestore: Firestore,
+  hostId: string,
+  action: string,
+  returnId: string,
+  orderId: string,
+): Promise<boolean> {
+  const hostRef = hostRefFor(firestore, hostId)
+  if (action === 'create') {
+    return isId(orderId) && isSampleRecord((await hostRef.collection('orders').doc(orderId).get()).data())
+  }
+  return isSampleRecord((await hostRef.collection('returns').doc(returnId).get()).data())
+}
+
 const MERCHANT_ACTIONS = ['create', 'approve', 'decline', 'close', 'note', 'attach-label', 'receive', 'refund'] as const
 type MerchantAction = (typeof MERCHANT_ACTIONS)[number]
 
@@ -788,6 +808,11 @@ export const returnsHandler: PluginApiHandler = async (req, res) => {
     // "Manage orders" (`commerce.orders`, AGL-4047).
     if (!holdsCommerceSiteKey(hostSnapshot, decoded.uid, 'commerce.orders')) {
       return res.status(403).json({ error: commerceSitePermissionRefusal('commerce.orders') })
+    }
+    // A new site's sample return, or a return on a sample order (AGL-4285),
+    // is never approved, received, refunded or told to a buyer.
+    if (await touchesSample(firestore, hostId, action, returnId, String(body.orderId ?? ''))) {
+      return res.status(409).json({ error: SAMPLE_RECORD_REFUSAL })
     }
 
     if (action === 'create') {

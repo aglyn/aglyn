@@ -175,6 +175,9 @@ export async function reconcileHostStockDecrements(options: {
   const orderDocs: any[] = orderSnapshot.docs ?? []
   const settledBefore = nowMs - graceMs
   let candidates = orderDocs
+    // A new site's sample order (AGL-4285) moved no real stock: never judged,
+    // never reported to the site's managers.
+    .filter((doc) => doc.get('sample') !== true)
     .map((doc) => ({
       id: String(doc.id),
       status: String(doc.get('status') ?? ''),

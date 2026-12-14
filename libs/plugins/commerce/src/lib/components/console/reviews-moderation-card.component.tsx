@@ -16,6 +16,7 @@
  */
 'use client'
 
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { CardDisplay } from '@aglyn/shared-ui-jsx'
 import { ListPagination } from '@aglyn/shared-ui-jsx/components/list-pagination.component'
 import { OpenableListRow } from '@aglyn/shared-ui-jsx/components/openable-list-row.component'
@@ -34,6 +35,7 @@ import {
   Rating,
   Stack,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material'
 import { collection, doc, limit, orderBy, query, where } from 'firebase/firestore'
@@ -170,8 +172,9 @@ export function ReviewsModerationCard(props: ReviewsModerationCardProps) {
         key: 'approve',
         label: 'Approve',
         icon: { path: mdiCheckCircleOutline.path },
-        disabled: review.status === 'approved',
-        disabledReason: 'Already published',
+        // A new site's sample review (AGL-4285) is made up, so it is never published.
+        disabled: review.status === 'approved' || isSampleRecord(review),
+        disabledReason: isSampleRecord(review) ? 'A sample review is never published' : 'Already published',
         onClick: () => void setStatus(review, 'approved'),
       },
       {
@@ -256,6 +259,11 @@ export function ReviewsModerationCard(props: ReviewsModerationCardProps) {
                       <Chip label="Verified" size="small" color="success" variant="outlined" />
                     ) : null}
                     <Chip label={review.status} size="small" variant="outlined" />
+                    {isSampleRecord(review) ? (
+                      <Tooltip title={SAMPLE_DATA_NOTE}>
+                        <Chip label="Sample" size="small" color="info" variant="outlined" />
+                      </Tooltip>
+                    ) : null}
                   </Stack>
                   {review.moderationReason &&
                   review.moderationReason in REVIEW_MODERATION_REASON_LABELS ? (

@@ -70,7 +70,7 @@ export function registerCommerceConsoleServerDeclarations(): void {
   // A new site's sample products, orders, quotes and register sale
   // (AGL-4285), and their removal. Loaded with the first seed or removal.
   registerLazyPluginSampleData(
-    'Products, orders, quotes and a register sale',
+    'Products, orders, invoices, quotes, returns, reviews and a discount',
     async () => (await import('./server/sample-data')).commerceSampleDataProvider(),
     { pluginId: BUNDLE_ID },
   )

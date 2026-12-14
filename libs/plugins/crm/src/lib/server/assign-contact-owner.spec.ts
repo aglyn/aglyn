@@ -405,6 +405,26 @@ describe('a deliberate reassignment', () => {
  * lead" assigns the LEAD: its own `ownerUid`, from the same rotation, with
  * the pointer moved in the same commit, and the owner told about a lead.
  */
+describe('a new site’s sample records (AGL-4285)', () => {
+  it('are never routed by a rule or a default, and a hand-over tells nobody', async () => {
+    seed({ hosts: { [HOST]: { defaultOwnerUid: 'uid-sam' } } })
+    docs.set(CONTACT, { email: EMAIL, name: 'Ada', sample: true, facets: { [HOST]: {} } })
+    await expect(capture()).resolves.toEqual({ outcome: 'none', reason: 'no-rule' })
+    expect(facetOwner()).toBeUndefined()
+
+    await expect(
+      reassignContactOwner({ hostId: HOST, contactId: 'c1', email: EMAIL, assign: { memberUid: 'uid-kim' } }),
+    ).resolves.toMatchObject({ outcome: 'assigned', ownerUid: 'uid-kim', notified: false })
+
+    docs.delete(CONTACT)
+    docs.set(LEAD, { email: EMAIL, name: 'Lin Lead', sample: true })
+    await expect(
+      reassignLeadOwner({ hostId: HOST, leadId: personKey(EMAIL) as string, assign: { memberUid: 'uid-lee' } }),
+    ).resolves.toMatchObject({ outcome: 'assigned', ownerUid: 'uid-lee', notified: false })
+    expect(notified).toEqual([])
+  })
+})
+
 describe('a lead with no contact', () => {
   const leadOnly = (data: Record<string, unknown> = {}) => {
     docs.delete(CONTACT)

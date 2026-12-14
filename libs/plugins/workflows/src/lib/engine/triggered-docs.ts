@@ -15,6 +15,11 @@
  * limitations under the License.
  */
 
+import {
+  isSampleRecord,
+  SAMPLE_RECORD_FIELD,
+} from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
+
 /**
  * EVERY LIVE AUTOMATION ON AN EVENT RUNS (AGL-3458).
  *
@@ -59,4 +64,19 @@ export async function triggeredDocsForEvent(
     cursor = docs[docs.length - 1]
   }
   return kept.slice(0, options.max)
+}
+
+/**
+ * Whether a stored automation is one of a new site's samples (AGL-4285).
+ *
+ * A sample is seeded switched off, and is never run even if it is switched
+ * on: every door that runs an automation — an event, a page's dispatch, the
+ * console's test run, a wait that ends — asks this, so a sample cannot send,
+ * post or count a run. Saving it in the editor makes it the owner's (the save
+ * clears the marker), and from then on it runs like any other.
+ */
+export function isSampleAutomation(
+  doc: { get(field: string): unknown } | null | undefined,
+): boolean {
+  return isSampleRecord({ [SAMPLE_RECORD_FIELD]: doc?.get(SAMPLE_RECORD_FIELD) })
 }

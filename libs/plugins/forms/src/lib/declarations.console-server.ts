@@ -64,7 +64,7 @@ export function registerFormsConsoleServerDeclarations(): void {
   // A new site's sample inbox messages (AGL-4285), and their removal.
   // Loaded with the first seed or removal.
   registerLazyPluginSampleData(
-    'Inbox messages',
+    'A form and Inbox messages',
     async () => (await import('./server/sample-data')).formsSampleDataProvider(),
     { pluginId: BUNDLE_ID },
   )

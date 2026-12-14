@@ -57,8 +57,9 @@ jest.mock('firebase/firestore', () => ({
   doc: (_db: unknown, ...segments: string[]) => ({ path: segments.join('/') }),
   serverTimestamp: () => 'server-timestamp',
   setDoc: (ref: { path: string }, data: Record<string, unknown>) => setDoc(ref, data),
-  getCountFromServer: async (ref: { path: string }) => ({
-    data: () => ({ count: counts[ref.path.slice(ref.path.lastIndexOf('/') + 1)] ?? 0 }),
+  // A count with a clause is the records band's sample count (AGL-4285): none here.
+  getCountFromServer: async (ref: { path: string; clauses: unknown[] }) => ({
+    data: () => ({ count: ref.clauses.length ? 0 : counts[ref.path.slice(ref.path.lastIndexOf('/') + 1)] ?? 0 }),
   }),
 }))
 

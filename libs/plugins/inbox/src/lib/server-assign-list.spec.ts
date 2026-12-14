@@ -256,6 +256,7 @@ import {
   inboxReplyHandler,
 } from './server'
 import { personKey } from '@aglyn/aglyn/app-utils/person-key'
+import { SAMPLE_RECORD_REFUSAL } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { standInPersonRecords } from './testing/stand-in-person-records'
 import { firebaseAdmin } from '@aglyn/tenant-data-admin'
 import { standInFormSubmissionIndex } from './testing/stand-in-form-submissions'
@@ -747,5 +748,32 @@ describe('a stored opt-in on a grouped site', () => {
   it('records an assertion for the assigning site alone', async () => {
     await assign({ attestConsent: true })
     expect(sites()).toEqual([HOST_ID])
+  })
+})
+
+describe('a new site’s sample message (AGL-4285)', () => {
+  beforeEach(() => {
+    store[SUBMISSION_PATH] = {
+      fields: { Email: 'jordan.lee@sample.example.com', Message: 'hello' },
+      sample: true,
+    }
+  })
+
+  it('is never answered by email', async () => {
+    const out = await drive(inboxReplyHandler, {
+      hostId: HOST_ID,
+      submissionId: 'sub-1',
+      subject: 'Re: your message',
+      message: 'Thanks for getting in touch.',
+    })
+    expect(out.code).toBe(409)
+    expect(out.body.error).toBe(SAMPLE_RECORD_REFUSAL)
+    expect(sendEmail).not.toHaveBeenCalled()
+  })
+
+  it('enrolls nobody in a list', async () => {
+    const out = await assign({ attestConsent: true })
+    expect(out.code).toBe(409)
+    expect(memberRows()).toHaveLength(0)
   })
 })

@@ -39,6 +39,7 @@ import {
   fieldDefinitionObject,
   isPipelineArchived,
 } from '@aglyn/aglyn/server'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { TRANSFER_ID_FIELD, matchLookupKey } from '@aglyn/aglyn/data-transfer'
 import type {
   TransferReadOptions,
@@ -127,6 +128,8 @@ const PIPELINE_ROWS: RowSource = {
     const snapshot = await env.orgRef.collection(CRM_COLLECTIONS.pipelines).get()
     return snapshot.docs
       .map((doc) => ({ id: doc.id, pipeline: doc.data() as CrmPipeline }))
+      // A new site's sample pipeline (AGL-4285) is never exported.
+      .filter((entry) => !isSampleRecord(entry.pipeline as { sample?: unknown }))
       .filter((entry) => visibleIn(env, entry.pipeline.visibleTo, options?.scopeTokens))
       .sort((a, b) => Number(Boolean(b.pipeline.isDefault)) - Number(Boolean(a.pipeline.isDefault)) || textOf(a.pipeline.name).localeCompare(textOf(b.pipeline.name)))
       .flatMap(({ id, pipeline }) =>

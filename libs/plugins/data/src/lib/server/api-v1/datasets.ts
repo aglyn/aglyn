@@ -43,6 +43,7 @@ import { loadCustomFieldTypes } from '../custom-field-types'
 import { coerceDocumentValues, datasetIntegrityFields, datasetIntegrityUpdate, effectiveDatasetModel, validateDocument } from '../../model/dataset-models'
 import { fillRecordAddresses } from '../../record-pages/record-pages'
 import { datasetNameLower } from '../../model/datasets'
+import { countHeldDatasets } from '../held-datasets'
 
 /**
  * The organization's datasets on the customer REST API, `/v1/datasets/…`
@@ -210,7 +211,8 @@ async function createDataset(
   const { claim } = claimed
 
   try {
-    const datasetCount = (await collection.count().get()).data().count
+    // A new site's sample dataset (AGL-4285) never uses the allowance.
+    const datasetCount = await countHeldDatasets(collection)
     const quota = checkDatasetQuota(ctx.org, datasetCount)
     if (!quota.allowed) {
       await claim.release()

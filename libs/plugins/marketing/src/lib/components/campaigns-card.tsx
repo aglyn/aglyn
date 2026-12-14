@@ -16,6 +16,7 @@
  */
 'use client'
 
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { BlockedControl } from '@aglyn/shared-ui-jsx/components/blocked-control.component'
 import { MARKETING_CAMPAIGNS_REFUSAL } from '../model/marketing-permissions'
 import { useCampaignListAccess } from './use-campaign-containers-blocked'
@@ -63,6 +64,7 @@ import {
   Stack,
   ToggleButton,
   ToggleButtonGroup,
+  Tooltip,
   Typography,
 } from '@mui/material'
 import { collection, limit, query, setDoc, where } from 'firebase/firestore'
@@ -466,6 +468,7 @@ export function HostCampaignsCard(props: {
          * already loaded, so it costs nothing.
          */
         deleteReach: row.legacy ? null : deleteReachRefusal(byId.get(row.id)),
+        sample: isSampleRecord(byId.get(row.id) as { sample?: unknown } | undefined),
       }))
   }, [kind, page.rows, firstSends.rows, restSends.rows, orgMount, deleteReachRefusal])
 
@@ -783,6 +786,12 @@ export function HostCampaignsCard(props: {
                   'and its unsubscribe links are unchanged.'
                 }
               />
+            ) : null}
+            {/* A new site's sample (AGL-4285). */}
+            {isSampleRecord(row) ? (
+              <Tooltip title={SAMPLE_DATA_NOTE}>
+                <Chip label="Sample" size="small" color="info" variant="outlined" sx={{ flexShrink: 0 }} />
+              </Tooltip>
             ) : null}
           </Stack>
         ),

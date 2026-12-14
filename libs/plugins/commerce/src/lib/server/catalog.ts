@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { nameSearchNormalizers } from '@aglyn/aglyn/app-utils/name-search'
 import type { PluginApiHandler } from '@aglyn/aglyn/server'
 import * as Aglyn from '@aglyn/aglyn/server'
@@ -690,6 +691,8 @@ async function runPublicCatalog(
   // bounded picker, read whole.
   const categories: PublicCatalogCategory[] | undefined = facetsSnapshot
     ? facetsSnapshot.docs
+        // A new site's sample category (AGL-4285) is never a chip on the live store.
+        .filter((docSnapshot) => !isSampleRecord(docSnapshot.data()))
         .map((docSnapshot) => {
           const data = docSnapshot.data() as CommerceModel.ProductCategory
           return {

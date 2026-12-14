@@ -75,6 +75,17 @@ describe('overlay figures', () => {
     expect(normalizePluginFigureTable(read.table)).not.toBeNull()
   })
 
+  it('leaves a new site’s sample bar out (AGL-4285)', async () => {
+    const { firestore, selected } = firestoreOf([
+      { kind: 'bar', name: 'Free shipping', enabled: true, order: 0, stats: { impressions: 10 } },
+      { kind: 'bar', name: 'Sample bar', enabled: true, order: 1, sample: true, stats: { impressions: 99 } },
+    ])
+    const read = await overlayFigureReader(() => firestore).read(request('host-1'))
+    if (read.ok === false) throw new Error(read.error)
+    expect(read.table.rows.map((row) => row['overlay'])).toEqual(['All overlays', 'Free shipping'])
+    expect(selected[0]).toContain('sample')
+  })
+
   it('reads only when a site is named', async () => {
     const reader = overlayFigureReader(() => firestoreOf([]).firestore)
     expect(await reader.read(request(null))).toMatchObject({ ok: false, status: 400 })

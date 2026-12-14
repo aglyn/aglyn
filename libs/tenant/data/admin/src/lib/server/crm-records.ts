@@ -80,16 +80,20 @@ export async function countCrmRecords(
   orgRef: FirebaseFirestore.DocumentReference,
   contacts: FirebaseFirestore.CollectionReference = orgRef.collection('contacts'),
 ): Promise<CrmRecordsCount> {
-  const [contactsSnap, companiesSnap, dealsSnap, sampleContacts] = await Promise.all([
+  const companies = orgRef.collection(CRM_COLLECTIONS.companies)
+  const deals = orgRef.collection(CRM_COLLECTIONS.deals)
+  const [contactsSnap, companiesSnap, dealsSnap, sampleContacts, sampleCompanies, sampleDeals] = await Promise.all([
     contacts.count().get(),
-    orgRef.collection(CRM_COLLECTIONS.companies).count().get(),
-    orgRef.collection(CRM_COLLECTIONS.deals).count().get(),
-    // A new site's sample contacts (AGL-4285) never use the band.
+    companies.count().get(),
+    deals.count().get(),
+    // A new site's sample records (AGL-4285) never use the band.
     samplesToDiscount(contacts),
+    samplesToDiscount(companies),
+    samplesToDiscount(deals),
   ])
   const contactsCount = Math.max(0, aggregateCount(contactsSnap) - sampleContacts)
-  const companiesCount = aggregateCount(companiesSnap)
-  const dealsCount = aggregateCount(dealsSnap)
+  const companiesCount = Math.max(0, aggregateCount(companiesSnap) - sampleCompanies)
+  const dealsCount = Math.max(0, aggregateCount(dealsSnap) - sampleDeals)
   return {
     contactsCount,
     companiesCount,

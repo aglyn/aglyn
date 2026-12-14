@@ -56,7 +56,8 @@ import {
 import { useListQuery } from '@aglyn/tenant-feature-instance/hooks/use-list-query'
 import { useListColumnSort } from '@aglyn/shared-ui-jsx/hooks/use-list-column-sort'
 import type { ListQuerySort } from '@aglyn/shared-ui-jsx/const/list-query-plan'
-import { Button, Chip, Stack, Typography } from '@mui/material'
+import { Button, Chip, Stack, Tooltip, Typography } from '@mui/material'
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import type { GridColDef } from '@mui/x-data-grid'
 import { updateContentDoc } from '@aglyn/tenant-feature-instance/hooks/helpers/content-write-actor'
 import { collection, doc } from 'firebase/firestore'
@@ -302,16 +303,24 @@ export function EmailScreensCard(props: {
       minWidth: 220,
       valueGetter: (_value, row) => templateName(row),
       renderCell: ({ row, value }) => (
-        <AppLink
-          href={templateHref(row)}
-          // The row's own handler would fire too and push the same route
-          // twice — one history entry per back press.
-          onClick={(event: { stopPropagation: () => void }) =>
-            event.stopPropagation()
-          }
-        >
-          {value}
-        </AppLink>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', height: '100%' }}>
+          <AppLink
+            href={templateHref(row)}
+            // The row's own handler would fire too and push the same route
+            // twice — one history entry per back press.
+            onClick={(event: { stopPropagation: () => void }) =>
+              event.stopPropagation()
+            }
+          >
+            {value}
+          </AppLink>
+          {/* A new site's sample (AGL-4285). */}
+          {isSampleRecord(row as { sample?: unknown }) ? (
+            <Tooltip title={SAMPLE_DATA_NOTE}>
+              <Chip label="Sample" size="small" color="info" variant="outlined" />
+            </Tooltip>
+          ) : null}
+        </Stack>
       ),
     },
     {

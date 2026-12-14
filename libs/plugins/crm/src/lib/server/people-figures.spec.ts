@@ -41,15 +41,19 @@ function firestoreOf(collections: Record<string, Doc[]>) {
     where: (field: string, op: string, value: any) => {
       const bound = millis(value)
       const test = (doc: Doc) =>
-        op === '>='
-          ? millis(doc[field]) >= bound
-          : op === '<'
-            ? millis(doc[field]) < bound
-            : op === 'array-contains-any'
-              ? ((doc[field] as string[]) ?? []).some((token) => value.includes(token))
-              : true
+        op === '=='
+          ? doc[field] === value
+          : op === '>='
+            ? millis(doc[field]) >= bound
+            : op === '<'
+              ? millis(doc[field]) < bound
+              : op === 'array-contains-any'
+                ? ((doc[field] as string[]) ?? []).some((token) => value.includes(token))
+                : true
       return query(rows, [...applied, test])
     },
+    limit: () => query(rows, applied),
+    get: async () => ({ docs: rows.filter((doc) => applied.every((test) => test(doc))).map((doc) => ({ data: () => doc })) }),
     count: () => ({
       get: async () => ({ data: () => ({ count: rows.filter((doc) => applied.every((test) => test(doc))).length }) }),
     }),
@@ -95,6 +99,26 @@ describe('crm.people (AGL-3867)', () => {
     const read = await reader.read({ orgId: 'o1', hostId: null, days: 7, now: NOW, uid: null, params: {} })
     if (read.ok === false) throw new Error(read.error)
     expect(read.table.rows[0]).toMatchObject({ figure: 'New leads', current: 2 })
+  })
+
+  it('never counts a new site’s sample leads and contacts as new people (AGL-4285)', async () => {
+    const withSamples = firestoreOf({
+      leads: [
+        { firstSeenAtMs: at('2026-10-06'), visibleTo: ['h1'] },
+        { firstSeenAtMs: at('2026-10-08'), visibleTo: ['org'], sample: true },
+      ],
+      contacts: [
+        { createdAt: Timestamp.fromMillis(at('2026-10-07')), visibleTo: ['*'] },
+        { createdAt: Timestamp.fromMillis(at('2026-10-07')), visibleTo: ['org'], sample: true },
+        { createdAt: Timestamp.fromMillis(at('2026-09-30')), visibleTo: ['org'], sample: true },
+      ],
+    })
+    const read = await crmPeopleFigureReader(() => withSamples).read({ orgId: 'o1', hostId: null, days: 7, now: NOW, uid: null, params: {} })
+    if (read.ok === false) throw new Error(read.error)
+    expect(read.table.rows).toEqual([
+      { figure: 'New leads', current: 1, previous: 0, change: null },
+      { figure: 'New contacts', current: 1, previous: 0, change: null },
+    ])
   })
 
   it('refuses a window it is not read over', async () => {

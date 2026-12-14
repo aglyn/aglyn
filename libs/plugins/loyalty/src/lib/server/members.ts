@@ -16,6 +16,7 @@
  */
 
 import type { CheckoutCreditTransaction } from '@aglyn/aglyn/plugin-manager/plugin-checkout-credits'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import type { LoyaltyHold } from '../model/loyalty-math'
 import type { LoyaltyLedgerKind, StoredLoyaltyLedgerEntry, StoredLoyaltyMember } from '../model/loyalty-member'
 import { loyaltyOrderIsTestMode, type LoyaltyConnectorId } from '../model/loyalty-connectors'
@@ -80,6 +81,11 @@ export interface MemberPlan {
   created: boolean
   member: StoredLoyaltyMember
   codeWrites: Array<{ ref: any; data: Record<string, unknown> }>
+  /**
+   * A new site's sample member (AGL-4285): shown in the console, and never
+   * earned on, spent, adjusted or synced. A writer that finds one writes nothing.
+   */
+  sample?: boolean
 }
 
 const MAX_CODE_ATTEMPTS = 5
@@ -97,7 +103,14 @@ export async function readMemberForWrite(
   const ref = loyaltyRefs.member(scope.orgId, scope.hostId, memberKey)
   const snapshot = await transaction.get(ref)
   if (snapshot.exists) {
-    return { ref, memberKey, created: false, member: normalizeStoredMember(scope, memberKey, snapshot.data()), codeWrites: [] }
+    return {
+      ref,
+      memberKey,
+      created: false,
+      member: normalizeStoredMember(scope, memberKey, snapshot.data()),
+      codeWrites: [],
+      sample: isSampleRecord(snapshot.data()),
+    }
   }
   const codes: Record<'rewards' | 'referral', string> = { rewards: '', referral: '' }
   const codeWrites: MemberPlan['codeWrites'] = []

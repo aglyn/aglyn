@@ -24,6 +24,7 @@
  * increments.
  */
 
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   PROMOTION_EXHAUSTED_MESSAGE,
   type PromotionHold,
@@ -58,6 +59,8 @@ export interface HostDiscount {
   startAtMs?: number
   endAtMs?: number
   enabled?: boolean
+  /** A new site's sample discount (AGL-4285): never applied, switched on or not. */
+  sample?: boolean
 }
 
 /** A discount proposed for a store, before anyone has switched it on (AGL-2916). */
@@ -285,6 +288,9 @@ export function resolveDiscount(
   discounts: Array<HostDiscount & { $id: string }>,
   context: DiscountContext,
 ): ResolvedDiscount | null {
+  // A new site's sample discount (AGL-4285) never applies, switched on or
+  // not: to checkout it does not exist, so its code reads as an unknown one.
+  discounts = discounts.filter((discount) => !isSampleRecord(discount))
   const entered = context.code?.trim().toUpperCase()
   if (entered) {
     const coded = discounts.find(

@@ -288,11 +288,27 @@ describe('what is only exported', () => {
     expect(await read('crm.activities', ['kind', 'body', 'by', 'contact', 'at'])).toEqual([
       { kind: 'Call', body: 'Talked pricing', by: 'sam@agency.test', contact: 'ana@acme.com', at: '2026-10-01T00:00:00.000Z' },
     ])
+    // A new site's sample pipeline and sample activity (AGL-4285) are never in a file.
+    mockMemory.seed(at('pipelines', 'sample-pipeline'), {
+      name: 'Sample: Sales',
+      visibleTo: ['org'],
+      sample: true,
+      stages: [{ id: 'won', name: 'Closed Won', order: 0, probability: 100, kind: 'won' }],
+    })
+    mockMemory.seed(at('crmActivities', 'sample-activity'), {
+      kind: 'note',
+      body: 'Sample: a note',
+      atMs: Date.UTC(2026, 9, 2),
+      byUid: 'uid-sam',
+      visibleTo: ['org'],
+      sample: true,
+    })
     expect(await read('crm.pipelines', ['pipeline', 'stage', 'position', 'kind', 'forecastCategory'])).toEqual([
       { pipeline: 'Sales', stage: 'Qualify', position: 1, kind: 'Open', forecastCategory: 'Pipeline' },
       { pipeline: 'Sales', stage: 'Proposal', position: 2, kind: 'Open', forecastCategory: 'Best Case' },
       { pipeline: 'Sales', stage: 'Closed Won', position: 3, kind: 'Won', forecastCategory: 'Closed' },
     ])
+    expect(await read('crm.activities', ['body'])).toEqual([{ body: 'Talked pricing' }])
     expect(await read('crm.fields', ['label', 'key', 'object', 'type', 'options'])).toEqual([
       { label: 'Region', key: 'region', object: 'Companies', type: 'Dropdown', options: ['EMEA', 'APAC'] },
     ])

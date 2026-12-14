@@ -27,6 +27,7 @@ import {
   type PluginResourceDraftWriter,
 } from '@aglyn/aglyn/plugin-manager/plugin-resource-drafts'
 import { firebaseAdmin } from '@aglyn/tenant-data-admin/server/firebase-admin'
+import { samplesToDiscount } from '@aglyn/tenant-data-admin/server/sample-data'
 import { FieldValue } from 'firebase-admin/firestore'
 import { BUNDLE_ID } from '../constants/bundle-common'
 import { normalizeFunnelDefinition } from '../model/funnel-definition'
@@ -182,7 +183,8 @@ export function createFunnelDraftWriter(deps: FunnelDraftWriterDeps = {}): Plugi
       const early = roleRefusal(host, context.uid) ?? planRefusal(context.org)
       if (early) return early
       const used = (await funnelsRef(context.hostId).count().get()).data().count
-      return roomRefusal(Number(used) || 0)
+      // A new site's sample funnel (AGL-4285) takes no room.
+      return roomRefusal((Number(used) || 0) - (await samplesToDiscount(funnelsRef(context.hostId))))
     },
 
     check: (content) => checkFunnelDraftContent(content),
@@ -214,6 +216,9 @@ export function createFunnelDraftWriter(deps: FunnelDraftWriterDeps = {}): Plugi
         if (problem) return { ok: false, status: 400, error: `Step ${index + 1}: ${problem}` }
       }
       const steps = read.funnel.steps.map((step) => labelStepFromInventory(step, inventory))
+      // A new site's sample funnel (AGL-4285) takes no room. Read outside the
+      // transaction: a sample is never written by a member, so no race moves it.
+      const samples = await samplesToDiscount(collection)
 
       return db.runTransaction(async (tx: any): Promise<PluginDraftWrite> => {
         // Every read before any write, which Firestore requires.
@@ -223,7 +228,7 @@ export function createFunnelDraftWriter(deps: FunnelDraftWriterDeps = {}): Plugi
         const early = roleRefusal(host, request.uid) ?? planRefusal(request.org)
         if (early) return { ok: false, ...early }
         const used = (await tx.get(collection.count())).data().count
-        const room = roomRefusal(Number(used) || 0)
+        const room = roomRefusal((Number(used) || 0) - samples)
         if (room) return { ok: false, ...room }
         tx.create(ref, {
           name: read.funnel.name,

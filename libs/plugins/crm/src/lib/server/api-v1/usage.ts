@@ -17,6 +17,7 @@
 
 import { checkCrmRecordsQuota, CRM_COLLECTIONS, UNLIMITED } from '@aglyn/aglyn/server'
 import { type ApiV1Context, usageBand } from '@aglyn/tenant-data-admin/server/api-v1-kit'
+import { samplesToDiscount } from '@aglyn/tenant-data-admin/server/sample-data'
 
 /**
  * The CRM's figures on `GET /v1/usage` (AGL-2277, AGL-2606, AGL-2611): the
@@ -45,17 +46,29 @@ export async function crmUsageFigures(ctx: ApiV1Context): Promise<Record<string,
       orgRef.collection('leads').count().get(),
     ])
 
+  // A new site's samples (AGL-4285) never use the band, as the meter that
+  // bills it leaves them out; the sizes under `crm` stay whole, because a
+  // walk of the API still pages through them until the owner removes them.
+  const [sampleContacts, sampleCompanies, sampleDeals] = await Promise.all([
+    samplesToDiscount(orgRef.collection('contacts')),
+    samplesToDiscount(orgRef.collection(CRM_COLLECTIONS.companies)),
+    samplesToDiscount(orgRef.collection(CRM_COLLECTIONS.deals)),
+  ])
+  const people = Math.max(0, contactsSnap.data().count - sampleContacts)
+
   // The records band is measured on the SUM (AGL-2611); the contacts entry
   // below keeps reporting the people count against it, so a client that
   // only ever read `contacts` still sees the headroom that refuses it.
   const crmRecordsQuota = checkCrmRecordsQuota(
     ctx.org as never,
-    contactsSnap.data().count + companiesSnap.data().count + dealsSnap.data().count,
+    people +
+      Math.max(0, companiesSnap.data().count - sampleCompanies) +
+      Math.max(0, dealsSnap.data().count - sampleDeals),
   )
 
   return {
     contacts: usageBand(
-      contactsSnap.data().count,
+      people,
       crmRecordsQuota.included,
       crmRecordsQuota.remaining,
       crmRecordsQuota.overageRateUsd,

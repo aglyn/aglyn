@@ -368,3 +368,30 @@ describe('the merchant runs it', () => {
     )
   })
 })
+
+describe('a new site’s sample return (AGL-4285)', () => {
+  it('is never approved, refunded or opened on a sample order', async () => {
+    seed({ sample: true })
+    docs.set(`hosts/${HOST}/returns/sample-return`, {
+      orderId: 'o1',
+      orderNumber: '#1042',
+      lines: [{ lineItemId: 0, quantity: 1, reason: 'damaged' }],
+      status: 'requested',
+      requestedBy: 'buyer',
+      timeline: [],
+      createdAtMs: now,
+      updatedAtMs: now,
+      sample: true,
+    })
+    for (const action of ['approve', 'receive', 'refund']) {
+      const out = await merchant({ action, returnId: 'sample-return' })
+      expect(out.status).toBe(409)
+      expect(out.body.error).toMatch(/sample data/)
+    }
+    expect((await merchant({ action: 'create', orderId: 'o1', lines: [{ lineItemId: 0, quantity: 1, reason: 'damaged' }] })).status).toBe(409)
+    expect((await buyer('GET', { orderId: 'o1', t: 'good-token' })).status).toBe(404)
+    expect(docs.get(`hosts/${HOST}/returns/sample-return`)?.['status']).toBe('requested')
+    expect(mockRefund).not.toHaveBeenCalled()
+    expect(mockSendEmail).not.toHaveBeenCalled()
+  })
+})

@@ -26,6 +26,7 @@ import {
   registerPluginResourceDraftWriter,
   type PluginResourceDraftWriter,
 } from '@aglyn/aglyn/plugin-manager/plugin-resource-drafts'
+import { registerLazyPluginSampleData } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { BUNDLE_ID } from './constants/bundle-common'
 import { registerPluginSearchSources } from '@aglyn/aglyn/plugin-manager/plugin-search-sources'
 import { REDIRECTS_SEARCH_SOURCES } from './model/redirects-search-sources'
@@ -115,4 +116,11 @@ export function registerRedirectsConsoleServerDeclarations(): void {
   // What the native apps' one box finds among a site's redirects (AGL-3943):
   // the palette's own group, under the extension's plan flag.
   registerPluginSearchSources(REDIRECTS_SEARCH_SOURCES, { pluginId: BUNDLE_ID, featureFlag: 'redirects' })
+  // A new site's sample redirect (AGL-4285), switched off, and its removal.
+  // Loaded with the first seed or removal.
+  registerLazyPluginSampleData(
+    'A redirect',
+    async () => (await import('./server/sample-data')).redirectsSampleDataProvider(),
+    { pluginId: BUNDLE_ID },
+  )
 }

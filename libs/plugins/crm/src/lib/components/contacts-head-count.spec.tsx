@@ -198,7 +198,8 @@ jest.mock('firebase/firestore', () => ({
   ...jest.requireActual('firebase/firestore'),
   collection: (_db: unknown, ...segments: string[]) =>
     segments[segments.length - 1],
-  query: (name: string) => name,
+  // A query with a clause is the band's sample count (AGL-4285): none here.
+  query: (name: string, ...clauses: unknown[]) => (clauses.length ? `${name}?samples` : name),
   limit: (value: number) => limitSpy(value),
   doc: () => ({}),
   getCountFromServer: (path: string) => countSpy(path),
@@ -306,17 +307,19 @@ describe('the Contacts head-count is a server aggregate (AGL-1706)', () => {
     )
   })
 
-  it('reads each counted collection ONCE — contacts, companies, deals', async () => {
+  it('reads each counted collection ONCE — contacts, companies, deals — and its samples once', async () => {
     mount()
 
-    await waitFor(() => expect(countSpy).toHaveBeenCalledTimes(3))
+    await waitFor(() => expect(countSpy).toHaveBeenCalledTimes(6))
     // One aggregate per counted collection per mount is the whole cost of
-    // this fix, widened to the records band (AGL-2611); a read per render
-    // would be a different bug wearing this one's fix.
-    expect(countSpy).toHaveBeenCalledWith('contacts')
-    expect(countSpy).toHaveBeenCalledWith('companies')
-    expect(countSpy).toHaveBeenCalledWith('deals')
-    expect(countSpy).toHaveBeenCalledTimes(3)
+    // this fix, widened to the records band (AGL-2611), plus one for the
+    // samples a new site holds (AGL-4285), which never use the band; a read
+    // per render would be a different bug wearing this one's fix.
+    for (const name of ['contacts', 'companies', 'deals']) {
+      expect(countSpy).toHaveBeenCalledWith(name)
+      expect(countSpy).toHaveBeenCalledWith(`${name}?samples`)
+    }
+    expect(countSpy).toHaveBeenCalledTimes(6)
   })
 
   it('reads the list a page at a time — never the collection', () => {

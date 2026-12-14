@@ -59,6 +59,8 @@ import {
   recordAddressOf,
   uniqueRecordAddresses,
 } from '../record-pages/record-pages'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
+import { countHeldDatasets } from './held-datasets'
 
 /**
  * `dataStorageMbPerOrg` for this route, rendered as the console's 403.
@@ -341,10 +343,8 @@ export const datasetsHandler: PluginWebApiHandler = async (request) => {
       // The fast refusal. NOT the enforcement point — that is the transaction
       // below — but it answers a caller who is simply over their limit before
       // the request builds anything.
-      const quota = checkDatasetQuota(
-        org,
-        (await datasetsRef.count().get()).data().count,
-      )
+      // A new site's sample dataset (AGL-4285) never uses the allowance.
+      const quota = checkDatasetQuota(org, await countHeldDatasets(datasetsRef))
       if (!quota.allowed) {
         return Response.json({ error: overDatasetQuota(quota) }, { status: 403 })
       }
@@ -382,7 +382,7 @@ export const datasetsHandler: PluginWebApiHandler = async (request) => {
        */
       const refusal = await firestore.runTransaction<string | null>(
         async (tx) => {
-          const live = (await tx.get(datasetsRef.count())).data().count
+          const live = await countHeldDatasets(datasetsRef, (aggregate) => tx.get(aggregate))
           const authoritative = checkDatasetQuota(org, live)
           if (!authoritative.allowed) return overDatasetQuota(authoritative)
           tx.create(datasetsRef.doc(id), {
@@ -652,6 +652,8 @@ export const datasetsHandler: PluginWebApiHandler = async (request) => {
         await recordRef.update({
           values: coerced,
           ...datasetIntegrityUpdate(model, coerced, FieldValue.delete()),
+          // A sample saved is the owner's row now (AGL-4065, AGL-4285).
+          sample: FieldValue.delete(),
           updatedAt: Timestamp.now(),
         })
         const announced = await announceDatasetChange({ firestore, orgId, datasetId })
@@ -805,6 +807,10 @@ export const datasetsHandler: PluginWebApiHandler = async (request) => {
               createdAt: Timestamp.now(),
               updatedAt: Timestamp.now(),
             })
+            // A row of the owner's own in a new site's sample dataset
+            // (AGL-4285) makes the dataset theirs: it counts, exports and is
+            // kept when the samples are removed.
+            if (isSampleRecord(placedOn)) tx.update(datasetSnapshot.ref, { sample: FieldValue.delete() })
             return null
           },
         )

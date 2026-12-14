@@ -23,11 +23,13 @@ import {
   checkoutCreditProviderForCode,
 } from '@aglyn/aglyn/plugin-manager/plugin-checkout-credits'
 import { listPluginDomainEventSubscribers } from '@aglyn/aglyn/plugin-manager/plugin-domain-events'
+import { listPluginSampleData } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { loyaltyTenantEmails } from './tenant-emails'
 import { LOYALTY_EMAIL_KEYS } from './constants/bundle-common'
 
 jest.mock('./server/credit-provider', () => ({}))
 jest.mock('./server/order-events', () => ({}))
+jest.mock('./server/sample-data', () => ({}))
 
 /**
  * What loyalty registers at boot (AGL-3640): its checkout credit, found by
@@ -52,6 +54,12 @@ describe('loyalty server declarations', () => {
     expect(subscribed('order.paid')).toEqual(expect.arrayContaining(['loyalty:earn']))
     expect(subscribed('order.refunded')).toEqual(expect.arrayContaining(['loyalty:refund']))
     expect(subscribed('order.cancelled')).toEqual(expect.arrayContaining(['loyalty:cancel']))
+  })
+
+  it('registers its sample data for a new site, once (AGL-4285)', () => {
+    expect(listPluginSampleData().filter((entry) => entry.pluginId === 'loyalty')).toEqual([
+      { pluginId: 'loyalty', label: 'A rewards program, members and points' },
+    ])
   })
 
   it('declares every email it sends as a designable catalog entry', () => {

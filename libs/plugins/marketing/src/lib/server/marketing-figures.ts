@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   PLUGIN_FIGURE_MAX_ROWS,
   pluginFigureWindows,
@@ -143,6 +144,8 @@ export function marketingFigureReaders(firestore: () => Firestore): PluginFigure
         const sends = snapshot.docs
           .map((doc) => doc.data() ?? {})
           .filter((record) => {
+            // A new site's sample email (AGL-4285) never counts.
+            if (isSampleRecord(record)) return false
             const sentAt = emailSendTimeMs(record)
             return Boolean(record['sentAt']) && sentAt >= current.startMs && sentAt < current.endMs
           })
@@ -206,6 +209,7 @@ export function marketingFigureReaders(firestore: () => Firestore): PluginFigure
         for (const doc of snapshot.docs) {
           const experiment = (doc.data() ?? {}) as Partial<HostExperiment>
           if (experiment.status !== 'running' && experiment.status !== 'done') continue
+          if (isSampleRecord(experiment as { sample?: unknown })) continue
           const variants = (experiment.variants ?? []).slice(0, 4)
           if (!variants.length) continue
           const stats = await doc.ref.collection('stats').get()
@@ -365,6 +369,7 @@ export function marketingOutcomeFigureReaders(firestore: () => Firestore): Plugi
         const sends = snapshot.docs
           .filter((doc) => {
             const record = doc.data() ?? {}
+            if (isSampleRecord(record)) return false
             const sentAt = emailSendTimeMs(record)
             return Boolean(record['sentAt']) && sentAt >= current.startMs && sentAt < current.endMs
           })

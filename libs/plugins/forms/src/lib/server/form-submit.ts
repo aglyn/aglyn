@@ -31,6 +31,7 @@ import {
 import { emitHostEvent } from '@aglyn/tenant-runtime'
 import recordCapturedContact from '@aglyn/aglyn/plugin-manager/record-captured-contact'
 import { ADVERTISING_CONSENT_FIELD } from '@aglyn/aglyn/app-utils/advertising-consent'
+import { isUnclaimedSampleForm } from '../model/sample-form'
 import {
   advertisingRequestFacts,
   reportAdvertisingLead,
@@ -578,6 +579,12 @@ export async function POST(request: Request): Promise<Response> {
      */
     if (Aglyn.isFormArchived(form?.data() as { archivedAt?: number } | undefined)) {
       return json({ error: 'This form is no longer accepting submissions' }, 404)
+    }
+    // A new site's sample form (AGL-4285) that was never opened or published
+    // is on no page, so nothing a visitor sent came from it: it collects
+    // nothing, and fires no notice, workflow or contact capture.
+    if (isUnclaimedSampleForm(form?.data())) {
+      return json({ error: 'This form is not accepting submissions' }, 404)
     }
     /*
      * The caption follows the entity once one is bound.

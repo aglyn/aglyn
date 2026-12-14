@@ -31,6 +31,8 @@ import {
   verifyConsoleIdToken,
 } from '@aglyn/tenant-data-admin/server/firebase-admin'
 import { getOrgForHost } from '@aglyn/tenant-data-admin/server/organizations'
+import { samplesToDiscount } from '@aglyn/tenant-data-admin/server/sample-data'
+import { SAMPLE_RECORD_REFUSAL, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { FieldValue } from 'firebase-admin/firestore'
 import {
   DROP_OFF_ACTIONS,
@@ -224,13 +226,17 @@ export const funnelsSaveHandler: PluginApiHandler = async (req, res) => {
   const ref = collection.doc(funnelId || createResourceUid())
   // An edit of a draft keeps it a draft: only Activate puts it live.
   let draft = false
+  // An edit of a new site's sample funnel (AGL-4285) makes it the owner's.
+  let sample = false
   if (funnelId) {
     const existing = await ref.get()
     if (!existing.exists) return res.status(404).json({ error: 'Unknown funnel' })
     draft = isFunnelDraft(existing.data())
+    sample = isSampleRecord(existing.data())
   } else {
     const count = await collection.count().get()
-    if (Number(count.data().count ?? 0) >= FUNNELS_MAX_PER_SITE) {
+    // A sample funnel takes no room.
+    if (Number(count.data().count ?? 0) - (await samplesToDiscount(collection)) >= FUNNELS_MAX_PER_SITE) {
       return res.status(409).json({ error: FUNNEL_ROOM_REFUSAL })
     }
   }
@@ -240,6 +246,7 @@ export const funnelsSaveHandler: PluginApiHandler = async (req, res) => {
       steps,
       updatedAt: FieldValue.serverTimestamp(),
       ...(funnelId ? {} : { createdAt: FieldValue.serverTimestamp(), createdBy: caller.uid }),
+      ...(sample ? { sample: FieldValue.delete() } : {}),
     },
     { merge: true },
   )
@@ -260,6 +267,8 @@ export const funnelsActivateHandler: PluginApiHandler = async (req, res) => {
   const ref = funnelsRef(caller.firestore, hostId).doc(funnelId)
   const snapshot = await ref.get()
   if (!snapshot.exists) return res.status(404).json({ error: 'Unknown funnel' })
+  // A new site's sample funnel (AGL-4285) never measures anybody: an edit makes it the owner's first.
+  if (isSampleRecord(snapshot.data())) return res.status(409).json({ error: SAMPLE_RECORD_REFUSAL, reason: 'sample' })
   if (isFunnelDraft(snapshot.data())) {
     // Checked as a save is: the site may have lost a page or a form since the draft was made.
     const normalized = normalizeFunnelDefinition(snapshot.data())
@@ -304,6 +313,7 @@ export const funnelsResultsHandler: PluginApiHandler = async (req, res) => {
   if ('error' in range) return res.status(400).json({ error: range.error })
   const snapshot = await funnelsRef(caller.firestore, hostId).doc(funnelId).get()
   if (!snapshot.exists) return res.status(404).json({ error: 'Unknown funnel' })
+  if (isSampleRecord(snapshot.data())) return res.status(409).json({ error: SAMPLE_RECORD_REFUSAL, reason: 'sample' })
   if (isFunnelDraft(snapshot.data())) return res.status(409).json({ error: DRAFT_REFUSAL, reason: 'draft' })
   const normalized = normalizeFunnelDefinition(snapshot.data())
   if ('error' in normalized) return res.status(422).json({ error: normalized.error })
@@ -374,6 +384,8 @@ export const funnelsActHandler: PluginApiHandler = async (req, res) => {
   const ref = funnelsRef(caller.firestore, hostId).doc(funnelId)
   const snapshot = await ref.get()
   if (!snapshot.exists) return res.status(404).json({ error: 'Unknown funnel' })
+  // A new site's sample funnel (AGL-4285) starts no automation.
+  if (isSampleRecord(snapshot.data())) return res.status(409).json({ error: SAMPLE_RECORD_REFUSAL, reason: 'sample' })
   if (isFunnelDraft(snapshot.data())) return res.status(409).json({ error: DRAFT_REFUSAL, reason: 'draft' })
   const normalized = normalizeFunnelDefinition(snapshot.data())
   if ('error' in normalized) return res.status(422).json({ error: normalized.error })

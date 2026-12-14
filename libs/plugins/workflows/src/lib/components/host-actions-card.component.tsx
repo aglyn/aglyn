@@ -58,8 +58,14 @@ import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import { authorizedFetch } from '@aglyn/shared-util-http/authorized-token'
 import { Timestamp } from '@aglyn/shared-util-timestamp'
 import {
+  isSampleRecord,
+  SAMPLE_DATA_NOTE,
+  SAMPLE_RECORD_FIELD,
+} from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
+import {
   Alert,
   Button,
+  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -70,10 +76,12 @@ import {
   Stack,
   Switch,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material'
 import {
   collection,
+  deleteField,
   doc,
   setDoc,
   updateDoc,
@@ -680,6 +688,8 @@ export function HostActionsCard(props: {
           )
         }
       }
+      // A sample the owner saves becomes theirs, and runs (AGL-4285).
+      const madeOwn = Boolean(draft.id) && isSampleRecord(listedRef.current.find((row: any) => row.$id === draft.id))
       const verdict = await writeGuardedBySeed(
         {
           subject: 'action',
@@ -700,6 +710,7 @@ export function HostActionsCard(props: {
               ...siteInteractionDocument(candidate),
               updatedAt: Timestamp.now(),
               ...(draft.id ? {} : { createdAt: Timestamp.now() }),
+              ...(madeOwn ? { [SAMPLE_RECORD_FIELD]: deleteField() } : {}),
             },
             { merge: true },
           )
@@ -777,6 +788,9 @@ export function HostActionsCard(props: {
       }
       await updateDoc(doc(firestore, 'hosts', hostId, 'actions', action.$id), {
         enabled,
+        // Switching a sample on or off makes it the owner's (AGL-4285): it
+        // runs from then on, as its switch says.
+        ...(isSampleRecord(action) ? { [SAMPLE_RECORD_FIELD]: deleteField() } : {}),
       })
     },
     [confirm, firestore, hostId],
@@ -844,6 +858,11 @@ export function HostActionsCard(props: {
                 </Typography>
               ) : null}
             </Stack>
+            {isSampleRecord(action) ? (
+              <Tooltip title={SAMPLE_DATA_NOTE}>
+                <Chip label="Sample" size="small" color="info" variant="outlined" />
+              </Tooltip>
+            ) : null}
             <Button
               size="small"
               onClick={() => setDraft(draftFromAction(action, action.$id))}

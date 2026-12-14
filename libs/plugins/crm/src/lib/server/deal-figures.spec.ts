@@ -139,6 +139,25 @@ describe('deals won and lost', () => {
     expect(filters).toEqual(expect.arrayContaining(['status ==', 'closedAtMs >=', 'closedAtMs <']))
   })
 
+  it('leaves a new site’s sample deals out of the pipeline and the closed deals (AGL-4285)', async () => {
+    const { firestore } = firestoreOf({
+      pipelines: [{ $id: 'p1', ...PIPELINE }],
+      deals: [
+        deal({ status: 'open', stageId: 'qualify', amountCents: 100_000 }),
+        deal({ status: 'open', stageId: 'proposal', amountCents: 240_000, sample: true }),
+        deal({ status: 'won', closedAtMs: ago(1), amountCents: 50_000 }),
+        deal({ status: 'won', closedAtMs: ago(2), amountCents: 120_000, sample: true }),
+      ],
+    })
+    const request = { orgId: 'org-1', hostId: null, now: NOW, uid: null, params: {} }
+    const pipeline = await crmPipelineFigureReader(() => firestore).read({ ...request, days: 0 })
+    if (pipeline.ok === false) throw new Error(pipeline.error)
+    expect(pipeline.table.rows[0]).toMatchObject({ deals: 1, value: 1000 })
+    const closed = await crmClosedDealsFigureReader(() => firestore).read({ ...request, days: 7 })
+    if (closed.ok === false) throw new Error(closed.error)
+    expect(closed.table.rows[0]).toMatchObject({ won: 1, wonValue: 500 })
+  })
+
   it('refuses a window it does not cover', async () => {
     const reader = crmClosedDealsFigureReader(() => firestoreOf({}).firestore)
     expect(await reader.read({ orgId: 'org-1', hostId: null, days: 5, now: NOW, uid: null, params: {} })).toMatchObject({ ok: false })

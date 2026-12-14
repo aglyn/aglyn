@@ -181,10 +181,11 @@ export function registerCrmConsoleServerDeclarations(): void {
     },
     { pluginId: BUNDLE_ID },
   )
-  // A new site's sample contacts (AGL-4285), and their removal. Loaded with
-  // the first seed or removal.
+  // A new site's sample contacts, companies, leads, deals, tasks and
+  // activities (AGL-4285), and their removal. Loaded with the first seed or
+  // removal.
   registerLazyPluginSampleData(
-    'Contacts',
+    'Contacts, companies, leads, deals and tasks',
     async () => (await import('./server/sample-data')).crmSampleDataProvider(),
     { pluginId: BUNDLE_ID },
   )

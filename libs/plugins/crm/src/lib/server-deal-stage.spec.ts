@@ -429,6 +429,15 @@ describe('the deal-stage route (AGL-2598)', () => {
     expect(emitted[0].payload['previousStageId']).toBe('proposal-price-quote')
   })
 
+  it('moves a sample deal on the board and fires no automation for it (AGL-4285)', async () => {
+    state.deals['d1']['sample'] = true
+    const { status, body } = await call({ hostId: 'shop', dealId: 'd1', status: 'won' })
+    expect(status).toBe(200)
+    expect(body).toMatchObject({ stageId: 'won', status: 'won' })
+    expect(state.updates[0].patch['status']).toBe('won')
+    expect(emitted).toEqual([])
+  })
+
   /*
    * THE CUSTOMER FLOOR (AGL-2641). A won deal is a purchase the business
    * decided on, and the contact's stage says so from this write on.
