@@ -18,6 +18,7 @@
 import { PLATFORM_BRAND_NAME } from '@aglyn/aglyn/server'
 import { CONNECTOR_RESOURCE_PATH } from '@aglyn/aglyn/app-utils/connector-discovery'
 import { ApiErrors, apiJson } from '@aglyn/tenant-data-admin'
+import { refuseMalformedWriteBody } from '@aglyn/tenant-data-admin/server/api-v1-kit'
 import type { ApiV1Context } from './api-v1'
 import { buildDocsUrl } from '../constants/docs-links'
 import {
@@ -181,6 +182,13 @@ export async function serveApiV1(
       { headers },
     )
   }
+
+  // A write whose body is not an object, or a PATCH that names no field, is
+  // refused here, once, before any resource reads it: every handler reads its
+  // body through `readJsonBody`, which turns either into `{}`, and an update
+  // of `{}` answered 200 with the record unchanged.
+  const malformed = await refuseMalformedWriteBody(request, headers)
+  if (malformed) return malformed
 
   return dispatchResource(request, context, [...segments])
 }

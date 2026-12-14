@@ -544,7 +544,7 @@ describe('POST /v1/companies', () => {
 })
 
 describe('PATCH and DELETE /v1/companies/{id}', () => {
-  it('clears a field on null, leaves an omitted one alone, no-ops on {}', async () => {
+  it('clears a field on null, leaves an omitted one alone, refuses {}', async () => {
     const created = await json(
       await call('POST', 'companies', {
         name: 'Acme',
@@ -560,8 +560,12 @@ describe('PATCH and DELETE /v1/companies/{id}', () => {
     const stored = mockDocs.get(`${COMPANIES}/${created.id}`)!
     expect(stored).not.toHaveProperty('notes')
     expect(stored.nameLower).toBe('acme ltd')
-    const noop = await call('PATCH', `companies/${created.id}`, {})
-    expect(noop.status).toBe(200)
+    // An update that names no field changes nothing, so it is a 400, never a
+    // 200 that reads as a write that landed.
+    const empty = await call('PATCH', `companies/${created.id}`, {})
+    expect(empty.status).toBe(400)
+    expect((await json(empty)).error.fields).toEqual({ body: 'Must name at least one field to change' })
+    expect(mockDocs.get(`${COMPANIES}/${created.id}`)).toEqual(stored)
     // The site is set at creation and cannot move.
     const moved = await call('PATCH', `companies/${created.id}`, { consentSiteId: 'host-2' })
     expect((await json(moved)).error.fields.consentSiteId).toMatch(/Not writable/)
