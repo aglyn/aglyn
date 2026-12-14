@@ -21,6 +21,7 @@ import {
   aiRepeatedItemCount,
   aiTreeLayoutRegions,
   detectPlanUnreadableRegions,
+  aiSettlePlanLayoutRegionWords,
   validateAiBuildPlan,
   type AiDoctrineTree,
 } from '../runtime/ai-doctrine-validators'
@@ -236,6 +237,26 @@ describe('a region the plan promised (AGL-3024)', () => {
   // the one line that wires it in uncovered: drop it from `validateAiBuildPlan`
   // and every other assertion here still passes, while an unreadable region
   // reaches the build as a promise no check can settle.
+  // AGL-4284: job JAn3TeCaPg's layout described its regions instead of
+  // naming them, and the whole site start was refused for it.
+  it('settles a layout that describes its regions to the regions it names', () => {
+    const plan = planWithLayoutFields([
+      'nav links to Home',
+      'Contact',
+      'Contact links',
+      'short line about the service',
+      'top bar with the logo',
+    ])
+    const settled = aiSettlePlanLayoutRegionWords(plan)
+    expect(settled.create[0].fields).toEqual(['nav', 'header'])
+    expect(detectPlanUnreadableRegions(settled)).toEqual([])
+    const named = planWithLayoutFields(['header', 'footer'])
+    expect(aiSettlePlanLayoutRegionWords(named)).toBe(named)
+    expect(aiSettlePlanLayoutRegionWords(planWithLayoutFields(['breadcrumbs'])).create[0].fields).toEqual([
+      'breadcrumbs',
+    ])
+  })
+
   it('runs that rule as part of the plan doctrine, not only on its own', () => {
     expect(
       validateAiBuildPlan(planWithLayoutFields(['header', 'breadcrumbs']), null).map(
