@@ -6311,6 +6311,52 @@ export function detectPlanOverFreeWall(
 }
 
 /**
+ * The region a layout word names, read whole and then by its leading words:
+ * a planner sometimes describes a region instead of naming it, "nav links to
+ * Home" or "top bar with the logo", and the region is the first thing it says
+ * (AGL-4284). `null` when neither reading names one.
+ */
+function aiLayoutRegionOfPhrase(word: string): AiLayoutRegion | null {
+  const whole = aiLayoutRegionOf(word)
+  if (whole) return whole
+  const tokens = word
+    .split(':')[0]
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(' ')
+  if (tokens.length < 2) return null
+  return aiLayoutRegionOf(tokens.slice(0, 2).join(' ')) ?? aiLayoutRegionOf(tokens[0])
+}
+
+/**
+ * A layout the plan creates keeps only the regions it names, before rule 2
+ * reads it (AGL-4284). Rule 2's own answer is "name them with one of those,
+ * or leave them off the layout", and it has one reading per word: a word that
+ * names a region, whole or by its leading words, becomes that region's name,
+ * and a word that names none ("Contact links", "short line about the
+ * service": the layout's CONTENT, not a region) is left off. A site start
+ * refused for those words built nothing (job JAn3TeCaPg). A layout none of
+ * whose words names a region is left as it is, for the rule's re-ask.
+ */
+export function aiSettlePlanLayoutRegionWords(plan: AiBuildPlan): AiBuildPlan {
+  let changed = false
+  const create = plan.create.map((entry) => {
+    if (entry.kind !== 'layout' || entry.fields.every((field) => aiLayoutRegionOf(field))) return entry
+    const regions: AiLayoutRegion[] = []
+    for (const field of entry.fields) {
+      const region = aiLayoutRegionOfPhrase(field)
+      if (region && !regions.includes(region)) regions.push(region)
+    }
+    if (!regions.length) return entry
+    changed = true
+    return { ...entry, fields: regions }
+  })
+  return changed ? { ...plan, create } : plan
+}
+
+/**
  * Rule 2 (plan): a layout the plan creates lists the regions it has, and
  * every one is a region this platform builds (AGL-3024).
  *
