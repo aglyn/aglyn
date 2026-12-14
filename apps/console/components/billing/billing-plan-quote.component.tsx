@@ -17,6 +17,10 @@
 
 'use client'
 
+import {
+  COMMITMENT_MONTHS,
+  type BillingTerm,
+} from '@aglyn/aglyn/app-utils/billing-term'
 import { parseLockdownRefusal, type LockdownRefusalNotice } from '@aglyn/aglyn'
 import type { OrgPlan } from '@aglyn/aglyn'
 import { AI_CREDITS_PER_BLOCK } from '@aglyn/aglyn/app-utils/ai-credit-blocks'
@@ -123,7 +127,7 @@ export interface BillingPlanQuoteProps {
   orgId?: string | null
   /** The plan being quoted, or null when nothing is selected. */
   plan: string | null
-  interval: 'month' | 'year'
+  interval: BillingTerm
   canManage: boolean
   /**
    * The code Stripe resolved and applied to the quote above, or '' for none.
@@ -164,7 +168,12 @@ export interface BillingPlanQuoteProps {
    * Present when the cadence can be changed here (AGL-4026): Yearly and
    * Monthly render at the top of the card, and the total follows.
    */
-  onIntervalChange?: (interval: 'month' | 'year') => void
+  onIntervalChange?: (interval: BillingTerm) => void
+  /**
+   * Whether the yearly plan paid monthly is offered here (AGL-4286): the
+   * release flag is on for the workspace, or it is already on that term.
+   */
+  offersYearMonthly?: boolean
   /**
    * A promotion code the link carried (AGL-3955), tried on the first quote.
    * One that Stripe refuses is left off with a one-line notice, never an
@@ -199,7 +208,7 @@ const ADDON_ROW_KINDS = TOGGLE_ADDON_KIND_LIST as readonly string[]
 function addonPrice(
   kind: AddonKind,
   plan: OrgPlan,
-  interval: 'month' | 'year',
+  interval: BillingTerm,
 ): string {
   const unit = addonUnitUsd(kind, plan)
   if (unit == null) return ''
@@ -337,6 +346,7 @@ export default function BillingPlanQuoteComponent({
   onAddonsChange,
   offered,
   onIntervalChange,
+  offersYearMonthly,
   initialCoupon,
   linkNotice,
   footer,
@@ -627,6 +637,7 @@ export default function BillingPlanQuoteComponent({
 
   /* Yearly or Monthly, where the total is (AGL-4026). */
   const cadence = onIntervalChange ? (
+    <Stack spacing={0.5}>
     <ToggleButtonGroup
       exclusive
       size="small"
@@ -636,8 +647,22 @@ export default function BillingPlanQuoteComponent({
       aria-label="Billing cadence"
     >
       <ToggleButton value="year">{'Yearly'}</ToggleButton>
+      {offersYearMonthly || interval === 'yearMonthly' ? (
+        <ToggleButton value="yearMonthly">{'Yearly, paid monthly'}</ToggleButton>
+      ) : null}
       <ToggleButton value="month">{'Monthly'}</ToggleButton>
     </ToggleButtonGroup>
+    {interval === 'yearMonthly' ? (
+      <Typography variant="caption" color="text.secondary">
+        {`The yearly price, charged each month. A ${COMMITMENT_MONTHS}-month commitment: ` +
+          'if you cancel, the plan stays on and is billed until the term ends.'}
+      </Typography>
+    ) : null}
+    </Stack>
+  ) : interval === 'yearMonthly' ? (
+    <Typography variant="caption" color="text.secondary">
+      {`The yearly price, charged each month on a ${COMMITMENT_MONTHS}-month commitment.`}
+    </Typography>
   ) : null
 
   if (lockdown) {

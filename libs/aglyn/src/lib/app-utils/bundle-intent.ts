@@ -42,6 +42,7 @@ import {
   AI_CREDIT_BLOCK_MONTHLY_USD,
   AI_CREDIT_BLOCKS_MAX,
 } from './ai-credit-blocks'
+import { billingTermCadence, type BillingTerm } from './billing-term'
 import {
   aiAddonName,
   EVENT_CALENDAR_ADDON_MONTHLY_USD,
@@ -388,12 +389,18 @@ export function bundleAddonsParam(addons: BundleAddons | null | undefined): stri
  */
 export function bundleListPriceCents(bundle: {
   plan: OrgPlan
-  interval: 'month' | 'year'
+  interval: BillingTerm
   addons?: BundleAddons | null
 }): number {
   const pricing = PLAN_PRICING[bundle.plan]
+  // What ONE charge comes to. `yearMonthly` (AGL-4286) is charged monthly at
+  // the yearly rate, and its add-ons bill monthly like any monthly plan's.
   const yearly = bundle.interval === 'year'
-  const base = yearly ? pricing.basePriceAnnualMonthlyUsd * 12 : pricing.basePriceMonthlyUsd
+  const base = yearly
+    ? pricing.basePriceAnnualMonthlyUsd * 12
+    : bundle.interval === 'yearMonthly'
+      ? pricing.basePriceAnnualMonthlyUsd
+      : pricing.basePriceMonthlyUsd
   let cents = Math.round(base * 100)
   const addons = fitBundleAddonsToPlan(bundle.addons, bundle.plan).addons
   for (const kind of ADDON_KINDS) {
@@ -511,7 +518,7 @@ export function describeBundle(
   bundle: {
     plan: OrgPlan
     addons?: BundleAddons | null
-    interval?: 'month' | 'year' | null
+    interval?: BillingTerm | null
     coupon?: string | null
   },
   options: { brand?: string } = {},
@@ -525,12 +532,7 @@ export function describeBundle(
       : parts.length === 1
         ? ` with ${parts[0]}`
         : ` with ${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
-  const interval =
-    bundle.interval === 'year'
-      ? ', billed yearly'
-      : bundle.interval === 'month'
-        ? ', billed monthly'
-        : ''
+  const interval = bundle.interval ? `, ${billingTermCadence(bundle.interval)}` : ''
   const coupon = bundle.coupon ? `, code ${bundle.coupon}` : ''
   return `${PLAN_LABELS[bundle.plan] ?? bundle.plan}${addons}${interval}${coupon}`
 }

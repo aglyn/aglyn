@@ -45,6 +45,11 @@ export function configuredPriceFault(
    * sits and the env var its price came from, which only the caller knows.
    */
   addonItems: ReadonlyArray<{ index: number; envVar: string }> = [],
+  /**
+   * The billing term (AGL-4286). Only the PLAN price has a `yearMonthly`
+   * variant; every other item is named by `interval`.
+   */
+  billingTerm: 'month' | 'year' | 'yearMonthly' = interval,
 ): string | null {
   if (!error || error.code !== 'resource_missing') return null
   const param = String(error.param ?? '')
@@ -65,7 +70,7 @@ export function configuredPriceFault(
       ? `STRIPE_PRICE_SITE_CARE${yearly}`
       : param.includes('[1]')
         ? `STRIPE_PRICE_METERED${yearly}`
-        : `STRIPE_PRICE_${plan.toUpperCase()}${yearly}`
+        : `STRIPE_PRICE_${plan.toUpperCase()}${billingTerm === 'yearMonthly' ? '_YEARLY_MONTHLY' : yearly}`
   return (
     `Billing is misconfigured: ${envVar} points at a price that does not ` +
     `exist in this Stripe account/mode. This is the shape you get when the ` +

@@ -16,6 +16,8 @@
  */
 
 import Button, { ButtonProps } from '@mui/material/Button'
+import Checkbox from '@mui/material/Checkbox'
+import FormControlLabel from '@mui/material/FormControlLabel'
 import Dialog, { DialogProps } from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
@@ -35,6 +37,8 @@ export interface DialogConfirmOptions {
   description?: DialogContentTextProps['children']
   /** The confirm button is held until this settles (see `ConfirmationContextConfig`). */
   confirmationHeldUntil?: PromiseLike<unknown>
+  /** A statement to tick before confirming (see `ConfirmationContextConfig`). */
+  acknowledgement?: DialogContentTextProps['children']
 }
 
 /**
@@ -86,8 +90,16 @@ export const DialogConfirm = forwardRef<any, DialogConfirmProps>(
       confirmationButtonProps,
       cancellationButtonProps,
       confirmationHeldUntil,
+      acknowledgement,
     } = options
     const held = useHeldUntil(confirmationHeldUntil)
+    // Unticked every time the dialog opens or asks for a different
+    // statement: an agreement given to one question never carries to the next.
+    const [acknowledged, setAcknowledged] = useState(false)
+    useEffect(() => {
+      setAcknowledged(false)
+    }, [open, acknowledgement])
+    const needsAcknowledgement = Boolean(acknowledgement) && !acknowledged
     return (
       <Dialog
         ref={ref}
@@ -98,9 +110,22 @@ export const DialogConfirm = forwardRef<any, DialogConfirmProps>(
         onClose={onClose}
       >
         {title && <DialogTitle>{title}</DialogTitle>}
-        {description && (
+        {(description || acknowledgement) && (
           <DialogContent>
-            <DialogContentText>{description}</DialogContentText>
+            {description && <DialogContentText>{description}</DialogContentText>}
+            {acknowledgement && (
+              <FormControlLabel
+                sx={{ mt: description ? 2 : 0, alignItems: 'flex-start' }}
+                control={
+                  <Checkbox
+                    checked={acknowledged}
+                    onChange={(event) => setAcknowledged(event.target.checked)}
+                    sx={{ mt: -1 }}
+                  />
+                }
+                label={acknowledgement}
+              />
+            )}
           </DialogContent>
         )}
         {/* Once answered the dialog fades out with its buttons still drawn;
@@ -116,7 +141,9 @@ export const DialogConfirm = forwardRef<any, DialogConfirmProps>(
           <Button
             color="primary"
             {...confirmationButtonProps}
-            disabled={!open || held || confirmationButtonProps?.disabled}
+            disabled={
+              !open || held || needsAcknowledgement || confirmationButtonProps?.disabled
+            }
             onClick={onConfirm}
           >
             {confirmationText}

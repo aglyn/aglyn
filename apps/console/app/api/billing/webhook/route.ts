@@ -87,6 +87,11 @@ import {
   findPlanItem,
   planFromPriceId,
 } from '@aglyn/tenant-data-admin/server/billing-addons'
+import { billingTermFromPriceId } from '@aglyn/tenant-data-admin/server/billing-addons'
+import {
+  cancelMirror,
+  commitmentMirror,
+} from '../../../../utils/server/subscription-commitment'
 import {
   backfillMeteredItem,
   meteredBackfillDecision,
@@ -941,6 +946,8 @@ async function handler(request: Request): Promise<Response> {
         // `subscription.customMonthlyUsd` so `orgMonthlyRevenueUsd` reads the
         // real number. A standard plan or a cancellation clears it.
         const isYearly = planItem?.price?.recurring?.interval === 'year'
+        const billingTerm =
+          billingTermFromPriceId(priceId) ?? (isYearly ? 'year' : 'month')
         const unitAmount = Number(planItem?.price?.unit_amount ?? 0)
         const del2 = firebaseAdmin.firestore.FieldValue.delete()
         const customMonthlyUsd =
@@ -1121,6 +1128,20 @@ async function handler(request: Request): Promise<Response> {
               // Billing interval (AGL-532): the Billing page's monthly/
               // annual toggle initializes from this mirror.
               interval: isYearly ? 'year' : 'month',
+              // How the plan is paid for (AGL-4286), from the PRICE: a
+              // yearly plan paid monthly recurs monthly, so the interval
+              // above cannot say it. Every reader that asks "which rate" or
+              // "is there a term" reads this.
+              billingTerm,
+              // The 12-month commitment, or `null` so a subscription that
+              // left one (or ended) converges.
+              commitment: canceled ? null : commitmentMirror(object),
+              // A pending end, by either of Stripe's fields. Mirrored here
+              // so a cancel made in Stripe's own portal or dashboard reaches
+              // the Billing page too, not only one made through the console.
+              ...(canceled
+                ? { cancelAtPeriodEnd: false, cancelAt: null }
+                : cancelMirror(object)),
               customMonthlyUsd,
               currentPeriodEnd: object?.current_period_end
                 ? new Date(object.current_period_end * 1000)
@@ -1145,7 +1166,7 @@ async function handler(request: Request): Promise<Response> {
                 // A plan change proposed to a subscriber (AGL-4160) settles
                 // only once the subscription is on its plan and cadence.
                 plan: String(plan),
-                interval: isYearly ? 'year' : 'month',
+                interval: billingTerm,
               })
               if (settled.proposalCleared || settled.trialCompRemoved) {
                 ledger.effect('subscription-start-settled')

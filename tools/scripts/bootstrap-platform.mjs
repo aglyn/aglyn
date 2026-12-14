@@ -185,7 +185,10 @@ const STRIPE_PRICE_KEYS = [
   ...['POS_REGISTER', 'EVENT_CALENDAR', 'SITE_CARE', 'AI_CREDITS', 'METERED'].map(
     (kind) => `STRIPE_PRICE_${kind}`,
   ),
-].flatMap((key) => [key, `${key}_YEARLY`])
+]
+  .flatMap((key) => [key, `${key}_YEARLY`])
+  // The yearly rate charged monthly (AGL-4286): base plan prices only.
+  .concat(['STARTER', 'PRO'].map((plan) => `STRIPE_PRICE_${plan}_YEARLY_MONTHLY`))
 
 const envTarget = (key) => (SHARED_WITH_PREVIEW[key] ? ['production', 'preview'] : ['production'])
 

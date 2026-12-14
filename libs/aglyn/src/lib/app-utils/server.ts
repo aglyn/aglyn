@@ -213,6 +213,7 @@ export * from './buy-now-pay-later'
 // Aglyn AI credits by the block (AGL-4144): the block and the arithmetic
 // `plan-entitlements` folds into the plan's included credits.
 export * from './ai-credit-blocks'
+export * from './billing-term'
 // The free plan's bandwidth hard cap (AGL-1967/2070/2155). After
 // `plan-entitlements`, which owns the predicate it keys off.
 export * from './bandwidth-cap'

@@ -237,6 +237,13 @@
       },
       "description": "An AI chat on a published site answering visitors from its own pages, products and listings (AGL-4250), Starter and up. OFF by default; turned on per workspace.",
       "valueType": "JSON"
+    },
+    "release_yearly_paid_monthly": {
+      "defaultValue": {
+        "value": "{\"enabled\": false, \"rolloutPercent\": 0}"
+      },
+      "description": "Yearly plans paid monthly (AGL-4286): the yearly price for Starter and Pro, charged monthly on a 12-month commitment. OFF by default; turned on per workspace until the Terms of Service that describe it are published.",
+      "valueType": "JSON"
     }
   },
   "version": {

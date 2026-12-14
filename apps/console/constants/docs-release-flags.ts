@@ -433,6 +433,25 @@ export const FLAG_DOC_PAGES: Partial<
         'The page states the Phone add-on price and what it includes, which hold for any workspace the add-on is sold to whether or not the flag is on for it yet.',
     },
   ],
+  // AGL-4286. Both pages are aggregate billing pages, so the rollout is said
+  // beside each mention. Neither states a price: the yearly price it charges
+  // is the one already on the pricing page.
+  release_yearly_paid_monthly: [
+    {
+      path: 'docs/workspace-and-billing/billing-and-plans/overview.md',
+      disclosure: [/\*\*Yearly, paid monthly is rolling out\*\*,[\s\S]{0,40}may not have it yet\./],
+      checkNoPriceClaim: false,
+      priceClaimNote:
+        'An aggregate billing page that prices the rest of the product. The section names the plans the option is on and states no price of its own.',
+    },
+    {
+      path: 'docs/workspace-and-billing/billing-and-plans/downgrading-and-canceling.md',
+      disclosure: [/\*\*Yearly, paid monthly is rolling out\*\*,[\s\S]{0,40}may not have it yet\./],
+      checkNoPriceClaim: false,
+      priceClaimNote:
+        'An aggregate page about leaving any plan. The section says when a cancel takes effect and states no price.',
+    },
+  ],
   release_ai_site_chat: [
     {
       path: 'docs/ai/site-chat.md',

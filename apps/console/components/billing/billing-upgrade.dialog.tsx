@@ -39,7 +39,7 @@ import type { BillingProfile } from './use-billing-profile'
 export interface BillingUpgradeDialogProps {
   /** The plan being bought; null closes the dialog. */
   plan: OrgPlan | null
-  interval: 'month' | 'year'
+  interval: 'month' | 'year' | 'yearMonthly'
   orgId?: string | null
   /** The page's single read of the Stripe customer, shared with the settings cards. */
   profile: BillingProfile

@@ -16,6 +16,11 @@
  */
 
 import { isLiveSubscriptionStatus } from '@aglyn/aglyn'
+import {
+  COMMITMENT_MONTHS,
+  commitmentEndMs,
+  commitmentPaymentsLeft,
+} from '@aglyn/aglyn/app-utils/billing-term'
 
 /**
  * ONE honest sentence about the billing period.
@@ -55,6 +60,14 @@ export interface SubscriptionPeriodInput {
   cancelAtPeriodEnd?: boolean | null
   /** Period end, as an ISO string, epoch ms, or a Firestore Timestamp. */
   currentPeriodEnd?: unknown
+  /** When Stripe will end the subscription, if it holds a date (AGL-4286). */
+  cancelAt?: unknown
+  /** How the plan is paid for; `yearMonthly` has a 12-month term. */
+  billingTerm?: string | null
+  /** The commitment mirror; `startedAt` is where the term counts from. */
+  commitment?: { startedAt?: unknown } | null
+  /** Today, for tests; the clock when absent. */
+  now?: Date
 }
 
 export interface SubscriptionPeriodNotice {
@@ -115,13 +128,36 @@ export function subscriptionPeriodNotice(
     }
   }
 
-  if (input?.cancelAtPeriodEnd === true) {
+  // A yearly plan paid monthly (AGL-4286): the date that matters is the end
+  // of the 12-month term, which is months past the next payment.
+  const committed = input?.billingTerm === 'yearMonthly'
+  const startedAt = committed ? toDate(input?.commitment?.startedAt) : null
+  const now = input?.now ?? new Date()
+  const termEnd = startedAt
+    ? new Date(commitmentEndMs(startedAt.getTime(), now.getTime()))
+    : null
+  const cancelAt = toDate(input?.cancelAt)
+
+  if (input?.cancelAtPeriodEnd === true || cancelAt) {
+    // When the plan actually stops: Stripe's own end date when it holds one
+    // (a commitment's term end), the period end otherwise.
+    const endsOn = cancelAt ?? date
+    if (committed && endsOn) {
+      return {
+        // Said plainly, because "cancelled" otherwise reads as "no more
+        // payments" to someone who has several left.
+        sentence:
+          `Cancels ${formatDate(endsOn)}, the end of your ${COMMITMENT_MONTHS}-month term. ` +
+          'The plan stays on and is billed monthly until then.',
+        kind: 'ending',
+      }
+    }
     return {
       // The word the old card could not say. The date is when access STOPS,
       // and saying so is the whole point — it is also the reassurance, because
       // the customer keeps what they paid for until then.
-      sentence: date
-        ? `Cancels ${formatDate(date)} — you keep this plan until then.`
+      sentence: endsOn
+        ? `Cancels ${formatDate(endsOn)} — you keep this plan until then.`
         : 'Cancels at the end of this billing period.',
       kind: 'ending',
     }
@@ -137,6 +173,19 @@ export function subscriptionPeriodNotice(
   }
 
   if (isLiveSubscriptionStatus(status) && date) {
+    if (committed && termEnd && startedAt) {
+      const left = commitmentPaymentsLeft(startedAt.getTime(), now.getTime())
+      // "Renews" would name the next monthly charge as if it were a choice
+      // point. It is a payment inside the term; the term's end is the renewal.
+      return {
+        sentence:
+          `Next payment ${formatDate(date)}. Your ${COMMITMENT_MONTHS}-month term runs to ` +
+          `${formatDate(termEnd)}` +
+          (left > 0 ? ` (${left} ${left === 1 ? 'payment' : 'payments'} left)` : '') +
+          ', then renews.',
+        kind: 'renewing',
+      }
+    }
     return { sentence: `Renews ${formatDate(date)}.`, kind: 'renewing' }
   }
 

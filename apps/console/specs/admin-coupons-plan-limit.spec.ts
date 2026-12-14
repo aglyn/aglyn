@@ -419,10 +419,13 @@ describe('the full-use rating of a limited coupon', () => {
     appliesTo,
   })
 
-  it('judges a one-plan coupon on that plan only, both intervals', () => {
+  it('judges a one-plan coupon on that plan only, every way to pay', () => {
     const verdict = couponFullUse(row({ products: ['prod_starter'], plans: ['starter'] }))
-    expect(verdict.cases.map((one: any) => `${one.plan}/${one.interval}`)).toEqual([
+    // Three since AGL-4286: the yearly rate paid monthly sits on the same
+    // product, so a coupon limited to the plan reaches it too.
+    expect(verdict.cases.map((one: any) => `${one.plan}/${one.billingTerm}`)).toEqual([
       'starter/month',
+      'starter/yearMonthly',
       'starter/year',
     ])
   })
@@ -434,6 +437,6 @@ describe('the full-use rating of a limited coupon', () => {
 
   it('judges a coupon no plan uses on every paid plan, the cautious reading', () => {
     const verdict = couponFullUse(row({ products: ['prod_x'], plans: [] }))
-    expect(verdict.cases).toHaveLength(4)
+    expect(verdict.cases).toHaveLength(6)
   })
 })
