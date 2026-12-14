@@ -336,6 +336,30 @@ extension FirestoreReader {
     }
   }
 
+  /// One read of a query as the server has it: the listener's answers are taken until one is not the device cache's,
+  /// or `wait` passes and the last answer stands (offline). A window that pages through a collection needs this: the
+  /// cache can hold a few of its documents, and a short first answer reads as the collection's end.
+  @MainActor
+  public func readFromServer(_ query: FirestoreQuery, wait: TimeInterval = 4) async throws -> [FirestoreDocument] {
+    var query = query
+    query.includeMetadataChanges = true
+    let read = ServerQueryRead()
+    return try await withCheckedThrowingContinuation { continuation in
+      read.continuation = continuation
+      read.listener = listenAnswer(query) { result in
+        read.last = result.map(\.value)
+        if case .success(let answer) = result, answer.fromCache, !read.waited { return }
+        read.finish(result.map(\.value))
+      }
+      if read.done { read.listener?.remove() }
+      Task { @MainActor in
+        try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+        read.waited = true
+        if let last = read.last { read.finish(last) }
+      }
+    }
+  }
+
   /// One read of a document.
   @MainActor
   public func readOnce(_ path: [String]) async throws -> FirestoreDocument? {
@@ -355,6 +379,22 @@ extension FirestoreReader {
 
 /// One `readFromServer`'s state, on the main actor with the listener that feeds it.
 @MainActor
+private final class ServerQueryRead {
+  var continuation: CheckedContinuation<[FirestoreDocument], Error>?
+  var listener: FirestoreListening?
+  var last: Result<[FirestoreDocument], Error>?
+  var waited = false
+  var done = false
+
+  func finish(_ result: Result<[FirestoreDocument], Error>) {
+    guard !done else { return }
+    done = true
+    listener?.remove()
+    continuation?.resume(with: result)
+    continuation = nil
+  }
+}
+
 private final class ServerRead {
   var continuation: CheckedContinuation<FirestoreDocument?, Error>?
   var listener: FirestoreListening?

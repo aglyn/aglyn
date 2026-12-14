@@ -63,7 +63,9 @@ final class SitePagesModel {
 
   func bind(_ reader: FirestoreReader, hostID: String) async {
     self.reader = reader
-    let tree = PagesTree(hostID: hostID) { [reader] query in try await reader.readOnce(query) }
+    // The server's answer: the cache can hold a page or two (Home, from the routing map), and a short first window
+    // would read as the end of the site's pages.
+    let tree = PagesTree(hostID: hostID) { [reader] query in try await reader.readFromServer(query) }
     self.tree = tree
     async let hostDoc: Void = host.bind(reader, ["hosts", hostID])
     await tree.start()
