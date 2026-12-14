@@ -513,9 +513,15 @@ Base plan, one per plan per interval, for the two paid plans sold, Starter and
 Pro:
 
 ```
-STRIPE_PRICE_STARTER          STRIPE_PRICE_STARTER_YEARLY
-STRIPE_PRICE_PRO              STRIPE_PRICE_PRO_YEARLY
+STRIPE_PRICE_STARTER          STRIPE_PRICE_STARTER_YEARLY          STRIPE_PRICE_STARTER_YEARLY_MONTHLY
+STRIPE_PRICE_PRO              STRIPE_PRICE_PRO_YEARLY              STRIPE_PRICE_PRO_YEARLY_MONTHLY
 ```
+
+The `_YEARLY_MONTHLY` pair is the yearly rate charged each month on a 12-month
+commitment: a monthly price at one twelfth of the yearly one. It is optional.
+Leave it empty and that way to pay is not sold; monthly and yearly are
+unaffected. It also stays hidden until the `release_yearly_paid_monthly` release
+flag is on.
 
 There is deliberately no `STRIPE_PRICE_ENTERPRISE`: Custom is quoted per deal and
 is not self-serve. `free` has nothing to sell. The plans that are no longer sold

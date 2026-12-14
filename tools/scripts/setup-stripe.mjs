@@ -244,6 +244,18 @@ for (const {
     productId: base.product,
   })
   env[`STRIPE_PRICE_${plan.toUpperCase()}_YEARLY`] = yearly.id
+  // The yearly rate charged monthly on a 12-month commitment (AGL-4286): a
+  // MONTHLY price at one twelfth of the yearly one, on the same product, so
+  // a coupon limited to the plan reaches it. Only the base price has this
+  // variant; its add-ons and metered item are the ordinary monthly prices.
+  const yearlyMonthly = await ensurePrice({
+    lookupKey: `aglyn_${plan}_${version}_yearly_monthly`,
+    productName: name,
+    usd: yearlyUsd / 12,
+    planMetadata: plan,
+    productId: base.product,
+  })
+  env[`STRIPE_PRICE_${plan.toUpperCase()}_YEARLY_MONTHLY`] = yearlyMonthly.id
   // Per-plan add-ons (AGL-68/112/132): env names match
   // apps/console/utils/server/billing-addons.ts.
   const addons = [

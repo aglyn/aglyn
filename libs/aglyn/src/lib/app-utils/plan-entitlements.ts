@@ -41,6 +41,7 @@ import {
   AI_CREDITS_PER_BLOCK,
   aiCreditBlockCount,
 } from './ai-credit-blocks'
+import { isYearlyRateTerm, subscriptionBillingTerm } from './billing-term'
 import type { ResolvedBrandingProfile } from './platform-brand'
 import {
   PLATFORM_BRAND_NAME,
@@ -2397,7 +2398,8 @@ export function orgListPriceMonthlyUsd(
   }
   const pricing = PLAN_PRICING[org?.plan as OrgPlan]
   if (!pricing) return 0
-  const annual = org?.subscription?.interval === 'year'
+  // The yearly RATE, which `yearMonthly` pays too (AGL-4286).
+  const annual = isYearlyRateTerm(subscriptionBillingTerm(org?.subscription))
   const addons = org?.seatAddons ?? {}
   const seats = (quantity: number | undefined, price: number | null) =>
     Math.max(0, quantity ?? 0) * (price ?? 0)
@@ -2482,7 +2484,7 @@ export function orgBasePriceMonthlyUsd(
   if (typeof custom === 'number' && custom > 0) return Math.round(custom * 100) / 100
   const pricing = PLAN_PRICING[org?.plan as OrgPlan]
   if (!pricing) return 0
-  return org?.subscription?.interval === 'year'
+  return isYearlyRateTerm(subscriptionBillingTerm(org?.subscription))
     ? pricing.basePriceAnnualMonthlyUsd
     : pricing.basePriceMonthlyUsd
 }

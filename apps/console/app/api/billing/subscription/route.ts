@@ -44,7 +44,27 @@ import {
   findPlanItem,
   isMeteredPriceId,
   meteredPriceId,
+  planAndTermFromPriceId,
+  planPriceIdForTerm,
 } from '@aglyn/tenant-data-admin/server/billing-addons'
+import {
+  COMMITMENT_MONTHS,
+  COMMITMENT_TERMS_VERSION,
+  billingTermCadence,
+  billingTermInterval,
+  commitmentEndMs,
+  parseBillingTerm,
+  type BillingTerm,
+} from '@aglyn/aglyn/app-utils/billing-term'
+import {
+  COMMITMENT_METADATA,
+  cancelMirror,
+  commitmentOfferedTo,
+  cancelParams,
+  clearCancelParams,
+  hasPendingCancel,
+  subscriptionCommitment,
+} from '../../../../utils/server/subscription-commitment'
 import {
   buildTargetItems,
   preservePhaseTerms,
@@ -129,7 +149,8 @@ function planFromConfiguredPriceId(priceId?: string): OrgPlan | null {
   for (const [plan, id] of Object.entries(YEARLY_PRICE_ENV)) {
     if (id && id === priceId) return plan as OrgPlan
   }
-  return null
+  // The yearly-paid-monthly price (AGL-4286), read at call time.
+  return planAndTermFromPriceId(priceId)?.plan ?? null
 }
 
 /**
@@ -383,7 +404,14 @@ async function handler(request: Request): Promise<Response> {
           'POST',
           `subscriptions/${subscription.id}`,
           new URLSearchParams({
-            cancel_at_period_end: action === 'cancel' ? 'true' : 'false',
+            // A yearly plan paid monthly ends at the END OF ITS 12-MONTH
+            // TERM, not at the next monthly renewal (AGL-4286): cancelling
+            // stops the renewal and the plan keeps billing until then.
+            // Everything else ends at the period end. Resume clears
+            // whichever of Stripe's two fields holds the cancel.
+            ...(action === 'cancel'
+              ? cancelParams(subscription)
+              : clearCancelParams(subscription)),
             // Re-stamped on THIS call (AGL-118), not left as whoever last
             // switched plans. The stamp names the person who performed the
             // most recent console act on this subscription and says which
@@ -413,7 +441,7 @@ async function handler(request: Request): Promise<Response> {
       await writeOrgBilling(org.ref.id, {
         subscription: {
           status: updated.status ?? subscription.status,
-          cancelAtPeriodEnd: updated.cancel_at_period_end === true,
+          ...cancelMirror(updated),
           ...(releasedSchedule ? { pendingDowngrade: null } : {}),
         },
       } as never)
@@ -452,10 +480,18 @@ async function handler(request: Request): Promise<Response> {
       }
       return Response.json({
         ok: true,
-        cancelAtPeriodEnd: updated.cancel_at_period_end === true,
+        ...cancelMirror(updated),
         currentPeriodEnd: updated.current_period_end
           ? new Date(updated.current_period_end * 1000).toISOString()
           : null,
+        // When the plan actually ends: the term end for a commitment, the
+        // period end otherwise. The page says this date, never the next
+        // monthly renewal, to someone who has eleven payments left.
+        endsAt: updated.cancel_at
+          ? new Date(updated.cancel_at * 1000).toISOString()
+          : updated.current_period_end
+            ? new Date(updated.current_period_end * 1000).toISOString()
+            : null,
       }, { status: 200 })
     }
 
@@ -500,13 +536,31 @@ async function handler(request: Request): Promise<Response> {
     // the request; absent, the subscription keeps its current interval.
     const currentInterval: 'month' | 'year' =
       planItem?.price?.recurring?.interval === 'year' ? 'year' : 'month'
-    const targetInterval: 'month' | 'year' =
-      body?.interval === 'year' || body?.interval === 'month'
-        ? body.interval
-        : currentInterval
-    const targetPrice = (
-      targetInterval === 'year' ? YEARLY_PRICE_ENV : PRICE_ENV
-    )[targetPlan]
+    // The TERM (AGL-4286): `month` and `yearMonthly` both recur monthly, so
+    // the price id, not the interval, says which the subscription is on. The
+    // request's `interval` carries a term; absent, the subscription keeps
+    // the one it has.
+    const commitment = subscriptionCommitment(subscription)
+    const currentTerm: BillingTerm = commitment.term
+    // `interval: 'month'` on a committed subscription is ambiguous: it is
+    // also Stripe's interval for that subscription, which is what a client
+    // written before this option (every shipped native build) echoes back
+    // when it means "the plan's own cadence". Read that way it would move a
+    // customer off their yearly rate on any plan change. So leaving the
+    // commitment for plain monthly has to be asked for in so many words
+    // (`leaveCommitment`), and a bare `month` keeps the term.
+    const requestedTerm = parseBillingTerm(body?.interval)
+    const targetTerm: BillingTerm =
+      requestedTerm === 'month' &&
+      currentTerm === 'yearMonthly' &&
+      body?.leaveCommitment !== true
+        ? 'yearMonthly'
+        : (requestedTerm ?? currentTerm)
+    const targetInterval: 'month' | 'year' = billingTermInterval(targetTerm)
+    const targetPrice =
+      targetTerm === 'yearMonthly'
+        ? (planPriceIdForTerm(targetPlan as OrgPlan, 'yearMonthly') ?? undefined)
+        : (targetInterval === 'year' ? YEARLY_PRICE_ENV : PRICE_ENV)[targetPlan]
     if (!targetPrice) {
       return Response.json({ error: 'Unknown target plan' }, { status: 400 })
     }
@@ -525,6 +579,90 @@ async function handler(request: Request): Promise<Response> {
       ? new Date(subscription.current_period_end * 1000).toISOString()
       : null
 
+    // INSIDE A 12-MONTH TERM (AGL-4286). The customer agreed to twelve
+    // monthly payments at the yearly rate, so until the term's last period a
+    // change may only keep or raise what was agreed: a bigger plan on the
+    // same term, or paying the year up front. Stepping down, or leaving for
+    // plain monthly, waits for the last period, where the period end IS the
+    // term end and the ordinary end-of-period mechanics below apply.
+    // Refused, not scheduled: a schedule spanning several billing periods is
+    // a second owner of the subscription for months, and "cancel" already
+    // says the true thing (the plan runs to the end of the term).
+    const leavesTheTerm = targetTerm === 'month'
+    if (commitment.committed && !commitment.inFinalPeriod && (downgrade || leavesTheTerm)) {
+      const endsAt = commitment.endsAtMs ? new Date(commitment.endsAtMs).toISOString() : null
+      const endsOn = commitment.endsAtMs
+        ? new Date(commitment.endsAtMs).toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+            timeZone: 'UTC',
+          })
+        : 'the end of the term'
+      return Response.json(
+        {
+          error:
+            `Your plan is a ${COMMITMENT_MONTHS}-month commitment that runs to ${endsOn}. ` +
+            'You can move to a larger plan or pay the year up front at any time. ' +
+            'A smaller plan or plain monthly billing is available in the last month of the term.',
+          code: 'commitment_in_term',
+          commitmentEndsAt: endsAt,
+        },
+        { status: 409 },
+      )
+    }
+    // ENTERING a commitment needs the customer's agreement to it, exactly as
+    // at checkout. A preview changes nothing and needs none.
+    const entersCommitment = targetTerm === 'yearMonthly' && currentTerm !== 'yearMonthly'
+    // Release gate, as at checkout: entering a commitment is offered only
+    // where the flag is on. A subscription already on one is never gated.
+    if (
+      entersCommitment &&
+      !(await commitmentOfferedTo(orgId, isStaff))
+    ) {
+      return Response.json({ error: 'Not available' }, { status: 404 })
+    }
+    if (entersCommitment && action === 'switch' && body?.commitmentAccepted !== true) {
+      return Response.json(
+        {
+          error:
+            `This plan is a ${COMMITMENT_MONTHS}-month commitment paid monthly. ` +
+            'Confirm that you agree to it to continue.',
+          code: 'commitment_not_accepted',
+        },
+        { status: 400 },
+      )
+    }
+    // What a subscription ENTERING a commitment is stamped with. `startedAt`
+    // is where the term counts from: the start of the month already being
+    // paid for when the cadence stays monthly (so the term ends on a billing
+    // date), now when it changes, because Stripe restarts the billing period
+    // on an interval change, and the period end for a smaller plan, which is
+    // when its schedule phase starts.
+    const commitmentStartsAtSeconds = downgrade
+      ? (subscription.current_period_end ?? Date.now() / 1000)
+      : targetInterval === currentInterval
+        ? (subscription.current_period_start ?? Date.now() / 1000)
+        : Date.now() / 1000
+    // The end of the term this change would start, for the confirm to state
+    // before the customer agrees to it.
+    const enteringCommitmentEndsAt = entersCommitment
+      ? new Date(
+          commitmentEndMs(commitmentStartsAtSeconds * 1000, commitmentStartsAtSeconds * 1000),
+        ).toISOString()
+      : null
+    const commitmentMetadata = (): Record<string, string> =>
+      entersCommitment
+        ? {
+            [COMMITMENT_METADATA.term]: 'yearMonthly',
+            [COMMITMENT_METADATA.months]: String(COMMITMENT_MONTHS),
+            [COMMITMENT_METADATA.startedAt]: String(Math.round(commitmentStartsAtSeconds)),
+            [COMMITMENT_METADATA.acceptedAt]: new Date().toISOString(),
+            [COMMITMENT_METADATA.acceptedBy]: decoded.uid,
+            [COMMITMENT_METADATA.termsVersion]: COMMITMENT_TERMS_VERSION,
+          }
+        : {}
+
     // THE OFFER'S CODE, ON A LIVE SUBSCRIPTION (AGL-4160). A workspace that
     // already subscribes and is offered another plan with a code — a staff
     // proposal, a Billing link — used to be switched with its old discount
@@ -536,12 +674,12 @@ async function handler(request: Request): Promise<Response> {
     let promo: ResolvedPromotionCode = {}
     if (typedCode) {
       const targetLabel = PLAN_LABELS[targetPlan as OrgPlan] ?? targetPlan
-      if (targetPlan === currentPlan && targetInterval === currentInterval) {
+      if (targetPlan === currentPlan && targetTerm === currentTerm) {
         return Response.json(
           {
             error:
-              `You are already on ${targetLabel}, billed ` +
-              `${targetInterval === 'year' ? 'yearly' : 'monthly'}. A code applies ` +
+              `You are already on ${targetLabel}, ` +
+              `${billingTermCadence(targetTerm)}. A code applies ` +
               'when you change plan or billing cadence.',
             code: 'promotion_code_needs_change',
           },
@@ -610,7 +748,9 @@ async function handler(request: Request): Promise<Response> {
     if (
       action === 'switch' &&
       targetPlan === currentPlan &&
-      targetInterval === currentInterval
+      // The TERM, not the interval: `pro/month → pro/yearMonthly` keeps the
+      // interval and changes the price and the commitment (AGL-4286).
+      targetTerm === currentTerm
     ) {
       const released = await releasePendingSchedule(secretKey, subscription)
       if (released) {
@@ -816,14 +956,14 @@ async function handler(request: Request): Promise<Response> {
       // staying, and making them find "resume" first, loses the save the whole
       // funnel exists to make. Refusing is the safer-looking option and the
       // worse outcome. The confirm copy says so before they click.
-      const clearedPendingCancel = subscription.cancel_at_period_end === true
+      const clearedPendingCancel = hasPendingCancel(subscription)
       try {
         if (clearedPendingCancel) {
           await stripeRequest(
             secretKey,
             'POST',
             `subscriptions/${subscription.id}`,
-            new URLSearchParams({ cancel_at_period_end: 'false' }),
+            new URLSearchParams(clearCancelParams(subscription)),
           )
         }
         const schedule = await stripeRequest(
@@ -887,6 +1027,11 @@ async function handler(request: Request): Promise<Response> {
         params.set('phases[1][metadata][actorUid]', decoded.uid)
         params.set('phases[1][metadata][actorEmail]', decoded.email ?? '')
         params.set('phases[1][metadata][actorAction]', 'downgrade')
+        // A smaller plan taken on the yearly-paid-monthly term (AGL-4286):
+        // the commitment starts when the phase does, at the period end.
+        for (const [key, value] of Object.entries(commitmentMetadata())) {
+          params.set(`phases[1][metadata][${key}]`, value)
+        }
         // Same tax posture as an instant switch (AGL-1537).
         params.set('phases[1][automatic_tax][enabled]', 'true')
         await stripeRequest(
@@ -901,10 +1046,11 @@ async function handler(request: Request): Promise<Response> {
         await writeOrgBilling(org.ref.id, {
           subscription: {
             status: subscription.status,
-            ...(clearedPendingCancel ? { cancelAtPeriodEnd: false } : {}),
+            ...(clearedPendingCancel ? { cancelAtPeriodEnd: false, cancelAt: null } : {}),
             pendingDowngrade: {
               plan: targetPlan,
               interval: targetInterval,
+              billingTerm: targetTerm,
               effectiveAt: periodEndIso,
               scheduleId: String(schedule.id),
             },
@@ -932,7 +1078,7 @@ async function handler(request: Request): Promise<Response> {
         await clearPendingDowngradeMirror(
           org.ref.id,
           subscription.status,
-          clearedPendingCancel ? { cancelAtPeriodEnd: false } : {},
+          clearedPendingCancel ? { cancelAtPeriodEnd: false, cancelAt: null } : {},
         )
         throw error
       }
@@ -1011,9 +1157,29 @@ async function handler(request: Request): Promise<Response> {
       // somebody buying MORE is not leaving, so an upgrade clears a pending
       // cancel instead of applying on top of one. Only sent when there is one
       // to clear, so this changes nothing for every other switch.
-      const clearedPendingCancel = subscription.cancel_at_period_end === true
+      const clearedPendingCancel = hasPendingCancel(subscription)
+      // A cancel held in `cancel_at` (a commitment's term end, AGL-4286) is
+      // cleared in a call of its own: a charged upgrade is held as a pending
+      // update, and Stripe documents `cancel_at_period_end` as allowed there
+      // but not `cancel_at`.
+      const clearsCancelAt = clearedPendingCancel && subscription.cancel_at_period_end !== true
+      if (clearsCancelAt) {
+        await stripeRequest(
+          secretKey,
+          'POST',
+          `subscriptions/${subscription.id}`,
+          new URLSearchParams(clearCancelParams(subscription)),
+        )
+      }
       const params = new URLSearchParams({
-        ...(clearedPendingCancel ? { cancel_at_period_end: 'false' } : {}),
+        ...(clearedPendingCancel && !clearsCancelAt ? { cancel_at_period_end: 'false' } : {}),
+        // Entering a commitment (AGL-4286): see `commitmentMetadata`.
+        ...Object.fromEntries(
+          Object.entries(commitmentMetadata()).map(([key, value]) => [
+            `metadata[${key}]`,
+            value,
+          ]),
+        ),
         ...(chargesNow
           ? // Invoice and charge the difference now, and hold the change —
             // items, metadata and the cancel clear alike — in
@@ -1122,7 +1288,11 @@ async function handler(request: Request): Promise<Response> {
           status: updated.status ?? subscription.status,
           priceId: targetPrice,
           interval: targetInterval,
-          ...(clearedPendingCancel ? { cancelAtPeriodEnd: false } : {}),
+          billingTerm: targetTerm,
+          // Left the commitment: the mirror says so now. Entered one: the
+          // webhook mirrors it from the subscription's own metadata.
+          ...(targetTerm !== 'yearMonthly' ? { commitment: null } : {}),
+          ...(clearedPendingCancel ? { cancelAtPeriodEnd: false, cancelAt: null } : {}),
           ...(releasedSchedule ? { pendingDowngrade: null } : {}),
         },
       } as never)
@@ -1162,6 +1332,7 @@ async function handler(request: Request): Promise<Response> {
         clampedAddons: clamped,
         unrecognizedItems,
         downgrade: true,
+        ...(enteringCommitmentEndsAt ? { commitmentEndsAt: enteringCommitmentEndsAt } : {}),
       }, { status: 200 })
     }
 
@@ -1193,6 +1364,9 @@ async function handler(request: Request): Promise<Response> {
       0,
     )
     return Response.json({
+      // The term a change into the yearly plan paid monthly would start
+      // (AGL-4286), so the confirm can name its last day.
+      ...(enteringCommitmentEndsAt ? { commitmentEndsAt: enteringCommitmentEndsAt } : {}),
       amountDueCents: preview?.amount_due ?? 0,
       prorationCents,
       prorationTaxCents,

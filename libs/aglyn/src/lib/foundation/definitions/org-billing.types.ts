@@ -1154,6 +1154,44 @@ export interface OrgSubscription {
    * switches keep it unless the toggle says otherwise.
    */
   interval?: 'month' | 'year'
+  /**
+   * How the plan is paid for (AGL-4286): `month`, `year`, or `yearMonthly`,
+   * the yearly rate charged monthly on a 12-month commitment. `interval`
+   * above stays what Stripe charges on (`month` for `yearMonthly`), so a
+   * reader asking "which rate" reads this and a reader asking "how often"
+   * reads `interval`. Webhook-mirrored from the plan item's price. Absent on
+   * a subscription mirrored before 2026-12; `subscriptionBillingTerm()`
+   * falls back to `interval` for those.
+   */
+  billingTerm?: 'month' | 'year' | 'yearMonthly'
+  /**
+   * The 12-month commitment of a `yearMonthly` subscription (AGL-4286).
+   * `startedAt` is when the first term began (ISO); the current term's end
+   * is derived from it (`commitmentEndMs`), so a renewal rewrites nothing.
+   * `acceptedAt`/`acceptedByUid`/`termsVersion` record the checkbox the
+   * customer ticked on the confirm step. `null` (not absent) once the
+   * subscription leaves the commitment, so a merge clears it.
+   */
+  commitment?: {
+    startedAt: string
+    /** The end of the 12-month term it is in now (ISO); refreshed on every mirror write. */
+    termEndsAt?: string | null
+    acceptedAt?: string | null
+    acceptedByUid?: string | null
+    termsVersion?: string | null
+  } | null
+  /**
+   * The renewal is cancelled: the plan ends at the period end (AGL-532).
+   * Written by `/api/billing/subscription` and by the webhook.
+   */
+  cancelAtPeriodEnd?: boolean
+  /**
+   * When Stripe will end the subscription (ISO), if a date is set. For a
+   * `yearMonthly` subscription a cancel sets this to the end of the
+   * 12-month term, so the plan keeps billing monthly until then
+   * (AGL-4286). `null` when no end is scheduled.
+   */
+  cancelAt?: string | null
   currentPeriodEnd?: ITimestamp
   /**
    * A downgrade scheduled for the current period end (AGL-1862). Set by
@@ -1166,6 +1204,8 @@ export interface OrgSubscription {
   pendingDowngrade?: {
     plan: string
     interval: 'month' | 'year'
+    /** The target's term when it is not just `interval` (AGL-4286). */
+    billingTerm?: 'month' | 'year' | 'yearMonthly'
     /** ISO timestamp of the period end the schedule flips at. */
     effectiveAt: string | null
     scheduleId: string
@@ -1495,7 +1535,7 @@ export interface OrgUpgradeProposal {
    */
   addons?: Partial<Record<keyof Required<OrgSeatAddons>, number>>
   /** The cadence proposed, when staff chose one; absent leaves Billing's toggle alone. */
-  interval?: 'month' | 'year'
+  interval?: 'month' | 'year' | 'yearMonthly'
   /** A promotion code minted on the staff Coupons page, applied at checkout. */
   coupon?: string
   /**

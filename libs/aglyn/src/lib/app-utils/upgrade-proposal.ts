@@ -26,6 +26,7 @@
  * stands, what it may name, and where the button under it goes.
  */
 
+import { parseBillingTerm, subscriptionBillingTerm } from './billing-term'
 import type {
   AglynOrgBilling,
   OrgPlan,
@@ -138,8 +139,7 @@ export function normalizeUpgradeProposalBundle(
 ): Pick<OrgUpgradeProposal, 'addons' | 'interval' | 'coupon'> {
   const parsed = parseBundleAddons(input?.addons)
   const addons: BundleAddons = fitBundleAddonsToPlan(parsed.addons, plan).addons
-  const interval =
-    input?.interval === 'year' || input?.interval === 'month' ? input.interval : undefined
+  const interval = parseBillingTerm(input?.interval) ?? undefined
   const coupon = normalizeBundleCoupon(input?.coupon)
   return {
     ...(hasBundleAddons(addons) ? { addons } : {}),
@@ -170,7 +170,9 @@ export function standingUpgradeProposal(
   if (!proposal?.forSubscriber) return null
   const current = {
     plan: org?.plan,
-    interval: (org?.subscription as { interval?: unknown } | undefined)?.interval,
+    // The TERM, not Stripe's interval: `month` and `yearMonthly` both recur
+    // monthly, and a proposal for one is not answered by the other (AGL-4286).
+    interval: org?.subscription ? subscriptionBillingTerm(org.subscription) : undefined,
   }
   return upgradeProposalAnsweredBy(proposal, current) ? null : proposal
 }
@@ -187,9 +189,7 @@ type ProposalBundle = Pick<OrgUpgradeProposal, 'plan'> &
 export function upgradeProposalIntent(proposal: ProposalBundle): OnboardingPlanIntent {
   const addons = fitBundleAddonsToPlan(proposal.addons, proposal.plan).addons
   const coupon = normalizeBundleCoupon(proposal.coupon)
-  const interval = proposal.interval === 'year' || proposal.interval === 'month'
-    ? proposal.interval
-    : null
+  const interval = parseBillingTerm(proposal.interval)
   return {
     plan: proposal.plan,
     interval: interval ?? 'month',

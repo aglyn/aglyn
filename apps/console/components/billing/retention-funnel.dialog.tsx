@@ -100,6 +100,14 @@ export interface RetentionFunnelDialogProps {
    */
   downsellImpact?(targetPlan: OrgPlan): Promise<string[]>
   /**
+   * The 12-month term of a yearly plan paid monthly (AGL-4286), while the
+   * workspace is inside it. Cancelling then stops the renewal, not the
+   * payments, so the last step says when the plan ends and how many
+   * payments are left, and the smaller-plan offer is skipped because a
+   * step down is not available until the term's last month.
+   */
+  commitment?: { endsAt: Date; paymentsLeft: number } | null
+  /**
    * The plan being left. GA-only: it is what turns "someone churned" into
    * "churn at THIS tier", which is the breakdown that decides whether the
    * funnel is working. Never sent to the retention route — the server reads
@@ -148,6 +156,7 @@ export function RetentionFunnelDialog({
   impact = [],
   downsellImpact,
   currentPlan = null,
+  commitment = null,
   onClose,
   onDownsell,
   onLeave,
@@ -237,7 +246,7 @@ export function RetentionFunnelDialog({
         })
       }
       // Steps with nothing to offer are skipped rather than shown empty.
-      if (subscriptionActive && target) setStep('downsell')
+      if (subscriptionActive && target && !commitment) setStep('downsell')
       else if (subscriptionActive && ok && payload?.winbackAvailable) setStep('winback')
       else setStep('confirm')
     } finally {
@@ -502,7 +511,14 @@ export function RetentionFunnelDialog({
               <DialogContentText>
                 {surface === 'account_delete'
                   ? 'This starts the deletion of this organization and everything in it. You can cancel the request during the grace period.'
-                  : 'Your plan stays active until the end of the paid period, then this organization moves to the Free plan. Nothing is deleted, and you can resume any time before it ends.'}
+                  : commitment
+                    ? `Your plan is on a 12-month commitment that runs to ${commitment.endsAt.toLocaleDateString()}. ` +
+                      'Cancelling stops it from renewing. The plan stays active and is billed monthly until then' +
+                      (commitment.paymentsLeft > 0
+                        ? ` (${commitment.paymentsLeft} ${commitment.paymentsLeft === 1 ? 'payment' : 'payments'} left)`
+                        : '') +
+                      ', then this organization moves to the Free plan. Nothing is deleted, and you can resume any time before it ends.'
+                    : 'Your plan stays active until the end of the paid period, then this organization moves to the Free plan. Nothing is deleted, and you can resume any time before it ends.'}
               </DialogContentText>
               {impact.length ? (
                 <Alert severity="warning">
