@@ -72,7 +72,7 @@
 
 import { LEGAL_URLS } from './shared'
 
-export const LEGAL_DOCUMENT_VERSION = 'v27'
+export const LEGAL_DOCUMENT_VERSION = 'v28'
 
 export interface LegalDocumentManifestEntry {
   /** Stable key, and the snapshot's filename under `legal/{version}/`. */
@@ -1241,6 +1241,29 @@ export interface LegalDocumentManifestEntry {
  * and terms reproduced its `v26` pin (74456 bytes / `0e04be…`)
  * before.
  *
+ * v28 (2026-12-14): yearly plans paid monthly.
+ *
+ *   - Terms gains §4.33 (Yearly Plans Paid Monthly): a paid plan bought for a
+ *     12-month term and paid in monthly installments is a commitment for that
+ *     term; a cancel takes effect at the end of the term and the remaining
+ *     installments stay payable; it renews for a further 12 months unless
+ *     cancelled first (AGL-4286). §4.6 (Auto-Renewal) and §13.1 (By You) each
+ *     gain a sentence pointing at it. "Last updated" moves to December 14, 2026, and so
+ *     does the `/legal` index's Terms card.
+ *   - Privacy unchanged, so its pin is unchanged and it is the control.
+ *
+ * The record is `Platform Docs/Legal/Proposed/2026-12-14-yearly-paid-monthly/`.
+ *
+ * Publication-first: the Terms master was edited and verified through the
+ * Docs API (revision 29 to 30: the date, §4.6, the new §4.33 and §13.1,
+ * nothing else), the version was published, the live page confirmed serving
+ * the new text on two consecutive checks, and only then was terms captured:
+ * 76685 bytes (`8bdfe6…`), identical across the capture's requests, and
+ * archived in `Acceptance-Snapshots/v28`. Privacy reproduced its pin, 40050
+ * bytes / `a24bd7…`, byte for byte both before and after publication,
+ * and terms reproduced its `v27` pin (74800 bytes / `eaf779…`)
+ * before.
+ *
  * ## ONE snapshot in the tree, and why that is enough
  *
  * Only the CURRENT version is checked out. Superseded text is not deleted —
@@ -1300,8 +1323,8 @@ export const LEGAL_DOCUMENTS: LegalDocumentManifestEntry[] = [
     key: 'terms',
     url: LEGAL_URLS.TERMS,
     sha256:
-      'eaf779e421c3104ee01954bed929ca6707da91b279a6d2395176a8aa21171eb9',
-    bytes: 74800,
+      '8bdfe6fe039862dc5d78d7775c82e1c636de7ecec8d536284a360dcc93c7a903',
+    bytes: 76685,
   },
   {
     key: 'privacy',
