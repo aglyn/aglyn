@@ -288,6 +288,54 @@ export function missingPathArguments(tool: McpTool, args: McpToolArguments): str
 }
 
 /**
+ * A `body` argument that arrived as a JSON string holding an object, read as
+ * that object; anything else as it came.
+ *
+ * The tool's schema says `body` is an object, but some clients serialise it
+ * to text anyway (a client whose copy of the schema came through empty sends
+ * every argument as a string). Sent on as a string, the API would refuse it
+ * with a 400, so the caller would learn it was wrong but the write would
+ * still not happen. The intent is not ambiguous, so it is parsed ONCE here:
+ * a string that does not parse, or parses to something other than an object,
+ * goes on unchanged and the API's `body: Must be an object` answers it.
+ */
+export function unwrapStringBody(body: unknown): unknown {
+  if (typeof body !== 'string') return body
+  try {
+    const parsed: unknown = JSON.parse(body)
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : body
+  } catch {
+    return body
+  }
+}
+
+/**
+ * Why an update's `body` changes nothing the tool knows, or `null`.
+ *
+ * An update (`PATCH`) whose body names fields, none of which the tool's
+ * schema lists, would reach a handler that either refuses each by name or,
+ * on a resource that ignores what it does not know, answers 200 with the
+ * record unchanged. The schema is right here, so the call is refused before
+ * it is dispatched, naming the fields the tool does take. A schema that
+ * allows other properties (a dataset record's own columns) is left to its
+ * handler, and so is an empty or non-object body: the API refuses those.
+ */
+export function unrecognisedBodyProblem(tool: McpTool, args: McpToolArguments): string | null {
+  if (tool.method !== 'PATCH') return null
+  const body = unwrapStringBody(args[MCP_BODY_ARGUMENT])
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+  const sent = Object.keys(body)
+  if (sent.length === 0) return null
+  const schema = (tool.inputSchema.properties as Record<string, Schema> | undefined)?.[
+    MCP_BODY_ARGUMENT
+  ]
+  const known = schema?.properties as Record<string, Schema> | undefined
+  if (!known || schema?.additionalProperties !== false) return null
+  if (sent.some((key) => key in known)) return null
+  return `Names no field ${tool.name} changes (${sent.join(', ')}). It takes: ${Object.keys(known).join(', ')}`
+}
+
+/**
  * Build the request `dispatchResource` would have received over HTTP.
  *
  * The path template is filled from the arguments, whatever is left that the
@@ -322,7 +370,7 @@ export function buildToolRequest(
     url.searchParams.set(key, String(value))
   }
 
-  const body = args[MCP_BODY_ARGUMENT]
+  const body = unwrapStringBody(args[MCP_BODY_ARGUMENT])
   const hasBody = body !== undefined && tool.method !== 'GET'
   const request = new Request(url, {
     method: tool.method,

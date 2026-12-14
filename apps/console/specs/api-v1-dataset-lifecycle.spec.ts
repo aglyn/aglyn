@@ -466,10 +466,14 @@ describe('PATCH /v1/datasets/{id} (AGL-2126)', () => {
 
   it('never clears a schema on an empty body', async () => {
     // A PATCH that treated "absent" as "empty" would take a dataset's schema
-    // away on a typo'd request body, with a 200 to say it worked.
+    // away on a typo'd request body, with a 200 to say it worked. An update
+    // that names no field is now refused outright, before the handler.
     await createDataset(VALID)
     const response = await patchDataset('ds_1', {})
-    expect(response.status).toBe(200)
+    expect(response.status).toBe(400)
+    expect((await response.json()).error.fields).toEqual({
+      body: 'Must name at least one field to change',
+    })
     expect(mockDocs.get(`${DATASETS}/ds_1`)?.fields).toEqual(['name', 'email'])
   })
 
@@ -569,7 +573,9 @@ describe('method handling on the dataset paths', () => {
     const request = new Request('https://app.aglyn.com/api/v1/datasets', {
       method: 'PATCH',
       headers: headers(null),
-      body: '{}',
+      // A body that names a field: an empty update is refused as a 400 before
+      // the method is (it names nothing to change on any path).
+      body: '{"name":"x"}',
     })
     const response = await PATCH(request, {
       params: Promise.resolve({ route: ['datasets'] }),
