@@ -20,12 +20,7 @@ import type * as Aglyn from '@aglyn/aglyn'
 import { components } from '@aglyn/aglyn/aglyn'
 import { FEATURE_FLAG } from '@aglyn/aglyn/foundation/constants/shared'
 import { isNamespacedComponentId } from '@aglyn/aglyn/plugin-manager/plugin-contributions'
-import {
-  useCallback,
-  useEffect,
-  useState,
-  useSyncExternalStore,
-} from 'react'
+import { startTransition, useEffect, useState } from 'react'
 
 /**
  * Static subtrees of a published page skip hydration until the visitor
@@ -90,6 +85,21 @@ import {
  * one scheme is released as soon as the active scheme is another, so every
  * subtree re-renders against the theme the visitor actually has.
  *
+ * ## A release never blocks the scroll that caused it
+ *
+ * Releasing a section builds all of its children on the client, and on a
+ * section of a few hundred elements — a store page's product grid — that is
+ * 70–180 ms of work. Done synchronously inside the observer's callback it was
+ * one long task per section, and the page froze mid-scroll every time a
+ * section came near. So a release is a TRANSITION: React renders the children
+ * in 5 ms slices between frames and only the commit, which swaps the held
+ * markup for the same markup now live, is one piece. Nothing is missing while
+ * the render is in flight, because the server's HTML is still on screen.
+ *
+ * Which is why the released flag lives in React state set inside
+ * `startTransition`, not in `useSyncExternalStore`: an external store's
+ * update is always synchronous and cannot be sliced.
+ *
  * ## Interaction before release
  *
  * Nothing is released on a press: that would replace the element under the
@@ -125,7 +135,10 @@ function release(nodeId: string): void {
   const hold = holds.get(nodeId)
   if (!hold || hold.released) return
   hold.released = true
-  for (const listener of [...hold.listeners]) listener()
+  // Interruptible and time-sliced; see "A release never blocks the scroll".
+  startTransition(() => {
+    for (const listener of [...hold.listeners]) listener()
+  })
 }
 
 function nearViewportObserver(): IntersectionObserver | null {
@@ -221,24 +234,26 @@ export function useHeldServerHtml(
   useEffect(() => {
     if (stale) release(nodeId)
   }, [stale, nodeId])
-  const subscribe = useCallback(
-    (listener: () => void) => {
-      const hold = holds.get(nodeId)
-      if (!hold) return () => undefined
-      hold.listeners.add(listener)
-      return () => {
-        hold.listeners.delete(listener)
-      }
-    },
-    [nodeId],
-  )
-  // Both snapshots read `false` for a leaf that holds nothing, so no leaf is
-  // re-rendered for having read this store.
-  const released = useSyncExternalStore(
-    subscribe,
-    () => holds.get(nodeId)?.released ?? false,
-    () => false,
-  )
+  // Rendered children once released, set in a transition by `release`. A
+  // leaf that holds nothing never subscribes and never re-renders for it.
+  const [released, setReleased] = useState(false)
+  const holding = heldScheme !== null
+  useEffect(() => {
+    if (!holding) return undefined
+    const hold = holds.get(nodeId)
+    if (!hold) return undefined
+    const listener = () => setReleased(true)
+    // Released between the render and this effect: the observer fired
+    // before anything was listening.
+    if (hold.released) {
+      startTransition(listener)
+      return undefined
+    }
+    hold.listeners.add(listener)
+    return () => {
+      hold.listeners.delete(listener)
+    }
+  }, [holding, nodeId])
   return heldScheme !== null && !stale && !released
 }
 
