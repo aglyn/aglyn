@@ -22,7 +22,7 @@ import { permissionRefusalText } from '@aglyn/aglyn/app-utils/org-permissions'
 import { CardDisplay } from '@aglyn/shared-ui-jsx'
 import { BlockedControl } from '@aglyn/shared-ui-jsx/components/blocked-control.component'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
-import { MenuItem, Skeleton, Stack, TextField } from '@mui/material'
+import { MenuItem, Skeleton, Stack, TextField, Typography } from '@mui/material'
 import { useState } from 'react'
 import { docsHelp } from '../../constants/docs-links'
 import useCurrentOrg from '../../hooks/use-current-org'
@@ -104,7 +104,15 @@ const SHARING_KINDS = {
  * for media, which falls back to the dataset field while media is unset — so
  * the control and the behavior cannot disagree.
  */
-export function OrgDefaultSharingCard(props: { kind: OrgDefaultSharingKind }) {
+export function OrgDefaultSharingCard(props: {
+  kind: OrgDefaultSharingKind
+  /**
+   * The setting without a card around it: a heading and the control, for the
+   * Media settings dialog, where a card inside a dialog would be a box in a
+   * box.
+   */
+  bare?: boolean
+}) {
   const kind = SHARING_KINDS[props.kind]
   const { currentOrg } = useOrgScope()
   const { org, ready: orgReady } = useCurrentOrg()
@@ -141,6 +149,50 @@ export function OrgDefaultSharingCard(props: { kind: OrgDefaultSharingKind }) {
     }
   }
 
+  const control = (
+    <Stack spacing={2} sx={{ maxWidth: 480 }}>
+      {!orgReady ? (
+        // A placeholder, not a defaulted value. Rendering the select before
+        // the org document resolves would show "All sites" to an org stored
+        // as `host` for a render or two, and a settings control that states
+        // the wrong current value is worse than one that is not there yet.
+        <Skeleton variant="rounded" height={40} />
+      ) : (
+        <BlockedControl
+          blocked={refused}
+          reason={permissionRefusalText('org.settings')}
+          fullWidth
+        >
+          <TextField
+            select
+            size="small"
+            label={kind.label}
+            value={scope}
+            disabled={!canManage || busy}
+            onChange={(event) => void handleChange(event.target.value)}
+            helperText={kind.helperText}
+          >
+            <MenuItem value="org">{'All sites'}</MenuItem>
+            <MenuItem value="host">
+              {'Only the site they were created in'}
+            </MenuItem>
+          </TextField>
+        </BlockedControl>
+      )}
+    </Stack>
+  )
+
+  if (props.bare) {
+    return (
+      <Stack spacing={2} component="section">
+        <Typography variant="subtitle1" component="h3">
+          {kind.header}
+        </Typography>
+        {control}
+      </Stack>
+    )
+  }
+
   return (
     <CardDisplay
       header={kind.header}
@@ -149,36 +201,7 @@ export function OrgDefaultSharingCard(props: { kind: OrgDefaultSharingKind }) {
       contentGutterY
       sx={{ mb: 3 }}
     >
-      <Stack spacing={2} sx={{ maxWidth: 480 }}>
-        {!orgReady ? (
-          // A placeholder, not a defaulted value. Rendering the select before
-          // the org document resolves would show "All sites" to an org stored
-          // as `host` for a render or two, and a settings control that states
-          // the wrong current value is worse than one that is not there yet.
-          <Skeleton variant="rounded" height={40} />
-        ) : (
-          <BlockedControl
-            blocked={refused}
-            reason={permissionRefusalText('org.settings')}
-            fullWidth
-          >
-            <TextField
-              select
-              size="small"
-              label={kind.label}
-              value={scope}
-              disabled={!canManage || busy}
-              onChange={(event) => void handleChange(event.target.value)}
-              helperText={kind.helperText}
-            >
-              <MenuItem value="org">{'All sites'}</MenuItem>
-              <MenuItem value="host">
-                {'Only the site they were created in'}
-              </MenuItem>
-            </TextField>
-          </BlockedControl>
-        )}
-      </Stack>
+      {control}
     </CardDisplay>
   )
 }

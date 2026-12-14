@@ -17,15 +17,16 @@
 'use client'
 
 import { ICON_VARIANT_HOST_GROUP } from '@aglyn/shared-data-enums'
-import { CardDisplay, Container } from '@aglyn/shared-ui-jsx'
+import { mdiCogOutline } from '@aglyn/shared-data-mdi'
+import { CardDisplay, Container, MdiIcon } from '@aglyn/shared-ui-jsx'
 import type { NextPageWithLayout } from '@aglyn/shared-ui-next'
-import { Alert } from '@mui/material'
+import { Alert, Button } from '@mui/material'
+import { useState } from 'react'
 import AuthenticatedLayout from '../../../../components/layouts/authenticated.layout'
 import DashboardLayout from '../../../../components/layouts/dashboard.layout'
 import MainLayout from '../../../../components/layouts/main.layout'
 import { MediaLibraryComponent } from '../../../../components/media/media-library.component'
-import OrgDefaultSharingCard from '../../../../components/media/org-default-sharing-card.component'
-import OrgMediaCompressionCard from '../../../../components/media/org-media-compression-card.component'
+import OrgMediaSettingsDialog from '../../../../components/media/org-media-settings-dialog.component'
 import { docsHelp } from '../../../../constants/docs-links'
 import { buildRoute, Route } from '../../../../constants/route-links'
 import { CONTENT_MAX_WIDTH } from '../../../../constants/shared'
@@ -38,6 +39,7 @@ import { useOrgScope, useOrgSlug } from '../../../../hooks/use-org-scope'
 const OrgMedia: NextPageWithLayout<Record<string, never>> = () => {
   const orgSlug = useOrgSlug()
   const { currentOrg, loading } = useOrgScope()
+  const [settingsOpen, setSettingsOpen] = useState(false)
   return (
     <DashboardLayout
       breadcrumbItems={[
@@ -61,14 +63,6 @@ const OrgMedia: NextPageWithLayout<Record<string, never>> = () => {
         ) : (
           currentOrg?.$id ? (
           <>
-          {/* The default sharing a new folder or upload starts with
-              (AGL-1048, AGL-3662). It sits above the library because it is
-              what the library's next Create or Upload will apply. Datasets
-              have their own, on the organization Data page. */}
-          <OrgDefaultSharingCard kind="media" />
-          {/* Compress images on upload (AGL-4259): what the library's next
-              Upload stores, so it sits with Default sharing above it. */}
-          <OrgMediaCompressionCard />
           {/* Full library (org DAM parity): same card framing, folders,
               uploads, editing, references and quota meter as a site's
               media page (AGL-368). */}
@@ -78,9 +72,29 @@ const OrgMedia: NextPageWithLayout<Record<string, never>> = () => {
             contentGutterX
             contentGutterY
             contentBordered="all"
+            // The workspace's media settings (default sharing, AGL-1048 and
+            // AGL-3662; image compression, AGL-4259) open from here. They
+            // were two cards above this one, which pushed the library down
+            // the page.
+            HeaderProps={{
+              action: (
+                <Button
+                  size="small"
+                  startIcon={<MdiIcon path={mdiCogOutline.path} size={0.8} />}
+                  onClick={() => setSettingsOpen(true)}
+                >
+                  {'Settings'}
+                </Button>
+              ),
+              sx: { '& .MuiCardHeader-action': { alignSelf: 'center', m: 0 } },
+            }}
           >
             <MediaLibraryComponent orgId={currentOrg.$id} />
           </CardDisplay>
+          <OrgMediaSettingsDialog
+            open={settingsOpen}
+            onClose={() => setSettingsOpen(false)}
+          />
           </>
         ) : null
         )}
