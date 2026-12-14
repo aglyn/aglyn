@@ -20,6 +20,7 @@
 import { registerApiV1SiteResource } from '@aglyn/tenant-data-admin/server/api-v1-resources'
 import { registerPluginTransferResource } from '@aglyn/aglyn/plugin-manager/plugin-transfer-resources'
 import { registerPluginConsoleCron } from '@aglyn/aglyn/plugin-manager/plugin-console-crons'
+import { registerLazyPluginSampleData } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { BUNDLE_ID } from './constants/bundle-common'
 import { registerFormsRecordRoutes } from './model/forms-record-routes'
 import {
@@ -60,6 +61,13 @@ async function formSubmissionsTransfer(): Promise<FormSubmissionsTransferResourc
  * Registering again replaces this plugin's own entries.
  */
 export function registerFormsConsoleServerDeclarations(): void {
+  // A new site's sample inbox messages (AGL-4285), and their removal.
+  // Loaded with the first seed or removal.
+  registerLazyPluginSampleData(
+    'Inbox messages',
+    async () => (await import('./server/sample-data')).formsSampleDataProvider(),
+    { pluginId: BUNDLE_ID },
+  )
   // Files attached to a form that was never sent (AGL-4098): deleted a day
   // after their latest upload, with the key's record. Once a day the same job
   // deletes the replies a deleted submission left behind (AGL-4276): the

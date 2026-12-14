@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { samplesToDiscount } from '@aglyn/tenant-data-admin/server/sample-data'
 import { checkCrmRecordsQuota } from '@aglyn/aglyn/app-utils/plan-entitlements'
 import type {
   PluginUsageMeterContext,
@@ -60,12 +61,14 @@ export async function measureCrmRecords(
   const orgRef = firebaseAdmin.app().firestore().collection('orgs').doc(context.orgId)
   // Three aggregate counts, one per collection the band counts. Tasks and
   // activities are not counted, deliberately.
-  const [contactsSnap, companiesSnap, dealsSnap] = await Promise.all([
+  const [contactsSnap, companiesSnap, dealsSnap, sampleContacts] = await Promise.all([
     orgRef.collection('contacts').count().get(),
     orgRef.collection('companies').count().get(),
     orgRef.collection('deals').count().get(),
+    // A new site's sample contacts (AGL-4285) are never billed.
+    samplesToDiscount(orgRef.collection('contacts')),
   ])
-  const contactsCountAtSweep = Number(contactsSnap.data().count ?? 0)
+  const contactsCountAtSweep = Math.max(0, Number(contactsSnap.data().count ?? 0) - sampleContacts)
   const companiesCountAtSweep = Number(companiesSnap.data().count ?? 0)
   const dealsCountAtSweep = Number(dealsSnap.data().count ?? 0)
   // The band's own figure: the three summed, measured at the same instant, so

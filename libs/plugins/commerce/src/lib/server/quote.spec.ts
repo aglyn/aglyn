@@ -1093,6 +1093,21 @@ describe('sending the quote by email (AGL-4097)', () => {
     docs.set('hosts/site1', { ...docs.get('hosts/site1'), displayName: 'Acme Signs' })
   })
 
+  it('never sends, links or replies to a new site\'s sample quote (AGL-4285)', async () => {
+    const { quoteId, path } = await created()
+    docs.set(path, { ...stored(path), sample: true })
+    const before = JSON.stringify(docs.get(path))
+    for (const action of ['send', 'pay-link']) {
+      const outcome = await handleQuote(
+        deps,
+        request('admin', { action, hostId: 'site1', quoteId, message: 'Here.' }, `sample-${action}`),
+      )
+      expect(outcome.status).toBe(409)
+    }
+    expect(sentEmails).toEqual([])
+    expect(JSON.stringify(docs.get(path))).toBe(before)
+  })
+
   it.each([
     ['author', 403],
     ['viewer', 403],

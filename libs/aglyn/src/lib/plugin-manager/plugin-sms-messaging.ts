@@ -20,6 +20,7 @@ import {
   registerPluginService,
   resolvePluginServices,
 } from './plugin-services'
+import { isSamplePhone } from './plugin-sample-data'
 
 /**
  * Sending a text message, as a platform capability any plugin may ask for
@@ -106,9 +107,21 @@ export function registerPluginSmsMessaging(
   })
 }
 
-/** The registered provider, or `undefined` when no plugin offers texts. */
+/**
+ * The registered provider, or `undefined` when no plugin offers texts.
+ *
+ * A text to a sample person's number (a 555-01xx number, reserved for
+ * fiction, which every sample record uses, AGL-4285) is answered `suppressed`
+ * here and never reaches the provider, whichever caller sent it.
+ */
 export function pluginSmsMessaging(): PluginSmsMessaging | undefined {
-  return resolvePluginServices(PLUGIN_SMS_MESSAGING)[0]?.impl
+  const impl = resolvePluginServices(PLUGIN_SMS_MESSAGING)[0]?.impl
+  if (!impl) return undefined
+  return {
+    isConfigured: () => impl.isConfigured(),
+    send: async (request) =>
+      isSamplePhone(request.to) ? { status: 'suppressed' } : impl.send(request),
+  }
 }
 
 /** Whether a provider is registered AND configured: the UI's "offer text?" */

@@ -47,6 +47,8 @@
  * `fields` route reads it here to open the dialog where they left it.
  *=========================================*/
 
+import firebaseAdmin from './firebase-admin'
+import { orgHoldsSampleData } from './sample-data'
 import {
   TRANSFER_EXPORT_PAGE_ROWS,
   TRANSFER_EXPORT_PREFETCH_ROWS,
@@ -79,6 +81,16 @@ import {
 } from './transfer-jobs'
 
 const FORMATS: readonly TransferFormat[] = ['csv', 'json', 'ndjson']
+
+/** Whether the workspace's org doc lists a site that still holds samples; false when it cannot be read. */
+async function readOrgHoldsSamples(orgId: string): Promise<boolean> {
+  try {
+    const org = await firebaseAdmin.app().firestore().collection('orgs').doc(orgId).get()
+    return orgHoldsSampleData(org.data())
+  } catch {
+    return false
+  }
+}
 
 export interface TransferExportInput extends TransferExportChoice {
   orgId: string
@@ -135,7 +147,10 @@ function readOptionsFor(input: TransferExportInput): TransferReadOptions {
  * write, or an empty selection is refused before a byte is sent.
  */
 export async function streamTransferExport(
-  deps: Pick<TransferEngineDeps, 'resolveResource' | 'now'>,
+  deps: Pick<TransferEngineDeps, 'resolveResource' | 'now'> & {
+    /** Whether the workspace still holds a new site's samples; read from its org doc when absent. */
+    orgHoldsSamples?: (orgId: string) => Promise<boolean>
+  },
   input: TransferExportInput,
 ): Promise<TransferExportFile> {
   const resource = await resolveTransferRecordsResource(deps, String(input.resource ?? '').trim())
@@ -180,7 +195,11 @@ export async function streamTransferExport(
   let cursor: string | null = null
   let exhausted = false
   let rows: number | null = null
-  if (hooks.count) {
+  // A workspace that still holds a new site's samples (AGL-4285) is counted
+  // by reading ahead: every resource leaves its samples out of the rows it
+  // answers, and only reading them gives the exact number the file promises.
+  const holdsSamples = await (deps.orgHoldsSamples ?? readOrgHoldsSamples)(input.orgId)
+  if (hooks.count && !holdsSamples) {
     const { pageSize: _pageSize, ...countOptions } = options
     rows = Math.max(0, Math.floor(Number(await hooks.count(ctx, countOptions)) || 0))
   } else {

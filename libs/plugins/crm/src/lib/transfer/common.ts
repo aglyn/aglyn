@@ -38,6 +38,7 @@
  * would have answered.
  *=========================================*/
 
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   checkCrmRecordsQuota,
   consentGroupForHost,
@@ -563,7 +564,8 @@ export async function readCrmExportPage(
     const ids = options.ids.slice(start, start + size).filter((id) => id && !id.includes('/'))
     const snapshots = ids.length ? await env.firestore.getAll(...ids.map((id) => collection.doc(id))) : []
     const docs = snapshots
-      .filter((snapshot) => snapshot.exists && visible(snapshot.data() ?? {}))
+      // A new site's samples (AGL-4285) are never exported.
+      .filter((snapshot) => snapshot.exists && !isSampleRecord(snapshot.data()) && visible(snapshot.data() ?? {}))
       .map((snapshot) => ({ id: snapshot.id, data: snapshot.data() ?? {} }))
     const next = start + size < options.ids.length ? String(start + size) : null
     return { rows: await toRows(docs), next }
@@ -575,7 +577,7 @@ export async function readCrmExportPage(
   }
   const snapshot = await query.get()
   const docs = snapshot.docs
-    .filter((doc) => visible(doc.data() ?? {}))
+    .filter((doc) => !isSampleRecord(doc.data()) && visible(doc.data() ?? {}))
     .map((doc) => ({ id: doc.id, data: doc.data() ?? {} }))
   const last = snapshot.docs[snapshot.docs.length - 1]
   return { rows: await toRows(docs), next: snapshot.docs.length === size && last ? last.id : null }

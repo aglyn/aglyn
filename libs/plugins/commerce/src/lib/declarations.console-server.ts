@@ -28,6 +28,7 @@ import { registerPluginEventHandler } from '@aglyn/aglyn/plugin-manager/plugin-e
 import { registerPluginSearchSources } from '@aglyn/aglyn/plugin-manager/plugin-search-sources'
 import { registerPluginConsoleCron } from '@aglyn/aglyn/plugin-manager/plugin-console-crons'
 import { registerPluginSiteCreateAnswers } from '@aglyn/aglyn/plugin-manager/plugin-site-create-answers'
+import { registerLazyPluginSampleData } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { COMMERCE_SERVER_SEARCH_SOURCES } from './model/commerce-server-search-sources'
 import { BUNDLE_ID } from './constants/bundle-common'
 import { ORDER_HISTORY_CONTRACT } from './model/order-history'
@@ -64,6 +65,13 @@ export function registerCommerceConsoleServerDeclarations(): void {
         await (await import('./server/new-store-tax')).applyNewStoreTaxAnswer(answer, site)
       },
     },
+    { pluginId: BUNDLE_ID },
+  )
+  // A new site's sample products, orders, quotes and register sale
+  // (AGL-4285), and their removal. Loaded with the first seed or removal.
+  registerLazyPluginSampleData(
+    'Products, orders, quotes and a register sale',
+    async () => (await import('./server/sample-data')).commerceSampleDataProvider(),
     { pluginId: BUNDLE_ID },
   )
   // Files a customer attached to an answer on a quote and never sent

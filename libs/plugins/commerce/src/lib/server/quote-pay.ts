@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   ACCOUNTS_PLUGIN_ID,
   checkEntitlement,
@@ -370,6 +371,9 @@ export async function loadLinkedQuote(
     hostRef.collection('orders').doc(quoteId).get(),
   ])
   if (!hostSnapshot.exists || !orderSnapshot.exists) return { outcome: notFound }
+  // A new site's sample quote (AGL-4285) has no customer page and takes no
+  // payment: to a link it does not exist.
+  if (isSampleRecord(orderSnapshot.data())) return { outcome: notFound }
   const order = orderSnapshot.data() as CommerceModel.HostOrder
   const kind = CommerceModel.orderPayLinkKind(order)
   if (kind === null || (kind === 'invoice' && !options.invoices)) return { outcome: notFound }

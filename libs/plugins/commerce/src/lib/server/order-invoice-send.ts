@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { SAMPLE_RECORD_REFUSAL, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { checkEntitlement, claimAttempt, type PluginApiHandler, type PluginApiRequest } from '@aglyn/aglyn/server'
 import { firebaseAdmin, getOrgForHost } from '@aglyn/tenant-data-admin'
 import { isRefusedIdToken } from '@aglyn/tenant-data-admin/server/id-token-refusal'
@@ -142,6 +143,8 @@ export async function handleOrderInvoiceSend(deps: OrderInvoiceSendDeps, req: Pl
   const ref = hostRef.collection('orders').doc(orderId)
   const [snapshot, store] = await Promise.all([ref.get(), hostRef.collection('settings').doc('store').get()])
   const order = snapshot.exists ? (snapshot.data() as CommerceModel.HostOrder) : null
+  // A new site's sample order (AGL-4285) is never invoiced.
+  if (isSampleRecord(snapshot.data())) return refuse(409, SAMPLE_RECORD_REFUSAL)
   const to = CommerceModel.invoiceSendRecipient(order, parsed.input.to)
   const refused = CommerceModel.invoiceSendRefusal(order, orderId, to, CommerceModel.payLinkStoreOf(store.data()))
   if (refused) {
