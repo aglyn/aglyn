@@ -219,6 +219,12 @@ export interface PluginStorage {
   removeFile(recordId: string, fileId: string): Promise<PluginStorageResult<true>>
   /** The address a file is read from, for an `<img>` or a download. */
   fileUrl(recordId: string, fileId: string): string
+  /**
+   * A file's bytes, read as the caller: in the console, signed as the member,
+   * so a staff draft's files are readable before it is published. Null when
+   * it cannot be read.
+   */
+  readFile(recordId: string, fileId: string): Promise<Blob | null>
 }
 
 export interface PluginStorageService {
@@ -245,6 +251,8 @@ export interface PluginStorageTransport {
   post(body: Record<string, unknown>): Promise<{ status: number; body: Record<string, unknown> }>
   /** The address of a file. */
   fileUrl(hostId: string, recordId: string, fileId: string): string
+  /** Reads a file as the caller; absent reads its address with a plain fetch. */
+  readFile?(hostId: string, recordId: string, fileId: string): Promise<Response>
   /** Where a visitor's keys are kept; absent in the console. */
   keys?: {
     read(hostId: string, pluginId: string): PluginRecordHandle[]
@@ -374,6 +382,16 @@ export function createPluginStorage(hostId: string, pluginId: string, transport:
     },
     fileUrl(recordId, fileId) {
       return transport.fileUrl(hostId, recordId, fileId)
+    },
+    async readFile(recordId, fileId) {
+      try {
+        const response = transport.readFile
+          ? await transport.readFile(hostId, recordId, fileId)
+          : await (transport.fetchImpl ?? ((input, init) => fetch(input, init)))(transport.fileUrl(hostId, recordId, fileId))
+        return response.ok ? await response.blob() : null
+      } catch {
+        return null
+      }
     },
   }
 }

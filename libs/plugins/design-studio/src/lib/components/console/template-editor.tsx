@@ -1,0 +1,597 @@
+/**
+ * @license
+ * Copyright 2026 Aglyn LLC
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import type { PluginRecordView, PluginStorage } from '@aglyn/aglyn'
+import Alert from '@mui/material/Alert'
+import Autocomplete from '@mui/material/Autocomplete'
+import Box from '@mui/material/Box'
+import Button from '@mui/material/Button'
+import Card from '@mui/material/Card'
+import CardContent from '@mui/material/CardContent'
+import Divider from '@mui/material/Divider'
+import FormControlLabel from '@mui/material/FormControlLabel'
+import IconButton from '@mui/material/IconButton'
+import MenuItem from '@mui/material/MenuItem'
+import Stack from '@mui/material/Stack'
+import Switch from '@mui/material/Switch'
+import Tab from '@mui/material/Tab'
+import Tabs from '@mui/material/Tabs'
+import TextField from '@mui/material/TextField'
+import Typography from '@mui/material/Typography'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { mdiDeleteOutline } from '../../constants/icons'
+import {
+  cleanDesignTemplate,
+  DESIGN_TEMPLATE_LIMITS,
+  type DesignPalette,
+  type DesignShowWhen,
+  type DesignTemplateData,
+  type DesignView,
+  type DesignZone,
+  type DesignZoneKind,
+} from '../../model/template'
+import { catalogChoices, useCatalogProducts, type CatalogChoice } from './catalog'
+import { ZoneCanvas } from './zone-canvas'
+
+const ZONE_KIND_LABELS: Record<DesignZoneKind, string> = {
+  text: 'Text (a name, a line)',
+  number: 'Number',
+  logo: 'Logos',
+  color: 'Color fill',
+  image: 'Picture or pattern',
+}
+
+const newId = (prefix: string) => `${prefix}${Math.random().toString(36).slice(2, 10)}`
+
+function Icon(props: { path: string }) {
+  return (
+    <svg width={20} height={20} viewBox="0 0 24 24" aria-hidden>
+      <path d={props.path} fill="currentColor" />
+    </svg>
+  )
+}
+
+/** "Only show this when…": a choice of the template's products and the values that show it. */
+function ShowWhenField(props: {
+  value: DesignShowWhen | undefined
+  choices: CatalogChoice[]
+  onChange(next: DesignShowWhen | undefined): void
+}) {
+  const { value, choices, onChange } = props
+  const choice = choices.find((entry) => entry.name === value?.option)
+  return (
+    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+      <TextField
+        select
+        size="small"
+        label="Show"
+        value={value?.option ?? ''}
+        onChange={(event) => {
+          const option = event.target.value
+          const picked = choices.find((entry) => entry.name === option)
+          onChange(option && picked ? { option, values: picked.values.slice(0, 1) } : undefined)
+        }}
+        sx={{ minWidth: 200 }}
+        helperText={choices.length ? undefined : 'Pick the template’s products to choose by their options.'}
+      >
+        <MenuItem value="">Always</MenuItem>
+        {choices.map((entry) => (
+          <MenuItem key={entry.name} value={entry.name}>
+            {`When ${entry.name} is…`}
+            {entry.kind === 'addOn' ? ' (add-on)' : ''}
+          </MenuItem>
+        ))}
+      </TextField>
+      {value && (
+        <Autocomplete
+          multiple
+          size="small"
+          options={choice?.values ?? value.values}
+          value={value.values}
+          onChange={(_, values) => onChange(values.length ? { option: value.option, values } : undefined)}
+          renderInput={(params) => <TextField {...params} label="Any of" />}
+          sx={{ flex: 1, minWidth: 200 }}
+        />
+      )}
+    </Stack>
+  )
+}
+
+function ZoneFields(props: {
+  zone: DesignZone
+  palettes: DesignPalette[]
+  choices: CatalogChoice[]
+  onChange(next: DesignZone): void
+  onRemove(): void
+}) {
+  const { zone, palettes, choices, onChange, onRemove } = props
+  const set = (patch: Partial<DesignZone>) => onChange({ ...zone, ...patch })
+  return (
+    <Stack spacing={1.5}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+        <TextField size="small" label="What the shopper reads" value={zone.label} onChange={(event) => set({ label: event.target.value })} sx={{ flex: 1 }} />
+        <IconButton aria-label={`Remove ${zone.label}`} onClick={onRemove}>
+          <Icon path={mdiDeleteOutline.path} />
+        </IconButton>
+      </Stack>
+      <TextField
+        select
+        size="small"
+        label="Kind"
+        value={zone.kind}
+        onChange={(event) => set({ kind: event.target.value as DesignZoneKind })}
+      >
+        {Object.entries(ZONE_KIND_LABELS).map(([kind, label]) => (
+          <MenuItem key={kind} value={kind}>
+            {label}
+          </MenuItem>
+        ))}
+      </TextField>
+      {(zone.kind === 'text' || zone.kind === 'number') && (
+        <>
+          <TextField
+            size="small"
+            type="number"
+            label={zone.kind === 'number' ? 'Most digits' : 'Most characters'}
+            value={zone.maxLength ?? ''}
+            onChange={(event) => set({ maxLength: Number(event.target.value) || undefined })}
+          />
+          <TextField
+            size="small"
+            label="Shown until the shopper types"
+            value={zone.placeholder ?? ''}
+            onChange={(event) => set({ placeholder: event.target.value })}
+          />
+          <Autocomplete
+            multiple
+            freeSolo
+            size="small"
+            options={[]}
+            value={zone.fonts ?? []}
+            onChange={(_, fonts) => set({ fonts: fonts.map(String) })}
+            renderInput={(params) => (
+              <TextField {...params} label="Fonts allowed" helperText="As your site’s theme names them. Leave empty to allow the theme’s fonts." />
+            )}
+          />
+        </>
+      )}
+      {zone.kind === 'logo' && (
+        <TextField
+          size="small"
+          type="number"
+          label="How many logos"
+          value={zone.maxLogos ?? 1}
+          onChange={(event) => set({ maxLogos: Number(event.target.value) || 1 })}
+          helperText="If logos cost extra, add a matching add-on to the product: the price is always the product’s own."
+        />
+      )}
+      {zone.kind === 'color' && (
+        <Autocomplete
+          multiple
+          freeSolo
+          size="small"
+          options={[]}
+          value={zone.fillTargets ?? []}
+          onChange={(_, targets) => set({ fillTargets: targets.map(String) })}
+          renderInput={(params) => (
+            <TextField {...params} label="Artwork parts it colors" helperText="The names of the parts in the view’s SVG artwork, as your designer named the layers." />
+          )}
+        />
+      )}
+      {zone.kind !== 'logo' && zone.kind !== 'image' && (
+        <TextField
+          select
+          size="small"
+          label="Colors to pick from"
+          value={zone.paletteId ?? ''}
+          onChange={(event) => set({ paletteId: event.target.value || undefined })}
+        >
+          <MenuItem value="">Any color</MenuItem>
+          {palettes.map((palette) => (
+            <MenuItem key={palette.id} value={palette.id}>
+              {palette.name}
+            </MenuItem>
+          ))}
+        </TextField>
+      )}
+      <FormControlLabel
+        control={<Switch checked={zone.required} onChange={(event) => set({ required: event.target.checked })} />}
+        label="The shopper must fill it in"
+      />
+      <ShowWhenField value={zone.showWhen} choices={choices} onChange={(showWhen) => set({ showWhen })} />
+    </Stack>
+  )
+}
+
+function ViewFields(props: {
+  view: DesignView
+  choices: CatalogChoice[]
+  onChange(next: DesignView): void
+  onArtwork(file: File): void
+  onRemove(): void
+  uploading: boolean
+}) {
+  const { view, choices, onChange, onArtwork, onRemove, uploading } = props
+  const set = (patch: Partial<DesignView>) => onChange({ ...view, ...patch })
+  const input = useRef<HTMLInputElement | null>(null)
+  return (
+    <Stack spacing={1.5}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+        <TextField size="small" label="View name" value={view.name} onChange={(event) => set({ name: event.target.value })} sx={{ flex: 1 }} />
+        <IconButton aria-label={`Remove ${view.name}`} onClick={onRemove}>
+          <Icon path={mdiDeleteOutline.path} />
+        </IconButton>
+      </Stack>
+      <Stack direction="row" spacing={1}>
+        <TextField size="small" type="number" label="Width (in)" value={view.widthIn} onChange={(event) => set({ widthIn: Number(event.target.value) })} />
+        <TextField size="small" type="number" label="Height (in)" value={view.heightIn} onChange={(event) => set({ heightIn: Number(event.target.value) })} />
+        <TextField size="small" type="number" label="Bleed (in)" value={view.bleedIn} onChange={(event) => set({ bleedIn: Number(event.target.value) })} />
+      </Stack>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        accept="image/svg+xml,image/png,image/jpeg"
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          if (file) onArtwork(file)
+          event.target.value = ''
+        }}
+      />
+      <Button variant="outlined" disabled={uploading} onClick={() => input.current?.click()}>
+        {uploading ? 'Adding…' : view.artworkFileId ? 'Replace artwork' : 'Add artwork (SVG, PNG or JPEG)'}
+      </Button>
+      <ShowWhenField value={view.showWhen} choices={choices} onChange={(showWhen) => set({ showWhen })} />
+    </Stack>
+  )
+}
+
+function PaletteFields(props: { palette: DesignPalette; onChange(next: DesignPalette): void; onRemove(): void }) {
+  const { palette, onChange, onRemove } = props
+  return (
+    <Stack spacing={1}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+        <TextField size="small" label="Palette name" value={palette.name} onChange={(event) => onChange({ ...palette, name: event.target.value })} sx={{ flex: 1 }} />
+        <IconButton aria-label={`Remove ${palette.name}`} onClick={onRemove}>
+          <Icon path={mdiDeleteOutline.path} />
+        </IconButton>
+      </Stack>
+      {palette.colors.map((color, index) => (
+        <Stack key={index} direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+          <input
+            type="color"
+            aria-label={`${color.name} color`}
+            value={color.hex}
+            onChange={(event) =>
+              onChange({ ...palette, colors: palette.colors.map((entry, at) => (at === index ? { ...entry, hex: event.target.value } : entry)) })
+            }
+            style={{ width: 40, height: 32, border: 'none', background: 'none' }}
+          />
+          <TextField
+            size="small"
+            label="Color name"
+            value={color.name}
+            onChange={(event) =>
+              onChange({ ...palette, colors: palette.colors.map((entry, at) => (at === index ? { ...entry, name: event.target.value } : entry)) })
+            }
+            sx={{ flex: 1 }}
+          />
+          <IconButton aria-label={`Remove ${color.name}`} onClick={() => onChange({ ...palette, colors: palette.colors.filter((_, at) => at !== index) })}>
+            <Icon path={mdiDeleteOutline.path} />
+          </IconButton>
+        </Stack>
+      ))}
+      <Button
+        size="small"
+        disabled={palette.colors.length >= DESIGN_TEMPLATE_LIMITS.colors}
+        onClick={() => onChange({ ...palette, colors: [...palette.colors, { name: 'New color', hex: '#000000' }] })}
+      >
+        Add a color
+      </Button>
+    </Stack>
+  )
+}
+
+export interface TemplateEditorProps {
+  hostId: string
+  storage: PluginStorage
+  record: PluginRecordView
+  onSaved(record: PluginRecordView): void
+  onClose(): void
+}
+
+/** One template: its products, its views and their zones, its palettes (AGL-4288). */
+export function TemplateEditor(props: TemplateEditorProps) {
+  const { hostId, storage, record, onSaved, onClose } = props
+  const [template, setTemplate] = useState<DesignTemplateData>(() => cleanDesignTemplate(record.data))
+  const [published, setPublished] = useState(record.published)
+  const [tab, setTab] = useState<'views' | 'colors' | 'settings'>('views')
+  const [viewId, setViewId] = useState<string | null>(template.views[0]?.id ?? null)
+  const [zoneId, setZoneId] = useState<string | null>(null)
+  const [artwork, setArtwork] = useState<Record<string, string>>({})
+  const [uploading, setUploading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [dirty, setDirty] = useState(false)
+  const { products } = useCatalogProducts(hostId)
+  const choices = useMemo(() => catalogChoices(products, template.productIds), [products, template.productIds])
+
+  const update = (next: DesignTemplateData) => {
+    setTemplate(next)
+    setDirty(true)
+  }
+
+  // Each view's artwork, read as the member (a draft's files are not public).
+  const artworkKey = template.views.map((view) => view.artworkFileId ?? '').join(',')
+  useEffect(() => {
+    let live = true
+    const urls: string[] = []
+    void (async () => {
+      const next: Record<string, string> = {}
+      for (const view of template.views) {
+        if (!view.artworkFileId) continue
+        const blob = await storage.readFile(record.id, view.artworkFileId)
+        if (!blob) continue
+        const url = URL.createObjectURL(blob)
+        urls.push(url)
+        next[view.artworkFileId] = url
+      }
+      if (live) setArtwork(next)
+    })()
+    return () => {
+      live = false
+      for (const url of urls) URL.revokeObjectURL(url)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [artworkKey, record.id, storage])
+
+  const view = template.views.find((entry) => entry.id === viewId) ?? template.views[0] ?? null
+  const viewZones = view ? template.zones.filter((zone) => zone.viewId === view.id) : []
+  const zone = viewZones.find((entry) => entry.id === zoneId) ?? null
+
+  const setView = (next: DesignView) => update({ ...template, views: template.views.map((entry) => (entry.id === next.id ? next : entry)) })
+  const setZone = (next: DesignZone) => update({ ...template, zones: template.zones.map((entry) => (entry.id === next.id ? next : entry)) })
+
+  const addView = () => {
+    const next: DesignView = { id: newId('v'), name: `View ${template.views.length + 1}`, widthIn: 12, heightIn: 12, bleedIn: 0.125 }
+    update({ ...template, views: [...template.views, next] })
+    setViewId(next.id)
+  }
+  const addZone = (kind: DesignZoneKind) => {
+    if (!view) return
+    const next: DesignZone = {
+      id: newId('z'),
+      viewId: view.id,
+      kind,
+      label: kind === 'number' ? 'Number' : kind === 'logo' ? 'Logo' : kind === 'color' ? 'Color' : kind === 'image' ? 'Picture' : 'Name',
+      x: 0.3,
+      y: 0.3,
+      width: 0.4,
+      height: kind === 'text' ? 0.12 : 0.25,
+      rotation: 0,
+      required: false,
+      ...(kind === 'number' ? { maxLength: 3 } : kind === 'text' ? { maxLength: 20 } : kind === 'logo' ? { maxLogos: 1 } : {}),
+    }
+    update({ ...template, zones: [...template.zones, next] })
+    setZoneId(next.id)
+  }
+
+  const uploadArtwork = async (file: File) => {
+    if (!view) return
+    setUploading(true)
+    setError(null)
+    try {
+      const sent = await storage.upload(record.id, file)
+      if ('error' in sent) {
+        setError(sent.error)
+        return
+      }
+      setView({ ...view, artworkFileId: sent.file.id })
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  const save = async () => {
+    setSaving(true)
+    setError(null)
+    try {
+      const clean = cleanDesignTemplate(template)
+      const answer = await storage.update(record.id, { data: clean as unknown as Record<string, unknown>, published })
+      if ('error' in answer) {
+        setError(answer.error)
+        return
+      }
+      // Artwork no view uses any more is let go.
+      const used = new Set(clean.views.map((entry) => entry.artworkFileId).filter(Boolean))
+      for (const file of answer.value.files) if (!used.has(file.id)) void storage.removeFile(record.id, file.id)
+      setTemplate(clean)
+      setDirty(false)
+      onSaved(answer.value)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Stack spacing={2}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ alignItems: { sm: 'center' } }}>
+        <TextField label="Template name" value={template.name} onChange={(event) => update({ ...template, name: event.target.value })} sx={{ flex: 1 }} />
+        <FormControlLabel
+          control={
+            <Switch
+              checked={published}
+              onChange={(event) => {
+                setPublished(event.target.checked)
+                setDirty(true)
+              }}
+            />
+          }
+          label={published ? 'Live on your site' : 'Draft'}
+        />
+        <Button onClick={onClose}>Back</Button>
+        <Button variant="contained" disabled={saving || !dirty} onClick={() => void save()}>
+          {saving ? 'Saving…' : 'Save'}
+        </Button>
+      </Stack>
+      <Autocomplete
+        multiple
+        options={products.map((product) => product.id)}
+        getOptionLabel={(id) => products.find((product) => product.id === id)?.name ?? 'A product no longer in the store'}
+        value={template.productIds}
+        onChange={(_, productIds) => update({ ...template, productIds })}
+        renderInput={(params) => (
+          <TextField {...params} label="Products designed on this template" helperText="Put a Design Studio on these products’ page to use it." />
+        )}
+      />
+      {error && <Alert severity="error">{error}</Alert>}
+      <Tabs value={tab} onChange={(_, next) => setTab(next)}>
+        <Tab value="views" label="Views and zones" />
+        <Tab value="colors" label="Colors" />
+        <Tab value="settings" label="Settings" />
+      </Tabs>
+      {tab === 'views' && (
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ alignItems: 'flex-start' }}>
+          <Stack spacing={1} sx={{ width: { md: 220 }, flexShrink: 0 }}>
+            {template.views.map((entry) => (
+              <Button key={entry.id} variant={entry.id === view?.id ? 'contained' : 'text'} onClick={() => setViewId(entry.id)} sx={{ justifyContent: 'flex-start' }}>
+                {entry.name}
+              </Button>
+            ))}
+            <Button disabled={template.views.length >= DESIGN_TEMPLATE_LIMITS.views} onClick={addView}>
+              Add a view
+            </Button>
+          </Stack>
+          {view ? (
+            <Stack spacing={2} sx={{ flex: 1, minWidth: 0 }}>
+              <ZoneCanvas
+                view={view}
+                zones={viewZones}
+                artworkUrl={view.artworkFileId ? artwork[view.artworkFileId] ?? null : null}
+                selectedZoneId={zone?.id ?? null}
+                onSelect={setZoneId}
+                onChange={(id, box) => {
+                  const current = template.zones.find((entry) => entry.id === id)
+                  if (current) setZone({ ...current, ...box })
+                }}
+              />
+              <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                {(Object.keys(ZONE_KIND_LABELS) as DesignZoneKind[]).map((kind) => (
+                  <Button key={kind} size="small" variant="outlined" disabled={template.zones.length >= DESIGN_TEMPLATE_LIMITS.zones} onClick={() => addZone(kind)}>
+                    {`Add ${ZONE_KIND_LABELS[kind].split(' (')[0].toLowerCase()}`}
+                  </Button>
+                ))}
+              </Stack>
+              <Stack direction={{ xs: 'column', lg: 'row' }} spacing={2} sx={{ alignItems: 'flex-start' }}>
+                <Card variant="outlined" sx={{ flex: 1, width: '100%' }}>
+                  <CardContent>
+                    <Typography variant="subtitle2" gutterBottom>
+                      This view
+                    </Typography>
+                    <ViewFields
+                      view={view}
+                      choices={choices}
+                      uploading={uploading}
+                      onChange={setView}
+                      onArtwork={(file) => void uploadArtwork(file)}
+                      onRemove={() => {
+                        update({
+                          ...template,
+                          views: template.views.filter((entry) => entry.id !== view.id),
+                          zones: template.zones.filter((entry) => entry.viewId !== view.id),
+                        })
+                        setViewId(null)
+                      }}
+                    />
+                  </CardContent>
+                </Card>
+                <Card variant="outlined" sx={{ flex: 1, width: '100%' }}>
+                  <CardContent>
+                    <Typography variant="subtitle2" gutterBottom>
+                      {zone ? 'This zone' : 'Zones'}
+                    </Typography>
+                    {zone ? (
+                      <ZoneFields
+                        zone={zone}
+                        palettes={template.palettes}
+                        choices={choices}
+                        onChange={setZone}
+                        onRemove={() => {
+                          update({ ...template, zones: template.zones.filter((entry) => entry.id !== zone.id) })
+                          setZoneId(null)
+                        }}
+                      />
+                    ) : (
+                      <Typography variant="body2" color="text.secondary">
+                        {viewZones.length ? 'Pick a zone on the artwork to change it.' : 'Add a zone, then drag it where it prints.'}
+                      </Typography>
+                    )}
+                  </CardContent>
+                </Card>
+              </Stack>
+            </Stack>
+          ) : (
+            <Alert severity="info" sx={{ flex: 1 }}>
+              Add a view for each printed piece: a shirt’s front and back, a car’s sides, a tent’s roof and walls.
+            </Alert>
+          )}
+        </Stack>
+      )}
+      {tab === 'colors' && (
+        <Stack spacing={2}>
+          {template.palettes.map((palette) => (
+            <Card key={palette.id} variant="outlined">
+              <CardContent>
+                <PaletteFields
+                  palette={palette}
+                  onChange={(next) => update({ ...template, palettes: template.palettes.map((entry) => (entry.id === next.id ? next : entry)) })}
+                  onRemove={() =>
+                    update({
+                      ...template,
+                      palettes: template.palettes.filter((entry) => entry.id !== palette.id),
+                      zones: template.zones.map((entry) => (entry.paletteId === palette.id ? { ...entry, paletteId: undefined } : entry)),
+                    })
+                  }
+                />
+              </CardContent>
+            </Card>
+          ))}
+          <Box>
+            <Button
+              disabled={template.palettes.length >= DESIGN_TEMPLATE_LIMITS.palettes}
+              onClick={() => update({ ...template, palettes: [...template.palettes, { id: newId('p'), name: 'Colors', colors: [{ name: 'Black', hex: '#000000' }, { name: 'White', hex: '#ffffff' }] }] })}
+            >
+              Add a palette
+            </Button>
+          </Box>
+        </Stack>
+      )}
+      {tab === 'settings' && (
+        <Stack spacing={1}>
+          <FormControlLabel
+            control={<Switch checked={template.requireLogoRights} onChange={(event) => update({ ...template, requireLogoRights: event.target.checked })} />}
+            label="Ask shoppers to confirm they may use the logos they upload"
+          />
+          <Divider />
+          <Typography variant="body2" color="text.secondary">
+            Prices never come from a template. A design is bought at the product’s price, with the options and add-ons the shopper chose.
+          </Typography>
+        </Stack>
+      )}
+    </Stack>
+  )
+}

@@ -1,0 +1,23 @@
+{
+  "id": "design-studio",
+  "name": "Design Studio",
+  "version": "0.1.0",
+  "entry": "plugin.bundle.mjs",
+  "hostAbi": 1,
+  "description": "Shoppers put names, numbers, logos and colors on your product's print templates, see it live, and add it to the cart. The design rides the order, with a print pack for your team.",
+  "capabilities": {
+    "network": [],
+    "events": []
+  },
+  "contributes": {
+    "site": {
+      "components": []
+    },
+    "console": {
+      "routes": [
+        "/design-studio"
+      ],
+      "shell": true
+    }
+  }
+}

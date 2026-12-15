@@ -242,6 +242,17 @@ describe('plugin storage (AGL-4291)', () => {
     expect((after.body['record'] as { files: unknown[] }).files).toHaveLength(0)
   })
 
+  it('serves a staff draft’s files only to a member who may edit the site', async () => {
+    const { call, deps } = setup()
+    const made = await call(member, { action: 'create', collection: 'templates' })
+    const id = (made.body['record'] as { id: string }).id
+    await call(member, { action: 'ticket', recordId: id, file: { name: 'front.svg', contentType: 'image/svg+xml', size: 10 } })
+    await call(member, { action: 'finalize', recordId: id, ticket: 't' })
+    const url = new URL(`https://console.example/api/plugin-storage/file?hostId=h1&record=${id}&file=f1`)
+    expect((await pluginStorageFileResponse(deps, url)).status).toBe(404)
+    expect((await pluginStorageFileResponse(deps, url, { drafts: true })).status).toBe(200)
+  })
+
   it('locks a record an order holds, and the visitor can no longer change it', async () => {
     const { call, deps } = setup()
     const made = await call(visitor, {

@@ -32,6 +32,21 @@ import { useProductPage } from './product-page-context'
  * note in `contracts.ts`.
  */
 
+/** The chosen add-ons by group name, option names in the group's order. */
+export function chosenAddOns(
+  groups: ReadonlyArray<{ id: string; name: string; options: ReadonlyArray<{ id: string; name: string }> }>,
+  picks: ReadonlyArray<{ groupId: string; optionId: string }>,
+): Record<string, string[]> {
+  const chosen: Record<string, string[]> = {}
+  for (const group of groups) {
+    const names = group.options
+      .filter((option) => picks.some((pick) => pick.groupId === group.id && pick.optionId === option.id))
+      .map((option) => option.name)
+    if (names.length) chosen[group.name] = names
+  }
+  return chosen
+}
+
 function useProduct(): StorefrontProductView | null {
   const page = useProductPage()
   const s = page?.state
@@ -45,6 +60,7 @@ function useProduct(): StorefrontProductView | null {
       productName: s.view?.name ?? '',
       variantId: variant?.id ?? null,
       options: { ...((variant?.options as Record<string, string> | undefined) ?? {}) },
+      addOns: chosenAddOns(s.resolved?.modifierGroups ?? [], s.addOns ?? []),
       quantity: s.quantity,
       imageUrl: (variant?.imageUrl as string | undefined) ?? s.view?.mediaUrls?.[0] ?? null,
       ready: Boolean(s.resolved) && !s.loading,
