@@ -627,6 +627,20 @@ async function handler(request: Request): Promise<Response> {
     // ENTERING a commitment needs the customer's agreement to it, exactly as
     // at checkout. A preview changes nothing and needs none.
     const entersCommitment = targetTerm === 'yearMonthly' && currentTerm !== 'yearMonthly'
+    // FROM A YEAR ALREADY PAID FOR (AGL-4286). A workspace that paid its year
+    // up front and picks the yearly plan paid monthly starts the monthly
+    // payments when that year is over, never today. Applied today, Stripe
+    // would restart the billing period and hand the unused months back as
+    // account credit: money already taken walking back out, and a second
+    // charge for time the customer had bought. So the move is scheduled for
+    // the period end exactly as a move to a smaller plan is: nothing is
+    // charged or credited now, the paid year runs its course, and the first
+    // monthly payment and the 12-month term both start where it ends. That
+    // holds whatever plan is picked with it; a bigger plan wanted today is
+    // taken on the yearly plan first.
+    const startsAfterPaidYear = currentTerm === 'year' && targetTerm === 'yearMonthly'
+    // Everything that lands at the period end on a subscription schedule.
+    const atPeriodEnd = downgrade || startsAfterPaidYear
     // Release gate, as at checkout: entering a commitment is offered only
     // where the flag is on. A subscription already on one is never gated.
     if (
@@ -664,7 +678,7 @@ async function handler(request: Request): Promise<Response> {
     // date), now when it changes, because Stripe restarts the billing period
     // on an interval change, and the period end for a smaller plan, which is
     // when its schedule phase starts.
-    const commitmentStartsAtSeconds = downgrade
+    const commitmentStartsAtSeconds = atPeriodEnd
       ? (subscription.current_period_end ?? Date.now() / 1000)
       : targetInterval === currentInterval
         ? (subscription.current_period_start ?? Date.now() / 1000)
@@ -719,6 +733,18 @@ async function handler(request: Request): Promise<Response> {
               'happens at the end of your billing period and keeps the ' +
               'discount you have now, so it is made without a code.',
             code: 'promotion_code_on_downgrade',
+          },
+          { status: 400 },
+        )
+      }
+      if (startsAfterPaidYear) {
+        return Response.json(
+          {
+            error:
+              'A code applies to a change that starts today. This one starts ' +
+              'when the year you have paid for ends and keeps the discount ' +
+              'you have now, so it is made without a code.',
+            code: 'promotion_code_on_scheduled_change',
           },
           { status: 400 },
         )
@@ -955,7 +981,7 @@ async function handler(request: Request): Promise<Response> {
       }
     }
 
-    if (action === 'switch' && downgrade) {
+    if (action === 'switch' && atPeriodEnd) {
       // Downgrades are END-OF-CYCLE (AGL-1862): the customer keeps everything
       // they paid for until renewal, and no proration credit walks the paid
       // amount back out the door. A subscription schedule owns the transition —
@@ -1051,7 +1077,7 @@ async function handler(request: Request): Promise<Response> {
         // came before it.
         params.set('phases[1][metadata][actorUid]', decoded.uid)
         params.set('phases[1][metadata][actorEmail]', decoded.email ?? '')
-        params.set('phases[1][metadata][actorAction]', 'downgrade')
+        params.set('phases[1][metadata][actorAction]', downgrade ? 'downgrade' : 'switch')
         // A smaller plan taken on the yearly-paid-monthly term (AGL-4286):
         // the commitment starts when the phase does, at the period end.
         for (const [key, value] of Object.entries(commitmentMetadata())) {
@@ -1338,7 +1364,7 @@ async function handler(request: Request): Promise<Response> {
       }, { status: 200 })
     }
 
-    if (downgrade) {
+    if (atPeriodEnd) {
       // A downgrade has no proration preview to fetch: nothing is due today,
       // and quoting Stripe's upcoming invoice here would show the credit an
       // INSTANT switch would have issued — the exact number this flow exists
@@ -1356,7 +1382,11 @@ async function handler(request: Request): Promise<Response> {
         droppedAddons: dropped,
         clampedAddons: clamped,
         unrecognizedItems,
-        downgrade: true,
+        // `downgrade` is the move to a smaller plan; `atPeriodEnd` is every
+        // change that waits for the period end, which also covers a paid
+        // year moving to the yearly plan paid monthly on the same plan.
+        downgrade,
+        atPeriodEnd: true,
         ...(enteringCommitmentEndsAt ? { commitmentEndsAt: enteringCommitmentEndsAt } : {}),
       }, { status: 200 })
     }

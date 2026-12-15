@@ -526,3 +526,113 @@ describe('after a commitment ended early for non-payment (AGL-4286)', () => {
     expect(changingCalls()).toEqual([])
   })
 })
+
+describe('from a year already paid for (AGL-4286)', () => {
+  const YEAR_START = seconds('2027-01-18T15:00:00Z')
+  const YEAR_END = seconds('2028-01-18T15:00:00Z')
+  const paidYear = (priceId = 'price_pro_yearly') =>
+    subscriptionOn(priceId, { current_period_start: YEAR_START, current_period_end: YEAR_END })
+  const schedulePosts = () =>
+    stripeCalls
+      .filter((c) => c.method === 'POST' && c.href.includes('/subscription_schedules/sub_sched_1'))
+      .map((c) => new URLSearchParams(c.body))
+
+  beforeEach(() => {
+    live = paidYear()
+  })
+
+  it('quotes nothing due today and a term that starts when the paid year ends', async () => {
+    const post = loadSubscription()
+    const response = await call(post, { action: 'preview', plan: 'pro', interval: 'yearMonthly' })
+    expect(response.status).toBe(200)
+    const payload = await response.json()
+    expect(payload.atPeriodEnd).toBe(true)
+    // The same plan paid another way is not a move down.
+    expect(payload.downgrade).toBe(false)
+    expect(payload.amountDueCents).toBe(0)
+    expect(payload.prorationCents).toBe(0)
+    expect(payload.chargesNow).toBe(false)
+    expect(payload.periodEnd).toBe('2028-01-18T15:00:00.000Z')
+    // Twelve monthly payments counted from the end of the paid year.
+    expect(payload.commitmentEndsAt).toBe('2029-01-18T15:00:00.000Z')
+    expect(changingCalls()).toEqual([])
+  })
+
+  it('is refused until the customer has agreed to the commitment', async () => {
+    const post = loadSubscription()
+    const response = await call(post, { action: 'switch', plan: 'pro', interval: 'yearMonthly' })
+    expect(response.status).toBe(400)
+    expect((await response.json()).code).toBe('commitment_not_accepted')
+    expect(changingCalls()).toEqual([])
+  })
+
+  it('is scheduled for the period end: nothing is re-priced, credited or charged today', async () => {
+    const post = loadSubscription()
+    const response = await call(post, {
+      action: 'switch',
+      plan: 'pro',
+      interval: 'yearMonthly',
+      commitmentAccepted: true,
+    })
+    expect(response.status).toBe(200)
+    const payload = await response.json()
+    expect(payload.scheduled).toBe(true)
+    expect(payload.effectiveAt).toBe('2028-01-18T15:00:00.000Z')
+    // The subscription's own items are never touched today: an update there
+    // is what would restart the period and hand the unused months back.
+    expect(subscriptionPosts().some((body) => body.has('items[0][id]') || body.has('items[0][price]'))).toBe(false)
+    const [phases] = schedulePosts()
+    expect(phases.get('proration_behavior')).toBe('none')
+    expect(phases.get('phases[1][items][0][price]')).toBe('price_pro_yearly_monthly')
+    expect(phases.get('phases[1][metadata][plan]')).toBe('pro')
+    expect(phases.get('phases[1][metadata][billingTerm]')).toBe('yearMonthly')
+    // The term counts from the end of the paid year, not from today.
+    expect(phases.get('phases[1][metadata][commitmentStartedAt]')).toBe(String(YEAR_END))
+    expect(phases.get('phases[1][metadata][commitmentAcceptedBy]')).toBe('u-1')
+    expect(phases.get('phases[1][metadata][actorAction]')).toBe('switch')
+    expect(mockWriteOrgBilling).toHaveBeenCalledWith(
+      'org-1',
+      expect.objectContaining({
+        subscription: expect.objectContaining({
+          pendingDowngrade: expect.objectContaining({
+            plan: 'pro',
+            billingTerm: 'yearMonthly',
+            effectiveAt: '2028-01-18T15:00:00.000Z',
+          }),
+        }),
+      }),
+    )
+  })
+
+  it('waits for the period end with a bigger plan picked too', async () => {
+    live = paidYear('price_starter_yearly')
+    currentPlan = 'starter'
+    const post = loadSubscription()
+    const response = await call(post, { action: 'preview', plan: 'pro', interval: 'yearMonthly' })
+    expect(response.status).toBe(200)
+    const payload = await response.json()
+    expect(payload.atPeriodEnd).toBe(true)
+    expect(payload.amountDueCents).toBe(0)
+    expect(changingCalls()).toEqual([])
+  })
+
+  it('takes no code, because nothing is priced today', async () => {
+    const post = loadSubscription()
+    const response = await call(post, {
+      action: 'preview',
+      plan: 'pro',
+      interval: 'yearMonthly',
+      promotionCode: 'SAVE10',
+    })
+    expect(response.status).toBe(400)
+    expect((await response.json()).code).toBe('promotion_code_on_scheduled_change')
+  })
+
+  it('CONTROL: from month to month it still applies today', async () => {
+    live = subscriptionOn('price_pro_monthly')
+    const post = loadSubscription()
+    const response = await call(post, { action: 'preview', plan: 'pro', interval: 'yearMonthly' })
+    expect(response.status).toBe(200)
+    expect((await response.json()).atPeriodEnd).toBeUndefined()
+  })
+})
