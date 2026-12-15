@@ -578,6 +578,10 @@
       "why": "The product, collection and store shapes, read by the Commerce app product screens (AGL-3621)."
     },
     {
+      "path": "libs/plugins/commerce/src/lib/model/line-extensions.ts",
+      "why": "What a cart or order line carries of another plugin's record (a shopper's design): its title, summary, preview and files, which the order screens show under the line (AGL-4289); imports nothing."
+    },
+    {
       "path": "libs/plugins/commerce/src/lib/model/order-annotations.ts",
       "why": "The restock question's sentence the order screen prints (AGL-3651, AGL-3652); imports only commerce-orders."
     },
