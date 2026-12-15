@@ -213,3 +213,50 @@ export function billingTermCadence(term: BillingTerm): string {
   }
   return 'billed monthly'
 }
+
+/**
+ * How close to the term end a committed subscription counts as "in its last
+ * month" when only the mirror is at hand (no Stripe period to compare).
+ */
+export const COMMITMENT_FINAL_WINDOW_MS = 31 * 24 * 60 * 60 * 1000
+
+/** The parts of the mirrored subscription the commitment checks read. */
+export interface MirroredCommitmentSubscription {
+  status?: string | null
+  billingTerm?: string | null
+  commitment?: { termEndsAt?: string | null } | null
+  commitmentDefault?: { termEndsAt?: string | null } | null
+}
+
+/**
+ * The end of the 12-month term (ms) when the mirrored subscription is inside
+ * one and not yet in its last month, else `null`.
+ *
+ * Read from the mirror, for routes that decide without calling Stripe:
+ * deleting the workspace and the cancel funnel's offers. An ended
+ * subscription is never "in term": what it still owes is
+ * `commitmentDefaultOutstanding`.
+ */
+export function mirroredCommitmentTermEndMs(
+  subscription: MirroredCommitmentSubscription | null | undefined,
+  nowMs: number,
+): number | null {
+  if (!subscription || subscription.billingTerm !== 'yearMonthly') return null
+  if (subscription.status === 'canceled') return null
+  const end = Date.parse(String(subscription.commitment?.termEndsAt ?? ''))
+  if (!Number.isFinite(end)) return null
+  return end - nowMs > COMMITMENT_FINAL_WINDOW_MS ? end : null
+}
+
+/**
+ * Whether a commitment on this workspace ended early for non-payment and the
+ * term it was in has not yet run out. While it has not, the workspace cannot
+ * start another yearly plan paid monthly on its own.
+ */
+export function commitmentDefaultOutstanding(
+  subscription: MirroredCommitmentSubscription | null | undefined,
+  nowMs: number,
+): boolean {
+  const end = Date.parse(String(subscription?.commitmentDefault?.termEndsAt ?? ''))
+  return Number.isFinite(end) && end > nowMs
+}

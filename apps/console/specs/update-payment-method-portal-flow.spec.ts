@@ -106,6 +106,8 @@ const ORIGINAL_ENV = process.env
 
 /** Every Stripe request the route made, as path + decoded form body. */
 let stripeCalls: Array<{ path: string; params: URLSearchParams }>
+/** What Stripe lists as the customer's subscriptions. */
+let stripeSubscriptions: unknown[]
 
 function loadSubscription() {
   jest.resetModules()
@@ -130,6 +132,7 @@ function call(body: Record<string, unknown>) {
 
 beforeEach(() => {
   stripeCalls = []
+  stripeSubscriptions = []
   mockVerifyIdToken.mockReset()
   mockVerifyIdToken.mockResolvedValue({ uid: 'u-1', email_verified: true })
   global.fetch = jest.fn(async (url: string, init?: RequestInit) => {
@@ -140,7 +143,10 @@ beforeEach(() => {
     return {
       ok: true,
       status: 200,
-      json: async () => ({ url: 'https://billing.stripe.com/p/session/test_1' }),
+      json: async () =>
+        String(url).includes('/subscriptions?')
+          ? { data: stripeSubscriptions }
+          : { url: 'https://billing.stripe.com/p/session/test_1' },
     }
   }) as never
 })
@@ -175,9 +181,51 @@ describe('the Update payment method session (AGL-3442)', () => {
     const response = await call({ action: 'portal' })
 
     expect(response.status).toBe(200)
-    const params = stripeCalls[0].params
+    const params = stripeCalls.find((c) => c.path === 'billing_portal/sessions')!.params
     expect(params.get('return_url')).toBe('https://app.aglyn.com/acme/billing')
     expect([...params.keys()].filter((key) => key.startsWith('flow_data'))).toEqual([])
+  })
+
+  describe('inside a 12-month commitment (AGL-4286)', () => {
+    const DAY = 24 * 60 * 60
+    const now = Math.floor(Date.now() / 1000)
+    const committed = (startedDaysAgo: number) => ({
+      id: 'sub_1',
+      status: 'active',
+      start_date: now - startedDaysAgo * DAY,
+      current_period_end: now + 20 * DAY,
+      items: { data: [{ price: { id: 'price_ypm', recurring: { interval: 'month' } } }] },
+    })
+
+    function callCommitted(body: Record<string, unknown>) {
+      const post = loadSubscription()
+      process.env['STRIPE_PRICE_PRO_YEARLY_MONTHLY'] = 'price_ypm'
+      return post(
+        new Request('https://app.aglyn.com/api/billing/subscription', {
+          method: 'POST',
+          headers: { authorization: 'Bearer tok', 'content-type': 'application/json' },
+          body: JSON.stringify({ orgId: 'org-1', ...body }),
+        }),
+      )
+    }
+
+    it('the plain portal opens on the payment-method flow only, so it cannot cancel, switch or remove the card', async () => {
+      stripeSubscriptions = [committed(60)]
+      const response = await callCommitted({ action: 'portal' })
+
+      expect(response.status).toBe(200)
+      const params = stripeCalls.find((c) => c.path === 'billing_portal/sessions')!.params
+      expect(params.get('flow_data[type]')).toBe('payment_method_update')
+    })
+
+    it('CONTROL: in the last month of the term the whole portal is back', async () => {
+      stripeSubscriptions = [committed(350)]
+      const response = await callCommitted({ action: 'portal' })
+
+      expect(response.status).toBe(200)
+      const params = stripeCalls.find((c) => c.path === 'billing_portal/sessions')!.params
+      expect([...params.keys()].filter((key) => key.startsWith('flow_data'))).toEqual([])
+    })
   })
 
   it('REFUSAL — names no other flow, and no flow on another action', async () => {

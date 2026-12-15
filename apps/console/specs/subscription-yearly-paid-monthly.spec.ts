@@ -69,7 +69,7 @@ jest.mock('@aglyn/tenant-data-admin', () => ({
     Response.json({ error: 'Verify your email' }, { status: 403 }),
   isServerReleaseFlagOnForOrg: (...args: unknown[]) => mockFlagOn(...args),
   memberHasOrgPermission: async () => true,
-  readOrgBilling: async () => ({ stripeCustomerId: 'cus_test_1' }),
+  readOrgBilling: async () => mockOrgBilling,
   resolveOrgMembership: async () => ({ orgId: 'org-1', member: { id: 'm-1' } }),
   writeOrgBilling: (...args: unknown[]) => mockWriteOrgBilling(...args),
 }))
@@ -174,6 +174,12 @@ const committedPro = (extra: Record<string, unknown> = {}) =>
     metadata: { billingTerm: 'yearMonthly', commitmentStartedAt: String(TERM_START) },
     ...extra,
   })
+
+/** The org's billing document as `readOrgBilling` answers it. */
+let mockOrgBilling: Record<string, unknown> = { stripeCustomerId: 'cus_test_1' }
+beforeEach(() => {
+  mockOrgBilling = { stripeCustomerId: 'cus_test_1' }
+})
 
 function loadSubscription() {
   jest.resetModules()
@@ -493,5 +499,30 @@ describe('inside the term', () => {
     expect(response.status).toBe(200)
     const update = subscriptionPosts().find((body) => body.get('items[0][id]'))
     expect(update?.get('items[0][price]')).toBe('price_pro_yearly_monthly')
+  })
+})
+
+describe('after a commitment ended early for non-payment (AGL-4286)', () => {
+  it('a switch onto the yearly price paid monthly is refused while that term is running', async () => {
+    live = subscriptionOn('price_pro_monthly')
+    mockOrgBilling = {
+      stripeCustomerId: 'cus_test_1',
+      subscription: {
+        status: 'active',
+        commitmentDefault: {
+          termEndsAt: new Date(Date.now() + 200 * 24 * 60 * 60 * 1000).toISOString(),
+        },
+      },
+    }
+    const post = loadSubscription()
+    const response = await call(post, {
+      action: 'switch',
+      plan: 'pro',
+      interval: 'yearMonthly',
+      commitmentAccepted: true,
+    })
+    expect(response.status).toBe(409)
+    expect((await response.json()).code).toBe('commitment_default_outstanding')
+    expect(changingCalls()).toEqual([])
   })
 })
