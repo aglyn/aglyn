@@ -849,3 +849,84 @@ describe('/api/billing/retention — the full-use verdict (AGL-3473)', () => {
     )
   })
 })
+
+/**
+ * INSIDE A 12-MONTH COMMITMENT (AGL-4286) a cancel ends nothing early, so the
+ * funnel offers no discount, and the owner cannot delete the workspace (the
+ * erasure removes the Stripe customer, and the remaining installments with it).
+ */
+describe('inside a 12-month commitment (AGL-4286)', () => {
+  const ROUTE = '../app/api/billing/retention/route'
+  const DELETE_ROUTE = '../app/api/orgs/delete/route'
+  const DAY_MS = 24 * 60 * 60 * 1000
+  const mirror = (daysLeft: number, status = 'active') => ({
+    stripeCustomerId: 'cus_test_1',
+    subscription: {
+      status,
+      billingTerm: 'yearMonthly',
+      commitment: {
+        startedAt: new Date(Date.now() - (365 - daysLeft) * DAY_MS).toISOString(),
+        termEndsAt: new Date(Date.now() + daysLeft * DAY_MS).toISOString(),
+      },
+    },
+  })
+
+  it('the survey offers no winback', async () => {
+    mockBilling = mirror(200)
+    const post = loadRoute(ROUTE)
+    const response = await call(post, {
+      action: 'survey',
+      surface: 'subscription_cancel',
+      reason: 'too_expensive',
+    })
+    expect(response.status).toBe(200)
+    expect((await response.json()).winbackAvailable).toBe(false)
+  })
+
+  it('a direct winback request is refused, and mints nothing', async () => {
+    const now = Math.floor(Date.now() / 1000)
+    subscriptionFields = {
+      start_date: now - 100 * 86400,
+      current_period_end: now + 15 * 86400,
+      items: { data: [{ price: { id: 'price_ypm', recurring: { interval: 'month' } } }] },
+    }
+    const post = loadRoute(ROUTE)
+    process.env['STRIPE_PRICE_PRO_YEARLY_MONTHLY'] = 'price_ypm'
+    const response = await call(post, { action: 'winback', funnelId: 'f-1' })
+    expect(response.status).toBe(409)
+    expect((await response.json()).code).toBe('commitment_in_term')
+    expect(capturedCouponBody).toBeNull()
+    // Its one winback is still unspent.
+    expect(mockStoredDocs.has('orgs/org-1/retention/winback')).toBe(false)
+  })
+
+  it('the owner cannot ask for the workspace to be deleted, and is told when it opens', async () => {
+    mockBilling = mirror(200)
+    const post = loadRoute(DELETE_ROUTE)
+    const response = await call(post, { action: 'request' })
+    expect(response.status).toBe(409)
+    const payload = await response.json()
+    expect(payload.code).toBe('commitment_in_term')
+    expect(Date.parse(payload.commitmentEndsAt)).toBeGreaterThan(Date.now())
+    expect(mockStoredDocs.get('orgs/org-1')?.['erasureRequestedAt']).toBeUndefined()
+    expect(retentionDocs()).toHaveLength(0)
+  })
+
+  it('CONTROL: withdrawing a request is never refused', async () => {
+    mockBilling = mirror(200)
+    const post = loadRoute(DELETE_ROUTE)
+    expect((await call(post, { action: 'cancel' })).status).toBe(200)
+  })
+
+  it('CONTROL: the delete opens in the last month, after the plan has ended, and for staff', async () => {
+    mockBilling = mirror(20)
+    expect((await call(loadRoute(DELETE_ROUTE), { action: 'request' })).status).toBe(200)
+
+    mockBilling = mirror(200, 'canceled')
+    expect((await call(loadRoute(DELETE_ROUTE), { action: 'request' })).status).toBe(200)
+
+    mockBilling = mirror(200)
+    mockVerifyIdToken.mockResolvedValue({ uid: 'u-1', email_verified: true, staff: true })
+    expect((await call(loadRoute(DELETE_ROUTE), { action: 'request' })).status).toBe(200)
+  })
+})

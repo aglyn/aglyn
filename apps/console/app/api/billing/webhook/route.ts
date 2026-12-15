@@ -89,9 +89,13 @@ import {
 } from '@aglyn/tenant-data-admin/server/billing-addons'
 import { billingTermFromPriceId } from '@aglyn/tenant-data-admin/server/billing-addons'
 import {
+  COMMITMENT_DEFAULT_REASONS,
   cancelMirror,
   commitmentMirror,
+  committedTermEndMs,
+  subscriptionCommitment,
 } from '../../../../utils/server/subscription-commitment'
+import { commitmentPaymentsLeft } from '@aglyn/aglyn/app-utils/billing-term'
 import {
   backfillMeteredItem,
   meteredBackfillDecision,
@@ -1097,6 +1101,52 @@ async function handler(request: Request): Promise<Response> {
         // item's quantity IS `seatAddons.aiAddon`.
         const seatAddons = addonQuantitiesFromItems(canceled ? [] : items)
         if (mirrored) {
+          // A 12-MONTH COMMITMENT THAT ENDED BEFORE ITS TERM (AGL-4286).
+          //
+          // The console never ends one early: a cancel is dated to the term
+          // end, and the portal, the last card and the workspace delete are
+          // closed inside a term. What is left is Stripe ending it: the
+          // installments failed until Stripe gave up, a payment was disputed,
+          // or somebody cancelled it in the dashboard. The Terms say the rest
+          // of the term is still owed, and nothing can collect it from here,
+          // so the fact is recorded and a person is told.
+          //
+          // The term is read as of two days BEFORE the end. A plan that ends
+          // exactly on its anniversary, which is every ordinary end of a
+          // commitment, would otherwise be read as day one of the next term
+          // and reported as eleven installments short.
+          const endedAtMs = canceled
+            ? Number(object?.ended_at ?? object?.canceled_at ?? 0) * 1000 || Date.now()
+            : 0
+          const endedCommitment = canceled
+            ? subscriptionCommitment(object, endedAtMs - 2 * 24 * 60 * 60 * 1000)
+            : null
+          const endedEarly =
+            !!endedCommitment?.committed &&
+            !!endedCommitment.startedAtMs &&
+            !!endedCommitment.endsAtMs &&
+            !endedCommitment.inFinalPeriod &&
+            endedCommitment.endsAtMs - endedAtMs > 2 * 24 * 60 * 60 * 1000
+          const endReason =
+            typeof object?.cancellation_details?.reason === 'string'
+              ? String(object.cancellation_details.reason)
+              : 'unknown'
+          const paymentsLeft = endedEarly
+            ? commitmentPaymentsLeft(endedCommitment!.startedAtMs!, endedAtMs) +
+              // The installment Stripe gave up on was never paid either.
+              (endReason === 'payment_failed' ? 1 : 0)
+            : 0
+          // Marked as a default only when the PAYMENTS stopped. A cancel a
+          // person made in Stripe is staff releasing the customer.
+          const commitmentDefault =
+            endedEarly && COMMITMENT_DEFAULT_REASONS.includes(endReason)
+              ? {
+                  termEndsAt: new Date(endedCommitment!.endsAtMs!).toISOString(),
+                  endedAt: new Date(endedAtMs).toISOString(),
+                  reason: endReason,
+                  paymentsLeft,
+                }
+              : null
           await writeOrgBilling(String(orgId), {
             stripeCustomerId,
             seatAddons,
@@ -1147,8 +1197,114 @@ async function handler(request: Request): Promise<Response> {
                 ? new Date(object.current_period_end * 1000)
                 : null,
               ...(downgradeLanded ? { pendingDowngrade: null } : {}),
+              ...(commitmentDefault ? { commitmentDefault } : {}),
             },
           } as never)
+          if (endedEarly) {
+            const endsOn = (ms: number) =>
+              new Date(ms).toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                timeZone: 'UTC',
+              })
+            const context = {
+              orgId: String(orgId),
+              orgName: (orgSnapshot.get('name') as string | undefined) ?? String(orgId),
+              plan: previousPlan || 'a paid plan',
+              subscriptionId: String(object?.id ?? ''),
+              reason: endReason.replace(/_/g, ' '),
+              paymentsLeft: String(paymentsLeft),
+              termEndsOn: endsOn(endedCommitment!.endsAtMs!),
+              endedOn: endsOn(endedAtMs),
+            }
+            // Best effort, both: a failed audit or alert must not make
+            // Stripe retry an event whose mirror already landed.
+            await addAdminAudit(observed(), {
+              actorUid: 'system:stripe-webhook',
+              action: 'billing.commitmentEndedEarly',
+              target: `orgs/${String(orgId)}`,
+              before: null,
+              after: { ...context, markedDefault: !!commitmentDefault },
+              at: firebaseAdmin.firestore.FieldValue.serverTimestamp(),
+            }).catch(() => undefined)
+            await raiseOperatorAlert('billing.commitmentEndedEarly', {
+              dedupeKey: String(object?.id ?? orgId),
+              context,
+            })
+          }
+          // A CANCEL MADE IN STRIPE, INSIDE A COMMITMENT (AGL-4286).
+          //
+          // The console dates a committed cancel to the term end (`cancel_at`).
+          // `cancel_at_period_end` on one therefore came from Stripe itself,
+          // the portal or the dashboard, and would end the plan at the next
+          // payment date with the rest of the term unpaid. It is moved to the
+          // term end, the same result the console's own cancel gives. Staff
+          // who mean to release a customer cancel the subscription NOW from
+          // the admin console, which this never touches.
+          const movedTermEndMs =
+            type === 'customer.subscription.updated' && object?.cancel_at_period_end === true
+              ? committedTermEndMs(object)
+              : null
+          if (movedTermEndMs !== null && object?.id && process.env.STRIPE_SECRET_KEY) {
+            try {
+              const update = (params: Record<string, string>) =>
+                fetch(
+                  `https://api.stripe.com/v1/subscriptions/${encodeURIComponent(String(object.id))}`,
+                  {
+                    method: 'POST',
+                    headers: {
+                      Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
+                      'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: new URLSearchParams(params).toString(),
+                  },
+                )
+              // Two writes, in this order: Stripe refuses a date while
+              // `cancel_at_period_end` is set. If the second fails the plan
+              // simply keeps renewing, which loses the customer's cancel but
+              // never the commitment, and the alert below is not raised.
+              const cleared = await update({ cancel_at_period_end: 'false' })
+              const dated = cleared.ok
+                ? await update({ cancel_at: String(Math.round(movedTermEndMs / 1000)) })
+                : cleared
+              if (dated.ok) {
+                const context = {
+                  orgId: String(orgId),
+                  orgName: (orgSnapshot.get('name') as string | undefined) ?? String(orgId),
+                  subscriptionId: String(object.id),
+                  termEndsOn: new Date(movedTermEndMs).toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric',
+                    timeZone: 'UTC',
+                  }),
+                }
+                await addAdminAudit(observed(), {
+                  actorUid: 'system:stripe-webhook',
+                  action: 'billing.commitmentCancelMoved',
+                  target: `orgs/${String(orgId)}`,
+                  before: { cancelAtPeriodEnd: true },
+                  after: { ...context, cancelAt: new Date(movedTermEndMs).toISOString() },
+                  at: firebaseAdmin.firestore.FieldValue.serverTimestamp(),
+                }).catch(() => undefined)
+                await raiseOperatorAlert('billing.commitmentCancelMoved', {
+                  dedupeKey: String(object.id),
+                  context,
+                })
+              } else {
+                console.error(
+                  '[billing/webhook] could not move a committed cancel to the term end',
+                  { orgId, subscriptionId: object.id, status: dated.status },
+                )
+              }
+            } catch (error) {
+              console.error(
+                '[billing/webhook] could not move a committed cancel to the term end',
+                { orgId, subscriptionId: object?.id, error },
+              )
+            }
+          }
           // A live subscription settles what the sale was waiting on
           // (AGL-3466): the standing upgrade proposal, and a comp granted for
           // a sales trial, which would otherwise wait dormant and hand the
