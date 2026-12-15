@@ -650,6 +650,43 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
    * with the undo beside it.
    */
   const pendingDowngrade = (org?.subscription as any)?.pendingDowngrade ?? null
+  // The yearly plan paid monthly as a way to stay (AGL-4286), for the cancel
+  // funnel. Never pushed: it is one step of the funnel and one choice on the
+  // plan grid. A workspace that paid its year up front starts the monthly
+  // payments when that year ends (`startsOn`); one paying month to month
+  // starts now. Nothing is offered with a change already scheduled.
+  const currentPeriodEndRaw = (org?.subscription as any)?.currentPeriodEnd
+  const funnelPayMonthly = useMemo(() => {
+    const plan = org?.plan as OrgPlan | undefined
+    if (!subscriptionActive || !offersYearMonthly || !plan || pendingDowngrade?.plan) return null
+    if (subscriptionTerm !== 'year' && subscriptionTerm !== 'month') return null
+    if (billingTermForPlan(plan, 'yearMonthly') !== 'yearMonthly') return null
+    const monthlyUsd = PLAN_PRICING[plan]?.basePriceAnnualMonthlyUsd
+    if (!monthlyUsd) return null
+    const planLabel = PLAN_LABELS[plan] ?? plan
+    if (subscriptionTerm === 'month') {
+      return { planLabel, monthlyUsd, startsOn: null, statement: commitmentStatement({ planLabel }) }
+    }
+    const periodEnd = new Date(
+      typeof currentPeriodEndRaw?.toDate === 'function'
+        ? currentPeriodEndRaw.toDate()
+        : (currentPeriodEndRaw ?? NaN),
+    )
+    if (!Number.isFinite(periodEnd.getTime())) return null
+    return {
+      planLabel,
+      monthlyUsd,
+      startsOn: periodEnd,
+      statement: commitmentStatement({ planLabel, startsAt: periodEnd }),
+    }
+  }, [
+    org?.plan,
+    subscriptionActive,
+    offersYearMonthly,
+    pendingDowngrade?.plan,
+    subscriptionTerm,
+    currentPeriodEndRaw,
+  ])
   // The retention funnel owns the leave path now (AGL-1863).
   const [funnelOpen, setFunnelOpen] = useState(false)
   const [funnelImpact, setFunnelImpact] = useState<string[]>([])
@@ -879,6 +916,38 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
     },
     [subscriptionRequest, interval, queueLoading, enqueueSnackbar],
   )
+
+  /**
+   * The funnel's "pay monthly" offer, taken (AGL-4286). The customer ticked
+   * the commitment statement on that step, so this is the switch itself. From
+   * a year paid up front the server schedules it for the period end and
+   * charges nothing today; from month to month it applies now.
+   */
+  const handleFunnelPayMonthly = useCallback(async () => {
+    const plan = org?.plan as OrgPlan | undefined
+    if (!plan) return false
+    const dequeue = queueLoading()
+    try {
+      const switched = await subscriptionRequest({
+        action: 'switch',
+        plan,
+        interval: 'yearMonthly',
+        commitmentAccepted: true,
+      })
+      if (!switched) return false
+      enqueueSnackbar(
+        switched.scheduled && switched.effectiveAt
+          ? `Monthly payments start on ${new Date(
+              switched.effectiveAt,
+            ).toLocaleDateString()}. Nothing changes until then.`
+          : 'You now pay the yearly price monthly.',
+        { variant: 'success', persist: false },
+      )
+      return true
+    } finally {
+      dequeue()
+    }
+  }, [org?.plan, subscriptionRequest, queueLoading, enqueueSnackbar])
 
   /**
    * "Keep my plan" — the undo for a pending downgrade. Switching to the plan
@@ -1514,12 +1583,24 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
           const effective = preview.periodEnd
             ? new Date(preview.periodEnd).toLocaleDateString()
             : 'the end of your billing period'
+          // A year already paid for moving to the yearly plan paid monthly
+          // (AGL-4286): scheduled for the period end like a move down, but it
+          // is not one, and saying "move down" of the same plan would be wrong.
+          const afterPaidYear = Boolean(preview.atPeriodEnd) && !preview.downgrade
           const accepted = await confirm({
-            title: preview.downgrade
+            title: afterPaidYear
+              ? `Pay for ${targetPlan} monthly from ${effective}?`
+              : preview.downgrade
               ? `Move down to ${targetPlan}?`
               : `Switch to ${targetPlan}?`,
             description:
-              (preview.downgrade
+              (afterPaidYear
+                ? `Nothing is charged today, and nothing changes yet. The ` +
+                  `year you have paid for runs until ${effective}. From then ` +
+                  `this organization is on ${targetPlan} at the yearly price, ` +
+                  `paid monthly. You can keep your current plan any time ` +
+                  `before then.`
+                : preview.downgrade
                 ? `Nothing is charged today, and nothing changes yet. You ` +
                   `keep ${org?.plan} — and everything you've already paid ` +
                   `for — until ${effective}, when this organization moves ` +
@@ -1551,7 +1632,9 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
                   "working, but you can't add more until you're back under " +
                   'the limit.'
                 : ''),
-            confirmationText: preview.downgrade
+            confirmationText: afterPaidYear
+              ? 'Schedule monthly payments'
+              : preview.downgrade
               ? 'Schedule the move down'
               : preview.chargesNow
                 ? 'Pay and switch'
@@ -1636,7 +1719,9 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
                   ? { effective_at: String(switched.effectiveAt) }
                   : {}),
               })
-            } else {
+            } else if (!afterPaidYear) {
+              // A change scheduled for the end of a paid year is neither an
+              // upgrade nor a move down, and is counted as neither.
               trackEvent('plan_upgraded', {
                 from_plan: String(org?.plan ?? ''),
                 to_plan: targetPlan,
@@ -2022,7 +2107,12 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
                       not the org was dropping a tier at renewal. */}
                   {pendingDowngrade?.plan ? (
                     <Chip
-                      label={`moves to ${pendingDowngrade.plan}${
+                      label={`${
+                        pendingDowngrade.plan === org?.plan &&
+                        pendingDowngrade.billingTerm === 'yearMonthly'
+                          ? 'monthly payments start'
+                          : `moves to ${pendingDowngrade.plan}`
+                      }${
                         pendingDowngrade.effectiveAt
                           ? ` on ${new Date(
                               pendingDowngrade.effectiveAt,
@@ -2396,6 +2486,16 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
                   // page said they were on Free.
                   plan={plan}
                   interval={interval}
+                  // Offered, never pushed (AGL-4286): the current plan's card
+                  // gains this control only while the toggle sits on "Yearly,
+                  // paid monthly" and the subscription could move to it.
+                  changeTermLabel={
+                    funnelPayMonthly && interval === 'yearMonthly'
+                      ? funnelPayMonthly.startsOn
+                        ? `Pay monthly from ${funnelPayMonthly.startsOn.toLocaleDateString()}`
+                        : 'Pay monthly at the yearly price'
+                      : null
+                  }
                   enterprise={enterprise}
                   // `enterprise` says the org READS as Enterprise; the doc
                   // says what it actually holds (AGL-2297). Two of the three
@@ -2454,7 +2554,9 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
           currentPlan={org?.plan as OrgPlan | undefined}
           commitment={funnelCommitment}
           onClose={() => setFunnelOpen(false)}
+          payMonthly={funnelPayMonthly}
           onDownsell={handleFunnelDownsell}
+          onPayMonthly={handleFunnelPayMonthly}
           onLeave={handleFunnelLeave}
         />
 
