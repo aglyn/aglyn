@@ -32,6 +32,8 @@ import {
   eyebrowFor,
   readPageMeta,
   usesDefaultImage,
+  cardUrl,
+  needsCard,
 } from '../src/share-card/share-card'
 
 const page = (head: string, body = '') =>
@@ -110,6 +112,29 @@ describe('where the card goes', () => {
     )
     expect(cardPath('/')).toBe('img/share/index.jpg')
     expect(cardPath('/404.html')).toBe('img/share/404.jpg')
+  })
+})
+
+describe('which pages the build draws a card for', () => {
+  const own = cardUrl('https://docs.aglyn.com/', '/commerce-and-bookings/commerce/orders')
+
+  it('names the card by the page address, whatever slash the site URL ends on', () => {
+    expect(own).toBe('https://docs.aglyn.com/img/share/commerce-and-bookings/commerce/orders.jpg')
+    expect(cardUrl('https://docs.aglyn.com', '/')).toBe('https://docs.aglyn.com/img/share/index.jpg')
+  })
+
+  it('draws one for a page on the site-wide picture', () => {
+    expect(needsCard('https://docs.aglyn.com/img/aglyn-social-card.png', own)).toBe(true)
+  })
+
+  it('draws one for a page that already names its card, as the theme now renders it', () => {
+    // The theme names the card so it survives the page's scripts. If the
+    // build read that as "has its own picture", the file would never exist.
+    expect(needsCard(own, own)).toBe(true)
+  })
+
+  it('leaves a page with a picture of its own alone', () => {
+    expect(needsCard('https://docs.aglyn.com/img/guides/og/setup-guides.jpg', own)).toBe(false)
   })
 })
 
