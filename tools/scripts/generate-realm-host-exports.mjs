@@ -162,7 +162,10 @@ const MUI_UTILS_SURFACE = ['createSvgIcon']
  * - site functions and variables, which an element may run in the browser;
  * - the record of a connection the plugin declares (AGL-4195): the hook
  *   alone, never the context it reads, so a bundle cannot hand itself
- *   another listing's record.
+ *   another listing's record;
+ * - the typed plugin service registry (AGL-4289), so an element reaches a
+ *   service another plugin offers — the storefront product it sits in — by
+ *   the contract's id, without importing that plugin.
  */
 const CORE_SURFACE = [
   'aglyn',
@@ -179,6 +182,7 @@ const CORE_SURFACE = [
   'app-utils/variables',
   'app-utils/binding-tokens',
   'app-utils/plugin-connection-record',
+  'plugin-manager/plugin-services',
 ]
 
 function workspaceAliases() {

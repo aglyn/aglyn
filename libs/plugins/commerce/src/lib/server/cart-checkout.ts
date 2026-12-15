@@ -50,6 +50,11 @@ import {
   type CarrierShippingPlan,
 } from './carrier-shipping'
 import { readCartId } from './cart-cookie'
+import {
+  LINE_EXTENSION_REFUSED_MESSAGE,
+  lockLineExtensions,
+  resolveLineExtensions,
+} from './line-extensions'
 import { storeOnlineOrdersPaused } from './online-orders-paused'
 import { readClientIp } from '@aglyn/aglyn/app-utils/request-ip'
 import { POS_HARDWARE_TAX_CODE } from '../model/pos-hardware'
@@ -331,6 +336,17 @@ export const cartCheckoutHandler: PluginApiHandler = async (req, res) => {
     const storeDay = cart.lines.some((line) => line.useDayKey)
       ? await readStoreDay(hostRef, { org: (ownerOrg.org ?? null) as Record<string, unknown> | null })
       : null
+    // Each line's extensions (AGL-4289) still answer for this site and
+    // product, or the cart is refused with what to do: a shopper never pays
+    // for a line without the design they made for it.
+    const lineDetails = await Promise.all(
+      cart.lines.map((line) =>
+        line.extensions?.length ? resolveLineExtensions(hostId, line) : Promise.resolve([]),
+      ),
+    )
+    if (lineDetails.some((details) => !details)) {
+      throw Object.assign(new Error('unavailable'), { visible: LINE_EXTENSION_REFUSED_MESSAGE })
+    }
     cart.lines.forEach((line, index) => {
       const product = productsById.get(line.productId)
       // Sold in person only (AGL-4060) is not for sale here, whatever the
@@ -1793,6 +1809,9 @@ export const cartCheckoutHandler: PluginApiHandler = async (req, res) => {
     // reason: releasing here would hand the last unit to the next shopper while
     // this one still holds a payable session, which is the oversell itself.
     stockHold = null
+    // The records on the lines are the ones being bought now (AGL-4289):
+    // their owners keep them as they are, and edits go to a copy.
+    await lockLineExtensions(hostId, cart.lines, String(session.id ?? ''))
     // Recoverable checkout (AGL-296): email captured before the redirect
     // makes abandonment actionable (AGL-323 sends the recovery emails). Written
     // for the native path too, and it matters MORE there: a shopper who

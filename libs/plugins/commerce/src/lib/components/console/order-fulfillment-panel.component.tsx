@@ -129,6 +129,15 @@ export function consoleOrderZoneOrder(
       fulfilledQuantity: states[index]?.fulfilledQuantity ?? 0,
       remainingQuantity: states[index]?.remainingQuantity ?? 0,
       requiresShipping: states[index]?.requiresShipping ?? true,
+      // The records other plugins keep about the line, as bought (AGL-4289).
+      extensions: (line.extensions ?? []).map((detail) => ({
+        pluginId: detail.pluginId,
+        ref: detail.ref,
+        title: detail.title,
+        summary: [...detail.summary],
+        previewUrl: detail.previewUrl ?? null,
+        files: detail.files.map((file) => ({ ...file })),
+      })),
     })),
     fulfillments: (order.fulfillments ?? []).map((entry) => toZoneFulfillment(order, entry)),
     totals: {

@@ -20,7 +20,8 @@ import * as m9 from "../foundation/constants/components"
 import * as m10 from "../foundation/constants/shared"
 import * as m11 from "../foundation/definitions/components.types"
 import * as m12 from "./feature-plugins"
-import * as m13 from "../types/nodes"
+import * as m13 from "./plugin-services"
+import * as m14 from "../types/nodes"
 
 export const AGLYN_HOST_SURFACE: Readonly<Record<string, unknown>> = Object.freeze({
   Aglyn: m0.Aglyn,
@@ -112,5 +113,13 @@ export const AGLYN_HOST_SURFACE: Readonly<Record<string, unknown>> = Object.free
   resolveConsolePublicPage: m12.resolveConsolePublicPage,
   resolveConsoleStaffPage: m12.resolveConsoleStaffPage,
   unregisterConsoleExtension: m12.unregisterConsoleExtension,
-  NodeType: m13.NodeType,
+  definePluginServiceContract: m13.definePluginServiceContract,
+  hasPluginService: m13.hasPluginService,
+  listPluginServiceContracts: m13.listPluginServiceContracts,
+  registerPluginService: m13.registerPluginService,
+  resetPluginServicesForTests: m13.resetPluginServicesForTests,
+  resolvePluginService: m13.resolvePluginService,
+  resolvePluginServices: m13.resolvePluginServices,
+  unregisterPluginServices: m13.unregisterPluginServices,
+  NodeType: m14.NodeType,
 })

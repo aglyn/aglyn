@@ -39,6 +39,7 @@ import * as RelatedProducts from './components/related-products'
 import * as ReturnRequest from './components/return-request'
 import * as Wishlist from './components/wishlist'
 import { BUNDLE_ID } from './constants/bundle-common'
+import { registerStorefrontProductService } from './components/storefront-product-service'
 
 /**
  * Commerce UI feature plugin (AGL-290): the storefront component set,
@@ -162,6 +163,9 @@ export function registerCommercePlugin(): void {
   // The canvas half only. The console registers the console half through its
   // own `console` surface, and a published page must never load console code
   // (AGL-3116): this runs on every page that places one of these elements.
+  // Elements of other plugins placed inside a Product read it and attach
+  // their records to its line through this service (AGL-4289).
+  registerStorefrontProductService()
   if (Aglyn.plugins.getDependency(BUNDLE_ID)) return
   Aglyn.plugins.addDependency(
     Aglyn.defineUiFeatureBundle(
