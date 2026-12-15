@@ -20,7 +20,25 @@ import { LINE_EXTENSION_RESOLVER_CONTRACT } from '../contracts'
 import { lockLineExtensions, resolveLineExtensions } from './line-extensions'
 
 const REF = 'dsgn_AAAAAAAAAAAAAAAAAAAA'
+const STORED = 'stored_AAAAAAAAAAAAAAAAAAAA'
 const locks: string[] = []
+const storageLocks: string[] = []
+
+// The platform's plugin storage (AGL-4291), for a plugin with no resolver.
+jest.mock('./plugin-record-line', () => ({
+  sitePluginAllowed: async (_hostId: string, pluginId: string) => pluginId === 'acme.studio',
+  readStoredRecordLine: async (input: { hostId: string; pluginId: string; recordId: string }) =>
+    input.hostId === 'h1' && input.recordId === 'stored_AAAAAAAAAAAAAAAAAAAA' && input.pluginId !== 'nobody.home'
+      ? {
+          line: { title: 'Custom design', summary: ['Front: RILEY'], productId: 'p1', previewFileId: 'f1' },
+          files: [{ id: 'f1', name: 'preview.png', contentType: 'image/png', size: 9, uploadedAtMs: 1 }],
+          locked: false,
+        }
+      : null,
+  lockStoredRecord: async (input: { recordId: string; checkoutId: string }) => {
+    storageLocks.push(`${input.recordId}@${input.checkoutId}`)
+  },
+}))
 
 beforeAll(() => {
   registerPluginService(
@@ -74,5 +92,29 @@ describe('resolveLineExtensions (AGL-4289)', () => {
   it('locks each record once the shopper starts paying', async () => {
     await lockLineExtensions('h1', [{ extensions: [{ pluginId: 'spec.designs', ref: REF }] }, {}], 'cs_1')
     expect(locks).toEqual([`${REF}@cs_1`])
+  })
+
+  it('reads a plugin’s stored record when no resolver answers for it (AGL-4291)', async () => {
+    await expect(
+      resolveLineExtensions('h1', { productId: 'p1', extensions: [{ pluginId: 'acme.studio', ref: STORED }] }),
+    ).resolves.toEqual([
+      {
+        pluginId: 'acme.studio',
+        ref: STORED,
+        title: 'Custom design',
+        summary: ['Front: RILEY'],
+        previewUrl: `/api/plugin-storage/file?hostId=h1&record=${STORED}&file=f1`,
+        files: [{ name: 'preview.png', contentType: 'image/png', size: 9 }],
+      },
+    ])
+    // Another product, or a plugin the site no longer runs.
+    await expect(
+      resolveLineExtensions('h1', { productId: 'p2', extensions: [{ pluginId: 'acme.studio', ref: STORED }] }),
+    ).resolves.toBeNull()
+    await expect(
+      resolveLineExtensions('h1', { productId: 'p1', extensions: [{ pluginId: 'gone.plugin', ref: STORED }] }),
+    ).resolves.toBeNull()
+    await lockLineExtensions('h1', [{ extensions: [{ pluginId: 'acme.studio', ref: STORED }] }], 'cs_2')
+    expect(storageLocks).toEqual([`${STORED}@cs_2`])
   })
 })
