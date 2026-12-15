@@ -20,6 +20,7 @@ import { mdiEmailFastOutline } from '@aglyn/shared-data-mdi'
 import * as FormComponents from './components/form'
 import * as FileUpload from './components/form-file-upload'
 import { BUNDLE_ID } from './constants/bundle-common'
+import { registerFormsEmbedHandoff } from './embed-handoff'
 
 /**
  * The canvas half: the form and the fields inside it.
@@ -82,6 +83,10 @@ export function registerFormsPlugin(): void {
   // The canvas half only. The console registers the console half through its
   // own `console` surface, and a published page must never load console code
   // (AGL-3116): this runs on every page that places one of these elements.
+  // The embed hand-off's `form.submit`, first and on every call: the registry
+  // keeps the first one, and a page whose only element is an embed loads this
+  // entry for that action alone.
+  registerFormsEmbedHandoff()
   if (Aglyn.plugins.getDependency(BUNDLE_ID)) return
   Aglyn.plugins.addDependency(
     Aglyn.defineUiFeatureBundle(
