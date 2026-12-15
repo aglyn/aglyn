@@ -290,6 +290,15 @@ model:
 - **Embed mode** for third-party widgets: the raw snippet runs inside a
   **sandboxed iframe** with scripts allowed but no access to your site,
   cookies, or visitor data. Set the iframe height to fit the widget.
+- **Let an embed hand a design to the page.** A builder or configurator in
+  embed mode can't reach your cart or your forms by itself. Tick **Let this
+  embed hand a design to the page**, then pick the one **Product it may add
+  to the cart** and, if you want the files too, the one **Form it may send**.
+  When your shopper finishes in the embed, your site shows them what will be
+  added and sent, with your store's price, and nothing happens until they tap
+  **Add to cart**. Then they get a **Checkout** button. It's off until you
+  turn it on, and the embed still can't see your site or your shopper. Give
+  whoever built the embed the [embed hand-off page](../../developers/embed-hand-off.md).
 - **A `url(...)` still reaches out, and that is on you.** Sanitizing stops
   your CSS from *executing*; it does not stop it from *fetching*. Only
   `https:`, `data:` and `blob:` addresses are accepted — anything else,
