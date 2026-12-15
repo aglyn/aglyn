@@ -9,6 +9,21 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.48.0 — 2026-12-14
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.47.0...v1.48.0)
+
+### Added
+
+- **legal:** pin Legal v28, terms 4.33 covers yearly plans paid monthly ([AGL-4286](https://linear.app/aglyn/issue/AGL-4286))
+
+### Fixed
+
+- **api:** refuse a write body that is not an object, and an update that names no field
+- **renderer:** release a held section in a transition so it never blocks the scroll ([AGL-3581](https://linear.app/aglyn/issue/AGL-3581))
+
+4 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
+
 ## v1.47.0 — 2026-12-11
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.46.2...v1.47.0)

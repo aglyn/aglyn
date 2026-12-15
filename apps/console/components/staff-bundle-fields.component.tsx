@@ -53,7 +53,7 @@ import {
 export interface BundleDraft {
   plan: OrgPlan
   addons: BundleAddons
-  interval: 'month' | 'year'
+  interval: 'month' | 'year' | 'yearMonthly'
   coupon: string
   /**
    * A one-time website build fee (AGL-4244), as staff type it: dollars and
@@ -97,7 +97,7 @@ export const DEFAULT_BUNDLE_DRAFT: BundleDraft = {
 export function bundleDraftBody(draft: BundleDraft): {
   plan: OrgPlan
   addons: BundleAddons
-  interval: 'month' | 'year'
+  interval: 'month' | 'year' | 'yearMonthly'
   coupon?: string
   buildFee?: { amountCents: number; label: string }
 } {
@@ -136,7 +136,7 @@ export function bundleDraftFromClientBuildIntent(intent: ClientBuildIntent): Bun
 export function bundleDraftFromProposal(proposal: {
   plan: OrgPlan
   addons?: BundleAddons | null
-  interval?: 'month' | 'year'
+  interval?: 'month' | 'year' | 'yearMonthly'
   coupon?: string
   buildFee?: { amountCents: number; label: string } | null
 }): BundleDraft {
@@ -232,8 +232,16 @@ export function StaffBundleFields({ value, onChange, disabled }: StaffBundleFiel
           aria-label="Billing cadence"
         >
           <ToggleButton value="year">{'Yearly'}</ToggleButton>
+          <ToggleButton value="yearMonthly">{'Yearly, paid monthly'}</ToggleButton>
           <ToggleButton value="month">{'Monthly'}</ToggleButton>
         </ToggleButtonGroup>
+        {value.interval === 'yearMonthly' ? (
+          <Typography variant="caption" color="text.secondary">
+            {'The yearly price charged monthly, on a 12-month commitment the owner agrees to at ' +
+              'checkout. Turn on "Yearly plans paid monthly" for this workspace first, under ' +
+              'early access.'}
+          </Typography>
+        ) : null}
       </Stack>
 
       <Stack spacing={0.5}>

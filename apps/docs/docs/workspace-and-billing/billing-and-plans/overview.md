@@ -58,6 +58,41 @@ With **Manage billing** the card also carries the plan's controls:
 A sentence under the limits says when the current period renews or ends, and any
 [add-ons](add-ons.md) you hold are listed at the bottom.
 
+### Ways to pay {#ways-to-pay}
+
+Above the plan cards you choose how to pay for a paid plan:
+
+| Way to pay | What you are charged | How long you are signed up for |
+| --- | --- | --- |
+| **Monthly** | The monthly price, each month | Month to month. Cancel any time |
+| **Yearly** | The yearly price, once a year | The year you paid for |
+| **Yearly, paid monthly** | The yearly price, split into 12 monthly payments | A **12-month commitment** |
+
+#### Yearly, paid monthly {#yearly-paid-monthly}
+
+**Yearly, paid monthly is rolling out**, so your workspace may not have it yet.
+Where it is on, it shows as a third choice beside **Monthly** and **Yearly**, on
+**Starter** and **Pro**.
+
+You get the lower yearly price without paying for the year up front. In return you
+agree to stay for 12 months:
+
+- **Before you pay**, the confirmation spells out the 12 monthly payments and the date
+  the term ends, and asks you to tick a box agreeing to it. Nothing is charged until
+  you do.
+- **Each month** your card is charged one payment. The **Current plan** card shows the
+  next payment, the date your term runs to and how many payments are left.
+- **If you cancel during the 12 months**, your plan does not stop that day. It stays on
+  and keeps billing each month until the term ends, then it ends and is not renewed.
+  See [Canceling a yearly plan paid monthly](downgrading-and-canceling.md#yearly-paid-monthly).
+- **At the end of the 12 months** it renews for another 12, unless you cancel first.
+- **Moving up** a plan is allowed at any time. **Moving down** a plan, or switching to
+  plain **Monthly**, waits until the last month of your term. Switching to **Yearly**
+  (paid once) is allowed at any time.
+
+Add-ons and metered usage on a yearly plan paid monthly are billed monthly at their
+normal monthly prices, and you can remove an add-on the usual way.
+
 ### Locked features {#locked-features}
 
 A feature your plan doesn't include stays on screen, turned off, with **Included from**

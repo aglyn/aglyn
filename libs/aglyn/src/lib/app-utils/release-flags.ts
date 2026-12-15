@@ -56,6 +56,7 @@ export type ReleaseFlagKey =
   | 'release_video_embed_posters'
   | 'release_events_calendar_v2'
   | 'release_ai_site_chat'
+  | 'release_yearly_paid_monthly'
 
 export interface ReleaseFlagDefinition {
   key: ReleaseFlagKey
@@ -400,6 +401,20 @@ const PLATFORM_RELEASE_FLAGS: readonly ReleaseFlagDefinition[] = [
       'products and listings (AGL-4250), Starter and up, billed to the ' +
       'workspace\u2019s AI credits under a site-chat allotment. OFF by ' +
       'default: no site shows it until it is on for its workspace.',
+    defaultEnabled: false,
+  },
+  // Per org (AGL-4286): Billing offers the option, and checkout and the plan
+  // switch accept it, only for a workspace the flag is on for (staff see it
+  // everywhere). A subscription already on the option keeps working with the
+  // flag off: the flag gates ENTERING a commitment, never honouring one.
+  {
+    key: 'release_yearly_paid_monthly',
+    label: 'Yearly plans paid monthly',
+    description:
+      'A third way to pay for Starter and Pro (AGL-4286): the yearly price, ' +
+      'charged monthly on a 12-month commitment. Cancelling stops the ' +
+      'renewal and the plan bills to the end of the term. OFF by default ' +
+      'until the Terms of Service that describe it are published.',
     defaultEnabled: false,
   },
 ]

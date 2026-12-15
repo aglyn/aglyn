@@ -185,6 +185,87 @@ export async function paginate(
   return { docs, nextCursor }
 }
 
+/** The methods whose JSON body {@link refuseMalformedWriteBody} reads. */
+const BODY_METHODS = new Set(['POST', 'PATCH', 'PUT'])
+
+/**
+ * Why a write's JSON body cannot be what the caller meant, or `null` when it
+ * can. Pure, so the rule is testable without a request.
+ *
+ * - A body that is JSON but not an object (a string, an array, a number,
+ *   `null`) is refused. `readJsonBody` reads all of those as `{}`, so a PATCH
+ *   that sent `"{\"stageId\":\"lost\"}"` used to answer 200 with the record
+ *   unchanged: a write that wrote nothing and said it had. A string that
+ *   itself holds an object gets a message saying exactly that, since it is
+ *   the usual way a client gets here (serialising `body` twice).
+ * - A body that is not JSON at all is refused for the same reason.
+ * - A PATCH that names no field is refused: an update with nothing to change
+ *   is a mistake on the caller's side, never a request to bump `updatedAt`.
+ *   A POST may still be empty (publish, convert and the like take none).
+ */
+export function writeBodyProblem(method: string, raw: string): string | null {
+  const verb = method.toUpperCase()
+  if (!BODY_METHODS.has(verb)) return null
+  if (!raw.trim()) {
+    return verb === 'PATCH' ? 'Must name at least one field to change' : null
+  }
+  let body: unknown
+  try {
+    body = JSON.parse(raw)
+  } catch {
+    return 'Must be a JSON object'
+  }
+  if (typeof body === 'string') {
+    let inner: unknown
+    try {
+      inner = JSON.parse(body)
+    } catch {
+      inner = null
+    }
+    return inner && typeof inner === 'object' && !Array.isArray(inner)
+      ? 'Must be an object, not a JSON string: send the fields themselves, not the object serialised as text'
+      : 'Must be an object'
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return 'Must be an object'
+  if (verb === 'PATCH' && Object.keys(body).length === 0) {
+    return 'Must name at least one field to change'
+  }
+  return null
+}
+
+/**
+ * The `400 validation_failed` (field `body`) for a write whose JSON body is
+ * not an object, or a PATCH that names no field; `null` when the body is
+ * fine. Run once, before any resource handler, so every write endpoint gets
+ * it, over `/v1` and over MCP alike.
+ *
+ * Only a body sent as JSON is read: a multipart upload, or a request that
+ * names some other type, is its handler's to judge. The request is cloned,
+ * so the handler still reads the body.
+ */
+export async function refuseMalformedWriteBody(
+  request: Request,
+  headers?: Record<string, string>,
+): Promise<Response | null> {
+  if (!BODY_METHODS.has(request.method.toUpperCase())) return null
+  const type = request.headers.get('content-type') ?? ''
+  if (type && !/\bjson\b/i.test(type)) return null
+  let raw: string
+  try {
+    raw = await request.clone().text()
+  } catch {
+    return null
+  }
+  const problem = writeBodyProblem(request.method, raw)
+  if (!problem) return null
+  return ApiErrors.badRequest({
+    message: 'Request body failed validation',
+    code: 'validation_failed',
+    fields: { body: problem },
+    headers,
+  })
+}
+
 export async function readJsonBody(request: Request): Promise<Record<string, unknown>> {
   try {
     const body = await request.json()

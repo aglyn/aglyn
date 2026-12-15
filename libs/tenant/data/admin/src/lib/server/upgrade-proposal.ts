@@ -35,6 +35,10 @@
  * moves to it, since a subscription being live is what it starts from.
  */
 
+import {
+  billingTermCadence,
+  subscriptionBillingTerm,
+} from '@aglyn/aglyn/app-utils/billing-term'
 import type {
   AglynOrgBilling,
   OrgPlan,
@@ -336,7 +340,7 @@ export async function readUpgradeProposalChange(
     orgRef.collection(ORG_BILLING_SUBCOLLECTION).doc(ORG_BILLING_DOC_ID),
   )
   const subscription = billing.get('subscription') as
-    | { status?: unknown; interval?: unknown }
+    | { status?: unknown; interval?: string | null; billingTerm?: string | null }
     | undefined
   const status = subscription?.status ?? data.billingStatus
   if (!isLiveSubscriptionStatus(status)) return { data, live: false }
@@ -346,13 +350,14 @@ export async function readUpgradeProposalChange(
       409,
     )
   }
-  if (upgradeProposalAnsweredBy(proposal, { plan: data.plan, interval: subscription?.interval })) {
-    const cadence =
-      subscription?.interval === 'year'
-        ? ', billed yearly'
-        : subscription?.interval === 'month'
-          ? ', billed monthly'
-          : ''
+  // The TERM the subscription is on (AGL-4286), known only when the mirror
+  // carries a cadence at all.
+  const term =
+    subscription?.billingTerm || subscription?.interval
+      ? subscriptionBillingTerm(subscription)
+      : undefined
+  if (upgradeProposalAnsweredBy(proposal, { plan: data.plan, interval: term })) {
+    const cadence = term ? `, ${billingTermCadence(term)}` : ''
     throw new UpgradeProposalError(
       `This workspace already subscribes to ${planName(data.plan)}${cadence}, so there is ` +
         'nothing to propose. Propose another plan or billing cadence.',

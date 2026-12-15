@@ -87,6 +87,11 @@ export const basePriceLookupKey = (plan) =>
 export const PRICE_FIELD_MAP = Object.freeze([
   { field: 'basePriceMonthlyUsd', key: (p) => basePriceLookupKey(p), mult: 1 },
   { field: 'basePriceAnnualMonthlyUsd', key: (p) => `${basePriceLookupKey(p)}_yearly`, mult: 12 },
+  // The yearly rate charged MONTHLY on a 12-month commitment (AGL-4286): the
+  // same per-month figure, once, on a monthly price. `unminted` until a
+  // person runs `setup-stripe.mjs` against live, so its absence is reported
+  // and never fatal; once minted, a figure that differs is.
+  { field: 'basePriceAnnualMonthlyUsd', key: (p) => `${basePriceLookupKey(p)}_yearly_monthly`, mult: 1, unminted: true },
   // Starter's extra site is held against its v2 ($25) price since AGL-4227;
   // the $20 `aglyn_starter_extra_host` pair is what existing subscriptions
   // carry and is no longer the catalog's figure.

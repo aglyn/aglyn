@@ -16,6 +16,7 @@
  */
 'use client'
 
+import { billingTermForPlan } from '@aglyn/aglyn/app-utils/billing-term'
 import {
   type AglynOrgBilling,
   AI_CREDIT_BLOCK_MONTHLY_USD,
@@ -464,7 +465,7 @@ export interface BillingPlanCardsProps {
    * Billing interval from the page's monthly/annual toggle (AGL-532):
    * 'year' shows the discounted annual headline price on every card.
    */
-  interval?: 'month' | 'year'
+  interval?: 'month' | 'year' | 'yearMonthly'
   /**
    * True when the org reads as Enterprise (`isEnterpriseOrg`) — either on the
    * real `enterprise` plan or on a legacy custom-priced/comped arrangement
@@ -959,7 +960,7 @@ function FocusedTierView(props: {
   currentTier: OrgPlan
   enterpriseOrg: boolean
   rungs: FocusedRung[]
-  interval: 'month' | 'year'
+  interval: 'month' | 'year' | 'yearMonthly'
   taglines: Record<OrgPlan, string>
   brand: string
   totalCount: number
@@ -998,12 +999,22 @@ function FocusedTierView(props: {
     videoUploads: useReleaseFlag('release_video_uploads').released,
   }
   const current = PLAN_ENTITLEMENTS[currentTier]
+  // `yearMonthly` (AGL-4286) pays the yearly rate, month by month.
+  // A plan not sold that way shows its yearly price instead.
   const price = (tier: OrgPlan) =>
-    interval === 'year'
+    interval === 'year' || interval === 'yearMonthly'
       ? PLAN_PRICING[tier].basePriceAnnualMonthlyUsd
       : PLAN_PRICING[tier].basePriceMonthlyUsd
-  const perMonth = (tier: OrgPlan) =>
-    interval === 'year' && tier !== 'free' ? '/month, billed yearly' : '/month'
+  const perMonth = (tier: OrgPlan) => {
+    const term = billingTermForPlan(tier, interval)
+    return tier === 'free'
+      ? '/month'
+      : term === 'year'
+        ? '/month, billed yearly'
+        : term === 'yearMonthly'
+          ? '/month for 12 months'
+          : '/month'
+  }
   const span = rungs.length ? Math.floor(12 / rungs.length) : 12
 
   return (
@@ -1985,15 +1996,19 @@ export function BillingPlanCardsComponent(props: BillingPlanCardsProps) {
                 >
                   <Typography variant="h4" component="span">
                     {`$${
-                      interval === 'year'
+                      interval === 'year' || interval === 'yearMonthly'
                         ? pricing.basePriceAnnualMonthlyUsd
                         : pricing.basePriceMonthlyUsd
                     }`}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    {interval === 'year' && tier !== 'free'
-                      ? '/month, billed yearly'
-                      : '/month'}
+                    {tier === 'free'
+                      ? '/month'
+                      : billingTermForPlan(tier, interval) === 'year'
+                        ? '/month, billed yearly'
+                        : billingTermForPlan(tier, interval) === 'yearMonthly'
+                          ? '/month for 12 months'
+                          : '/month'}
                   </Typography>
                 </Stack>
                 <Typography

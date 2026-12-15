@@ -24,6 +24,7 @@ import {
   type BundleAddons,
 } from './bundle-intent'
 import { AI_CREDIT_BLOCKS_MAX } from './ai-credit-blocks'
+import { parseBillingTerm, type BillingTerm } from './billing-term'
 import { isCustomPricedPlan, SELF_SERVE_PLANS } from './plan-entitlements'
 
 /**
@@ -41,7 +42,12 @@ import { isCustomPricedPlan, SELF_SERVE_PLANS } from './plan-entitlements'
  * a typo in a CTA must degrade to ordinary signup rather than break it or —
  * far worse — silently start someone on the wrong plan.
  */
-export type OnboardingInterval = 'month' | 'year'
+/**
+ * The billing term a link asks for. `yearMonthly` (AGL-4286) is written
+ * `&interval=yearMonthly`: the yearly rate, charged monthly on a 12-month
+ * commitment.
+ */
+export type OnboardingInterval = BillingTerm
 
 export interface OnboardingPlanIntent {
   plan: OrgPlan
@@ -150,7 +156,8 @@ export function parseOnboardingPlanIntent(
   }
   if (!PURCHASABLE_PLANS.includes(plan as OrgPlan)) return null
   const interval = read('interval')
-  const known = interval === 'year' || interval === 'annual' || interval === 'month'
+  const term = parseBillingTerm(interval)
+  const known = term !== null
   // The add-on is opt-in by an explicit affirmative. Anything else — absent,
   // empty, `0`, `false`, a typo — is "not asked for": a checkout that adds a
   // paid item off a malformed link is the expensive direction to be wrong in.
@@ -175,7 +182,7 @@ export function parseOnboardingPlanIntent(
     // Anything unrecognized falls to monthly, never to yearly: guessing the
     // longer commitment from a malformed link is the expensive direction to
     // be wrong in.
-    interval: interval === 'year' || interval === 'annual' ? 'year' : 'month',
+    interval: term ?? 'month',
     // A junk interval is not a stated one: `?interval=decade` means the link
     // is broken, and the reader should fall back to what it knows about the
     // org rather than be told "monthly" with a straight face.

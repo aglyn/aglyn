@@ -822,10 +822,13 @@ describe('PATCH /v1/leads/{id}', () => {
     expect(noted).toMatchObject({ status: 'qualified', notes: 'Big account' })
   })
 
-  it('treats {} as a no-op', async () => {
+  it('refuses {}, which names nothing to change, and writes nothing', async () => {
     const before = { ...mockDocs.get(`${LEADS}/lead-a`) }
     const response = await patch('lead-a', {})
-    expect(response.status).toBe(200)
+    expect(response.status).toBe(400)
+    expect((await response.json()).error.fields).toEqual({
+      body: 'Must name at least one field to change',
+    })
     expect(mockDocs.get(`${LEADS}/lead-a`)).toEqual(before)
   })
 })

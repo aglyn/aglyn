@@ -168,12 +168,32 @@
             {
               "label": "Billed",
               "value": "{data.billing.subscription.interval|data.org.subscription.interval}ly",
-              "when": "data.billing.subscription.interval || data.org.subscription.interval"
+              "when": "data.billing.subscription.interval && data.billing.subscription.billingTerm != yearMonthly || data.org.subscription.interval && data.billing.subscription.billingTerm != yearMonthly"
+            },
+            {
+              "label": "Billed",
+              "value": "Yearly, paid monthly",
+              "when": "data.billing.subscription.billingTerm == yearMonthly"
             },
             {
               "label": "Renews",
               "value": "{data.billing.subscription.currentPeriodEnd|data.org.subscription.currentPeriodEnd:date}",
-              "when": "data.billing.subscription.currentPeriodEnd || data.org.subscription.currentPeriodEnd"
+              "when": "data.billing.subscription.currentPeriodEnd && data.billing.subscription.billingTerm != yearMonthly || data.org.subscription.currentPeriodEnd && data.billing.subscription.billingTerm != yearMonthly"
+            },
+            {
+              "label": "Next payment",
+              "value": "{data.billing.subscription.currentPeriodEnd|data.org.subscription.currentPeriodEnd:date}",
+              "when": "data.billing.subscription.currentPeriodEnd && data.billing.subscription.billingTerm == yearMonthly && !data.billing.subscription.cancelAt"
+            },
+            {
+              "label": "12-month term ends",
+              "value": "{data.billing.subscription.commitment.termEndsAt:date}",
+              "when": "data.billing.subscription.billingTerm == yearMonthly && data.billing.subscription.commitment.termEndsAt && !data.billing.subscription.cancelAt"
+            },
+            {
+              "label": "Cancels",
+              "value": "{data.billing.subscription.cancelAt:date}",
+              "when": "data.billing.subscription.billingTerm == yearMonthly && data.billing.subscription.cancelAt"
             }
           ]
         },
@@ -2632,7 +2652,7 @@
         {
           "type": "actions",
           "title": "Would a smaller plan work better?",
-          "when": "app.billing && params.downsellPlan && data.org.subscription.status == active,trialing,past_due",
+          "when": "app.billing && params.downsellPlan && data.org.subscription.status == active,trialing,past_due && data.billing.subscription.billingTerm != yearMonthly",
           "footer": "{params.downsellPlan:title} costs less and keeps your sites, data and team exactly where they are. Moving down takes effect at the end of your current billing period; you keep everything you have already paid for until then.",
           "items": [
             {
@@ -2683,7 +2703,13 @@
           "type": "notice",
           "tone": "warning",
           "text": "Your plan stays active until the end of the paid period, then this workspace moves to the Free plan. Nothing is deleted, and you can resume any time before it ends.",
-          "when": "params.surface != account_delete"
+          "when": "params.surface != account_delete && data.billing.subscription.billingTerm != yearMonthly"
+        },
+        {
+          "type": "notice",
+          "tone": "warning",
+          "text": "Your plan is on a 12-month commitment that runs to {data.billing.subscription.commitment.termEndsAt|'the end of your term':date}. Cancelling stops it from renewing. The plan stays active and is billed monthly until then, then this workspace moves to the Free plan. Nothing is deleted, and you can resume any time before it ends.",
+          "when": "params.surface != account_delete && data.billing.subscription.billingTerm == yearMonthly"
         },
         {
           "type": "notice",

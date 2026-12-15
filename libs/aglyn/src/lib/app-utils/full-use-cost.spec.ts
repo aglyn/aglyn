@@ -282,16 +282,28 @@ describe('the coupon warning — judged on the charges a coupon reaches, never a
     expect(annual.discountedUsd).toBe(95)
   })
 
-  it('judges a coupon on every paid plan at both intervals, and leads with the worst case', () => {
+  it('judges a coupon on every paid plan at every way to pay, and leads with the worst case', () => {
     const duration = { duration: 'repeating', durationInMonths: 2 }
     const verdict = rateCouponAgainstFullUse({ percentOff: 10 }, duration)
     const paid = SELF_SERVE_PLANS.filter((plan) => PLAN_PRICING[plan].basePriceMonthlyUsd > 0)
-    expect(verdict.cases).toHaveLength(paid.length * 2)
+    // Three ways to pay since AGL-4286: monthly, yearly, and the yearly rate
+    // paid monthly, which is the thinnest monthly charge a coupon can reach.
+    expect(verdict.cases).toHaveLength(paid.length * 3)
+    expect(new Set(verdict.cases.map((one) => one.billingTerm))).toEqual(
+      new Set(['month', 'yearMonthly', 'year']),
+    )
     for (const one of verdict.cases) {
       expect(one.coverage).toBeGreaterThanOrEqual(verdict.worst.coverage)
       // Each case is the per-org judgment on that plan's own list price.
       const direct = orgDiscountFullUse(
-        { plan: one.plan, subscription: { status: 'active', interval: one.interval } } as never,
+        {
+          plan: one.plan,
+          subscription: {
+            status: 'active',
+            interval: one.interval,
+            billingTerm: one.billingTerm,
+          },
+        } as never,
         { percentOff: 10 },
         duration,
       )

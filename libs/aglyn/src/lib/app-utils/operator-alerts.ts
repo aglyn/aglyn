@@ -338,6 +338,36 @@ export const CORE_OPERATOR_ALERTS: readonly OperatorAlertDefinition[] = [
     defaultEnabled: true,
   },
   {
+    type: 'billing.commitmentEndedEarly',
+    label: 'A 12-month plan ended before its term',
+    description:
+      'A yearly plan paid monthly ended with installments of its term still unpaid: the payments failed, were disputed, or the subscription was cancelled outside the console. Decide whether to collect, reinstate or release it.',
+    tier: 'must',
+    category: 'billing',
+    title: '12-month plan ended early',
+    body:
+      'Workspace {{orgName}} ({{orgId}}) was on {{plan}} at the yearly price paid monthly until {{termEndsOn}}. Its subscription {{subscriptionId}} ended on {{endedOn}} ({{reason}}) with {{paymentsLeft}} installment(s) of the term unpaid. The workspace is on Free now.',
+    link: '/admin/orgs/{{orgId}}',
+    delivery: 'immediate',
+    dedupeWindowMinutes: 30 * DAY,
+    defaultEnabled: true,
+  },
+  {
+    type: 'billing.commitmentCancelMoved',
+    label: 'A cancel made in Stripe was moved to the end of a 12-month term',
+    description:
+      'A yearly plan paid monthly was set to end at its next payment date from Stripe (the portal or the dashboard). The end was moved to the end of the 12-month term. To release the customer early, cancel the subscription now from the admin console.',
+    tier: 'should',
+    category: 'billing',
+    title: 'Cancel moved to the end of a 12-month term',
+    body:
+      'Subscription {{subscriptionId}} of workspace {{orgName}} ({{orgId}}) was set in Stripe to end at its next payment date. It is a 12-month commitment, so it now ends on {{termEndsOn}} instead.',
+    link: '/admin/orgs/{{orgId}}',
+    delivery: 'immediate',
+    dedupeWindowMinutes: DAY,
+    defaultEnabled: true,
+  },
+  {
     type: 'billing.usageNotReported',
     label: 'Metered usage not reported to Stripe',
     description:

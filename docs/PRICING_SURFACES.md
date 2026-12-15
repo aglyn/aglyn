@@ -747,6 +747,31 @@ Workflow and action runs carry a cost since the same day —
 `orgMonthlyCogsUsd` and the margin guard through it. No plan bills runs; the
 rate is COGS, not a price, and appears on no surface a customer reads.
 
+### Starter and Pro at the yearly price paid monthly (AGL-4286)
+
+A third way to pay, decided 2026-12-14. It moves no figure in `PLAN_PRICING`:
+it charges `basePriceAnnualMonthlyUsd` each month on a 12-month commitment.
+
+- **#1 code:** the term is `BillingTerm` in
+  `libs/aglyn/src/lib/app-utils/billing-term.ts`; nothing in
+  `plan-entitlements.ts` changed, so the `LOCKED` pin did not move.
+- **#2 Stripe:** `setup-stripe.mjs` mints one more MONTHLY price per plan on
+  the plan's existing product, `aglyn_starter_v2_yearly_monthly` ($16) and
+  `aglyn_pro_v4_yearly_monthly` ($49). Not minted live yet; minting them is a
+  by-hand step. `lib/pricing-drift.mjs` reports them `unminted` until then and
+  compares them exactly after.
+- **#3 env:** `STRIPE_PRICE_STARTER_YEARLY_MONTHLY` and
+  `STRIPE_PRICE_PRO_YEARLY_MONTHLY` on the console project. Unset, checkout
+  answers 501 for that term only; monthly and yearly are unaffected.
+- **Release:** `release_yearly_paid_monthly`, per workspace, off by default.
+  It turns on for everyone only after the Terms of Service describe the
+  commitment.
+- **`aglyn.com/pricing` and the calculator:** not changed yet. They get the
+  third option in the same step that turns the flag on for everyone, so the
+  page never advertises a way to pay the product does not offer.
+- **Figma "Pricing · Demo · Sales":** same step as the page.
+- **#5 `DECISION_LOG.md`:** the 2026-12-14 entry, titled as the Drive entry.
+
 ## Make a new version FIRST, then edit it, then publish it
 
 **Standing rule for every published surface — screens, components, layouts,

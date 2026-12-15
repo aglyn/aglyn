@@ -124,7 +124,7 @@ export interface BundleLinkDoc {
   intent: {
     plan: OrgPlan
     addons?: BundleAddons
-    interval?: 'month' | 'year'
+    interval?: 'month' | 'year' | 'yearMonthly'
     coupon?: string
   }
   domain?: BundleLinkDomain
