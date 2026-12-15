@@ -59,6 +59,7 @@ import { DEFAULT_ENABLED_PLUGINS } from '@aglyn/aglyn/plugin-manager/enabled-plu
 // `plugin-styles-ui.tsx`.
 import { PluginStyles } from '@aglyn/aglyn/plugin-manager/plugin-styles-ui'
 import { listSiteRuntimes } from '@aglyn/aglyn/plugin-manager/site-runtime'
+import { setEmbedHandoffPluginLoader } from '@aglyn/aglyn/plugin-manager/embed-handoff'
 import { AglynNodeRenderer } from '@aglyn/aglyn-node-renderer'
 import { observer } from 'mobx-react-lite'
 import dynamic from 'next/dynamic'
@@ -217,6 +218,21 @@ const CatchAllPage = observer(function CatchAllPage(props: Props) {
   use(sitePluginLoader.ensure(blocking, ['site'], pageUse))
 
   const enabledKey = enabledPlugins.join(',')
+
+  // An embed's hand-off (Custom HTML, embed mode) is answered by the plugins
+  // whose records the block allows, and a page whose only element is the
+  // embed has not loaded them. This hands the hand-off a loader for exactly
+  // that moment — never for a plugin this site has not switched on.
+  useEffect(() => {
+    const enabled = new Set(enabledKey.split(','))
+    setEmbedHandoffPluginLoader((ids) =>
+      sitePluginLoader.ensure(
+        ids.filter((id) => enabled.has(id)),
+        ['site'],
+      ),
+    )
+    return () => setEmbedHandoffPluginLoader(null)
+  }, [enabledKey])
   const realmKey = (props.realmPlugins ?? [])
     .map((install) => `${install.listingId}@${install.version}`)
     .join(',')
