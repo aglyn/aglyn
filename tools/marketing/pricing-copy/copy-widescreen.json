@@ -149,7 +149,7 @@
               "figmaNodeId": "572:1276",
               "name": null,
               "cells": [
-                "$192 billed yearly"
+                "$192 billed yearly, or $16 a month for 12 months"
               ]
             },
             {
@@ -193,7 +193,7 @@
               "figmaNodeId": "572:1315",
               "name": null,
               "cells": [
-                "$588 billed yearly"
+                "$588 billed yearly, or $49 a month for 12 months"
               ]
             },
             {
@@ -1836,7 +1836,7 @@
               "name": "qa",
               "cells": [
                 "Monthly or annual billing?",
-                "Both. Annual is billed once up front and saves up to ~35% versus paying monthly. Switch anytime from the console."
+                "Both. Annual saves up to ~35% versus paying monthly. Pay for the year once up front, or pay the yearly rate month by month with a 12-month commitment. Monthly has no commitment, and you can move to annual anytime from the console."
               ]
             },
             {
@@ -1876,7 +1876,7 @@
               "name": "qa",
               "cells": [
                 "Can I change or cancel anytime?",
-                "Upgrade, downgrade, or cancel whenever you like from the billing page. Upgrades and downgrades are prorated as a charge or credit on your next invoice, and a canceled plan stays active until the end of the billing period you've already paid for."
+                "Upgrade, downgrade, or cancel whenever you like from the billing page. Upgrades and downgrades are prorated as a charge or credit on your next invoice, and a canceled plan stays active until the end of the billing period you've already paid for. A yearly plan paid monthly runs for its 12 months: canceling stops the renewal, and the plan stays active and keeps billing monthly until the term ends."
               ]
             },
             {

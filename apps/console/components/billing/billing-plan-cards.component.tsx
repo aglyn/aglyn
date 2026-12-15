@@ -467,6 +467,15 @@ export interface BillingPlanCardsProps {
    */
   interval?: 'month' | 'year' | 'yearMonthly'
   /**
+   * The current plan's card offers a different way to PAY for the same plan
+   * (AGL-4286): the label of that control, or null when there is none. Set by
+   * the page only while the toggle above sits on a term the subscription can
+   * move to, so the card stays "Your plan" the rest of the time. It goes
+   * through `onSelect` like every other change, and so through the same
+   * confirm.
+   */
+  changeTermLabel?: string | null
+  /**
    * True when the org reads as Enterprise (`isEnterpriseOrg`) — either on the
    * real `enterprise` plan or on a legacy custom-priced/comped arrangement
    * (AGL-1118). Marks the Enterprise card as the current plan and suppresses
@@ -974,6 +983,8 @@ function FocusedTierView(props: {
   subscribeToCurrent: boolean
   /** …and that offer is the page's one contained control. */
   subscribeToCurrentHighlighted: boolean
+  /** A different way to pay for the current plan; see `changeTermLabel`. */
+  changeTermLabel: string | null
   onSelect: (plan: OrgPlan) => void
   onCompare: () => void
 }) {
@@ -989,6 +1000,7 @@ function FocusedTierView(props: {
     planWithoutSubscription,
     subscribeToCurrent,
     subscribeToCurrentHighlighted,
+    changeTermLabel,
     onSelect,
     onCompare,
   } = props
@@ -1136,6 +1148,16 @@ function FocusedTierView(props: {
                     onClick={() => onSelect(rung as OrgPlan)}
                   >
                     {`Start your ${label} subscription`}
+                  </Button>
+                ) : role === 'current' && changeTermLabel && rung !== 'enterprise' ? (
+                  // The same plan, paid for another way (AGL-4286). Quiet, as
+                  // every control that is not an upgrade is here.
+                  <Button
+                    fullWidth
+                    variant="outlined"
+                    onClick={() => onSelect(rung as OrgPlan)}
+                  >
+                    {changeTermLabel}
                   </Button>
                 ) : role === 'higher' ? (
                   <Button
@@ -1739,6 +1761,7 @@ export function BillingPlanCardsComponent(props: BillingPlanCardsProps) {
     subscriptionActive = false,
     planWithoutSubscription = false,
     subscribeCollectsNotice = null,
+    changeTermLabel = null,
     highlight,
     onSelect,
   } = props
@@ -1881,6 +1904,7 @@ export function BillingPlanCardsComponent(props: BillingPlanCardsProps) {
           planWithoutSubscription={noSelfServeRouteDown}
           subscribeToCurrent={subscribeToCurrent}
           subscribeToCurrentHighlighted={subscribeToCurrentHighlighted}
+          changeTermLabel={changeTermLabel}
           onSelect={onSelect}
           onCompare={() => setCompareAll(true)}
         />
@@ -2126,6 +2150,17 @@ export function BillingPlanCardsComponent(props: BillingPlanCardsProps) {
                       sx={{ mb: 1.5 }}
                     >
                       {`Start your ${PLAN_LABELS[tier]} subscription`}
+                    </Button>
+                  ) : changeTermLabel ? (
+                    // The same plan, paid for another way (AGL-4286).
+                    <Button
+                      fullWidth
+                      size="small"
+                      variant="outlined"
+                      onClick={() => onSelect(tier)}
+                      sx={{ mb: 1.5 }}
+                    >
+                      {changeTermLabel}
                     </Button>
                   ) : (
                     <Button fullWidth size="small" disabled sx={{ mb: 1.5 }}>
