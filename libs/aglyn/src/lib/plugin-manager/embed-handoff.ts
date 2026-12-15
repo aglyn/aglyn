@@ -384,30 +384,5 @@ export function planEmbedHandoff(
   return { ok: true, planned }
 }
 
-/*==========================================
- * LOADING THE PLUGINS THAT ANSWER.
- *
- * A published page loads a plugin's site code only where it places one of
- * that plugin's elements (`required-site-plugins.ts`). A page whose only
- * element is the embed has none of commerce's or forms' code, so the actions
- * they register are not there. The page that renders the site hands this
- * module a loader, and the block asks it for the plugins whose records it
- * allows, when a hand-off arrives: the code loads for the shopper who used
- * the embed, and for nobody else. The loader only ever loads plugins the
- * site has switched on.
- *=========================================*/
-
-type EmbedHandoffPluginLoader = (pluginIds: readonly string[]) => Promise<void>
-
-let pluginLoader: EmbedHandoffPluginLoader | null = null
-
-/** Set by the surface that renders a published page. */
-export function setEmbedHandoffPluginLoader(loader: EmbedHandoffPluginLoader | null): void {
-  pluginLoader = loader
-}
-
-/** Loads the plugins named, where a loader is set; resolves either way. */
-export async function ensureEmbedHandoffPlugins(pluginIds: readonly string[]): Promise<void> {
-  if (!pluginLoader || pluginIds.length === 0) return
-  await pluginLoader(pluginIds).catch((): void => undefined)
-}
+// The loader seam lives in its own module, which every published page loads.
+export { ensureEmbedHandoffPlugins, setEmbedHandoffPluginLoader } from './embed-handoff-loader'

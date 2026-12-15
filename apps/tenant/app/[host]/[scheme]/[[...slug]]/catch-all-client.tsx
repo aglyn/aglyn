@@ -59,7 +59,7 @@ import { DEFAULT_ENABLED_PLUGINS } from '@aglyn/aglyn/plugin-manager/enabled-plu
 // `plugin-styles-ui.tsx`.
 import { PluginStyles } from '@aglyn/aglyn/plugin-manager/plugin-styles-ui'
 import { listSiteRuntimes } from '@aglyn/aglyn/plugin-manager/site-runtime'
-import { setEmbedHandoffPluginLoader } from '@aglyn/aglyn/plugin-manager/embed-handoff'
+import { setEmbedHandoffPluginLoader } from '@aglyn/aglyn/plugin-manager/embed-handoff-loader'
 import { AglynNodeRenderer } from '@aglyn/aglyn-node-renderer'
 import { observer } from 'mobx-react-lite'
 import dynamic from 'next/dynamic'
