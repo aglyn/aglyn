@@ -126,7 +126,7 @@ const PLUGIN = 'acme.design-studio'
 const visitor: PluginStorageCaller = { kind: 'visitor', ip: '203.0.113.9' }
 const member: PluginStorageCaller = { kind: 'member', uid: 'u1' }
 
-function setup(options: { allowed?: boolean } = {}) {
+function setup(options: { allowed?: boolean; locked?: boolean } = {}) {
   const memory = memoryFirestore()
   const files = fakeUploads()
   let id = 0
@@ -134,6 +134,7 @@ function setup(options: { allowed?: boolean } = {}) {
     firestore: () => memory.firestore,
     uploads: async () => files.uploads,
     pluginAllowed: async (_hostId, pluginId) => (options.allowed ?? true) && pluginId === PLUGIN,
+    siteLocked: async () => options.locked === true,
     now: () => 1_000,
     newRecordId: () => `record_${String(++id).padStart(20, '0')}`,
     newOwnerKey: () => `key_${'k'.repeat(40)}${id}`,
@@ -270,5 +271,17 @@ describe('plugin storage (AGL-4291)', () => {
     const draft = await call(member, { action: 'create', collection: 'templates', line: { title: 'Stock design', summary: [] } })
     const id = (draft.body['record'] as { id: string }).id
     await expect(readPluginRecordLine(deps, { hostId: 'h1', pluginId: PLUGIN, recordId: id })).resolves.toBeNull()
+  })
+
+  it('stops serving a file while the site is locked', async () => {
+    const { call, deps } = setup({ locked: true })
+    const made = await call(visitor, { action: 'create', collection: 'designs' })
+    const id = (made.body['record'] as { id: string }).id
+    await call(visitor, { action: 'finalize', recordId: id, key: made.body['key'], ticket: 't' })
+    const served = await pluginStorageFileResponse(
+      deps,
+      new URL(`https://site.example/api/plugin-storage/file?hostId=h1&record=${id}&file=f1`),
+    )
+    expect(served.status).toBe(423)
   })
 })

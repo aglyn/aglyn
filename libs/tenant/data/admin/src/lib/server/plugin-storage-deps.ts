@@ -20,6 +20,8 @@ import { firebaseAdmin } from './firebase-admin'
 import { getHostDocAdmin, getOrgForHost } from './organizations'
 import { defaultPluginStorageIds, type PluginStorageDeps } from './plugin-storage'
 import { getRealmPluginInstalls } from './realm-plugins'
+import { lockdownStopsMediaDelivery } from './serve-media-cdn'
+import { getSiteLockdown } from './tenant-write-lockdown'
 import {
   defaultVisitorUploadDeps,
   deleteVisitorUpload,
@@ -46,6 +48,16 @@ export async function sitePluginAllowed(hostId: string, pluginId: string): Promi
   ).includes(pluginId)
 }
 
+/**
+ * Whether a site's lock stops its plugin files being served (AGL-4291): on
+ * the same terms its media stops (`lockdownStopsMediaDelivery`), so a
+ * security or manual lock takes a shopper's uploaded logo down with the rest.
+ */
+export async function pluginFilesLocked(hostId: string): Promise<boolean> {
+  const nowMs = Date.now()
+  return lockdownStopsMediaDelivery(await getSiteLockdown(hostId, nowMs), nowMs)
+}
+
 export function defaultPluginStorageDeps(): PluginStorageDeps {
   return {
     firestore: () => firebaseAdmin.app().firestore(),
@@ -60,6 +72,7 @@ export function defaultPluginStorageDeps(): PluginStorageDeps {
       }
     },
     pluginAllowed: sitePluginAllowed,
+    siteLocked: pluginFilesLocked,
     now: () => Date.now(),
     ...defaultPluginStorageIds,
   }

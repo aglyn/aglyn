@@ -16,10 +16,16 @@
  */
 
 import { holdsSiteKey, siteKeyRefusal } from '@aglyn/aglyn/app-utils/host-permissions'
-import { emailUnverifiedResponse, firebaseAdmin, isImpersonationSession } from '@aglyn/tenant-data-admin'
-import { isRefusedIdToken } from '@aglyn/tenant-data-admin/server/id-token-refusal'
+import {
+  emailUnverifiedResponse,
+  firebaseAdmin,
+  getOrgForHost,
+  isImpersonationSession,
+  lockdownRefusal,
+} from '@aglyn/tenant-data-admin'
 import { handlePluginStorage } from '@aglyn/tenant-data-admin/server/plugin-storage'
 import { defaultPluginStorageDeps } from '@aglyn/tenant-data-admin/server/plugin-storage-deps'
+import { invalidIdTokenResponse } from '../_lib/invalid-id-token-response'
 
 export const dynamic = 'force-dynamic'
 
@@ -43,10 +49,21 @@ export async function POST(request: Request): Promise<Response> {
     if (decoded['staff'] !== true && !holdsSiteKey(host, decoded.uid, 'site.edit')) {
       return Response.json({ error: siteKeyRefusal('site.edit') }, { status: 403 })
     }
+    // Lockdown verdict (AGL-1506): the site's and its workspace's; staff pass.
+    const locked = await lockdownRefusal({
+      request,
+      staff: decoded['staff'] === true,
+      uid: decoded.uid,
+      org: (await getOrgForHost(hostId))?.org,
+      host: host.data(),
+    })
+    if (locked) return locked
     const outcome = await handlePluginStorage(defaultPluginStorageDeps(), body, { kind: 'member', uid: decoded.uid })
     return Response.json(outcome.body, { status: outcome.status, headers: outcome.headers })
   } catch (error) {
-    if (isRefusedIdToken(error)) return Response.json({ error: 'Unauthenticated' }, { status: 401 })
+    // A refused credential is a 401, not a fault of ours (AGL-1993).
+    const unauthenticated = invalidIdTokenResponse(error)
+    if (unauthenticated) return unauthenticated
     console.error('[plugin-storage] member call failed', error)
     return Response.json({ error: 'This could not be saved. Try again.' }, { status: 500 })
   }

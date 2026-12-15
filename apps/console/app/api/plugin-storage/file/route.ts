@@ -15,6 +15,12 @@
  * limitations under the License.
  */
 
+// lockdown-423: exempt — a read of one file by its record's id and its own,
+// both random, with no workspace session behind it; the shared handler
+// refuses it with a 423 while the SITE is locked (`pluginFilesLocked` in
+// libs/tenant/data/admin/src/lib/server/plugin-storage-deps.ts, which reads
+// getSiteLockdown), on the terms the site's media stops.
+
 import { pluginStorageFileResponse } from '@aglyn/tenant-data-admin/server/plugin-storage'
 import { defaultPluginStorageDeps } from '@aglyn/tenant-data-admin/server/plugin-storage-deps'
 

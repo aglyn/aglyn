@@ -76,6 +76,8 @@ export interface PluginStorageDeps {
   uploads(): Promise<PluginStorageUploads>
   /** Whether the site runs this plugin now. */
   pluginAllowed(hostId: string, pluginId: string): Promise<boolean>
+  /** Whether a lock on the site stops its files being served, as it stops its media. */
+  siteLocked(hostId: string): Promise<boolean>
   now(): number
   /** A record id: random, URL-safe, at least 20 characters. */
   newRecordId(): string
@@ -455,6 +457,9 @@ export async function pluginStorageFileResponse(deps: PluginStorageDeps, url: UR
   if (record.staff && !record.published) return notFound()
   const file = storedFiles(record).find(([id]) => id === fileId)?.[1]
   if (!file || !(await deps.pluginAllowed(hostId, record.pluginId))) return notFound()
+  if (await deps.siteLocked(hostId)) {
+    return new Response('This site is paused.', { status: 423, headers: { 'Cache-Control': 'no-store' } })
+  }
   const uploads = await deps.uploads()
   const stream = uploads.stream(visitorUploadFinalPath(pluginRecordScope(hostId, record.pluginId, recordId), fileId))
   return new Response(Readable.toWeb(stream as Readable) as ReadableStream, { status: 200, headers: fileHeaders(file) })

@@ -15,6 +15,10 @@
  * limitations under the License.
  */
 
+// lockdown-423: via libs/tenant/data/admin/src/lib/server/plugin-storage-deps.ts
+// `pluginFilesLocked` reads `getSiteLockdown` and stops the bytes on the terms
+// the site's media stops (`lockdownStopsMediaDelivery`).
+
 import { pluginStorageFileResponse } from '@aglyn/tenant-data-admin/server/plugin-storage'
 import { defaultPluginStorageDeps } from '@aglyn/tenant-data-admin/server/plugin-storage-deps'
 
