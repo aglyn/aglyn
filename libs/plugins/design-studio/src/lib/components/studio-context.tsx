@@ -1,0 +1,130 @@
+/**
+ * @license
+ * Copyright 2026 Aglyn LLC
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import {
+  definePluginServiceContract,
+  pluginStorageFor,
+  resolvePluginService,
+  type PluginRecordView,
+  type PluginStorage,
+} from '@aglyn/aglyn'
+import { createContext, useContext } from 'react'
+import { STORAGE_PLUGIN_ID } from '../constants/bundle-common'
+import type { DesignData, DesignZoneValue } from '../model/design'
+import type { DesignTemplateData, DesignView } from '../model/template'
+
+/*==========================================
+ * WHAT EVERY DESIGN STUDIO ELEMENT READS (AGL-4288).
+ *
+ * The Design Studio container holds the design; every piece inside it (the
+ * preview, the view switcher, each field, the save button, My designs) is
+ * its own element that reads this context, so a store lays the studio out
+ * however it likes on the canvas.
+ *=========================================*/
+
+/** The product the Design Studio sits in, as commerce's storefront service answers it. */
+export interface StudioProduct {
+  hostId: string
+  dataHostId: string
+  productId: string
+  productName: string
+  variantId: string | null
+  options: Record<string, string>
+  /** Add-ons chosen, by group name (absent from an older commerce). */
+  addOns?: Record<string, string[]>
+  ready: boolean
+}
+
+interface StorefrontProductService {
+  useProduct(): StudioProduct | null
+  useLineExtensionSource(
+    source: { pluginId: string; prepare: () => Promise<{ pluginId: string; ref: string } | null> } | null,
+  ): void
+}
+
+/**
+ * Commerce's storefront service, by its id: a plugin never imports another
+ * plugin, so the contract is declared here with the same id and setting.
+ */
+export const STOREFRONT_PRODUCT_CONTRACT = definePluginServiceContract<StorefrontProductService>(
+  'commerce.storefrontProduct',
+  { multiple: false },
+)
+
+export function storefrontProductService(): StorefrontProductService | null {
+  return resolvePluginService(STOREFRONT_PRODUCT_CONTRACT) ?? null
+}
+
+/** A file the shopper sent, as the studio knows it. */
+export interface StudioFile {
+  id: string
+  name: string
+  contentType: string
+  url: string
+  /** What to tell the shopper about how it will print, when anything. */
+  warning?: string
+}
+
+export type StudioStatus = 'loading' | 'ready' | 'no-template' | 'no-product' | 'failed'
+
+export interface StudioState {
+  status: StudioStatus
+  /** Why the studio cannot be used, in words a person reads. */
+  message?: string
+  /** On the Besigner canvas: nothing is saved or bought. */
+  sample: boolean
+  storage: PluginStorage | null
+  product: StudioProduct | null
+  templateRecord: PluginRecordView | null
+  template: DesignTemplateData | null
+  /** The views the shopper's choices show, and the one in front. */
+  views: DesignView[]
+  view: DesignView | null
+  setView(viewId: string): void
+  design: DesignData | null
+  setZoneValue(zoneId: string, value: DesignZoneValue): void
+  setLogoRights(confirmed: boolean): void
+  setTitle(title: string): void
+  /** The files the design holds, by id. */
+  files: Record<string, StudioFile>
+  /** Sends a file for a zone; answers an error to show, or null. */
+  upload(zoneId: string, file: File): Promise<string | null>
+  removeFile(zoneId: string, fileId: string): void
+  /** What stops the design being bought, first thing first. */
+  problems: string[]
+  /** Saves to My designs; answers an error to show, or null. */
+  save(): Promise<string | null>
+  saving: boolean
+  savedAt: number | null
+  /** The design record, once saved. */
+  recordId: string | null
+  /** Opens one of My designs. */
+  open(record: PluginRecordView): void
+  /** Draws the view in front as a PNG, for the cart's picture. */
+  registerSnapshot(snapshot: (() => Promise<Blob | null>) | null): void
+}
+
+export const StudioContext = createContext<StudioState | null>(null)
+
+export function useStudio(): StudioState | null {
+  return useContext(StudioContext)
+}
+
+/** The plugin's storage on a site. */
+export function studioStorage(hostId: string): PluginStorage | null {
+  return hostId ? pluginStorageFor(hostId, STORAGE_PLUGIN_ID) : null
+}

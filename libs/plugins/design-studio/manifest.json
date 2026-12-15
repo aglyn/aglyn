@@ -11,7 +11,17 @@
   },
   "contributes": {
     "site": {
-      "components": []
+      "components": [
+        "aglyn.design-studio.studio",
+        "aglyn.design-studio.preview",
+        "aglyn.design-studio.views",
+        "aglyn.design-studio.fields",
+        "aglyn.design-studio.rights",
+        "aglyn.design-studio.checklist",
+        "aglyn.design-studio.summary",
+        "aglyn.design-studio.save",
+        "aglyn.design-studio.my-designs"
+      ]
     },
     "console": {
       "routes": [

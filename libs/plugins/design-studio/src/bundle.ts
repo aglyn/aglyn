@@ -16,6 +16,7 @@
  */
 
 import { registerDesignStudioConsole } from './lib/console'
+import { registerDesignStudioSite } from './lib/site'
 
 /**
  * The marketplace bundle's entry (AGL-4288). The host runs it once the bundle
@@ -23,5 +24,6 @@ import { registerDesignStudioConsole } from './lib/console'
  * templates, and on the site, where its elements are placed.
  */
 export function register(): void {
+  registerDesignStudioSite()
   registerDesignStudioConsole()
 }

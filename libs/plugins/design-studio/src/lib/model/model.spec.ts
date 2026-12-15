@@ -17,6 +17,7 @@
 
 import { artworkWarning, printDpi, svgArtworkReport } from './artwork'
 import { cleanDesign, designFileIds, designProblems, designSummary } from './design'
+import { recolorSvg } from './recolor'
 import { cleanDesignTemplate, templateForProduct, visibleViews, visibleZones } from './template'
 
 /** A canopy tent: the roof always, the walls only when walls are chosen, sizes by variant. */
@@ -150,5 +151,16 @@ describe('add-on choices (AGL-4288)', () => {
     expect(visibleViews(canopy, { Walls: ['Half', 'Flag'] }).map((view) => view.id)).toContain('wall')
     expect(visibleViews(canopy, { Walls: [] }).map((view) => view.id)).not.toContain('wall')
     expect(cleanDesign({ choices: { Walls: ['Full', ''], Size: '10x10' } }, canopy).choices).toEqual({ Walls: ['Full'], Size: '10x10' })
+  })
+})
+
+
+describe('color fills (AGL-4288)', () => {
+  it('fills the named parts and leaves the rest', () => {
+    const svg = '<svg><path id="base" fill="#fff" d="M0"/><g id="trim" style="stroke:red;fill:blue"><path d="M1"/></g><path id="other" fill="#111"/></svg>'
+    const out = recolorSvg(svg, { base: '#c2560c', trim: '#000000', 'bad"id': '#000000' })
+    expect(out).toContain('<path id="base" d="M0" fill="#c2560c"/>')
+    expect(out).toContain('<g id="trim" style="stroke:red;" fill="#000000">')
+    expect(out).toContain('<path id="other" fill="#111"/>')
   })
 })
