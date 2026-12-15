@@ -18,6 +18,7 @@
 import type { Detail } from './components/product-page-model'
 import { readCartAdd, resolveCartAdd, type CartAddValue } from './embed-handoff'
 
+// As `/api/commerce/product` answers: website groups only, without their `online` flag.
 const PRODUCT: Detail = {
   id: 'kit',
   name: 'Custom Kit',
@@ -29,14 +30,13 @@ const PRODUCT: Detail = {
     { id: 'v-m', options: { Size: 'M' }, priceUsd: 189, soldOut: true },
   ],
   modifierGroups: [
-    { id: 'g-fit', name: 'Fit', min: 0, max: 1, online: true, options: [{ id: 'o-youth', name: 'Youth', priceCents: 0 }] },
+    { id: 'g-fit', name: 'Fit', min: 0, max: 1, options: [{ id: 'o-youth', name: 'Youth', priceCents: 0 }] },
     {
       id: 'g-name',
       name: 'Name',
       kind: 'text',
       min: 0,
       max: 1,
-      online: true,
       options: [{ id: 'o-name', name: 'Name', priceCents: 0 }],
     },
   ],

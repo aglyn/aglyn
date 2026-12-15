@@ -27,8 +27,9 @@ import {
   MAX_WRITE_IN_LENGTH,
   modifierGroupIsWriteIn,
   modifierLineText,
-  resolveWebsiteLineModifiers,
-  websiteModifierGroups,
+  productModifierGroups,
+  quotedPickWebsiteProblem,
+  resolveLineModifiers,
   type ModifierSelection,
 } from './model/product-modifiers'
 import { addToCart } from './utils/add-to-cart'
@@ -156,7 +157,10 @@ export function resolveCartAdd(
   if (variant.priceUsd === null) return { ok: false, message: `${product.name} isn’t for sale yet.` }
   if (variant.asksUseDate) return { ok: false, message: `Choose the day for ${product.name} on its product page.` }
 
-  const groups = websiteModifierGroups(product)
+  // The product route sends only the groups shown on the website, without
+  // their `online` flag, so they are read as delivered — as the product page
+  // reads them — never filtered again here.
+  const groups = productModifierGroups(product)
   const selection: ModifierSelection[] = []
   for (const [name, picks] of Object.entries(value.choices)) {
     const group = groups.find((entry) => same(entry.name, name) && !modifierGroupIsWriteIn(entry))
@@ -196,7 +200,7 @@ async function prepareCartAdd(raw: unknown, context: EmbedHandoffContext): Promi
   const resolved = resolveCartAdd(value, product)
   if ('message' in resolved) return { ok: false, error: 'invalid', message: resolved.message }
   const { variant, selection } = resolved
-  const priced = resolveWebsiteLineModifiers(product, selection, variant.id)
+  const priced = resolveLineModifiers(product, selection, variant.id, { quotedProblem: quotedPickWebsiteProblem })
   if (!priced.ok) return { ok: false, error: 'invalid', message: priced.error ?? 'These choices don’t fit this item.' }
 
   const unitCents = Math.round((variant.priceUsd ?? 0) * 100) + priced.extraCents
