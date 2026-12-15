@@ -9,6 +9,18 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.48.1 — 2026-12-15
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/ccd2ed480...v1.48.1)
+
+### Fixed
+
+- **billing:** a workspace that paid its year up front can choose the yearly plan paid monthly, and the monthly payments start when the paid year ends. Nothing changes unless they choose it ([AGL-4286](https://linear.app/aglyn/issue/AGL-4286))
+- **billing:** the cancel flow offers the yearly plan paid monthly before the discount ([AGL-4286](https://linear.app/aglyn/issue/AGL-4286))
+- **pricing:** the pricing page record names the yearly plan paid monthly on the Starter and Pro cards and in the FAQ ([AGL-4286](https://linear.app/aglyn/issue/AGL-4286))
+
+1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
+
 ## v1.48.0 — 2026-12-14
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.47.0...v1.48.0)
