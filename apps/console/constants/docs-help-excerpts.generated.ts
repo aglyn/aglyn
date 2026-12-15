@@ -128,6 +128,7 @@ export const DOCS_HELP_EXCERPTS = {
   emailCampaigns: 'Campaigns to audiences built from your contacts. Campaign email starts at Pro and needs a sending domain of the site\'s own; receipts and account email send on every plan.',
   emailPlatforms: 'Keep your contacts and their unsubscribes in step with your own Mailchimp, Klaviyo or Omnisend account, both ways, and send your orders to Klaviyo and Omnisend for their abandoned-cart and post-purchase flows.',
   emailTemplates: 'Keep the letters your team sends from a record — templates that fill in the subject and the message, snippets that drop in a paragraph, and merge fields that fill in the person\'s name, their company, the deal and you.',
+  embedHandOff: 'How a builder or configurator running in a Custom HTML embed hands a finished design to the page, which adds it to the cart and sends a form with its files once the shopper confirms.',
   enterprise: 'What the Custom plan, once labeled Enterprise, adds — white-label, single sign-on, a dedicated support commitment, and the security material a procurement review asks for.',
   errorScreens: 'Replace the generic 404/401/403/503 pages with branded ones you design.',
   events: 'Keep a schedule of events in the console and publish the ones you choose to any page, with search-engine event markup.',
