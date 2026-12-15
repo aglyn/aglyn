@@ -168,6 +168,33 @@ were kept beside them as `history · Pricing … · storage per site (before
 on that one row rather than re-extracted, and the `FRAME_STALE_CELLS` entry and
 the row's `frameLabel` are gone.
 
+### 2026-12-15 — the yearly plan paid monthly is named on the page
+
+AGL-4286 added a third way to pay for Starter and Pro: the yearly price,
+charged month by month on a 12-month commitment. No price moved, so surfaces
+1 to 6 are untouched; the page, the calculator and the frames gained wording.
+
+Surface #7 was republished on 2026-12-15 to version `vottbzLrnF` (was
+`oG28Eryd81`): four stored text nodes. The Annual tab's sub-line on the Starter
+and Pro cards now reads "$192 billed yearly, or $16 a month for 12 months" and
+"$588 billed yearly, or $49 a month for 12 months"; the FAQ answers under
+"Monthly or annual billing?" and "Can I change or cancel anytime?" say what the
+commitment is and that canceling stops the renewal while the plan bills to the
+end of the term. The calculator page (`DLvsEL-aO-`) went to version
+`WOaK1E0cGt` (was `4_4TGvoHVm`): its Billing help line names both ways to pay
+the yearly price. Its figures did not change, because the option costs each
+month what the yearly plan already showed.
+
+The page went out together with the `release_yearly_paid_monthly` flag being
+turned on for every workspace, so it never offered a way to pay that Billing
+did not. A workspace that had already paid for its year up front was given a
+per-workspace override keeping the option off for it.
+
+Surface #8 was edited the same day: the same four strings in the Pricing
+frames, with the frames as they stood kept beside them as history. The frames
+were otherwise current, so `copy-*.json` was patched on those four strings
+rather than re-extracted.
+
 ### 2026-10-01 — republished AHEAD of billing, and the rule that makes that safe
 
 When a price rises — or a band shrinks, which is the same thing — the page goes
