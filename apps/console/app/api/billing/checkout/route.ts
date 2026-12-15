@@ -40,7 +40,10 @@ import {
   readOrgBilling,
   resolveOrgMembership,
 } from '@aglyn/tenant-data-admin'
-import { commitmentOfferedTo } from '../../../../utils/server/subscription-commitment'
+import {
+  COMMITMENT_DEFAULT_MESSAGE,
+  commitmentOfferedTo,
+} from '../../../../utils/server/subscription-commitment'
 import {
   INTERNAL_TRAFFIC_PARAM,
   INTERNAL_TRAFFIC_VALUE,
@@ -50,6 +53,7 @@ import {
   COMMITMENT_MONTHS,
   COMMITMENT_TERMS_VERSION,
   billingTermInterval,
+  commitmentDefaultOutstanding,
   parseBillingTerm,
   type BillingTerm,
 } from '@aglyn/aglyn/app-utils/billing-term'
@@ -783,6 +787,18 @@ async function handler(request: Request): Promise<Response> {
     // subscribe, and only that.
     const billing = await readOrgBilling(orgId)
     const existingCustomerId = billing.stripeCustomerId as string | undefined
+    // A commitment that ended early for non-payment is not started again by
+    // the customer while its term is still running (AGL-4286). Staff can.
+    if (
+      billingTerm === 'yearMonthly' &&
+      decoded['staff'] !== true &&
+      commitmentDefaultOutstanding(billing.subscription, Date.now())
+    ) {
+      return Response.json(
+        { error: COMMITMENT_DEFAULT_MESSAGE, code: 'commitment_default_outstanding' },
+        { status: 409 },
+      )
+    }
 
     // One workspace, one subscription (AGL-1697). This route opens a
     // `mode: subscription` session and never asked whether the org already

@@ -1181,6 +1181,21 @@ export interface OrgSubscription {
     termsVersion?: string | null
   } | null
   /**
+   * A commitment that ended early because the payments stopped (AGL-4286):
+   * Stripe gave up on a failed installment, or the payment was disputed,
+   * before the 12-month term ran out. `termEndsAt` is the end of the term
+   * that was cut short, `paymentsLeft` the installments it still had. Written
+   * by the webhook on the deleted event and never cleared by a later
+   * subscription: it stops mattering by itself once `termEndsAt` has passed
+   * (`commitmentDefaultOutstanding`).
+   */
+  commitmentDefault?: {
+    termEndsAt: string
+    endedAt: string
+    reason: string
+    paymentsLeft: number
+  } | null
+  /**
    * The renewal is cancelled: the plan ends at the period end (AGL-532).
    * Written by `/api/billing/subscription` and by the webhook.
    */

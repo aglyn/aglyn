@@ -116,6 +116,27 @@ export function subscriptionCommitment(
 }
 
 /** Whether the subscription is set to end, by either of Stripe's two fields. */
+/**
+ * The end of the 12-month term (ms) when the subscription is inside one and
+ * not in its final period, else `null`. The one question every "may this
+ * customer get out now" check asks.
+ */
+export function committedTermEndMs(
+  subscription: StripeSubscriptionLike,
+  nowMs: number = Date.now(),
+): number | null {
+  const commitment = subscriptionCommitment(subscription, nowMs)
+  return commitment.committed && commitment.endsAtMs && !commitment.inFinalPeriod
+    ? commitment.endsAtMs
+    : null
+}
+
+/** Reasons Stripe gives for an ended subscription that mean the payments stopped. */
+export const COMMITMENT_DEFAULT_REASONS: readonly string[] = [
+  'payment_failed',
+  'payment_disputed',
+]
+
 export function hasPendingCancel(subscription: StripeSubscriptionLike): boolean {
   return subscription.cancel_at_period_end === true || !!subscription.cancel_at
 }
@@ -200,3 +221,9 @@ export async function commitmentOfferedTo(
   if (isStaff) return true
   return isServerReleaseFlagOnForOrg('release_yearly_paid_monthly', orgId)
 }
+
+/** What a customer is told when an earlier commitment ended with payments outstanding. */
+export const COMMITMENT_DEFAULT_MESSAGE =
+  'A yearly plan paid monthly on this workspace ended early with payments ' +
+  'outstanding, so it cannot be started again here. Monthly and yearly are ' +
+  'available, or contact support to set it up again.'

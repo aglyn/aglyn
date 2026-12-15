@@ -788,9 +788,9 @@ async function handler(request: Request): Promise<Response> {
         return Response.json(
           {
             error:
-              'This is the only card on file and your subscription renews ' +
-              'against it. Add another card first, or cancel the ' +
-              'subscription if you meant to stop paying.',
+              'This is the only card on file and your subscription is ' +
+              'billed against it. Add another card first, then remove ' +
+              'this one.',
           },
           { status: 409 },
         )

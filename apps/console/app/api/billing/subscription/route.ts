@@ -52,13 +52,16 @@ import {
   COMMITMENT_TERMS_VERSION,
   billingTermCadence,
   billingTermInterval,
+  commitmentDefaultOutstanding,
   commitmentEndMs,
   parseBillingTerm,
   type BillingTerm,
 } from '@aglyn/aglyn/app-utils/billing-term'
 import {
   COMMITMENT_METADATA,
+  COMMITMENT_DEFAULT_MESSAGE,
   cancelMirror,
+  committedTermEndMs,
   commitmentOfferedTo,
   cancelParams,
   clearCancelParams,
@@ -363,7 +366,17 @@ async function handler(request: Request): Promise<Response> {
         customer: String(customerId),
         return_url: returnUrl,
       })
-      if (flow === PAYMENT_METHOD_UPDATE_FLOW) {
+      // Inside a 12-month commitment the portal opens on "add a payment
+      // method" and nothing else (AGL-4286). Stripe's full portal can cancel
+      // a subscription, switch its plan and remove cards, each of which
+      // would end the commitment outside the rules this route applies.
+      const portalSubscription =
+        flow === PAYMENT_METHOD_UPDATE_FLOW
+          ? null
+          : await activeSubscription(secretKey, String(customerId))
+      const committedInTerm =
+        !!portalSubscription && committedTermEndMs(portalSubscription) !== null
+      if (flow === PAYMENT_METHOD_UPDATE_FLOW || committedInTerm) {
         // Straight to "add a payment method", with the rest of the portal
         // hidden, and back to Billing the moment it is saved rather than on
         // to the portal's home page. The new method becomes the customer's
@@ -621,6 +634,18 @@ async function handler(request: Request): Promise<Response> {
       !(await commitmentOfferedTo(orgId, isStaff))
     ) {
       return Response.json({ error: 'Not available' }, { status: 404 })
+    }
+    // A commitment that ended early for non-payment is not started again by
+    // the customer while its term is still running. Staff can.
+    if (
+      entersCommitment &&
+      !isStaff &&
+      commitmentDefaultOutstanding((await readOrgBilling(orgId)).subscription, Date.now())
+    ) {
+      return Response.json(
+        { error: COMMITMENT_DEFAULT_MESSAGE, code: 'commitment_default_outstanding' },
+        { status: 409 },
+      )
     }
     if (entersCommitment && action === 'switch' && body?.commitmentAccepted !== true) {
       return Response.json(

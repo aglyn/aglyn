@@ -108,7 +108,7 @@ jest.mock('@aglyn/tenant-data-admin', () => ({
   // (AGL-1510) has its own specs.
   featureLockdownRefusal: async () => null,
   memberHasOrgPermission: async () => true,
-  readOrgBilling: async () => ({ stripeCustomerId: 'cus_test_1' }),
+  readOrgBilling: async () => mockOrgBilling,
   resolveOrgMembership: async () => ({ orgId: 'org-1', member: { id: 'm-1' } }),
   // The checkout route resolves `release_native_checkout` through the ORG-AWARE
   // gate (AGL-2486), so this is the seam, not `getServerReleaseFlagValues`.
@@ -207,6 +207,12 @@ let warnings: unknown[][] = []
  * The route snapshots `PRICE_ENV` at module load, so env has to be in place
  * BEFORE the require — which is also why this is a require and not an import.
  */
+/** The org's billing document as `readOrgBilling` answers it. */
+let mockOrgBilling: Record<string, unknown> = { stripeCustomerId: 'cus_test_1' }
+beforeEach(() => {
+  mockOrgBilling = { stripeCustomerId: 'cus_test_1' }
+})
+
 function loadCheckout(env: Record<string, string> = {}) {
   jest.resetModules()
   process.env = { ...CLEAN_ENV, ...PLAN_PRICES, ...env } as NodeJS.ProcessEnv
@@ -374,5 +380,75 @@ describe('subscribing to a yearly plan paid monthly', () => {
     }
     // And neither consulted the option's release flag.
     expect(mockFlagOn).not.toHaveBeenCalledWith('release_yearly_paid_monthly', 'org-1')
+  })
+})
+
+describe('after a commitment ended early for non-payment (AGL-4286)', () => {
+  it('the workspace cannot start another one itself while that term is running', async () => {
+    mockOrgBilling = {
+  stripeCustomerId: 'cus_test_1',
+  subscription: {
+    status: 'canceled',
+    commitmentDefault: {
+      termEndsAt: new Date(Date.now() + 200 * 24 * 60 * 60 * 1000).toISOString(),
+      endedAt: new Date().toISOString(),
+      reason: 'payment_failed',
+      paymentsLeft: 7,
+    },
+  },
+}
+    const post = loadCheckout()
+    const response = await checkout(post, 'yearMonthly', { commitmentAccepted: true })
+    expect(response.status).toBe(409)
+    expect((await response.json()).code).toBe('commitment_default_outstanding')
+    expect(stripeWrites).toBe(0)
+  })
+
+  it('CONTROL: monthly is still sold to it', async () => {
+    mockOrgBilling = {
+  stripeCustomerId: 'cus_test_1',
+  subscription: {
+    status: 'canceled',
+    commitmentDefault: {
+      termEndsAt: new Date(Date.now() + 200 * 24 * 60 * 60 * 1000).toISOString(),
+      endedAt: new Date().toISOString(),
+      reason: 'payment_failed',
+      paymentsLeft: 7,
+    },
+  },
+}
+    const post = loadCheckout()
+    expect((await checkout(post, 'month')).status).toBe(200)
+  })
+
+  it('CONTROL: staff can set it up again, and it opens by itself once the term has passed', async () => {
+    mockOrgBilling = {
+  stripeCustomerId: 'cus_test_1',
+  subscription: {
+    status: 'canceled',
+    commitmentDefault: {
+      termEndsAt: new Date(Date.now() + 200 * 24 * 60 * 60 * 1000).toISOString(),
+      endedAt: new Date().toISOString(),
+      reason: 'payment_failed',
+      paymentsLeft: 7,
+    },
+  },
+}
+    mockVerifyIdToken.mockResolvedValue({ uid: 'u-1', email_verified: true, staff: true })
+    expect(
+      (await checkout(loadCheckout(), 'yearMonthly', { commitmentAccepted: true })).status,
+    ).toBe(200)
+
+    mockVerifyIdToken.mockResolvedValue({ uid: 'u-1', email_verified: true })
+    mockOrgBilling = {
+      stripeCustomerId: 'cus_test_1',
+      subscription: {
+        status: 'canceled',
+        commitmentDefault: { termEndsAt: new Date(Date.now() - 1000).toISOString() },
+      },
+    }
+    expect(
+      (await checkout(loadCheckout(), 'yearMonthly', { commitmentAccepted: true })).status,
+    ).toBe(200)
   })
 })
