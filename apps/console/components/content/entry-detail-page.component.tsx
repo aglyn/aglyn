@@ -243,6 +243,13 @@ type EntryEditorState = EntryEventEditorState & {
    */
   coverImageAlt: string
   /**
+   * The picture the entry's share card shows instead of its cover (AGL-4292):
+   * a poster sized for a link preview, where the cover is the page's banner.
+   * Blank shares the cover, as entries always have.
+   */
+  shareImage: string
+  shareImageAlt: string
+  /**
    * The featured video (AGL-2954), in the cover image's shape: a `media:`
    * reference to a library film, or a pasted link. Blank stores nothing.
    */
@@ -286,6 +293,8 @@ const BLANK_ENTRY_EDITOR: EntryEditorState = {
   body: '',
   coverImage: '',
   coverImageAlt: '',
+  shareImage: '',
+  shareImageAlt: '',
   coverVideo: '',
   coverVideoDuration: '',
   seoTitle: '',
@@ -318,6 +327,8 @@ const editorStateForEntry = (entry: any): EntryEditorState => ({
   body: entry.body ?? '',
   coverImage: entry.coverImage ?? '',
   coverImageAlt: entry.coverImageAlt ?? '',
+  shareImage: entry.shareImage ?? '',
+  shareImageAlt: entry.shareImageAlt ?? '',
   coverVideo: entry.coverVideo ?? '',
   coverVideoDuration: String(
     collectionEntryVideoDurationSeconds(entry.coverVideoDuration) ?? '',
@@ -771,6 +782,14 @@ export function EntryDetailPage() {
             ...(editor.coverImage.trim() && editor.coverImageAlt.trim()
               ? { coverImageAlt: editor.coverImageAlt.trim() }
               : { coverImageAlt: deleteField() }),
+            // The share card's own picture (AGL-4292), removed rather than
+            // stored blank so the card falls back to the cover.
+            ...(editor.shareImage.trim()
+              ? { shareImage: editor.shareImage.trim() }
+              : { shareImage: deleteField() }),
+            ...(editor.shareImage.trim() && editor.shareImageAlt.trim()
+              ? { shareImageAlt: editor.shareImageAlt.trim() }
+              : { shareImageAlt: deleteField() }),
             // The featured video (AGL-2954). Removed rather than stored blank,
             // so an entry without one carries no field a renderer could read
             // as a video to play.
@@ -938,7 +957,7 @@ export function EntryDetailPage() {
   // Which field the page's one picker is filling; `video` is the featured
   // video (AGL-2954), and the only target that narrows the picker.
   const [pickerTarget, setPickerTarget] = useState<
-    'cover' | 'video' | 'body' | null
+    'cover' | 'share' | 'video' | 'body' | null
   >(null)
   // Body editing mode (AGL-582): the WYSIWYG surface is the default; the raw
   // markdown textarea stays one tab away. Both edit the same markdown-lite
@@ -2117,6 +2136,52 @@ export function EntryDetailPage() {
                 size: CARD_NARROW,
                 children: (
                   <CardDisplay
+                    header={'Share image'}
+                    help={docsHelp('buildABlog', {
+                      anchor: '#entry-share-image',
+                    })}
+                    contentGutterX
+                    contentGutterY
+                    contentBordered="all"
+                  >
+                    {/* The share card's own picture (AGL-4292): a poster
+                        sized for a link preview, where the cover is the page's
+                        banner. The same field as the cover, in its words. */}
+                    <EntryCoverImageField
+                      hostId={hostId}
+                      value={editor.shareImage}
+                      alt={editor.shareImageAlt}
+                      labels={{
+                        intro:
+                          'The picture shown when this entry is shared on ' +
+                          'social media or in a message. Leave it unset to ' +
+                          'share the cover image.',
+                        empty: 'Shares the cover image',
+                        url: 'Share image URL',
+                        description: 'Share image description',
+                        preview: 'Share image preview',
+                        choose: 'Choose share image',
+                        replace: 'Replace share image',
+                      }}
+                      onValueChange={(value) =>
+                        setEditor((prev) =>
+                          prev ? { ...prev, shareImage: value } : prev,
+                        )
+                      }
+                      onAltChange={(alt) =>
+                        setEditor((prev) =>
+                          prev ? { ...prev, shareImageAlt: alt } : prev,
+                        )
+                      }
+                      onChoose={() => setPickerTarget('share')}
+                    />
+                  </CardDisplay>
+                ),
+              },
+              {
+                size: CARD_NARROW,
+                children: (
+                  <CardDisplay
                     header={'Featured video'}
                     help={docsHelp('buildABlog', {
                       anchor: '#entry-featured-video',
@@ -2457,6 +2522,20 @@ export function EntryDetailPage() {
                   { variant: 'warning', persist: false },
                 )
               }
+            } else if (pickerTarget === 'share') {
+              setEditor((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      shareImage: src,
+                      shareImageAlt:
+                        Aglyn.inheritedMediaAlt({
+                          placementAlt: prev.shareImageAlt,
+                          assetAlt: (media as { alt?: unknown }).alt,
+                        }) ?? prev.shareImageAlt,
+                    }
+                  : prev,
+              )
             } else if (pickerTarget === 'cover') {
               setEditor((prev) =>
                 prev

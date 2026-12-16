@@ -535,6 +535,8 @@ function buildMetadata(props: Props): Metadata {
       // level the image did not come from, which would describe a picture the
       // card does not show.
       sources: [
+        // The entry's own share picture first (AGL-4292), then its cover.
+        { image: entry?.shareImage, imageAlt: entry?.shareImageAlt },
         { image: entry?.coverImage, imageAlt: entry?.coverImageAlt },
         screen?.seo,
         host?.seo,

@@ -685,3 +685,32 @@ describe('the entry page stores the featured video length (AGL-3584)', () => {
     expect((await save())['coverVideoDuration']).toBe('__delete__')
   })
 })
+
+describe('the entry page stores a share image of its own (AGL-4292)', () => {
+  it('saves the picked share image and its description, beside the cover', async () => {
+    renderEntry('entry-1')
+    fireEvent.click(screen.getByRole('button', { name: 'Choose share image' }))
+    expect(mockPicker.props).toEqual(expect.objectContaining({ open: true }))
+    expect(mockPicker.props?.['kind']).toBeUndefined()
+    act(() => {
+      mockPicker.props?.['onPick'](
+        film({
+          contentType: 'image/png',
+          cdnPath: '/api/media/cdn/host-1/poster',
+          alt: 'The season poster',
+        }),
+      )
+    })
+    const payload = await save()
+    expect(String(payload['shareImage'])).toContain('poster')
+    expect(payload['shareImageAlt']).toBe('The season poster')
+  })
+
+  it('stores no share image when none is set, so the cover is shared', async () => {
+    renderEntry('entry-1')
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Renamed' } })
+    const payload = await save()
+    expect(payload['shareImage']).toBe('__delete__')
+    expect(payload['shareImageAlt']).toBe('__delete__')
+  })
+})

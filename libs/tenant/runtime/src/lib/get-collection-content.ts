@@ -115,6 +115,13 @@ export interface CollectionEntrySummary {
   /** `og:image:alt` for the cover (AGL-2417); travels WITH `coverImage`. */
   coverImageAlt?: string
   /**
+   * The share card's own picture (AGL-4292), ahead of the cover in the head;
+   * absent shares the cover.
+   */
+  shareImage?: string
+  /** `og:image:alt` for {@link shareImage}; travels WITH it. */
+  shareImageAlt?: string
+  /**
    * The featured video (AGL-2956): a media reference or a URL, a hosted
    * player's link included, in the shape `coverImage` is. See
    * `CollectionEntryRecord.coverVideo`.
@@ -172,6 +179,8 @@ function mapEntryFields(
   | 'excerpt'
   | 'coverImage'
   | 'coverImageAlt'
+  | 'shareImage'
+  | 'shareImageAlt'
   | 'coverVideo'
   | 'coverVideoDuration'
   | 'seoTitle'
@@ -206,6 +215,8 @@ function mapEntryFields(
     authorId: value['authorId'] ?? '',
     coverImage: value['coverImage'] ?? '',
     coverImageAlt: value['coverImageAlt'] ?? '',
+    shareImage: value['shareImage'] ?? '',
+    shareImageAlt: value['shareImageAlt'] ?? '',
     // Here, where both read paths pick it up, so a list card and the routed
     // entry page can each bind the featured video (AGL-2956).
     coverVideo: value['coverVideo'] ?? '',
@@ -831,6 +842,8 @@ const LIVE_ENTRY_FIELDS = [
   'authorId',
   'coverImage',
   'coverImageAlt',
+  'shareImage',
+  'shareImageAlt',
   'coverVideo',
   'coverVideoDuration',
   'seoTitle',

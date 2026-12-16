@@ -34,6 +34,23 @@ export interface EntryCoverImageFieldProps {
   onAltChange: (alt: string) => void
   /** Opens the page's ONE media picker, targeted at the cover. */
   onChoose: () => void
+  /**
+   * The field's words when it holds another image than the cover: the
+   * entry's share image (AGL-4292). The cover's own words when absent.
+   */
+  labels?: Partial<typeof COVER_LABELS>
+}
+
+const COVER_LABELS = {
+  intro:
+    'The picture shown at the top of the entry and on its share card. ' +
+    'Leave it unset and the entry publishes without one.',
+  empty: 'No cover image',
+  url: 'Cover image URL',
+  description: 'Cover image description',
+  preview: 'Cover image preview',
+  choose: 'Choose image',
+  replace: 'Replace image',
 }
 
 /**
@@ -77,6 +94,7 @@ export interface EntryCoverImageFieldProps {
  */
 export function EntryCoverImageField(props: EntryCoverImageFieldProps) {
   const { hostId, value, alt, onValueChange, onAltChange, onChoose } = props
+  const labels = { ...COVER_LABELS, ...props.labels }
   const trimmed = value.trim()
   // Stored as a `media:` reference; the preview needs the CDN path. Relative
   // is right here — the console is same-origin. Only the tenant head has to
@@ -86,8 +104,7 @@ export function EntryCoverImageField(props: EntryCoverImageFieldProps) {
   return (
     <Stack spacing={1.5}>
       <Typography variant="caption" color="text.secondary">
-        {'The picture shown at the top of the entry and on its share card. ' +
-          'Leave it unset and the entry publishes without one.'}
+        {labels.intro}
       </Typography>
       {preview ? (
         <Box
@@ -98,7 +115,7 @@ export function EntryCoverImageField(props: EntryCoverImageFieldProps) {
           // image whose alt is the very field below it, and announcing
           // something different here would describe the control rather than
           // the picture (AGL-1896).
-          alt={alt.trim() || 'Cover image preview'}
+          alt={alt.trim() || labels.preview}
           sx={{
             width: '100%',
             aspectRatio: '1200 / 630',
@@ -131,7 +148,7 @@ export function EntryCoverImageField(props: EntryCoverImageFieldProps) {
           }}
         >
           <MdiIcon path={mdiImageOutline.path} size={1.4} />
-          <Typography variant="caption">{'No cover image'}</Typography>
+          <Typography variant="caption">{labels.empty}</Typography>
         </Stack>
       )}
       {/* What to bring, said before the upload (AGL-2486). */}
@@ -140,7 +157,7 @@ export function EntryCoverImageField(props: EntryCoverImageFieldProps) {
       </Typography>
       <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
         <Button size="small" variant="outlined" onClick={onChoose}>
-          {trimmed ? 'Replace image' : 'Choose image'}
+          {trimmed ? labels.replace : labels.choose}
         </Button>
         {trimmed ? (
           <Button
@@ -160,7 +177,7 @@ export function EntryCoverImageField(props: EntryCoverImageFieldProps) {
         ) : null}
       </Stack>
       <TextField
-        label="Cover image URL"
+        label={labels.url}
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
         size="small"
@@ -177,7 +194,7 @@ export function EntryCoverImageField(props: EntryCoverImageFieldProps) {
       */}
       {trimmed ? (
         <TextField
-          label="Cover image description"
+          label={labels.description}
           placeholder="What the picture shows"
           value={alt}
           onChange={(event) =>
