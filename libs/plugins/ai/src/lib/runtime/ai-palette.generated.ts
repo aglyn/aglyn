@@ -760,6 +760,12 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
           type: 'string',
           maxLength: 200,
         },
+        handoff: {
+          type: 'boolean',
+        },
+        handoffCheckoutScreenId: {
+          type: 'string',
+        },
       },
       required: [],
       additionalProperties: false,
@@ -768,12 +774,15 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
       html: 'text',
       css: 'text',
       embedHeight: 'text',
+      handoffCheckoutScreenId: 'screen',
     },
     propFields: {
       html: 'text-field',
       css: 'text-field',
       embedMode: 'checkbox',
       embedHeight: 'text-field',
+      handoff: 'checkbox',
+      handoffCheckoutScreenId: 'screen-select',
     },
     textLimits: {
       html: 200,

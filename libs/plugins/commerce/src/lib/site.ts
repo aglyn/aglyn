@@ -39,6 +39,7 @@ import * as RelatedProducts from './components/related-products'
 import * as ReturnRequest from './components/return-request'
 import * as Wishlist from './components/wishlist'
 import { BUNDLE_ID } from './constants/bundle-common'
+import { registerCommerceEmbedHandoff } from './embed-handoff'
 
 /**
  * Commerce UI feature plugin (AGL-290): the storefront component set,
@@ -162,6 +163,10 @@ export function registerCommercePlugin(): void {
   // The canvas half only. The console registers the console half through its
   // own `console` surface, and a published page must never load console code
   // (AGL-3116): this runs on every page that places one of these elements.
+  // The embed hand-off's `cart.add` is registered first and on every call:
+  // the registry keeps the first one, and a page whose only element is an
+  // embed loads this entry for that action alone.
+  registerCommerceEmbedHandoff()
   if (Aglyn.plugins.getDependency(BUNDLE_ID)) return
   Aglyn.plugins.addDependency(
     Aglyn.defineUiFeatureBundle(

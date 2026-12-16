@@ -16,11 +16,26 @@
  */
 
 import * as Aglyn from '@aglyn/aglyn'
+import {
+  EMBED_HANDOFF_MESSAGE,
+  EMBED_HANDOFF_MIN_GAP_MS,
+  embedHandoffResult,
+  isFromFrame,
+} from '@aglyn/aglyn/plugin-manager/embed-handoff'
 import { mdiCodeTags } from '@aglyn/shared-data-mdi'
 import Box from '@mui/material/Box'
 import type { SxProps } from '@mui/material/styles'
 import Typography from '@mui/material/Typography'
-import { forwardRef, useContext } from 'react'
+import {
+  Suspense,
+  forwardRef,
+  lazy,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { BUNDLE_ID } from '../constants/bundle-common'
 import { generatePresetId } from '../utils/generate-preset-id'
 
@@ -43,6 +58,18 @@ export interface CustomHtmlProps {
   embedMode?: boolean
   /** Iframe height (px) in embed mode. */
   embedHeight?: number
+  /**
+   * Embed hand-off (off by default): the embed may ask the page to add the
+   * product below to the cart and send the form below, after the shopper
+   * confirms in the page's own sheet. See `plugin-manager/embed-handoff.ts`.
+   */
+  handoff?: boolean
+  /** The one product a hand-off may add to the cart. */
+  handoffProductId?: string
+  /** The one saved form a hand-off may send, with its files. */
+  handoffFormId?: string
+  /** Where the sheet's Checkout button goes; the site's /cart page when unset. */
+  handoffCheckoutScreenId?: string
   /**
    * Authored node styles, handed over by the renderer rather than typed
    * into an attribute — recomposed below so the Styles panel's values are
@@ -86,13 +113,98 @@ export function sanitizeCustomHtml(html: string): string {
   return Aglyn.sanitizeAuthorHtml(html)
 }
 
+// The sheet is its own chunk: a page downloads it only when its embed sends
+// a hand-off, never for an ordinary embed.
+const HandoffSheet = lazy(() => import('./custom-html-handoff-sheet'))
+
+/** One hand-off showing on the whole page at a time, whichever block it came from. */
+let handoffOpen = false
+
+/**
+ * Listens for an embed's hand-off on a published page (see
+ * `plugin-manager/embed-handoff.ts`). Only messages whose `source` is this
+ * block's own frame are read; another frame's, another tab's or the page's
+ * own scripts' are ignored without an answer. One hand-off at a time, and
+ * not sooner than a second after the last, each answered `busy` otherwise.
+ * The message is handed to the sheet, which checks it and runs nothing
+ * without the shopper's tap.
+ */
+function useEmbedHandoff(
+  live: boolean,
+  frameRef: { current: HTMLIFrameElement | null },
+): [unknown, () => void] {
+  const [pending, setPending] = useState<{ data: unknown } | null>(null)
+  const lastAt = useRef(0)
+  useEffect(() => {
+    if (!live) return
+    const onMessage = (event: MessageEvent) => {
+      if (!isFromFrame(event, frameRef.current)) return
+      const data = event.data as { aglyn?: unknown; id?: unknown } | null
+      if (!data || typeof data !== 'object' || data.aglyn !== EMBED_HANDOFF_MESSAGE) return
+      const now = Date.now()
+      if (handoffOpen || now - lastAt.current < EMBED_HANDOFF_MIN_GAP_MS) {
+        const id = typeof data.id === 'string' ? data.id.slice(0, 64) : null
+        frameRef.current?.contentWindow?.postMessage(embedHandoffResult(id, 'busy'), '*')
+        return
+      }
+      handoffOpen = true
+      lastAt.current = now
+      setPending({ data })
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [live, frameRef])
+  // A block that unmounts with a sheet open frees the page for the next one.
+  useEffect(() => () => {
+    if (pending) handoffOpen = false
+  }, [pending])
+  const close = () => {
+    handoffOpen = false
+    lastAt.current = Date.now()
+    setPending(null)
+  }
+  return [pending ? pending.data : undefined, close]
+}
+
 const CustomHtml = forwardRef<HTMLDivElement, CustomHtmlProps>(
   (props, ref) => {
-    const { html, css, embedMode, embedHeight, ...rest } = props
+    const {
+      html,
+      css,
+      embedMode,
+      embedHeight,
+      handoff,
+      handoffProductId,
+      handoffFormId,
+      handoffCheckoutScreenId,
+      ...rest
+    } = props
     // Node styles ride the renderer-merged sx; recompose (stack.ts pattern).
     const nodeSx = Array.isArray(props['sx']) ? props['sx'] : [props['sx']]
     const { hostId } = Aglyn.useSite()
     const { suppressNavigation } = useContext(Aglyn.ScreenLinkContext)
+    const frameRef = useRef<HTMLIFrameElement | null>(null)
+    // Live only on a published page (never the canvas or Preview), in embed
+    // mode, with the switch on and at least one record allowed.
+    const allowance = useMemo(
+      () => ({
+        ...(handoffProductId ? { products: handoffProductId } : {}),
+        ...(handoffFormId ? { forms: handoffFormId } : {}),
+      }),
+      [handoffProductId, handoffFormId],
+    )
+    const handoffLive = Boolean(
+      embedMode &&
+        handoff &&
+        hostId &&
+        !suppressNavigation &&
+        (handoffProductId || handoffFormId),
+    )
+    const [handoffData, closeHandoff] = useEmbedHandoff(handoffLive, frameRef)
+    const { href: checkoutHref } = Aglyn.useLinkTarget(
+      handoffCheckoutScreenId || undefined,
+      '/cart',
+    )
 
     // Same shape as typography's rich text, and fixed the same way
     // (AGL-1901): sanitized DURING render rather than in an effect. The
@@ -139,7 +251,11 @@ const CustomHtml = forwardRef<HTMLDivElement, CustomHtmlProps>(
               {'Embed (sandboxed iframe) — runs on the live site'}
             </Typography>
           ) : null}
+          {/* The sandbox is the same with the hand-off on: no
+              allow-same-origin, no top navigation, no escaping popups. The
+              hand-off adds a listener on the PAGE, not a power to the frame. */}
           <iframe
+            ref={frameRef}
             title="Embedded content"
             sandbox="allow-scripts allow-popups"
             srcDoc={html}
@@ -149,6 +265,18 @@ const CustomHtml = forwardRef<HTMLDivElement, CustomHtmlProps>(
               border: 0,
             }}
           />
+          {handoffLive && handoffData !== undefined && hostId ? (
+            <Suspense fallback={null}>
+              <HandoffSheet
+                data={handoffData}
+                frameRef={frameRef}
+                allowance={allowance}
+                hostId={hostId}
+                checkoutHref={checkoutHref || '/cart'}
+                onClose={closeHandoff}
+              />
+            </Suspense>
+          ) : null}
         </Box>
       )
     }
@@ -217,6 +345,45 @@ export const schema: Aglyn.ComponentSchema<CustomHtmlProps> = {
       description: 'Iframe height in embed mode (default 320).',
       component: Aglyn.FieldComponentType.TEXT_FIELD,
       type: 'number',
+    },
+    {
+      name: 'handoff',
+      label: 'Let this embed hand a design to the page',
+      description:
+        'Off by default. When on, the embed can ask the page to add the ' +
+        'product you pick below to the cart, and to send the form you pick ' +
+        'below with its files. Your shopper sees exactly what will happen in ' +
+        'a window from your site and taps to confirm; nothing happens ' +
+        'without that tap. The embed never sees your site or your shopper.',
+      component: Aglyn.FieldComponentType.CHECKBOX,
+      condition: { when: 'embedMode', is: true },
+    },
+    {
+      name: 'handoffProductId',
+      label: 'Product it may add to the cart',
+      description:
+        'The only product the embed can add. Its choices and write-ins are ' +
+        'matched by name and priced by your store, never by the embed.',
+      component: Aglyn.FieldComponentType.PRODUCT_SELECT,
+      condition: { and: [{ when: 'embedMode', is: true }, { when: 'handoff', is: true }] },
+    },
+    {
+      name: 'handoffFormId',
+      label: 'Form it may send',
+      description:
+        'The only form the embed can send. Files go to the form’s File ' +
+        'upload fields, with the kinds and counts you set there.',
+      component: Aglyn.FieldComponentType.FORM_SELECT,
+      condition: { and: [{ when: 'embedMode', is: true }, { when: 'handoff', is: true }] },
+    },
+    {
+      name: 'handoffCheckoutScreenId',
+      label: 'Checkout button goes to',
+      description:
+        'The page with your cart, for the Checkout button shown after an ' +
+        'item is added. Your /cart page when not set.',
+      component: Aglyn.FieldComponentType.SCREEN_SELECT,
+      condition: { and: [{ when: 'embedMode', is: true }, { when: 'handoff', is: true }] },
     },
   ],
 }
