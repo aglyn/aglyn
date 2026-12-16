@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { pluginRecordFileUrl } from '@aglyn/aglyn/app-utils/plugin-records'
 import { resolvePluginServices } from '@aglyn/aglyn/plugin-manager/plugin-services'
 import {
   LINE_EXTENSION_RESOLVER_CONTRACT,
@@ -37,7 +38,39 @@ export function lineExtensionResolverFor(pluginId: string): LineExtensionResolve
       // A resolver that cannot say is one that does not answer.
     }
   }
-  return null
+  // Nothing registered for it: the records the platform keeps for plugins
+  // (AGL-4291), which is how a marketplace plugin, with no server code of
+  // its own, puts a record on a line.
+  return pluginRecordLineResolver
+}
+
+/**
+ * A line's record from the platform's plugin storage (AGL-4291): the record
+ * must be the named plugin's, on this site, carry what a line shows of it
+ * (`line`), and, when it names a product, be for this one. The plugin must
+ * still run on the site. Its preview is one of its own files, served by the
+ * site; its text is the record's, cleaned again by the caller.
+ */
+export const pluginRecordLineResolver: LineExtensionResolver = {
+  handles: () => true,
+  async resolve(request) {
+    const stored = await import('./plugin-record-line')
+    const found = await stored.readStoredRecordLine({ hostId: request.hostId, pluginId: request.pluginId, recordId: request.ref })
+    if (!found) return null
+    if (found.line.productId && found.line.productId !== request.productId) return null
+    if (!(await stored.sitePluginAllowed(request.hostId, request.pluginId))) return null
+    const preview = found.line.previewFileId ? found.files.find((file) => file.id === found.line.previewFileId) : undefined
+    return {
+      title: found.line.title,
+      summary: found.line.summary,
+      ...(preview ? { previewUrl: pluginRecordFileUrl(request.hostId, request.ref, preview.id) } : {}),
+      files: found.files.map((file) => ({ name: file.name, contentType: file.contentType, size: file.size })),
+    }
+  },
+  async lock(request) {
+    const stored = await import('./plugin-record-line')
+    await stored.lockStoredRecord({ hostId: request.hostId, pluginId: request.pluginId, recordId: request.ref, checkoutId: request.checkoutId })
+  },
 }
 
 /**

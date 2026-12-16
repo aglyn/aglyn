@@ -18,6 +18,7 @@
 
 import type { ReactNode } from 'react'
 import ConsoleDockSlot from '../../components/console-dock-slot.component'
+import ConsolePluginStorage from '../../components/console-plugin-storage.component'
 import BesignerPluginZones from '../../components/besigner-plugin-zones.component'
 import AuthenticatedLayout from '../../components/layouts/authenticated.layout'
 
@@ -42,6 +43,8 @@ export default function EditorLayout({ children }: { children: ReactNode }) {
           provider it needs is above the route groups, in `app/providers.tsx`
           and `firebase-app.layout.tsx`. */}
       <ConsoleDockSlot />
+      {/* Plugin storage signed as the member (AGL-4291). */}
+      <ConsolePluginStorage />
     </AuthenticatedLayout>
   )
 }

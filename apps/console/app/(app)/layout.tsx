@@ -18,6 +18,7 @@
 
 import type { ReactNode } from 'react'
 import ConsoleDockSlot from '../../components/console-dock-slot.component'
+import ConsolePluginStorage from '../../components/console-plugin-storage.component'
 import AuthenticatedLayout from '../../components/layouts/authenticated.layout'
 import MainLayout from '../../components/layouts/main.layout'
 import LegalReacceptanceBanner from '../../components/legal-reacceptance-banner.component'
@@ -71,6 +72,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 the shell resolves the scope and a verdict for any release
                 flag the widget asks about, and hands them down. */}
             <ConsoleDockSlot />
+            {/* Plugin storage signed as the member (AGL-4291). */}
+            <ConsolePluginStorage />
           </MainLayout>
         </PendingInvitesProvider>
       </PlatformLockdownGate>

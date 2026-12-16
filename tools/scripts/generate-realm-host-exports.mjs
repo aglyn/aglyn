@@ -183,6 +183,7 @@ const CORE_SURFACE = [
   'app-utils/binding-tokens',
   'app-utils/plugin-connection-record',
   'plugin-manager/plugin-services',
+  'app-utils/plugin-records',
 ]
 
 function workspaceAliases() {
