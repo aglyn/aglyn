@@ -70,6 +70,8 @@ export interface ComposeCollectionContext {
    * `categoryId`s resolve to display names against it during expansion.
    */
   categories?: Aglyn.CollectionCategory[]
+  /** The collection's own entry fields (AGL-4292 follow-up). */
+  fieldDefinitions?: Aglyn.CollectionFieldDefinition[]
   /**
    * The list page the URL asked for (AGL-1321). Fills in an entries block
    * that declares `perPage` but no `page` — design time cannot know which
@@ -268,6 +270,9 @@ async function expandCollectionEntryBlocks(
           slug,
           entries: collection.entries,
           categories: collection.categories,
+          ...(collection.fieldDefinitions?.length
+            ? { fieldDefinitions: collection.fieldDefinitions }
+            : {}),
           // Only the ROUTED collection carries the URL's page (AGL-1321) — a
           // block bound to another collection must not inherit it.
           ...(collection.page ? { page: collection.page } : {}),
@@ -293,6 +298,9 @@ async function expandCollectionEntryBlocks(
           slug === collection?.slug && collection.categories
             ? collection.categories
             : fetched.categories,
+        ...(fetched.collection?.fieldDefinitions?.length
+          ? { fieldDefinitions: fetched.collection.fieldDefinitions }
+          : {}),
         ...(fetched.reachedBound ? { reachedBound: true } : {}),
       }
     }),

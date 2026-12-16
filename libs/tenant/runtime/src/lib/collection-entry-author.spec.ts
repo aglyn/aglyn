@@ -54,13 +54,27 @@ const snapshotFor = (id: string, value: Record<string, unknown>) => ({
 
 const entriesCollection = (name: string) => {
   if (name !== 'entries') throw new Error(`unexpected subcollection ${name}`)
+  // The field mask a listing read asks for (AGL-3213), honoured as Firestore
+  // honours it: a field left out of `select()` arrives absent. Without this
+  // the declared-field guard below cannot see a field the mask drops.
+  let mask: string[] | null = null
   const query = {
     where: () => query,
-    select: () => query,
+    select: (...fields: string[]) => {
+      mask = fields
+      return query
+    },
     limit: () => query,
     get: async () => ({
       docs: entryDocs.map((value) =>
-        snapshotFor(String(value['$id'] ?? 'entry'), value),
+        snapshotFor(
+          String(value['$id'] ?? 'entry'),
+          mask
+            ? Object.fromEntries(
+                Object.entries(value).filter(([key]) => mask?.includes(key)),
+              )
+            : value,
+        ),
       ),
     }),
   }
@@ -144,6 +158,8 @@ beforeEach(() => {
     slug: 'blog',
     kind: 'content',
     categories: [],
+    // The collection's own entry fields (AGL-4292 follow-up).
+    fields: [{ name: 'laps', label: 'Laps', type: 'number' }],
   }
 })
 
@@ -170,7 +186,26 @@ const publishedEntry = (extra: Record<string, unknown>) => ({
   tags: ['nextjs'],
   // An event collection's entry carries its event (AGL-4292).
   event: { startDate: '2026-03-14', venueName: 'Riverside Arena' },
+  // ...and the collection's own fields (AGL-4292 follow-up).
+  fields: { laps: 12 },
   ...extra,
+})
+
+describe("the collection's own entry fields reach the loader (AGL-4292 follow-up)", () => {
+  it('carries declared values, typed, and drops what the collection no longer declares', async () => {
+    entryDocs = [publishedEntry({ fields: { laps: '12', retired: 'old value' } })]
+    const routed = await getCollectionContent({
+      hostId: HOST,
+      collectionSlug: 'blog',
+      entrySlug: 'shipping-the-export',
+    })
+    expect(routed.entry?.fields).toEqual({ laps: 12 })
+    expect(routed.collection?.fieldDefinitions).toEqual([
+      { name: 'laps', label: 'Laps', type: 'number' },
+    ])
+    const listed = await getCollectionContent({ hostId: HOST, collectionSlug: 'blog' })
+    expect(listed.entries[0]?.fields).toEqual({ laps: 12 })
+  })
 })
 
 describe('the byline reaches the loader at all (AGL-686 / AGL-2486)', () => {

@@ -252,9 +252,15 @@ export function resolveTokenLabel(
   }
 
   if (inner.startsWith('entry.')) {
-    const entry = ENTRY_TOKEN_CATALOG.find(
-      (candidate) => canonical(candidate.token) === canonical(`{{${inner}}}`),
-    )
+    const entry =
+      ENTRY_TOKEN_CATALOG.find(
+        (candidate) => canonical(candidate.token) === canonical(`{{${inner}}}`),
+      ) ??
+      // A collection's own field (AGL-4292 follow-up), which the console
+      // offers in the picker under its label.
+      (context.options ?? []).find(
+        (option) => canonical(option.token) === canonical(`{{${inner}}}`),
+      )
     return { label: entry?.label ?? inner, group: 'entry', known: Boolean(entry) }
   }
 

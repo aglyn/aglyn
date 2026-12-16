@@ -19,6 +19,7 @@ import {
   type CollectionEntryRecord,
   collectionEntryTokens,
 } from './collection-entries'
+import type { CollectionFieldDefinition } from './collection-fields'
 import { nextEventBoundaryMs, selectEventEntries } from './collection-event'
 
 /**
@@ -40,7 +41,7 @@ import { nextEventBoundaryMs, selectEventEntries } from './collection-event'
  * so copy can tell the two cases apart.
  */
 export const NEXT_EVENT_TOKEN_PATTERN =
-  /\{\{\s*next\.([a-z0-9][a-z0-9_-]*)\.([A-Za-z]+)\s*\}\}/g
+  /\{\{\s*next\.([a-z0-9][a-z0-9_-]*)\.([A-Za-z][A-Za-z0-9]*)\s*\}\}/g
 
 /**
  * The fields a picker offers for "the next event" of a collection, in the
@@ -87,19 +88,21 @@ export function nextEventTokenSlugs(value: unknown, into = new Set<string>()): S
 /**
  * The next upcoming entry of one collection, as the values its tokens read:
  * every `{{entry.*}}` value keyed by the bare field name, plus `exists`.
- * `null` when nothing is ahead.
+ * `null` when nothing is ahead. The collection's own fields (AGL-4292
+ * follow-up) ride along: `{{next.races.raceClass}}`.
  */
 export function nextEventValues(
   slug: string,
   entries: readonly CollectionEntryRecord[],
   now: number,
   timeZone?: string,
+  fieldDefinitions?: readonly CollectionFieldDefinition[],
 ): Record<string, string> | null {
   const [next] = selectEventEntries(entries, 'next', now, timeZone)
   if (!next) return null
   const values: Record<string, string> = { exists: 'true' }
   for (const [key, value] of Object.entries(
-    collectionEntryTokens(next, slug, undefined, timeZone),
+    collectionEntryTokens(next, slug, undefined, timeZone, fieldDefinitions),
   )) {
     if (key.startsWith('entry.')) values[key.slice('entry.'.length)] = value
   }
