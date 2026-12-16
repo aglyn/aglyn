@@ -590,6 +590,19 @@ export const PUBLISHED_ON_IN_PRODUCTION: Partial<
   // release_assist and release_ai_generative left this list on 2026-10-09,
   // when their defaults turned ON, so nothing here overrides an OFF default
   // for them any more.
+
+  // AGL-4286. Published ON for every workspace on 2026-12-15, the day after
+  // the Terms of Service that describe the commitment went live.
+  release_yearly_paid_monthly: {
+    templateVersion: 19,
+    publishedAt: '2026-12-15',
+    publishedValue:
+      '{"enabled":true,"rolloutPercent":0,"note":"AGL-4286 on for everyone"}',
+    defaultStaysOff:
+      'Entering a 12-month commitment is a billing promise. The default stays OFF so an unreachable Remote Config can only hide the option, never offer it.',
+    precondition:
+      'Terms of Service 4.33, which describe a yearly plan paid monthly, were published (Legal v28).',
+  },
 }
 
 /** Every flag whose in-repo default (and seeded Remote Config value) is OFF. */

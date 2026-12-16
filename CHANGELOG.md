@@ -9,6 +9,55 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.50.0 — 2026-12-16
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/e0cb27702...v1.50.0)
+
+### Added
+
+- **commerce:** line extensions, an order-line zone and a storefront product service ([AGL-4289](https://linear.app/aglyn/issue/AGL-4289))
+
+### Fixed
+
+- **docs:** pages keep their own share card after scripts run; console sign-in links preview with a card (#3112)
+- **billing:** the plan change confirm names the plan by its label ([AGL-4286](https://linear.app/aglyn/issue/AGL-4286))
+- **commerce:** the order line's extensions in the native contracts ([AGL-4289](https://linear.app/aglyn/issue/AGL-4289))
+
+### Documentation
+
+- **billing:** yearly paid monthly is available to every workspace ([AGL-4286](https://linear.app/aglyn/issue/AGL-4286))
+
+<details>
+<summary>Also in this release: 2 test</summary>
+
+- **billing:** record yearly paid monthly as published on; confirm test reads plan labels ([AGL-4286](https://linear.app/aglyn/issue/AGL-4286))
+- **commerce:** declare the order dialog's design preview in the image-sink inventory ([AGL-4289](https://linear.app/aglyn/issue/AGL-4289))
+
+</details>
+
+## v1.49.0 — 2026-12-15
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.48.1...v1.49.0)
+
+### Added
+
+- **embeds:** an embed hands a design to the page after the shopper confirms ([AGL-4290](https://linear.app/aglyn/issue/AGL-4290))
+
+### Fixed
+
+- **embeds:** read a product's website groups as the product route sends them ([AGL-4290](https://linear.app/aglyn/issue/AGL-4290))
+
+### Performance
+
+- **embeds:** keep the hand-off gate off every published page ([AGL-4290](https://linear.app/aglyn/issue/AGL-4290))
+
+<details>
+<summary>Also in this release: 1 chore</summary>
+
+- **ai:** regenerate the AI palette for the embed hand-off settings ([AGL-4290](https://linear.app/aglyn/issue/AGL-4290))
+
+</details>
+
 ## v1.48.1 — 2026-12-15
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/ccd2ed480...v1.48.1)
