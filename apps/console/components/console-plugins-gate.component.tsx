@@ -125,8 +125,9 @@ export function useEnabledPluginIds(): string[] {
   // The marketplace installs loaded for this workspace, under every id they
   // answer to (AGL-4291): a bundle's nav tab and page are registered under
   // its manifest id or identity, which the enabled set never names.
-  const { orgId } = useCurrentOrg()
-  const realmIds = useLoadedRealmPluginIds(namedOrg ? orgId : null)
+  // The named workspace's id, from the membership already in hand: a
+  // `useCurrentOrg()` here opens one more org listener per caller.
+  const realmIds = useLoadedRealmPluginIds(namedOrg?.$id ?? null)
   return useMemo(
     () =>
       namedOrg
