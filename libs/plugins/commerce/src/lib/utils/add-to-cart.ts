@@ -22,6 +22,7 @@ import {
 } from '@aglyn/aglyn/app-utils/analytics-events'
 import { recordSiteJourneyStep } from '@aglyn/aglyn/app-utils/site-journey'
 import { CART_UPDATED_EVENT } from '../constants/cart-events'
+import type { CartLineExtension } from '../model/line-extensions'
 import type { ModifierSelection } from '../model/product-modifiers'
 
 export interface AddToCartRequest {
@@ -38,6 +39,11 @@ export interface AddToCartRequest {
    * server checks them against the product and prices them.
    */
   modifiers?: ModifierSelection[]
+  /**
+   * Records other plugins keep about the line (AGL-4289), references only:
+   * the server asks each owner what it shows and refuses one it cannot find.
+   */
+  extensions?: CartLineExtension[]
   /** The GA4 line: product id (never the variant's), name, price, quantity. */
   item: AnalyticsItem
   /** Told the server's reason when it refuses the line, e.g. a choice now required. */
@@ -52,7 +58,7 @@ export interface AddToCartRequest {
  * server took the line; the server prices it, never the caller.
  */
 export async function addToCart(request: AddToCartRequest): Promise<boolean> {
-  const { hostId, siteFetch, productId, variantId, quantity, useDayKey, modifiers, item } = request
+  const { hostId, siteFetch, productId, variantId, quantity, useDayKey, modifiers, extensions, item } = request
   const response = await siteFetch('/api/commerce/cart', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -64,6 +70,7 @@ export async function addToCart(request: AddToCartRequest): Promise<boolean> {
       quantity,
       ...(useDayKey ? { useDayKey } : {}),
       ...(modifiers?.length ? { modifiers } : {}),
+      ...(extensions?.length ? { extensions } : {}),
     }),
   }).catch(() => null)
   if (!response?.ok) {

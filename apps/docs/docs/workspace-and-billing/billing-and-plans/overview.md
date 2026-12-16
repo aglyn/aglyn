@@ -70,8 +70,7 @@ Above the plan cards you choose how to pay for a paid plan:
 
 #### Yearly, paid monthly {#yearly-paid-monthly}
 
-**Yearly, paid monthly is rolling out**, so your workspace may not have it yet.
-Where it is on, it shows as a third choice beside **Monthly** and **Yearly**, on
+**Yearly, paid monthly** is a third choice beside **Monthly** and **Yearly**, on
 **Starter** and **Pro**.
 
 You get the lower yearly price without paying for the year up front. In return you
@@ -86,6 +85,12 @@ agree to stay for 12 months:
   and keeps billing each month until the term ends, then it ends and is not renewed.
   See [Canceling a yearly plan paid monthly](downgrading-and-canceling.md#yearly-paid-monthly).
 - **At the end of the 12 months** it renews for another 12, unless you cancel first.
+- **If you already paid for a year up front**, you can still choose it. Choose
+  **Yearly, paid monthly** above the plan cards, then **Pay monthly from** and the
+  date on your current plan. Nothing is charged that day and nothing is refunded:
+  the year you paid for runs to its end, and your monthly payments and the 12 months
+  start on that date. Until then, **Keep my current plan** undoes it. Your plan never
+  moves to monthly payments unless you choose it.
 - **Moving up** a plan is allowed at any time. **Moving down** a plan, or switching to
   plain **Monthly**, waits until the last month of your term. Switching to **Yearly**
   (paid once) is allowed at any time.

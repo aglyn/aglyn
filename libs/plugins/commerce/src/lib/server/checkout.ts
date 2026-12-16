@@ -40,6 +40,11 @@ import {
 } from './carrier-shipping'
 import { readActiveMemberSession } from './membership'
 import { readStoreDay } from './store-day'
+import {
+  LINE_EXTENSION_REFUSED_MESSAGE,
+  lockLineExtensions,
+  resolveLineExtensions,
+} from './line-extensions'
 import { storeOnlineOrdersPaused } from './online-orders-paused'
 import { readClientIp } from '@aglyn/aglyn/app-utils/request-ip'
 import { POS_HARDWARE_TAX_CODE } from '../model/pos-hardware'
@@ -143,6 +148,12 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
   // The add-ons chosen on the product's page (AGL-4100), ids only: priced
   // below from the product, never from the request.
   const requestedModifiers = CommerceModel.modifierSelectionFrom(body.modifiers)
+  // Records other plugins keep about the line (AGL-4289): a shopper's design.
+  // Asked of their owners below; a request naming one we cannot keep is refused.
+  const requestedExtensions = CommerceModel.lineExtensionsFrom(body.extensions)
+  if (CommerceModel.requestNamesLineExtensions(body.extensions) && requestedExtensions.length === 0) {
+    return res.status(400).json({ error: LINE_EXTENSION_REFUSED_MESSAGE })
+  }
   const couponCode = String(body.couponCode ?? '')
     .trim()
     .toUpperCase()
@@ -307,6 +318,20 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
     const isSubscription =
       CommerceModel.resolveCheckoutBillingMode(lifted, billing) ===
       'subscription'
+    // The line's records answer for this product on this site (AGL-4289), and
+    // a subscription — billed again without the shopper — carries none.
+    if (requestedExtensions.length) {
+      if (isSubscription) {
+        return res.status(400).json({ error: 'Add this item to your cart to buy it with your design.' })
+      }
+      const details = await resolveLineExtensions(hostId, {
+        productId,
+        ...(variantId ? { variantId } : {}),
+        extensions: requestedExtensions,
+      })
+      if (!details) return res.status(400).json({ error: LINE_EXTENSION_REFUSED_MESSAGE })
+    }
+    const extensionsMetadata = CommerceModel.encodeLineExtensions(requestedExtensions)
     // Tiered product types (AGL-470): recurring subscriptions and gift
     // cards are plan entitlements (Pro and up since pricing v4, AGL-4126),
     // checked per sale — the product doc
@@ -1319,6 +1344,9 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
       // The add-ons the order line names (AGL-4100); their price is already
       // in `unitAmountCents` below.
       ...(modifiersMetadata ? { 'metadata[modifiers]': modifiersMetadata } : {}),
+      // The line's records (AGL-4289), references only; the webhook asks
+      // their owners what the order line keeps.
+      ...(extensionsMetadata ? { 'metadata[extensions]': extensionsMetadata } : {}),
       'metadata[quantity]': String(quantity),
       'metadata[feeCents]': String(feeCents),
       // Card reader hardware on the platform's own store (AGL-4038).
@@ -1566,6 +1594,10 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
     // reason: releasing here would hand the last unit to the next shopper while
     // this one still holds a payable session, which is the oversell itself.
     stockHold = null
+    // The records on the line are the ones being bought now (AGL-4289).
+    if (requestedExtensions.length) {
+      await lockLineExtensions(hostId, [{ extensions: requestedExtensions }], String(session.id ?? ''))
+    }
     // The shopper's advertising consent, for the order this session may
     // become (AGL-3694): the plugin that sends Conversions API events reports
     // the purchase only where it was granted. A no-op with no wire, with GPC,

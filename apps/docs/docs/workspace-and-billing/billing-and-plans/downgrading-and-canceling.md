@@ -113,9 +113,11 @@ before the period ends.
   while Stripe retries the charge (a past-due banner shows), and entitlements
   only drop to Free if the subscription actually lapses.
 
-### Canceling a yearly plan paid monthly {#yearly-paid-monthly}
+When you cancel a Starter or Pro plan you pay for monthly or yearly, the cancel steps
+may offer to keep your plan at the [yearly price, paid monthly](overview.md#yearly-paid-monthly)
+instead. It is only an offer: choose **No thanks, continue** to carry on canceling.
 
-**Yearly, paid monthly is rolling out**, so your workspace may not have it yet.
+### Canceling a yearly plan paid monthly {#yearly-paid-monthly}
 
 A [yearly plan paid monthly](overview.md#yearly-paid-monthly) is a 12-month commitment,
 so canceling works differently while you are inside those 12 months:

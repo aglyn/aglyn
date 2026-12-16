@@ -529,6 +529,41 @@ function healthyConsoleConfig() {
         action: bypass(),
         conditionGroup: [{ conditions: [{ type: 'path', op: 're', value: '^/favicon\\.ico$' }] }],
       },
+      // The six signed-out pages for link-preview crawlers, and their two pictures.
+      {
+        name: 'Signed-out page preview bypass',
+        id: 'rule_signed_out_preview',
+        active: true,
+        valid: true,
+        action: bypass(),
+        conditionGroup: [
+          {
+            conditions: [
+              {
+                type: 'user_agent',
+                op: 're',
+                value:
+                  'facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|WhatsApp|TelegramBot|Discordbot|Pinterest|redditbot|SkypeUriPreview|Applebot|Embedly|Iframely|Cardyb|Mastodon|GoogleImageProxy',
+              },
+              {
+                type: 'path',
+                op: 're',
+                value: '^/(signin|signup|reset-password|account-recovery|verify-email|sso)$',
+              },
+            ],
+          },
+          {
+            conditions: [
+              {
+                type: 'path',
+                op: 're',
+                value:
+                  '^/_static/images/(social/aglyn-console-social-card|brand/app-icon/light-solid-180)\\.png$',
+              },
+            ],
+          },
+        ],
+      },
       {
         name: 'Native app API bypass',
         id: 'rule_native_app_api',

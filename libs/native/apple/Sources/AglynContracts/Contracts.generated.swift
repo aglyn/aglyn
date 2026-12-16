@@ -1887,6 +1887,38 @@ public struct LabelSize: Codable, Hashable, Sendable {
   }
 }
 
+public struct LineExtensionFile: Codable, Hashable, Sendable {
+  public var contentType: String
+  public var label: String?
+  public var name: String
+  public var size: Double?
+
+  public init(contentType: String, label: String? = nil, name: String, size: Double? = nil) {
+    self.contentType = contentType
+    self.label = label
+    self.name = name
+    self.size = size
+  }
+}
+
+public struct LineExtensionView: Codable, Hashable, Sendable {
+  public var files: [LineExtensionFile]
+  public var pluginId: String
+  public var previewUrl: String?
+  public var ref: String
+  public var summary: [String]
+  public var title: String
+
+  public init(files: [LineExtensionFile], pluginId: String, previewUrl: String? = nil, ref: String, summary: [String], title: String) {
+    self.files = files
+    self.pluginId = pluginId
+    self.previewUrl = previewUrl
+    self.ref = ref
+    self.summary = summary
+    self.title = title
+  }
+}
+
 public struct ListFilterClause: Codable, Hashable, Sendable {
   public var field: String
   public var label: String?
@@ -3107,6 +3139,7 @@ public struct OrderInvoiceSendRecord: Codable, Hashable, Sendable {
 public struct OrderLineItem: Codable, Hashable, Sendable {
   public var custom: Bool?
   public var description: String?
+  public var extensions: [LineExtensionView]?
   public var fulfillmentId: String?
   public var giftCard: Bool?
   public var included: Bool?
@@ -3123,9 +3156,10 @@ public struct OrderLineItem: Codable, Hashable, Sendable {
   public var variantId: String?
   public var variantLabel: String?
 
-  public init(custom: Bool? = nil, description: String? = nil, fulfillmentId: String? = nil, giftCard: Bool? = nil, included: Bool? = nil, modifiers: [OrderLineModifier]? = nil, name: String, productId: String, productType: ProductType? = nil, quantity: Double, sku: String? = nil, supplierId: String? = nil, taxExempt: Bool? = nil, unitAmountCents: Double, useDayKey: String? = nil, variantId: String? = nil, variantLabel: String? = nil) {
+  public init(custom: Bool? = nil, description: String? = nil, extensions: [LineExtensionView]? = nil, fulfillmentId: String? = nil, giftCard: Bool? = nil, included: Bool? = nil, modifiers: [OrderLineModifier]? = nil, name: String, productId: String, productType: ProductType? = nil, quantity: Double, sku: String? = nil, supplierId: String? = nil, taxExempt: Bool? = nil, unitAmountCents: Double, useDayKey: String? = nil, variantId: String? = nil, variantLabel: String? = nil) {
     self.custom = custom
     self.description = description
+    self.extensions = extensions
     self.fulfillmentId = fulfillmentId
     self.giftCard = giftCard
     self.included = included

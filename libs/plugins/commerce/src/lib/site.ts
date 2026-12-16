@@ -39,6 +39,7 @@ import * as RelatedProducts from './components/related-products'
 import * as ReturnRequest from './components/return-request'
 import * as Wishlist from './components/wishlist'
 import { BUNDLE_ID } from './constants/bundle-common'
+import { registerStorefrontProductService } from './components/storefront-product-service'
 import { registerCommerceEmbedHandoff } from './embed-handoff'
 
 /**
@@ -167,6 +168,9 @@ export function registerCommercePlugin(): void {
   // the registry keeps the first one, and a page whose only element is an
   // embed loads this entry for that action alone.
   registerCommerceEmbedHandoff()
+  // Elements of other plugins placed inside a Product read it and attach
+  // their records to its line through this service (AGL-4289).
+  registerStorefrontProductService()
   if (Aglyn.plugins.getDependency(BUNDLE_ID)) return
   Aglyn.plugins.addDependency(
     Aglyn.defineUiFeatureBundle(

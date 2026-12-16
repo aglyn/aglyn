@@ -552,6 +552,11 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     guard: 'off-tenant',
     why: "Email catalog copy, never a tenant render (AGL-4097): the marker is the `quote.proofImages` merge token's SAMPLE, an `<img>` on the reserved example host shop.example.com that the console's Emails page shows as what the token holds. It is a documentation string compiled into the tenant email catalog; nothing renders it on a site page, and the real value comes from utils/quote-email-content.ts.",
   },
+  'libs/plugins/commerce/src/lib/components/console/order-detail-dialog.component.tsx': {
+    markers: 1,
+    guard: 'off-tenant',
+    why: "Console order dialog (AGL-4289): a line's design preview, as the line extension's resolver answered it and `cleanLineExtensionView` kept it (https or a same-site path only), shown to the merchant's staff. Never drawn on a tenant page; the IP at risk is the merchant's own.",
+  },
   'libs/plugins/commerce/src/lib/components/console/product-editor-dialog.component.tsx': {
     markers: 1,
     guard: 'off-tenant',
