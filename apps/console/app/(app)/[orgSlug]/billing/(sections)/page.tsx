@@ -1587,24 +1587,28 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
           // (AGL-4286): scheduled for the period end like a move down, but it
           // is not one, and saying "move down" of the same plan would be wrong.
           const afterPaidYear = Boolean(preview.atPeriodEnd) && !preview.downgrade
+          // The plan's name as a person reads it, never its id (AGL-4286).
+          const targetLabel = PLAN_LABELS[targetPlan] ?? targetPlan
+          const currentLabel =
+            (org?.plan && PLAN_LABELS[org.plan as keyof typeof PLAN_LABELS]) ?? org?.plan
           const accepted = await confirm({
             title: afterPaidYear
-              ? `Pay for ${targetPlan} monthly from ${effective}?`
+              ? `Pay for ${targetLabel} monthly from ${effective}?`
               : preview.downgrade
-              ? `Move down to ${targetPlan}?`
-              : `Switch to ${targetPlan}?`,
+              ? `Move down to ${targetLabel}?`
+              : `Switch to ${targetLabel}?`,
             description:
               (afterPaidYear
                 ? `Nothing is charged today, and nothing changes yet. The ` +
                   `year you have paid for runs until ${effective}. From then ` +
-                  `this organization is on ${targetPlan} at the yearly price, ` +
+                  `this organization is on ${targetLabel} at the yearly price, ` +
                   `paid monthly. You can keep your current plan any time ` +
                   `before then.`
                 : preview.downgrade
                 ? `Nothing is charged today, and nothing changes yet. You ` +
-                  `keep ${org?.plan} — and everything you've already paid ` +
+                  `keep ${currentLabel} — and everything you've already paid ` +
                   `for — until ${effective}, when this organization moves ` +
-                  `to ${targetPlan}. You can keep your current plan any ` +
+                  `to ${targetLabel}. You can keep your current plan any ` +
                   `time before then.`
                 : prorationQuote(preview, effective)) +
               // The code the figure was priced with, and what it replaces
