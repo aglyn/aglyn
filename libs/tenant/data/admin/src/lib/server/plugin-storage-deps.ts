@@ -36,6 +36,7 @@ import {
  * listing), or a built-in plugin the workspace and the site have on.
  */
 export async function sitePluginAllowed(hostId: string, pluginId: string): Promise<boolean> {
+  if (devBundlePluginIds().includes(pluginId)) return true
   const installs = await getRealmPluginInstalls({ hostId })
   if (installs.some((install) => install.pluginId === pluginId || install.identity === pluginId || install.listingId === pluginId)) {
     return true
@@ -46,6 +47,21 @@ export async function sitePluginAllowed(hostId: string, pluginId: string): Promi
     owner.org as { enabledPlugins?: string[] },
     host as { disabledPlugins?: string[]; enabledPlugins?: string[] } | null,
   ).includes(pluginId)
+}
+
+/**
+ * The plugins the DEV-ONLY realm loop loads from a local bundle (AGL-4291):
+ * they have no install, so without this a plugin author could not see their
+ * records work before publishing. Empty in a production build and without the
+ * loop's explicit opt-in (`NEXT_PUBLIC_PLUGIN_DEV=enabled`, AGL-516), the same
+ * terms the dev manifests are read on.
+ */
+export function devBundlePluginIds(env: Record<string, string | undefined> = process.env): string[] {
+  if (env['NODE_ENV'] === 'production' || env['NEXT_PUBLIC_PLUGIN_DEV'] !== 'enabled') return []
+  return (env['NEXT_PUBLIC_PLUGIN_DEV_BUNDLES'] ?? '')
+    .split(',')
+    .map((entry) => entry.split('=')[0]?.trim() ?? '')
+    .filter(Boolean)
 }
 
 /**
