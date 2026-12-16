@@ -28,11 +28,30 @@ flowchart LR
 
 ![The A/B testing tab with a draft experiment](/img/marketing-overlays/experiments-tab.png)
 
-## Announcement bar
+## Announcement bar {#announcement-bar}
 
 A **site-wide announcement bar** shows a message across every page — ideal for sales,
 notices, or launches. It's controlled centrally and gated by the marketing-overlays
 entitlement. Its text can show [variables and site details](#variables-in-copy).
+
+Pick its **Background** and **Text color** with the same color picker the Besigner uses:
+your site's theme colors first, or **Custom color** for any other. A theme color follows
+your theme, so the bar changes with it.
+
+### Follow your next event {#next-event-bar}
+
+If you run events from an [event collection](../../building-sites/site-templates/build-a-blog.md#event-collections),
+the bar can always show the next one:
+
+1. Under **Follow the next event**, pick the collection.
+2. The text starts as the event's name and dates. Add more with the buttons under the
+   text: **Event name**, **Dates**, **Start time**, **Venue** and **Price**.
+3. Leave **Link** empty to link to the event's own page, or enter another link.
+4. Under **When nothing is coming up**, choose **Show other text** and write it, or
+   **Hide the bar**.
+
+When an event ends, the bar moves to the following one on its own. You don't need to edit
+or publish anything. A scheduled bar in the overlays table has the same fields.
 
 ## Promotional popups
 

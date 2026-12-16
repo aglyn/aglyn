@@ -75,6 +75,8 @@ jest.mock('@aglyn/tenant-feature-instance', () => ({
     status: listener.status,
     fromCache: listener.fromCache,
   }),
+  // The site document the bar fields read for its theme colours (AGL-4292).
+  useFirestoreDoc: () => ({ data: undefined }),
   useHostActivityLogger: () => mockLogActivity,
   // The REAL guard, not a stub. A stub would let the write through whatever
   // the card passed it, which is the one thing this spec disproves.

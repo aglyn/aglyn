@@ -22,13 +22,19 @@ import {
   type ReusableComponentProp,
 } from '@aglyn/aglyn'
 import { describeHostTokens } from '@aglyn/aglyn/app-utils/host-tokens'
+import { isEventSchemaType } from '@aglyn/aglyn/app-utils/collection-event'
+import {
+  NEXT_EVENT_FIELDS,
+  nextEventToken,
+} from '@aglyn/aglyn/app-utils/next-event-tokens'
 import { EditorPluginConnectionsContext } from '@aglyn/aglyn/app-utils/plugin-connection-editor'
 import { BindingPickerContext, type BindingOption } from '@aglyn/besigner-ui'
-import { doc } from 'firebase/firestore'
+import { collection, doc, limit, query } from 'firebase/firestore'
 import { useParams } from 'next/navigation'
 import { useContext, useMemo } from 'react'
 import { useFirestore } from '@aglyn/tenant-feature-instance'
 import useFirestoreDoc from '../hooks/use-firestore-doc'
+import useFirestoreCollection from '../hooks/use-firestore-collection'
 import {
   bindingLookupsFromDocs,
   useHostBindingDocs,
@@ -59,6 +65,19 @@ export function BindingPickerProvider(props: BindingPickerProviderProps) {
   // by every other surface on the page.
   const { data: hostDoc } = useFirestoreDoc<any>(
     () => doc(firestore, 'hosts', hostId),
+    [firestore, hostId],
+    { idField: '$id' },
+  )
+  /**
+   * The site's event collections (AGL-4292), for "the next event" of each: a
+   * header button or footer link bound to one moves to the following event
+   * on its own. One small list per editor, the same the content pages read.
+   */
+  const { data: collectionDocs } = useFirestoreCollection<any>(
+    () =>
+      hostId
+        ? query(collection(firestore, 'hosts', hostId, 'collections'), limit(50))
+        : null,
     [firestore, hostId],
     { idField: '$id' },
   )
@@ -193,6 +212,21 @@ export function BindingPickerProvider(props: BindingPickerProviderProps) {
           : 'Not set on this site — renders as nothing',
       })
     }
+    // "The next event" of each event collection (AGL-4292).
+    for (const entry of collectionDocs ?? []) {
+      if (entry.deletedAt || !entry.slug || !isEventSchemaType(entry.schemaType)) {
+        continue
+      }
+      for (const { field, label } of NEXT_EVENT_FIELDS) {
+        options.push({
+          group: `Next event: ${entry.name || entry.slug}`,
+          groupHint:
+            'The next upcoming event. When it ends, this moves to the following one by itself.',
+          label,
+          token: nextEventToken(String(entry.slug), field),
+        })
+      }
+    }
     // Live canvas resolution (AGL-97): id keys serve resolveBindings;
     // name keys stay ONLY for typed-name normalization (normalizeBindingTokens
     // looks names up as map keys) — the retired legacy pass (AGL-194) no
@@ -213,7 +247,7 @@ export function BindingPickerProvider(props: BindingPickerProviderProps) {
       host: hostDoc,
       hostId,
     }
-  }, [variableDocs, functionDocs, connections, hostDoc, hostId, componentProps, owner])
+  }, [variableDocs, functionDocs, connections, hostDoc, collectionDocs, hostId, componentProps, owner])
 
   return (
     <BindingPickerContext.Provider value={value}>

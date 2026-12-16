@@ -760,8 +760,22 @@ export async function composeNodesWithChrome(options: {
     withEntryMeta as any,
     options.collection?.entry,
   )
+  // "The next event" anywhere on the page (AGL-4292): a header button, a
+  // footer link or a heading naming `{{next.<collection>.<field>}}` reads that
+  // collection's next upcoming entry, and the page is held only until it
+  // ends. Loaded only for a tree that names one.
+  const withNextEvent = Aglyn.nextEventTokenSlugs(withEntryAuthor).size
+    ? await (
+        await import('./collection-event-window')
+      ).resolveNextEventTokensInNodes(
+        hostId,
+        withEntryAuthor as Record<string, any>,
+        Date.now(),
+        options.timeZone,
+      )
+    : withEntryAuthor
   const bound = Aglyn.resolveNodesBindings(
-    withEntryAuthor as any,
+    withNextEvent as any,
     variables,
     functions,
   )

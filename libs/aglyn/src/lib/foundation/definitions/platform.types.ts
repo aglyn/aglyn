@@ -109,6 +109,19 @@ export interface HostAnnouncementBar {
   textColor?: string
   /** Visitors may hide the bar; hidden state re-arms when text changes. */
   dismissible?: boolean
+  /**
+   * The slug of an event collection the bar follows (AGL-4292). Its text and
+   * link may name `{{next.<slug>.*}}`, an empty link goes to the event's own
+   * page, and when the event passes the bar moves to the following one.
+   */
+  nextEventCollection?: string
+  /**
+   * What the bar says while that collection has nothing upcoming. Empty hides
+   * the bar until there is.
+   */
+  noEventText?: string
+  /** The link of {@link noEventText}; optional. */
+  noEventHref?: string
 }
 
 /**

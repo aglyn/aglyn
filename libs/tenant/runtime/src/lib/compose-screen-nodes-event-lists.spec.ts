@@ -167,3 +167,62 @@ describe('date-driven Collection Entries on a composed page (AGL-4292)', () => {
     expect(mockCapRenderWindow).not.toHaveBeenCalled()
   })
 })
+
+describe('"the next event" on any button or link (AGL-4292)', () => {
+  const header = () => ({
+    [ROOT]: { $id: ROOT, componentId: 'div', nodes: ['cta'] },
+    cta: {
+      $id: 'cta',
+      componentId: 'button',
+      pluginId: 'mui',
+      parentId: ROOT,
+      props: {
+        children: 'Next race: {{next.races.title}}',
+        href: '{{next.races.url}}',
+      },
+    },
+  })
+
+  afterEach(() => jest.restoreAllMocks())
+
+  it('binds to the next upcoming event and holds the page until it ends', async () => {
+    const nodes: any = await composeNodesWithChrome({
+      hostId: 'h1',
+      screenNodes: header() as never,
+    })
+    expect(nodes.cta.props).toMatchObject({
+      children: 'Next race: soon',
+      href: '/races/soon',
+    })
+    expect(mockCapRenderWindow).toHaveBeenCalledTimes(1)
+    expect(mockCapRenderWindow.mock.calls[0][0]).toBeLessThanOrEqual(4 * 86400 + 60)
+  })
+
+  it('moves to the following event on its own once that one has passed', async () => {
+    const real = Date.now()
+    jest.spyOn(Date, 'now').mockReturnValue(real + 5 * DAY)
+    const nodes: any = await composeNodesWithChrome({
+      hostId: 'h1',
+      screenNodes: header() as never,
+    })
+    expect(nodes.cta.props).toMatchObject({
+      children: 'Next race: later',
+      href: '/races/later',
+    })
+  })
+
+  it('renders nothing, never the token, when no event is ahead', async () => {
+    mockGetPublishedCollectionSource.mockResolvedValue({
+      collection: { slug: 'races' },
+      entries: [eventIn('past', -10)],
+      categories: [],
+      reachedBound: false,
+    })
+    const nodes: any = await composeNodesWithChrome({
+      hostId: 'h1',
+      screenNodes: header() as never,
+    })
+    expect(nodes.cta.props).toMatchObject({ children: 'Next race: ', href: '' })
+    expect(mockCapRenderWindow).not.toHaveBeenCalled()
+  })
+})

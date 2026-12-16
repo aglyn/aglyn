@@ -134,6 +134,12 @@ text screen readers announce. It is previewed at the 1200×630 crop social netwo
 apply, and it outranks the site's default [social image](../seo/overview.md#social-cards)
 when the entry is shared.
 
+### Share image {#entry-share-image}
+
+The **Share image** is the picture shown when the entry is shared on social media or in a
+message, in place of the cover. Use it for a poster made for link previews, at 1200×630.
+Leave it unset and the entry shares its cover image.
+
 ### Featured video {#entry-featured-video}
 
 The **Featured video** is the film an entry is about, played in place of the cover image
@@ -797,11 +803,31 @@ An event moves from upcoming to past on its own when it ends, with nothing to pu
 your pages refresh themselves at that moment. Put one block on **Upcoming** and another on
 **Past** for a schedule page with results below it.
 
-**Next upcoming event only** is for a "Next race" card, a button or a line of text. Put
-the card, button or text inside the block and bind it to the entry's fields. It works
-anywhere a Collection Entries element goes, including your layout, so a bar at the top of
-every page can name the next event and link to it. A Marketing overlay's text cannot bind
-to an entry yet; use a bar in your layout for this.
+**Next upcoming event only** is for a "Next race" card: put the card inside the block and
+bind it to the entry's fields.
+
+### Point any button or link at the next event {#next-event-anywhere}
+
+A button, link or line of text anywhere on your site can show the next event without a
+Collection Entries block: in your header, footer, a section or a reusable component.
+Select it, open the field's **`{x}`** button and look under **Next event: _your
+collection_**:
+
+| Field | Token |
+| --- | --- |
+| Event name | `{{next.races.title}}` |
+| Dates | `{{next.races.eventDates}}` |
+| Link to its page | `{{next.races.url}}` |
+| Venue, Price, Start time, Registration link | `{{next.races.eventVenue}}` and so on |
+
+Here `races` stands for your collection's address. Any entry field works after
+`next.<collection>.`. For example, a **Next race** button can say `{{next.races.title}}`
+and link to `{{next.races.url}}`. When that event ends, every button and link that names it
+moves to the following event on its own. You don't need to edit or publish anything. While
+nothing is coming up, these fields are blank.
+
+The [announcement bar](../../marketing-and-automation/marketing-overlays/overview.md#next-event-bar)
+can follow the next event too, with text to show while nothing is coming up.
 
 ### Lay out an event page {#event-template}
 

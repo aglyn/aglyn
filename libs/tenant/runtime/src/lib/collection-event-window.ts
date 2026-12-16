@@ -17,6 +17,7 @@
 
 import * as Aglyn from '@aglyn/aglyn/server'
 import { capRenderWindow } from '@aglyn/tenant-data-admin/render-cache'
+import { getPublishedCollectionSource } from './get-collection-content'
 
 /**
  * Holds THIS page's cache window to the moment its date-driven list next
@@ -53,7 +54,71 @@ export async function holdUntilNextEventBoundary(
       soonest = boundary
     }
   }
+  await holdUntil(soonest, now)
+}
+
+/**
+ * Caps this page's cache window at `soonest`. Floored at a minute and rounded
+ * up to it, so an event ending this second does not make a page uncacheable
+ * and pages share a handful of windows rather than one per second.
+ */
+async function holdUntil(soonest: number | undefined, now: number): Promise<void> {
   if (soonest === undefined) return
   const seconds = Math.max(60, Math.ceil((soonest - now) / 60_000) * 60)
   await capRenderWindow(seconds)
+}
+
+/**
+ * The next upcoming event of every collection `value` names in a
+ * `{{next.<collection>.<field>}}` token (AGL-4292), read once each, and this
+ * page's cache held until the soonest of them starts or ends — so a button,
+ * a heading or the announcement bar that names "the next race" moves to the
+ * following race on its own.
+ *
+ * A collection that cannot be read counts as having no upcoming event: its
+ * tokens render as nothing rather than failing the page.
+ */
+export async function readNextEventTokenValues(options: {
+  hostId: string
+  value: unknown
+  now?: number
+  timeZone?: string
+}): Promise<Aglyn.NextEventTokenValues> {
+  const slugs = [...Aglyn.nextEventTokenSlugs(options.value)]
+  if (!slugs.length) return {}
+  const now = options.now ?? Date.now()
+  const sources: Record<string, Aglyn.CollectionEntryRecord[]> = {}
+  await Promise.all(
+    slugs.map(async (slug) => {
+      try {
+        const source = await getPublishedCollectionSource({
+          hostId: options.hostId,
+          collectionSlug: slug,
+        })
+        sources[slug] = source.entries
+      } catch (error) {
+        console.error('[next-event] could not read collection', slug, error)
+        sources[slug] = []
+      }
+    }),
+  )
+  const values: Aglyn.NextEventTokenValues = {}
+  for (const slug of slugs) {
+    values[slug] = Aglyn.nextEventValues(slug, sources[slug], now, options.timeZone)
+  }
+  await holdUntil(Aglyn.nextEventTokensChangeAt(sources, now, options.timeZone), now)
+  return values
+}
+
+/** A composed tree with its next-event tokens filled in (AGL-4292). */
+export async function resolveNextEventTokensInNodes(
+  hostId: string,
+  nodes: Record<string, any>,
+  now: number,
+  timeZone?: string,
+): Promise<Record<string, any>> {
+  const values = await readNextEventTokenValues({ hostId, value: nodes, now, timeZone })
+  return Object.keys(values).length
+    ? Aglyn.resolveNodesNextEventTokens(nodes, values)
+    : nodes
 }
