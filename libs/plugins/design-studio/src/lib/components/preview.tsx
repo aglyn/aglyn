@@ -265,7 +265,7 @@ export const DesignPreview = forwardRef<HTMLDivElement, DesignPreviewProps>((pro
   }
   if (!view || !design || !template) {
     return (
-      <Box ref={ref} {...rest} sx={{ aspectRatio: '4 / 3', bgcolor: 'action.hover', borderRadius: 1, display: 'grid', placeItems: 'center', ...(rest['sx'] ?? {}) }}>
+      <Box ref={ref} {...rest} sx={[{ aspectRatio: '4 / 3', bgcolor: 'action.hover', borderRadius: 1, display: 'grid', placeItems: 'center' }, ...(Array.isArray(rest['sx']) ? rest['sx'] : [rest['sx']])]}>
         <Typography variant="body2" color="text.secondary">
           {studio.status === 'loading' ? 'Loading the design…' : studio.message ?? 'Your design shows here.'}
         </Typography>
