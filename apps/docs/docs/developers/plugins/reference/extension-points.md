@@ -101,6 +101,40 @@ both. A core file that listed any of them would be the platform holding a map
 of its plugins — a map that falls out of step the day a plugin ships something
 nobody remembered to add to it.
 
+## Element commands {#element-commands}
+
+An element offers the Interactions panel things it can do by naming them in
+its schema. A store then picks the element in a *Run an element's command*
+step and chooses one; on the page, the step sends the command to the element.
+
+```ts
+import { subscribeElementCommands } from '@aglyn/aglyn'
+
+// In the schema:
+commands: [{ id: 'next-view', label: 'Show the next side' }]
+
+// In the component, on its root element:
+useEffect(() => {
+  if (!root.current) return undefined
+  return subscribeElementCommands(root.current, (command) => {
+    if (command !== 'next-view') return false // not one of ours
+    showNextSide()
+    return true
+  })
+}, [])
+```
+
+| name | what it is |
+| -- | -- |
+| `ComponentSchema.commands` | up to 20 `{ id, label }`; `id` is lower case, `a-z0-9-`, at most 48 characters, and is what the step stores |
+| `subscribeElementCommands(element, handler)` | answers the commands sent to `element`; return `false` from `handler` for one it doesn't know. Returns the unsubscriber |
+| `dispatchElementCommand(element, command)` | sends one; returns whether the element answered |
+| `elementCommandsOf(schema)` | the commands a schema declares, cleaned |
+
+The event goes to the element the step picked and does not bubble, so each
+element that should answer a command declares it itself. Marketplace plugins
+can use all of these.
+
 ## Plugin storage {#plugin-storage}
 
 A marketplace plugin runs no code on the server, so the platform keeps its

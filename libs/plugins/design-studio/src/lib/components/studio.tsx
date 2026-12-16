@@ -24,7 +24,9 @@ import { cleanDesign, designFileIds, designProblems, designSummary, type DesignD
 import { cleanDesignTemplate, templateForProduct, visibleViews, type DesignTemplateData } from '../model/template'
 import {
   storefrontProductService,
+  studioCommandHandlers,
   studioStorage,
+  useCommandRef,
   StudioContext,
   type StudioFile,
   type StudioProduct,
@@ -373,9 +375,11 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
     registerSnapshot,
   }
 
+  const rootRef = useCommandRef(ref, studioCommandHandlers(state))
+
   return (
     <StudioContext.Provider value={state}>
-      <Box ref={ref} {...rest}>
+      <Box ref={rootRef} {...rest}>
         {children}
       </Box>
     </StudioContext.Provider>

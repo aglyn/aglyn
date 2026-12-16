@@ -29,7 +29,7 @@ import Typography from '@mui/material/Typography'
 import { forwardRef, useEffect, useState } from 'react'
 import { DESIGNS_COLLECTION } from '../constants/bundle-common'
 import { cleanDesign, designSummary, liveZones } from '../model/design'
-import { useStudio } from './studio-context'
+import { studioCommandHandlers, useCommandRef, useStudio } from './studio-context'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Rest = { [key: string]: any }
@@ -39,8 +39,9 @@ export const DesignViewSwitcher = forwardRef<HTMLDivElement, Rest>((props, ref) 
   const studio = useStudio()
   const views = studio?.views ?? []
   const sample = !studio || !views.length
+  const rootRef = useCommandRef(ref, studioCommandHandlers(studio))
   return (
-    <Box ref={ref} {...props}>
+    <Box ref={rootRef} {...props}>
       {/* Buttons, not a toggle group: a site's host shares the basic parts only. */}
       <Stack direction="row" spacing={1} role="group" aria-label="Which side to design" sx={{ flexWrap: 'wrap', gap: 1 }}>
         {(sample ? [{ id: 'front', name: 'Front' }, { id: 'back', name: 'Back' }] : views).map((view) => {
@@ -140,8 +141,9 @@ export const DesignSave = forwardRef<HTMLDivElement, DesignSaveProps>((props, re
   const { label, variant = 'outlined', ...rest } = props
   const studio = useStudio()
   const [error, setError] = useState<string | null>(null)
+  const rootRef = useCommandRef(ref, studioCommandHandlers(studio))
   return (
-    <Box ref={ref} {...rest}>
+    <Box ref={rootRef} {...rest}>
       <Stack spacing={1}>
         <Box>
           <Button

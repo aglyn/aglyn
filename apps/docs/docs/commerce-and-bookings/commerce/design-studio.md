@@ -101,6 +101,12 @@ logo must confirm before they can buy.
 Every piece is its own element: move it, style it, or delete the ones you
 don't want. Each one must sit inside the Design Studio.
 
+Want your own buttons, say big arrows on each side of the preview? Add a
+button, open its **Interactions**, and pick *When clicked → Run an element's
+command* with the Design Studio as the target. It offers **Show the next
+side**, **Show the previous side** and **Save the design**. See
+[Run an element's command](../../building-sites/besigner/interactions-and-custom-html.md#element-command-step).
+
 3. Publish the page.
 
 When the shopper presses **Add to cart** or **Buy now**, the design is saved

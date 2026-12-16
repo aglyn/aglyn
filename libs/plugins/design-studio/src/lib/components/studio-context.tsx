@@ -19,10 +19,11 @@ import {
   definePluginServiceContract,
   pluginStorageFor,
   resolvePluginService,
+  subscribeElementCommands,
   type PluginRecordView,
   type PluginStorage,
 } from '@aglyn/aglyn'
-import { createContext, useContext } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ForwardedRef } from 'react'
 import { STORAGE_PLUGIN_ID } from '../constants/bundle-common'
 import type { DesignData, DesignZoneValue } from '../model/design'
 import type { DesignTemplateData, DesignView } from '../model/template'
@@ -127,4 +128,56 @@ export function useStudio(): StudioState | null {
 /** The plugin's storage on a site. */
 export function studioStorage(hostId: string): PluginStorage | null {
   return hostId ? pluginStorageFor(hostId, STORAGE_PLUGIN_ID) : null
+}
+
+/** The commands the studio's pieces answer from the Interactions panel (AGL-4288). */
+export const STUDIO_COMMANDS = {
+  next: { id: 'next-view', label: 'Show the next side' },
+  previous: { id: 'previous-view', label: 'Show the previous side' },
+  save: { id: 'save-design', label: 'Save the design' },
+} as const
+
+/** The handlers for the studio's commands, from its state. */
+export function studioCommandHandlers(studio: StudioState | null): Record<string, () => void> {
+  const step = (by: number) => () => {
+    const views = studio?.views ?? []
+    if (!studio || views.length < 2) return
+    const at = Math.max(0, views.findIndex((view) => view.id === studio.view?.id))
+    studio.setView(views[(at + by + views.length) % views.length].id)
+  }
+  return {
+    [STUDIO_COMMANDS.next.id]: step(1),
+    [STUDIO_COMMANDS.previous.id]: step(-1),
+    [STUDIO_COMMANDS.save.id]: () => void studio?.save(),
+  }
+}
+
+/**
+ * A ref for an element's root that also answers the commands sent to it: the
+ * forwarded ref still gets the element. `handlers` may change every render.
+ */
+export function useCommandRef<T extends HTMLElement>(
+  forwarded: ForwardedRef<T>,
+  handlers: Record<string, () => void>,
+): (node: T | null) => void {
+  const [element, setElement] = useState<T | null>(null)
+  const latest = useRef(handlers)
+  latest.current = handlers
+  useEffect(() => {
+    if (!element) return undefined
+    return subscribeElementCommands(element, (command) => {
+      const run = latest.current[command]
+      if (!run) return false
+      run()
+      return true
+    })
+  }, [element])
+  return useCallback(
+    (node: T | null) => {
+      setElement(node)
+      if (typeof forwarded === 'function') forwarded(node)
+      else if (forwarded) forwarded.current = node
+    },
+    [forwarded],
+  )
 }

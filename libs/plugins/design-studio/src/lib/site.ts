@@ -42,6 +42,7 @@ import { DesignFields } from './components/fields'
 import { DesignChecklist, DesignRights, DesignSave, DesignSummary, DesignViewSwitcher, MyDesigns } from './components/pieces'
 import { DesignPreview } from './components/preview'
 import { DesignStudio } from './components/studio'
+import { STUDIO_COMMANDS } from './components/studio-context'
 
 const ICON_COLOR = '#c2185b'
 const icon = (path: string) => ({ path, sx: { color: ICON_COLOR } })
@@ -69,6 +70,8 @@ interface Element {
   container?: boolean
   attributes?: Aglyn.ComponentSchema['attributes']
   props?: Record<string, unknown>
+  /** What the Interactions panel's "Run an element's command" offers for it. */
+  commands?: ReadonlyArray<{ id: string; label: string }>
 }
 
 const ELEMENTS: Element[] = [
@@ -82,6 +85,7 @@ const ELEMENTS: Element[] = [
       'design to the line Add to cart and Buy now send.',
     iconPath: mdiPaletteOutline.path,
     container: true,
+    commands: [STUDIO_COMMANDS.next, STUDIO_COMMANDS.previous, STUDIO_COMMANDS.save],
     attributes: [
       {
         name: 'templateId',
@@ -113,6 +117,7 @@ const ELEMENTS: Element[] = [
     displayName: 'Design View Switcher',
     description: 'A button for each side or piece the shopper can design: front and back, left and right, roof and walls.',
     iconPath: mdiViewCarouselOutline.path,
+    commands: [STUDIO_COMMANDS.next, STUDIO_COMMANDS.previous],
   },
   {
     role: 'fields',
@@ -168,6 +173,7 @@ const ELEMENTS: Element[] = [
     displayName: 'Save Design',
     description: 'Saves the design so the shopper can come back to it on this device, under My Designs.',
     iconPath: mdiContentSaveOutline.path,
+    commands: [STUDIO_COMMANDS.save],
     attributes: [
       { name: 'label', description: 'The button’s words.', component: FieldComponentType.TEXT_FIELD, label: 'Words' },
       {
@@ -205,6 +211,7 @@ function schemaFor(element: Element): Aglyn.ComponentSchema {
     icon: icon(element.iconPath),
     ...(element.container ? {} : { flags: leaf }),
     attributes: element.attributes ?? [],
+    ...(element.commands ? { commands: element.commands } : {}),
   } as Aglyn.ComponentSchema
 }
 

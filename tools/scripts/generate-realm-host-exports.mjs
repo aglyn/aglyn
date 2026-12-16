@@ -187,7 +187,9 @@ const MUI_UTILS_SURFACE = ['createSvgIcon']
  *   another listing's record;
  * - the typed plugin service registry (AGL-4289), so an element reaches a
  *   service another plugin offers — the storefront product it sits in — by
- *   the contract's id, without importing that plugin.
+ *   the contract's id, without importing that plugin;
+ * - element commands (AGL-4288), so an element answers the Interactions
+ *   panel's "Run an element's command" step.
  */
 const CORE_SURFACE = [
   'aglyn',
@@ -206,6 +208,7 @@ const CORE_SURFACE = [
   'app-utils/plugin-connection-record',
   'plugin-manager/plugin-services',
   'app-utils/plugin-records',
+  'app-utils/element-commands',
 ]
 
 function workspaceAliases() {

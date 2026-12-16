@@ -667,6 +667,14 @@ export interface ComponentSchema<P = any> {
   richTextCommands?: RICH_TEXT_COMMANDS[]
 
   /**
+   * The commands this element answers (AGL-4288), offered by the Interactions
+   * panel's "Run an element's command" step once an author picks the element:
+   * `{ id: 'next-view', label: 'Show the next side' }`. The component answers
+   * them through `subscribeElementCommands` on its root element.
+   */
+  commands?: ReadonlyArray<{ id: string; label: string }>
+
+  /**
    * Feature flags
    */
   flags?: {
