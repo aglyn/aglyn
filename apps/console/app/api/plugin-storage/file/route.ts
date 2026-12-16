@@ -15,22 +15,49 @@
  * limitations under the License.
  */
 
-// lockdown-423: exempt — a read of one file by its record's id and its own,
-// both random, with no workspace session behind it; the shared handler
-// refuses it with a 423 while the SITE is locked (`pluginFilesLocked` in
-// libs/tenant/data/admin/src/lib/server/plugin-storage-deps.ts, which reads
-// getSiteLockdown), on the terms the site's media stops.
-
+import { holdsSiteKey } from '@aglyn/aglyn/app-utils/host-permissions'
+import { firebaseAdmin, getOrgForHost, lockdownRefusal } from '@aglyn/tenant-data-admin'
 import { pluginStorageFileResponse } from '@aglyn/tenant-data-admin/server/plugin-storage'
 import { defaultPluginStorageDeps } from '@aglyn/tenant-data-admin/server/plugin-storage-deps'
+import { invalidIdTokenResponse } from '../../_lib/invalid-id-token-response'
 
 export const dynamic = 'force-dynamic'
 
-/** A plugin record's file (AGL-4291): by the record's id and the file's, both random. */
+/**
+ * A plugin record's file (AGL-4291): by the record's id and the file's, both
+ * random. A member who may edit the site, signed in with a bearer token as the
+ * console's plugin storage sends one, reads staff drafts too; without one, or
+ * with one that does not hold the key, the read is a visitor's.
+ */
 export async function GET(request: Request): Promise<Response> {
+  const url = new URL(request.url)
+  const hostId = url.searchParams.get('hostId') ?? ''
+  const authorization = request.headers.get('authorization') ?? ''
+  const idToken = authorization.startsWith('Bearer ') ? authorization.slice('Bearer '.length) : ''
   try {
-    return await pluginStorageFileResponse(defaultPluginStorageDeps(), new URL(request.url))
+    let drafts = false
+    if (idToken && /^[A-Za-z0-9_-]{1,128}$/.test(hostId)) {
+      const decoded = await firebaseAdmin.app().auth().verifyIdToken(idToken)
+      const host = await firebaseAdmin.app().firestore().collection('hosts').doc(hostId).get()
+      const staff = decoded['staff'] === true
+      if (host.exists && (staff || holdsSiteKey(host, decoded.uid, 'site.edit'))) {
+        // Lockdown verdict (AGL-1506): the site's and its workspace's; staff pass.
+        const locked = await lockdownRefusal({
+          request,
+          staff,
+          uid: decoded.uid,
+          org: (await getOrgForHost(hostId))?.org,
+          host: host.data(),
+        })
+        if (locked) return locked
+        drafts = true
+      }
+    }
+    return await pluginStorageFileResponse(defaultPluginStorageDeps(), url, { drafts })
   } catch (error) {
+    // A refused credential is a 401, not a fault of ours (AGL-1993).
+    const unauthenticated = invalidIdTokenResponse(error)
+    if (unauthenticated) return unauthenticated
     console.error('[plugin-storage] file read failed', error)
     return new Response('Not available', { status: 500, headers: { 'Cache-Control': 'no-store' } })
   }

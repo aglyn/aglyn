@@ -70,6 +70,11 @@ jest.mock('../constants/console-plugin-loader', () => ({
   pluginDeclarationsReady: Promise.resolve(),
 }))
 jest.mock('../utils/realm-plugins.client', () => ({
+  // The loaded installs' ids (AGL-4291): none here, the same array every render.
+  useLoadedRealmPluginIds: (() => {
+    const none: string[] = []
+    return () => none
+  })(),
   prefetchOrgRealmInstalls: () => undefined,
   loadOrgRealmPlugins: jest.fn(async () => []),
 }))

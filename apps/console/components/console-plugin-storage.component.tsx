@@ -45,6 +45,8 @@ export default function ConsolePluginStorage() {
     const transport: PluginStorageTransport = {
       surface: 'console',
       fileUrl: pluginRecordFileUrl,
+      readFile: (hostId, recordId, fileId) =>
+        authorizedFetch(userRef.current as never, pluginRecordFileUrl(hostId, recordId, fileId)),
       async post(body) {
         const response = await authorizedFetch(userRef.current, '/api/plugin-storage', {
           method: 'POST',

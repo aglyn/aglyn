@@ -444,7 +444,12 @@ function fileHeaders(file: StoredFile): Record<string, string> {
  * the record holds it and the site runs the plugin. The two ids are the
  * permission, as a cart line's picture needs no sign-in.
  */
-export async function pluginStorageFileResponse(deps: PluginStorageDeps, url: URL): Promise<Response> {
+export async function pluginStorageFileResponse(
+  deps: PluginStorageDeps,
+  url: URL,
+  /** `drafts`: the caller is a member who may edit the site, and sees staff drafts too. */
+  options: { drafts?: boolean } = {},
+): Promise<Response> {
   const hostId = url.searchParams.get('hostId') ?? ''
   const recordId = url.searchParams.get('record')
   const fileId = url.searchParams.get('file')
@@ -454,7 +459,7 @@ export async function pluginStorageFileResponse(deps: PluginStorageDeps, url: UR
   const record = snapshot.data() as StoredRecord | undefined
   if (!record) return notFound()
   // A visitor's unpublished staff draft is not theirs to see.
-  if (record.staff && !record.published) return notFound()
+  if (record.staff && !record.published && !options.drafts) return notFound()
   const file = storedFiles(record).find(([id]) => id === fileId)?.[1]
   if (!file || !(await deps.pluginAllowed(hostId, record.pluginId))) return notFound()
   if (await deps.siteLocked(hostId)) {

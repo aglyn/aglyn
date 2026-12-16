@@ -337,6 +337,11 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     guard: 'off-tenant',
     why: "Not a sink, and never on a tenant render: the page a DNS provider sends the owner back to after one-click DNS (AGL-3963), served only by the domains plugin's console API route (`consoleApi` in plugins.config.json; the plugin registers no tenant surface). The marker is its inline <style>, a constant written in this file with no url() in it; no author or visitor string reaches it.",
   },
+  'libs/plugins/design-studio/src/lib/components/console/zone-canvas.tsx': {
+    markers: 1,
+    guard: 'off-tenant',
+    why: "Never on a tenant render: the console's Design Studio template editor (AGL-4288). The background image is the template's artwork as a `blob:` URL read from the site's plugin storage, shown to the team member drawing the zones.",
+  },
   'libs/plugins/ai/src/lib/providers/vertex-image.ts': {
     markers: 3,
     guard: 'off-tenant',

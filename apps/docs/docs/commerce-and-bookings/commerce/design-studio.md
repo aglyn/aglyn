@@ -1,0 +1,92 @@
+---
+title: Design Studio
+description: Let shoppers put names, numbers, logos and colors on your product before they buy it, from print templates you set up once.
+---
+
+# Design Studio
+
+Design Studio lets a shopper design the product they're buying, right on your
+product page. They can add a name and number to a jersey, a race number and
+sponsor logos to a car wrap, a logo and a color to a canopy tent, or wording to
+a banner. Then they add it to the cart, and the design comes with the order.
+
+It's a plugin from the Aglyn marketplace. Install **Design Studio** from
+**Marketplace** in the console, then turn it on for the site that sells these
+products.
+
+## How it fits together
+
+- A **template** is the printed artwork of one kind of product. It has a
+  **view** for each printed piece and **zones** on each view for the shopper
+  to fill. A shirt might have a front and a back, a car wrap a left and a right
+  side, a canopy a roof and walls.
+- The **product** stays your own, with its options, add-ons and prices. A
+  template never sets a price. If a second logo costs more, give the product an
+  add-on for it, the same way you charge for any other extra.
+- The **Design Studio** on the product page is where the shopper designs, made
+  of pieces you arrange in the site builder.
+
+## Make a template
+
+1. In the console, open the site and choose **Design Studio**.
+2. Choose **New template** and give it a name, like *Team jersey*.
+3. Under **Products designed on this template**, pick the products that use
+   it.
+4. Add a **view** for each printed piece. Set its printed size in inches, and
+   the bleed (how far the artwork runs past the trim). Then choose **Add
+   artwork** and send the flat print file for that piece: an SVG from your
+   designer is best, and a PNG or JPEG works as a guide.
+5. Add **zones** on each view, then drag each one to where it prints. Drag
+   its corner to size it. With a zone selected, the arrow keys nudge it.
+6. Choose **Save**. Turn on **Live on your site** when it's ready for
+   shoppers; until then it's a draft only your team sees.
+
+### Kinds of zones
+
+| zone | what the shopper does | settings |
+| -- | -- | -- |
+| **Text** | types a name or a line | most characters, the fonts allowed, the colors to pick from |
+| **Number** | types digits, like a race number | most digits, fonts, colors |
+| **Logos** | uploads one or more logos | how many logos the zone takes |
+| **Color fill** | picks a color for part of the artwork, like a wrap's base color | the parts of the SVG artwork it colors, and the colors to pick from |
+| **Picture or pattern** | uploads one picture that fills the zone | none |
+
+Turn on **The shopper must fill it in** for a zone that can't be left
+empty.
+
+### Pieces that depend on what the shopper chose
+
+A view or a zone can show only for some of the shopper's choices. Set **Show**
+to an option or an add-on of the template's products and pick the choices that
+show it, for example:
+
+- a canopy's **Back wall** view, shown when *Walls* is *Half* or *Full*;
+- a **Sleeve number** zone, shown when the *Sleeves* add-on is chosen;
+- a larger roof view for the *10x20* size.
+
+The list shows the options and add-ons of the products you picked, so pick
+the products first.
+
+### Colors
+
+On the **Colors** tab, make a palette for each set of colors a shopper may
+pick from (your ink colors, your vinyl colors), then choose that palette on
+each text, number or color zone. A zone with no palette lets the shopper pick
+any color.
+
+### Logo rights
+
+On the **Settings** tab, **Ask shoppers to confirm they may use the logos they
+upload** is on unless you turn it off. While it's on, a shopper who adds a
+logo must confirm before they can buy.
+
+## Files shoppers send
+
+- An SVG is checked before it's kept, and anything that could run in a browser
+  is taken out of it.
+- If an SVG turns out to be a picture wrapped in an SVG file, the shopper is
+  told it will print like a picture, and asked for the original vector logo.
+- A picture too small for the spot it fills is flagged with how sharp it will
+  print, so the shopper can send a larger one.
+- Designs and their files are private to the shopper and your team. Each
+  design has a random address that nobody can guess.

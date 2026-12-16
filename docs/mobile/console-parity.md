@@ -91,6 +91,7 @@ too. The owning lane ticks its own rows: `[x]` Apple · `[x]` Kotlin.
 | Create site's "Do you charge sales tax?" (No, A fixed rate, Stripe Tax; nothing chosen; optional): the `hostCreateQuestions` zone and commerce's `new-store-tax-question.component.tsx`, sent as `answers` to `/api/hosts/create` and saved by commerce's `core.site-create-answers` handler. Native: the same zone in the apps' Create site (`CreateQuestionsZone` in plugin-host, `CreateSiteSheet` / `CreateSiteDialog`) and commerce's `NewStoreTaxQuestion` widget; built and unit-tested, not yet driven | `commerce` (AGL-4061) | AGL-4061 | [x] | [x] |
 | Staff: plugin staff cards, AI usage columns, build for a client (gap sweep) | `admin/*` slots, `[orgSlug]/client-build` | AGL-3667 in AGL-3671 | [ ] | [ ] |
 | Staff: Change proposal on a standing upgrade proposal, saved with no email to the owner (`action: "revise"`); the native staff org and site screens have Ask to upgrade and Withdraw only | `components/staff-org-upgrade-proposal.component.tsx`, `/api/admin/org-upgrade-proposal` | AGL-4278 | [ ] | [ ] |
+| Design Studio (marketplace plugin): the site's Design Studio page, a list of design templates and the template editor (views with print size and artwork, zones placed by dragging, show-when by option or add-on, palettes, logo-rights setting), kept in plugin storage; a realm bundle's console page has no native host yet | `libs/plugins/design-studio/src/lib/components/console/templates-page.tsx`, `template-editor.tsx` | AGL-4288 | [ ] | [ ] |
 
 ### Driven, 2026-10-16 to 2026-10-18
 
