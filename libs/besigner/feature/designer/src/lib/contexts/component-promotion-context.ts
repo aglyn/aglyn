@@ -70,6 +70,13 @@ export interface ComponentPromotionContextValue {
    */
   definitions?: Record<string, Aglyn.ReusableComponentTree | undefined>
   /**
+   * Each component's name, keyed by id, as its author gave it — what the
+   * Attributes tab and the canvas's click menu call a selected instance.
+   * Apart from {@link definitions} because a name is the component
+   * document's, not its tree's, and nothing that renders needs it.
+   */
+  names?: Record<string, string | undefined>
+  /**
    * The host's FORM entities, keyed by id — the published `rootId`/`nodes`
    * design of each, in the shape the graft consumes
    * (`docs/specs/reusable-forms.md`).
