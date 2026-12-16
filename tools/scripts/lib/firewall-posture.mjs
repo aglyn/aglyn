@@ -1364,6 +1364,41 @@ export const EXPECTED_POSTURE = Object.freeze([
           }),
         ]),
       }),
+      Object.freeze({
+        name: 'Signed-out page preview bypass',
+        why: "a link-preview crawler cannot solve a challenge, so a shared sign-in or sign-up link drew no card: the page answered 429 and so did the picture its tags name",
+        // Live since 2026-12-15. Measured first as a previewer: all six pages
+        // and both images were 429. After: 200 with `og:image`, and `/`,
+        // `/signinx`, `/billing` and `/_static/images/brand/icon-256x256.png`
+        // still 429; the pages stay 429 to a client that is not a previewer.
+        //
+        // TWO mouths. The first is the preview crawlers, by the same
+        // User-Agent list the tenant and docs rules carry, on the six
+        // signed-out pages and nowhere else. EXACT paths, anchored at both
+        // ends. Each is public HTML that reads no session, so the bypass
+        // removes the bot challenge and nothing else. A new signed-out page
+        // previews bare until it is added here and to the live rule.
+        conditions: Object.freeze([
+          SOCIAL_CRAWLER_BYPASS_RULE.conditions[0],
+          Object.freeze({
+            type: 'path',
+            op: 're',
+            value: '^/(signin|signup|reset-password|account-recovery|verify-email|sso)$',
+          }),
+        ]),
+        // The second is the two pictures those pages name: the share card and
+        // the phone icon. No User-Agent condition, because a previewer often
+        // fetches the picture from a different client than the page (Slack's
+        // image proxy is not Slackbot). Two static files, public, no data.
+        alsoRequiresGroups: Object.freeze([
+          Object.freeze({
+            type: 'path',
+            op: 're',
+            value:
+              '^/_static/images/(social/aglyn-console-social-card|brand/app-icon/light-solid-180)\\.png$',
+          }),
+        ]),
+      }),
     ]),
     // The console mount is the one mailed images resolve to, so Gmail's image
     // proxy and every campaign image land on this copy of the rule.
