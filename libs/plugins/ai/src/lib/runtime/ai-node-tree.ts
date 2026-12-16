@@ -154,6 +154,17 @@ export interface AiNodeTreeContext {
    */
   exact?: boolean
   /**
+   * Text is the caller's own copy, kept byte for byte (AGL-4303): a `text`
+   * prop is stored with the whitespace at its ends — a sentence built from
+   * inline fragments ("so your " + "first website") needs the space between
+   * them — and is held to the ceiling its role declares, never to the
+   * headline ceiling a model's heading copy gets from its variant, so a new
+   * element takes the same text an edit to a placed one does. Every other
+   * string (a link, a page, a picture, an id) is trimmed as before. Absent:
+   * trimmed and held to the headline ceiling, as for a model.
+   */
+  verbatimText?: boolean
+  /**
    * Reusable components an instance may place. Absent: no instance is
    * admitted, which is the palette's own rule for a tree nobody grounded.
    */
@@ -528,12 +539,13 @@ function textLimitFor(
   entry: AiPaletteEntry,
   name: string,
   props: Record<string, unknown>,
+  headline = true,
 ): number {
   const declared = entry.textLimits[name]
   // A heading's copy is held to the headline ceiling, decided by the variant
   // the same node carries; anything else keeps the ceiling the palette
-  // assigned to the prop.
-  if (name === 'children' && isHeadlineVariant(props.variant)) {
+  // assigned to the prop. A caller writing its own copy is not held to it.
+  if (headline && name === 'children' && isHeadlineVariant(props.variant)) {
     return Math.min(declared ?? AI_TEXT_LIMITS.body, AI_TEXT_LIMITS.headline)
   }
   return declared ?? AI_TEXT_LIMITS.body
@@ -555,8 +567,12 @@ function sanitizeString(
   media: MediaAdmission | null,
   repairs: string[],
   bindingTokens: ReadonlySet<string> | null = null,
+  verbatimText = false,
 ): string | undefined {
-  let value = raw.trim()
+  const role = entry.propRoles[name]
+  // Copy a caller wrote is kept as written, edge whitespace included (AGL-4303).
+  const verbatim = verbatimText && role === 'text'
+  let value = verbatim ? raw : raw.trim()
   if (HOSTILE_TEXT.test(value)) {
     repairs.push(`${nodeId}.${name} carried markup or script; dropped`)
     return undefined
@@ -568,10 +584,9 @@ function sanitizeString(
     repairs.push(`${nodeId}.${name} is an icon, which the site owner picks from the library; dropped`)
     return undefined
   }
-  const role = entry.propRoles[name]
   switch (role) {
     case 'text': {
-      const limit = textLimitFor(entry, name, props)
+      const limit = textLimitFor(entry, name, props, !verbatim)
       if (value.length > limit) {
         value = value.slice(0, limit).trimEnd()
         repairs.push(
@@ -710,6 +725,7 @@ function sanitizeProps(
   repairs: string[],
   bindingTokens: ReadonlySet<string> | null = null,
   exact = false,
+  verbatimText = false,
 ): { props: Record<string, unknown> } | { missing: string } {
   const entry = withNodeCapabilities(paletteEntry)
   const source = isRecord(raw) ? raw : {}
@@ -807,6 +823,7 @@ function sanitizeProps(
           media,
           repairs,
           bindingTokens,
+          verbatimText,
         )
         if (cleaned === undefined) continue
         props[name] = cleaned
@@ -1098,6 +1115,7 @@ export function validateAiNodePatch(
     // new one does (AGL-4261): `{{item.link}}` on a Button inside a repeat.
     context?.bindingTokens ? new Set(context.bindingTokens) : null,
     context?.exact === true,
+    context?.verbatimText === true,
   )
   const sx =
     patch.sx === undefined ? undefined : sanitizeSx(componentId, patch.sx, repairs)
@@ -1448,6 +1466,7 @@ function validate(
       repairs,
       bindingTokens,
       context?.exact === true,
+      context?.verbatimText === true,
     )
     if ('missing' in propsResult) {
       return {
