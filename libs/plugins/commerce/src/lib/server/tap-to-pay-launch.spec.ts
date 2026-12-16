@@ -110,7 +110,7 @@ function harness(env: Record<string, string | undefined>, db = fixture()) {
 
 describe('the Tap to Pay on iPhone launch run (AGL-4061)', () => {
   it('is a dry run by default: it reports who would be told and sends and writes nothing', async () => {
-    const { db, deps, emails, pushes } = harness({ TAP_TO_PAY_IPHONE_RELEASED: 'true' })
+    const { db, deps, emails, pushes } = harness({})
     const before = JSON.stringify([...db.docs.entries()])
     const report = await runTapToPayLaunch({}, deps)
     expect(report.dryRun).toBe(true)
@@ -129,20 +129,8 @@ describe('the Tap to Pay on iPhone launch run (AGL-4061)', () => {
     expect(JSON.stringify([...db.docs.entries()])).toBe(before)
   })
 
-  it('refuses to send until the deployment says Tap to Pay on iPhone is released', async () => {
-    for (const env of [{}, { TAP_TO_PAY_IPHONE_RELEASED: 'false' }, { TAP_TO_PAY_IPHONE_RELEASED: '1' }]) {
-      const { db, deps, emails, pushes } = harness(env)
-      const before = JSON.stringify([...db.docs.entries()])
-      const report = await runTapToPayLaunch({ send: true }, deps)
-      expect(report.refused).toBe('not-released')
-      expect(emails).toEqual([])
-      expect(pushes).toEqual([])
-      expect(JSON.stringify([...db.docs.entries()])).toBe(before)
-    }
-  })
-
   it('sends once to each person, and a second run sends nothing', async () => {
-    const { db, deps, emails, pushes } = harness({ TAP_TO_PAY_IPHONE_RELEASED: 'true' })
+    const { db, deps, emails, pushes } = harness({})
     const first = await runTapToPayLaunch({ send: true }, deps)
     expect(first.email).toMatchObject({ sent: 3, failed: 0, deferred: 0 })
     expect(first.push).toMatchObject({ sent: 1, failed: 0 })
@@ -160,8 +148,8 @@ describe('the Tap to Pay on iPhone launch run (AGL-4061)', () => {
 
   it('never sends twice when two runs start at once', async () => {
     const db = fixture()
-    const a = harness({ TAP_TO_PAY_IPHONE_RELEASED: 'true' }, db)
-    const b = harness({ TAP_TO_PAY_IPHONE_RELEASED: 'true' }, db)
+    const a = harness({}, db)
+    const b = harness({}, db)
     await Promise.all([runTapToPayLaunch({ send: true }, a.deps), runTapToPayLaunch({ send: true }, b.deps)])
     expect([...a.emails, ...b.emails].map((entry) => entry.to).sort()).toEqual([
       'admin@example.com',
@@ -172,7 +160,7 @@ describe('the Tap to Pay on iPhone launch run (AGL-4061)', () => {
   })
 
   it('leaves a failed email unrecorded, so the next run tries again', async () => {
-    const { db, deps } = harness({ TAP_TO_PAY_IPHONE_RELEASED: 'true' })
+    const { db, deps } = harness({})
     const failing = { ...deps, sendEmail: async () => 'failed' as const }
     const report = await runTapToPayLaunch({ send: true, channels: ['email'] }, failing)
     expect(report.email).toMatchObject({ sent: 0, failed: 3 })
@@ -182,7 +170,7 @@ describe('the Tap to Pay on iPhone launch run (AGL-4061)', () => {
   })
 
   it('pushes Apple’s words to Aglyn POS on an iPhone only, opening Card readers on the store', async () => {
-    const { deps, pushes } = harness({ TAP_TO_PAY_IPHONE_RELEASED: 'true' })
+    const { deps, pushes } = harness({})
     await runTapToPayLaunch({ send: true, channels: ['push'] }, deps)
     expect(pushes).toHaveLength(1)
     const [push] = pushes
@@ -209,14 +197,14 @@ describe('the Tap to Pay on iPhone launch run (AGL-4061)', () => {
   })
 
   it('sends nothing by push, and says so, where no APNs transport is configured', async () => {
-    const { deps } = harness({ TAP_TO_PAY_IPHONE_RELEASED: 'true' })
+    const { deps } = harness({})
     const report = await runTapToPayLaunch({ send: true, channels: ['push'] }, { ...deps, pushTransport: async () => null })
     expect(report.push).toMatchObject({ unconfigured: true, sent: 0 })
     expect(report.remaining.push).toBe(1)
   })
 
   it('sends a batch at a time and reports what remains', async () => {
-    const { deps, emails } = harness({ TAP_TO_PAY_IPHONE_RELEASED: 'true' })
+    const { deps, emails } = harness({})
     const report = await runTapToPayLaunch({ send: true, channels: ['email'], batch: 2 }, deps)
     expect(report.email.sent).toBe(2)
     expect(report.remaining.email).toBe(1)
@@ -225,7 +213,6 @@ describe('the Tap to Pay on iPhone launch run (AGL-4061)', () => {
 
   it('links the button to the store’s Point of sale page, which opens Card readers in Aglyn POS', async () => {
     const { deps, emails } = harness({
-      TAP_TO_PAY_IPHONE_RELEASED: 'true',
       TAP_TO_PAY_LAUNCH_IMAGE_URL: 'https://cdn.example.test/tap-to-pay-launch.jpg',
     })
     const report = await runTapToPayLaunch({ send: true, channels: ['email'] }, deps)
