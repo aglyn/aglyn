@@ -125,7 +125,7 @@ async function buildPack(storage: PluginStorage, loaded: Loaded, orderLabel: str
   } finally {
     for (const file of Object.values(studioFiles)) URL.revokeObjectURL(file.url)
   }
-  const fonts = designFonts(design)
+  const fonts = designFonts(template, design)
   for (const family of fonts) entries.push(...(await googleFontFiles(family)))
   const note = [
     `${template.name} — ${orderLabel}`,

@@ -59,6 +59,10 @@ Race lettering usually has an outline. On a text or number zone, turn on
 letters' color and the outline's color, both from the zone's palette, and the
 print file draws the outline.
 
+Until the shopper picks, the letters use the first font in **Fonts allowed**,
+and the colors under **Letters start as** and **Outline starts as**. A
+placeholder name and number therefore already look like your real lettering.
+
 ### Pieces that depend on what the shopper chose
 
 A view or a zone can show only for some of the shopper's choices. Set **Show**

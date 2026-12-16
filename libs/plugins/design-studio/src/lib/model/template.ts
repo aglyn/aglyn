@@ -121,6 +121,10 @@ export interface DesignZone {
   scale?: number
   /** `text`/`number`: the shopper also picks an outline color, from the zone's palette (AGL-4301). */
   outline?: boolean
+  /** `text`/`number`: the letters' color until the shopper picks one, `#rrggbb`. */
+  defaultColor?: string
+  /** `text`/`number` with `outline`: the outline's color until the shopper picks one. */
+  defaultOutline?: string
 }
 
 export interface DesignTemplateData {
@@ -254,6 +258,10 @@ function cleanZone(value: unknown, views: ReadonlySet<string>, palettes: Readonl
     if (placeholder) zone.placeholder = placeholder
     zone.scale = number(raw['scale'], 0.5, 2, 1)
     if (raw['outline'] === true) zone.outline = true
+    const defaultColor = text(raw['defaultColor'], 7)
+    if (HEX.test(defaultColor)) zone.defaultColor = defaultColor.toLowerCase()
+    const defaultOutline = text(raw['defaultOutline'], 7)
+    if (zone.outline && HEX.test(defaultOutline)) zone.defaultOutline = defaultOutline.toLowerCase()
   }
   if (kind === 'logo') zone.maxLogos = Math.round(number(raw['maxLogos'], 1, DESIGN_TEMPLATE_LIMITS.logosPerZone, 1))
   if (kind === 'color') {

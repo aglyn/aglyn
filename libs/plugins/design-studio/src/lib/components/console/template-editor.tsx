@@ -112,6 +112,28 @@ function ShowWhenField(props: {
   )
 }
 
+/** A text zone's starting color: one of its palette's, or black. */
+function ColorDefault(props: {
+  label: string
+  value: string | undefined
+  palettes: DesignPalette[]
+  paletteId: string | undefined
+  onChange(next: string | undefined): void
+}) {
+  const { label, value, palettes, paletteId, onChange } = props
+  const colors = palettes.find((entry) => entry.id === paletteId)?.colors ?? palettes.flatMap((entry) => entry.colors)
+  return (
+    <TextField select size="small" label={label} value={value ?? ''} onChange={(event) => onChange(event.target.value || undefined)} sx={{ flex: 1 }}>
+      <MenuItem value="">Black</MenuItem>
+      {colors.map((color) => (
+        <MenuItem key={color.hex} value={color.hex}>
+          {color.name}
+        </MenuItem>
+      ))}
+    </TextField>
+  )
+}
+
 function ZoneFields(props: {
   zone: DesignZone
   palettes: DesignPalette[]
@@ -169,7 +191,7 @@ function ZoneFields(props: {
             value={zone.fonts ?? []}
             onChange={(_, fonts) => set({ fonts: fonts.map(String) })}
             renderInput={(params) => (
-              <TextField {...params} label="Fonts allowed" helperText="As your site’s theme names them. Leave empty to allow the theme’s fonts." />
+              <TextField {...params} label="Fonts allowed" helperText="As your site’s theme names them; the first one is where the letters start. Leave empty to allow the theme’s fonts." />
             )}
           />
         </>
@@ -212,6 +234,14 @@ function ZoneFields(props: {
             </MenuItem>
           ))}
         </TextField>
+      )}
+      {(zone.kind === 'text' || zone.kind === 'number') && (
+        <Stack direction="row" spacing={1}>
+          <ColorDefault label="Letters start as" value={zone.defaultColor} palettes={palettes} paletteId={zone.paletteId} onChange={(defaultColor) => set({ defaultColor })} />
+          {zone.outline && (
+            <ColorDefault label="Outline starts as" value={zone.defaultOutline} palettes={palettes} paletteId={zone.paletteId} onChange={(defaultOutline) => set({ defaultOutline })} />
+          )}
+        </Stack>
       )}
       <FormControlLabel
         control={<Switch checked={zone.required} onChange={(event) => set({ required: event.target.checked })} />}

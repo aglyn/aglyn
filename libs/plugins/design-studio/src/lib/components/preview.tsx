@@ -18,7 +18,7 @@
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import { forwardRef, useEffect, useMemo, useState } from 'react'
-import { liveZones, type DesignData } from '../model/design'
+import { liveZones, zoneLettering, type DesignData } from '../model/design'
 import { recolorSvg } from '../model/recolor'
 import { viewArtworkFileId, type DesignChoices, type DesignTemplateData, type DesignView, type DesignZone } from '../model/template'
 import { useStudio, type StudioFile } from './studio-context'
@@ -123,22 +123,24 @@ export async function paintView(input: {
     }
     if ((zone.kind === 'text' || zone.kind === 'number') && value?.text) {
       let size = box.height * 0.8 * (zone.scale ?? 1)
-      const family = value.font ? `"${value.font}", sans-serif` : 'sans-serif'
-      context.font = `700 ${size}px ${family}`
+      const drawn = zoneLettering(zone, value)
+      const family = drawn.font ? `"${drawn.font}", sans-serif` : 'sans-serif'
+      const weight = drawn.font ? 400 : 700
+      context.font = `${weight} ${size}px ${family}`
       const measured = context.measureText(value.text).width
       if (measured > box.width) {
         size = (size * box.width) / measured
-        context.font = `700 ${size}px ${family}`
+        context.font = `${weight} ${size}px ${family}`
       }
       context.textAlign = 'center'
       context.textBaseline = 'middle'
-      if (value.outline) {
+      if (drawn.outline) {
         context.lineJoin = 'round'
         context.lineWidth = size * 0.14
-        context.strokeStyle = value.outline
+        context.strokeStyle = drawn.outline
         context.strokeText(value.text, box.x + box.width / 2, box.y + box.height / 2)
       }
-      context.fillStyle = value.color ?? '#000000'
+      context.fillStyle = drawn.color
       context.fillText(value.text, box.x + box.width / 2, box.y + box.height / 2)
     }
     if ((zone.kind === 'logo' || zone.kind === 'image') && value?.fileIds?.length) {
@@ -184,6 +186,7 @@ function ZoneLayer(props: {
     const aspect = 1000
     const boxHeight = (aspect * zone.height) / Math.max(zone.width * viewAspect, 0.001)
     const fontSize = boxHeight * 0.8 * (zone.scale ?? 1)
+    const drawn = zoneLettering(zone, value)
     const wide = shown.length * fontSize * 0.6 > aspect
     return (
       <Box sx={box}>
@@ -194,11 +197,11 @@ function ZoneLayer(props: {
             textAnchor="middle"
             dominantBaseline="central"
             fontSize={fontSize}
-            fontWeight={700}
-            fontFamily={value?.font ? `"${value.font}", sans-serif` : 'inherit'}
-            fill={value?.color ?? '#000000'}
-            {...(value?.outline
-              ? { stroke: value.outline, strokeWidth: fontSize * 0.14, strokeLinejoin: 'round' as const, paintOrder: 'stroke' }
+            fontWeight={drawn.font ? 400 : 700}
+            fontFamily={drawn.font ? `"${drawn.font}", sans-serif` : 'inherit'}
+            fill={drawn.color}
+            {...(drawn.outline
+              ? { stroke: drawn.outline, strokeWidth: fontSize * 0.14, strokeLinejoin: 'round' as const, paintOrder: 'stroke' }
               : {})}
             opacity={typed ? 1 : 0.35}
             {...(wide ? { textLength: aspect * 0.96, lengthAdjust: 'spacingAndGlyphs' } : {})}

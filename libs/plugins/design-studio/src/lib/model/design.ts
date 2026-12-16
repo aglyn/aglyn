@@ -126,6 +126,17 @@ function paletteHas(template: DesignTemplateData, zone: DesignZone, hex: string)
   return !palette || palette.colors.some((color) => color.hex === hex.toLowerCase())
 }
 
+/**
+ * How a text or number zone's letters are drawn (AGL-4301): the shopper's
+ * picks, else the template's defaults (the first font allowed, the zone's
+ * default colors). What the preview shows is what the print file prints.
+ */
+export function zoneLettering(zone: DesignZone, value: DesignZoneValue | undefined): { font?: string; color: string; outline?: string } {
+  const font = value?.font ?? zone.fonts?.[0]
+  const outline = zone.outline ? value?.outline ?? zone.defaultOutline : undefined
+  return { ...(font ? { font } : {}), color: value?.color ?? zone.defaultColor ?? '#000000', ...(outline ? { outline } : {}) }
+}
+
 /** The zones that count for the shopper's choices: on a view they see, and shown themselves. */
 export function liveZones(template: DesignTemplateData, choices: DesignChoices): DesignZone[] {
   const views = new Set(visibleViews(template, choices).map((view) => view.id))
@@ -180,10 +191,11 @@ export function designSummary(template: DesignTemplateData, design: DesignData):
     const value = design.values[zone.id]
     if (!filled(zone, value) || !value) continue
     if (zone.kind === 'text' || zone.kind === 'number') {
+      const drawn = zoneLettering(zone, value)
       const extras = [
-        value.font,
-        value.color ? colorName(template, zone, value.color) : '',
-        value.outline ? `${colorName(template, zone, value.outline)} outline` : '',
+        drawn.font,
+        value.color || zone.defaultColor ? colorName(template, zone, drawn.color) : '',
+        drawn.outline ? `${colorName(template, zone, drawn.outline)} outline` : '',
       ].filter(Boolean)
       lines.push(`${zone.label}: ${value.text}${extras.length ? ` (${extras.join(', ')})` : ''}`)
     } else if (zone.kind === 'color') {

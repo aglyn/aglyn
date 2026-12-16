@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { liveZones, type DesignData } from './design'
+import { liveZones, zoneLettering, type DesignData } from './design'
 import { recolorSvg } from './recolor'
 import type { DesignTemplateData, DesignView } from './template'
 
@@ -96,12 +96,13 @@ export function viewPrintSvg(input: {
     if ((zone.kind === 'text' || zone.kind === 'number') && value.text) {
       const fontSize = round(box.height * 0.8 * (zone.scale ?? 1))
       const wide = value.text.length * fontSize * 0.6 > box.width
-      const outline = value.outline
-        ? ` stroke="${value.outline}" stroke-width="${round(fontSize * 0.14)}" stroke-linejoin="round" paint-order="stroke"`
+      const drawn = zoneLettering(zone, value)
+      const outline = drawn.outline
+        ? ` stroke="${drawn.outline}" stroke-width="${round(fontSize * 0.14)}" stroke-linejoin="round" paint-order="stroke"`
         : ''
       parts.push(
         `<g${turn}><text x="${round(box.x + box.width / 2)}" y="${round(box.y + box.height / 2)}" text-anchor="middle" dominant-baseline="central"` +
-          ` font-family="${escapeText(value.font ?? 'sans-serif')}" font-weight="700" font-size="${fontSize}" fill="${value.color ?? '#000000'}"${outline}` +
+          ` font-family="${escapeText(drawn.font ?? 'sans-serif')}" font-weight="${drawn.font ? 400 : 700}" font-size="${fontSize}" fill="${drawn.color}"${outline}` +
           `${wide ? ` textLength="${box.width}" lengthAdjust="spacingAndGlyphs"` : ''}>${escapeText(value.text)}</text></g>`,
       )
     }
@@ -128,7 +129,10 @@ export function viewPrintSvg(input: {
 /** A file name a print shop's folder can hold. */
 export const safeFileName = (value: string) => value.replace(/[^A-Za-z0-9 ._-]+/g, '').replace(/\s+/g, '-').slice(0, 60) || 'file'
 
-/** The font families a design uses, once each. */
-export function designFonts(design: DesignData): string[] {
-  return [...new Set(Object.values(design.values).map((value) => value.font).filter((font): font is string => !!font))]
+/** The font families a design prints with, once each: the shopper's picks and the defaults. */
+export function designFonts(template: DesignTemplateData, design: DesignData): string[] {
+  const fonts = liveZones(template, design.choices)
+    .filter((zone) => (zone.kind === 'text' || zone.kind === 'number') && design.values[zone.id]?.text)
+    .map((zone) => zoneLettering(zone, design.values[zone.id]).font)
+  return [...new Set(fonts.filter((font): font is string => !!font))]
 }
