@@ -96,7 +96,14 @@ describe('the docs consent-default snippet (AGL-1597)', () => {
     // Leaving the old copy behind would be worse than harmless: two consent
     // declarations, one of them after `config`, and a reader could not tell
     // which one was in force.
-    expect(source).not.toContain('headTags: [')
+    //
+    // Site `headTags` may carry other tags (the apple-touch-icon does), so the
+    // check is on what the block holds, not on whether it exists.
+    const start = source.indexOf('headTags: [')
+    const block =
+      start === -1 ? '' : source.slice(start, source.indexOf('\n  ],', start))
+    expect(block).not.toMatch(/consent|gtag|GTAG_HEAD_BOOTSTRAP/)
+    expect(block).not.toContain(PLATFORM_CONSENT_DEFAULT_SNIPPET)
   })
 
   it('is declared BEFORE the `set` calls that follow it', () => {
