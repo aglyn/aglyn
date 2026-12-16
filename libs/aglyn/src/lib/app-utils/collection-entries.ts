@@ -142,6 +142,14 @@ export const COLLECTION_ENTRIES_NODE_ID_PREFIX = 'centry__'
 export const COLLECTION_ENTRIES_MAX = 100
 
 /**
+ * How many events an Upcoming or Past list shows when its Entries limit is
+ * blank (AGL-4292). Event lists sit in footers, menus and sidebars, where a
+ * season of 30 races must not become 30 rows; a full schedule page sets its
+ * own limit, pages, or turns on Load more.
+ */
+export const COLLECTION_EVENT_LIST_DEFAULT_LIMIT = 5
+
+/**
  * Hard bound on the entries one READ of a collection returns (AGL-1516) — the
  * `.limit()` the tenant's live-entries query carries.
  *
@@ -1390,11 +1398,20 @@ export function expandCollectionEntries<
     // empty collection; a category filter makes it reachable from any pill
     // whose category has no posts yet. Zero entries now means zero rows.
     if (!source) continue
+    const show = normalizeCollectionEventShow((container.props as any)?.show)
     const limitRaw = Number((container.props as any)?.entriesLimit)
+    // A blank limit on an Upcoming or Past list is the compact default
+    // (AGL-4292); everywhere else it is every entry, as it always was.
     const limit =
       Number.isFinite(limitRaw) && limitRaw > 0
-        ? Math.min(limitRaw, COLLECTION_ENTRIES_MAX)
-        : COLLECTION_ENTRIES_MAX
+        ? Math.min(Math.floor(limitRaw), COLLECTION_ENTRIES_MAX)
+        : show === 'upcoming' || show === 'past'
+          ? COLLECTION_EVENT_LIST_DEFAULT_LIMIT
+          : COLLECTION_ENTRIES_MAX
+    // Load more (AGL-4292): the block holds every entry (to the hard cap) and
+    // shows `limit` of them, revealing `limit` more per press. Only without
+    // `perPage`, whose pages are addresses of their own.
+    const loadMore = Boolean((container.props as any)?.loadMore)
 
     // Pagination (AGL-620): when `perPage` is set the block renders one page
     // window `[(page-1)*perPage, page*perPage)`; without it, the legacy
@@ -1459,7 +1476,6 @@ export function expandCollectionEntries<
       category/tag filter and the page window, which then narrow THIS list.
       Unset leaves the collection's own order untouched.
     */
-    const show = normalizeCollectionEventShow((container.props as any)?.show)
     const dated =
       show !== 'all'
         ? selectEventEntries(source.entries, show, now, timeZone)
@@ -1514,7 +1530,20 @@ export function expandCollectionEntries<
       ? []
       : perPage
         ? sorted.slice(pageStart, pageStart + perPage)
-        : sorted.slice(0, limit)
+        : loadMore
+          ? sorted.slice(0, COLLECTION_ENTRIES_MAX)
+          : sorted.slice(0, limit)
+    // What the component needs to page in place and to link to the whole list
+    // (AGL-4292). Stamped only when the author turned each on, so an untouched
+    // block's node stays byte-identical.
+    const footerProps: Record<string, unknown> = {
+      ...(loadMore && !perPage && windowed.length > limit
+        ? { loadMoreShown: limit, loadMoreGroup: templateIds.length }
+        : {}),
+      ...((container.props as any)?.seeAll && source.slug
+        ? { seeAllHref: `/${source.slug}` }
+        : {}),
+    }
 
     const childIds: NodeId[] = []
     windowed.forEach((entry, index) => {
@@ -1644,6 +1673,12 @@ export function expandCollectionEntries<
           nodes: childIds,
         }
       : { ...container, nodes: childIds }
+    if (Object.keys(footerProps).length) {
+      next[containerId] = {
+        ...next[containerId],
+        props: { ...(next[containerId].props as any), ...footerProps },
+      } as N
+    }
   }
   return next
 }

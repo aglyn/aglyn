@@ -823,6 +823,16 @@ Select a **Collection Entries** element and set **Show**:
 | **Past events, most recent first** | Events that are over |
 | **Next upcoming event only** | The one event coming up next |
 
+An **Upcoming** or **Past** list shows 5 events unless you set **Entries limit**, so a list
+in your footer, menu or sidebar stays short however many events you add. Two more settings
+on the same element:
+
+- **Show a "See all" link** adds a link under the list to your collection's own page. You
+  don't type the address. Change its words in **"See all" text**.
+- **Load more button** shows **Entries limit** events at first, and that many more each
+  time a visitor presses it. Use it for a full schedule on one page. For separate pages
+  instead, set **Entries per page** (see [Paginated page sets](#paginated-page-sets)).
+
 An event moves from upcoming to past on its own when it ends, with nothing to publish:
 your pages refresh themselves at that moment. Put one block on **Upcoming** and another on
 **Past** for a schedule page with results below it.

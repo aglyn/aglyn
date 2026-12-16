@@ -18,8 +18,12 @@
 import * as Aglyn from '@aglyn/aglyn'
 import { mdiPostOutline } from '@aglyn/shared-data-mdi'
 import MuiStack, { type StackProps } from '@mui/material/Stack'
-import { forwardRef, use } from 'react'
+import { forwardRef, type ReactNode, use } from 'react'
 import { BUNDLE_ID } from '../constants/bundle-common'
+import {
+  type EntriesFooterProps,
+  useEntriesFooter,
+} from './collection-entries-footer'
 import {
   ENTRIES_SEARCH_ATTRIBUTE,
   loadCollectionSearch,
@@ -30,7 +34,16 @@ import {
 export const ENTRIES_ID: Aglyn.ComponentId =
   Aglyn.COLLECTION_ENTRIES_COMPONENT_ID
 
-export interface CollectionEntriesProps extends StackProps {
+export interface CollectionEntriesProps
+  extends StackProps,
+    EntriesFooterProps {
+  /** Show a "See all" link to the collection's list page (AGL-4292). */
+  seeAll?: boolean
+  /**
+   * Hold every entry and show Entries limit of them, with a Load more button
+   * that reveals that many more per press (AGL-4292).
+   */
+  loadMore?: boolean
   /**
    * Collection to repeat over (compose-time, AGL-551). Blank = the
    * collection routed by the current URL on list-template screens.
@@ -269,17 +282,48 @@ const CollectionEntries = forwardRef<HTMLDivElement, CollectionEntriesProps>(
       searchIndex,
       searchTotal,
       searchCapped,
+      seeAll,
+      seeAllHref,
+      seeAllLabel,
+      loadMore,
+      loadMoreLabel,
+      loadMoreShown,
+      loadMoreGroup,
       children,
       ...rest
     } = props
     return (
       <MuiStack ref={ref} spacing={4} {...rest}>
-        {children}
+        <EntriesWithFooter
+          footer={{
+            seeAllHref,
+            seeAllLabel,
+            loadMoreLabel,
+            loadMoreShown,
+            loadMoreGroup,
+          }}
+        >
+          {children}
+        </EntriesWithFooter>
       </MuiStack>
     )
   },
 )
 CollectionEntries.displayName = 'AglynCollectionEntries'
+
+/** The entries Load more has revealed, then the footer (AGL-4292). */
+function EntriesWithFooter(props: {
+  footer: EntriesFooterProps
+  children?: ReactNode
+}) {
+  const { visible, footer } = useEntriesFooter(props.children, props.footer)
+  return (
+    <>
+      {visible}
+      {footer}
+    </>
+  )
+}
 
 export const collectionEntriesSchema: Aglyn.ComponentSchema<CollectionEntriesProps> =
   {
@@ -308,7 +352,11 @@ export const collectionEntriesSchema: Aglyn.ComponentSchema<CollectionEntriesPro
       {
         name: 'entriesLimit',
         label: 'Entries limit',
-        description: 'Maximum entries rendered (blank = all, capped at 100).',
+        description:
+          'Maximum entries shown. Blank shows every entry (up to 100), ' +
+          'except an Upcoming or Past events list, which shows ' +
+          `${Aglyn.COLLECTION_EVENT_LIST_DEFAULT_LIMIT} so a footer or menu ` +
+          'stays short.',
         component: Aglyn.FieldComponentType.TEXT_FIELD,
         type: 'number',
       },
@@ -356,6 +404,36 @@ export const collectionEntriesSchema: Aglyn.ComponentSchema<CollectionEntriesPro
           ...option,
         })),
         condition: { when: 'sortBy', isNotEmpty: true },
+      },
+      {
+        name: 'seeAll',
+        label: 'Show a "See all" link',
+        description:
+          "Adds a link under the entries to the collection's list page. " +
+          'The link is built for you.',
+        component: Aglyn.FieldComponentType.SWITCH,
+      },
+      {
+        name: 'seeAllLabel',
+        label: '"See all" text',
+        description: 'Blank shows "See all".',
+        component: Aglyn.FieldComponentType.TEXT_FIELD,
+        condition: { when: 'seeAll', is: true },
+      },
+      {
+        name: 'loadMore',
+        label: 'Load more button',
+        description:
+          'Show Entries limit at first, with a button that shows that many ' +
+          'more each time it is pressed. For a full list on one page.',
+        component: Aglyn.FieldComponentType.SWITCH,
+      },
+      {
+        name: 'loadMoreLabel',
+        label: 'Load more text',
+        description: 'Blank shows "Load more".',
+        component: Aglyn.FieldComponentType.TEXT_FIELD,
+        condition: { when: 'loadMore', is: true },
       },
       {
         name: 'filterCategory',

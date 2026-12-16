@@ -178,6 +178,20 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
           type: 'string',
           enum: ['asc', 'desc'],
         },
+        seeAll: {
+          type: 'boolean',
+        },
+        seeAllLabel: {
+          type: 'string',
+          maxLength: 200,
+        },
+        loadMore: {
+          type: 'boolean',
+        },
+        loadMoreLabel: {
+          type: 'string',
+          maxLength: 200,
+        },
         filterCategory: {
           type: 'string',
           maxLength: 200,
@@ -219,6 +233,8 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
     propRoles: {
       collectionSlug: 'text',
       entriesLimit: 'text',
+      seeAllLabel: 'text',
+      loadMoreLabel: 'text',
       filterCategory: 'text',
       filterTag: 'text',
       perPage: 'text',
@@ -232,6 +248,10 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
       show: 'select',
       sortBy: 'select',
       sortDirection: 'select',
+      seeAll: 'switch',
+      seeAllLabel: 'text-field',
+      loadMore: 'switch',
+      loadMoreLabel: 'text-field',
       filterCategory: 'text-field',
       filterTag: 'text-field',
       perPage: 'text-field',
@@ -245,6 +265,8 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
     textLimits: {
       collectionSlug: 200,
       entriesLimit: 200,
+      seeAllLabel: 200,
+      loadMoreLabel: 200,
       filterCategory: 200,
       filterTag: 200,
       perPage: 200,

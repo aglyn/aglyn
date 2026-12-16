@@ -27,7 +27,11 @@ import {
   selectEventEntries,
   zonedIsoString,
 } from './collection-event'
-import { collectionEntryTokens, expandCollectionEntries } from './collection-entries'
+import {
+  COLLECTION_EVENT_LIST_DEFAULT_LIMIT,
+  collectionEntryTokens,
+  expandCollectionEntries,
+} from './collection-entries'
 
 const CHICAGO = 'America/Chicago'
 
@@ -188,6 +192,94 @@ describe('expandCollectionEntries with Show (AGL-4292)', () => {
     expect(out[out.list.nodes[0]].props.children).toBe(
       'Spring Race — Sat, Apr 11, 2026, 10:00 AM',
     )
+  })
+})
+
+describe('a long event list stays short (AGL-4292)', () => {
+  // Twelve races, one a week from 2026-04-04, all still ahead.
+  const races = Array.from({ length: 12 }, (_, index) => ({
+    title: `Round ${index + 1}`,
+    slug: `round-${index + 1}`,
+    event: {
+      startDate: new Date(Date.UTC(2026, 3, 4 + index * 7))
+        .toISOString()
+        .slice(0, 10),
+      timeZone: CHICAGO,
+    },
+  }))
+  const expand = (props: Record<string, unknown>, extraTemplate = false) =>
+    expandCollectionEntries(
+      {
+        list: {
+          $id: 'list',
+          componentId: 'collectionEntries',
+          props: { collectionSlug: 'races', ...props },
+          nodes: extraTemplate ? ['card', 'rule'] : ['card'],
+        },
+        card: {
+          $id: 'card',
+          componentId: 'text',
+          parentId: 'list',
+          props: { children: '{{entry.title}}' },
+        },
+        rule: { $id: 'rule', componentId: 'divider', parentId: 'list', props: {} },
+      } as any,
+      { races: { slug: 'races', entries: races } },
+      undefined,
+      'UTC',
+      Date.parse('2026-03-01T00:00:00Z'),
+    ) as any
+  const titles = (out: any) =>
+    out.list.nodes
+      .map((id: string) => out[id].props.children)
+      .filter(Boolean)
+
+  it('shows the compact default on an Upcoming list with no limit', () => {
+    const out = expand({ show: 'upcoming' })
+    expect(COLLECTION_EVENT_LIST_DEFAULT_LIMIT).toBe(5)
+    expect(titles(out)).toEqual(['Round 1', 'Round 2', 'Round 3', 'Round 4', 'Round 5'])
+    expect(out.list.props).not.toHaveProperty('loadMoreShown')
+    expect(out.list.props).not.toHaveProperty('seeAllHref')
+  })
+
+  it('takes the owner\'s limit, as typed in the number field', () => {
+    expect(titles(expand({ show: 'upcoming', entriesLimit: '3' }))).toEqual([
+      'Round 1',
+      'Round 2',
+      'Round 3',
+    ])
+    expect(titles(expand({ show: 'upcoming', entriesLimit: 8 }))).toHaveLength(8)
+  })
+
+  it('leaves an All entries list unlimited, as before', () => {
+    expect(titles(expand({}))).toHaveLength(12)
+  })
+
+  it('pages by the limit when Load more is on, holding every entry', () => {
+    const out = expand({ show: 'upcoming', entriesLimit: '4', loadMore: true }, true)
+    expect(titles(out)).toHaveLength(12)
+    expect(out.list.props.loadMoreShown).toBe(4)
+    // A card and a divider per entry: the component reveals whole groups.
+    expect(out.list.props.loadMoreGroup).toBe(2)
+    expect(out.list.nodes).toHaveLength(24)
+  })
+
+  it('stamps no Load more when everything already fits', () => {
+    const out = expand({ show: 'upcoming', entriesLimit: '20', loadMore: true })
+    expect(titles(out)).toHaveLength(12)
+    expect(out.list.props).not.toHaveProperty('loadMoreShown')
+  })
+
+  it('leaves paging to Entries per page when both are set', () => {
+    const out = expand({ show: 'upcoming', perPage: '6', loadMore: true })
+    expect(titles(out)).toHaveLength(6)
+    expect(out.list.props).not.toHaveProperty('loadMoreShown')
+  })
+
+  it("links See all to the collection's own list page", () => {
+    const out = expand({ show: 'upcoming', seeAll: true })
+    expect(out.list.props.seeAllHref).toBe('/races')
+    expect(titles(out)).toHaveLength(5)
   })
 })
 
