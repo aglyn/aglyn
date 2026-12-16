@@ -40,12 +40,28 @@ async function postJson(context: EmbedHandoffContext, path: string, body: Record
   return payload
 }
 
+/**
+ * A field's name as the shopper reads it in the confirm sheet. The page cannot
+ * read the form's own labels (forms are not public), so a field named the way
+ * a builder names a key reads as words: `kitDetails` and `logo_rights` show
+ * as "Kit details" and "Logo rights"; a name that is already words is kept.
+ */
+export function fieldWords(name: string): string {
+  if (/\s/.test(name)) return name
+  const words = name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .trim()
+    .toLowerCase()
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : name
+}
+
 export async function prepareFormSubmit(raw: unknown, context: EmbedHandoffContext): Promise<EmbedHandoffPrepared> {
   const value = raw as FormSubmitValue
   const fileFields = new Set(value.files.map((entry) => entry.field))
   const lines = Object.entries(value.fields)
     .filter(([name]) => !fileFields.has(name))
-    .map(([name, answer]) => `${name}: ${answer.length > 120 ? `${answer.slice(0, 117)}…` : answer}`)
+    .map(([name, answer]) => `${fieldWords(name)}: ${answer.length > 120 ? `${answer.slice(0, 117)}…` : answer}`)
   return {
     ok: true,
     summary: {
