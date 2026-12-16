@@ -35,7 +35,9 @@ import { useEffect, useRef } from 'react'
  * the site's records as the member editing them. Draws nothing.
  */
 export default function ConsolePluginStorage() {
-  const user = useUser()
+  // The signed-in user itself: `useUser()` answers `{ data }`, and handing
+  // that wrapper to `authorizedFetch` read as signed out every time.
+  const { data: user } = useUser()
   // Read at call time, so the registration made once follows a sign-in.
   const userRef = useRef(user)
   userRef.current = user
@@ -46,7 +48,7 @@ export default function ConsolePluginStorage() {
       readFile: (hostId, recordId, fileId) =>
         authorizedFetch(userRef.current as never, pluginRecordFileUrl(hostId, recordId, fileId)),
       async post(body) {
-        const response = await authorizedFetch(userRef.current as never, '/api/plugin-storage', {
+        const response = await authorizedFetch(userRef.current, '/api/plugin-storage', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
