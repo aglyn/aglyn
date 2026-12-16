@@ -2054,9 +2054,8 @@ const ElementPropsFormRaw = forwardRef<any, ElementPropsFormProps>(
     const rawAttributes = schema?.attributes
     // Reusable-component flows (AGL-35): actions appear only when the host
     // app provides callbacks; locked nodes (layout chrome) never promote.
-    const { onPromote, onDemote, onEditComponent, definitions } = useContext(
-      ComponentPromotionContext,
-    )
+    const { onPromote, onDemote, onEditComponent, definitions, names } =
+      useContext(ComponentPromotionContext)
     const isInstance =
       node?.componentId === REUSABLE_INSTANCE_COMPONENT_ID
     const unlocked = Besigner.dnd.canDragNode(node)
@@ -2067,6 +2066,10 @@ const ElementPropsFormRaw = forwardRef<any, ElementPropsFormProps>(
       const refId = (node?.props as { refId?: string } | undefined)?.refId
       return refId ? definitions?.[refId]?.props : undefined
     }, [isInstance, node, definitions])
+    const instanceRefId = isInstance
+      ? (node?.props as { refId?: string } | undefined)?.refId
+      : undefined
+    const instanceName = instanceRefId ? names?.[instanceRefId] : undefined
     // Every field the panel will draw, as its schema DECLARES it — the
     // element's attributes and the instance's properties as the attribute
     // kinds they are edited with. What the panel reads for its pickers
@@ -3045,6 +3048,67 @@ const ElementPropsFormRaw = forwardRef<any, ElementPropsFormProps>(
           >
             {({ formFields, schema, ...rest }) => (
               <>
+                {/* A component instance's own actions lead the tab: what an
+                    author selecting one most often wants is the component
+                    itself. Below every field, beside Delete, nobody found
+                    them. Edit component (AGL-1303) is navigation, not a
+                    mutation of THIS document, so unlike Detach it is not
+                    gated on the node being unlocked — locked layout-chrome
+                    instances need it most. The canvas offers the same two
+                    in the menu a click on an instance opens. */}
+                {isInstance && (onEditComponent || (onDemote && unlocked)) ? (
+                  <Box
+                    data-aglyn="instance-actions"
+                    sx={{
+                      mb: 2,
+                      p: 1.5,
+                      borderRadius: 1,
+                      border: 1,
+                      borderColor: 'divider',
+                    }}
+                  >
+                    <Box
+                      component="span"
+                      sx={{
+                        display: 'block',
+                        fontSize: 12,
+                        color: 'text.secondary',
+                        mb: 1,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {instanceName
+                        ? `Reusable component "${instanceName}"`
+                        : 'Reusable component'}
+                    </Box>
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                      {onEditComponent ? (
+                        <Button
+                          variant="contained"
+                          size="small"
+                          color="primary"
+                          onClick={() => onEditComponent(node)}
+                          sx={{ flex: '1 1 auto' }}
+                        >
+                          Edit component
+                        </Button>
+                      ) : null}
+                      {onDemote && unlocked ? (
+                        <Button
+                          variant="outlined"
+                          size="small"
+                          color="primary"
+                          onClick={() => onDemote(node)}
+                          sx={{ flex: '1 1 auto' }}
+                        >
+                          Detach from component
+                        </Button>
+                      ) : null}
+                    </Box>
+                  </Box>
+                ) : null}
                 {/* Text-capable elements only (AGL-2167): the Text
                     attribute here and double-click-to-edit on the canvas
                     are the same value, which is the single thing about
@@ -3234,34 +3298,6 @@ const ElementPropsFormRaw = forwardRef<any, ElementPropsFormProps>(
                       fullWidth
                     >
                       Save as reusable component
-                    </Button>
-                  </FormControl>
-                ) : null}
-                {/* Edit component (AGL-1303): navigation, not a mutation of
-                    THIS document, so unlike Detach it is not gated on the
-                    node being unlocked — locked layout-chrome instances
-                    need it most. */}
-                {onEditComponent && isInstance ? (
-                  <FormControl margin="none" fullWidth>
-                    <Button
-                      color="primary"
-                      onClick={() => onEditComponent(node)}
-                      sx={{ mt: 2 }}
-                      fullWidth
-                    >
-                      Edit component
-                    </Button>
-                  </FormControl>
-                ) : null}
-                {onDemote && isInstance && unlocked ? (
-                  <FormControl margin="none" fullWidth>
-                    <Button
-                      color="primary"
-                      onClick={() => onDemote(node)}
-                      sx={{ mt: 2 }}
-                      fullWidth
-                    >
-                      Detach from component
                     </Button>
                   </FormControl>
                 ) : null}
