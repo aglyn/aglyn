@@ -25,6 +25,7 @@ content on the marketing site and is written separately.
 
 ### Fixed
 
+- **docs:** a guide page with its own cover never shares a missing picture ([AGL-4302](https://linear.app/aglyn/issue/AGL-4302))
 - **design-studio:** the preview's waiting box keeps the style set on the element ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
 - **design-studio:** element-command step in workflows, native rules, image sinks ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
 - **design-studio:** zone text keeps its shape, no sample flash ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
