@@ -285,3 +285,17 @@ describe('plugin storage (AGL-4291)', () => {
     expect(served.status).toBe(423)
   })
 })
+
+describe('the dev loop’s plugins (AGL-4291)', () => {
+  it('names local bundles only outside production and with the opt-in', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { devBundlePluginIds } = require('./plugin-storage-deps') as typeof import('./plugin-storage-deps')
+    const bundles = 'aglyn.design-studio=http://localhost:5173/plugin.bundle.mjs, other=http://x/y.mjs'
+    expect(devBundlePluginIds({ NODE_ENV: 'development', NEXT_PUBLIC_PLUGIN_DEV: 'enabled', NEXT_PUBLIC_PLUGIN_DEV_BUNDLES: bundles })).toEqual([
+      'aglyn.design-studio',
+      'other',
+    ])
+    expect(devBundlePluginIds({ NODE_ENV: 'production', NEXT_PUBLIC_PLUGIN_DEV: 'enabled', NEXT_PUBLIC_PLUGIN_DEV_BUNDLES: bundles })).toEqual([])
+    expect(devBundlePluginIds({ NODE_ENV: 'development', NEXT_PUBLIC_PLUGIN_DEV_BUNDLES: bundles })).toEqual([])
+  })
+})
