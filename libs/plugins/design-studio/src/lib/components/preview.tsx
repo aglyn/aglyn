@@ -1,0 +1,320 @@
+/**
+ * @license
+ * Copyright 2026 Aglyn LLC
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import Box from '@mui/material/Box'
+import Typography from '@mui/material/Typography'
+import { forwardRef, useEffect, useMemo, useState } from 'react'
+import { liveZones, zoneLettering, type DesignData } from '../model/design'
+import { recolorSvg } from '../model/recolor'
+import { viewArtworkFileId, type DesignChoices, type DesignTemplateData, type DesignView, type DesignZone } from '../model/template'
+import { useStudio, type StudioFile } from './studio-context'
+
+/*==========================================
+ * DRAWING A VIEW (AGL-4288): the same layers on the page and on a canvas.
+ *=========================================*/
+
+/** The color fills a design puts on a view's artwork: part id → `#rrggbb`. */
+export function viewFills(template: DesignTemplateData, design: DesignData, viewId: string): Record<string, string> {
+  const fills: Record<string, string> = {}
+  for (const zone of liveZones(template, design.choices)) {
+    const color = design.values[zone.id]?.color
+    if (zone.viewId !== viewId || zone.kind !== 'color' || !color) continue
+    for (const target of zone.fillTargets ?? []) fills[target] = color
+  }
+  return fills
+}
+
+/** The artwork of a view as an address an `<img>` can show, recolored for the design. */
+export function useViewArtwork(view: DesignView | null, fills: Record<string, string>, choices: DesignChoices = {}): string | null {
+  const studio = useStudio()
+  const storage = studio?.storage
+  const templateId = studio?.templateRecord?.id
+  const fileId = view ? viewArtworkFileId(view, choices) : undefined
+  const [source, setSource] = useState<{ svg: string | null; blob: Blob | null } | null>(null)
+  useEffect(() => {
+    if (!storage || !templateId || !fileId) {
+      setSource(null)
+      return undefined
+    }
+    let live = true
+    void storage.readFile(templateId, fileId).then(async (blob) => {
+      if (!live) return
+      if (!blob) return setSource(null)
+      setSource(blob.type === 'image/svg+xml' ? { svg: await blob.text(), blob: null } : { svg: null, blob })
+    })
+    return () => {
+      live = false
+    }
+  }, [storage, templateId, fileId])
+  const fillsKey = JSON.stringify(fills)
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!source) {
+      setUrl(null)
+      return undefined
+    }
+    const blob = source.svg ? new Blob([recolorSvg(source.svg, JSON.parse(fillsKey))], { type: 'image/svg+xml' }) : source.blob
+    if (!blob) return undefined
+    const next = URL.createObjectURL(blob)
+    setUrl(next)
+    return () => URL.revokeObjectURL(next)
+  }, [source, fillsKey])
+  return url
+}
+
+const loadImage = (src: string) =>
+  new Promise<HTMLImageElement | null>((resolve) => {
+    const image = new Image()
+    image.onload = () => resolve(image)
+    image.onerror = () => resolve(null)
+    image.src = src
+  })
+
+function drawContain(context: CanvasRenderingContext2D, image: HTMLImageElement, x: number, y: number, width: number, height: number) {
+  const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight)
+  const drawnWidth = image.naturalWidth * scale
+  const drawnHeight = image.naturalHeight * scale
+  context.drawImage(image, x + (width - drawnWidth) / 2, y + (height - drawnHeight) / 2, drawnWidth, drawnHeight)
+}
+
+/** Paints one view as the shopper sees it, `pixels` wide, to a PNG. */
+export async function paintView(input: {
+  view: DesignView
+  zones: DesignZone[]
+  design: DesignData
+  artworkUrl: string | null
+  files: Record<string, StudioFile>
+  pixels?: number
+}): Promise<Blob | null> {
+  const { view, zones, design, artworkUrl, files } = input
+  const width = input.pixels ?? 1200
+  const height = Math.round((width * view.heightIn) / view.widthIn)
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const context = canvas.getContext('2d')
+  if (!context) return null
+  context.fillStyle = '#ffffff'
+  context.fillRect(0, 0, width, height)
+  const artwork = artworkUrl ? await loadImage(artworkUrl) : null
+  if (artwork) drawContain(context, artwork, 0, 0, width, height)
+  for (const zone of zones) {
+    const value = design.values[zone.id]
+    const box = { x: zone.x * width, y: zone.y * height, width: zone.width * width, height: zone.height * height }
+    context.save()
+    if (zone.rotation) {
+      context.translate(box.x + box.width / 2, box.y + box.height / 2)
+      context.rotate((zone.rotation * Math.PI) / 180)
+      context.translate(-(box.x + box.width / 2), -(box.y + box.height / 2))
+    }
+    if ((zone.kind === 'text' || zone.kind === 'number') && value?.text) {
+      let size = box.height * 0.8 * (zone.scale ?? 1)
+      const drawn = zoneLettering(zone, value)
+      const family = drawn.font ? `"${drawn.font}", sans-serif` : 'sans-serif'
+      const weight = drawn.font ? 400 : 700
+      context.font = `${weight} ${size}px ${family}`
+      const measured = context.measureText(value.text).width
+      if (measured > box.width) {
+        size = (size * box.width) / measured
+        context.font = `${weight} ${size}px ${family}`
+      }
+      context.textAlign = 'center'
+      context.textBaseline = 'middle'
+      if (drawn.outline) {
+        context.lineJoin = 'round'
+        context.lineWidth = size * 0.14
+        context.strokeStyle = drawn.outline
+        context.strokeText(value.text, box.x + box.width / 2, box.y + box.height / 2)
+      }
+      context.fillStyle = drawn.color
+      context.fillText(value.text, box.x + box.width / 2, box.y + box.height / 2)
+    }
+    if ((zone.kind === 'logo' || zone.kind === 'image') && value?.fileIds?.length) {
+      const slot = box.width / value.fileIds.length
+      for (const [index, fileId] of value.fileIds.entries()) {
+        const file = files[fileId]
+        const image = file ? await loadImage(file.url) : null
+        if (image) drawContain(context, image, box.x + slot * index, box.y, slot, box.height)
+      }
+    }
+    context.restore()
+  }
+  return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/png'))
+}
+
+/** One zone drawn over the artwork, as the shopper fills it. */
+function ZoneLayer(props: {
+  zone: DesignZone
+  design: DesignData
+  files: Record<string, StudioFile>
+  showEmpty: boolean
+  /** The view's width over its height, so a zone keeps its printed shape. */
+  viewAspect: number
+}) {
+  const { zone, design, files, showEmpty, viewAspect } = props
+  const value = design.values[zone.id]
+  const box = {
+    position: 'absolute' as const,
+    left: `${zone.x * 100}%`,
+    top: `${zone.y * 100}%`,
+    width: `${zone.width * 100}%`,
+    height: `${zone.height * 100}%`,
+    transform: zone.rotation ? `rotate(${zone.rotation}deg)` : undefined,
+    pointerEvents: 'none' as const,
+  }
+  if (zone.kind === 'text' || zone.kind === 'number') {
+    const typed = value?.text ?? ''
+    const shown = typed || (showEmpty ? zone.placeholder ?? zone.label : '')
+    if (!shown) return null
+    // An SVG of the box's own printed proportions, so the words fit it at any
+    // size. A zone's width and height are fractions of the view, and a view is
+    // rarely square: a valance is ten times wider than it is tall.
+    const aspect = 1000
+    const boxHeight = (aspect * zone.height) / Math.max(zone.width * viewAspect, 0.001)
+    const fontSize = boxHeight * 0.8 * (zone.scale ?? 1)
+    const drawn = zoneLettering(zone, value)
+    const wide = shown.length * fontSize * 0.6 > aspect
+    return (
+      <Box sx={box}>
+        <svg viewBox={`0 0 ${aspect} ${boxHeight}`} width="100%" height="100%" preserveAspectRatio="xMidYMid meet" aria-hidden>
+          <text
+            x={aspect / 2}
+            y={boxHeight / 2}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fontSize={fontSize}
+            fontWeight={drawn.font ? 400 : 700}
+            fontFamily={drawn.font ? `"${drawn.font}", sans-serif` : 'inherit'}
+            fill={drawn.color}
+            {...(drawn.outline
+              ? { stroke: drawn.outline, strokeWidth: fontSize * 0.14, strokeLinejoin: 'round' as const, paintOrder: 'stroke' }
+              : {})}
+            opacity={typed ? 1 : 0.35}
+            {...(wide ? { textLength: aspect * 0.96, lengthAdjust: 'spacingAndGlyphs' } : {})}
+          >
+            {shown}
+          </text>
+        </svg>
+      </Box>
+    )
+  }
+  if (zone.kind === 'logo' || zone.kind === 'image') {
+    const ids = value?.fileIds ?? []
+    if (!ids.length) {
+      return showEmpty ? <Box sx={{ ...box, border: '1px dashed', borderColor: 'text.disabled', opacity: 0.6 }} /> : null
+    }
+    return (
+      <Box sx={{ ...box, display: 'flex', gap: '2%' }}>
+        {ids.map((fileId) =>
+          files[fileId] ? (
+            <Box
+              key={fileId}
+              component="img"
+              src={files[fileId].url}
+              alt=""
+              sx={{ flex: 1, minWidth: 0, height: '100%', objectFit: zone.kind === 'image' ? 'cover' : 'contain' }}
+            />
+          ) : null,
+        )}
+      </Box>
+    )
+  }
+  return null
+}
+
+export interface DesignPreviewProps {
+  /** Draw an outline and the field's name where nothing is filled in yet. */
+  showEmptyZones?: boolean
+  /**
+   * Always show this side, by its name on the template ("Back"), instead of
+   * the one in front: several previews then show every side at once (AGL-4301).
+   */
+  viewName?: string
+  [key: string]: any // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+
+/**
+ * The Design Preview (AGL-4288): the view in front, as the shopper has
+ * designed it so far. It also paints the picture the cart and the order show.
+ */
+export const DesignPreview = forwardRef<HTMLDivElement, DesignPreviewProps>((props, ref) => {
+  const { showEmptyZones = true, viewName, ...rest } = props
+  const studio = useStudio()
+  const template = studio?.template ?? null
+  const design = studio?.design ?? null
+  const wanted = typeof viewName === 'string' ? viewName.trim().toLowerCase() : ''
+  const pinned = wanted ? studio?.views.find((entry) => entry.name.trim().toLowerCase() === wanted) ?? null : null
+  // A side the shopper's choices hide shows nothing, rather than another side.
+  const view = wanted ? pinned : studio?.view ?? null
+  const fills = useMemo(() => (template && design && view ? viewFills(template, design, view.id) : {}), [template, design, view])
+  const artworkUrl = useViewArtwork(view, fills, design?.choices)
+  const zones = useMemo(
+    () => (template && design && view ? liveZones(template, design.choices).filter((zone) => zone.viewId === view.id) : []),
+    [template, design, view],
+  )
+  const files = studio?.files
+  const registerSnapshot = studio?.registerSnapshot
+  useEffect(() => {
+    if (!registerSnapshot || !view || !design) return undefined
+    // A pinned side gives the cart its picture only when it is the first side.
+    if (wanted && view.id !== studio?.views[0]?.id) return undefined
+    return registerSnapshot(() => paintView({ view, zones, design, artworkUrl, files: files ?? {} }))
+  }, [registerSnapshot, view, zones, design, artworkUrl, files, wanted, studio?.views])
+
+  if (!studio) {
+    return (
+      <Box ref={ref} {...rest}>
+        <Typography variant="body2" color="text.secondary">
+          Place this inside a Design Studio.
+        </Typography>
+      </Box>
+    )
+  }
+  // A pinned side the shopper's choices hide takes no room.
+  if (wanted && template && design && !view) return <Box ref={ref} {...rest} />
+  if (!view || !design || !template) {
+    return (
+      <Box ref={ref} {...rest} sx={[{ aspectRatio: '4 / 3', bgcolor: 'action.hover', borderRadius: 1, display: 'grid', placeItems: 'center' }, ...(Array.isArray(rest['sx']) ? rest['sx'] : [rest['sx']])]}>
+        <Typography variant="body2" color="text.secondary">
+          {studio.status === 'loading' ? 'Loading the design…' : studio.message ?? 'Your design shows here.'}
+        </Typography>
+      </Box>
+    )
+  }
+  return (
+    <Box ref={ref} {...rest}>
+      <Box
+        role="img"
+        aria-label={`${template.name}, ${view.name}`}
+        sx={{ position: 'relative', width: '100%', aspectRatio: `${view.widthIn} / ${view.heightIn}`, overflow: 'hidden' }}
+      >
+        {artworkUrl && <Box component="img" src={artworkUrl} alt="" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }} />}
+        {zones.map((zone) => (
+          <ZoneLayer
+            key={zone.id}
+            zone={zone}
+            design={design}
+            files={studio.files}
+            showEmpty={showEmptyZones}
+            viewAspect={view.widthIn / Math.max(view.heightIn, 0.001)}
+          />
+        ))}
+      </Box>
+    </Box>
+  )
+})
+DesignPreview.displayName = 'AglynDesignPreview'

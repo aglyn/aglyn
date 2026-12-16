@@ -49,6 +49,9 @@ configures in one dialog without leaving the besigner:
     [Scroll to element](#scroll-to-element-step).
   - **Play a video** — presses a Video element's poster from anywhere on
     the page. See [Play a video](#play-video-step).
+  - **Run an element's command** — has an element do one of the things it
+    offers, such as a Design Studio showing the next side. See
+    [Run an element's command](#element-command-step).
   - **Show an element** aimed at a [Lightbox element](lightbox.md#lightbox-element)
     opens it; *Hide* closes it and *Show/hide* toggles it. See
     [Open a lightbox](#open-a-lightbox).
@@ -198,6 +201,20 @@ Nothing is loaded from the video's host until the action runs, and a Wistia,
 YouTube or Vimeo video follows the same consent rules as a press on its poster. To be sure the
 film is in view as it starts, put **Scroll to element**, picking the same
 Video, before it.
+
+## Run an element's command {#element-command-step}
+
+Some elements offer things they can do when you ask: a
+[Design Studio](../../commerce-and-bookings/commerce/design-studio.md) can show
+the next side, show the previous side, or save the design.
+*When clicked → **Run an element's command*** lets any button, picture or link
+on the page ask for one:
+
+1. Pick the element as the target, the same way as for the other actions.
+2. Choose **What it does** from the list the element offers.
+
+An element that offers nothing says so when you pick it. The action runs on
+every plan, and does exactly what the element's own button would.
 
 ## Open a lightbox {#open-a-lightbox}
 

@@ -39,7 +39,9 @@ The surface matrix: what a plugin can extend, from which entry
 | Permissions (`registerPluginPermissions`) | both | Every resolved role set | Declared at module scope |
 | Service contracts (`definePluginServiceContract` / `registerPluginService`) | both | Another plugin's seam — an AI provider, a tool, a generator kind | Resolved lazily by the plugin that declared the contract |
 | Line extensions (commerce's `LINE_EXTENSION_RESOLVER_CONTRACT`) | `/server` | A record your plugin keeps about one cart line — a shopper's design — carried by the line as `{ pluginId, ref }` and copied onto the order line as your resolver answered it (`title`, `summary`, `previewUrl`, `files`), shown in the cart, the order dialog, the receipt and the buyer's order page. Your resolver answers `null` for a record it does not hold for that site and product, and the line is refused; `lock` is called once the shopper starts paying | Every cart read, at checkout and when the order is written; nothing your resolver answers is priced — a design that costs more does so through the product's own add-ons |
-| Storefront product (commerce's `commerce.storefrontProduct` service) | barrel (`site`) | An element of yours placed inside a Product element: `useProduct()` reads the product, the chosen variant and its options; `useLineExtensionSource({ pluginId, prepare })` attaches your record to the line Add to cart and Buy now send. A realm bundle resolves it by id through the plugin service registry | With the Product around your element; outside one both answer nothing |
+| Plugin storage (`pluginStorageFor(hostId, pluginId)`) | barrel (`site` and `console`) | Your plugin's own records and files on a site, kept by the platform, for a plugin with no server code. A member who can edit the site makes **staff records** in the console (a template), which visitors read once you publish them; a visitor makes **their own records** on the page (a saved design), which answer only to a key their browser keeps. Each record is a JSON object up to 100 KB with up to 20 files (a staff record up to 100: images, PDF and design files; an SVG has its script removed). Put `line: { title, summary, previewFileId, productId }` on a record and name it on a cart line as `{ pluginId, ref: record.id }`: with no resolver of your own, the store reads that line from the record on the server and locks the record once the shopper pays. See [Plugin storage](#plugin-storage) | On a published page the calls are the visitor's; in the console and the Besigner they are the signed-in member's |
+| Product catalog (commerce's `commerce.productCatalog` service) | barrel (`console`) | A console page of yours picks from the site's products: `useProducts(hostId)` answers each product's name, picture, variant options and add-on groups. Read only, and never a price. A realm bundle resolves it by id | While the store is on the site |
+| Storefront product (commerce's `commerce.storefrontProduct` service) | barrel (`site`) | An element of yours placed inside a Product element: `useProduct()` reads the product, the chosen variant, its options and the add-ons chosen (`addOns`, by group name); `useLineExtensionSource({ pluginId, prepare })` attaches your record to the line Add to cart and Buy now send. A realm bundle resolves it by id through the plugin service registry | With the Product around your element; outside one both answer nothing |
 | Record addresses (`registerPluginRecordRoute`) | both | Where the plugin's own records are read, by record KIND — every other surface, the console app included, asks instead of spelling the URL | Resolved when a card draws a link; `null` where the owner has no address at that scope |
 | Record cards (`registerPluginRecordCardReader`) | server | What one of the plugin's records looks like in a line and an image, by record KIND — another plugin's server code draws it without reading the owner's collection or importing its model | Resolved when a handler asks; `null` where no plugin publishes the kind or the record is gone |
 | Record indexes (`registerPluginRecordIndex`) | server | The live records of one KIND the plugin keeps, listed and read by id with the facts it chooses to share — another plugin's server code finds and reads them without reading the owner's collection | Resolved when a handler asks; `null` where no plugin keeps the kind here, which a reader treats as none |
@@ -98,3 +100,71 @@ that owns them, with one owner per id and a second claimant refused naming
 both. A core file that listed any of them would be the platform holding a map
 of its plugins — a map that falls out of step the day a plugin ships something
 nobody remembered to add to it.
+
+## Element commands {#element-commands}
+
+An element offers the Interactions panel things it can do by naming them in
+its schema. A store then picks the element in a *Run an element's command*
+step and chooses one; on the page, the step sends the command to the element.
+
+```ts
+import { subscribeElementCommands } from '@aglyn/aglyn'
+
+// In the schema:
+commands: [{ id: 'next-view', label: 'Show the next side' }]
+
+// In the component, on its root element:
+useEffect(() => {
+  if (!root.current) return undefined
+  return subscribeElementCommands(root.current, (command) => {
+    if (command !== 'next-view') return false // not one of ours
+    showNextSide()
+    return true
+  })
+}, [])
+```
+
+| name | what it is |
+| -- | -- |
+| `ComponentSchema.commands` | up to 20 `{ id, label }`; `id` is lower case, `a-z0-9-`, at most 48 characters, and is what the step stores |
+| `subscribeElementCommands(element, handler)` | answers the commands sent to `element`; return `false` from `handler` for one it doesn't know. Returns the unsubscriber |
+| `dispatchElementCommand(element, command)` | sends one; returns whether the element answered |
+| `elementCommandsOf(schema)` | the commands a schema declares, cleaned |
+
+The event goes to the element the step picked and does not bubble, so each
+element that should answer a command declares it itself. Marketplace plugins
+can use all of these.
+
+## Plugin storage {#plugin-storage}
+
+A marketplace plugin runs no code on the server, so the platform keeps its
+records for it. Call `pluginStorageFor(hostId, pluginId)` from `@aglyn/aglyn`
+wherever your plugin is drawn; the same calls work on a published page and in
+the console.
+
+| call | on a published page | in the console |
+| -- | -- | -- |
+| `list(collection)` | your published staff records | every staff record (`{ includeDrafts: true }` adds visitors' records) |
+| `mine(collection)` | the records this browser made on this site | nothing |
+| `get(id)` | a published staff record, or one of the visitor's own | any record of your plugin |
+| `create({ collection, data, line, published })` | a visitor's record; its key stays in the browser | a staff record; `published` shows it to visitors |
+| `update(id, { data, line, published })` | the visitor's own record, until an order holds it | a staff record |
+| `remove(id)` | the visitor's own record, until an order holds it | any record of your plugin |
+| `upload(id, file)`, `removeFile(id, fileId)` | the visitor's own record | a staff record |
+| `fileUrl(id, fileId)` | the address of a file, for an `<img>` or a download | the same; a staff draft's files answer only `readFile` |
+| `readFile(id, fileId)` | the file's bytes, or `null` | the same, signed as the member, so a draft's files read before you publish |
+
+Every call answers `{ ok: true, value }` or `{ ok: false, error, code }`, and
+`error` is written for the person on the page. A record an order holds answers
+`code: 'locked'`: offer a copy instead.
+
+What the platform holds you to:
+
+- Every call names a plugin the site runs. A plugin switched off for the site
+  reads and writes nothing, and its files are not served.
+- Record ids are random. A file is served by its record's id and its own, so
+  share a file's address only with who should see it.
+- Nothing in a record sets a price. A design that costs more does so through
+  the product's own options and add-ons.
+- A collection name is lowercase letters, digits and `-`, up to 40 characters.
+

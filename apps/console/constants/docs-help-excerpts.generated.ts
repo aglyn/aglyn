@@ -116,6 +116,7 @@ export const DOCS_HELP_EXCERPTS = {
   deals: 'Every open deal by stage — with an amount, an owner and an expected close — as a board you drag across or a table you page through, and the won and lost history behind it.',
   deliverabilityChecks: 'Why an email is not sent to a domain that takes no mail, when bulk mail waits behind a gateway refusing your sender, and how sender readiness reads SPF, DKIM and DMARC.',
   designedEmails: 'Build campaign emails in the besigner with email-safe blocks and merge tokens — no separate editor.',
+  designStudio: 'Let shoppers put names, numbers, logos and colors on your product before they buy it, from print templates you set up once.',
   discountsAndCoupons: 'Create discount codes and automatic promotions with a minimum spend, a use limit and start and end dates, add percent-off coupons, and show the code field on your cart and product pages.',
   domainProviders: 'Make hostnames actually resolve on a self-hosted install — choose a domain driver, run the wildcard path end to end, or implement the webhook contract against your own proxy.',
   downgradingAndCanceling: 'What happens when you downgrade, cancel, or delete — when each takes effect, what the cancel dialog offers you, and how to export first.',
@@ -961,6 +962,7 @@ export const DOCS_HELP_SECTION_EXCERPTS: {
     '#used-by': 'The Used by card finds everything that links to this page before you move, unpublish or delete it: press Find where this is used to scan the published version of every page and layout, every component, the pages…',
   },
   seo: {
+    '#ad-sellers': 'Ad networks check a short text file at the root of your site to confirm who is allowed to sell ads for you.',
     '#ai-agents-card': 'The AI agents card in Setup → SEO lets you open /llms.txt with your own words: which questions your site is the best source for, and what an agent should know before it fetches.',
     '#app-icon': 'The App icon is the square icon a phone or desktop shows when someone installs your site to its home screen.',
     '#entity-card': 'The Entity card in Setup → SEO says who publishes your site — a company or a person — and is published as the top-level Organization or Person every page carries.',

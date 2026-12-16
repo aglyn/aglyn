@@ -9,6 +9,45 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.51.0 — 2026-12-16
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.50.0...v1.51.0)
+
+### Added
+
+- **besigner:** component instance actions on top + click menu ([AGL-4293](https://linear.app/aglyn/issue/AGL-4293))
+- **plugins:** plugin storage answers the dev loop's local bundles ([AGL-4291](https://linear.app/aglyn/issue/AGL-4291))
+- **interactions:** run an element's command, offered by its schema ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
+- **design-studio:** order line, print pack, console-only MUI pieces ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
+- **design-studio:** the shopper's studio elements, preview and cart line ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
+- **design-studio:** the Design Studio plugin and its console templates page ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288), [AGL-4291](https://linear.app/aglyn/issue/AGL-4291))
+- **plugins:** plugin storage, a plugin's records and files on a site ([AGL-4291](https://linear.app/aglyn/issue/AGL-4291))
+
+### Fixed
+
+- **docs:** a guide page with its own cover never shares a missing picture ([AGL-4302](https://linear.app/aglyn/issue/AGL-4302))
+- **design-studio:** the preview's waiting box keeps the style set on the element ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
+- **design-studio:** element-command step in workflows, native rules, image sinks ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
+- **design-studio:** zone text keeps its shape, no sample flash ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
+- **console:** plugin storage sends the signed-in user, not the useUser wrapper ([AGL-4291](https://linear.app/aglyn/issue/AGL-4291))
+- **console:** the realm-ids hook reads the named org's id, not a new org listener ([AGL-4291](https://linear.app/aglyn/issue/AGL-4291))
+- **plugins:** plugin storage routes meet the lockdown and token-refusal rules ([AGL-4291](https://linear.app/aglyn/issue/AGL-4291))
+
+### Documentation
+
+- **claude:** every piece of work starts with its Linear issue ([AGL-4294](https://linear.app/aglyn/issue/AGL-4294))
+- **design-studio:** package README and the marketplace listing text ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
+- **mobile:** parity row for the Design Studio console page ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
+
+<details>
+<summary>Also in this release: 2 test, 1 chore</summary>
+
+- **design-studio:** declare the template editor's artwork image as an off-tenant sink ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
+- **design-studio:** package version follows the repo's 1.50.0 ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
+- **console:** the realm-plugins mocks answer the loaded install ids ([AGL-4291](https://linear.app/aglyn/issue/AGL-4291))
+
+</details>
+
 ## v1.50.0 — 2026-12-16
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/e0cb27702...v1.50.0)

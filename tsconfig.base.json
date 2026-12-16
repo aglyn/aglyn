@@ -83,6 +83,8 @@
       "@aglyn/plugins-marketing/*": ["./libs/plugins/marketing/src/lib/*"],
       "@aglyn/plugins-calculator": ["./libs/plugins/calculator/src/index.ts"],
       "@aglyn/plugins-calculator/*": ["./libs/plugins/calculator/src/lib/*"],
+      "@aglyn/plugins-design-studio": ["./libs/plugins/design-studio/src/index.ts"],
+      "@aglyn/plugins-design-studio/*": ["./libs/plugins/design-studio/src/lib/*"],
       "@aglyn/plugins-commerce": ["./libs/plugins/commerce/src/index.ts"],
       "@aglyn/plugins-commerce/*": ["./libs/plugins/commerce/src/lib/*"],
       "@aglyn/plugins-marketplace": ["./libs/plugins/marketplace/src/index.ts"],

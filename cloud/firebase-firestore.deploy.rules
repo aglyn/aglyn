@@ -4496,12 +4496,19 @@ match /{subcollection}/{document=**} {
 
 
 
+
+
+
+
+
+
 allow read: if subcollection != 'siteMemberCredentials' &&
 subcollection != 'orderWebhookSecrets' &&
 subcollection != 'posStaffPins' &&
 subcollection != 'salesChannels' &&
 subcollection != 'pluginConnections' &&
 subcollection != 'reviewTokens' &&
+subcollection != 'pluginRecords' &&
 subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' &&
 (isStaff() || (isHostMember(hostId) &&
 !(subcollection in ['webhooks', 'orders', 'mediaTombstones', 'packageImports',
@@ -4655,6 +4662,7 @@ subcollection != 'posStaffPins' &&
 subcollection != 'salesChannels' &&
 subcollection != 'pluginConnections' &&
 subcollection != 'reviewTokens' &&
+subcollection != 'pluginRecords' &&
 subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' && (isStaff() ||
 ((canWriteHostContent(hostId) && !hostWritesFrozen(hostId)) &&
 !(subcollection in ['wooIds', 'wooMeta', 'wooRequests', 'screens', 'layouts', 'variables',
@@ -4828,6 +4836,7 @@ subcollection != 'posStaffPins' &&
 subcollection != 'salesChannels' &&
 subcollection != 'pluginConnections' &&
 subcollection != 'reviewTokens' &&
+subcollection != 'pluginRecords' &&
 subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' && (isStaff() ||
 ((canWriteHostContent(hostId) && !hostWritesFrozen(hostId)) &&
 !(subcollection in ['wooIds', 'wooMeta', 'wooRequests', 'screens', 'layouts', 'components', 'installs',
@@ -4891,6 +4900,7 @@ subcollection != 'posStaffPins' &&
 subcollection != 'salesChannels' &&
 subcollection != 'pluginConnections' &&
 subcollection != 'reviewTokens' &&
+subcollection != 'pluginRecords' &&
 subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' && (isStaff() ||
 ((canWriteHostContent(hostId) && !hostWritesFrozen(hostId)) &&
 !(subcollection in ['wooIds', 'wooMeta', 'wooRequests', 'screens', 'layouts', 'components',

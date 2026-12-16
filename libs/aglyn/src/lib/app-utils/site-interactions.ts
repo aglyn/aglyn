@@ -17,6 +17,7 @@
 
 import { resolveAuthoredEventName, sanitizeEventParams } from './analytics-events'
 import { type AuthorHtmlRemoval, sanitizeAuthorHtml } from './author-html'
+import { ELEMENT_COMMAND_ID } from './element-commands'
 import { expressionSyntaxError } from './functions'
 import { PLUGIN_INTERACTION_STEPS_DECLARED } from '../plugin-manager/first-party-plugin-interactions.generated'
 import { isKnownInteractionRecipe } from '../plugin-manager/interaction-recipes'
@@ -397,6 +398,9 @@ export type ClientInteractionStep = (
   // Presses a Video element's poster from outside it: the same press, so
   // the lightbox opens and plays, or the film plays in place of the poster.
   | { type: 'playVideo'; selector: string }
+  // Sends one of the commands an element declares in its schema (AGL-4288),
+  // such as a design studio's "Show the next side", to the element picked.
+  | { type: 'elementCommand'; selector: string; command: string }
   | { type: 'openDrawer'; drawerNodeId?: string }
   | { type: 'closeDrawer'; drawerNodeId?: string }
   | { type: 'toggleDrawer'; drawerNodeId?: string }
@@ -482,6 +486,7 @@ export const CLIENT_ACTION_STEP_TYPES: ReadonlySet<string> =
     'removeAttribute',
     'scrollTo',
     'playVideo',
+    'elementCommand',
     'showHtml',
     'runJs',
     'redirect',
@@ -518,6 +523,7 @@ export const CLIENT_INTERACTION_STEP_LABELS: Readonly<Record<ClientInteractionSt
   removeAttribute: 'Remove an ARIA or data attribute',
   scrollTo: 'Scroll to element',
   playVideo: 'Play a video',
+  elementCommand: 'Run an element’s command',
   showHtml: 'Show custom HTML',
   runJs: 'Run custom JS (Pro)',
   redirect: 'Redirect the visitor',
@@ -572,6 +578,9 @@ export const BASIC_CLIENT_ACTION_STEP_TYPES: ReadonlySet<string> =
     // on every plan.
     'scrollTo',
     'playVideo',
+    // An element's own command (AGL-4288): what the element's own buttons
+    // already do, pressed from elsewhere on the page.
+    'elementCommand',
     'redirect',
     'siteAlert',
   ] as const)
@@ -1044,6 +1053,10 @@ function clientStepProblem(step: ClientInteractionStep, label: string): string |
   }
   if (step.type === 'playVideo' && !step.selector?.trim()) {
     return `${label}: pick the video to play`
+  }
+  if (step.type === 'elementCommand') {
+    if (!step.selector?.trim()) return `${label}: pick the element`
+    if (!ELEMENT_COMMAND_ID.test(step.command ?? '')) return `${label}: pick what it should do`
   }
   if (step.type === 'showHtml') {
     if (!step.html?.trim()) return `${label}: enter the HTML`

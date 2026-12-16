@@ -18,6 +18,7 @@ of task, not after it goes wrong.
 | write a guide, a site build step or an AI site part | `feedback_no_code_for_users_ever.md` |
 | change anything a person sees in the console, or a native screen | the section "The console and the native apps change together" below |
 | change a legal document | `feedback_legal_gdocs_are_source_of_truth.md`: the Google Doc first, then the website |
+| start any piece of work, for the product, a client or sales | `feedback_always_use_linear.md`, `feedback_linear_status_workflow.md`, `feedback_use_linear_projects.md`: its Linear issue first, in the right team (Product `AGL`, Sales `SAL`, Client Projects `CLP`, Customer Reports `CUS`) and project, the id in every commit, the status moved as it changes. A hand-off file never replaces the issue |
 
 For any other kind of task, `grep -rli '<2–3 task keywords>'` that folder and
 read every `feedback_*` hit first (`feedback_grep_memory_before_each_kind_of_task.md`).

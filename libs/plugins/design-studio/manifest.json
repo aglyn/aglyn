@@ -1,0 +1,39 @@
+{
+  "id": "design-studio",
+  "name": "Design Studio",
+  "version": "0.1.0",
+  "entry": "plugin.bundle.mjs",
+  "hostAbi": 1,
+  "description": "Shoppers put names, numbers, logos and colors on your product's print templates, see it live, and add it to the cart. The design rides the order, with a print pack for your team.",
+  "capabilities": {
+    "network": [
+      "https://fonts.googleapis.com",
+      "https://fonts.gstatic.com"
+    ],
+    "events": []
+  },
+  "contributes": {
+    "site": {
+      "components": [
+        "aglyn.design-studio.studio",
+        "aglyn.design-studio.preview",
+        "aglyn.design-studio.views",
+        "aglyn.design-studio.fields",
+        "aglyn.design-studio.rights",
+        "aglyn.design-studio.checklist",
+        "aglyn.design-studio.summary",
+        "aglyn.design-studio.save",
+        "aglyn.design-studio.my-designs"
+      ]
+    },
+    "console": {
+      "routes": [
+        "/design-studio"
+      ],
+      "shell": true,
+      "slots": [
+        "orderLine"
+      ]
+    }
+  }
+}

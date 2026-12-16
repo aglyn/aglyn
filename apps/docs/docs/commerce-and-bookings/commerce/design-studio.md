@@ -1,0 +1,175 @@
+---
+title: Design Studio
+description: Let shoppers put names, numbers, logos and colors on your product before they buy it, from print templates you set up once.
+---
+
+# Design Studio
+
+Design Studio lets a shopper design the product they're buying, right on your
+product page. They can add a name and number to a jersey, a race number and
+sponsor logos to a car wrap, a logo and a color to a canopy tent, or wording to
+a banner. Then they add it to the cart, and the design comes with the order.
+
+It's a plugin from the Aglyn marketplace. Install **Design Studio** from
+**Marketplace** in the console, then turn it on for the site that sells these
+products.
+
+## How it fits together
+
+- A **template** is the printed artwork of one kind of product. It has a
+  **view** for each printed piece and **zones** on each view for the shopper
+  to fill. A shirt might have a front and a back, a car wrap a left and a right
+  side, a canopy a roof and walls.
+- The **product** stays your own, with its options, add-ons and prices. A
+  template never sets a price. If a second logo costs more, give the product an
+  add-on for it, the same way you charge for any other extra.
+- The **Design Studio** on the product page is where the shopper designs, made
+  of pieces you arrange in the site builder.
+
+## Make a template
+
+1. In the console, open the site and choose **Design Studio**.
+2. Choose **New template** and give it a name, like *Team jersey*.
+3. Under **Products designed on this template**, pick the products that use
+   it.
+4. Add a **view** for each printed piece. Set its printed size in inches, and
+   the bleed (how far the artwork runs past the trim). Then choose **Add
+   artwork** and send the flat print file for that piece: an SVG from your
+   designer is best, and a PNG or JPEG works as a guide.
+5. Add **zones** on each view, then drag each one to where it prints. Drag
+   its corner to size it. With a zone selected, the arrow keys nudge it.
+6. Choose **Save**. Turn on **Live on your site** when it's ready for
+   shoppers; until then it's a draft only your team sees.
+
+### Kinds of zones
+
+| zone | what the shopper does | settings |
+| -- | -- | -- |
+| **Text** | types a name or a line | most characters, the fonts allowed, the colors to pick from, and whether they also pick an outline color |
+| **Number** | types digits, like a race number | most digits, fonts, colors, outline |
+| **Logos** | uploads one or more logos | how many logos the zone takes |
+| **Color fill** | picks a color for part of the artwork, like a wrap's base color | the parts of the SVG artwork it colors, and the colors to pick from |
+| **Picture or pattern** | uploads one picture that fills the zone | none |
+
+Turn on **The shopper must fill it in** for a zone that can't be left
+empty.
+
+Race lettering usually has an outline. On a text or number zone, turn on
+**The shopper also picks an outline color**: the shopper then picks the
+letters' color and the outline's color, both from the zone's palette, and the
+print file draws the outline.
+
+Until the shopper picks, the letters use the first font in **Fonts allowed**,
+and the colors under **Letters start as** and **Outline starts as**. A
+placeholder name and number therefore already look like your real lettering.
+
+### Pieces that depend on what the shopper chose
+
+A view or a zone can show only for some of the shopper's choices. Set **Show**
+to an option or an add-on of the template's products and pick the choices that
+show it, for example:
+
+- a canopy's **Back wall** view, shown when *Walls* is *Half* or *Full*;
+- a **Sleeve number** zone, shown when the *Sleeves* add-on is chosen;
+- a larger roof view for the *10x20* size.
+
+The list shows the options and add-ons of the products you picked, so pick
+the products first.
+
+### Artwork for each colorway
+
+When one product comes in several designs or colorways, each with its own
+artwork, the views and zones stay the same and only the picture changes.
+Make the views once, then on each view set **Artwork changes with** to the
+option the shopper picks (say *Design*). Each of that option's choices gets
+an **Add artwork** button: give each its own file. A choice with no file
+shows the view's main artwork. The zones sit in the same place on every
+colorway, so lay your artwork out the same way.
+
+A template holds up to 100 artwork files, enough for a dozen colorways of a
+jersey's front, back and two sleeves.
+
+### Colors
+
+On the **Colors** tab, make a palette for each set of colors a shopper may
+pick from (your ink colors, your vinyl colors), then choose that palette on
+each text, number or color zone. A zone with no palette lets the shopper pick
+any color.
+
+### Logo rights
+
+On the **Settings** tab, **Ask shoppers to confirm they may use the logos they
+upload** is on unless you turn it off. While it's on, a shopper who adds a
+logo must confirm before they can buy.
+
+## Put the studio on the product page
+
+1. Open the product's page in the site builder. It needs a **Product**
+   element, the one that shows the product and its Add to cart button. If
+   the page shows the product with a single **Product detail** element
+   instead, select it, open its **⋮** menu and choose **Convert to
+   elements**: it becomes a Product with each piece inside, and nothing on
+   the page changes.
+2. From the elements list, drag **Design Studio** inside the Product. It drops
+   in with every piece already inside it, ready to rearrange:
+
+| piece | what it does |
+| -- | -- |
+| **Design View Switcher** | a button for each side the shopper can design (front and back, left and right, roof and walls) |
+| **Design Preview** | the design as the shopper builds it, on the side in front. Name a side under **Always show this side** to pin it there: put four previews side by side, named *Front*, *Back*, *Left sleeve* and *Right sleeve*, to show the whole kit at once |
+| **Design Fields** | where the shopper types, picks colors and adds logos. Set **Show** to *Every side* to list every field at once, or name one field under **Just this field** to place it on its own |
+| **Logo Rights** | the box the shopper ticks to confirm they may use their logos. It appears once they add one |
+| **Design Checklist** | what's still missing before they can buy. It hides once the design is ready |
+| **Save Design** | keeps the design on the shopper's device to come back to |
+| **My Designs** | the designs the shopper saved for this product |
+| **Design Summary** | the design in words, as the order will show it |
+
+Every piece is its own element: move it, style it, or delete the ones you
+don't want. Each one must sit inside the Design Studio.
+
+Want your own buttons, say big arrows on each side of the preview? Add a
+button, open its **Interactions**, and pick *When clicked → Run an element's
+command* with the Design Studio as the target. It offers **Show the next
+side**, **Show the previous side** and **Save the design**. See
+[Run an element's command](../../building-sites/besigner/interactions-and-custom-html.md#element-command-step).
+
+3. Publish the page.
+
+When the shopper presses **Add to cart** or **Buy now**, the design is saved
+and put on that cart line, with a picture of it. If something required is
+still empty, the button tells them what to fill in first. The price is the
+product's own, with the options and add-ons they chose.
+
+On a phone, the pieces stack in the order you placed them. Put the preview
+first so shoppers see their changes as they type.
+
+## Orders and the print pack
+
+In the console, open the order. Under the product's line you'll find the
+design's picture and its summary (*Name on the back: RILEY*), and two buttons:
+
+- **Open design** shows it as the customer made it, and whether they confirmed
+  the rights to their logos.
+- **Download print pack** saves a ZIP for your print shop:
+  - `print/`: an SVG of each printed piece at its real size in inches, bleed
+    included. Names and numbers stay as live text, and SVG logos stay as
+    vector art.
+  - `preview/`: a picture of each piece, as the customer saw it.
+  - `customer-files/`: the logos and pictures the customer sent, untouched.
+  - `fonts/`: the font files used, when they're Google fonts. Install them
+    before you open the SVGs. For a font you uploaded to your theme, use your
+    own copy.
+
+Once a design is ordered it's locked: the customer can't change what you're
+printing. If they open it again from My Designs, they get a copy to change.
+
+## Files shoppers send
+
+- An SVG is checked before it's kept, and anything that could run in a browser
+  is taken out of it.
+- If an SVG turns out to be a picture wrapped in an SVG file, the shopper is
+  told it will print like a picture, and asked for the original vector logo.
+- A picture too small for the spot it fills is flagged with how sharp it will
+  print, so the shopper can send a larger one.
+- Designs and their files are private to the shopper and your team. Each
+  design has a random address that nobody can guess.
