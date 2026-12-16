@@ -54,13 +54,27 @@ const snapshotFor = (id: string, value: Record<string, unknown>) => ({
 
 const entriesCollection = (name: string) => {
   if (name !== 'entries') throw new Error(`unexpected subcollection ${name}`)
+  // The field mask a listing read asks for (AGL-3213), honoured as Firestore
+  // honours it: a field left out of `select()` arrives absent. Without this
+  // the declared-field guard below cannot see a field the mask drops.
+  let mask: string[] | null = null
   const query = {
     where: () => query,
-    select: () => query,
+    select: (...fields: string[]) => {
+      mask = fields
+      return query
+    },
     limit: () => query,
     get: async () => ({
       docs: entryDocs.map((value) =>
-        snapshotFor(String(value['$id'] ?? 'entry'), value),
+        snapshotFor(
+          String(value['$id'] ?? 'entry'),
+          mask
+            ? Object.fromEntries(
+                Object.entries(value).filter(([key]) => mask?.includes(key)),
+              )
+            : value,
+        ),
       ),
     }),
   }

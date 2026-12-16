@@ -893,6 +893,10 @@ const LIVE_ENTRY_FIELDS = [
   // The event map (AGL-4292): a date-driven list cuts Upcoming from Past on
   // it, so a listing read without it would show every event as neither.
   'event',
+  // The collection's own fields (AGL-4292 follow-up): every card binds them
+  // and Sort by orders on them, so a listing read without them renders every
+  // `{{entry.<name>}}` blank.
+  'fields',
 ] as const
 
 /**
