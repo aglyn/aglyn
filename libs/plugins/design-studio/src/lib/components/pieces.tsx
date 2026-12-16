@@ -22,11 +22,9 @@ import Button from '@mui/material/Button'
 import Checkbox from '@mui/material/Checkbox'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import List from '@mui/material/List'
-import ListItemButton from '@mui/material/ListItemButton'
+import ListItem from '@mui/material/ListItem'
 import ListItemText from '@mui/material/ListItemText'
 import Stack from '@mui/material/Stack'
-import ToggleButton from '@mui/material/ToggleButton'
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
 import { forwardRef, useEffect, useState } from 'react'
 import { DESIGNS_COLLECTION } from '../constants/bundle-common'
@@ -43,25 +41,23 @@ export const DesignViewSwitcher = forwardRef<HTMLDivElement, Rest>((props, ref) 
   const sample = !studio || !views.length
   return (
     <Box ref={ref} {...props}>
-      <ToggleButtonGroup
-        exclusive
-        size="small"
-        value={studio?.view?.id ?? 'front'}
-        onChange={(_, next) => next && studio?.setView(next)}
-        aria-label="Which side to design"
-      >
-        {sample
-          ? ['Front', 'Back'].map((name) => (
-              <ToggleButton key={name} value={name.toLowerCase()}>
-                {name}
-              </ToggleButton>
-            ))
-          : views.map((view) => (
-              <ToggleButton key={view.id} value={view.id}>
-                {view.name}
-              </ToggleButton>
-            ))}
-      </ToggleButtonGroup>
+      {/* Buttons, not a toggle group: a site's host shares the basic parts only. */}
+      <Stack direction="row" spacing={1} role="group" aria-label="Which side to design" sx={{ flexWrap: 'wrap', gap: 1 }}>
+        {(sample ? [{ id: 'front', name: 'Front' }, { id: 'back', name: 'Back' }] : views).map((view) => {
+          const current = (studio?.view?.id ?? 'front') === view.id
+          return (
+            <Button
+              key={view.id}
+              size="small"
+              variant={current ? 'contained' : 'outlined'}
+              aria-pressed={current}
+              onClick={() => studio?.setView(view.id)}
+            >
+              {view.name}
+            </Button>
+          )
+        })}
+      </Stack>
     </Box>
   )
 })
@@ -199,17 +195,25 @@ export const MyDesigns = forwardRef<HTMLDivElement, Rest>((props, ref) => {
       <Typography variant="subtitle2">My designs</Typography>
       <List dense>
         {(studio?.sample ? [] : records).map((record) => (
-          <ListItemButton key={record.id} selected={record.id === studio?.recordId} onClick={() => studio?.open(record)}>
+          <ListItem
+            key={record.id}
+            disablePadding
+            secondaryAction={
+              <Button size="small" variant={record.id === studio?.recordId ? 'contained' : 'text'} onClick={() => studio?.open(record)}>
+                {record.id === studio?.recordId ? 'Editing' : 'Open'}
+              </Button>
+            }
+          >
             <ListItemText
               primary={(record.data['title'] as string) || record.line?.title || 'My design'}
               secondary={`${record.locked ? 'Ordered · opens as a copy · ' : ''}${new Date(record.updatedAtMs).toLocaleDateString()}`}
             />
-          </ListItemButton>
+          </ListItem>
         ))}
         {(!studio || studio.sample) && (
-          <ListItemButton disabled>
+          <ListItem disablePadding>
             <ListItemText primary="Team jersey" secondary="Saved designs show here" />
-          </ListItemButton>
+          </ListItem>
         )}
       </List>
     </Box>

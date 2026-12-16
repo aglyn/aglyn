@@ -17,7 +17,9 @@
 
 import { artworkWarning, printDpi, svgArtworkReport } from './artwork'
 import { cleanDesign, designFileIds, designProblems, designSummary } from './design'
+import { viewPrintSvg } from './print-file'
 import { recolorSvg } from './recolor'
+import { crc32, zipStored } from './zip'
 import { cleanDesignTemplate, templateForProduct, visibleViews, visibleZones } from './template'
 
 /** A canopy tent: the roof always, the walls only when walls are chosen, sizes by variant. */
@@ -162,5 +164,37 @@ describe('color fills (AGL-4288)', () => {
     expect(out).toContain('<path id="base" d="M0" fill="#c2560c"/>')
     expect(out).toContain('<g id="trim" style="stroke:red;" fill="#000000">')
     expect(out).toContain('<path id="other" fill="#111"/>')
+  })
+})
+
+describe('print files (AGL-4288)', () => {
+  it('lays a view out at its real size, text live, SVG logos as vector', () => {
+    const design = cleanDesign(
+      { values: { number: { text: '27', font: 'Race Numbers' }, sponsors: { fileIds: ['logo1', 'pic1'] } } },
+      wrap,
+    )
+    const svg = viewPrintSvg({
+      template: wrap,
+      design,
+      view: wrap.views[0],
+      artwork: { kind: 'svg', text: '<?xml version="1.0"?><svg width="100" height="20"><rect id="base"/></svg>' },
+      files: {
+        logo1: { kind: 'svg', text: '<svg viewBox="0 0 10 10"><path d="M0 0"/></svg>' },
+        pic1: { kind: 'raster', dataUrl: 'data:image/png;base64,AAAA' },
+      },
+    })
+    expect(svg).toContain('width="180.25in" height="48.25in"')
+    expect(svg).toContain('>27</text>')
+    expect(svg).toContain('font-family="Race Numbers"')
+    expect(svg).toContain('<path d="M0 0"/>')
+    expect(svg).toContain('href="data:image/png;base64,AAAA"')
+    expect(svg).toContain('viewBox="0 0 100 20"')
+    expect(svg.match(/<\?xml/g)).toHaveLength(1)
+  })
+
+  it('zips files a zip reader can list', () => {
+    const bytes = zipStored([{ name: 'a.txt', bytes: new TextEncoder().encode('hello') }])
+    expect(new DataView(bytes.buffer).getUint32(0, true)).toBe(0x04034b50)
+    expect(crc32(new TextEncoder().encode('hello'))).toBe(0x3610a686)
   })
 })
