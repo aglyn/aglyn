@@ -21,6 +21,7 @@ import {
   ACTION_EVENT_PARAM_NAME_MAX_LENGTH,
   ACTION_MAX_EVENT_PARAMS,
   applyElementVisibility,
+  elementCommandsOf,
   canvas,
   checkEntitlement,
   components,
@@ -148,6 +149,9 @@ const PLATFORM_STEP_TYPES: Array<{ value: string; label: string }> = [
   // clicks the element, and never invents an id to link to.
   { value: 'scrollTo', label: 'Scroll to element' },
   { value: 'playVideo', label: 'Play a video' },
+  // What an element offers in its schema (AGL-4288): a design studio's
+  // "Show the next side", say. Picked like every target, then by name.
+  { value: 'elementCommand', label: 'Run an element’s command' },
   { value: 'siteAlert', label: 'Show a message' },
   { value: 'redirect', label: 'Go to a URL' },
   { value: 'trackGaEvent', label: 'Track an analytics event' },
@@ -1407,6 +1411,7 @@ export function InteractionBuilderDialog(props: InteractionBuilderDialogProps) {
               'removeAttribute',
               'scrollTo',
               'playVideo',
+              'elementCommand',
             ].includes(step.type) ? (
               <TargetPicker
                 selector={String(step.selector ?? selector)}
@@ -1421,7 +1426,9 @@ export function InteractionBuilderDialog(props: InteractionBuilderDialogProps) {
                       ? 'Click the element on the canvas to scroll to'
                       : step.type === 'playVideo'
                         ? 'Click the Video element on the canvas to play'
-                        : 'Click an element on the canvas to target it',
+                        : step.type === 'elementCommand'
+                          ? 'Click the element on the canvas that should do it'
+                          : 'Click an element on the canvas to target it',
                   )
                 }
                 onSelectorChange={(value) =>
@@ -1485,6 +1492,47 @@ export function InteractionBuilderDialog(props: InteractionBuilderDialogProps) {
                   return notice ? (
                     <Alert severity="warning">{notice}</Alert>
                   ) : null
+                })()
+              : null}
+            {step.type === 'elementCommand'
+              ? (() => {
+                  // The commands the picked element's schema declares. A
+                  // custom selector, or an element this canvas does not
+                  // hold, keeps the command it has.
+                  const nodeId = LEAF_SELECTOR_RE.exec(String(step.selector ?? selector))?.[1]
+                  const node = nodeId ? canvasNodes[nodeId] : undefined
+                  const schema = node ? components.getSchema(node.componentId) : undefined
+                  const commands = elementCommandsOf(schema)
+                  const current = String(step.command ?? '')
+                  if (node && !commands.length) {
+                    return (
+                      <Alert severity="info">
+                        {`${schema?.displayName ?? 'This element'} has no commands to run. Pick an element that offers some, such as a Design Studio piece.`}
+                      </Alert>
+                    )
+                  }
+                  const options = commands.some((entry) => entry.id === current) || !current
+                    ? commands
+                    : [...commands, { id: current, label: current }]
+                  return (
+                    <TextField
+                      label="What it does"
+                      select
+                      size="small"
+                      value={current}
+                      onChange={(inputEvent) =>
+                        updateStep(index, { command: inputEvent.target.value })
+                      }
+                      sx={{ minWidth: 260 }}
+                      helperText={node ? undefined : 'Pick the element first'}
+                    >
+                      {options.map((entry) => (
+                        <MenuItem key={entry.id} value={entry.id}>
+                          {entry.label}
+                        </MenuItem>
+                      ))}
+                    </TextField>
+                  )
                 })()
               : null}
             {['showElement', 'hideElement', 'toggleElement'].includes(

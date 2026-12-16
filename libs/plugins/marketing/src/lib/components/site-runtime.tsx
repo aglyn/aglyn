@@ -348,6 +348,12 @@ function AutomationsEngine(props: {
             // player loads only now, exactly as it would for a click on the
             // poster, and under the same consent rules.
             Aglyn.runPlayVideoStep(Aglyn.expandLeafSelector(step.selector))
+          } else if (step.type === 'elementCommand') {
+            // One of the commands the element declares (AGL-4288), sent to the
+            // element: it does what its own button would. An element that is
+            // missing or hidden makes the step a no-op.
+            const target = Aglyn.resolveStepTarget(Aglyn.expandLeafSelector(step.selector))
+            if (target) Aglyn.dispatchElementCommand(target, step.command)
           } else if (step.type === 'stickyNav') {
             const target = document.querySelector(
               Aglyn.expandLeafSelector(step.selector?.trim() || 'header, nav'),

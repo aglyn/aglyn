@@ -80,6 +80,67 @@ On the **Settings** tab, **Ask shoppers to confirm they may use the logos they
 upload** is on unless you turn it off. While it's on, a shopper who adds a
 logo must confirm before they can buy.
 
+## Put the studio on the product page
+
+1. Open the product's page in the site builder. It needs a **Product**
+   element, the one that shows the product and its Add to cart button. If
+   the page shows the product with a single **Product detail** element
+   instead, select it, open its **⋮** menu and choose **Convert to
+   elements**: it becomes a Product with each piece inside, and nothing on
+   the page changes.
+2. From the elements list, drag **Design Studio** inside the Product. It drops
+   in with every piece already inside it, ready to rearrange:
+
+| piece | what it does |
+| -- | -- |
+| **Design View Switcher** | a button for each side the shopper can design (front and back, left and right, roof and walls) |
+| **Design Preview** | the design as the shopper builds it, on the side in front |
+| **Design Fields** | where the shopper types, picks colors and adds logos. Set **Show** to *Every side* to list every field at once, or name one field under **Just this field** to place it on its own |
+| **Logo Rights** | the box the shopper ticks to confirm they may use their logos. It appears once they add one |
+| **Design Checklist** | what's still missing before they can buy. It hides once the design is ready |
+| **Save Design** | keeps the design on the shopper's device to come back to |
+| **My Designs** | the designs the shopper saved for this product |
+| **Design Summary** | the design in words, as the order will show it |
+
+Every piece is its own element: move it, style it, or delete the ones you
+don't want. Each one must sit inside the Design Studio.
+
+Want your own buttons, say big arrows on each side of the preview? Add a
+button, open its **Interactions**, and pick *When clicked → Run an element's
+command* with the Design Studio as the target. It offers **Show the next
+side**, **Show the previous side** and **Save the design**. See
+[Run an element's command](../../building-sites/besigner/interactions-and-custom-html.md#element-command-step).
+
+3. Publish the page.
+
+When the shopper presses **Add to cart** or **Buy now**, the design is saved
+and put on that cart line, with a picture of it. If something required is
+still empty, the button tells them what to fill in first. The price is the
+product's own, with the options and add-ons they chose.
+
+On a phone, the pieces stack in the order you placed them. Put the preview
+first so shoppers see their changes as they type.
+
+## Orders and the print pack
+
+In the console, open the order. Under the product's line you'll find the
+design's picture and its summary (*Name on the back: RILEY*), and two buttons:
+
+- **Open design** shows it as the customer made it, and whether they confirmed
+  the rights to their logos.
+- **Download print pack** saves a ZIP for your print shop:
+  - `print/`: an SVG of each printed piece at its real size in inches, bleed
+    included. Names and numbers stay as live text, and SVG logos stay as
+    vector art.
+  - `preview/`: a picture of each piece, as the customer saw it.
+  - `customer-files/`: the logos and pictures the customer sent, untouched.
+  - `fonts/`: the font files used, when they're Google fonts. Install them
+    before you open the SVGs. For a font you uploaded to your theme, use your
+    own copy.
+
+Once a design is ordered it's locked: the customer can't change what you're
+printing. If they open it again from My Designs, they get a copy to change.
+
 ## Files shoppers send
 
 - An SVG is checked before it's kept, and anything that could run in a browser

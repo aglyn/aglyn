@@ -147,6 +147,28 @@ const MUI_SURFACE = [
   'utils',
 ]
 
+/**
+ * What the CONSOLE's host adds to {@link MUI_SURFACE} (AGL-4288): the pieces a
+ * plugin's console page or widget is built from (dialogs, tabs, a picker),
+ * which no site element needs. Only the console's host module holds them, so
+ * a published page never loads them; the verifier lets a bundle read them only
+ * when its manifest contributes to the console, and warns that a site element
+ * reading one would find nothing.
+ */
+const MUI_CONSOLE_SURFACE = [
+  'Autocomplete',
+  'CardActionArea',
+  'Dialog',
+  'DialogActions',
+  'DialogContent',
+  'DialogTitle',
+  'ListItemButton',
+  'Tab',
+  'Tabs',
+  'ToggleButton',
+  'ToggleButtonGroup',
+]
+
 /** Of `utils`, what an icon from `@mui/icons-material` draws through. */
 const MUI_UTILS_SURFACE = ['createSvgIcon']
 
@@ -165,7 +187,9 @@ const MUI_UTILS_SURFACE = ['createSvgIcon']
  *   another listing's record;
  * - the typed plugin service registry (AGL-4289), so an element reaches a
  *   service another plugin offers — the storefront product it sits in — by
- *   the contract's id, without importing that plugin.
+ *   the contract's id, without importing that plugin;
+ * - element commands (AGL-4288), so an element answers the Interactions
+ *   panel's "Run an element's command" step.
  */
 const CORE_SURFACE = [
   'aglyn',
@@ -184,6 +208,7 @@ const CORE_SURFACE = [
   'app-utils/plugin-connection-record',
   'plugin-manager/plugin-services',
   'app-utils/plugin-records',
+  'app-utils/element-commands',
 ]
 
 function workspaceAliases() {
@@ -276,12 +301,12 @@ async function coreTable() {
  * `{ subpath: [[name, sourceName], …] }` for MUI's surface. A component is its
  * module's `default`; every other name its module exports as the barrel does.
  */
-function muiTable() {
+function muiTable(surface = MUI_SURFACE) {
   const pkg = require('@mui/material/package.json')
   const barrel = require('@mui/material')
   const wanted = new Set(exportNames(barrel))
   const table = {}
-  for (const subpath of MUI_SURFACE) {
+  for (const subpath of surface) {
     if (!pkg.exports[`./${subpath}`]) {
       throw new Error(`MUI_SURFACE names "${subpath}", which @mui/material ${pkg.version} does not export`)
     }
@@ -364,12 +389,13 @@ ${MUI_STYLES_SURFACE.map((name) => `  ${name}: styles.${name},`).join('\n')}
   )
 }
 
-function namesContent(core, mui) {
+function namesContent(core, mui, consoleMui) {
   const set = (names) => `new Set(${JSON.stringify(names)})`
   const lines = [
     `  aglyn: ${set(Object.values(core).flat().sort())},`,
     `  mui: ${set(Object.values(mui).flat().map(([name]) => name).sort())},`,
     `  muiStyles: ${set([...MUI_STYLES_SURFACE].sort())},`,
+    `  muiConsole: ${set(Object.values(consoleMui).flat().map(([name]) => name).sort())},`,
   ]
   return (
     HEADER(
@@ -379,7 +405,7 @@ function namesContent(core, mui) {
     ) +
     `
 export const REALM_HOST_SURFACE_NAMES: Readonly<
-  Record<'aglyn' | 'mui' | 'muiStyles', ReadonlySet<string>>
+  Record<'aglyn' | 'mui' | 'muiStyles' | 'muiConsole', ReadonlySet<string>>
 > = {
 ${lines.join('\n')}
 }
@@ -390,10 +416,15 @@ ${lines.join('\n')}
 const check = process.argv.includes('--check')
 const core = await coreTable()
 const mui = muiTable()
+const consoleOnly = muiTable(MUI_CONSOLE_SURFACE)
+for (const name of MUI_CONSOLE_SURFACE) {
+  if (MUI_SURFACE.includes(name)) throw new Error(`MUI_CONSOLE_SURFACE repeats "${name}", which every host holds`)
+}
+const consoleMui = { table: { ...mui.table, ...consoleOnly.table }, version: mui.version }
 const outputs = [
   { file: CORE_FILE, content: coreContent(core) },
-  { file: NAMES_FILE, content: namesContent(core, mui.table) },
-  ...MUI_FILES.map((file) => ({ file, content: muiContent(mui) })),
+  { file: NAMES_FILE, content: namesContent(core, mui.table, consoleOnly.table) },
+  ...MUI_FILES.map((file) => ({ file, content: muiContent(file.startsWith('apps/console/') ? consoleMui : mui) })),
 ]
 
 const drifted = []

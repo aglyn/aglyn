@@ -124,6 +124,7 @@ export const AUTOMATION_STEP_FIELDS: Readonly<Record<HostActionStepType, readonl
   openMenu: ['menuNodeId'],
   closeMenu: ['menuNodeId'],
   toggleMenu: ['menuNodeId'],
+  elementCommand: ['selector', 'command'],
   showHtml: ['html'],
   runJs: ['code'],
   redirect: ['url', 'screenId'],
