@@ -106,6 +106,10 @@ interface CartLineView {
   useDayKey?: string
   /** The add-ons chosen with it (AGL-4100), ids only: part of the line's identity. */
   modifiers?: CommerceModel.ModifierSelection[]
+  /** Records other plugins keep about the line (AGL-4289): part of its identity. */
+  extensions?: CommerceModel.CartLineExtension[]
+  /** What those records show: a design's summary and picture. */
+  details?: CommerceModel.LineExtensionView[]
   quantity: number
   name: string
   variantLabel?: string
@@ -338,6 +342,7 @@ function CartLines(props: {
       variantId: line.variantId,
       ...(line.useDayKey ? { useDayKey: line.useDayKey } : {}),
       ...(line.modifiers?.length ? { modifiers: line.modifiers } : {}),
+      ...(line.extensions?.length ? { extensions: line.extensions } : {}),
       quantity,
     }).finally(settle)
   }
@@ -362,6 +367,8 @@ function CartLines(props: {
           line.useDayKey ?? '',
           // Different add-ons are a different basket (AGL-4100).
           CommerceModel.modifierSelectionKey(line.modifiers),
+          // A different design is a different basket (AGL-4289).
+          CommerceModel.lineExtensionKey(line.extensions),
           line.quantity,
         ]),
       ),
@@ -648,6 +655,18 @@ function CartLines(props: {
                 {`For ${checkInDayLabel(line.useDayKey)}`}
               </Typography>
             ) : null}
+            {/* The shopper's design and other records on the line (AGL-4289). */}
+            {(line.details ?? []).map((detail, detailIndex) => (
+              <Typography
+                key={detailIndex}
+                variant="caption"
+                color="text.secondary"
+                component="div"
+                sx={{ overflowWrap: 'anywhere' }}
+              >
+                {detail.summary.length ? `${detail.title}: ${detail.summary.join(', ')}` : detail.title}
+              </Typography>
+            ))}
             <Typography variant="caption" color="text.secondary">
               {line.unavailable
                 ? (line.problem ?? 'No longer available')
@@ -681,6 +700,7 @@ function CartLines(props: {
                 variantId: line.variantId,
                 ...(line.useDayKey ? { useDayKey: line.useDayKey } : {}),
                 ...(line.modifiers?.length ? { modifiers: line.modifiers } : {}),
+                ...(line.extensions?.length ? { extensions: line.extensions } : {}),
               })
             }
           >

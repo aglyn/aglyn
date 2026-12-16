@@ -338,6 +338,12 @@ const OrderStatus = forwardRef<HTMLDivElement, OrderStatusProps>((props, ref) =>
                   {`${line.quantity}× ${line.name}`}
                   {line.variantLabel ? ` (${line.variantLabel})` : ''}
                 </Typography>
+                {/* The line's design, as bought (AGL-4289). */}
+                {line.details?.map((text, detailIndex) => (
+                  <Typography key={detailIndex} variant="caption" color="text.secondary" component="p">
+                    {text.trim()}
+                  </Typography>
+                ))}
                 {line.refunded ? (
                   <Typography variant="caption" color="text.secondary">
                     {'Refunded'}

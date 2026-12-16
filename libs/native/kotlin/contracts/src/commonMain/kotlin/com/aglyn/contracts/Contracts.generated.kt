@@ -1251,6 +1251,24 @@ data class LabelSize(
 )
 
 @Serializable
+data class LineExtensionFile(
+    val contentType: String,
+    val label: String? = null,
+    val name: String,
+    val size: Double? = null,
+)
+
+@Serializable
+data class LineExtensionView(
+    val files: List<LineExtensionFile>,
+    val pluginId: String,
+    val previewUrl: String? = null,
+    val ref: String,
+    val summary: List<String>,
+    val title: String,
+)
+
+@Serializable
 data class ListFilterClause(
     val field: String,
     val label: String? = null,
@@ -2060,6 +2078,7 @@ data class OrderInvoiceSendRecord(
 data class OrderLineItem(
     val custom: Boolean? = null,
     val description: String? = null,
+    val extensions: List<LineExtensionView>? = null,
     val fulfillmentId: String? = null,
     val giftCard: Boolean? = null,
     val included: Boolean? = null,

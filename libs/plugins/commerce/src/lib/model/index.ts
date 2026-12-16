@@ -24,6 +24,7 @@
  */
 export * from './commerce'
 export * from './commerce-cart'
+export * from './line-extensions'
 export * from './commerce-check-in'
 export * from './commerce-currency'
 export * from './commerce-currency-setup'

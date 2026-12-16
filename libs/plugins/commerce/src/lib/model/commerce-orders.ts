@@ -24,6 +24,7 @@
  * I/O here.
  */
 
+import type { LineExtensionView } from './line-extensions'
 import type { OrderLineModifier } from './product-modifiers'
 import type {
   OrderDraftShipping,
@@ -150,6 +151,12 @@ export interface OrderLineItem {
    * the day the order was placed.
    */
   useDayKey?: string
+  /**
+   * Records other plugins keep about this line (AGL-4289) — a shopper's
+   * design — as each stood when the order was placed: what the line showed,
+   * kept with the order so history reads the same after the record changes.
+   */
+  extensions?: LineExtensionView[]
 }
 
 export interface OrderTotals {
@@ -1116,6 +1123,8 @@ export interface BuyNowSessionSource extends CheckoutSessionTotalsSource {
 export interface BuyNowProductSnapshot {
   /** Product name at purchase time. */
   name: string
+  /** The line's records as bought (AGL-4289): a shopper's design. */
+  extensions?: LineExtensionView[]
   /** Joined variant options, then any add-ons, e.g. `Large / Blue / Walls`. */
   variantLabel?: string
   sku?: string
@@ -1248,6 +1257,7 @@ export function computeBuyNowOrder(
       ...(snapshot.productType ? { productType: snapshot.productType } : {}),
       ...(snapshot.supplierId ? { supplierId: snapshot.supplierId } : {}),
       ...(snapshot.modifiers?.length ? { modifiers: snapshot.modifiers } : {}),
+      ...(snapshot.extensions?.length ? { extensions: snapshot.extensions } : {}),
       quantity,
       unitAmountCents,
     },
