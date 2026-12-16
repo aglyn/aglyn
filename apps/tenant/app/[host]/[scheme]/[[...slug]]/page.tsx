@@ -651,6 +651,9 @@ function buildMetadata(props: Props): Metadata {
       ...(entryTags.length ? { tags: entryTags } : {}),
     }
     const entryHandle = authorXHandle(entry?.author)
+    const eventEntry =
+      Boolean(entry?.event) &&
+      Aglyn.isEventSchemaType(content.collection?.schemaType)
     return {
       title: fullTitle,
       ...(description ? { description } : {}),
@@ -690,8 +693,11 @@ function buildMetadata(props: Props): Metadata {
         ...siteOpenGraph,
         title: fullTitle,
         ...(description ? { description } : {}),
-        type: entry ? 'article' : 'website',
-        ...(entry ? entryArticleOpenGraph : {}),
+        // An event is not an article (AGL-4292): its share card says
+        // `website` and carries no `article:published_time`, which would date
+        // a race by the day its page was written rather than the day it runs.
+        type: entry && !eventEntry ? 'article' : 'website',
+        ...(entry && !eventEntry ? entryArticleOpenGraph : {}),
         ...(contentCanonical ? { url: contentCanonical } : {}),
         ...(socialImage ? { images: [socialImage] } : {}),
       },
@@ -1244,6 +1250,63 @@ function buildJsonLd(props: Props): string[] {
           canonicalBase,
         )
       : undefined
+    /*
+      An entry of an EVENT collection publishes an `Event` (AGL-4292).
+
+      Built from the entry's event fields — dates with the zone's offset, the
+      venue as a Place with its PostalAddress, prices as Offers, the status —
+      with the business as `organizer` and the same cover `Article.image`
+      would have used. `SportsEvent` when the collection says so or the
+      business is a sports one. Beside the same breadcrumb every entry gets.
+
+      An entry of an event collection with NO date yet is not an event anyone
+      can attend, so it falls through to the article below rather than
+      publishing an Event with no `startDate`, which Google rejects whole.
+    */
+    if (Aglyn.isEventSchemaType(content.collection?.schemaType)) {
+      const entity = host?.seo?.entity
+      const organizerName =
+        entity?.name || host?.seo?.title || host?.displayName
+      const eventLd = Aglyn.collectionEventJsonLd({
+        event: entry.event,
+        type: Aglyn.resolveEventSchemaType(
+          content.collection?.schemaType,
+          entity?.businessType,
+        ),
+        name: entry.title,
+        description: entry.seoDescription || entry.excerpt || undefined,
+        url: articleUrl,
+        images: articleImage ? [articleImage.url] : [],
+        siteTimeZone: content.timeZone,
+        organizer: organizerName
+          ? {
+              '@type': 'Organization',
+              name: organizerName,
+              url: entity?.url || canonicalBase,
+              ...Aglyn.hostSeoEntityImageJsonLd(
+                { ...entity, type: undefined },
+                { origin: canonicalBase, hostId: host?.$id },
+              ),
+            }
+          : undefined,
+        fallbackAddress: entity?.address,
+        inLanguage: pageLocale,
+      })
+      if (eventLd) {
+        return [
+          ...leadingLd,
+          ...(entryCrumbs
+            ? [
+                Aglyn.safeJsonLd({
+                  '@context': 'https://schema.org',
+                  ...entryCrumbs,
+                }),
+              ]
+            : []),
+          Aglyn.safeJsonLd(eventLd),
+        ]
+      }
+    }
     return [
       ...leadingLd,
       ...(entryCrumbs
@@ -1270,9 +1333,9 @@ function buildJsonLd(props: Props): string[] {
           the loader's `string` to a type this literal will accept, and what
           answers for the collection being absent entirely.
         */
-        '@type': Aglyn.normalizeContentSchemaType(
-          content.collection?.schemaType,
-        ),
+        '@type': Aglyn.isEventSchemaType(content.collection?.schemaType)
+          ? 'Article'
+          : Aglyn.normalizeContentSchemaType(content.collection?.schemaType),
         headline: entry.title,
         ...(entry.excerpt && { description: entry.excerpt }),
         // The language the piece is written in (AGL-3148) — the same answer

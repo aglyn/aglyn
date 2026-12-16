@@ -385,7 +385,9 @@ data class CheckInWristband(
 enum class ContentSchemaType(val raw: String) {
     ARTICLE("Article"),
     BLOG_POSTING("BlogPosting"),
+    EVENT("Event"),
     NEWS_ARTICLE("NewsArticle"),
+    SPORTS_EVENT("SportsEvent"),
     TECH_ARTICLE("TechArticle"),
     UNKNOWN(""),
 }

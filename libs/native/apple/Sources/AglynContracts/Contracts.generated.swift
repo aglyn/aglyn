@@ -549,7 +549,9 @@ public struct CheckInWristband: Codable, Hashable, Sendable {
 public enum ContentSchemaType: String, Codable, CaseIterable, Hashable, Sendable {
   case article = "Article"
   case blogPosting = "BlogPosting"
+  case event = "Event"
   case newsArticle = "NewsArticle"
+  case sportsEvent = "SportsEvent"
   case techArticle = "TechArticle"
   case unknown = ""
 

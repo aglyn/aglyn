@@ -46,6 +46,13 @@ export interface CollectionEntriesProps extends StackProps {
   /** Only entries carrying this tag repeat (compose-time, AGL-582). */
   filterTag?: string
   /**
+   * On an event collection (AGL-4292): all entries, the upcoming ones soonest
+   * first, the past ones latest first, or the next upcoming one alone —
+   * cut at render time by each event's end, so an event moves from Upcoming
+   * to Past on its own. Compose-time, like the filters above.
+   */
+  show?: Aglyn.CollectionEventShow
+  /**
    * Entries per page (compose-time, AGL-620). When set, the block renders one
    * page window instead of the top `entriesLimit`; the built-in collection
    * list uses this with the `page` from `/{collection}/page/{n}`.
@@ -241,6 +248,7 @@ const CollectionEntries = forwardRef<HTMLDivElement, CollectionEntriesProps>(
       entriesLimit,
       filterCategory,
       filterTag,
+      show,
       perPage,
       page,
       firstPageOnly,
@@ -292,6 +300,20 @@ export const collectionEntriesSchema: Aglyn.ComponentSchema<CollectionEntriesPro
         description: 'Maximum entries rendered (blank = all, capped at 100).',
         component: Aglyn.FieldComponentType.TEXT_FIELD,
         type: 'number',
+      },
+      {
+        name: 'show',
+        label: 'Show',
+        description:
+          'For a collection that publishes events: every entry, the ' +
+          'upcoming events (soonest first), the past ones (most recent ' +
+          'first), or only the next upcoming event — for a "Next race" card, ' +
+          'button or bar. An event moves from upcoming to past on its own ' +
+          'when it ends.',
+        component: Aglyn.FieldComponentType.SELECT,
+        options: Aglyn.COLLECTION_EVENT_SHOW_OPTIONS.map((option) => ({
+          ...option,
+        })),
       },
       {
         name: 'filterCategory',

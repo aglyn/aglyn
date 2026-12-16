@@ -742,6 +742,88 @@ found a video and says whether it indexed it.
   same film: this is expected and needs no fix. Google indexes each video on one page,
   and that page is the film's entry in your video collection.
 
+## Run a schedule of events {#event-collections}
+
+A collection can hold your **events** instead of articles: races, shows, classes,
+meetups. Each event is one entry. You add an event by filling in one entry, and your
+pages, your schedule and search results update on their own.
+
+1. **Make it an event collection.** In **Collection settings**, set **Publishes as** to
+   **Event**, or **Sports event** for races, games and tournaments. A site whose
+   business type is **Gym, sports or fitness** publishes its events as sports events
+   either way.
+2. **Fill in each event.** The entry editor now has an **Event** card:
+   - **Start date** (required) and **Start time**. Leave the time blank for an all-day
+     event.
+   - **End date** and **End time**, for an event that runs over several days or ends at
+     a set time. Blank means it ends the day it starts.
+   - **Time zone**, where the event happens. Blank uses your site's time zone.
+   - **Status**: **Scheduled**, **Postponed** or **Canceled**. Search results show a
+     canceled or postponed event as one, so change it here rather than deleting the
+     entry.
+   - **Venue**: its name and address. A new event starts with your business address
+     from **Business details**; type over it when the event is somewhere else.
+     **Use business address** puts it back.
+   - **Prices**: one row per price, such as *Adult entry 20* and *Pit pass 10*.
+     **Currency** appears once you add a price.
+   - **Registration or tickets link**, where people sign up.
+3. **Publish the entry.**
+
+The entry's text, cover and title work as they do for any post, so the event's body is
+free text about it: the schedule, the classes, what to bring.
+
+### What search engines and AI assistants see {#event-seo}
+
+Every event page publishes the event's details for search results and AI answers: its
+dates and time zone, the venue and address, your business as the organizer, the prices,
+the status, the registration link and the cover image. That is what lets an event show
+in Google's event results and lets an assistant answer "when is the next race". The page
+also carries its own address as its canonical, a share card with the cover image, and a
+breadcrumb back to the collection. Your `/llms.txt` lists the upcoming events of each
+event collection with their dates.
+
+### Show upcoming and past events {#event-lists}
+
+Select a **Collection Entries** element and set **Show**:
+
+| Show | What it lists |
+| --- | --- |
+| **All entries** | Every entry, newest first, as before |
+| **Upcoming events, soonest first** | Events that have not ended yet |
+| **Past events, most recent first** | Events that are over |
+| **Next upcoming event only** | The one event coming up next |
+
+An event moves from upcoming to past on its own when it ends, with nothing to publish:
+your pages refresh themselves at that moment. Put one block on **Upcoming** and another on
+**Past** for a schedule page with results below it.
+
+**Next upcoming event only** is for a "Next race" card, a button or a line of text. Put
+the card, button or text inside the block and bind it to the entry's fields. It works
+anywhere a Collection Entries element goes, including your layout, so a bar at the top of
+every page can name the next event and link to it. A Marketing overlay's text cannot bind
+to an entry yet; use a bar in your layout for this.
+
+### Lay out an event page {#event-template}
+
+In your entry template, bind elements to the event's fields with the field's **`{x}`**
+button, under **Entry**:
+
+| Field | Token | Example |
+| --- | --- | --- |
+| Event dates | `{{entry.eventDates}}` | Sat, Mar 14, 2026, 9:00 AM – 5:00 PM |
+| Event start date | `{{entry.eventStartDate}}` | Sat, Mar 14, 2026 |
+| Event start time | `{{entry.eventStartTime}}` | 9:00 AM |
+| Event end date | `{{entry.eventEndDate}}` | Sun, Mar 15, 2026 |
+| Event end time | `{{entry.eventEndTime}}` | 5:00 PM |
+| Event venue | `{{entry.eventVenue}}` | Riverside Arena |
+| Event address | `{{entry.eventAddress}}` | 123 Main St, Springfield, IL 62701 |
+| Event prices | `{{entry.eventPrice}}` | Adult entry $20 · Pit pass $10 |
+| Event lowest price | `{{entry.eventPriceFrom}}` | $10 |
+| Event registration link | `{{entry.eventRegistrationUrl}}` | for a **Register** button |
+| Event status | `{{entry.eventStatus}}` | Scheduled |
+
+Each is blank on an entry that has no event details, so one template serves every entry.
+
 ## Tips
 
 - Schedule entries ahead of time and let Aglyn publish them for you.

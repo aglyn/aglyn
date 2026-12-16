@@ -228,6 +228,18 @@ function prefetchCollectionSources(
 }
 
 /**
+ * Whether any Collection Entries block on the page shows a date-driven list
+ * (AGL-4292) — the only pages whose cache window depends on the clock.
+ */
+function hasDateDrivenList(nodes: Record<string, any>): boolean {
+  return Object.values(nodes).some(
+    (node) =>
+      node?.componentId === Aglyn.COLLECTION_ENTRIES_COMPONENT_ID &&
+      Aglyn.normalizeCollectionEventShow(node.props?.show) !== 'all',
+  )
+}
+
+/**
  * Expands Collection entries blocks (AGL-551) against their collections'
  * published entries, and Related posts blocks (AGL-582) against the routed
  * entry. Fetches lazily — screens without the blocks cost nothing — and
@@ -285,12 +297,29 @@ async function expandCollectionEntryBlocks(
       }
     }),
   )
+  // One instant for every date-driven block on the page (AGL-4292).
+  const now = Date.now()
   const expanded = Aglyn.expandCollectionEntries(
     nodes,
     sources,
     collection?.slug,
     timeZone,
+    now,
   )
+  // Loaded only for a page that holds a date-driven list (AGL-4292): it
+  // reaches the render cache, which nothing else in this file needs.
+  if (hasDateDrivenList(nodes)) {
+    const { holdUntilNextEventBoundary } = await import(
+      './collection-event-window'
+    )
+    await holdUntilNextEventBoundary(
+      nodes,
+      sources,
+      collection?.slug,
+      now,
+      timeZone,
+    )
+  }
   const withCategories = hasCategories
     ? Aglyn.expandCollectionCategories(
         expanded,

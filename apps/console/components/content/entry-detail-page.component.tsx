@@ -109,6 +109,15 @@ import { authorizedFetch } from '@aglyn/shared-util-http/authorized-token'
 import EntryAnalyticsCard from '../analytics/entry-analytics-card.component'
 import { useDeclareDocumentSubject } from '../document-subject'
 import EntryCoverImageField from './entry-cover-image-field.component'
+import EntryEventFields, {
+  BLANK_ENTRY_EVENT_EDITOR,
+  type EntryEventEditorState,
+  eventEditorStateFor,
+  eventEditorStateForNewEntry,
+  eventPayloadFrom,
+} from './entry-event-fields.component'
+import { isEventSchemaType } from '@aglyn/aglyn/app-utils/collection-event'
+import { resolveSiteTimeZone } from '@aglyn/aglyn/app-utils/collection-entry-date'
 import EntryCoverVideoField, {
   featuredVideoPick,
 } from './entry-cover-video-field.component'
@@ -207,7 +216,7 @@ const AI_ASSIST_NOT_ON_PLAN = AI_ASSIST_PLAN
  * how one door starts opening an editor that is missing a field, which then
  * SAVES that field blank over the stored one.
  */
-type EntryEditorState = {
+type EntryEditorState = EntryEventEditorState & {
   /** `null` while creating — the entry has no document yet. */
   id: string | null
   title: string
@@ -286,6 +295,8 @@ const BLANK_ENTRY_EDITOR: EntryEditorState = {
   categoryId: '',
   legacyCategory: '',
   tags: '',
+  // The event fields (AGL-4292); written only on an event collection.
+  ...BLANK_ENTRY_EVENT_EDITOR,
 }
 
 /**
@@ -318,6 +329,7 @@ const editorStateForEntry = (entry: any): EntryEditorState => ({
   categoryId: entry.categoryId ?? '',
   legacyCategory: entry.category ?? '',
   tags: Array.isArray(entry.tags) ? entry.tags.join(', ') : '',
+  ...eventEditorStateFor(entry.event),
 })
 
 /**
@@ -515,6 +527,45 @@ export function EntryDetailPage() {
     () => isEditorDirty(editor, pristineRef.current),
     [editor],
   )
+
+  /*
+    An entry of an EVENT collection (AGL-4292) gets the event fields, and a
+    NEW one starts with the business's own address as its venue — where most
+    of a small organizer's events happen. Once per new draft, and only while
+    the venue is still blank, so it never types over the author.
+  */
+  const isEventCollection = isEventSchemaType(selected?.schemaType)
+  const businessEntity = scope.hostDoc?.seo?.entity
+  const eventPrefilledRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!isNewEntry || !isEventCollection || !editor) return
+    if (eventPrefilledRef.current === entryId) return
+    eventPrefilledRef.current = entryId
+    if (
+      editor.eventVenueName ||
+      editor.eventStreetAddress ||
+      editor.eventLocality
+    ) {
+      return
+    }
+    const seed = eventEditorStateForNewEntry(
+      businessEntity?.name || scope.hostDoc?.displayName,
+      businessEntity?.address,
+    )
+    setEditor((prev) =>
+      prev
+        ? {
+            ...prev,
+            eventVenueName: seed.eventVenueName,
+            eventStreetAddress: seed.eventStreetAddress,
+            eventLocality: seed.eventLocality,
+            eventRegion: seed.eventRegion,
+            eventPostalCode: seed.eventPostalCode,
+            eventCountry: seed.eventCountry,
+          }
+        : prev,
+    )
+  }, [businessEntity, editor, entryId, isEventCollection, isNewEntry, scope.hostDoc])
   /** The stored entry is not confirmed by the server yet (AGL-4047). */
   const entryChecking =
     !isNewEntry &&
@@ -760,6 +811,12 @@ export function EntryDetailPage() {
               .split(',')
               .map((tag) => tag.trim())
               .filter(Boolean),
+            // The event (AGL-4292), on an event collection only — an article
+            // collection's save never touches the field. Removed when no
+            // start date is set: an entry with no date is not an event.
+            ...(isEventSchemaType(selected?.schemaType)
+              ? { event: eventPayloadFrom(editor) ?? deleteField() }
+              : {}),
             updatedAt: timestamp,
           },
           { merge: true },
@@ -2090,6 +2147,46 @@ export function EntryDetailPage() {
                   </CardDisplay>
                 ),
               },
+              ...(isEventCollection
+                ? [
+                    {
+                      size: CARD_WIDE,
+                      children: (
+                        <CardDisplay
+                          header={'Event'}
+                          help={docsHelp('buildABlog', {
+                            anchor: '#event-collections',
+                          })}
+                          contentGutterX
+                          contentGutterY
+                          contentBordered="all"
+                        >
+                          {/* Dates, venue, prices and the registration link
+                              (AGL-4292): the page's Event structured data,
+                              the Upcoming/Past lists and the
+                              {{entry.event*}} tokens all read these. */}
+                          <EntryEventFields
+                            value={editor}
+                            onChange={(patch) =>
+                              setEditor((prev) =>
+                                prev ? { ...prev, ...patch } : prev,
+                              )
+                            }
+                            siteTimeZone={resolveSiteTimeZone(
+                              undefined,
+                              scope.hostDoc,
+                            )}
+                            businessName={
+                              businessEntity?.name ||
+                              scope.hostDoc?.displayName
+                            }
+                            businessAddress={businessEntity?.address}
+                          />
+                        </CardDisplay>
+                      ),
+                    },
+                  ]
+                : []),
               {
                 size: CARD_WIDE,
                 children: (

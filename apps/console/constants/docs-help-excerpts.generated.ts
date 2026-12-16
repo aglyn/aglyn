@@ -440,6 +440,7 @@ export const DOCS_HELP_SECTION_EXCERPTS: {
     '#entry-featured-video': 'The Featured video is the film an entry is about, played in place of the cover image at the top of the entry.',
     '#entry-seo': 'The entry\'s SEO card sets the SEO title (up to 60 characters) and SEO description (up to 155) that search engines and share cards show.',
     '#entry-traffic': 'The Entry traffic card shows this entry\'s page views over the last 14 days, counted against its public address — a bar per day.',
+    '#event-collections': 'A collection can hold your events instead of articles: races, shows, classes, meetups.',
     '#scheduling': 'The same three publication controls live in two places, so you can decide when a post goes live without leaving what you\'re doing: the entry row\'s actions menu in the list, and a Publication panel at the bottom of…',
     '#visual-editor': 'The body opens in a Visual tab — a WYSIWYG surface where you edit the formatted article directly.',
   },

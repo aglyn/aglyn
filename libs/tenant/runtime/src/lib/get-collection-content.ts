@@ -18,6 +18,7 @@
 import {
   AUTHORS_MAX_PER_HOST,
   type CollectionCategory,
+  type CollectionEntryEvent,
   collectionCategorySlug,
   checkEntitlement,
   COLLECTION_SOURCE_MAX,
@@ -26,6 +27,7 @@ import {
   type ContentAuthorRecord,
   entryMatchesCategoryRoute,
   hostCollectionKind,
+  normalizeCollectionEntryEvent,
   normalizeContentAuthor,
   normalizeContentSchemaType,
   resolveCollectionCategoryBySlug,
@@ -154,6 +156,12 @@ export interface CollectionEntrySummary {
   collectionSlug?: string
   /** The display name of {@link collectionSlug}. */
   collectionName?: string
+  /**
+   * The event this entry is, on an event collection (AGL-4292), sanitized by
+   * `normalizeCollectionEntryEvent`. Absent when the entry names no start
+   * date — every article.
+   */
+  event?: CollectionEntryEvent
 }
 
 /** Entry-doc fields shared by the list and single-entry mappers (AGL-582). */
@@ -174,11 +182,17 @@ function mapEntryFields(
   | 'category'
   | 'tags'
   | 'updatedAt'
+  | 'event'
 > {
   const coverVideoDuration = collectionEntryVideoDurationSeconds(
     value['coverVideoDuration'],
   )
+  // Sanitized here, at the one hop every reader crosses (AGL-4292), so a
+  // malformed stored date can reach neither a list's Upcoming/Past cut nor
+  // the page's JSON-LD.
+  const event = normalizeCollectionEntryEvent(value['event'])
   return {
+    ...(event ? { event } : {}),
     excerpt: value['excerpt'] ?? '',
     // The byline was DECLARED on `CollectionEntrySummary` (AGL-686) and
     // mapped by nobody, so `entry.authorName` was `undefined` on every entry
@@ -825,6 +839,9 @@ const LIVE_ENTRY_FIELDS = [
   'category',
   'tags',
   'updatedAt',
+  // The event map (AGL-4292): a date-driven list cuts Upcoming from Past on
+  // it, so a listing read without it would show every event as neither.
+  'event',
 ] as const
 
 /**

@@ -132,6 +132,7 @@ export const SearchingEntries = forwardRef<
       entriesLimit,
       filterCategory,
       filterTag,
+      show,
       perPage,
       page,
       firstPageOnly,
