@@ -48,9 +48,7 @@ import {
  *         each address masked), sending and writing nothing. Any staff role.
  *   POST  `{ "send": false }` or no body: the same dry run.
  *         `{ "send": true, "reason": "…", "channels": ["email","push"] }`:
- *         sends, `super` staff only, and only once the deployment says Tap
- *         to Pay on iPhone is released (`TAP_TO_PAY_IPHONE_RELEASED=true`;
- *         409 otherwise). Each person once per channel; a run sends up to
+ *         sends, `super` staff only. Each person once per channel; a run sends up to
  *         200 per channel and reports what remains, so it is run again until
  *         `remaining` is zero. Every send is an `adminAudit` row.
  *
@@ -161,16 +159,6 @@ async function handler(request: Request): Promise<Response> {
         return json({ error: 'A send needs a reason of at least 8 characters; it reaches every eligible merchant.' }, 400)
       }
       const report = await runTapToPayLaunch({ send: true, channels }, launchDeps(true))
-      if (report.refused) {
-        return json(
-          {
-            error:
-              'Tap to Pay on iPhone is not released on this deployment (TAP_TO_PAY_IPHONE_RELEASED is not true). Nothing was sent.',
-            report,
-          },
-          409,
-        )
-      }
       await addAdminAudit(firebaseAdmin.app().firestore(), {
         action: 'tap-to-pay-launch.send',
         actorUid: decoded.uid,

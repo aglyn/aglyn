@@ -49,7 +49,6 @@ import {
   TAP_TO_PAY_LAUNCH_PUSH_TYPE,
   TAP_TO_PAY_LAUNCH_RECORD,
   TAP_TO_PAY_SET_UP_PATH,
-  tapToPayReleased,
   type TapToPayLaunchPerson,
   type TapToPayLaunchPlan,
   type TapToPayLaunchRecipient,
@@ -61,9 +60,8 @@ import {
  *
  * Reads who can use Tap to Pay on iPhone (`model/tap-to-pay-launch.ts` holds
  * the rules), and either reports who would be told what (the DEFAULT: a dry
- * run sends nothing and writes nothing) or, asked to send and only once the
- * deployment says Tap to Pay on iPhone is released
- * (`TAP_TO_PAY_IPHONE_RELEASED=true`), sends Apple's launch email and push.
+ * run sends nothing and writes nothing) or, asked to send by `super` staff,
+ * sends Apple's launch email and push.
  *
  * Once per person, per channel: before a send the person's record on
  * `users/{uid}.launchAnnouncements.tapToPayIPhone` is claimed in a
@@ -136,9 +134,6 @@ export interface TapToPayLaunchSampleRow {
 
 export interface TapToPayLaunchReport {
   dryRun: boolean
-  released: boolean
-  /** A send that was refused, and why; nothing was sent. */
-  refused?: 'not-released'
   stores: TapToPayLaunchPlan['stores']
   audience: number
   email: { due: number; skipped: TapToPayLaunchPlan['emailSkipped']; sent: number; deferred: number; failed: number; sample: TapToPayLaunchSampleRow[] }
@@ -381,15 +376,13 @@ const sample = (recipients: readonly TapToPayLaunchRecipient[], people: Readonly
   )
 
 /**
- * The launch: a dry run unless `send` is set, and a send refused unless the
- * deployment says Tap to Pay on iPhone is released.
+ * The launch: a dry run unless `send` is set.
  */
 export async function runTapToPayLaunch(
   options: TapToPayLaunchOptions,
   deps: TapToPayLaunchDeps,
 ): Promise<TapToPayLaunchReport> {
   const now = deps.now ?? Date.now
-  const released = tapToPayReleased(deps.env)
   const send = options.send === true
   const channels = new Set<TapToPayChannel>(options.channels?.length ? options.channels : ['email', 'push'])
   const batch = Math.max(1, Math.min(options.batch ?? TAP_TO_PAY_LAUNCH_BATCH, TAP_TO_PAY_LAUNCH_BATCH))
@@ -403,7 +396,6 @@ export async function runTapToPayLaunch(
 
   const report: TapToPayLaunchReport = {
     dryRun: !send,
-    released,
     stores: plan.stores,
     audience: plan.audience.length,
     email: {
@@ -427,7 +419,6 @@ export async function runTapToPayLaunch(
     image: Boolean(imageUrl && tapToPayLaunchMergeValues({ orgName: '', ctaUrl: '', preferencesUrl: '', imageUrl })['ttp.heroHtml']),
   }
   if (!send) return report
-  if (!released) return { ...report, refused: 'not-released' }
 
   const preferencesUrl = `${deps.consoleOrigin}${buildRoute(Route.MANAGE_USER_EMAILS)}`
 
