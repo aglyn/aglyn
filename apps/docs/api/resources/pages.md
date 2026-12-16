@@ -489,6 +489,11 @@ member it is in:
 }
 ```
 
+**Text** (a `text` setting) is saved exactly as you send it, spaces and non-breaking
+spaces at its ends included, so a sentence split across elements keeps the space
+between its words. Its `maxLength` is the same for a new element as for one already on
+the page.
+
 Some things are never set over the API, and are refused if you send them: rich text
 (`html`), `className`, `style` or `sx` inside `props`, event handlers, and an icon,
 which the site owner picks from the library in the editor. The page's root cannot be
