@@ -151,7 +151,7 @@ const ELEMENTS: Element[] = [
     displayName: 'Logo Rights',
     description: 'The box the shopper ticks to confirm they may use the logos they add. Shows only once they add one, when the template asks.',
     iconPath: mdiCheckboxMarkedOutline.path,
-    attributes: [{ name: 'label', description: 'The words beside the box.', component: FieldComponentType.TEXT_FIELD, label: 'Words' }],
+    attributes: [{ name: 'label', description: 'What the shopper agrees to by ticking the box, such as owning the logos or having permission to print them.', component: FieldComponentType.TEXT_FIELD, label: 'Words' }],
   },
   {
     role: 'checklist',
