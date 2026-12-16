@@ -428,12 +428,22 @@ export function ReusableComponentsProvider(
   //
   // `onPromote` is left out rather than stubbed when promotion is off: the
   // Attributes panel draws Save as reusable component only when it is there.
+  // Names for the Attributes tab and the canvas's click menu, which call a
+  // selected instance by the component it places.
+  const names = useMemo(() => {
+    const next: Record<string, string | undefined> = {}
+    for (const doc of componentDocs ?? []) {
+      if (doc?.$id) next[doc.$id] = doc.displayName || undefined
+    }
+    return next
+  }, [componentDocs])
   const contextValue = useMemo(
     () => ({
       ...(allowPromote ? { onPromote: handlePromote } : {}),
       onDemote: handleDemote,
       onEditComponent: handleEditComponent,
       definitions,
+      names,
       formDesigns,
     }),
     [
@@ -442,6 +452,7 @@ export function ReusableComponentsProvider(
       handleDemote,
       handleEditComponent,
       definitions,
+      names,
       formDesigns,
     ],
   )
