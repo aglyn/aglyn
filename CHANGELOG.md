@@ -9,6 +9,32 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.50.0 — 2026-12-16
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/e0cb27702...v1.50.0)
+
+### Added
+
+- **commerce:** line extensions, an order-line zone and a storefront product service ([AGL-4289](https://linear.app/aglyn/issue/AGL-4289))
+
+### Fixed
+
+- **docs:** pages keep their own share card after scripts run; console sign-in links preview with a card (#3112)
+- **billing:** the plan change confirm names the plan by its label ([AGL-4286](https://linear.app/aglyn/issue/AGL-4286))
+- **commerce:** the order line's extensions in the native contracts ([AGL-4289](https://linear.app/aglyn/issue/AGL-4289))
+
+### Documentation
+
+- **billing:** yearly paid monthly is available to every workspace ([AGL-4286](https://linear.app/aglyn/issue/AGL-4286))
+
+<details>
+<summary>Also in this release: 2 test</summary>
+
+- **billing:** record yearly paid monthly as published on; confirm test reads plan labels ([AGL-4286](https://linear.app/aglyn/issue/AGL-4286))
+- **commerce:** declare the order dialog's design preview in the image-sink inventory ([AGL-4289](https://linear.app/aglyn/issue/AGL-4289))
+
+</details>
+
 ## v1.49.0 — 2026-12-15
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.48.1...v1.49.0)
