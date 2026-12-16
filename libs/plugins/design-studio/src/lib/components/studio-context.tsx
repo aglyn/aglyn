@@ -125,6 +125,21 @@ export function useStudio(): StudioState | null {
   return useContext(StudioContext)
 }
 
+/**
+ * Whether a piece shows its sample (a made-up name and number) instead of the
+ * real design: alone in the elements list, or on a canvas whose product has
+ * no template yet. Never while a template loads, so a shopper is never shown
+ * fields the product does not have.
+ */
+export function showsSample(studio: StudioState | null): boolean {
+  return !studio || (studio.sample && studio.status !== 'loading' && !studio.template)
+}
+
+/** While the template loads, a piece holds its place and shows nothing. */
+export function studioWaiting(studio: StudioState | null): boolean {
+  return studio?.status === 'loading'
+}
+
 /** The plugin's storage on a site. */
 export function studioStorage(hostId: string): PluginStorage | null {
   return hostId ? pluginStorageFor(hostId, STORAGE_PLUGIN_ID) : null

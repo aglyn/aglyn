@@ -83,7 +83,11 @@ logo must confirm before they can buy.
 ## Put the studio on the product page
 
 1. Open the product's page in the site builder. It needs a **Product**
-   element, the one that shows the product and its Add to cart button.
+   element, the one that shows the product and its Add to cart button. If
+   the page shows the product with a single **Product detail** element
+   instead, select it, open its **⋮** menu and choose **Convert to
+   elements**: it becomes a Product with each piece inside, and nothing on
+   the page changes.
 2. From the elements list, drag **Design Studio** inside the Product. It drops
    in with every piece already inside it, ready to rearrange:
 

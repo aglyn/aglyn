@@ -26,7 +26,7 @@ import Typography from '@mui/material/Typography'
 import { forwardRef, useRef, useState } from 'react'
 import { liveZones } from '../model/design'
 import type { DesignPalette, DesignZone } from '../model/template'
-import { useStudio } from './studio-context'
+import { showsSample, useStudio } from './studio-context'
 
 function Swatches(props: { palette: DesignPalette | undefined; value: string | undefined; label: string; onPick(hex: string): void }) {
   const { palette, value, label, onPick } = props
@@ -170,7 +170,7 @@ function FileZoneField(props: { zone: DesignZone }) {
       />
       <Box>
         <Button variant="outlined" disabled={busy || (full && zone.kind === 'logo')} onClick={() => input.current?.click()}>
-          {busy ? 'Adding…' : zone.kind === 'image' && ids.length ? 'Replace picture' : zone.kind === 'image' ? 'Add a picture' : full ? `Up to ${max} logos` : 'Add a logo'}
+          {busy ? 'Adding…' : zone.kind === 'image' && ids.length ? 'Replace picture' : zone.kind === 'image' ? 'Add a picture' : full ? (max === 1 ? 'One logo at most' : `Up to ${max} logos`) : 'Add a logo'}
         </Button>
       </Box>
       {error && <Alert severity="error">{error}</Alert>}
@@ -202,6 +202,7 @@ export const DesignFields = forwardRef<HTMLDivElement, DesignFieldsProps>((props
   const { show = 'view', field, ...rest } = props
   const studio = useStudio()
   if (!studio?.template || !studio.design) {
+    if (!showsSample(studio)) return <Box ref={ref} {...rest} />
     return (
       <Box ref={ref} {...rest}>
         <Stack spacing={1}>

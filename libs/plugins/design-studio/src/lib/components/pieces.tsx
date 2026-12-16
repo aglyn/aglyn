@@ -29,7 +29,7 @@ import Typography from '@mui/material/Typography'
 import { forwardRef, useEffect, useState } from 'react'
 import { DESIGNS_COLLECTION } from '../constants/bundle-common'
 import { cleanDesign, designSummary, liveZones } from '../model/design'
-import { studioCommandHandlers, useCommandRef, useStudio } from './studio-context'
+import { showsSample, studioCommandHandlers, studioWaiting, useCommandRef, useStudio } from './studio-context'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Rest = { [key: string]: any }
@@ -38,13 +38,13 @@ type Rest = { [key: string]: any }
 export const DesignViewSwitcher = forwardRef<HTMLDivElement, Rest>((props, ref) => {
   const studio = useStudio()
   const views = studio?.views ?? []
-  const sample = !studio || !views.length
+  const shown = studioWaiting(studio) ? [] : showsSample(studio) && !views.length ? [{ id: 'front', name: 'Front' }, { id: 'back', name: 'Back' }] : views
   const rootRef = useCommandRef(ref, studioCommandHandlers(studio))
   return (
     <Box ref={rootRef} {...props}>
       {/* Buttons, not a toggle group: a site's host shares the basic parts only. */}
       <Stack direction="row" spacing={1} role="group" aria-label="Which side to design" sx={{ flexWrap: 'wrap', gap: 1 }}>
-        {(sample ? [{ id: 'front', name: 'Front' }, { id: 'back', name: 'Back' }] : views).map((view) => {
+        {shown.map((view) => {
           const current = (studio?.view?.id ?? 'front') === view.id
           return (
             <Button
@@ -83,7 +83,10 @@ export const DesignRights = forwardRef<HTMLDivElement, DesignRightsProps>((props
     !!template &&
     !!design &&
     liveZones(template, design.choices).some((zone) => (zone.kind === 'logo' || zone.kind === 'image') && design.values[zone.id]?.fileIds?.length)
-  if (studio && !studio.sample && (!template?.requireLogoRights || !hasFiles)) return null
+  // On the canvas it always shows, so it can be picked and styled.
+  const canvas = !studio || studio.sample
+  if (studioWaiting(studio)) return null
+  if (!canvas && (!template?.requireLogoRights || !hasFiles)) return null
   return (
     <Box ref={ref} {...rest}>
       <FormControlLabel
@@ -98,8 +101,12 @@ DesignRights.displayName = 'AglynDesignRights'
 /** Design Checklist (AGL-4288): what is still missing before the design can be bought. */
 export const DesignChecklist = forwardRef<HTMLDivElement, Rest>((props, ref) => {
   const studio = useStudio()
-  const problems = studio ? studio.problems : ['Fill in Name.']
-  if (studio && !studio.sample && !problems.length) return null
+  if (studioWaiting(studio)) return null
+  // On the canvas it always shows, so it can be picked and styled.
+  const canvas = !studio || studio.sample
+  const real = showsSample(studio) ? [] : (studio?.problems ?? [])
+  const problems = real.length || !canvas ? real : ['Fill in Name.']
+  if (!problems.length) return null
   return (
     <Box ref={ref} {...props}>
       <Alert severity="info">
@@ -118,7 +125,11 @@ DesignChecklist.displayName = 'AglynDesignChecklist'
 export const DesignSummary = forwardRef<HTMLDivElement, Rest>((props, ref) => {
   const studio = useStudio()
   const lines =
-    studio?.template && studio.design ? designSummary(studio.template, cleanDesign(studio.design, studio.template)) : ['Name: RILEY', 'Number: 23']
+    studio?.template && studio.design
+      ? designSummary(studio.template, cleanDesign(studio.design, studio.template))
+      : showsSample(studio)
+        ? ['Name: RILEY', 'Number: 23']
+        : []
   return (
     <Box ref={ref} {...props}>
       {lines.map((line) => (

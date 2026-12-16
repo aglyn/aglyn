@@ -149,8 +149,15 @@ export async function paintView(input: {
 }
 
 /** One zone drawn over the artwork, as the shopper fills it. */
-function ZoneLayer(props: { zone: DesignZone; design: DesignData; files: Record<string, StudioFile>; showEmpty: boolean }) {
-  const { zone, design, files, showEmpty } = props
+function ZoneLayer(props: {
+  zone: DesignZone
+  design: DesignData
+  files: Record<string, StudioFile>
+  showEmpty: boolean
+  /** The view's width over its height, so a zone keeps its printed shape. */
+  viewAspect: number
+}) {
+  const { zone, design, files, showEmpty, viewAspect } = props
   const value = design.values[zone.id]
   const box = {
     position: 'absolute' as const,
@@ -165,9 +172,11 @@ function ZoneLayer(props: { zone: DesignZone; design: DesignData; files: Record<
     const typed = value?.text ?? ''
     const shown = typed || (showEmpty ? zone.placeholder ?? zone.label : '')
     if (!shown) return null
-    // An SVG of the box's own proportions, so the words fit it at any size.
+    // An SVG of the box's own printed proportions, so the words fit it at any
+    // size. A zone's width and height are fractions of the view, and a view is
+    // rarely square: a valance is ten times wider than it is tall.
     const aspect = 1000
-    const boxHeight = (aspect * zone.height) / Math.max(zone.width, 0.001)
+    const boxHeight = (aspect * zone.height) / Math.max(zone.width * viewAspect, 0.001)
     const fontSize = boxHeight * 0.8 * (zone.scale ?? 1)
     const wide = shown.length * fontSize * 0.6 > aspect
     return (
@@ -272,7 +281,14 @@ export const DesignPreview = forwardRef<HTMLDivElement, DesignPreviewProps>((pro
       >
         {artworkUrl && <Box component="img" src={artworkUrl} alt="" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }} />}
         {zones.map((zone) => (
-          <ZoneLayer key={zone.id} zone={zone} design={design} files={studio.files} showEmpty={showEmptyZones} />
+          <ZoneLayer
+            key={zone.id}
+            zone={zone}
+            design={design}
+            files={studio.files}
+            showEmpty={showEmptyZones}
+            viewAspect={view.widthIn / Math.max(view.heightIn, 0.001)}
+          />
         ))}
       </Box>
     </Box>
