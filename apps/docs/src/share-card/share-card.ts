@@ -157,6 +157,20 @@ export function cardPath(pathname: string): string {
   return `img/share/${routeSlug(pathname)}.jpg`
 }
 
+/** The card's full address, as the page's tags name it. */
+export function cardUrl(siteUrl: string, pathname: string): string {
+  return `${siteUrl.replace(/\/+$/, '')}/${cardPath(pathname)}`
+}
+
+/**
+ * True when the build has to draw this page's card: the page shares the
+ * site-wide picture, or already names the card the build is about to draw
+ * (the theme's `SiteMetadata` does, so the tags survive the page's scripts).
+ */
+export function needsCard(image: string | null, ownCardUrl: string): boolean {
+  return usesDefaultImage(image) || image === ownCardUrl
+}
+
 /**
  * The three docs instances that have a name of their own, by the first
  * segment of the address. The main docs have none: the lockup on the card
