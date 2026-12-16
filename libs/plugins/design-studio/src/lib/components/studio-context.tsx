@@ -115,8 +115,8 @@ export interface StudioState {
   recordId: string | null
   /** Opens one of My designs. */
   open(record: PluginRecordView): void
-  /** Draws the view in front as a PNG, for the cart's picture. */
-  registerSnapshot(snapshot: (() => Promise<Blob | null>) | null): void
+  /** Draws a view as a PNG, for the cart's picture; answers how to take it back. */
+  registerSnapshot(snapshot: () => Promise<Blob | null>): () => void
 }
 
 export const StudioContext = createContext<StudioState | null>(null)

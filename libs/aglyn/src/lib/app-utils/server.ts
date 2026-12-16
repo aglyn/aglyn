@@ -343,6 +343,8 @@ export * from './page-markdown'
 export * from './request-geo'
 export * from './request-ip'
 export * from './search-indexing'
+// Authorized ad sellers: a site's `/ads.txt` and `/app-ads.txt`.
+export * from './ads-txt'
 // Preview: a site or page only its team can see (AGL-4086).
 export * from './site-preview'
 export * from './seo-title'

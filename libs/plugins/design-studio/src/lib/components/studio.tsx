@@ -344,8 +344,13 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
   )
   if (service) service.useLineExtensionSource(source)
 
-  const registerSnapshot = useCallback((next: (() => Promise<Blob | null>) | null) => {
+  const registerSnapshot = useCallback((next: () => Promise<Blob | null>) => {
     snapshot.current = next
+    // Only the preview that registered last clears it: two previews on one
+    // page (a side pinned in each) never unset each other.
+    return () => {
+      if (snapshot.current === next) snapshot.current = null
+    }
   }, [])
 
   const state: StudioState = {

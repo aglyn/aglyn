@@ -37,6 +37,7 @@ import { mdiDeleteOutline } from '../../constants/icons'
 import {
   cleanDesignTemplate,
   DESIGN_TEMPLATE_LIMITS,
+  viewArtworkFileIds,
   type DesignPalette,
   type DesignShowWhen,
   type DesignTemplateData,
@@ -111,6 +112,28 @@ function ShowWhenField(props: {
   )
 }
 
+/** A text zone's starting color: one of its palette's, or black. */
+function ColorDefault(props: {
+  label: string
+  value: string | undefined
+  palettes: DesignPalette[]
+  paletteId: string | undefined
+  onChange(next: string | undefined): void
+}) {
+  const { label, value, palettes, paletteId, onChange } = props
+  const colors = palettes.find((entry) => entry.id === paletteId)?.colors ?? palettes.flatMap((entry) => entry.colors)
+  return (
+    <TextField select size="small" label={label} value={value ?? ''} onChange={(event) => onChange(event.target.value || undefined)} sx={{ flex: 1 }}>
+      <MenuItem value="">Black</MenuItem>
+      {colors.map((color) => (
+        <MenuItem key={color.hex} value={color.hex}>
+          {color.name}
+        </MenuItem>
+      ))}
+    </TextField>
+  )
+}
+
 function ZoneFields(props: {
   zone: DesignZone
   palettes: DesignPalette[]
@@ -156,6 +179,10 @@ function ZoneFields(props: {
             value={zone.placeholder ?? ''}
             onChange={(event) => set({ placeholder: event.target.value })}
           />
+          <FormControlLabel
+            control={<Switch checked={!!zone.outline} onChange={(event) => set({ outline: event.target.checked || undefined })} />}
+            label="The shopper also picks an outline color"
+          />
           <Autocomplete
             multiple
             freeSolo
@@ -164,7 +191,7 @@ function ZoneFields(props: {
             value={zone.fonts ?? []}
             onChange={(_, fonts) => set({ fonts: fonts.map(String) })}
             renderInput={(params) => (
-              <TextField {...params} label="Fonts allowed" helperText="As your site’s theme names them. Leave empty to allow the theme’s fonts." />
+              <TextField {...params} label="Fonts allowed" helperText="As your site’s theme names them; the first one is where the letters start. Leave empty to allow the theme’s fonts." />
             )}
           />
         </>
@@ -208,6 +235,14 @@ function ZoneFields(props: {
           ))}
         </TextField>
       )}
+      {(zone.kind === 'text' || zone.kind === 'number') && (
+        <Stack direction="row" spacing={1}>
+          <ColorDefault label="Letters start as" value={zone.defaultColor} palettes={palettes} paletteId={zone.paletteId} onChange={(defaultColor) => set({ defaultColor })} />
+          {zone.outline && (
+            <ColorDefault label="Outline starts as" value={zone.defaultOutline} palettes={palettes} paletteId={zone.paletteId} onChange={(defaultOutline) => set({ defaultOutline })} />
+          )}
+        </Stack>
+      )}
       <FormControlLabel
         control={<Switch checked={zone.required} onChange={(event) => set({ required: event.target.checked })} />}
         label="The shopper must fill it in"
@@ -221,13 +256,17 @@ function ViewFields(props: {
   view: DesignView
   choices: CatalogChoice[]
   onChange(next: DesignView): void
-  onArtwork(file: File): void
+  /** A file for the view's artwork, or for one choice's artwork when `value` is named. */
+  onArtwork(file: File, value?: string): void
   onRemove(): void
   uploading: boolean
 }) {
   const { view, choices, onChange, onArtwork, onRemove, uploading } = props
   const set = (patch: Partial<DesignView>) => onChange({ ...view, ...patch })
   const input = useRef<HTMLInputElement | null>(null)
+  const forValue = useRef<string | undefined>(undefined)
+  const byChoice = view.artworkByChoice
+  const followed = choices.find((entry) => entry.name === byChoice?.option)
   return (
     <Stack spacing={1.5}>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
@@ -248,13 +287,54 @@ function ViewFields(props: {
         accept="image/svg+xml,image/png,image/jpeg"
         onChange={(event) => {
           const file = event.target.files?.[0]
-          if (file) onArtwork(file)
+          if (file) onArtwork(file, forValue.current)
           event.target.value = ''
         }}
       />
-      <Button variant="outlined" disabled={uploading} onClick={() => input.current?.click()}>
+      <Button
+        variant="outlined"
+        disabled={uploading}
+        onClick={() => {
+          forValue.current = undefined
+          input.current?.click()
+        }}
+      >
         {uploading ? 'Adding…' : view.artworkFileId ? 'Replace artwork' : 'Add artwork (SVG, PNG or JPEG)'}
       </Button>
+      <TextField
+        select
+        size="small"
+        label="Artwork changes with"
+        value={byChoice?.option ?? ''}
+        onChange={(event) => set({ artworkByChoice: event.target.value ? { option: event.target.value, files: {} } : undefined })}
+        helperText="A colorway or material the shopper picks: give each choice its own artwork. Choices with none show the artwork above."
+      >
+        <MenuItem value="">Nothing: the same artwork for every choice</MenuItem>
+        {choices.map((entry) => (
+          <MenuItem key={entry.name} value={entry.name}>
+            {entry.name}
+          </MenuItem>
+        ))}
+      </TextField>
+      {byChoice &&
+        (followed?.values ?? Object.keys(byChoice.files)).map((value) => (
+          <Stack key={value} direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            <Typography variant="body2" sx={{ flex: 1 }}>
+              {value}
+            </Typography>
+            <Button
+              size="small"
+              variant={byChoice.files[value] ? 'text' : 'outlined'}
+              disabled={uploading}
+              onClick={() => {
+                forValue.current = value
+                input.current?.click()
+              }}
+            >
+              {byChoice.files[value] ? 'Replace' : 'Add artwork'}
+            </Button>
+          </Stack>
+        ))}
       <ShowWhenField value={view.showWhen} choices={choices} onChange={(showWhen) => set({ showWhen })} />
     </Stack>
   )
@@ -336,19 +416,18 @@ export function TemplateEditor(props: TemplateEditorProps) {
   }
 
   // Each view's artwork, read as the member (a draft's files are not public).
-  const artworkKey = template.views.map((view) => view.artworkFileId ?? '').join(',')
+  const artworkKey = template.views.map((view) => viewArtworkFileIds(view).join('+')).join(',')
   useEffect(() => {
     let live = true
     const urls: string[] = []
     void (async () => {
       const next: Record<string, string> = {}
-      for (const view of template.views) {
-        if (!view.artworkFileId) continue
-        const blob = await storage.readFile(record.id, view.artworkFileId)
+      for (const fileId of template.views.flatMap(viewArtworkFileIds)) {
+        const blob = await storage.readFile(record.id, fileId)
         if (!blob) continue
         const url = URL.createObjectURL(blob)
         urls.push(url)
-        next[view.artworkFileId] = url
+        next[fileId] = url
       }
       if (live) setArtwork(next)
     })()
@@ -390,7 +469,7 @@ export function TemplateEditor(props: TemplateEditorProps) {
     setZoneId(next.id)
   }
 
-  const uploadArtwork = async (file: File) => {
+  const uploadArtwork = async (file: File, value?: string) => {
     if (!view) return
     setUploading(true)
     setError(null)
@@ -400,7 +479,11 @@ export function TemplateEditor(props: TemplateEditorProps) {
         setError(sent.error)
         return
       }
-      setView({ ...view, artworkFileId: sent.file.id })
+      if (value && view.artworkByChoice) {
+        setView({ ...view, artworkByChoice: { ...view.artworkByChoice, files: { ...view.artworkByChoice.files, [value]: sent.file.id } } })
+      } else {
+        setView({ ...view, artworkFileId: sent.file.id })
+      }
     } finally {
       setUploading(false)
     }
@@ -417,7 +500,7 @@ export function TemplateEditor(props: TemplateEditorProps) {
         return
       }
       // Artwork no view uses any more is let go.
-      const used = new Set(clean.views.map((entry) => entry.artworkFileId).filter(Boolean))
+      const used = new Set(clean.views.flatMap(viewArtworkFileIds))
       for (const file of answer.value.files) if (!used.has(file.id)) void storage.removeFile(record.id, file.id)
       setTemplate(clean)
       setDirty(false)
@@ -481,7 +564,11 @@ export function TemplateEditor(props: TemplateEditorProps) {
               <ZoneCanvas
                 view={view}
                 zones={viewZones}
-                artworkUrl={view.artworkFileId ? artwork[view.artworkFileId] ?? null : null}
+                artworkUrl={(() => {
+                  // The default artwork, or the first choice's when there is none.
+                  const fileId = view.artworkFileId ?? viewArtworkFileIds(view)[0]
+                  return fileId ? artwork[fileId] ?? null : null
+                })()}
                 selectedZoneId={zone?.id ?? null}
                 onSelect={setZoneId}
                 onChange={(id, box) => {
