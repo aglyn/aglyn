@@ -96,9 +96,12 @@ export function viewPrintSvg(input: {
     if ((zone.kind === 'text' || zone.kind === 'number') && value.text) {
       const fontSize = round(box.height * 0.8 * (zone.scale ?? 1))
       const wide = value.text.length * fontSize * 0.6 > box.width
+      const outline = value.outline
+        ? ` stroke="${value.outline}" stroke-width="${round(fontSize * 0.14)}" stroke-linejoin="round" paint-order="stroke"`
+        : ''
       parts.push(
         `<g${turn}><text x="${round(box.x + box.width / 2)}" y="${round(box.y + box.height / 2)}" text-anchor="middle" dominant-baseline="central"` +
-          ` font-family="${escapeText(value.font ?? 'sans-serif')}" font-weight="700" font-size="${fontSize}" fill="${value.color ?? '#000000'}"` +
+          ` font-family="${escapeText(value.font ?? 'sans-serif')}" font-weight="700" font-size="${fontSize}" fill="${value.color ?? '#000000'}"${outline}` +
           `${wide ? ` textLength="${box.width}" lengthAdjust="spacingAndGlyphs"` : ''}>${escapeText(value.text)}</text></g>`,
       )
     }

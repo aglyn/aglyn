@@ -45,14 +45,19 @@ products.
 
 | zone | what the shopper does | settings |
 | -- | -- | -- |
-| **Text** | types a name or a line | most characters, the fonts allowed, the colors to pick from |
-| **Number** | types digits, like a race number | most digits, fonts, colors |
+| **Text** | types a name or a line | most characters, the fonts allowed, the colors to pick from, and whether they also pick an outline color |
+| **Number** | types digits, like a race number | most digits, fonts, colors, outline |
 | **Logos** | uploads one or more logos | how many logos the zone takes |
 | **Color fill** | picks a color for part of the artwork, like a wrap's base color | the parts of the SVG artwork it colors, and the colors to pick from |
 | **Picture or pattern** | uploads one picture that fills the zone | none |
 
 Turn on **The shopper must fill it in** for a zone that can't be left
 empty.
+
+Race lettering usually has an outline. On a text or number zone, turn on
+**The shopper also picks an outline color**: the shopper then picks the
+letters' color and the outline's color, both from the zone's palette, and the
+print file draws the outline.
 
 ### Pieces that depend on what the shopper chose
 
@@ -66,6 +71,19 @@ show it, for example:
 
 The list shows the options and add-ons of the products you picked, so pick
 the products first.
+
+### Artwork for each colorway
+
+When one product comes in several designs or colorways, each with its own
+artwork, the views and zones stay the same and only the picture changes.
+Make the views once, then on each view set **Artwork changes with** to the
+option the shopper picks (say *Design*). Each of that option's choices gets
+an **Add artwork** button: give each its own file. A choice with no file
+shows the view's main artwork. The zones sit in the same place on every
+colorway, so lay your artwork out the same way.
+
+A template holds up to 100 artwork files, enough for a dozen colorways of a
+jersey's front, back and two sleeves.
 
 ### Colors
 
@@ -94,7 +112,7 @@ logo must confirm before they can buy.
 | piece | what it does |
 | -- | -- |
 | **Design View Switcher** | a button for each side the shopper can design (front and back, left and right, roof and walls) |
-| **Design Preview** | the design as the shopper builds it, on the side in front |
+| **Design Preview** | the design as the shopper builds it, on the side in front. Name a side under **Always show this side** to pin it there: put four previews side by side, named *Front*, *Back*, *Left sleeve* and *Right sleeve*, to show the whole kit at once |
 | **Design Fields** | where the shopper types, picks colors and adds logos. Set **Show** to *Every side* to list every field at once, or name one field under **Just this field** to place it on its own |
 | **Logo Rights** | the box the shopper ticks to confirm they may use their logos. It appears once they add one |
 | **Design Checklist** | what's still missing before they can buy. It hides once the design is ready |

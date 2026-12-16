@@ -29,7 +29,7 @@ import { useMemo, useState } from 'react'
 import { STORAGE_PLUGIN_ID } from '../../constants/bundle-common'
 import { cleanDesign, designSummary, type DesignData } from '../../model/design'
 import { designFonts, safeFileName, viewPrintSvg, type PrintAsset } from '../../model/print-file'
-import { cleanDesignTemplate, visibleViews, type DesignTemplateData } from '../../model/template'
+import { cleanDesignTemplate, viewArtworkFileId, visibleViews, type DesignTemplateData } from '../../model/template'
 import { zipStored, type ZipEntry } from '../../model/zip'
 import { paintView } from '../preview'
 import type { StudioFile } from '../studio-context'
@@ -111,7 +111,8 @@ async function buildPack(storage: PluginStorage, loaded: Loaded, orderLabel: str
   }
   try {
     for (const view of visibleViews(template, design.choices)) {
-      const artworkBlob = view.artworkFileId ? await storage.readFile(templateRecord.id, view.artworkFileId) : null
+      const artworkFileId = viewArtworkFileId(view, design.choices)
+      const artworkBlob = artworkFileId ? await storage.readFile(templateRecord.id, artworkFileId) : null
       const artwork = artworkBlob ? await asAsset(artworkBlob) : null
       const base = safeFileName(view.name)
       entries.push({ name: `print/${base}.svg`, bytes: encoder.encode(viewPrintSvg({ template, design, view, artwork, files: assets })) })

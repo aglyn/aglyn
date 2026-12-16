@@ -20,7 +20,7 @@ import Typography from '@mui/material/Typography'
 import { forwardRef, useEffect, useMemo, useState } from 'react'
 import { liveZones, type DesignData } from '../model/design'
 import { recolorSvg } from '../model/recolor'
-import type { DesignTemplateData, DesignView, DesignZone } from '../model/template'
+import { viewArtworkFileId, type DesignChoices, type DesignTemplateData, type DesignView, type DesignZone } from '../model/template'
 import { useStudio, type StudioFile } from './studio-context'
 
 /*==========================================
@@ -39,11 +39,11 @@ export function viewFills(template: DesignTemplateData, design: DesignData, view
 }
 
 /** The artwork of a view as an address an `<img>` can show, recolored for the design. */
-export function useViewArtwork(view: DesignView | null, fills: Record<string, string>): string | null {
+export function useViewArtwork(view: DesignView | null, fills: Record<string, string>, choices: DesignChoices = {}): string | null {
   const studio = useStudio()
   const storage = studio?.storage
   const templateId = studio?.templateRecord?.id
-  const fileId = view?.artworkFileId
+  const fileId = view ? viewArtworkFileId(view, choices) : undefined
   const [source, setSource] = useState<{ svg: string | null; blob: Blob | null } | null>(null)
   useEffect(() => {
     if (!storage || !templateId || !fileId) {
@@ -130,9 +130,15 @@ export async function paintView(input: {
         size = (size * box.width) / measured
         context.font = `700 ${size}px ${family}`
       }
-      context.fillStyle = value.color ?? '#000000'
       context.textAlign = 'center'
       context.textBaseline = 'middle'
+      if (value.outline) {
+        context.lineJoin = 'round'
+        context.lineWidth = size * 0.14
+        context.strokeStyle = value.outline
+        context.strokeText(value.text, box.x + box.width / 2, box.y + box.height / 2)
+      }
+      context.fillStyle = value.color ?? '#000000'
       context.fillText(value.text, box.x + box.width / 2, box.y + box.height / 2)
     }
     if ((zone.kind === 'logo' || zone.kind === 'image') && value?.fileIds?.length) {
@@ -191,6 +197,9 @@ function ZoneLayer(props: {
             fontWeight={700}
             fontFamily={value?.font ? `"${value.font}", sans-serif` : 'inherit'}
             fill={value?.color ?? '#000000'}
+            {...(value?.outline
+              ? { stroke: value.outline, strokeWidth: fontSize * 0.14, strokeLinejoin: 'round' as const, paintOrder: 'stroke' }
+              : {})}
             opacity={typed ? 1 : 0.35}
             {...(wide ? { textLength: aspect * 0.96, lengthAdjust: 'spacingAndGlyphs' } : {})}
           >
@@ -227,6 +236,11 @@ function ZoneLayer(props: {
 export interface DesignPreviewProps {
   /** Draw an outline and the field's name where nothing is filled in yet. */
   showEmptyZones?: boolean
+  /**
+   * Always show this side, by its name on the template ("Back"), instead of
+   * the one in front: several previews then show every side at once (AGL-4301).
+   */
+  viewName?: string
   [key: string]: any // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 
@@ -235,13 +249,16 @@ export interface DesignPreviewProps {
  * designed it so far. It also paints the picture the cart and the order show.
  */
 export const DesignPreview = forwardRef<HTMLDivElement, DesignPreviewProps>((props, ref) => {
-  const { showEmptyZones = true, ...rest } = props
+  const { showEmptyZones = true, viewName, ...rest } = props
   const studio = useStudio()
   const template = studio?.template ?? null
   const design = studio?.design ?? null
-  const view = studio?.view ?? null
+  const wanted = typeof viewName === 'string' ? viewName.trim().toLowerCase() : ''
+  const pinned = wanted ? studio?.views.find((entry) => entry.name.trim().toLowerCase() === wanted) ?? null : null
+  // A side the shopper's choices hide shows nothing, rather than another side.
+  const view = wanted ? pinned : studio?.view ?? null
   const fills = useMemo(() => (template && design && view ? viewFills(template, design, view.id) : {}), [template, design, view])
-  const artworkUrl = useViewArtwork(view, fills)
+  const artworkUrl = useViewArtwork(view, fills, design?.choices)
   const zones = useMemo(
     () => (template && design && view ? liveZones(template, design.choices).filter((zone) => zone.viewId === view.id) : []),
     [template, design, view],
@@ -250,9 +267,10 @@ export const DesignPreview = forwardRef<HTMLDivElement, DesignPreviewProps>((pro
   const registerSnapshot = studio?.registerSnapshot
   useEffect(() => {
     if (!registerSnapshot || !view || !design) return undefined
-    registerSnapshot(() => paintView({ view, zones, design, artworkUrl, files: files ?? {} }))
-    return () => registerSnapshot(null)
-  }, [registerSnapshot, view, zones, design, artworkUrl, files])
+    // A pinned side gives the cart its picture only when it is the first side.
+    if (wanted && view.id !== studio?.views[0]?.id) return undefined
+    return registerSnapshot(() => paintView({ view, zones, design, artworkUrl, files: files ?? {} }))
+  }, [registerSnapshot, view, zones, design, artworkUrl, files, wanted, studio?.views])
 
   if (!studio) {
     return (
@@ -263,6 +281,8 @@ export const DesignPreview = forwardRef<HTMLDivElement, DesignPreviewProps>((pro
       </Box>
     )
   }
+  // A pinned side the shopper's choices hide takes no room.
+  if (wanted && template && design && !view) return <Box ref={ref} {...rest} />
   if (!view || !design || !template) {
     return (
       <Box ref={ref} {...rest} sx={[{ aspectRatio: '4 / 3', bgcolor: 'action.hover', borderRadius: 1, display: 'grid', placeItems: 'center' }, ...(Array.isArray(rest['sx']) ? rest['sx'] : [rest['sx']])]}>

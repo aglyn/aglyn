@@ -104,6 +104,12 @@ function TextZoneField(props: { zone: DesignZone }) {
         </TextField>
       )}
       <Swatches palette={palette} value={value.color} label={`${zone.label} color`} onPick={(hex) => studio.setZoneValue(zone.id, { color: hex })} />
+      {zone.outline && (
+        <>
+          <Typography variant="body2">Outline</Typography>
+          <Swatches palette={palette} value={value.outline} label={`${zone.label} outline`} onPick={(hex) => studio.setZoneValue(zone.id, { outline: hex })} />
+        </>
+      )}
     </Stack>
   )
 }

@@ -41,6 +41,8 @@ export interface DesignZoneValue {
   font?: string
   /** `text`, `number` and `color`: `#rrggbb`. */
   color?: string
+  /** `text` and `number`, when the zone offers one: the outline's `#rrggbb` (AGL-4301). */
+  outline?: string
   /** `logo` and `image`: the design record's file ids, in order. */
   fileIds?: string[]
 }
@@ -94,6 +96,10 @@ export function cleanDesign(value: unknown, template: DesignTemplateData): Desig
     if (zone.kind !== 'logo' && zone.kind !== 'image') {
       const color = text(entry['color'], 7)
       if (HEX.test(color) && paletteHas(template, zone, color)) next.color = color.toLowerCase()
+    }
+    if (zone.outline && (zone.kind === 'text' || zone.kind === 'number')) {
+      const outline = text(entry['outline'], 7)
+      if (HEX.test(outline) && paletteHas(template, zone, outline)) next.outline = outline.toLowerCase()
     }
     if (zone.kind === 'logo' || zone.kind === 'image') {
       const max = zone.kind === 'logo' ? zone.maxLogos ?? 1 : 1
@@ -174,7 +180,11 @@ export function designSummary(template: DesignTemplateData, design: DesignData):
     const value = design.values[zone.id]
     if (!filled(zone, value) || !value) continue
     if (zone.kind === 'text' || zone.kind === 'number') {
-      const extras = [value.font, value.color ? colorName(template, zone, value.color) : ''].filter(Boolean)
+      const extras = [
+        value.font,
+        value.color ? colorName(template, zone, value.color) : '',
+        value.outline ? `${colorName(template, zone, value.outline)} outline` : '',
+      ].filter(Boolean)
       lines.push(`${zone.label}: ${value.text}${extras.length ? ` (${extras.join(', ')})` : ''}`)
     } else if (zone.kind === 'color') {
       lines.push(`${zone.label}: ${colorName(template, zone, value.color as string)}`)

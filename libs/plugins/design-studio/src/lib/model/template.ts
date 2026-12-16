@@ -75,6 +75,19 @@ export interface DesignView {
   /** Extra artwork past the trim on each side, in inches. */
   bleedIn: number
   showWhen?: DesignShowWhen
+  /**
+   * Artwork that changes with one of the product's choices (AGL-4301): a
+   * jersey's colorways, a sign's materials. Each value names its own file;
+   * a value with none shows `artworkFileId`.
+   */
+  artworkByChoice?: DesignArtworkByChoice
+}
+
+export interface DesignArtworkByChoice {
+  /** The product option or add-on group the artwork follows. */
+  option: string
+  /** Choice value → the template record's file. */
+  files: Record<string, string>
 }
 
 export interface DesignZone {
@@ -106,6 +119,8 @@ export interface DesignZone {
   placeholder?: string
   /** `text`/`number`: a size correction for this zone, 0.5 to 2 (a numbers font drawn small). */
   scale?: number
+  /** `text`/`number`: the shopper also picks an outline color, from the zone's palette (AGL-4301). */
+  outline?: boolean
 }
 
 export interface DesignTemplateData {
@@ -178,6 +193,7 @@ function cleanView(value: unknown): DesignView | null {
   if (!viewId) return null
   const artworkFileId = id(raw['artworkFileId'])
   const showWhen = cleanShowWhen(raw['showWhen'])
+  const artworkByChoice = cleanArtworkByChoice(raw['artworkByChoice'])
   return {
     id: viewId,
     name: text(raw['name'], DESIGN_TEMPLATE_LIMITS.name) || 'View',
@@ -186,7 +202,22 @@ function cleanView(value: unknown): DesignView | null {
     heightIn: number(raw['heightIn'], 0.5, DESIGN_TEMPLATE_LIMITS.maxInches, 12),
     bleedIn: number(raw['bleedIn'], 0, 6, 0.125),
     ...(showWhen ? { showWhen } : {}),
+    ...(artworkByChoice ? { artworkByChoice } : {}),
   }
+}
+
+function cleanArtworkByChoice(value: unknown): DesignArtworkByChoice | undefined {
+  if (!value || typeof value !== 'object') return undefined
+  const raw = value as Record<string, unknown>
+  const option = text(raw['option'], DESIGN_TEMPLATE_LIMITS.name)
+  const files: Record<string, string> = {}
+  const given = raw['files'] && typeof raw['files'] === 'object' ? (raw['files'] as Record<string, unknown>) : {}
+  for (const [key, fileId] of Object.entries(given).slice(0, 50)) {
+    const name = text(key, DESIGN_TEMPLATE_LIMITS.name)
+    const file = id(fileId)
+    if (name && file) files[name] = file
+  }
+  return option && Object.keys(files).length ? { option, files } : undefined
 }
 
 function cleanZone(value: unknown, views: ReadonlySet<string>, palettes: ReadonlySet<string>): DesignZone | null {
@@ -222,6 +253,7 @@ function cleanZone(value: unknown, views: ReadonlySet<string>, palettes: Readonl
     const placeholder = text(raw['placeholder'], DESIGN_TEMPLATE_LIMITS.text)
     if (placeholder) zone.placeholder = placeholder
     zone.scale = number(raw['scale'], 0.5, 2, 1)
+    if (raw['outline'] === true) zone.outline = true
   }
   if (kind === 'logo') zone.maxLogos = Math.round(number(raw['maxLogos'], 1, DESIGN_TEMPLATE_LIMITS.logosPerZone, 1))
   if (kind === 'color') {
@@ -278,6 +310,22 @@ export function showsFor(showWhen: DesignShowWhen | undefined, choices: DesignCh
   const chosen = choices[showWhen.option]
   const picked = typeof chosen === 'string' ? [chosen] : Array.isArray(chosen) ? chosen : []
   return picked.some((value) => showWhen.values.includes(value))
+}
+
+/** The artwork file a view shows for the shopper's choices (AGL-4301). */
+export function viewArtworkFileId(view: DesignView, choices: DesignChoices): string | undefined {
+  const byChoice = view.artworkByChoice
+  if (byChoice) {
+    const chosen = choices[byChoice.option]
+    const picked = typeof chosen === 'string' ? [chosen] : Array.isArray(chosen) ? chosen : []
+    for (const value of picked) if (byChoice.files[value]) return byChoice.files[value]
+  }
+  return view.artworkFileId
+}
+
+/** Every artwork file a view may show. */
+export function viewArtworkFileIds(view: DesignView): string[] {
+  return [...new Set([view.artworkFileId, ...Object.values(view.artworkByChoice?.files ?? {})].filter((file): file is string => !!file))]
 }
 
 /** The views a shopper sees for their choices, in the template's order. */

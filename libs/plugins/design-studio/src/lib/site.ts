@@ -108,6 +108,12 @@ const ELEMENTS: Element[] = [
         component: FieldComponentType.SWITCH,
         label: 'Show empty spots?',
       },
+      {
+        name: 'viewName',
+        description: 'Always show one side, by its name on the template ("Back"), instead of the side in front. Put several previews side by side to show every side at once.',
+        component: FieldComponentType.TEXT_FIELD,
+        label: 'Always show this side (optional)',
+      },
     ],
     props: { showEmptyZones: true },
   },
