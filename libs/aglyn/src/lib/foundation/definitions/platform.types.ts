@@ -266,6 +266,15 @@ export interface AglynHost extends AglynDocument {
      * as "hide" would let a schema slip de-index every customer at once.
      */
     discourageSearchEngines?: boolean
+    /**
+     * The site's `/app-ads.txt`, as the owner pasted it from their ad network
+     * (AdMob, for one, checks it on the developer website an app's store
+     * listing names). Absent or blank: the path answers 404. Served by
+     * `adsTxtFor`, which tidies only the edges of the text.
+     */
+    appAdsTxt?: string
+    /** The site's `/ads.txt`, the same way as {@link appAdsTxt}. */
+    adsTxt?: string
     entity?: {
       type?: HostEntityType
       name?: string
@@ -714,7 +723,8 @@ export const HOST_CLIENT_WRITABLE_FIELDS: Readonly<Record<string, string>> = {
     'authored content pointing at already-public media; no gate reads it.',
   seo:
     'Title, description, favicon, app icon, social card, search engine ' +
-    'verification tokens and the AGL-1263 `discourageSearchEngines` switch. ' +
+    'verification tokens, the AGL-1263 `discourageSearchEngines` switch and ' +
+    'the `/app-ads.txt` and `/ads.txt` text the site publishes. ' +
     'All of it is authoring: the values end up in the page the editor is ' +
     'already free to write.',
   // `screens` LEFT this map in AGL-2334 and is now classified as denied,

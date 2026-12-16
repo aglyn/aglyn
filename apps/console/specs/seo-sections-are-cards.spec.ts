@@ -109,6 +109,7 @@ describe('the SEO section is a stack of cards (AGL-3258)', () => {
       'hostSeoLocalBusiness',
       'hostSeoAgent',
       'hostSeoVerification',
+      'hostSeoAdsTxt',
     ]) {
       expect([id, scope.includes(`id: '${id}'`)]).toEqual([id, true])
       const rendered = [

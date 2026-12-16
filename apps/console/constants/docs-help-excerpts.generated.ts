@@ -961,6 +961,7 @@ export const DOCS_HELP_SECTION_EXCERPTS: {
     '#used-by': 'The Used by card finds everything that links to this page before you move, unpublish or delete it: press Find where this is used to scan the published version of every page and layout, every component, the pages…',
   },
   seo: {
+    '#ad-sellers': 'Ad networks check a short text file at the root of your site to confirm who is allowed to sell ads for you.',
     '#ai-agents-card': 'The AI agents card in Setup → SEO lets you open /llms.txt with your own words: which questions your site is the best source for, and what an agent should know before it fetches.',
     '#app-icon': 'The App icon is the square icon a phone or desktop shows when someone installs your site to its home screen.',
     '#entity-card': 'The Entity card in Setup → SEO says who publishes your site — a company or a person — and is published as the top-level Organization or Person every page carries.',

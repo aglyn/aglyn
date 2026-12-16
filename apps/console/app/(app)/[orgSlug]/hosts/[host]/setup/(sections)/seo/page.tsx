@@ -136,6 +136,10 @@ export default function HostSetupSeoSection() {
         host={host ?? null}
         connectedDomain={typeof data?.cname === 'string' && data.cname ? data.cname : null}
       />
+      {/* The site's `/app-ads.txt` and `/ads.txt`: proof of the site to an
+          ad network, so it sits with the proofs to a search engine and to
+          ChatGPT above it. */}
+      <HostSettingsForm schemaId="hostSeoAdsTxt" />
       <SearchIndexingCard hostId={hostId} />
     </Stack>
   )
