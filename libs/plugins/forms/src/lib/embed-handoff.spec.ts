@@ -48,3 +48,14 @@ describe('form.submit: reading the payload', () => {
     ])
   })
 })
+
+describe('fieldWords', () => {
+  it('reads a field key as words in the confirm sheet', async () => {
+    const { fieldWords } = await import('./embed-handoff-prepare')
+    expect(fieldWords('kitDetails')).toBe('Kit details')
+    expect(fieldWords('logo_rights')).toBe('Logo rights')
+    expect(fieldWords('notes')).toBe('Notes')
+    expect(fieldWords('Kit #')).toBe('Kit #')
+    expect(fieldWords('Your name')).toBe('Your name')
+  })
+})
