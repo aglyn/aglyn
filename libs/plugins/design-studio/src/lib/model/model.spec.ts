@@ -16,11 +16,11 @@
  */
 
 import { artworkWarning, printDpi, svgArtworkReport } from './artwork'
-import { cleanDesign, designFileIds, designProblems, designSummary } from './design'
-import { viewPrintSvg } from './print-file'
+import { cleanDesign, designFileIds, designProblems, designSummary, zoneLettering } from './design'
+import { designFonts, viewPrintSvg } from './print-file'
 import { recolorSvg } from './recolor'
 import { crc32, zipStored } from './zip'
-import { cleanDesignTemplate, templateForProduct, visibleViews, visibleZones } from './template'
+import { cleanDesignTemplate, templateForProduct, viewArtworkFileId, viewArtworkFileIds, visibleViews, visibleZones } from './template'
 
 /** A canopy tent: the roof always, the walls only when walls are chosen, sizes by variant. */
 const canopy = cleanDesignTemplate({
@@ -190,6 +190,44 @@ describe('print files (AGL-4288)', () => {
     expect(svg).toContain('href="data:image/png;base64,AAAA"')
     expect(svg).toContain('viewBox="0 0 100 20"')
     expect(svg.match(/<\?xml/g)).toHaveLength(1)
+  })
+
+  it('picks a view’s artwork by the shopper’s choice, and keeps an outline from the palette (AGL-4301)', () => {
+    const kit = cleanDesignTemplate({
+      name: 'Kit',
+      views: [{ id: 'front', name: 'Front', artworkFileId: 'plain', artworkByChoice: { option: 'Design', files: { Crimson: 'red', Toxic: 'green', bad: '../x' } } }],
+      palettes: [{ id: 'p', colors: [{ name: 'White', hex: '#ffffff' }, { name: 'Black', hex: '#141414' }] }],
+      zones: [{ id: 'name', viewId: 'front', kind: 'text', label: 'Name', outline: true, paletteId: 'p' }],
+    })
+    const [front] = kit.views
+    expect(front.artworkByChoice).toEqual({ option: 'Design', files: { Crimson: 'red', Toxic: 'green' } })
+    expect(viewArtworkFileId(front, { Design: 'Toxic' })).toBe('green')
+    expect(viewArtworkFileId(front, { Design: 'Holo' })).toBe('plain')
+    expect(viewArtworkFileIds(front)).toEqual(['plain', 'red', 'green'])
+    const design = cleanDesign({ values: { name: { text: 'RILEY', color: '#ffffff', outline: '#141414' } } }, kit)
+    expect(design.values['name'].outline).toBe('#141414')
+    expect(cleanDesign({ values: { name: { text: 'RILEY', outline: '#123456' } } }, kit).values['name'].outline).toBeUndefined()
+    expect(designSummary(kit, design)).toEqual(['Name: RILEY (White, Black outline)'])
+    const svg = viewPrintSvg({ template: kit, design, view: front, artwork: null, files: {} })
+    expect(svg).toContain('stroke="#141414"')
+    expect(svg).toContain('paint-order="stroke"')
+  })
+
+  it('draws lettering in the template’s defaults until the shopper picks (AGL-4301)', () => {
+    const kit = cleanDesignTemplate({
+      views: [{ id: 'back', name: 'Back' }],
+      palettes: [{ id: 'p', colors: [{ name: 'White', hex: '#ffffff' }, { name: 'Black', hex: '#141414' }] }],
+      zones: [
+        { id: 'num', viewId: 'back', kind: 'number', label: 'Number', outline: true, paletteId: 'p', fonts: ['Race Number', 'One Shot'], defaultColor: '#FFFFFF', defaultOutline: '#141414' },
+      ],
+    })
+    const design = cleanDesign({ values: { num: { text: '27' } } }, kit)
+    expect(zoneLettering(kit.zones[0], design.values['num'])).toEqual({ font: 'Race Number', color: '#ffffff', outline: '#141414' })
+    expect(designSummary(kit, design)).toEqual(['Number: 27 (Race Number, White, Black outline)'])
+    expect(designFonts(kit, design)).toEqual(['Race Number'])
+    const svg = viewPrintSvg({ template: kit, design, view: kit.views[0], artwork: null, files: {} })
+    expect(svg).toContain('font-family="Race Number" font-weight="400"')
+    expect(svg).toContain('fill="#ffffff" stroke="#141414"')
   })
 
   it('zips files a zip reader can list', () => {

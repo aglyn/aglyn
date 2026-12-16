@@ -94,8 +94,7 @@ function TextZoneField(props: { zone: DesignZone }) {
         helperText={zone.maxLength ? `Up to ${zone.maxLength} ${zone.kind === 'number' ? 'digits' : 'characters'}` : undefined}
       />
       {fonts.length > 1 && (
-        <TextField select size="small" label="Font" value={value.font ?? ''} onChange={(event) => studio.setZoneValue(zone.id, { font: event.target.value || undefined })}>
-          <MenuItem value="">Default</MenuItem>
+        <TextField select size="small" label="Font" value={value.font ?? fonts[0]} onChange={(event) => studio.setZoneValue(zone.id, { font: event.target.value || undefined })}>
           {fonts.map((font) => (
             <MenuItem key={font} value={font} sx={{ fontFamily: `"${font}", sans-serif` }}>
               {font}
@@ -103,7 +102,13 @@ function TextZoneField(props: { zone: DesignZone }) {
           ))}
         </TextField>
       )}
-      <Swatches palette={palette} value={value.color} label={`${zone.label} color`} onPick={(hex) => studio.setZoneValue(zone.id, { color: hex })} />
+      <Swatches palette={palette} value={value.color ?? zone.defaultColor} label={`${zone.label} color`} onPick={(hex) => studio.setZoneValue(zone.id, { color: hex })} />
+      {zone.outline && (
+        <>
+          <Typography variant="body2">Outline</Typography>
+          <Swatches palette={palette} value={value.outline ?? zone.defaultOutline} label={`${zone.label} outline`} onPick={(hex) => studio.setZoneValue(zone.id, { outline: hex })} />
+        </>
+      )}
     </Stack>
   )
 }

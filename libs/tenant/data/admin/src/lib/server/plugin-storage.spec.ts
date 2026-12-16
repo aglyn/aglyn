@@ -242,6 +242,26 @@ describe('plugin storage (AGL-4291)', () => {
     expect((after.body['record'] as { files: unknown[] }).files).toHaveLength(0)
   })
 
+  it('gives a staff record more room for files than a visitor’s (AGL-4301)', async () => {
+    const { call, docs } = setup()
+    const twenty = Object.fromEntries(
+      Array.from({ length: 20 }, (_, i) => [`file${i}`, { name: `v${i}.png`, contentType: 'image/png', size: 1, uploadedAtMs: 1 }]),
+    )
+    const fill = (id: string) => {
+      const path = [...docs.keys()].find((key) => key.endsWith(`/${id}`)) as string
+      docs.set(path, { ...docs.get(path), files: twenty })
+    }
+    const file = { name: 'front.png', contentType: 'image/png', size: 10 }
+    const template = await call(member, { action: 'create', collection: 'templates' })
+    const templateId = (template.body['record'] as { id: string }).id
+    fill(templateId)
+    expect((await call(member, { action: 'ticket', recordId: templateId, file })).status).toBe(200)
+    const design = await call(visitor, { action: 'create', collection: 'designs' })
+    const designId = (design.body['record'] as { id: string }).id
+    fill(designId)
+    expect((await call(visitor, { action: 'ticket', recordId: designId, key: design.body['key'], file })).status).toBe(409)
+  })
+
   it('serves a staff draft’s files only to a member who may edit the site', async () => {
     const { call, deps } = setup()
     const made = await call(member, { action: 'create', collection: 'templates' })

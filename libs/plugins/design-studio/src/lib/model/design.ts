@@ -41,6 +41,8 @@ export interface DesignZoneValue {
   font?: string
   /** `text`, `number` and `color`: `#rrggbb`. */
   color?: string
+  /** `text` and `number`, when the zone offers one: the outline's `#rrggbb` (AGL-4301). */
+  outline?: string
   /** `logo` and `image`: the design record's file ids, in order. */
   fileIds?: string[]
 }
@@ -95,6 +97,10 @@ export function cleanDesign(value: unknown, template: DesignTemplateData): Desig
       const color = text(entry['color'], 7)
       if (HEX.test(color) && paletteHas(template, zone, color)) next.color = color.toLowerCase()
     }
+    if (zone.outline && (zone.kind === 'text' || zone.kind === 'number')) {
+      const outline = text(entry['outline'], 7)
+      if (HEX.test(outline) && paletteHas(template, zone, outline)) next.outline = outline.toLowerCase()
+    }
     if (zone.kind === 'logo' || zone.kind === 'image') {
       const max = zone.kind === 'logo' ? zone.maxLogos ?? 1 : 1
       const ids = Array.isArray(entry['fileIds']) ? entry['fileIds'] : []
@@ -118,6 +124,17 @@ function paletteHas(template: DesignTemplateData, zone: DesignZone, hex: string)
   if (!zone.paletteId) return true
   const palette = template.palettes.find((entry) => entry.id === zone.paletteId)
   return !palette || palette.colors.some((color) => color.hex === hex.toLowerCase())
+}
+
+/**
+ * How a text or number zone's letters are drawn (AGL-4301): the shopper's
+ * picks, else the template's defaults (the first font allowed, the zone's
+ * default colors). What the preview shows is what the print file prints.
+ */
+export function zoneLettering(zone: DesignZone, value: DesignZoneValue | undefined): { font?: string; color: string; outline?: string } {
+  const font = value?.font ?? zone.fonts?.[0]
+  const outline = zone.outline ? value?.outline ?? zone.defaultOutline : undefined
+  return { ...(font ? { font } : {}), color: value?.color ?? zone.defaultColor ?? '#000000', ...(outline ? { outline } : {}) }
 }
 
 /** The zones that count for the shopper's choices: on a view they see, and shown themselves. */
@@ -174,7 +191,12 @@ export function designSummary(template: DesignTemplateData, design: DesignData):
     const value = design.values[zone.id]
     if (!filled(zone, value) || !value) continue
     if (zone.kind === 'text' || zone.kind === 'number') {
-      const extras = [value.font, value.color ? colorName(template, zone, value.color) : ''].filter(Boolean)
+      const drawn = zoneLettering(zone, value)
+      const extras = [
+        drawn.font,
+        value.color || zone.defaultColor ? colorName(template, zone, drawn.color) : '',
+        drawn.outline ? `${colorName(template, zone, drawn.outline)} outline` : '',
+      ].filter(Boolean)
       lines.push(`${zone.label}: ${value.text}${extras.length ? ` (${extras.join(', ')})` : ''}`)
     } else if (zone.kind === 'color') {
       lines.push(`${zone.label}: ${colorName(template, zone, value.color as string)}`)

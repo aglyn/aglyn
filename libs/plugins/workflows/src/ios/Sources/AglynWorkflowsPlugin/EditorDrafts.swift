@@ -456,6 +456,10 @@ let clientStepFields: [String: [PlainField]] = [
   "openMenu": [PlainField(key: "menuNodeId", label: "Menu node id (optional)", placeholder: "Empty = the page's first menu", optional: true)],
   "closeMenu": [PlainField(key: "menuNodeId", label: "Menu node id (optional)", placeholder: "Empty = the page's first menu", optional: true)],
   "toggleMenu": [PlainField(key: "menuNodeId", label: "Menu node id (optional)", placeholder: "Empty = the page's first menu", optional: true)],
+  "elementCommand": [
+    PlainField(key: "selector", label: "Element", placeholder: elementSelectorPlaceholder),
+    PlainField(key: "command", label: "Command", placeholder: "next-view"),
+  ],
   "showHtml": [PlainField(key: "html", label: "HTML", multiline: true)],
   "runJs": [PlainField(key: "code", label: "JavaScript", multiline: true)],
   "redirect": [PlainField(key: "url", label: "Destination URL")],

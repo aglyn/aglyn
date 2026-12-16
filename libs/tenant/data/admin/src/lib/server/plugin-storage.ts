@@ -194,6 +194,17 @@ export function pluginRecordScope(hostId: string, pluginId: string, recordId: st
   return { hostId, purpose: pluginRecordUploadPurpose(pluginId), purposeId: recordId }
 }
 
+/**
+ * Files one record may hold. A staff record (a template a member builds) may
+ * hold a picture per colorway of every view, so it gets more room than a
+ * shopper's record, which keeps the shared cap (AGL-4301).
+ */
+export const PLUGIN_STAFF_RECORD_MAX_FILES = 100
+
+function maxFilesFor(record: Pick<StoredRecord, 'staff'>): number {
+  return record.staff ? PLUGIN_STAFF_RECORD_MAX_FILES : PLUGIN_RECORD_MAX_FILES
+}
+
 /** May this caller change this record? (Reading is wider: see `mayRead`.) */
 function mayWrite(caller: PluginStorageCaller, record: StoredRecord, key: unknown): 'yes' | 'locked' | 'no' {
   if (caller.kind === 'member') return record.staff ? 'yes' : 'no'
@@ -359,8 +370,9 @@ export async function handlePluginStorage(
   const uploadCaller: VisitorUploadCaller = caller.kind === 'member' ? { uid: caller.uid } : { ip: caller.ip }
 
   if (action === 'ticket') {
-    if (storedFiles(record).length >= PLUGIN_RECORD_MAX_FILES) {
-      return refuse(409, `This can hold up to ${PLUGIN_RECORD_MAX_FILES} files. Remove one to add another.`)
+    const maxFiles = maxFilesFor(record)
+    if (storedFiles(record).length >= maxFiles) {
+      return refuse(409, `This can hold up to ${maxFiles} files. Remove one to add another.`)
     }
     const uploads = await deps.uploads()
     const minted = await uploads.mint({ scope, request: body['file'], caller: uploadCaller })
@@ -389,14 +401,14 @@ export async function handlePluginStorage(
       if (!current) return 'gone' as const
       if (caller.kind === 'visitor' && typeof current.lockedAtMs === 'number') return 'locked' as const
       const files = Object.fromEntries(storedFiles(current))
-      if (!(kept.file.id in files) && Object.keys(files).length >= PLUGIN_RECORD_MAX_FILES) return 'full' as const
+      if (!(kept.file.id in files) && Object.keys(files).length >= maxFilesFor(current)) return 'full' as const
       transaction.update(ref, { files: { ...files, [kept.file.id]: entry }, updatedAtMs: now, ...stamp })
       return 'kept' as const
     })
     if (outcome !== 'kept') {
       await uploads.remove(kept.file.path).catch(() => undefined)
       if (outcome === 'locked') return refuse(409, LOCKED, 'locked')
-      if (outcome === 'full') return refuse(409, `This can hold up to ${PLUGIN_RECORD_MAX_FILES} files.`)
+      if (outcome === 'full') return refuse(409, `This can hold up to ${maxFilesFor(record)} files.`)
       return refuse(404, UNKNOWN)
     }
     return answer({ file: visitorUploadFileView(kept.file) })
