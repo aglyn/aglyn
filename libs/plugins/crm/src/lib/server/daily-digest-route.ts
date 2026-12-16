@@ -81,6 +81,7 @@ import { writeCronBeat } from '@aglyn/aglyn/app-utils/health-report'
 import { brandSupportLine } from '@aglyn/aglyn/app-utils/brand-support-line'
 import { platformConsoleOrigin as consoleOrigin } from '@aglyn/aglyn/app-utils/platform-brand'
 import { scopeTokensForHost } from '@aglyn/aglyn/app-utils/scope-tokens'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 
 /**
  * The mark a scheduled run leaves for `/api/health/crons` (AGL-1955), on the
@@ -306,17 +307,20 @@ async function digestOrg(ctx: SweepContext, orgDoc: Snapshot): Promise<OrgReport
     .orderBy('dueAtMs', 'asc')
     .limit(CRM_DIGEST_TASK_CEILING)
     .get()
-  const tasks: CrmDigestTask[] = taskPage.docs.map((doc) => ({
-    id: doc.id,
-    title: String(doc.get('title') ?? ''),
-    kind: doc.get('kind') ?? 'todo',
-    dueAtMs: Number(doc.get('dueAtMs')),
-    assigneeUid: String(doc.get('assigneeUid') ?? ''),
-    hostId: String(doc.get('hostId') ?? ''),
-    contactId: doc.get('contactId') || undefined,
-    companyId: doc.get('companyId') || undefined,
-    dealId: doc.get('dealId') || undefined,
-  }))
+  const tasks: CrmDigestTask[] = taskPage.docs
+    // A new site's sample tasks (AGL-4285) are owed by nobody.
+    .filter((doc) => !isSampleRecord(doc.data()))
+    .map((doc) => ({
+      id: doc.id,
+      title: String(doc.get('title') ?? ''),
+      kind: doc.get('kind') ?? 'todo',
+      dueAtMs: Number(doc.get('dueAtMs')),
+      assigneeUid: String(doc.get('assigneeUid') ?? ''),
+      hostId: String(doc.get('hostId') ?? ''),
+      contactId: doc.get('contactId') || undefined,
+      companyId: doc.get('companyId') || undefined,
+      dealId: doc.get('dealId') || undefined,
+    }))
   const tasksTruncated = taskPage.docs.length >= CRM_DIGEST_TASK_CEILING
 
   /*
@@ -350,6 +354,8 @@ async function digestOrg(ctx: SweepContext, orgDoc: Snapshot): Promise<OrgReport
       .get()
     for (const doc of page.docs) {
       const data = doc.data() as Record<string, unknown>
+      // A sample lead (AGL-4285) is nobody's to work.
+      if (isSampleRecord(data)) continue
       const fields = data as Parameters<typeof isUnworkedLead>[0]
       const into = isUnworkedLead(fields, nowMs)
         ? leads

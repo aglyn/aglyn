@@ -29,6 +29,7 @@ import {
 } from '@aglyn/aglyn/plugin-manager/plugin-record-index'
 import { registerPluginTransferResource } from '@aglyn/aglyn/plugin-manager/plugin-transfer-resources'
 import { registerPluginSearchSources } from '@aglyn/aglyn/plugin-manager/plugin-search-sources'
+import { registerLazyPluginSampleData } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { WORKFLOWS_SEARCH_SOURCES } from './model/workflows-search-sources'
 import { BUNDLE_ID } from './constants/bundle-common'
 import {
@@ -135,6 +136,15 @@ export function registerWorkflowsServerDeclarations(): void {
   // the palette's own group, under the extension's plan flag. Plain data, so
   // registering it in the tenant process too costs nothing.
   registerPluginSearchSources(WORKFLOWS_SEARCH_SOURCES, { pluginId: BUNDLE_ID, featureFlag: 'workflows' })
+  // A new site's sample automations (AGL-4285), and their removal. Here, not
+  // in a console-server registrar this plugin does not have: the console's
+  // server loads these declarations too, and the provider's code loads only
+  // with the first seed or removal.
+  registerLazyPluginSampleData(
+    'Automations',
+    async () => (await import('./server/sample-data')).workflowsSampleDataProvider(),
+    { pluginId: BUNDLE_ID },
+  )
 }
 
 type IndexName = 'workflowRecordIndex' | 'webhookRecordIndex' | 'actionRecordIndex'

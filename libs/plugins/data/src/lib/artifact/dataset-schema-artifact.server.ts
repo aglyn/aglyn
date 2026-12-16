@@ -42,6 +42,8 @@ import {
   type PublishedDatasetSchema,
 } from './dataset-schema'
 import { datasetNameLower } from '../model/datasets'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
+import { countHeldDatasets } from '../server/held-datasets'
 
 /**
  * A dataset's schema as an installable artifact (AGL-657), answered by the
@@ -179,7 +181,8 @@ export async function prepareDatasetSchemaInstall(
   // before the installer records any provenance. The one that holds is in
   // `commit`, below.
   const datasets = await datasetsRef.get()
-  const quota = checkDatasetQuota(org, datasets.size)
+  // A new site's sample dataset (AGL-4285) never uses the allowance.
+  const quota = checkDatasetQuota(org, datasets.docs.filter((entry) => !isSampleRecord(entry.data())).length)
   if (!quota.allowed) return overDatasetQuota(quota.limit)
 
   /**
@@ -250,7 +253,7 @@ export async function prepareDatasetSchemaInstall(
         .app()
         .firestore()
         .runTransaction<ArtifactRefusal | null>(async (tx) => {
-          const live = (await tx.get(datasetsRef.count())).data().count
+          const live = await countHeldDatasets(datasetsRef, (aggregate) => tx.get(aggregate))
           const authoritative = checkDatasetQuota(org, live)
           if (!authoritative.allowed) return overDatasetQuota(authoritative.limit)
           const displayName = String(listing.displayName ?? 'Dataset').slice(0, 120)

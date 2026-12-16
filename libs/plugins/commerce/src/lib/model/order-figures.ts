@@ -33,6 +33,8 @@ export function orderCountsAsSale(order: OrderFigureSource): boolean {
   const lifted = liftLegacyOrder(order as never) as unknown as Record<string, unknown>
   return (
     !['pending', 'cancelled'].includes(String(lifted['status'] ?? '')) &&
+    // A new site's sample order (AGL-4285) is never a sale.
+    (order as { sample?: unknown }).sample !== true &&
     !orderIsTestMode({ ...lifted, $id: order.$id } as never)
   )
 }

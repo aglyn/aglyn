@@ -24,7 +24,7 @@ import { memberKeyFor, setLoyaltyDbForTests, setLoyaltyRandomBytesForTests } fro
 import { setLoyaltyEmailSenderForTests, type LoyaltyEmail } from './emails'
 import { forgetLoyaltyProgramCache } from './program-store'
 import { setLoyaltyTokenVerifierForTests } from './route-gate'
-import { memberRoute, membersRoute, orderRoute, programRoute, setLoyaltyTotalsForTests } from './routes'
+import { memberRoute, membersRoute, orderRoute, programRoute, programTotals, setLoyaltyTotalsForTests } from './routes'
 import { setLoyaltySiteResolverForTests } from './site-context'
 
 /**
@@ -268,6 +268,49 @@ describe('adjusting a balance by hand', () => {
     const ok = await call(memberRoute, 'POST', { body: { memberId: key, points: -50, creditCents: -200, notify: false } })
     expect((await ok.json()).member).toMatchObject({ points: 0, creditCents: 0 })
     expect(sent).toHaveLength(0)
+  })
+})
+
+describe('a new site’s sample members (AGL-4285)', () => {
+  it('are never adjusted by hand: no points, no credit, no email', async () => {
+    const key = await seedMember('jordan@sample.example.com', { points: 50, creditCents: 200, sample: true })
+    const refused = await call(memberRoute, 'POST', { body: { memberId: key, points: 25 } })
+    expect(refused.status).toBe(409)
+    const byEmail = await call(memberRoute, 'POST', { body: { email: 'jordan@sample.example.com', creditCents: 500 } })
+    expect(byEmail.status).toBe(409)
+    expect(db.docs.get(`orgs/${ORG}/loyaltyMembers/${HOST}__${key}`)).toMatchObject({ points: 50, creditCents: 200 })
+    expect([...db.docs.keys()].some((path) => path.includes('loyaltyLedger'))).toBe(false)
+    expect(sent).toHaveLength(0)
+  })
+
+  it('owe nothing in the program’s totals', async () => {
+    setLoyaltyTotalsForTests(null)
+    const rows = [
+      { hostId: HOST, points: 300, creditCents: 1_000 },
+      { hostId: HOST, points: 735, creditCents: 0, sample: true },
+      { hostId: HOST, points: 150, creditCents: 500, sample: true },
+    ]
+    const query = (filters: Array<[string, unknown]>): any => ({
+      where: (field: string, _op: string, value: unknown) => query([...filters, [field, value]]),
+      aggregate: () => ({
+        get: async () => {
+          const hit = rows.filter((row) => filters.every(([field, value]) => (row as Record<string, unknown>)[field] === value))
+          return {
+            data: () => ({
+              members: hit.length,
+              points: hit.reduce((sum, row) => sum + row.points, 0),
+              credit: hit.reduce((sum, row) => sum + row.creditCents, 0),
+            }),
+          }
+        },
+      }),
+    })
+    setLoyaltyDbForTests({ collection: () => ({ doc: () => ({ collection: () => query([]) }) }) } as never)
+    await expect(programTotals(ORG, HOST, LOYALTY_PROGRAM_DEFAULTS)).resolves.toMatchObject({
+      members: 1,
+      outstandingPoints: 300,
+      outstandingCreditCents: 1_000,
+    })
   })
 })
 

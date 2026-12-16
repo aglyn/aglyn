@@ -36,6 +36,7 @@ import {
 } from '../model/loyalty-math'
 import { normalizeLoyaltyProgram, type LoyaltyProgram } from '../model/loyalty-program'
 import type { StoredLoyaltyMember } from '../model/loyalty-member'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   isDocumentId,
   keyId,
@@ -120,9 +121,15 @@ function emptyBalanceRefusal(member: StoredLoyaltyMember, program: LoyaltyProgra
   return refusal(409, 'This rewards account has nothing to spend right now.')
 }
 
+/**
+ * A member who can spend, or `null`. A new site's sample member (AGL-4285)
+ * is nobody's account: never found at a checkout or a register, never spent.
+ */
 async function readMember(scope: LoyaltyScope, memberKey: string): Promise<StoredLoyaltyMember | null> {
   const snapshot = await loyaltyRefs.member(scope.orgId, scope.hostId, memberKey).get()
-  return snapshot.exists ? normalizeStoredMember(scope, memberKey, snapshot.data()) : null
+  return snapshot.exists && !isSampleRecord(snapshot.data())
+    ? normalizeStoredMember(scope, memberKey, snapshot.data())
+    : null
 }
 
 const CONNECTED_UNREACHABLE: CheckoutCreditRefusal = {
@@ -254,7 +261,7 @@ export async function holdLoyaltyCredit(
     return loyaltyDb().runTransaction(async (transaction: any) => {
       const ref = loyaltyRefs.member(scope.orgId, scope.hostId, parsed.memberKey)
       const snapshot = await transaction.get(ref)
-      if (!snapshot.exists) return UNKNOWN_CODE
+      if (!snapshot.exists || isSampleRecord(snapshot.data())) return UNKNOWN_CODE
       const member = normalizeStoredMember(scope, parsed.memberKey, snapshot.data())
       const split = splitRedemption(maxCents, spendableBalances(member, program, input.nowMs, holdId), program)
       if (split.cents <= 0) return maxCents <= 0 ? refusal(409, 'Nothing is left to pay.') : emptyBalanceRefusal(member, program)
@@ -368,7 +375,7 @@ export async function stageLoyaltyCredit(input: {
     const memberRef = loyaltyRefs.member(orgId, input.hostId, parsed.memberKey)
     const redemptionRef = loyaltyRefs.redemption(orgId, input.hostId, orderId, parsed.memberKey)
     const [memberSnapshot, redemptionSnapshot] = await Promise.all([transaction.get(memberRef), transaction.get(redemptionRef)])
-    if (!memberSnapshot.exists) return null
+    if (!memberSnapshot.exists || isSampleRecord(memberSnapshot.data())) return null
     const member = normalizeStoredMember(scope, parsed.memberKey, memberSnapshot.data())
     const redemption = normalizeRedemption(
       { ...scope, orderId, memberKey: parsed.memberKey },
@@ -609,7 +616,9 @@ export async function lookupLoyaltyCredit(input: { hostId: string; query: string
     .orderBy('email', 'asc')
     .limit(8)
     .get()
-  return snapshot.docs.map((doc: any) =>
-    memberAccount(normalizeStoredMember(scope, String(doc.get('memberKey') ?? ''), doc.data()), store.program, nowMs),
-  )
+  return snapshot.docs
+    .filter((doc: any) => !isSampleRecord(doc.data()))
+    .map((doc: any) =>
+      memberAccount(normalizeStoredMember(scope, String(doc.get('memberKey') ?? ''), doc.data()), store.program, nowMs),
+    )
 }

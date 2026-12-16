@@ -134,6 +134,7 @@ import {
   writeContactCompanyLink,
 } from '@aglyn/tenant-data-admin'
 import { FieldPath, FieldValue } from 'firebase-admin/firestore'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { assignOwnerForCapture, notifyRecordAssigned } from './assign-contact-owner'
 import { captureHostContact } from './capture-host-contact'
 import { readCrmPicklist } from './read-picklist'
@@ -581,6 +582,8 @@ export async function convertHostLead(
       actorUid: actor.kind === 'member' ? actor.uid : null,
       record: { kind: 'contact', id: contactId },
       who: leadName || email,
+      // A new site's sample lead (AGL-4285) is converted without telling anyone.
+      sample: isSampleRecord(leadSnapshot.data()),
     })
   }
 

@@ -32,6 +32,7 @@
  * it sent, and stays.
  *=========================================*/
 
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { SCREEN_KIND_EMAIL } from '@aglyn/aglyn/app-utils/screen-route'
 import { DECLARED_SUBSCRIPTION_TOPICS } from '@aglyn/aglyn/app-utils/subscription-topics'
 import {
@@ -105,9 +106,12 @@ async function readAll(
   const items: Array<TransferPackageItemContent<CampaignPackageContent>> = []
   for (const doc of docs) {
     if (doc.get('deletedAt')) continue
+    // A new site's sample campaign (AGL-4285) never leaves in a package.
+    if (isSampleRecord(doc.data() as { sample?: unknown } | undefined)) continue
     const sends = await orgCampaignSends(firestore, orgId).where(CAMPAIGN_SEND_CONTAINER_FIELD, '==', doc.id).get()
     const emails = sends.docs
       .map((send) => send.data())
+      .filter((send) => !isSampleRecord(send))
       .sort((a, b) => Number(a['createdAtMs'] ?? 0) - Number(b['createdAtMs'] ?? 0))
     const content = campaignPackageContent(doc.data(), emails)
     items.push({ kind: CAMPAIGNS_TRANSFER_KEY, id: doc.id, name: content.name, content })

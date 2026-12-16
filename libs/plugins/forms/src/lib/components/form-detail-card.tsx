@@ -71,7 +71,7 @@ import {
   useHostVersionApi,
 } from '@aglyn/tenant-feature-instance'
 import ContainerPicker from '@aglyn/tenant-feature-instance/components/container-picker'
-import { collection, doc, limit, query, updateDoc } from 'firebase/firestore'
+import { collection, deleteField, doc, limit, query, updateDoc } from 'firebase/firestore'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FORM_CONTACT_FIELDS_ZONE } from './form-zones'
@@ -618,6 +618,9 @@ export function FormDetailCard(props: FormDetailCardProps) {
           await updateDoc(doc(firestore, 'hosts', hostId, 'forms', formId), {
             versionId,
             updatedAt: Timestamp.now(),
+            // A new site's sample form (AGL-4285) opened to design is the
+            // owner's from here: placed on a page, it takes submissions.
+            ...(form?.['sample'] === true ? { sample: deleteField() } : {}),
           })
         }
         // The editor's URL needs the resolved org slug and subdomain, which

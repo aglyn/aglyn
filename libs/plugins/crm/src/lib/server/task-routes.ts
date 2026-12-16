@@ -38,6 +38,7 @@ import {
   resolveOrgMembership,
 } from '@aglyn/tenant-data-admin'
 import { emitHostEvent } from '@aglyn/tenant-runtime'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { FieldValue } from 'firebase-admin/firestore'
 import {
   CRM_TASK_BATCH_MAX,
@@ -500,7 +501,10 @@ async function updateTask(
     scope.level === 'site'
       ? scope.hostId
       : String(existing.get('hostId') ?? '').trim() || null
-  const notified = await notifyAssignee(writer, fields, previousAssignee, linkHostId)
+  // A new site's sample task (AGL-4285) is handed over without a notice.
+  const notified = isSampleRecord(existing.data())
+    ? false
+    : await notifyAssignee(writer, fields, previousAssignee, linkHostId)
   return { ok: true, notified }
 }
 
@@ -765,7 +769,8 @@ async function completeTask(
 
   const eventHostId =
     scope.level === 'site' ? scope.hostId : String(task.hostId ?? '').trim()
-  if (eventHostId) {
+  // A new site's sample task (AGL-4285) is ticked off and heard by no automation.
+  if (eventHostId && !isSampleRecord(task as { sample?: unknown })) {
     /*
      * The payload is what a workflow filter can read: every field a string,
      * number or boolean, and every optional one present as an empty string

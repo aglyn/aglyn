@@ -402,6 +402,31 @@ describe('signing before arriving', () => {
   })
 })
 
+describe('a new site’s sample waiver (AGL-4285)', () => {
+  async function sampleWaiver(status: 'draft' | 'published'): Promise<{ id: string; version: number }> {
+    const { waiver } = await (await call(templatesRoute, 'POST', { body: { waiver: WAIVER } })).json()
+    const path = `orgs/${ORG}/waivers/${waiver.id}`
+    db.docs.set(path, { ...db.docs.get(path), status, sample: true })
+    return { id: waiver.id, version: waiver.version }
+  }
+
+  it('is not published until an edit makes it the owner’s', async () => {
+    const waiver = await sampleWaiver('draft')
+    const refused = await call(templateRoute, 'POST', { body: { waiverId: waiver.id, action: 'publish' } })
+    expect(refused.status).toBe(409)
+    expect(db.docs.get(`orgs/${ORG}/waivers/${waiver.id}`)?.['status']).toBe('draft')
+    await call(templatesRoute, 'POST', { body: { waiverId: waiver.id, waiver: { ...WAIVER, title: 'Mine now' } } })
+    expect(db.docs.get(`orgs/${ORG}/waivers/${waiver.id}`)?.['sample']).not.toBe(true)
+  })
+
+  it('takes no signature, online or at the window, even marked published', async () => {
+    const waiver = await sampleWaiver('published')
+    expect((await call(publicWaiverRoute, 'GET', { token: null, query: { waiverId: waiver.id } })).status).toBe(404)
+    expect((await call(signAtWindowRoute, 'POST', { token: 'tok-clerk', body: signing(waiver) })).status).toBe(404)
+    expect(signatures()).toHaveLength(0)
+  })
+})
+
 describe('signing at the window', () => {
   it('takes a signature on staff’s tablet, naming who handed it over, with the email optional', async () => {
     const waiver = await publishedWaiver()

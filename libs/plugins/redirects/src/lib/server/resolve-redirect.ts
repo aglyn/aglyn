@@ -36,6 +36,7 @@ import {
 } from '@aglyn/tenant-data-admin/render-cache'
 import { boundedAwait } from '@aglyn/shared-util-http/bounded-await'
 import { FieldValue } from 'firebase-admin/firestore'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { readAllRedirectRules } from './read-redirect-rules'
 
 /**
@@ -77,10 +78,16 @@ async function readEnabledRules(hostId: string): Promise<StoredRedirect[]> {
       .collection('redirects'),
     { enabledOnly: true },
   )
-  return docs.map((doc) => ({
-    ...(doc.data() as HostRedirect),
-    $id: doc.id,
-  }))
+  return (
+    docs
+      // A new site's sample redirect (AGL-4285) never fires, even switched on:
+      // switching it on from the Redirects page makes it the owner's first.
+      .filter((doc) => !isSampleRecord(doc.data()))
+      .map((doc) => ({
+        ...(doc.data() as HostRedirect),
+        $id: doc.id,
+      }))
+  )
 }
 
 export interface ResolvedRedirect {

@@ -16,6 +16,7 @@
  */
 'use client'
 
+import { SAMPLE_RECORD_REFUSAL, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import * as CommerceModel from '../../model'
 import { buildPackingSlipHtml } from '../../utils/order-packing-slip'
 import { orderRefundPrompt, REFUND_BLOCKED_BY_DISPUTE } from '../../model/order-dialog'
@@ -779,6 +780,8 @@ export function OrderDetailDialog(props: OrderDetailDialogProps) {
   if (!order) return null
   const totals = order.totals
   const can = (to: CommerceModel.OrderStatus) => CommerceModel.canTransitionOrder(order.status, to)
+  // A new site's sample order (AGL-4285): nothing on it sends or refunds.
+  const sample = isSampleRecord(order as { sample?: unknown })
   // A lost chargeback leaves `status: 'refunded'` (AGL-1787), so the status
   // chip alone tells the merchant they chose this. The badge is the correction.
   const dispute = CommerceModel.describeOrderDispute(order)
@@ -875,6 +878,7 @@ export function OrderDetailDialog(props: OrderDetailDialogProps) {
               {withdrawn ? (
                 <Chip label="refunded" size="small" color="error" variant="outlined" />
               ) : can('refunded') &&
+                !sample &&
                 !CommerceModel.orderDisputeBlocksRefund(order) ? (
                 <Button
                   size="small"
@@ -1111,11 +1115,12 @@ export function OrderDetailDialog(props: OrderDetailDialogProps) {
           </Button>
         ) : null}
         <Button onClick={handlePackingSlip}>{'Packing slip'}</Button>
-        {orderId ? (
+        {/* A new site's sample order (AGL-4285) sends nothing: no invoice, no receipt. */}
+        {orderId && !sample ? (
           <OrderInvoiceButton hostId={hostId} orderId={orderId} order={order} canSend={canSendInvoices} />
         ) : null}
-        {orderId ? <OrderReceiptResend hostId={hostId} orderId={orderId} order={order} /> : null}
-        {orderId && order.channel === 'pos' ? (
+        {orderId && !sample ? <OrderReceiptResend hostId={hostId} orderId={orderId} order={order} /> : null}
+        {orderId && order.channel === 'pos' && !sample ? (
           // The register's 80mm receipt, its gift receipt and a reprint on
           // the register's cloud printer (AGL-3609).
           <PosReceiptActions hostId={hostId} orderId={orderId} order={order} cloudPrint="reprint" />
@@ -1131,8 +1136,9 @@ export function OrderDetailDialog(props: OrderDetailDialogProps) {
           // bank already pulled the funds and the route answers 409
           // (AGL-1809), while an open INQUIRY shows the badge but must keep
           // this button live — a full refund is how an inquiry is resolved.
-          CommerceModel.orderDisputeBlocksRefund(order) ? (
-            <Tooltip title={REFUND_BLOCKED_BY_DISPUTE}>
+          sample || CommerceModel.orderDisputeBlocksRefund(order) ? (
+            // A sample order (AGL-4285) took no payment and returns none.
+            <Tooltip title={sample ? SAMPLE_RECORD_REFUSAL : REFUND_BLOCKED_BY_DISPUTE}>
               {/* A disabled button fires no pointer events; the wrapper
                   carries the hover for the tooltip. */}
               <span>

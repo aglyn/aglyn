@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   FORMS_MAX_PER_HOST,
   type FormFieldDecl,
@@ -603,9 +604,10 @@ export function createFormSubmissionsTransferResource(
       const to = from + size
       const snapshots = await readByIds(hostId, ids.slice(from, to), filter)
       return {
-        rows: snapshots.map((snapshot) =>
-          formSubmissionTransferRow(snapshot.id, snapshot.data() ?? {}, fieldIds, ratings),
-        ),
+        // A new site's sample messages (AGL-4285) are never exported.
+        rows: snapshots
+          .filter((snapshot) => !isSampleRecord(snapshot.data()))
+          .map((snapshot) => formSubmissionTransferRow(snapshot.id, snapshot.data() ?? {}, fieldIds, ratings)),
         next: to < ids.length ? String(to) : null,
       }
     }
@@ -619,7 +621,9 @@ export function createFormSubmissionsTransferResource(
     const page = snapshot.docs.slice(0, size)
     const last = page[page.length - 1]
     return {
-      rows: page.map((document) => formSubmissionTransferRow(document.id, document.data(), fieldIds, ratings)),
+      rows: page
+        .filter((document) => !isSampleRecord(document.data()))
+        .map((document) => formSubmissionTransferRow(document.id, document.data(), fieldIds, ratings)),
       next: snapshot.docs.length > size && last ? formSubmissionsCursor(last.get('createdAt'), last.id) : null,
     }
   }

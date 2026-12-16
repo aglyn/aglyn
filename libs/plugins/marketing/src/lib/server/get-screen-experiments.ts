@@ -16,6 +16,7 @@
  */
 
 import * as Aglyn from '@aglyn/aglyn/server'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import * as MarketingModel from '../model'
 import { firebaseAdmin } from '@aglyn/tenant-data-admin'
 import composeScreenNodes from '@aglyn/tenant-runtime/compose-screen-nodes'
@@ -59,6 +60,8 @@ export async function getScreenExperiments(options: {
     for (const doc of snapshot.docs) {
       const experiment = doc.data() as MarketingModel.HostExperiment
       if ((experiment as any).deletedAt) continue
+      // A new site's sample test (AGL-4285) never serves a variant.
+      if (isSampleRecord(experiment as { sample?: unknown })) continue
       if (experiment.target !== 'screen' && experiment.target !== 'section') {
         continue
       }

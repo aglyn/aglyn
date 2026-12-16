@@ -17,6 +17,7 @@
 'use client'
 
 import * as Aglyn from '@aglyn/aglyn'
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import * as CommerceModel from '../../model'
 import { CardDisplay, useConfirmationContext } from '@aglyn/shared-ui-jsx'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
@@ -35,6 +36,7 @@ import {
   Stack,
   Switch,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material'
 import { collection, deleteDoc, doc, setDoc } from 'firebase/firestore'
@@ -298,6 +300,12 @@ const CategoriesSection = memo(function CategoriesSection(props: {
                 {` /${category.slug}`}
               </Typography>
             </Typography>
+            {/* A new site's sample category (AGL-4285). */}
+            {isSampleRecord(category as { sample?: unknown }) ? (
+              <Tooltip title={SAMPLE_DATA_NOTE}>
+                <Chip label="Sample" size="small" color="info" variant="outlined" />
+              </Tooltip>
+            ) : null}
           </OpenableListRow>
         ))
       )}

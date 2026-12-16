@@ -538,6 +538,31 @@ describe('POST /api/crm/daily-digest (AGL-2619)', () => {
     })
   })
 
+  it('owes nobody a sample task or a sample lead (AGL-4285)', async () => {
+    seed('orgs/org-a/crmTasks/t-sample', {
+      status: 'open',
+      kind: 'call',
+      hostId: 'site-a',
+      title: 'Sample: Call Marcus',
+      dueAtMs: NOW - DAY,
+      assigneeUid: 'ann',
+      sample: true,
+    })
+    seed('orgs/org-a/leads/l-sample', {
+      email: 'marcus.brown@sample.example.com',
+      firstSeenAtMs: NOW - 3 * DAY,
+      visibleTo: ['org'],
+      sample: true,
+    })
+    await post()
+    const marker = mockStore.get(`orgs/org-a/${CRM_DIGEST_MARKER_COLLECTION}/2026-09-05`)
+    expect(marker?.members.ann).toMatchObject({ overdue: 1, today: 1, leads: 1 })
+    for (const mail of mockSent) {
+      expect(mail.text).not.toContain('Sample:')
+      expect(mail.text).not.toContain('sample.example.com')
+    }
+  })
+
   it('says nothing twice on the same day', async () => {
     await post()
     const again = await (await post()).json()

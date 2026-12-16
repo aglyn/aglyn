@@ -47,8 +47,14 @@ import { TABLE_PAGE_SIZE_DEFAULT } from '@aglyn/shared-ui-jsx/const/table-pagina
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import { Timestamp } from '@aglyn/shared-util-timestamp'
 import {
+  isSampleRecord,
+  SAMPLE_DATA_NOTE,
+  SAMPLE_RECORD_FIELD,
+} from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
+import {
   Alert,
   Button,
+  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -57,9 +63,10 @@ import {
   Stack,
   Switch,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material'
-import { collection, doc } from 'firebase/firestore'
+import { collection, deleteField, doc } from 'firebase/firestore'
 import { getLiveCountFromServer } from '@aglyn/aglyn/app-utils/live-document-count.client'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import {
@@ -469,6 +476,7 @@ export function HostVariablesCard(props: HostVariablesCardProps) {
          * while losing the protection; here the write is only reachable
          * through the verdict.
          */
+        const madeOwn = isSampleRecord(variables.find((row: any) => row.$id === draft.id))
         const verdict = await writeGuardedBySeed(
           {
             subject: 'variable',
@@ -484,7 +492,12 @@ export function HostVariablesCard(props: HostVariablesCardProps) {
               write: (batch) =>
                 batch.set(
                   doc(firestore, 'hosts', hostId, 'variables', draft.id),
-                  { ...fields, updatedAt: Timestamp.now() },
+                  {
+                    ...fields,
+                    updatedAt: Timestamp.now(),
+                    // A sample the owner saves becomes theirs (AGL-4285).
+                    ...(madeOwn ? { [SAMPLE_RECORD_FIELD]: deleteField() } : {}),
+                  },
                   { merge: true },
                 ),
             })
@@ -524,6 +537,7 @@ export function HostVariablesCard(props: HostVariablesCardProps) {
     user,
     draft,
     validName,
+    variables,
     nameTaken,
     firestore,
     hostId,
@@ -643,6 +657,11 @@ export function HostVariablesCard(props: HostVariablesCardProps) {
                   }`}
                 </Typography>
               </Stack>
+              {isSampleRecord(variable) ? (
+                <Tooltip title={SAMPLE_DATA_NOTE}>
+                  <Chip label="Sample" size="small" color="info" variant="outlined" />
+                </Tooltip>
+              ) : null}
               <Button
                 size="small"
                 disabled={usageLoading === variable.$id}

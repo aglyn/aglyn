@@ -35,6 +35,7 @@ import DashboardWidgetPrefsProvider, {
 import HostDisplayNameComponent from '../../../../../components/host-display-name.component'
 import SiteCareRequestButton from '../../../../../components/site-care/site-care-request-button.component'
 import SiteVisitButton from '../../../../../components/site-visit-button.component'
+import SampleDataBanner from '../../../../../components/sample-data-banner.component'
 import { isHostInPreview } from '@aglyn/aglyn/app-utils/site-preview'
 import { useFirestore } from '@aglyn/tenant-feature-instance'
 import { doc } from 'firebase/firestore'
@@ -116,6 +117,8 @@ function HostDashboard() {
     >
       <Container gutterY maxWidth={CONTENT_MAX_WIDTH}>
         <Stack spacing={3}>
+          {/* The samples a new site was created with, and their one removal (AGL-4285). */}
+          <SampleDataBanner hostId={hostId} host={hostDoc} />
           {/*
             Glanceable widgets (AGL-352/353): summaries only — the Users and
             Analytics sections own the deep views.

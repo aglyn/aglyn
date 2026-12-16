@@ -16,6 +16,7 @@
  */
 
 import { isPipelineArchived, type CrmDeal, type CrmPipeline } from '@aglyn/aglyn/app-utils/crm'
+import { SAMPLE_RECORD_FIELD, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   PLUGIN_FIGURE_MAX_ROWS,
   pluginFigureChange,
@@ -78,11 +79,13 @@ async function readOpenDeals(
   const snapshot = await deals(firestore, orgId, hostId)
     .where('status', '==', 'open')
     .orderBy('updatedAt', 'desc')
-    .select('status', 'stageId', 'pipelineId', 'amountCents', 'currency', 'probability')
+    .select('status', 'stageId', 'pipelineId', 'amountCents', 'currency', 'probability', SAMPLE_RECORD_FIELD)
     .limit(DEAL_FIGURES_OPEN_CEILING + 1)
     .get()
+  // A new site's sample deals (AGL-4285) are never in its figures.
+  const docs = snapshot.docs.filter((doc) => !isSampleRecord(doc.data()))
   return {
-    rows: snapshot.docs.slice(0, DEAL_FIGURES_OPEN_CEILING).map((doc) => (doc.data() ?? {}) as DealRow),
+    rows: docs.slice(0, DEAL_FIGURES_OPEN_CEILING).map((doc) => (doc.data() ?? {}) as DealRow),
     truncated: snapshot.docs.length > DEAL_FIGURES_OPEN_CEILING,
   }
 }
@@ -205,10 +208,14 @@ async function readClosed(
     .where('closedAtMs', '>=', startMs)
     .where('closedAtMs', '<', endMs)
     .orderBy('closedAtMs', 'asc')
-    .select('amountCents', 'currency')
+    .select('amountCents', 'currency', SAMPLE_RECORD_FIELD)
     .limit(DEAL_FIGURES_CLOSED_CEILING + 1)
     .get()
-  const docs = snapshot.docs.slice(0, DEAL_FIGURES_CLOSED_CEILING).map((doc) => (doc.data() ?? {}) as DealRow)
+  const docs = snapshot.docs
+    // A new site's sample deals (AGL-4285) are never in its figures.
+    .filter((doc) => !isSampleRecord(doc.data()))
+    .slice(0, DEAL_FIGURES_CLOSED_CEILING)
+    .map((doc) => (doc.data() ?? {}) as DealRow)
   return {
     count: docs.length,
     amountCents: docs.reduce((sum, deal) => sum + Math.max(0, Math.round(Number(deal.amountCents ?? 0) || 0)), 0),

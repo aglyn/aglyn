@@ -160,7 +160,8 @@ export async function readSiteBundle(context: SiteReadContext): Promise<SiteBund
       .limit(EXPORT_COLLECTION_LIMITS[name] ?? 100)
       .get()
     return snapshot.docs
-      .filter((doc) => !doc.get('deletedAt'))
+      // A new site's sample records (AGL-4285) never go into a backup.
+      .filter((doc) => !doc.get('deletedAt') && doc.get('sample') !== true)
       .map((doc) => {
         const data = doc.data()
         return { $id: doc.id, ...data, ...readableNodes(data) }

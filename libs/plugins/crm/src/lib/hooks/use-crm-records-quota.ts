@@ -24,7 +24,8 @@ import {
   type CrmRecordsQuotaResult,
 } from '@aglyn/aglyn'
 import { useFirestore } from '@aglyn/tenant-feature-instance'
-import { collection, type Firestore, getCountFromServer } from 'firebase/firestore'
+import { SAMPLE_RECORD_FIELD } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
+import { collection, type Firestore, getCountFromServer, query, where } from 'firebase/firestore'
 import { useEffect, useMemo, useState } from 'react'
 
 /**
@@ -39,10 +40,17 @@ async function countCrmCollection(
   name: string,
 ): Promise<number | null> {
   try {
-    const snapshot = await getCountFromServer(
-      collection(firestore, scope[0], scope[1], name),
-    )
-    return snapshot.data().count
+    const records = collection(firestore, scope[0], scope[1], name)
+    const [snapshot, samples] = await Promise.all([
+      getCountFromServer(records),
+      // A new site's samples (AGL-4285) never use the band, as the meter that
+      // bills it leaves them out; a sample count that cannot be read takes
+      // nothing off, the stricter direction.
+      getCountFromServer(query(records, where(SAMPLE_RECORD_FIELD, '==', true)))
+        .then((answer) => answer.data().count)
+        .catch(() => 0),
+    ])
+    return Math.max(0, snapshot.data().count - samples)
   } catch {
     return null
   }

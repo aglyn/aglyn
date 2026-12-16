@@ -118,6 +118,7 @@ import {
   floorContactLifecycleStage,
 } from './server/contact-lifecycle-floor'
 import { emitHostEvent } from '@aglyn/tenant-runtime'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { FieldValue } from 'firebase-admin/firestore'
 import {
   closingStage,
@@ -298,7 +299,10 @@ export const crmDealStageHandler: PluginApiHandler = async (req, res) => {
 
   const event = dealEventName(nextStatus)
   // The site whose automations hear the move: the mounted site, or at the
-  // organization level the deal's own — a deal no site captured has none.
+  // organization level the deal's own — a deal no site captured has none. A
+  // new site's sample deal (AGL-4285) moves on the board and is heard by no
+  // automation, so nothing is sent or fired for it.
+  const sample = isSampleRecord(deal as { sample?: unknown })
   const eventHostId =
     routeScope.level === 'site' ? routeScope.hostId : String(deal.hostId ?? '').trim()
 
@@ -324,7 +328,7 @@ export const crmDealStageHandler: PluginApiHandler = async (req, res) => {
   }
   const becameCustomer = customer?.outcome === 'advanced'
 
-  if (eventHostId) {
+  if (eventHostId && !sample) {
     await emitHostEvent(
       eventHostId,
       event,
@@ -340,7 +344,7 @@ export const crmDealStageHandler: PluginApiHandler = async (req, res) => {
       { actor: { kind: 'member', ...eventActor } },
     )
   }
-  if (customer?.outcome === 'advanced') {
+  if (customer?.outcome === 'advanced' && !sample) {
     // The stage change is the win's effect, announced after its cause, to
     // the site whose facet moved — the same site as the win's, unless no
     // site captured the deal and the person's own site holds the stage.

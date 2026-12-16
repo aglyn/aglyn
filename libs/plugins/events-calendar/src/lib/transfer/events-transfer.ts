@@ -40,6 +40,7 @@ import type {
   TransferRecordsHooks,
   TransferResourceContext,
 } from '@aglyn/aglyn/plugin-manager/plugin-transfer-resources'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   eventStatusOf,
   eventWrite,
@@ -453,7 +454,7 @@ export function createEventsTransferResource(
       const status = statusFilterOf(options.filter)
       if (options.ids) {
         const found = await readByIds(hostId, options.ids)
-        return [...found.values()].filter((data) => !isDeletedEvent(data))
+        return [...found.values()].filter((data) => !isDeletedEvent(data) && !isSampleRecord(data))
           .length
       }
       // Counted by reading, not by an aggregate: the legacy deletes that
@@ -462,12 +463,13 @@ export function createEventsTransferResource(
       let total = 0
       let cursor: [number, string] | null = null
       for (;;) {
+        // A new site's sample events (AGL-4285) are never exported, so never counted.
         let page = listQuery(hostId, status)
-          .select('deletedAt', 'startsAtMs')
+          .select('deletedAt', 'startsAtMs', 'sample')
           .limit(SCAN_PAGE_ROWS)
         if (cursor) page = page.startAfter(...cursor)
         const snapshot = await page.get()
-        for (const doc of snapshot.docs) if (!doc.get('deletedAt')) total += 1
+        for (const doc of snapshot.docs) if (!doc.get('deletedAt') && doc.get('sample') !== true) total += 1
         const last = snapshot.docs[snapshot.docs.length - 1]
         if (snapshot.docs.length < SCAN_PAGE_ROWS || !last) return total
         cursor = [Number(last.get('startsAtMs')), last.id]
@@ -487,7 +489,7 @@ export function createEventsTransferResource(
         const ids = options.ids.slice(offset, offset + size)
         const found = await readByIds(hostId, ids)
         const rows = ids
-          .filter((id) => found.has(id) && !isDeletedEvent(found.get(id)))
+          .filter((id) => found.has(id) && !isDeletedEvent(found.get(id)) && !isSampleRecord(found.get(id)))
           .map((id) =>
             pick(fieldValues(id, found.get(id) as Data), fieldIds),
           )
@@ -501,7 +503,8 @@ export function createEventsTransferResource(
       if (cursor) page = page.startAfter(...decodeCursor(cursor))
       const snapshot = await page.get()
       const rows = snapshot.docs
-        .filter((doc) => !isDeletedEvent(doc.data() as Data))
+        // A new site's sample events (AGL-4285) are never exported.
+        .filter((doc) => !isDeletedEvent(doc.data() as Data) && !isSampleRecord(doc.data() as Data))
         .map((doc) =>
           pick(fieldValues(doc.id, doc.data() as Data), fieldIds),
         )

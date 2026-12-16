@@ -72,7 +72,20 @@ export interface LiveCountAggregate {
 /** A collection or query the Admin SDK can count and filter. */
 export interface LiveCountQuery<A extends LiveCountAggregate> {
   count(): A
-  where(field: string, op: '!=', value: null): { count(): A }
+  where(field: string, op: '!=' | '==', value: null | boolean): { count(): A }
+}
+
+/** The field a sample record carries (AGL-4285): `plugin-sample-data`'s marker, restated so this module stays SDK- and seam-free. */
+export const SAMPLE_FIELD = 'sample'
+
+export interface LiveCountOptions {
+  /**
+   * Leave a new site's sample records out (AGL-4285): a sample never uses a
+   * plan's allowance. A third aggregate, on the marker's automatic
+   * single-field index. A sample the owner soft-deleted is left out twice,
+   * which can only make the allowance one looser, never stricter.
+   */
+  leaveOutSamples?: boolean
 }
 
 /**
@@ -86,12 +99,15 @@ export interface LiveCountQuery<A extends LiveCountAggregate> {
 export async function countLiveDocuments<A extends LiveCountAggregate>(
   documents: LiveCountQuery<A>,
   read: (aggregate: A) => Promise<LiveCountSnapshot> = (aggregate) => aggregate.get(),
+  options: LiveCountOptions = {},
 ): Promise<number> {
-  const [total, tombstones] = await Promise.all([
+  const [total, tombstones, samples] = await Promise.all([
     read(documents.count()),
     read(documents.where(TOMBSTONE_FIELD, '!=', null).count()),
+    options.leaveOutSamples ? read(documents.where(SAMPLE_FIELD, '==', true).count()) : null,
   ])
-  return liveDocumentCount(total.data().count, tombstones.data().count)
+  const live = liveDocumentCount(total.data().count, tombstones.data().count)
+  return samples ? liveDocumentCount(live, samples.data().count) : live
 }
 
 /** The `source.type` a platform-seeded starter template carries (AGL-687). */

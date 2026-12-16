@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   PLUGIN_FIGURE_MAX_ROWS,
   pluginFigureChange,
@@ -68,6 +69,8 @@ async function bookingsBetween(
   const counts = new Map<string, ServiceCounts>()
   for (const doc of snapshot.docs.slice(0, BOOKING_FIGURES_WINDOW_CEILING)) {
     const data = doc.data() ?? {}
+    // A new site's sample bookings (AGL-4285) are never in its figures.
+    if (isSampleRecord(data)) continue
     const service = String(data['serviceName'] ?? '').trim() || 'A service with no name'
     const status = String(data['status'] ?? '')
     const entry = counts.get(service) ?? { booked: 0, canceled: 0 }

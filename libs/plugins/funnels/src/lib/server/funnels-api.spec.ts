@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { FakeFirestore } from '../testing/fake-firestore'
+import { FAKE_FIELD_VALUE, FakeFirestore } from '../testing/fake-firestore'
 
 let mockDb: FakeFirestore
 const mockVerify = jest.fn()
@@ -371,6 +371,41 @@ describe('a draft funnel changes nothing live (AGL-3616)', () => {
     mockDb
       .seed('hosts/h1/funnels/a', { ...FUNNEL, dropOffWatches: watches })
       .seed('hosts/h1/funnels/d1', { ...DRAFT, dropOffWatches: watches })
+    const state = await funnelHostState(mockDb, 'h1')
+    expect(state.watched.map((one) => one.id)).toEqual(['a'])
+  })
+})
+
+describe('a new site’s sample funnel puts nothing to work (AGL-4285)', () => {
+  const SAMPLE = { ...FUNNEL, status: 'draft', sample: true }
+
+  it('is not activated, measured or followed up: each door refuses it as a sample', async () => {
+    mockDb.seed('hosts/h1/funnels/sample-funnel', SAMPLE)
+    const activate = await call(funnelsActivateHandler, { hostId: 'h1', funnelId: 'sample-funnel' })
+    expect(activate).toMatchObject({ code: 409, body: { reason: 'sample' } })
+    expect(mockDb.docs.get('hosts/h1/funnels/sample-funnel')?.['status']).toBe('draft')
+    expect(mockDb.docs.get('hosts/h1')).not.toHaveProperty('funnelRecording')
+    const results = await call(funnelsResultsHandler, { hostId: 'h1', funnelId: 'sample-funnel', from: '2026-10-01', to: '2026-10-02' })
+    expect(results).toMatchObject({ code: 409, body: { reason: 'sample' } })
+    const act = await call(funnelsActHandler, { hostId: 'h1', funnelId: 'sample-funnel', step: 1, afterHours: 24, action: 'email' })
+    expect(act).toMatchObject({ code: 409, body: { reason: 'sample' } })
+  })
+
+  it('becomes the owner’s draft when they save an edit', async () => {
+    mockDb.seed('hosts/h1/funnels/sample-funnel', SAMPLE)
+    const response = await call(funnelsSaveHandler, { hostId: 'h1', funnelId: 'sample-funnel', funnel: { ...FUNNEL, name: 'Mine' } })
+    expect(response).toMatchObject({ code: 200, body: { status: 'draft' } })
+    // The merge carries the delete sentinel (the fake's set keeps it as written).
+    expect(mockDb.docs.get('hosts/h1/funnels/sample-funnel')?.['sample']).toEqual(FAKE_FIELD_VALUE.delete())
+  })
+
+  it('carries no drop-off watch into the sweep', async () => {
+    resetFunnelHostStateForTests()
+    site('admin', { funnelRecording: true })
+    const watches = [{ step: 1, afterHours: 24 }]
+    mockDb
+      .seed('hosts/h1/funnels/a', { ...FUNNEL, dropOffWatches: watches })
+      .seed('hosts/h1/funnels/sample-funnel', { ...FUNNEL, sample: true, dropOffWatches: watches })
     const state = await funnelHostState(mockDb, 'h1')
     expect(state.watched.map((one) => one.id)).toEqual(['a'])
   })

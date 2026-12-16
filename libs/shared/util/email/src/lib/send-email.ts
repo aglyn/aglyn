@@ -25,6 +25,7 @@
  * Auth email (verification, password reset) is Firebase's job and does NOT
  * come through this module.
  */
+import { isSampleEmailAddress } from './sample-recipients'
 import {
   type EmailSendPriority,
   emailSendRateWindowStartMs,
@@ -839,6 +840,15 @@ export async function sendEmail(
     console.warn(`${label} skipped — no valid recipient address`)
     return { sent: false, reason: 'no-recipient' }
   }
+  // A sample person's address (AGL-4285) is never mailed, whoever sent it:
+  // dropped here, ahead of every gate that would spend or count anything.
+  if (to.some(isSampleEmailAddress)) {
+    to = to.filter((address) => !isSampleEmailAddress(address))
+    if (!to.length) {
+      console.warn(`${label} skipped — sample data has no real recipient`)
+      return { sent: false, reason: 'no-recipient', detail: 'Sample data: nothing was sent.' }
+    }
+  }
 
   /*
    * THE OUTBOUND PHISHING SCREEN (AGL-3356).
@@ -1111,7 +1121,7 @@ export async function sendEmail(
   const bcc = [
     ...new Set(
       normalizeRecipients(options.bcc ?? []).filter(
-        (address) => !visible.has(address.toLowerCase()),
+        (address) => !visible.has(address.toLowerCase()) && !isSampleEmailAddress(address),
       ),
     ),
   ]

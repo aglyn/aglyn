@@ -17,6 +17,7 @@
 
 'use client'
 
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import * as CommerceModel from '../../model'
 import { CardDisplay } from '@aglyn/shared-ui-jsx'
 import { ListPagination } from '@aglyn/shared-ui-jsx/components/list-pagination.component'
@@ -29,6 +30,7 @@ import {
   MenuItem,
   Stack,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material'
 import { collection, limit, orderBy, query, where } from 'firebase/firestore'
@@ -161,6 +163,12 @@ export function ReturnsCard(props: ReturnsCardProps) {
                     entry.createdAtMs,
                   ).toLocaleDateString()}`}
                 />
+                {/* A new site's sample return (AGL-4285). */}
+                {isSampleRecord(entry) ? (
+                  <Tooltip title={SAMPLE_DATA_NOTE}>
+                    <Chip label="Sample" size="small" color="info" variant="outlined" />
+                  </Tooltip>
+                ) : null}
                 <Chip
                   label={CommerceModel.RETURN_STATUS_LABELS[entry.status] ?? entry.status}
                   size="small"

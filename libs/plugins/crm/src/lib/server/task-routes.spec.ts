@@ -501,6 +501,17 @@ describe('crm/task-save', () => {
       expect(notifyUsers.mock.calls[0][0]).toEqual(['third-uid'])
     })
 
+    it('hands a sample task to somebody new without a notice (AGL-4285)', async () => {
+      roster['third-uid'] = { role: 'editor' }
+      store[`${TASKS}/t-1`].sample = true
+      const { body } = await call(crmTaskSaveHandler, {
+        body: { hostId: HOST_ID, taskId: 't-1', task: task({ assigneeUid: 'third-uid' }) },
+      })
+      expect(body).toEqual({ ok: true, taskId: 't-1', notified: false })
+      expect(store[`${TASKS}/t-1`].assigneeUid).toBe('third-uid')
+      expect(notifyUsers).not.toHaveBeenCalled()
+    })
+
     it('answers 404 for a task that is gone', async () => {
       const { status } = await call(crmTaskSaveHandler, {
         body: { hostId: HOST_ID, taskId: 'nope', task: task() },
@@ -756,6 +767,18 @@ describe('crm/task-complete', () => {
       dealId: 'd-7',
       taskHostId: 'site-origin',
     })
+  })
+
+  it('ticks off a sample task and fires no automation for it (AGL-4285)', async () => {
+    open()
+    store[`${TASKS}/t-1`].sample = true
+    const { status, body } = await call(crmTaskCompleteHandler, {
+      body: { hostId: HOST_ID, taskId: 't-1' },
+    })
+    expect(status).toBe(200)
+    expect(body.ok).toBe(true)
+    expect(store[`${TASKS}/t-1`].status).toBe('done')
+    expect(emitHostEvent).not.toHaveBeenCalled()
   })
 
   it('is idempotent: a second tick writes nothing and fires nothing', async () => {

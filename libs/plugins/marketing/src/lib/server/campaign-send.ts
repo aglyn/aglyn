@@ -33,6 +33,11 @@ import {
   visibleToHost,
 } from '@aglyn/aglyn/server'
 import { readListingRevocation } from '@aglyn/aglyn/plugin-manager/plugin-revocations'
+import {
+  SAMPLE_RECORD_REFUSAL,
+  isSampleEmail,
+  isSampleRecord,
+} from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { renderRecipientEmail } from '@aglyn/aglyn/app-utils/recipient-email-render'
 import { composeHostComponentNodes } from '@aglyn/aglyn/app-utils/load-referenced-components'
 import type { EmailRenderProduct } from '@aglyn/shared-util-email'
@@ -1470,7 +1475,9 @@ export async function performCampaignSend(
     ...new Set(
       recipients
         .map((email) => email.trim().toLowerCase())
-        .filter((email) => EMAIL_PATTERN.test(email)),
+        // A sample person (AGL-4285) is in no audience: their address takes
+        // no mail, and a send to it would spend the month's allowance.
+        .filter((email) => EMAIL_PATTERN.test(email) && !isSampleEmail(email)),
     ),
   ]
   if (!addressable.length) {
@@ -4513,6 +4520,17 @@ export const campaignSendHandler: PluginApiHandler = async (req, res) => {
        * copy would reach staff as content they never reviewed. The name is
        * still theirs (`update`), and so is canceling it.
        */
+      /*
+       * A NEW SITE'S SAMPLE EMAIL IS NEVER PUT ON THE CLOCK (AGL-4285). It
+       * may still be saved as a draft and renamed; scheduling it is the one
+       * write here that would make it go out.
+       */
+      if (
+        scheduling &&
+        isSampleRecord(targetSnapshot.data() as { sample?: unknown } | undefined)
+      ) {
+        return res.status(409).json({ error: SAMPLE_RECORD_REFUSAL })
+      }
       if (
         action !== 'update' &&
         campaignSendHeldForReview(targetSnapshot.data() as never)
@@ -4706,6 +4724,10 @@ export const campaignSendHandler: PluginApiHandler = async (req, res) => {
       if (!sendNowSnapshot.exists || !sendIsOnHost(sendNowSnapshot, hostId)) {
         return res.status(404).json({ error: 'Unknown email' })
       }
+      // A new site's sample email (AGL-4285) is never sent.
+      if (isSampleRecord(sendNowSnapshot.data() as { sample?: unknown } | undefined)) {
+        return res.status(409).json({ error: SAMPLE_RECORD_REFUSAL })
+      }
       const sendNowState = String(sendNowSnapshot.get('status') ?? '')
       // Held for staff review (AGL-3356): "send now" is not a release.
       if (campaignSendHeldForReview(sendNowSnapshot.data() as never)) {
@@ -4832,6 +4854,10 @@ export const campaignSendHandler: PluginApiHandler = async (req, res) => {
       mintsNamedRecord = !existing.exists
       if (existing.exists && !sendIsOnHost(existing, hostId)) {
         return res.status(404).json({ error: 'Unknown email' })
+      }
+      // A new site's sample email (AGL-4285) is never sent.
+      if (existing.exists && isSampleRecord(existing.data() as { sample?: unknown } | undefined)) {
+        return res.status(409).json({ error: SAMPLE_RECORD_REFUSAL })
       }
       const existingState = existing.exists
         ? String(existing.get('status') ?? '')

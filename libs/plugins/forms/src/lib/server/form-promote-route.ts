@@ -30,7 +30,7 @@ import {
   logHostActivity,
 } from '@aglyn/tenant-data-admin'
 import { isRefusedIdToken } from '@aglyn/tenant-data-admin/server/id-token-refusal'
-import { Timestamp } from 'firebase-admin/firestore'
+import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { BUNDLE_ID } from '../constants/bundle-common'
 import { isFormPromotionRefusal, resolveFormPromotion } from './form-promotion'
 import { announceFormPublish } from './form-publish-announce'
@@ -179,6 +179,8 @@ export const formPromoteHandler: PluginWebApiHandler = async (request) => {
       fields: resolved.fields,
       versionId,
       updatedAt: Timestamp.now(),
+      // A new site's sample form (AGL-4285), published, is the owner's.
+      ...(formSnapshot.get('sample') === true ? { sample: FieldValue.delete() } : {}),
     })
     /*
      * The pages that place this form are now serving fields it no longer has.
