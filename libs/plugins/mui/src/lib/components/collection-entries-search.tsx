@@ -133,6 +133,8 @@ export const SearchingEntries = forwardRef<
       filterCategory,
       filterTag,
       show,
+      sortBy,
+      sortDirection,
       perPage,
       page,
       firstPageOnly,

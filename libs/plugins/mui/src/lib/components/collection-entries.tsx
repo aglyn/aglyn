@@ -53,6 +53,15 @@ export interface CollectionEntriesProps extends StackProps {
    */
   show?: Aglyn.CollectionEventShow
   /**
+   * Order the list by one field (AGL-4292 follow-up): a built-in one
+   * (`publishedAt`, `title`, `eventStart`, `category`, `author`) or the name
+   * of one of the collection's own fields. Blank keeps the collection's own
+   * order. Compose-time, like the filters above.
+   */
+  sortBy?: string
+  /** `asc` (default) or `desc`, for {@link sortBy}. */
+  sortDirection?: Aglyn.CollectionSortDirection
+  /**
    * Entries per page (compose-time, AGL-620). When set, the block renders one
    * page window instead of the top `entriesLimit`; the built-in collection
    * list uses this with the `page` from `/{collection}/page/{n}`.
@@ -249,6 +258,8 @@ const CollectionEntries = forwardRef<HTMLDivElement, CollectionEntriesProps>(
       filterCategory,
       filterTag,
       show,
+      sortBy,
+      sortDirection,
       perPage,
       page,
       firstPageOnly,
@@ -314,6 +325,37 @@ export const collectionEntriesSchema: Aglyn.ComponentSchema<CollectionEntriesPro
         options: Aglyn.COLLECTION_EVENT_SHOW_OPTIONS.map((option) => ({
           ...option,
         })),
+      },
+      {
+        name: 'sortBy',
+        label: 'Sort by',
+        description:
+          'Order the entries by one field: a built-in one or one of the ' +
+          'collection’s own fields (set in the collection’s settings). ' +
+          'Entries with that field empty go last. Blank keeps the ' +
+          'collection’s order: newest first, or the order Show chose.',
+        component: Aglyn.FieldComponentType.SELECT,
+        options: [
+          { value: '', label: 'Collection order' },
+          ...Aglyn.COLLECTION_SORT_BUILT_IN_OPTIONS.map(({ value, label }) => ({
+            value,
+            label,
+          })),
+        ],
+        // The Besigner appends the collection's own fields to these.
+        collectionFieldOptions: true,
+      },
+      {
+        name: 'sortDirection',
+        label: 'Sort direction',
+        description:
+          'Ascending puts A, 1 and the earliest date first; descending ' +
+          'the reverse.',
+        component: Aglyn.FieldComponentType.SELECT,
+        options: Aglyn.COLLECTION_SORT_DIRECTION_OPTIONS.map((option) => ({
+          ...option,
+        })),
+        condition: { when: 'sortBy', isNotEmpty: true },
       },
       {
         name: 'filterCategory',

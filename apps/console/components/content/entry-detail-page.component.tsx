@@ -117,6 +117,12 @@ import EntryEventFields, {
   eventPayloadFrom,
 } from './entry-event-fields.component'
 import { isEventSchemaType } from '@aglyn/aglyn/app-utils/collection-event'
+import { normalizeCollectionFieldDefinitions } from '@aglyn/aglyn/app-utils/collection-fields'
+import EntryCustomFields, {
+  customFieldsEditorStateFor,
+  customFieldsPayloadFrom,
+  type EntryCustomFieldsEditorState,
+} from './entry-custom-fields.component'
 import { resolveSiteTimeZone } from '@aglyn/aglyn/app-utils/collection-entry-date'
 import EntryCoverVideoField, {
   featuredVideoPick,
@@ -250,6 +256,12 @@ type EntryEditorState = EntryEventEditorState & {
   shareImage: string
   shareImageAlt: string
   /**
+   * The collection's own fields (AGL-4292 follow-up), as the text boxes hold
+   * them. Replaced whole on every change, so the dirty check's reference
+   * compare sees an edit.
+   */
+  customFields: EntryCustomFieldsEditorState
+  /**
    * The featured video (AGL-2954), in the cover image's shape: a `media:`
    * reference to a library film, or a pasted link. Blank stores nothing.
    */
@@ -295,6 +307,7 @@ const BLANK_ENTRY_EDITOR: EntryEditorState = {
   coverImageAlt: '',
   shareImage: '',
   shareImageAlt: '',
+  customFields: {},
   coverVideo: '',
   coverVideoDuration: '',
   seoTitle: '',
@@ -329,6 +342,7 @@ const editorStateForEntry = (entry: any): EntryEditorState => ({
   coverImageAlt: entry.coverImageAlt ?? '',
   shareImage: entry.shareImage ?? '',
   shareImageAlt: entry.shareImageAlt ?? '',
+  customFields: customFieldsEditorStateFor(entry.fields),
   coverVideo: entry.coverVideo ?? '',
   coverVideoDuration: String(
     collectionEntryVideoDurationSeconds(entry.coverVideoDuration) ?? '',
@@ -546,6 +560,11 @@ export function EntryDetailPage() {
     the venue is still blank, so it never types over the author.
   */
   const isEventCollection = isEventSchemaType(selected?.schemaType)
+  /** The collection's own entry fields (AGL-4292 follow-up), from its settings. */
+  const fieldDefinitions = useMemo(
+    () => normalizeCollectionFieldDefinitions(selected?.fields),
+    [selected?.fields],
+  )
   const businessEntity = scope.hostDoc?.seo?.entity
   const eventPrefilledRef = useRef<string | null>(null)
   useEffect(() => {
@@ -836,6 +855,18 @@ export function EntryDetailPage() {
             ...(isEventSchemaType(selected?.schemaType)
               ? { event: eventPayloadFrom(editor) ?? deleteField() }
               : {}),
+            // The collection's own fields (AGL-4292 follow-up): one key per
+            // declared field, deleted when left empty. A merge write, so the
+            // values of a field the collection stopped declaring stay put.
+            ...(fieldDefinitions.length
+              ? {
+                  fields: Object.fromEntries(
+                    Object.entries(
+                      customFieldsPayloadFrom(editor.customFields, fieldDefinitions),
+                    ).map(([name, value]) => [name, value ?? deleteField()]),
+                  ),
+                }
+              : {}),
             updatedAt: timestamp,
           },
           { merge: true },
@@ -886,6 +917,7 @@ export function EntryDetailPage() {
   }, [
     editor,
     selected,
+    fieldDefinitions,
     effectiveSlug,
     slugOwner,
     firestore,
@@ -957,7 +989,7 @@ export function EntryDetailPage() {
   // Which field the page's one picker is filling; `video` is the featured
   // video (AGL-2954), and the only target that narrows the picker.
   const [pickerTarget, setPickerTarget] = useState<
-    'cover' | 'share' | 'video' | 'body' | null
+    'cover' | 'share' | 'video' | 'body' | `field:${string}` | null
   >(null)
   // Body editing mode (AGL-582): the WYSIWYG surface is the default; the raw
   // markdown textarea stays one tab away. Both edit the same markdown-lite
@@ -2212,6 +2244,37 @@ export function EntryDetailPage() {
                   </CardDisplay>
                 ),
               },
+              ...(fieldDefinitions.length
+                ? [
+                    {
+                      size: CARD_WIDE,
+                      children: (
+                        <CardDisplay
+                          header={'Entry fields'}
+                          help={docsHelp('buildABlog', {
+                            anchor: '#entry-fields',
+                          })}
+                          contentGutterX
+                          contentGutterY
+                          contentBordered="all"
+                        >
+                          {/* The collection's own fields (AGL-4292
+                              follow-up), declared in its settings. */}
+                          <EntryCustomFields
+                            definitions={fieldDefinitions}
+                            value={editor.customFields}
+                            onChange={(customFields) =>
+                              setEditor((prev) =>
+                                prev ? { ...prev, customFields } : prev,
+                              )
+                            }
+                            onChooseImage={(name) => setPickerTarget(`field:${name}`)}
+                          />
+                        </CardDisplay>
+                      ),
+                    },
+                  ]
+                : []),
               ...(isEventCollection
                 ? [
                     {
@@ -2522,6 +2585,14 @@ export function EntryDetailPage() {
                   { variant: 'warning', persist: false },
                 )
               }
+            } else if (pickerTarget?.startsWith('field:')) {
+              // An image field of the collection's own (AGL-4292 follow-up).
+              const name = pickerTarget.slice('field:'.length)
+              setEditor((prev) =>
+                prev
+                  ? { ...prev, customFields: { ...prev.customFields, [name]: src } }
+                  : prev,
+              )
             } else if (pickerTarget === 'share') {
               setEditor((prev) =>
                 prev

@@ -158,7 +158,10 @@ import {
 } from '../utils/attribute-focus-request'
 import * as Besigner from '@aglyn/besigner'
 import { forwardRef, memo, type SyntheticEvent, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { BindingPickerContext } from '../contexts/binding-picker-context'
+import {
+  BindingPickerContext,
+  type BindingPickerContextValue,
+} from '../contexts/binding-picker-context'
 import { InsertTokenMenu } from './insert-token-menu.component'
 import {
   TokenTextField,
@@ -1047,6 +1050,11 @@ export interface AttributeFieldResolveContext {
   insertOptions?: unknown
   tokenLabelContext?: unknown
   /**
+   * Each content collection's own entry fields, by slug (AGL-4292
+   * follow-up), for a Select that declares `collectionFieldOptions`.
+   */
+  collectionFields?: BindingPickerContextValue['collectionFields']
+  /**
    * Bumped when the installed-plugin set changes, so a memo holding this
    * context re-resolves the Plugin picker (AGL-1030).
    */
@@ -1063,6 +1071,41 @@ export interface AttributeFieldResolveContext {
  * through it, so a kind cannot draw one way as an attribute and another as a
  * property.
  */
+/**
+ * A Select's own options followed by the entry fields of a collection
+ * (AGL-4292 follow-up) — the Collection Entries block's Sort by.
+ *
+ * The collection is the element's own `collectionSlug`; blank (a list
+ * template, which repeats the collection from the URL) offers every
+ * collection's fields, each named once. A stored name the list no longer
+ * has is kept as an option of its own, so the block never reads as unsorted
+ * while a field is being renamed.
+ */
+export function collectionFieldSelectOptions(
+  base: ReadonlyArray<{ value: string; label: string }>,
+  collectionFields: BindingPickerContextValue['collectionFields'],
+  collectionSlug: unknown,
+  stored: unknown,
+): Array<{ value: string; label: string }> {
+  const slug = typeof collectionSlug === 'string' ? collectionSlug.trim() : ''
+  const lists = slug
+    ? [collectionFields?.[slug] ?? []]
+    : Object.values(collectionFields ?? {})
+  const options = base.map((option) => ({ ...option }))
+  const seen = new Set(options.map((option) => option.value))
+  for (const list of lists) {
+    for (const field of list) {
+      if (seen.has(field.name)) continue
+      seen.add(field.name)
+      options.push({ value: field.name, label: field.label || field.name })
+    }
+  }
+  if (typeof stored === 'string' && stored && !seen.has(stored)) {
+    options.push({ value: stored, label: `${stored} (not a field of this collection)` })
+  }
+  return options
+}
+
 export function resolveAttributeField<T extends Record<string, any>>(
   field: T,
   context: AttributeFieldResolveContext = {},
@@ -1078,8 +1121,23 @@ export function resolveAttributeField<T extends Record<string, any>>(
     richTextFields,
     insertOptions,
     tokenLabelContext,
+    collectionFields,
   } = context
   const stored = readAttributeFieldValue(values, field.name)
+  if (
+    field.component === FieldComponentType.SELECT &&
+    field['collectionFieldOptions']
+  ) {
+    return {
+      ...field,
+      options: collectionFieldSelectOptions(
+        (field['options'] as Array<{ value: string; label: string }>) ?? [],
+        collectionFields,
+        values?.['collectionSlug'],
+        stored,
+      ),
+    }
+  }
   if (field.component === FieldComponentType.SCREEN_SELECT) {
     // The host's screens by path, then its collection listings
     // (AGL-2799) and feeds — built by the function the `Link`-typed prop
@@ -2322,6 +2380,7 @@ const ElementPropsFormRaw = forwardRef<any, ElementPropsFormProps>(
     const {
       componentProps: editedComponentProps,
       componentPropsOwner,
+      collectionFields,
     } = useContext(BindingPickerContext)
 
     // What an attribute's `resolveProps` may read beyond the element's props:
@@ -2364,8 +2423,10 @@ const ElementPropsFormRaw = forwardRef<any, ElementPropsFormProps>(
         // would sit on "No plugins installed for this site" until the panel
         // remounted.
         pluginInstallsVersion: knownPluginInstallsVersion,
+        collectionFields,
       }),
       [
+        collectionFields,
         screens,
         labels,
         nodeProps,

@@ -35,6 +35,12 @@ import {
   normalizeCollectionEventShow,
   selectEventEntries,
 } from './collection-event'
+import {
+  type CollectionEntryFieldValue,
+  type CollectionFieldDefinition,
+  collectionEntryFieldTokens,
+  sortCollectionEntries,
+} from './collection-fields'
 import { resolveNamedTokens } from './resolve-named-tokens'
 
 export * from './collection-entry-date'
@@ -446,12 +452,24 @@ export interface CollectionEntryRecord {
    * article.
    */
   event?: CollectionEntryEvent | null
+  /**
+   * The values of the collection's own fields (AGL-4292 follow-up), keyed by
+   * field name: `{{entry.<name>}}`. Read through
+   * `normalizeCollectionEntryFields`. Absent when the collection declares
+   * none.
+   */
+  fields?: Record<string, CollectionEntryFieldValue>
 }
 
 /** A collection's published entries, keyed for expansion by its slug. */
 export interface CollectionEntriesSource {
   slug: string
   entries: CollectionEntryRecord[]
+  /**
+   * The fields the collection declares (AGL-4292 follow-up), so every
+   * `{{entry.<name>}}` is present on every card and the list can sort by one.
+   */
+  fieldDefinitions?: CollectionFieldDefinition[]
   /** The collection's category taxonomy (AGL-582), for name resolution. */
   categories?: CollectionCategory[]
   /**
@@ -635,6 +653,12 @@ export function collectionEntryTokens(
   categories?: CollectionCategory[],
   /** The site's zone (AGL-3237); UTC when a site has not named one. */
   timeZone?: string,
+  /**
+   * The collection's own fields (AGL-4292 follow-up). With them every
+   * declared field has a token, blank when the entry left it empty; without
+   * them only the values the entry stores.
+   */
+  fieldDefinitions?: readonly CollectionFieldDefinition[],
 ): Record<string, string> {
   const meta = collectionEntryMetaValues(
     entry,
@@ -711,6 +735,9 @@ export function collectionEntryTokens(
     // free text. Every key is present and blank on an entry that is not an
     // event, so a shared template never prints literal braces.
     ...collectionEventTokens(entry.event, timeZone),
+    // The collection's own fields (AGL-4292 follow-up). Spread first-come:
+    // a field name can never shadow a built-in (`collectionFieldNameProblem`).
+    ...collectionEntryFieldTokens(entry.fields, fieldDefinitions),
   }
 }
 
@@ -1450,6 +1477,21 @@ export function expandCollectionEntries<
             ),
           )
         : dated
+    /*
+      Sort by (AGL-4292 follow-up): any built-in or custom field, ascending or
+      descending. Entries missing the value go last either way. Only over a
+      WHOLE read: a windowed source (a listing page past the cached bound)
+      holds one page of the collection's own order, and sorting inside it
+      would show a sorted page of an unsorted list.
+    */
+    const sortBy = String((container.props as any)?.sortBy ?? '').trim()
+    const sorted =
+      sortBy && !(Number(source.windowStart) > 0)
+        ? sortCollectionEntries(filtered, sortBy, (container.props as any)?.sortDirection, {
+            definitions: source.fieldDefinitions,
+            categoryName: (entry) => resolveEntryCategoryName(entry, source.categories),
+          })
+        : filtered
     // Whether the READ behind `source.entries` reached its own bound
     // (AGL-1516). Taken off the raw set, never off `filtered`: a block-level
     // category filter legitimately narrows a complete read, and a narrowed
@@ -1471,8 +1513,8 @@ export function expandCollectionEntries<
     const windowed = suppressedBeyondFirstPage
       ? []
       : perPage
-        ? filtered.slice(pageStart, pageStart + perPage)
-        : filtered.slice(0, limit)
+        ? sorted.slice(pageStart, pageStart + perPage)
+        : sorted.slice(0, limit)
 
     const childIds: NodeId[] = []
     windowed.forEach((entry, index) => {
@@ -1539,6 +1581,7 @@ export function expandCollectionEntries<
             source.slug,
             source.categories,
             timeZone,
+            source.fieldDefinitions,
           ),
         ),
       )

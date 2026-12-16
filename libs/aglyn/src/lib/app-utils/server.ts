@@ -51,6 +51,8 @@ export * from './content-schema-type'
 // Event collections (AGL-4292): the event fields, the Upcoming/Past lists and
 // the `{{entry.event*}}` tokens the Collection Entries expansion reads.
 export * from './collection-event'
+// A collection's own entry fields and Sort by (AGL-4292 follow-up).
+export * from './collection-fields'
 export * from './next-event-tokens'
 export * from './content-author-profile'
 export * from './url-slug'

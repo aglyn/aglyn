@@ -154,6 +154,30 @@ The entry's **SEO** card sets the **SEO title** (up to 60 characters) and **SEO
 description** (up to 155) that search engines and share cards show. Leave either blank
 and the entry's own title and excerpt are used instead.
 
+### Entry fields {#entry-fields}
+
+Give a collection fields of its own, like a class, a distance, a deadline or a sponsor
+logo. Open the collection's settings and, under **Entry fields**, choose **Add field**
+for each one:
+
+| Setting | What it is |
+| --- | --- |
+| **Label** | What the entry editor calls it, like _Race class_ |
+| **Name** | What a page calls it, like `raceClass`. It is filled in from the label, and is fixed once saved |
+| **Type** | **Text**, **Number**, **Date**, **Link** or **Image** |
+
+Each entry of the collection then has an **Entry fields** card to fill them in. Show one
+on a page with `{{entry.<name>}}`, for example `{{entry.raceClass}}`: in the entry
+template, inside a **Collection Entries** block, or after `next.<collection>.` for
+[the next event](#next-event-anywhere). The field's **`{x}`** button lists them under
+**Entry fields: _your collection_**. A date shows as _Mar 6, 2027_. A field an entry
+leaves empty shows nothing.
+
+A **Collection Entries** block can [sort by](#sort-entries) any of these fields.
+
+Removing a field keeps what entries stored in it: add a field with the same name again
+and the values come back.
+
 ### Entry traffic {#entry-traffic}
 
 The **Entry traffic** card shows this entry's page views over the last 14 days,
@@ -805,6 +829,14 @@ your pages refresh themselves at that moment. Put one block on **Upcoming** and 
 
 **Next upcoming event only** is for a "Next race" card: put the card inside the block and
 bind it to the entry's fields.
+
+### Sort a list by any field {#sort-entries}
+
+Select a **Collection Entries** element and set **Sort by** to a built-in field
+(**Publish date**, **Title**, **Event start**, **Category** or **Author**) or to one of
+the collection's [own fields](#entry-fields), then choose **Sort direction**. Entries
+with that field empty go last either way. **Collection order** keeps the usual order:
+newest first, or the order **Show** chose.
 
 ### Point any button or link at the next event {#next-event-anywhere}
 

@@ -113,6 +113,7 @@ import { fetchArtifactUsage } from '../artifacts/artifact-delete-confirm.compone
 import type { ArtifactUsageScan } from '../artifacts/artifact-usage-copy'
 import CreateArtifactDrawer from '../create-artifact-drawer.component'
 import CollectionDeleteDialog from './collection-delete-dialog.component'
+import CollectionFieldsEditor from './collection-fields-editor.component'
 import {
   AVATAR_HINT,
   SOCIAL_IMAGE_HINT,
@@ -761,6 +762,38 @@ export function CollectionEntriesPage() {
           `Entries publish as ${schemaType}`,
           { variant: 'success', persist: false },
         )
+      },
+    [firestore, hostId, enqueueSnackbar],
+  )
+
+  /**
+   * The collection's own entry fields (AGL-4292 follow-up). A plain client
+   * write for the reason `handleSchemaTypeChange` is one: one field on the
+   * collection, no billable count. An empty list removes the key.
+   */
+  const handleFieldsSave = useCallback(
+    (collectionId: string) =>
+      async (fields: Aglyn.CollectionFieldDefinition[]) => {
+        if (!collectionId) return
+        const normalized = Aglyn.normalizeCollectionFieldDefinitions(fields)
+        try {
+          await updateDoc(
+            doc(firestore, 'hosts', hostId, 'collections', collectionId),
+            {
+              fields: normalized.length ? normalized : deleteField(),
+              updatedAt: Timestamp.now(),
+            },
+          )
+        } catch (error: any) {
+          enqueueSnackbar(error?.message ?? 'Could not save the entry fields', {
+            variant: 'error',
+          })
+          return
+        }
+        enqueueSnackbar('Entry fields saved', {
+          variant: 'success',
+          persist: false,
+        })
       },
     [firestore, hostId, enqueueSnackbar],
   )
@@ -2046,6 +2079,19 @@ export function CollectionEntriesPage() {
                                   }
                                   sx={{ alignItems: 'flex-start', mr: 0 }}
                                 />
+                                {/*
+                                  The collection's own entry fields (AGL-4292
+                                  follow-up). Here because the collection
+                                  declares them; each entry fills them in.
+                                */}
+                                {selected ? (
+                                  <CollectionFieldsEditor
+                                    key={selected.$id}
+                                    value={selected.fields}
+                                    collectionSlug={selected.slug}
+                                    onSave={handleFieldsSave(selected.$id)}
+                                  />
+                                ) : null}
                               </Stack>
                               {/*
                                 AGL-1324 gave the collection shell a delete;

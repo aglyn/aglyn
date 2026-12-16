@@ -83,6 +83,15 @@ export interface BindingPickerContextValue {
    * page will show rather than a sample. Never a way to write.
    */
   hostId?: string
+  /**
+   * Each content collection's own entry fields, by collection slug (AGL-4292
+   * follow-up): the Collection Entries block's Sort by lists the ones of the
+   * collection it repeats. Optional — without it Sort by offers the built-in
+   * fields only.
+   */
+  collectionFields?: Readonly<
+    Record<string, ReadonlyArray<{ name: string; label: string; type: string }>>
+  >
 }
 
 export const BindingPickerContext = createContext<BindingPickerContextValue>(
