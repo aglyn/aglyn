@@ -111,7 +111,19 @@ logo must confirm before they can buy.
    elements**: it becomes a Product with each piece inside, and nothing on
    the page changes.
 2. From the elements list, drag **Design Studio** inside the Product. It drops
-   in with every piece already inside it, ready to rearrange:
+   in with every piece already inside it, ready to rearrange. Or start from a
+   ready-made layout (search the elements list for *Design Studio*):
+   - **Design Studio: side by side**: the picture on one side and the fields
+     on the other, stacked on a phone.
+   - **Design Studio: one column**: the picture first, then the fields and
+     buttons. Made for phones and narrow sections.
+   - **Product designer with Add to cart**: a whole Product with the studio
+     side by side, its name, price, choices and Add to cart. Drop it on an
+     empty product page.
+   - **Design buttons: Undo, Start over, Save**: the three buttons in one row.
+
+   Layouts are built from the site's own Grid, Stack and Text elements, so
+   your theme styles them and you can change any part.
 
 | piece | what it does |
 | -- | -- |
@@ -120,17 +132,24 @@ logo must confirm before they can buy.
 | **Design Fields** | where the shopper types, picks colors and adds logos. Set **Show** to *Every side* to list every field at once, or name one field under **Just this field** to place it on its own |
 | **Logo Rights** | the box the shopper ticks to confirm they may use their logos. It appears once they add one |
 | **Design Checklist** | what's still missing before they can buy. It hides once the design is ready |
+| **Undo** | takes back the shopper's last change: a word they typed, a color, a logo. Press it again to go further back |
+| **Start Over** | clears the design so the shopper can begin again. It asks first, and Undo brings the design back if they change their mind. Turn off **Ask first?** to clear at once |
 | **Save Design** | keeps the design on the shopper's device to come back to |
 | **My Designs** | the designs the shopper saved for this product |
 | **Design Summary** | the design in words, as the order will show it |
 
 Every piece is its own element: move it, style it, or delete the ones you
-don't want. Each one must sit inside the Design Studio.
+don't want. Each one must sit inside the Design Studio. Select a piece to
+change its words in the settings panel: the button labels (Undo, Start over,
+Save), the Start Over question and its answers, the checklist and summary
+headings, and each button's style (filled, outlined or text) and size. The
+colors and fonts come from your theme.
 
 Want your own buttons, say big arrows on each side of the preview? Add a
 button, open its **Interactions**, and pick *When clicked → Run an element's
 command* with the Design Studio as the target. It offers **Show the next
-side**, **Show the previous side** and **Save the design**. See
+side**, **Show the previous side**, **Save the design**, **Undo the last
+change** and **Start the design over**. See
 [Run an element's command](../../building-sites/besigner/interactions-and-custom-html.md#element-command-step).
 
 3. Publish the page.

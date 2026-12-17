@@ -22,6 +22,11 @@ import {
   PLUGIN_NOTIFICATION_DIGESTS_DECLARED,
 } from '../plugin-manager/first-party-plugins.generated'
 
+// The send time every scheduled digest reads (AGL-4308), beside the digest
+// switches it governs; re-exported so the native catalog generator, which
+// reads this file, carries it to both apps.
+export * from './digest-schedule'
+
 /**
  * In-app notifications (AGL-259): per-user docs at
  * `users/{uid}/notifications/{id}`, written by the Admin SDK (emitters in

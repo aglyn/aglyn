@@ -34,14 +34,27 @@ import { showsSample, studioCommandHandlers, studioWaiting, useCommandRef, useSt
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Rest = { [key: string]: any }
 
+type ButtonVariant = 'contained' | 'outlined' | 'text'
+type ButtonSize = 'small' | 'medium' | 'large'
+
+export interface DesignViewSwitcherProps extends Rest {
+  /** How the side in front looks, and how the others look (AGL-4310). */
+  selectedVariant?: ButtonVariant
+  otherVariant?: ButtonVariant
+  size?: ButtonSize
+  /** Buttons share the row's width. */
+  fullWidth?: boolean
+}
+
 /** View Switcher (AGL-4288): one button per view the shopper's choices show. */
-export const DesignViewSwitcher = forwardRef<HTMLDivElement, Rest>((props, ref) => {
+export const DesignViewSwitcher = forwardRef<HTMLDivElement, DesignViewSwitcherProps>((props, ref) => {
+  const { selectedVariant = 'contained', otherVariant = 'outlined', size = 'small', fullWidth = false, ...rest } = props
   const studio = useStudio()
   const views = studio?.views ?? []
   const shown = studioWaiting(studio) ? [] : showsSample(studio) && !views.length ? [{ id: 'front', name: 'Front' }, { id: 'back', name: 'Back' }] : views
   const rootRef = useCommandRef(ref, studioCommandHandlers(studio))
   return (
-    <Box ref={rootRef} {...props}>
+    <Box ref={rootRef} {...rest}>
       {/* Buttons, not a toggle group: a site's host shares the basic parts only. */}
       <Stack direction="row" spacing={1} role="group" aria-label="Which side to design" sx={{ flexWrap: 'wrap', gap: 1 }}>
         {shown.map((view) => {
@@ -49,8 +62,9 @@ export const DesignViewSwitcher = forwardRef<HTMLDivElement, Rest>((props, ref) 
           return (
             <Button
               key={view.id}
-              size="small"
-              variant={current ? 'contained' : 'outlined'}
+              size={size}
+              variant={current ? selectedVariant : otherVariant}
+              sx={fullWidth ? { flex: '1 1 0' } : undefined}
               aria-pressed={current}
               onClick={() => studio?.setView(view.id)}
             >
@@ -98,8 +112,16 @@ export const DesignRights = forwardRef<HTMLDivElement, DesignRightsProps>((props
 })
 DesignRights.displayName = 'AglynDesignRights'
 
+export interface DesignChecklistProps extends Rest {
+  /** A line above the list, such as "Before you add it to your cart" (AGL-4310). */
+  heading?: string
+  /** The box's color: a note, or a warning. */
+  severity?: 'info' | 'warning'
+}
+
 /** Design Checklist (AGL-4288): what is still missing before the design can be bought. */
-export const DesignChecklist = forwardRef<HTMLDivElement, Rest>((props, ref) => {
+export const DesignChecklist = forwardRef<HTMLDivElement, DesignChecklistProps>((props, ref) => {
+  const { heading, severity = 'info', ...rest } = props
   const studio = useStudio()
   if (studioWaiting(studio)) return null
   // On the canvas it always shows, so it can be picked and styled.
@@ -108,8 +130,13 @@ export const DesignChecklist = forwardRef<HTMLDivElement, Rest>((props, ref) => 
   const problems = real.length || !canvas ? real : ['Fill in Name.']
   if (!problems.length) return null
   return (
-    <Box ref={ref} {...props}>
-      <Alert severity="info">
+    <Box ref={ref} {...rest}>
+      <Alert severity={severity}>
+        {heading ? (
+          <Typography variant="subtitle2" component="p" sx={{ mb: 0.5 }}>
+            {heading}
+          </Typography>
+        ) : null}
         <Stack component="ul" spacing={0.5} sx={{ m: 0, pl: 2 }}>
           {problems.map((problem) => (
             <li key={problem}>{problem}</li>
@@ -121,8 +148,14 @@ export const DesignChecklist = forwardRef<HTMLDivElement, Rest>((props, ref) => 
 })
 DesignChecklist.displayName = 'AglynDesignChecklist'
 
+export interface DesignSummaryProps extends Rest {
+  /** A heading above the lines, such as "Your design" (AGL-4310). */
+  heading?: string
+}
+
 /** Design Summary (AGL-4288): the design in words, as the order will read it. */
-export const DesignSummary = forwardRef<HTMLDivElement, Rest>((props, ref) => {
+export const DesignSummary = forwardRef<HTMLDivElement, DesignSummaryProps>((props, ref) => {
+  const { heading, ...rest } = props
   const studio = useStudio()
   const lines =
     studio?.template && studio.design
@@ -131,7 +164,8 @@ export const DesignSummary = forwardRef<HTMLDivElement, Rest>((props, ref) => {
         ? ['Name: RILEY', 'Number: 23']
         : []
   return (
-    <Box ref={ref} {...props}>
+    <Box ref={ref} {...rest}>
+      {heading ? <Typography variant="subtitle2">{heading}</Typography> : null}
       {lines.map((line) => (
         <Typography key={line} variant="body2">
           {line}
@@ -144,12 +178,15 @@ DesignSummary.displayName = 'AglynDesignSummary'
 
 export interface DesignSaveProps extends Rest {
   label?: string
-  variant?: 'contained' | 'outlined' | 'text'
+  variant?: ButtonVariant
+  size?: ButtonSize
+  /** What shows once it is saved (AGL-4310). */
+  savedText?: string
 }
 
 /** Save Design (AGL-4288): keeps the design in My designs on this browser. */
 export const DesignSave = forwardRef<HTMLDivElement, DesignSaveProps>((props, ref) => {
-  const { label, variant = 'outlined', ...rest } = props
+  const { label, variant = 'outlined', size = 'medium', savedText, ...rest } = props
   const studio = useStudio()
   const [error, setError] = useState<string | null>(null)
   const rootRef = useCommandRef(ref, studioCommandHandlers(studio))
@@ -159,6 +196,7 @@ export const DesignSave = forwardRef<HTMLDivElement, DesignSaveProps>((props, re
         <Box>
           <Button
             variant={variant}
+            size={size}
             disabled={!studio || studio.saving || studio.status !== 'ready'}
             onClick={async () => {
               if (!studio) return
@@ -170,7 +208,7 @@ export const DesignSave = forwardRef<HTMLDivElement, DesignSaveProps>((props, re
         </Box>
         {studio?.savedAt && !error && (
           <Typography variant="caption" color="text.secondary">
-            Saved. Find it under My designs on this device.
+            {savedText || 'Saved. Find it under My designs on this device.'}
           </Typography>
         )}
         {error && <Alert severity="error">{error}</Alert>}
@@ -185,7 +223,15 @@ DesignSave.displayName = 'AglynDesignSave'
  * product in front. Opening one puts it back in the studio; one an order
  * already holds opens as a copy.
  */
-export const MyDesigns = forwardRef<HTMLDivElement, Rest>((props, ref) => {
+export interface MyDesignsProps extends Rest {
+  /** The heading above the list (AGL-4310). */
+  heading?: string
+  /** The words on each design's button. */
+  openLabel?: string
+}
+
+export const MyDesigns = forwardRef<HTMLDivElement, MyDesignsProps>((props, ref) => {
+  const { heading, openLabel, ...rest } = props
   const studio = useStudio()
   const storage = studio?.storage
   const productId = studio?.product?.productId
@@ -204,8 +250,8 @@ export const MyDesigns = forwardRef<HTMLDivElement, Rest>((props, ref) => {
   }, [storage, productId, savedAt, studio?.sample])
   if (studio && !studio.sample && !records.length) return null
   return (
-    <Box ref={ref} {...props}>
-      <Typography variant="subtitle2">My designs</Typography>
+    <Box ref={ref} {...rest}>
+      <Typography variant="subtitle2">{heading || 'My designs'}</Typography>
       <List dense>
         {(studio?.sample ? [] : records).map((record) => (
           <ListItem
@@ -213,7 +259,7 @@ export const MyDesigns = forwardRef<HTMLDivElement, Rest>((props, ref) => {
             disablePadding
             secondaryAction={
               <Button size="small" variant={record.id === studio?.recordId ? 'contained' : 'text'} onClick={() => studio?.open(record)}>
-                {record.id === studio?.recordId ? 'Editing' : 'Open'}
+                {record.id === studio?.recordId ? 'Editing' : openLabel || 'Open'}
               </Button>
             }
           >
@@ -233,3 +279,79 @@ export const MyDesigns = forwardRef<HTMLDivElement, Rest>((props, ref) => {
   )
 })
 MyDesigns.displayName = 'AglynMyDesigns'
+
+export interface DesignUndoProps extends Rest {
+  label?: string
+  variant?: ButtonVariant
+  size?: ButtonSize
+}
+
+/** Undo (AGL-4310): steps the design back one change. Greyed out until there is one. */
+export const DesignUndo = forwardRef<HTMLDivElement, DesignUndoProps>((props, ref) => {
+  const { label, variant = 'text', size = 'medium', ...rest } = props
+  const studio = useStudio()
+  const rootRef = useCommandRef(ref, studioCommandHandlers(studio))
+  if (studioWaiting(studio)) return null
+  return (
+    <Box ref={rootRef} {...rest}>
+      <Button variant={variant} size={size} disabled={!studio?.canUndo} onClick={() => studio?.undo()}>
+        {label || 'Undo'}
+      </Button>
+    </Box>
+  )
+})
+DesignUndo.displayName = 'AglynDesignUndo'
+
+export interface DesignStartOverProps extends Rest {
+  label?: string
+  variant?: ButtonVariant
+  size?: ButtonSize
+  /** Ask first (the default): the shopper confirms before the design clears. */
+  confirm?: boolean
+  question?: string
+  yesLabel?: string
+  noLabel?: string
+}
+
+/**
+ * Start Over (AGL-4310): clears the design back to how the template starts
+ * it. Asks first, right where the button is, unless the store turns that
+ * off; Undo brings the design back either way.
+ */
+export const DesignStartOver = forwardRef<HTMLDivElement, DesignStartOverProps>((props, ref) => {
+  const { label, variant = 'text', size = 'medium', confirm = true, question, yesLabel, noLabel, ...rest } = props
+  const studio = useStudio()
+  const [asking, setAsking] = useState(false)
+  const rootRef = useCommandRef(ref, studioCommandHandlers(studio))
+  if (studioWaiting(studio)) return null
+  const canvas = !studio || studio.sample
+  const clear = () => {
+    setAsking(false)
+    studio?.startOver()
+  }
+  return (
+    <Box ref={rootRef} {...rest}>
+      {asking ? (
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }} role="group" aria-label={label || 'Start over'}>
+          <Typography variant="body2">{question || 'Clear your design and start over?'}</Typography>
+          <Button variant="contained" color="error" size={size} onClick={clear}>
+            {yesLabel || 'Start over'}
+          </Button>
+          <Button variant="text" size={size} onClick={() => setAsking(false)} autoFocus>
+            {noLabel || 'Keep it'}
+          </Button>
+        </Stack>
+      ) : (
+        <Button
+          variant={variant}
+          size={size}
+          disabled={!canvas && !studio?.started}
+          onClick={() => (confirm ? setAsking(true) : clear())}
+        >
+          {label || 'Start over'}
+        </Button>
+      )}
+    </Box>
+  )
+})
+DesignStartOver.displayName = 'AglynDesignStartOver'

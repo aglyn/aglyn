@@ -39,8 +39,15 @@
  * pixel a merchant pasted into Custom HTML carries neither mark and is never
  * called — it runs on a basis that is not ours.
  *
- * Aglyn's own surfaces carry the first mark and never the second, so their
- * tags keep reporting only the page views they always have.
+ * Aglyn's own surfaces carry the first mark and never the second. Their Meta
+ * pixel carries a THIRD mark instead, {@link PLATFORM_ADVERTISING_EVENTS_ATTRIBUTE}
+ * (AGL-4307), which takes exactly two of Aglyn's own conversions and nothing
+ * else: `sign_up` as `CompleteRegistration` and `generate_lead` as `Lead`, both
+ * with no parameters, so no field value, account id or campaign tag reaches
+ * the pixel. The same structural gate holds: the mark exists only on a tag the
+ * consent gate mounted, so a visitor who did not grant advertising has no tag
+ * and the event goes nowhere. Every other tag of ours keeps reporting only the
+ * page views it always has.
  *
  * ## The event id, and why both halves derive it
  *
@@ -70,6 +77,15 @@ export const ADVERTISING_TAG_ATTRIBUTE = 'data-aglyn-ad-tag'
  * write it.
  */
 export const ADVERTISING_EVENTS_ATTRIBUTE = 'data-aglyn-ad-events'
+
+/**
+ * The third mark (AGL-4307): this tag is AGLYN'S OWN, on Aglyn's own surface
+ * (the marketing site or the console), and takes Aglyn's own sign-ups and
+ * leads — only the events in {@link PLATFORM_TRANSLATIONS}. A site owner's tag
+ * never carries it, and ours never carries {@link ADVERTISING_EVENTS_ATTRIBUTE},
+ * so neither set of events can reach the other's account.
+ */
+export const PLATFORM_ADVERTISING_EVENTS_ATTRIBUTE = 'data-aglyn-ad-platform-events'
 
 /** The conversions a server also reports, and so share an id with it. */
 export type AdvertisingEventKind = 'purchase' | 'lead'
@@ -245,6 +261,22 @@ const TRANSLATIONS: Readonly<Record<string, Readonly<Record<string, Translate>>>
 /** The vendors that take conversion events, by `analytics.adTags` key. */
 export const ADVERTISING_EVENT_VENDORS: readonly string[] = Object.keys(TRANSLATIONS)
 
+/**
+ * Aglyn's OWN tags' events (AGL-4307), deliberately a separate and much
+ * shorter table than a site owner's. Only the two conversions Aglyn's ads
+ * optimise for, and neither carries a parameter: `sign_up`'s `method` and
+ * campaign tags, and `generate_lead`'s form name and page, stay in GA4.
+ */
+const PLATFORM_TRANSLATIONS: Readonly<Record<string, Readonly<Record<string, Translate>>>> = {
+  meta: {
+    sign_up: () => ({ name: 'CompleteRegistration', params: {} }),
+    generate_lead: () => ({ name: 'Lead', params: {} }),
+  },
+}
+
+/** The vendors whose tag on Aglyn's own surfaces takes Aglyn's own conversions. */
+export const PLATFORM_ADVERTISING_EVENT_VENDORS: readonly string[] = Object.keys(PLATFORM_TRANSLATIONS)
+
 type Send = (scope: Params, call: VendorCall, eventId: string) => void
 
 const SENDERS: Readonly<Record<string, Send>> = {
@@ -288,6 +320,20 @@ function merchantTagResident(vendorId: string): boolean {
   }
 }
 
+/** Whether this document holds Aglyn's own tag for `vendorId`, mounted by the gate with the third mark. */
+function platformTagResident(vendorId: string): boolean {
+  if (typeof document === 'undefined') return false
+  try {
+    return Boolean(
+      document.querySelector(
+        `script[${ADVERTISING_TAG_ATTRIBUTE}="${vendorId}"][${PLATFORM_ADVERTISING_EVENTS_ATTRIBUTE}]`,
+      ),
+    )
+  } catch {
+    return false
+  }
+}
+
 /** Whether any merchant tag that takes conversion events is in the document. */
 export function merchantAdvertisingTagsResident(): boolean {
   return ADVERTISING_EVENT_VENDORS.some(merchantTagResident)
@@ -306,9 +352,10 @@ function eventIdFor(name: string, params: Params, explicit: string | undefined):
 
 /**
  * Sends one taxonomy event to every merchant tag in the document that takes
- * it, and answers the vendor ids it reached. Never throws and never queues:
- * with no marked tag — the visitor did not grant advertising, or the site runs
- * none — it does nothing at all.
+ * it, and to Aglyn's own tag where the event is one of Aglyn's own
+ * conversions (AGL-4307), and answers the vendor ids it reached. Never throws
+ * and never queues: with no marked tag — the visitor did not grant
+ * advertising, or the site runs none — it does nothing at all.
  *
  * `options.eventId` is the shared id for a conversion the server also reports
  * (a lead); a purchase derives its own from `transaction_id`.
@@ -333,6 +380,22 @@ export function sendAdvertisingEvent(
       reached.push(vendorId)
     } catch {
       // A vendor whose own call throws is skipped; the others still hear it.
+    }
+  }
+  // Aglyn's own tags (AGL-4307). A document holds a site owner's tags or
+  // ours and never both — ours mount only on `aglyn-marketing` and the
+  // console — so the two loops cannot reach one tag twice.
+  for (const vendorId of PLATFORM_ADVERTISING_EVENT_VENDORS) {
+    const translate = PLATFORM_TRANSLATIONS[vendorId]?.[name]
+    if (!translate || !platformTagResident(vendorId)) continue
+    try {
+      const call = translate(params)
+      if (!call) continue
+      eventId ??= eventIdFor(name, params, options.eventId ?? undefined)
+      SENDERS[vendorId]?.(scope, call, eventId)
+      reached.push(vendorId)
+    } catch {
+      // Never breaks the page.
     }
   }
   return reached

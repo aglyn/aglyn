@@ -19,7 +19,6 @@ import {
   isTestAddress,
   maskAddress,
   planTapToPayLaunch,
-  tapToPayReleased,
   tapToPayStoreRefusal,
   type TapToPayLaunchPerson,
   type TapToPayLaunchStore,
@@ -159,14 +158,6 @@ describe('the Tap to Pay on iPhone launch audience (AGL-4061)', () => {
     )
     expect(plan.email).toEqual([])
     expect(plan.push.map((entry) => entry.uid)).toEqual(['owner'])
-  })
-
-  it('is released only when the deployment says exactly true', () => {
-    expect(tapToPayReleased({})).toBe(false)
-    expect(tapToPayReleased({ TAP_TO_PAY_IPHONE_RELEASED: '1' })).toBe(false)
-    expect(tapToPayReleased({ TAP_TO_PAY_IPHONE_RELEASED: 'yes' })).toBe(false)
-    expect(tapToPayReleased({ TAP_TO_PAY_IPHONE_RELEASED: 'TRUE' })).toBe(true)
-    expect(tapToPayReleased({ TAP_TO_PAY_IPHONE_RELEASED: 'true' })).toBe(true)
   })
 
   it('treats a .test address or the canary as a test account, and masks an address', () => {

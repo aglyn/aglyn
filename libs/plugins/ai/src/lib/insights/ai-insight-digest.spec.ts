@@ -513,6 +513,40 @@ describe('delivery', () => {
     expect(sent).toHaveLength(1)
   })
 
+  it('waits for each person’s own hour, then sends (AGL-4308)', async () => {
+    mockJobs.set('job-1', { $id: 'job-1', status: 'done' })
+    mockDocs.set('orgs/org-1/aiInsights/job-1', {
+      insights: [{ text: 'Page views rose 14.7% to 1,204.', cites: [{ table: 't1', rows: [0] }] }],
+    })
+    // 14:00Z is 09:00 in Chicago; the asker chose 10:00 AM.
+    mockDocs.set('users/asker', {
+      [INSIGHT_DIGESTS_FIELD]: { 'org-1': true },
+      digestSchedule: { hour: 10, timeZone: 'America/Chicago' },
+    })
+    const early = await runAiInsightDigestSweep(deps(MONDAY_AFTERNOON), { cursor: null })
+    expect(early.delivered).toBe(0)
+    expect(sent).toEqual([])
+    expect(mockDocs.get(`orgs/org-1/${AI_INSIGHT_DIGEST_MARKERS}/2026-W38`)?.sites['host-1']).toMatchObject({
+      state: 'pending',
+    })
+    expect(mockDocs.get(`${AI_INSIGHT_DIGEST_QUEUE}/2026-W38`)?.pending).toEqual({ 'org-1': true })
+
+    const onTime = await runAiInsightDigestSweep(deps(new Date('2026-09-14T15:00:00.000Z')), { cursor: null })
+    expect(onTime.delivered).toBe(1)
+    expect(sent.map((email) => email.to)).toEqual(['asker@example.com'])
+  })
+
+  it('makes the week’s digests from 06:00 UTC on Monday, not before (AGL-4308)', async () => {
+    mockCreated.length = 0
+    mockDocs.clear()
+    mockDocs.set('orgs/org-1', { plan: 'free', slug: 'acme', enabledPlugins: ['ai'] })
+    mockDocs.set('hosts/host-1', { orgId: 'org-1', displayName: 'Acme Roofing', subdomain: 'acme' })
+    mockDocs.set('users/asker', { [INSIGHT_DIGESTS_FIELD]: { 'org-1': true } })
+    for (const day of WEEK) mockDocs.set(`hosts/host-1/analytics/${day}`, { total: 10 })
+    expect((await runAiInsightDigestSweep(deps(new Date('2026-09-14T05:00:00.000Z')), { cursor: null })).created).toBe(0)
+    expect((await runAiInsightDigestSweep(deps(MONDAY), { cursor: null })).created).toBe(1)
+  })
+
   it('writes no link it cannot make absolute', () => {
     const text = aiInsightDigestEmailText({
       siteName: 'Acme Roofing',

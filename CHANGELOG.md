@@ -9,6 +9,26 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.52.0 — 2026-12-17
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.51.0...v1.52.0)
+
+### Added
+
+- **design-studio:** undo, start over, wording settings and layout presets ([AGL-4310](https://linear.app/aglyn/issue/AGL-4310))
+- **analytics:** send sign-ups and leads to Aglyn's own Meta pixel ([AGL-4307](https://linear.app/aglyn/issue/AGL-4307))
+- **notifications:** send each person's digests at their own hour ([AGL-4308](https://linear.app/aglyn/issue/AGL-4308))
+- **console:** "Send my daily emails and notifications at" in Notification settings ([AGL-4308](https://linear.app/aglyn/issue/AGL-4308))
+- **native:** "Send my daily emails and notifications at" on iOS, Mac and Android ([AGL-4308](https://linear.app/aglyn/issue/AGL-4308))
+
+### Fixed
+
+- **commerce:** choices split into steps keep one pick per step ([AGL-4309](https://linear.app/aglyn/issue/AGL-4309))
+- **api:** page content edits keep text as written and one text ceiling ([AGL-4303](https://linear.app/aglyn/issue/AGL-4303))
+- **console:** attribute help check reads shorthand description ([AGL-4310](https://linear.app/aglyn/issue/AGL-4310))
+
+1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
+
 ## v1.51.0 — 2026-12-16
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.50.0...v1.51.0)

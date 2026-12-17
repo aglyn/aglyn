@@ -270,6 +270,8 @@ const NOW = Date.parse('2026-09-05T13:00:00.000Z')
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
 const URL = 'https://app.aglyn.com/api/crm/daily-digest'
+/** 13:00Z is 08:00 in Chicago: past everybody's default 6:00 AM (AGL-4308). */
+const chicagoToday = { day: '2026-09-05', timeZone: 'America/Chicago' }
 
 function request(method: string, body?: unknown, secret: string | null = SECRET) {
   return new Request(URL, {
@@ -407,8 +409,7 @@ describe('POST /api/crm/daily-digest (AGL-2619)', () => {
     expect(response.status).toBe(200)
     const body = await response.json()
     expect(body).toMatchObject({
-      day: '2026-09-05',
-      timeZone: 'America/Chicago',
+      fallbackTimeZone: 'America/Chicago',
       dryRun: false,
       swept: 3,
       digests: 2,
@@ -420,8 +421,8 @@ describe('POST /api/crm/daily-digest (AGL-2619)', () => {
     expect(body.orgs['org-free'].skipped).toBe('not-entitled')
     expect(body.orgs['org-off'].skipped).toBe('release-flag')
     expect(body.orgs['org-a'].members).toEqual({
-      ann: { overdue: 1, today: 1, leads: 1, nurturing: 1, notified: true, emailed: true },
-      bob: { overdue: 1, today: 0, leads: 1, nurturing: 0, notified: true, emailed: true },
+      ann: { overdue: 1, today: 1, leads: 1, nurturing: 1, notified: true, emailed: true, ...chicagoToday },
+      bob: { overdue: 1, today: 0, leads: 1, nurturing: 0, notified: true, emailed: true, ...chicagoToday },
       vic: { skipped: 'no-data-manage' },
     })
 
@@ -542,8 +543,9 @@ describe('POST /api/crm/daily-digest (AGL-2619)', () => {
     await post()
     const again = await (await post()).json()
     expect(again.digests).toBe(0)
-    expect(again.orgs['org-a'].members.ann).toEqual({ skipped: 'already-sent' })
-    expect(again.orgs['org-a'].members.bob).toEqual({ skipped: 'already-sent' })
+    const sameDay = { skipped: 'already-sent', day: '2026-09-05', timeZone: 'America/Chicago' }
+    expect(again.orgs['org-a'].members.ann).toEqual(sameDay)
+    expect(again.orgs['org-a'].members.bob).toEqual(sameDay)
     expect(mockNotified).toHaveLength(2)
     expect(mockSent).toHaveLength(2)
   })
@@ -593,6 +595,8 @@ describe('POST /api/crm/daily-digest (AGL-2619)', () => {
       leads: 1,
       nurturing: 1,
       notified: true,
+      day: '2026-09-05',
+      timeZone: 'America/Chicago',
     })
     expect(mockSent).toEqual([])
     expect(mockNotified).toEqual([])
@@ -662,6 +666,62 @@ describe('POST /api/crm/daily-digest (AGL-2619)', () => {
       'America/Chicago',
     )
     expect(warn).toHaveBeenCalled()
+  })
+})
+
+describe('each member at their own hour, in their own zone (AGL-4308)', () => {
+  it('waits for a member whose chosen hour has not come, and sends the others', async () => {
+    // 13:00Z is 08:00 in Chicago: Ann chose 9:00 AM, Bob keeps the 6:00 AM default.
+    seed('users/ann', { digestSchedule: { hour: 9, timeZone: 'America/Chicago' } })
+    const body = await (await post()).json()
+    expect(body.orgs['org-a'].members.ann).toEqual({
+      skipped: 'before-hour',
+      day: '2026-09-05',
+      timeZone: 'America/Chicago',
+    })
+    expect(body.orgs['org-a'].members.bob).toMatchObject({ emailed: true, day: '2026-09-05' })
+    expect(mockSent.map((mail) => mail.to)).toEqual([['bob@acme.com']])
+
+    // An hour later Ann's hour has come; Bob is not told twice.
+    jest.spyOn(Date, 'now').mockReturnValue(NOW + HOUR)
+    const later = await (await post()).json()
+    expect(later.orgs['org-a'].members.ann).toMatchObject({ emailed: true, day: '2026-09-05' })
+    expect(later.orgs['org-a'].members.bob).toMatchObject({ skipped: 'already-sent' })
+    expect(mockSent.map((mail) => mail.to)).toEqual([['bob@acme.com'], ['ann@acme.com']])
+  })
+
+  it('reads no CRM data on a run where nobody is due', async () => {
+    jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-09-05T06:00:00.000Z')) // 01:00 CDT
+    const body = await (await post()).json()
+    expect(body.orgs['org-a']).toMatchObject({ skipped: 'nobody-due', digests: 0 })
+    expect(mockSent).toEqual([])
+    expect(mockNotified).toEqual([])
+  })
+
+  it('uses the profile zone, stamps the member’s local day, and counts today in that zone', async () => {
+    // 13:00Z on 09-05 is 22:00 in Tokyo: past 6:00 AM, local day 09-05.
+    seed('users/bob', { timeZone: 'Asia/Tokyo' })
+    const body = await (await post()).json()
+    expect(body.orgs['org-a'].members.bob).toMatchObject({ day: '2026-09-05', timeZone: 'Asia/Tokyo', emailed: true })
+    const marker = mockStore.get(`orgs/org-a/${CRM_DIGEST_MARKER_COLLECTION}/2026-09-05`)
+    expect(marker?.members?.bob).toBeTruthy()
+
+    // Two hours later Tokyo's day has turned (00:00 JST 09-06), but 09-06's
+    // 6:00 AM has not come: Bob is not sent another.
+    jest.spyOn(Date, 'now').mockReturnValue(NOW + 2 * HOUR)
+    const later = await (await post()).json()
+    expect(later.orgs['org-a'].members.bob).toEqual({
+      skipped: 'before-hour',
+      day: '2026-09-06',
+      timeZone: 'Asia/Tokyo',
+    })
+  })
+
+  it('falls back to the configured platform zone when a person has none', async () => {
+    process.env.CRM_DIGEST_TIME_ZONE = 'Europe/London'
+    const body = await (await post()).json()
+    expect(body.fallbackTimeZone).toBe('Europe/London')
+    expect(body.orgs['org-a'].members.ann).toMatchObject({ timeZone: 'Europe/London' })
   })
 })
 
