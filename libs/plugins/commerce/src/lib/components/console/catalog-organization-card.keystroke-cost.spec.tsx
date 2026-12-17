@@ -205,4 +205,13 @@ describe('one keystroke in the categories & collections card (AGL-3423)', () => 
     expect(counter.rendered('InputBase')).toBeLessThanOrEqual(2)
     expect(counter.rendered('ListPagination')).toBe(0)
   })
+
+  it('keeps the dot in a price rule typed key by key, at the same cost (AGL-4311)', async () => {
+    await click(edit('On sale'))
+    const price = editor('Edit collection').getByDisplayValue('40')
+    // `type` asserts the box shows each value, `19.` included.
+    for (const value of ['1', '19', '19.', '19.9', '19.99']) await type(price, value)
+    expect(counter.rendered('InputBase')).toBeLessThanOrEqual(2)
+    expect(counter.rendered('ListPagination')).toBe(0)
+  })
 })
