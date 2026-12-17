@@ -16,6 +16,7 @@
  */
 
 import {
+  nativeNavHubSection,
   nativeNavIcon,
   nativeNavRef,
   type NativeNavContribution,
@@ -46,6 +47,12 @@ export const NATIVE_NAV_ROWS: readonly NativeNavContribution[] = [
       permissions: ['outreach.use'],
       requiresFeature: 'outreach',
       order: 80,
+      // The console's three sections (`OUTREACH_CONSOLE_SECTIONS`, AGL-4305).
+      sections: [
+        nativeNavHubSection('org', '/outreach', 'sequences', 'All sequences', 'outreach.sequences'),
+        nativeNavHubSection('org', '/outreach', 'mailboxes', 'Mailboxes', 'outreach.mailboxes'),
+        nativeNavHubSection('org', '/outreach', 'compliance', 'Compliance', 'outreach.compliance'),
+      ],
       docs: '/content-and-data/crm/sequences',
       console: nativeNavRef('orgPluginTab', '/outreach'),
     },

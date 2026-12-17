@@ -58,6 +58,20 @@ enum HubSection: String, CaseIterable, Identifiable {
 
   static let site: [HubSection] = [.workflows, .actions, .webhooks]
   static let org: [HubSection] = [.orgAutomations, .orgWorkflows, .orgActions, .orgWebhooks]
+
+  /// The section a `section` param asks for: the console's ids (`/automation/workflows`, and the workspace's
+  /// `/automation/automations`), read at the level the hub shows, or the hub's own raw values. Nil when that level has
+  /// no such section.
+  static func asked(_ value: String?, org: Bool) -> HubSection? {
+    guard let value else { return nil }
+    if org {
+      let console: [String: HubSection] = [
+        "automations": .orgAutomations, "workflows": .orgWorkflows, "actions": .orgActions, "webhooks": .orgWebhooks,
+      ]
+      return console[value] ?? HubSection(rawValue: value).flatMap { Self.org.contains($0) ? $0 : nil }
+    }
+    return HubSection(rawValue: value).flatMap { Self.site.contains($0) ? $0 : nil }
+  }
 }
 
 /// Automation: a site's workflows, actions and webhooks, and its organization's
@@ -75,9 +89,7 @@ struct AutomationHubScreen: View {
   private var hostID: String? { params["scope"] == "org" ? nil : params["hostId"] ?? context.hostID }
   private var sections: [HubSection] { hostID == nil ? HubSection.org : HubSection.site }
   private var current: HubSection {
-    selection ?? params["section"].flatMap { HubSection(rawValue: $0) }.flatMap { section in
-      hostID == nil ? (HubSection.org.contains(section) ? section : nil) : section
-    } ?? sections[0]
+    selection ?? HubSection.asked(params["section"], org: hostID == nil) ?? sections[0]
   }
 
   var body: some View {

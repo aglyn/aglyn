@@ -15,7 +15,7 @@ class RegisterTest {
         "workflows.staffSiteAutomations", "workflows.staffOrgAutomations", "workflows.staffAutomation",
       ),
       "quickActions" to listOf("workflows.open"),
-      "deepLinks" to listOf("workflows.page"),
+      "deepLinks" to listOf("workflows.page", "workflows.section-page"),
     )
     val result = registry.load(listOf(NativePluginManifestEntry("workflows", declared, ::registerWorkflowsNative)))
     assertEquals(listOf("workflows"), result.loaded, result.failed.toString())

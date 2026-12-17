@@ -497,7 +497,7 @@
           "tabs": ["commerce.orders-tab", "commerce.products-tab"],
           "widgets": ["commerce.today", "commerce.sales-trend", "commerce.to-ship", "commerce.glance", "commerce.needs-you", "commerce.newest-site-users", "commerce.quote-from-request", "commerce.quote-from-contact", "commerce.new-store-tax"],
           "quickActions": ["commerce.orders-to-ship", "commerce.new-product", "commerce.scan"],
-          "deepLinks": ["commerce.orders-page", "commerce.products-page", "commerce.catalog-page", "commerce.product-link", "commerce.order-link", "commerce.quote-link", "commerce.returns-page", "commerce.return-link", "commerce.shipping-page", "commerce.notifications-page", "commerce.pos-page", "commerce.tap-to-pay-link", "commerce.reservations.link", "commerce.settingsPayments.link", "commerce.settingsCheckout.link", "commerce.settingsTaxes.link", "commerce.settingsChannels.link", "commerce.settings.link", "commerce.subscriptions.link", "commerce.subscription.link", "commerce.analytics-page", "commerce.promotions.link"]
+          "deepLinks": ["commerce.orders-page", "commerce.products-page", "commerce.catalog-page", "commerce.product-link", "commerce.order-link", "commerce.quote-link", "commerce.returns-page", "commerce.return-link", "commerce.shipping-page", "commerce.notifications-page", "commerce.pos-page", "commerce.tap-to-pay-link", "commerce.reservations.link", "commerce.settingsPayments.link", "commerce.settingsCheckout.link", "commerce.settingsTaxes.link", "commerce.settingsChannels.link", "commerce.settings.link", "commerce.subscriptions.link", "commerce.subscription.link", "commerce.analytics-page", "commerce.promotions.link", "commerce.retired-settings-page"]
         }
       },
       "requiredPersonEraser": true,
@@ -1374,7 +1374,7 @@
           "screens": ["crm.contacts", "crm.leads", "crm.companies", "crm.deals", "crm.tasks", "crm.reports", "crm.fields", "crm.settings", "crm.contact", "crm.lead", "crm.company", "crm.deal"],
           "widgets": ["crm.glance", "crm.tasks-due", "crm.org-glance", "crm.org-tasks-due"],
           "quickActions": ["crm.open", "crm.deals-action", "crm.tasks-action"],
-          "deepLinks": ["crm.page", "crm.legacy-contacts", "crm.contacts-page", "crm.leads-page", "crm.companies-page", "crm.deals-page", "crm.tasks-page", "crm.reports-page", "crm.fields-page", "crm.settings-page", "crm.contact-page", "crm.lead-page", "crm.company-page", "crm.deal-page"]
+          "deepLinks": ["crm.page", "crm.legacy-contacts", "crm.contacts-page", "crm.leads-page", "crm.companies-page", "crm.deals-page", "crm.tasks-page", "crm.reports-page", "crm.fields-page", "crm.settings-page", "crm.contact-page", "crm.lead-page", "crm.company-page", "crm.deal-page", "crm.legacy-lead-page"]
         }
       },
       "consoleRedirects": [
@@ -2799,7 +2799,8 @@
             "workflows.open"
           ],
           "deepLinks": [
-            "workflows.page"
+            "workflows.page",
+            "workflows.section-page"
           ]
         }
       },

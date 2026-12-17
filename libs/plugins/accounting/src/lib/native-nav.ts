@@ -16,6 +16,7 @@
  */
 
 import {
+  nativeNavHubSection,
   nativeNavIcon,
   nativeNavRef,
   type NativeNavContribution,
@@ -44,6 +45,11 @@ export const NATIVE_NAV_ROWS: readonly NativeNavContribution[] = [
       // `features.commerce`, so the entitlement never hides the tab.
       permissions: ['accounting.manage'],
       order: 70,
+      // The console's two sections (`ACCOUNTING_CONSOLE_SECTIONS`, AGL-4305): the connection is the books screen.
+      sections: [
+        nativeNavHubSection('org', '/accounting', 'connection', 'Connection', 'accounting.books'),
+        nativeNavHubSection('org', '/accounting', 'activity', 'Sync activity', 'accounting.activity'),
+      ],
       console: nativeNavRef('orgPluginTab', '/accounting'),
       // The console's help for this tab, now that the guide is listed (AGL-3614).
       docs: '/commerce-and-bookings/commerce/connect-quickbooks-online',

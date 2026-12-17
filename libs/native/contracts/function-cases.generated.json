@@ -72443,7 +72443,48 @@
                     "label": "Automation",
                     "order": 10,
                     "pluginId": "workflows",
-                    "screen": "workflows.automation"
+                    "screen": "workflows.automation",
+                    "sections": [
+                      {
+                        "console": {
+                          "id": "/automation/workflows",
+                          "surface": "hostPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                        "id": "workflows",
+                        "label": "Workflows",
+                        "params": {
+                          "section": "workflows"
+                        },
+                        "screen": "workflows.automation"
+                      },
+                      {
+                        "console": {
+                          "id": "/automation/actions",
+                          "surface": "hostPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                        "id": "actions",
+                        "label": "Actions",
+                        "params": {
+                          "section": "actions"
+                        },
+                        "screen": "workflows.automation"
+                      },
+                      {
+                        "console": {
+                          "id": "/automation/webhooks",
+                          "surface": "hostPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                        "id": "webhooks",
+                        "label": "Webhooks",
+                        "params": {
+                          "section": "webhooks"
+                        },
+                        "screen": "workflows.automation"
+                      }
+                    ]
                   },
                   {
                     "console": {
@@ -72979,7 +73020,65 @@
                       "scope": "org"
                     },
                     "pluginId": "workflows",
-                    "screen": "workflows.automation"
+                    "screen": "workflows.automation",
+                    "sections": [
+                      {
+                        "console": {
+                          "id": "/automation/automations",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                        "id": "automations",
+                        "label": "Org automations",
+                        "params": {
+                          "scope": "org",
+                          "section": "automations"
+                        },
+                        "screen": "workflows.automation"
+                      },
+                      {
+                        "console": {
+                          "id": "/automation/workflows",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                        "id": "workflows",
+                        "label": "Workflows",
+                        "params": {
+                          "scope": "org",
+                          "section": "workflows"
+                        },
+                        "screen": "workflows.automation"
+                      },
+                      {
+                        "console": {
+                          "id": "/automation/actions",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                        "id": "actions",
+                        "label": "Actions",
+                        "params": {
+                          "scope": "org",
+                          "section": "actions"
+                        },
+                        "screen": "workflows.automation"
+                      },
+                      {
+                        "console": {
+                          "id": "/automation/webhooks",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                        "id": "webhooks",
+                        "label": "Webhooks",
+                        "params": {
+                          "scope": "org",
+                          "section": "webhooks"
+                        },
+                        "screen": "workflows.automation"
+                      }
+                    ]
                   },
                   {
                     "console": {
@@ -72998,7 +73097,29 @@
                       "accounting.manage"
                     ],
                     "pluginId": "accounting",
-                    "screen": "accounting.books"
+                    "screen": "accounting.books",
+                    "sections": [
+                      {
+                        "console": {
+                          "id": "/accounting/connection",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/commerce-and-bookings/commerce/connect-quickbooks-online",
+                        "id": "connection",
+                        "label": "Connection",
+                        "screen": "accounting.books"
+                      },
+                      {
+                        "console": {
+                          "id": "/accounting/activity",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/commerce-and-bookings/commerce/connect-quickbooks-online",
+                        "id": "activity",
+                        "label": "Sync activity",
+                        "screen": "accounting.activity"
+                      }
+                    ]
                   },
                   {
                     "console": {
@@ -73034,7 +73155,39 @@
                     ],
                     "pluginId": "outreach",
                     "requiresFeature": "outreach",
-                    "screen": "outreach.sequences"
+                    "screen": "outreach.sequences",
+                    "sections": [
+                      {
+                        "console": {
+                          "id": "/outreach/sequences",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/content-and-data/crm/sequences",
+                        "id": "sequences",
+                        "label": "All sequences",
+                        "screen": "outreach.sequences"
+                      },
+                      {
+                        "console": {
+                          "id": "/outreach/mailboxes",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/content-and-data/crm/sequences",
+                        "id": "mailboxes",
+                        "label": "Mailboxes",
+                        "screen": "outreach.mailboxes"
+                      },
+                      {
+                        "console": {
+                          "id": "/outreach/compliance",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/content-and-data/crm/sequences",
+                        "id": "compliance",
+                        "label": "Compliance",
+                        "screen": "outreach.compliance"
+                      }
+                    ]
                   },
                   {
                     "console": {
@@ -73878,7 +74031,48 @@
                     "label": "Automation",
                     "order": 10,
                     "pluginId": "workflows",
-                    "screen": "workflows.automation"
+                    "screen": "workflows.automation",
+                    "sections": [
+                      {
+                        "console": {
+                          "id": "/automation/workflows",
+                          "surface": "hostPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                        "id": "workflows",
+                        "label": "Workflows",
+                        "params": {
+                          "section": "workflows"
+                        },
+                        "screen": "workflows.automation"
+                      },
+                      {
+                        "console": {
+                          "id": "/automation/actions",
+                          "surface": "hostPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                        "id": "actions",
+                        "label": "Actions",
+                        "params": {
+                          "section": "actions"
+                        },
+                        "screen": "workflows.automation"
+                      },
+                      {
+                        "console": {
+                          "id": "/automation/webhooks",
+                          "surface": "hostPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                        "id": "webhooks",
+                        "label": "Webhooks",
+                        "params": {
+                          "section": "webhooks"
+                        },
+                        "screen": "workflows.automation"
+                      }
+                    ]
                   },
                   {
                     "console": {
@@ -76274,7 +76468,65 @@
                       "scope": "org"
                     },
                     "pluginId": "workflows",
-                    "screen": "workflows.automation"
+                    "screen": "workflows.automation",
+                    "sections": [
+                      {
+                        "console": {
+                          "id": "/automation/automations",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                        "id": "automations",
+                        "label": "Org automations",
+                        "params": {
+                          "scope": "org",
+                          "section": "automations"
+                        },
+                        "screen": "workflows.automation"
+                      },
+                      {
+                        "console": {
+                          "id": "/automation/workflows",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                        "id": "workflows",
+                        "label": "Workflows",
+                        "params": {
+                          "scope": "org",
+                          "section": "workflows"
+                        },
+                        "screen": "workflows.automation"
+                      },
+                      {
+                        "console": {
+                          "id": "/automation/actions",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                        "id": "actions",
+                        "label": "Actions",
+                        "params": {
+                          "scope": "org",
+                          "section": "actions"
+                        },
+                        "screen": "workflows.automation"
+                      },
+                      {
+                        "console": {
+                          "id": "/automation/webhooks",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                        "id": "webhooks",
+                        "label": "Webhooks",
+                        "params": {
+                          "scope": "org",
+                          "section": "webhooks"
+                        },
+                        "screen": "workflows.automation"
+                      }
+                    ]
                   },
                   {
                     "console": {
@@ -76293,7 +76545,29 @@
                       "accounting.manage"
                     ],
                     "pluginId": "accounting",
-                    "screen": "accounting.books"
+                    "screen": "accounting.books",
+                    "sections": [
+                      {
+                        "console": {
+                          "id": "/accounting/connection",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/commerce-and-bookings/commerce/connect-quickbooks-online",
+                        "id": "connection",
+                        "label": "Connection",
+                        "screen": "accounting.books"
+                      },
+                      {
+                        "console": {
+                          "id": "/accounting/activity",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/commerce-and-bookings/commerce/connect-quickbooks-online",
+                        "id": "activity",
+                        "label": "Sync activity",
+                        "screen": "accounting.activity"
+                      }
+                    ]
                   },
                   {
                     "console": {
@@ -76632,7 +76906,65 @@
                       "scope": "org"
                     },
                     "pluginId": "workflows",
-                    "screen": "workflows.automation"
+                    "screen": "workflows.automation",
+                    "sections": [
+                      {
+                        "console": {
+                          "id": "/automation/automations",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                        "id": "automations",
+                        "label": "Org automations",
+                        "params": {
+                          "scope": "org",
+                          "section": "automations"
+                        },
+                        "screen": "workflows.automation"
+                      },
+                      {
+                        "console": {
+                          "id": "/automation/workflows",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                        "id": "workflows",
+                        "label": "Workflows",
+                        "params": {
+                          "scope": "org",
+                          "section": "workflows"
+                        },
+                        "screen": "workflows.automation"
+                      },
+                      {
+                        "console": {
+                          "id": "/automation/actions",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                        "id": "actions",
+                        "label": "Actions",
+                        "params": {
+                          "scope": "org",
+                          "section": "actions"
+                        },
+                        "screen": "workflows.automation"
+                      },
+                      {
+                        "console": {
+                          "id": "/automation/webhooks",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                        "id": "webhooks",
+                        "label": "Webhooks",
+                        "params": {
+                          "scope": "org",
+                          "section": "webhooks"
+                        },
+                        "screen": "workflows.automation"
+                      }
+                    ]
                   },
                   {
                     "console": {
@@ -77169,7 +77501,65 @@
                       "scope": "org"
                     },
                     "pluginId": "workflows",
-                    "screen": "workflows.automation"
+                    "screen": "workflows.automation",
+                    "sections": [
+                      {
+                        "console": {
+                          "id": "/automation/automations",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                        "id": "automations",
+                        "label": "Org automations",
+                        "params": {
+                          "scope": "org",
+                          "section": "automations"
+                        },
+                        "screen": "workflows.automation"
+                      },
+                      {
+                        "console": {
+                          "id": "/automation/workflows",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                        "id": "workflows",
+                        "label": "Workflows",
+                        "params": {
+                          "scope": "org",
+                          "section": "workflows"
+                        },
+                        "screen": "workflows.automation"
+                      },
+                      {
+                        "console": {
+                          "id": "/automation/actions",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                        "id": "actions",
+                        "label": "Actions",
+                        "params": {
+                          "scope": "org",
+                          "section": "actions"
+                        },
+                        "screen": "workflows.automation"
+                      },
+                      {
+                        "console": {
+                          "id": "/automation/webhooks",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                        "id": "webhooks",
+                        "label": "Webhooks",
+                        "params": {
+                          "scope": "org",
+                          "section": "webhooks"
+                        },
+                        "screen": "workflows.automation"
+                      }
+                    ]
                   },
                   {
                     "console": {
@@ -77188,7 +77578,29 @@
                       "accounting.manage"
                     ],
                     "pluginId": "accounting",
-                    "screen": "accounting.books"
+                    "screen": "accounting.books",
+                    "sections": [
+                      {
+                        "console": {
+                          "id": "/accounting/connection",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/commerce-and-bookings/commerce/connect-quickbooks-online",
+                        "id": "connection",
+                        "label": "Connection",
+                        "screen": "accounting.books"
+                      },
+                      {
+                        "console": {
+                          "id": "/accounting/activity",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/commerce-and-bookings/commerce/connect-quickbooks-online",
+                        "id": "activity",
+                        "label": "Sync activity",
+                        "screen": "accounting.activity"
+                      }
+                    ]
                   },
                   {
                     "console": {
@@ -77208,7 +77620,39 @@
                     ],
                     "pluginId": "outreach",
                     "requiresFeature": "outreach",
-                    "screen": "outreach.sequences"
+                    "screen": "outreach.sequences",
+                    "sections": [
+                      {
+                        "console": {
+                          "id": "/outreach/sequences",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/content-and-data/crm/sequences",
+                        "id": "sequences",
+                        "label": "All sequences",
+                        "screen": "outreach.sequences"
+                      },
+                      {
+                        "console": {
+                          "id": "/outreach/mailboxes",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/content-and-data/crm/sequences",
+                        "id": "mailboxes",
+                        "label": "Mailboxes",
+                        "screen": "outreach.mailboxes"
+                      },
+                      {
+                        "console": {
+                          "id": "/outreach/compliance",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/content-and-data/crm/sequences",
+                        "id": "compliance",
+                        "label": "Compliance",
+                        "screen": "outreach.compliance"
+                      }
+                    ]
                   },
                   {
                     "console": {

@@ -111,4 +111,7 @@ export const NATIVE_NAV_LINKS: readonly NativeLinkRoute[] = [
   { plugin: 'crm', id: 'crm.lead-page', path: '/crm/leads/:lead', screen: 'crm.lead' },
   { plugin: 'crm', id: 'crm.company-page', path: '/crm/companies/:company', screen: 'crm.company' },
   { plugin: 'crm', id: 'crm.deal-page', path: '/crm/deals/:deal', screen: 'crm.deal' },
+  // The old two-segment lead address, `leads/{site}/{lead}` (AGL-2630), which the console still honors by its second
+  // segment, the lead's id (`crm-console-page.tsx`, AGL-4305).
+  { plugin: 'crm', id: 'crm.legacy-lead-page', path: '/crm/leads/:site/:lead', screen: 'crm.lead' },
 ]

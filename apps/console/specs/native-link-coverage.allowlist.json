@@ -1,29 +1,20 @@
 {
   "about": "AGL-4305. Console URLs the native apps do not open yet (gaps, all owed) or on purpose (deliberate: only the Besigner's own tools and the site's POS register tab). native-link-coverage.spec.ts fails on any other miss and on any entry that now opens; ceiling is the number of gaps and only goes down.",
-  "ceiling": 21,
+  "ceiling": 12,
   "deliberate": {
     "/o/hosts/h/pos": "The register is the Aglyn POS app; the Aglyn app names it in the nav's elsewhere list."
   },
   "gaps": {
     "/admin/hardware-orders": "Staff Hardware orders: no staff spec screen yet.",
     "/admin/reader-start-up-screen": "Staff Reader start-up screen: no staff spec screen yet.",
-    "/o/automation/actions": "Workspace Automation > Actions: no native section screen.",
-    "/o/automation/automations": "Workspace Automation > Automations: no native section screen.",
-    "/o/automation/webhooks": "Workspace Automation > Webhooks: no native section screen.",
-    "/o/automation/workflows": "Workspace Automation > Workflows: no native section screen.",
     "/o/business-phone": "Business phone has no app screen yet; owed in a later lane (not an exclusion).",
     "/o/business-phone/calls": "Business phone has no app screen yet; owed in a later lane (not an exclusion).",
     "/o/business-phone/inbox": "Business phone has no app screen yet; owed in a later lane (not an exclusion).",
     "/o/business-phone/settings": "Business phone has no app screen yet; owed in a later lane (not an exclusion).",
     "/o/business-phone/setup": "Business phone has no app screen yet; owed in a later lane (not an exclusion).",
     "/o/client-build": "Client build intake has no native screen yet.",
-    "/o/hosts/h/automation/actions": "Automation > Actions: the automation row has no sections natively.",
-    "/o/hosts/h/automation/webhooks": "Automation > Webhooks: the automation row has no sections natively.",
-    "/o/hosts/h/automation/workflows": "Automation > Workflows: the automation row has no sections natively.",
-    "/o/hosts/h/crm/leads/h/ID1": "Legacy CRM lead address with a site segment: no route for the old shape.",
     "/o/hosts/h/design-studio": "Design Studio has no app screen yet; owed in a later lane (not an exclusion).",
     "/o/hosts/h/outreach/sequences/ID1/enrollments/ID1": "One sequence enrollment: no native enrollment screen.",
-    "/o/hosts/h/products/settings": "Retired commerce settings id; the console redirects it, the apps have no alias.",
     "/o/marketplace/publish/plugin": "Publish a plugin flow: no native screen for the plugin path.",
     "/o/marketplace/publisher/ID1": "A publisher's page: no native publisher screen."
   }
