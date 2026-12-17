@@ -268,17 +268,28 @@ export const VERCEL_REGISTRAR: RegistrarDriver = {
         : lineStatus === 'completed'
           ? 'completed'
           : 'pending'
-    const errorCode = (line?.['error'] as { code?: unknown } | undefined)?.code
+    // The line's own error names why the name failed (a wrong transfer code,
+    // a locked domain); the order's error, why the whole order did (AGL-4314).
+    const lineError = line?.['error'] as { code?: unknown; details?: unknown } | undefined
+    const orderError = answer.body?.['error'] as { code?: unknown } | undefined
+    const errorCode =
+      typeof lineError?.code === 'string'
+        ? lineError.code
+        : typeof orderError?.code === 'string'
+          ? orderError.code
+          : null
+    const days = (lineError?.details as { numDaysUntilTransferrable?: unknown } | undefined)
+      ?.numDaysUntilTransferrable
     return {
       ok: 'yes',
       value: {
         orderId,
         status,
         ...(status === 'failed'
-          ? {
-              failure:
-                typeof errorCode === 'string' ? errorCode : lineStatus || 'order-failed',
-            }
+          ? { failure: errorCode ?? (lineStatus || 'order-failed') }
+          : {}),
+        ...(status === 'failed' && typeof days === 'number' && Number.isFinite(days)
+          ? { failureDays: days }
           : {}),
       },
     }
