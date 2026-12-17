@@ -5613,9 +5613,15 @@
     },
     {
       "id": "marketplace.listing-page",
-      "path": "/marketplace/:listingId(!upload)",
+      "path": "/marketplace/:listingId(!upload|publish|publisher)",
       "plugin": "marketplace",
       "screen": "marketplace.listing"
+    },
+    {
+      "id": "marketplace.publisher-page",
+      "path": "/marketplace/publisher/:publisher",
+      "plugin": "marketplace",
+      "screen": "marketplace.publisher"
     },
     {
       "id": "outreach.page",
@@ -6412,6 +6418,20 @@
       "path": "/domains/:domain",
       "plugin": "domains",
       "screen": "domains.domain",
+      "spec": true
+    },
+    {
+      "id": "marketplace.publishPlugin.link",
+      "path": "/marketplace/publish/plugin",
+      "plugin": "marketplace",
+      "screen": "marketplace.publishPlugin",
+      "spec": true
+    },
+    {
+      "id": "marketplace.publishPlugin.link2",
+      "path": "/marketplace/publish/plugin?listing=:listing",
+      "plugin": "marketplace",
+      "screen": "marketplace.publishPlugin",
       "spec": true
     },
     {

@@ -1,6 +1,6 @@
 {
   "about": "AGL-4305. Console URLs the native apps do not open yet (gaps, all owed) or on purpose (deliberate: only the Besigner's own tools and the site's POS register tab). native-link-coverage.spec.ts fails on any other miss and on any entry that now opens; ceiling is the number of gaps and only goes down.",
-  "ceiling": 12,
+  "ceiling": 10,
   "deliberate": {
     "/o/hosts/h/pos": "The register is the Aglyn POS app; the Aglyn app names it in the nav's elsewhere list."
   },
@@ -14,8 +14,6 @@
     "/o/business-phone/setup": "Business phone has no app screen yet; owed in a later lane (not an exclusion).",
     "/o/client-build": "Client build intake has no native screen yet.",
     "/o/hosts/h/design-studio": "Design Studio has no app screen yet; owed in a later lane (not an exclusion).",
-    "/o/hosts/h/outreach/sequences/ID1/enrollments/ID1": "One sequence enrollment: no native enrollment screen.",
-    "/o/marketplace/publish/plugin": "Publish a plugin flow: no native screen for the plugin path.",
-    "/o/marketplace/publisher/ID1": "A publisher's page: no native publisher screen."
+    "/o/hosts/h/outreach/sequences/ID1/enrollments/ID1": "One sequence enrollment: no native enrollment screen."
   }
 }

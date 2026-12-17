@@ -39,6 +39,8 @@ struct SectionTabs: View {
 struct BrowseScreen: View {
   let context: NativePluginContext
   var initialListingID: String?
+  /// A publisher's page (AGL-4305): their card in place of the sections, and only what they have shared.
+  var publisher: PublisherProfile? = nil
 
   @State private var list = LiveQueryList(pageSize: browsePageSize) { ListingRow($0) }
   /// The marketplace home's two shelves (AGL-3945): the newest and the most installed.
@@ -66,10 +68,14 @@ struct BrowseScreen: View {
       if wide {
         // The sections span the window over both columns, so the browse list keeps its column to itself.
         VStack(spacing: 0) {
-          SectionTabs(context: context, current: marketplaceBrowseScreen)
-            .frame(maxWidth: 640, alignment: .leading)
-            .aglynContentEdges().padding(.vertical, AglynSpace.one)
-            .frame(maxWidth: .infinity, alignment: .leading)
+          if let publisher {
+            PublisherCard(context: context, profile: publisher).aglynContentEdges().padding(.vertical, AglynSpace.one)
+          } else {
+            SectionTabs(context: context, current: marketplaceBrowseScreen)
+              .frame(maxWidth: 640, alignment: .leading)
+              .aglynContentEdges().padding(.vertical, AglynSpace.one)
+              .frame(maxWidth: .infinity, alignment: .leading)
+          }
           Divider()
           AglynListDetailColumns(listWidth: 400, showsDetail: !(list.ready && list.rows.isEmpty)) {
             shelf(selectable: true)
@@ -86,17 +92,19 @@ struct BrowseScreen: View {
         shelf(selectable: false)
       }
     }
-    .navigationTitle("Marketplace")
-    .aglynScreenTitle("Marketplace")
+    .navigationTitle(publisher?.title ?? "Marketplace")
+    .aglynScreenTitle(publisher?.title ?? "Marketplace")
     .aglynPushDestination(item: $pushed) { id in ListingDetail(context: context, listingID: id).navigationTitle("Listing") }
     .aglynSearchable(text: $search, prompt: "Search the marketplace")
-    .task(id: "\(search)|\(category ?? "")|\(sort.rawValue)|\(context.orgID ?? "")") {
+    .task(id: "\(search)|\(category ?? "")|\(sort.rawValue)|\(context.orgID ?? "")|\(publisher?.id ?? "-")") {
       // The search waits for a pause in the typing, as the console's does.
       if !search.isEmpty { try? await Task.sleep(nanoseconds: 300_000_000) }
       if Task.isCancelled { return }
       let orgID = context.orgID
-      let (category, search, sort) = (category, search, sort)
-      list.show(context.firestore) { limit in browseQuery(viewerOrgID: orgID, category: category, search: search, sort: sort, limit: limit) }
+      let (category, search, sort, publisherID) = (category, search, sort, publisher?.id)
+      list.show(context.firestore) { limit in
+        browseQuery(viewerOrgID: orgID, category: category, search: search, sort: sort, publisherID: publisherID, limit: limit)
+      }
     }
     .task {
       if let initialListingID {
@@ -105,6 +113,8 @@ struct BrowseScreen: View {
       }
     }
     .task(id: context.orgID) {
+      // A publisher's page is their grid alone, with no home shelves.
+      if publisher != nil { return }
       let orgID = context.orgID
       newest.show(context.firestore) { browseQuery(viewerOrgID: orgID, category: nil, search: "", sort: .newest, limit: $0) }
       popular.show(context.firestore) { browseQuery(viewerOrgID: orgID, category: nil, search: "", sort: .installed, limit: $0) }
@@ -120,8 +130,12 @@ struct BrowseScreen: View {
   private func shelf(selectable: Bool) -> some View {
     VStack(spacing: 0) {
       if !selectable {
-        SectionTabs(context: context, current: marketplaceBrowseScreen)
-          .aglynContentEdges().padding(.vertical, AglynSpace.one)
+        if let publisher {
+          PublisherCard(context: context, profile: publisher).aglynContentEdges().padding(.vertical, AglynSpace.one)
+        } else {
+          SectionTabs(context: context, current: marketplaceBrowseScreen)
+            .aglynContentEdges().padding(.vertical, AglynSpace.one)
+        }
       }
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: AglynSpace.one) {
@@ -144,7 +158,7 @@ struct BrowseScreen: View {
         .padding(.vertical, AglynSpace.one)
       }
       // The home: New and Popular as preview cards, while nothing is searched or picked.
-      if search.isEmpty && category == nil && (!newest.rows.isEmpty || !popular.rows.isEmpty) {
+      if publisher == nil && search.isEmpty && category == nil && (!newest.rows.isEmpty || !popular.rows.isEmpty) {
         VStack(alignment: .leading, spacing: AglynSpace.one) {
           shelfRow("New", newest.rows)
           shelfRow("Popular", popular.rows)
@@ -562,6 +576,19 @@ private struct ListingBody: View {
       }
       if mine, plugin {
         ListingConnectionCredentialsSections(context: context, model: credentials, api: credentialsAPI)
+      }
+      // The listing's Publisher card: their name, linked to their page (AGL-869), and their handle.
+      if let profileID = listing.profileID {
+        let profile = publisher.document.map { PublisherProfile(id: $0.id, data: $0.data) }
+        Section("Publisher") {
+          Button {
+            context.navigate(marketplacePublisherScreen, ["publisher": profile?.handle ?? profileID])
+          } label: {
+            AglynRow(profile?.displayName ?? profile?.handle.map { "@\($0)" } ?? "…", subtitle: profile?.handle.map { "@\($0)" }, systemImage: "person.crop.square")
+          }
+          .buttonStyle(.aglynRow)
+          .accessibilityIdentifier("listing-publisher")
+        }
       }
       if !listing.description.isEmpty { Section("About") { Text(listing.description) } }
       if let readme = listing.readme { Section("Read me") { Text(String(readme.prefix(4000))).font(AglynFont.body) } }
@@ -1105,5 +1132,124 @@ struct LicencesScreen: View {
       held.stop()
       mine.stop()
     }
+  }
+}
+
+// MARK: A publisher's page (AGL-4305)
+
+/// `/marketplace/publisher/{handle}`, the console's `PublisherProfilePage`: the publisher found by handle (or, for an
+/// old link, by profile id), a renamed handle followed to its new one, then their card over the browse grid filtered to
+/// what they have shared. A workspace with no site is told to add one, as the console does.
+struct PublisherScreen: View {
+  let context: NativePluginContext
+  let segment: String
+  @State private var current = ""
+  @State private var byHandle = LiveQuery()
+  @State private var byID = ObservedDocument()
+  @State private var tombstone = ObservedDocument()
+
+  private var profile: PublisherProfile? {
+    if case .ready(let docs) = byHandle.state, let doc = docs.first { return PublisherProfile(id: doc.id, data: doc.data) }
+    return byID.document.map { PublisherProfile(id: $0.id, data: $0.data) }
+  }
+
+  private var answered: Bool {
+    if case .loading = byHandle.state { return false }
+    return byID.ready && tombstone.ready
+  }
+
+  var body: some View {
+    Group {
+      if !answered && profile == nil {
+        List { SkeletonRows(count: 6) }.aglynListBackground()
+      } else if context.sites.isEmpty {
+        VStack(spacing: 0) {
+          PublisherCard(context: context, profile: profile ?? PublisherProfile(id: "", data: [:]))
+            .aglynContentEdges().padding(.vertical, AglynSpace.one)
+          AglynNotice("Add a site to your organization to browse and install marketplace items.", tone: .info)
+            .aglynContentEdges()
+          Spacer()
+        }
+      } else {
+        BrowseScreen(context: context, publisher: profile ?? PublisherProfile(id: "", data: [:])).id(profile?.id ?? "")
+      }
+    }
+    .task(id: current.isEmpty ? segment : current) {
+      let key = current.isEmpty ? segment : current
+      let wanted = key.isEmpty ? "-missing-" : key
+      byHandle.start(context.firestore, FirestoreQuery(["publisherProfiles"], equals: [("handle", wanted)], limit: 1))
+      byID.start(context.firestore, ["publisherProfiles", wanted])
+      tombstone.start(context.firestore, ["publisherHandles", wanted])
+    }
+    .onChange(of: answered) { _, done in
+      // A handle that moved: its tombstone names the new one, and the page follows it.
+      guard done, profile == nil, let moved = tombstone.document?.string("movedTo"), !moved.isEmpty else { return }
+      if moved != (current.isEmpty ? segment : current) { current = moved }
+    }
+    .onDisappear {
+      byHandle.stop()
+      byID.stop()
+      tombstone.stop()
+    }
+  }
+}
+
+/// The publisher's card: logo (or initial), `@handle`, bio (or the console's line), and their contact links.
+struct PublisherCard: View {
+  let context: NativePluginContext
+  let profile: PublisherProfile
+  @Environment(\.openURL) private var openURL
+
+  var body: some View {
+    HStack(alignment: .top, spacing: AglynSpace.two) {
+      AglynRemoteImage(mediaPreviewURL(profile.avatarURL, origin: context.api.origin, hostID: nil, width: 128), systemImage: "person.crop.square")
+        .overlay {
+          if profile.avatarURL == nil {
+            Text(String(profile.title.prefix(1)).uppercased()).font(AglynFont.title).foregroundStyle(.secondary)
+          }
+        }
+        .frame(width: 64, height: 64)
+        .clipShape(RoundedRectangle(cornerRadius: AglynRadius.control, style: .continuous))
+        .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 4) {
+        Text(profile.title).font(AglynFont.headline).accessibilityAddTraits(.isHeader)
+        if let handle = profile.handle { Text("@\(handle)").font(AglynFont.body).foregroundStyle(.secondary) }
+        if let bio = profile.bio {
+          Text(bio).font(AglynFont.body)
+        } else {
+          Text("Everything this publisher has shared to the marketplace.").font(AglynFont.body).foregroundStyle(.secondary)
+        }
+        if profile.supportEmail != nil || !profile.links.isEmpty {
+          HStack(spacing: AglynSpace.one) {
+            if let email = profile.supportEmail, let url = URL(string: "mailto:\(email)") {
+              Button { openURL(url) } label: { Image(systemName: "envelope") }
+                .buttonStyle(.borderless)
+                .help("Support: \(email)")
+                .accessibilityLabel("Email support at \(email)")
+            }
+            ForEach(profile.links) { link in
+              Button { if let url = URL(string: link.url) { openURL(url) } } label: { Image(systemName: publisherLinkSymbol(link.key)) }
+                .buttonStyle(.borderless)
+                .help(link.label)
+                .accessibilityLabel(link.label)
+                .accessibilityIdentifier("publisher-link-\(link.key)")
+            }
+          }
+          .padding(.top, 2)
+        }
+      }
+      Spacer(minLength: 0)
+    }
+    .accessibilityIdentifier("publisher-card")
+  }
+}
+
+private func publisherLinkSymbol(_ key: String) -> String {
+  switch key {
+  case "website": "globe"
+  case "supportUrl": "lifepreserver"
+  case "githubUrl": "chevron.left.forwardslash.chevron.right"
+  case "xUrl": "at"
+  default: "link"
   }
 }

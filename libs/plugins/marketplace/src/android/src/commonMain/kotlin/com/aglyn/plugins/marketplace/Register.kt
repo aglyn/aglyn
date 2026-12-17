@@ -23,6 +23,8 @@ fun registerMarketplaceNative(r: NativePluginRegistrar) {
     val listingId = params["listing"] ?: params["listingId"]
     if (listingId == null) BrowseScreen(context) else ListingScreen(context, listingId)
   }
+  // A publisher's page: who they are and what they have shared (`/marketplace/publisher/{handle}`, AGL-4305).
+  r.screen(MARKETPLACE_PUBLISHER_SCREEN, title = "Publisher", icon = "account_box") { context, params -> PublisherScreen(context, params["publisher"].orEmpty()) }
   r.screen(MARKETPLACE_INSTALLED_SCREEN, title = "Installed", requiresSite = true, icon = "extension") { context, _ -> InstalledScreen(context) }
   r.screen(MARKETPLACE_LICENCES_SCREEN, title = "Licenses", icon = "receipt") { context, _ -> LicencesScreen(context) }
   r.screen(MARKETPLACE_SELL_SCREEN, title = "Selling", icon = "storefront") { context, params -> SellScreen(context, params["section"]) }
