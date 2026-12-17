@@ -71,6 +71,9 @@ const TEAM_PALETTE = {
   ],
 }
 
+/** The team palette's values, by name, for the saved design below (it picks from this palette). */
+const TEAM_HEX = Object.fromEntries(TEAM_PALETTE.colors.map(({ name, hex }) => [name, hex]))
+
 const MUG_PALETTE = {
   id: 'mug',
   name: 'Mug colors',
@@ -381,8 +384,8 @@ export async function seedDesignStudio({
         productId: 'p-design-tee',
         choices: { Color: 'Black', Size: 'M' },
         values: {
-          name: { text: 'RILEY', color: '#ffffff' },
-          number: { text: '7', color: '#2f6b4f', outline: '#ffffff' },
+          name: { text: 'RILEY', color: TEAM_HEX.White },
+          number: { text: '7', color: TEAM_HEX['Juniper green'], outline: TEAM_HEX.White },
         },
         logoRights: false,
         title: 'Riley #7',
