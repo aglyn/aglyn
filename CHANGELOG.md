@@ -32,6 +32,7 @@ content on the marketing site and is written separately.
 ### Fixed
 
 - **domains:** buy or transfer in a domain with no 72-hour payment wait ([AGL-4313](https://linear.app/aglyn/issue/AGL-4313))
+- **domains:** a failed transfer in closes at once, refunded with its reason ([AGL-4314](https://linear.app/aglyn/issue/AGL-4314))
 - **native:** the outreach reply widget loads in a VStack, not a Group that draws nothing ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
 - **native:** the design studio seed takes its saved design's colors from the palette ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
 - **native:** phone seed, single section chips and phone form polish ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
