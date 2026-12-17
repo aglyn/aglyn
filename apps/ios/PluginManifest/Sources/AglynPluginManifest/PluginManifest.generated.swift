@@ -167,7 +167,7 @@ public enum NativePluginManifest {
     ),
     NativePluginManifestEntry(
       id: "marketplace",
-      contributes: ["screens": ["marketplace.browse", "marketplace.installed", "marketplace.licenses", "marketplace.listing", "marketplace.plugin-settings", "marketplace.publish", "marketplace.publishComponent", "marketplace.publishDatasetSchema", "marketplace.publishEmailStarter", "marketplace.publishEmailTemplate", "marketplace.publishLayout", "marketplace.publishPlugin", "marketplace.publishStarter", "marketplace.publishTemplate", "marketplace.publishTheme", "marketplace.publisher", "marketplace.publisherAgreement", "marketplace.sell"], "widgets": ["marketplace.artifact-publish", "marketplace.org-installs", "marketplace.plugin-installation", "marketplace.site-connections", "marketplace.starter-picker", "marketplace.template-gallery", "marketplace.template-install-status"], "quickActions": ["marketplace.open"], "deepLinks": ["marketplace.browse-page", "marketplace.installed-page", "marketplace.licences-page", "marketplace.listing-page", "marketplace.page", "marketplace.publish.link", "marketplace.publishPlugin.link", "marketplace.publishPlugin.link2", "marketplace.publisher-page", "marketplace.sell-page"]],
+      contributes: ["screens": ["marketplace.browse", "marketplace.design-studio", "marketplace.installed", "marketplace.licenses", "marketplace.listing", "marketplace.plugin-settings", "marketplace.publish", "marketplace.publishComponent", "marketplace.publishDatasetSchema", "marketplace.publishEmailStarter", "marketplace.publishEmailTemplate", "marketplace.publishLayout", "marketplace.publishPlugin", "marketplace.publishStarter", "marketplace.publishTemplate", "marketplace.publishTheme", "marketplace.publisher", "marketplace.publisherAgreement", "marketplace.sell"], "widgets": ["marketplace.artifact-publish", "marketplace.design-order-line", "marketplace.org-installs", "marketplace.plugin-installation", "marketplace.site-connections", "marketplace.starter-picker", "marketplace.template-gallery", "marketplace.template-install-status"], "quickActions": ["marketplace.open"], "deepLinks": ["marketplace.browse-page", "marketplace.design-studio-page", "marketplace.installed-page", "marketplace.licences-page", "marketplace.listing-page", "marketplace.page", "marketplace.publish.link", "marketplace.publishPlugin.link", "marketplace.publishPlugin.link2", "marketplace.publisher-page", "marketplace.sell-page"]],
       register: AglynMarketplacePlugin.registerMarketplaceNative
     ),
     NativePluginManifestEntry(
@@ -177,7 +177,7 @@ public enum NativePluginManifest {
     ),
     NativePluginManifestEntry(
       id: "outreach",
-      contributes: ["screens": ["outreach.compliance", "outreach.enrollment", "outreach.mailboxes", "outreach.sequences"], "widgets": ["outreach.glance"], "deepLinks": ["outreach.compliance-page", "outreach.enrollment-page", "outreach.mailboxes-page", "outreach.page", "outreach.sequence-page", "outreach.sequences-page"]],
+      contributes: ["screens": ["outreach.compliance", "outreach.enrollment", "outreach.mailboxes", "outreach.sequences"], "widgets": ["outreach.glance", "outreach.record-reply"], "deepLinks": ["outreach.compliance-page", "outreach.enrollment-page", "outreach.mailboxes-page", "outreach.page", "outreach.sequence-page", "outreach.sequences-page"]],
       register: AglynOutreachPlugin.registerOutreachNative
     ),
     NativePluginManifestEntry(

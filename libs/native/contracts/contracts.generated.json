@@ -5185,6 +5185,13 @@
       "screen": "site.content"
     },
     {
+      "id": "site.client-build-page",
+      "path": "/client-build",
+      "plugin": "site",
+      "scope": "workspace",
+      "screen": "site.clientBuild"
+    },
+    {
       "id": "bookings.page",
       "path": "/bookings",
       "plugin": "bookings",
@@ -5622,6 +5629,13 @@
       "path": "/marketplace/publisher/:publisher",
       "plugin": "marketplace",
       "screen": "marketplace.publisher"
+    },
+    {
+      "id": "marketplace.design-studio-page",
+      "path": "/design-studio",
+      "plugin": "marketplace",
+      "scope": "site",
+      "screen": "marketplace.design-studio"
     },
     {
       "id": "outreach.page",

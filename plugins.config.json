@@ -1202,10 +1202,10 @@
         "ios": { "module": "AglynMarketplacePlugin", "register": "registerMarketplaceNative" },
         "android": { "package": "com.aglyn.plugins.marketplace", "register": "registerMarketplaceNative" },
         "contributes": {
-          "screens": ["marketplace.browse", "marketplace.installed", "marketplace.licenses", "marketplace.listing", "marketplace.plugin-settings", "marketplace.sell", "marketplace.publish", "marketplace.publishTemplate", "marketplace.publishStarter", "marketplace.publisherAgreement", "marketplace.publishLayout", "marketplace.publishComponent", "marketplace.publishTheme", "marketplace.publishDatasetSchema", "marketplace.publishEmailTemplate", "marketplace.publishEmailStarter", "marketplace.publishPlugin", "marketplace.publisher"],
+          "screens": ["marketplace.browse", "marketplace.installed", "marketplace.licenses", "marketplace.listing", "marketplace.plugin-settings", "marketplace.sell", "marketplace.publish", "marketplace.publishTemplate", "marketplace.publishStarter", "marketplace.publisherAgreement", "marketplace.publishLayout", "marketplace.publishComponent", "marketplace.publishTheme", "marketplace.publishDatasetSchema", "marketplace.publishEmailTemplate", "marketplace.publishEmailStarter", "marketplace.publishPlugin", "marketplace.publisher", "marketplace.design-studio"],
           "quickActions": ["marketplace.open"],
-          "widgets": ["marketplace.artifact-publish", "marketplace.org-installs", "marketplace.plugin-installation", "marketplace.site-connections", "marketplace.template-gallery", "marketplace.template-install-status", "marketplace.starter-picker"],
-          "deepLinks": ["marketplace.listing-page", "marketplace.page", "marketplace.browse-page", "marketplace.installed-page", "marketplace.licences-page", "marketplace.sell-page", "marketplace.publish.link", "marketplace.publisher-page", "marketplace.publishPlugin.link", "marketplace.publishPlugin.link2"]
+          "widgets": ["marketplace.artifact-publish", "marketplace.org-installs", "marketplace.plugin-installation", "marketplace.site-connections", "marketplace.template-gallery", "marketplace.template-install-status", "marketplace.starter-picker", "marketplace.design-order-line"],
+          "deepLinks": ["marketplace.listing-page", "marketplace.page", "marketplace.browse-page", "marketplace.installed-page", "marketplace.licences-page", "marketplace.sell-page", "marketplace.publish.link", "marketplace.publisher-page", "marketplace.publishPlugin.link", "marketplace.publishPlugin.link2", "marketplace.design-studio-page"]
         }
       },
       "consoleRedirects": [
@@ -1716,12 +1716,12 @@
         "outreach"
       ],
       "mobile": {
-        "$comment": "AGL-3669: Sequences natively, INTERNAL ONLY: shown only where the console shows the Outreach tab (release_outreach, the outreach feature and the outreach.use permission), so no quick action. All sequences (new, edit, activate, pause, archive, delete; enrollments and their pause, resume, stop, do-not-contact; enroll CRM contacts or leads), Mailboxes (connect through the system sign-in sheet on Apple, pause, settings, test, disconnect) and Compliance (sender details, do-not-contact domains, link domains); a Home card drawn only behind the same gates.",
+        "$comment": "AGL-3669: Sequences natively, INTERNAL ONLY: shown only where the console shows the Outreach tab (release_outreach, the outreach feature and the outreach.use permission), so no quick action. All sequences (new, edit, activate, pause, archive, delete; enrollments and their pause, resume, stop, do-not-contact, Activity timeline, Reply in thread and Curate next step; enroll CRM contacts or leads), Mailboxes (connect through the system sign-in sheet on Apple, pause, settings, test, disconnect) and Compliance (sender details, do-not-contact domains, link domains); a Home card drawn only behind the same gates; and Reply in thread from a CRM record (the crmRecordEmailActions zone, AGL-4305).",
         "ios": { "module": "AglynOutreachPlugin", "register": "registerOutreachNative" },
         "android": { "package": "com.aglyn.plugins.outreach", "register": "registerOutreachNative" },
         "contributes": {
           "screens": ["outreach.sequences", "outreach.mailboxes", "outreach.compliance", "outreach.enrollment"],
-          "widgets": ["outreach.glance"],
+          "widgets": ["outreach.glance", "outreach.record-reply"],
           "deepLinks": ["outreach.page", "outreach.sequences-page", "outreach.mailboxes-page", "outreach.compliance-page", "outreach.sequence-page", "outreach.enrollment-page"]
         }
       },

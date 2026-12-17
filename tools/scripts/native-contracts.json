@@ -1467,6 +1467,3730 @@
     }
   },
   "functionCases": {
+    "cleanDesignTemplate": {
+      "module": "libs/plugins/design-studio/src/lib/model/template.ts",
+      "args": [
+        [
+          {
+            "name": "Team jersey",
+            "productIds": [
+              "p1",
+              "p2"
+            ],
+            "views": [
+              {
+                "id": "front",
+                "name": "Front",
+                "widthIn": 12,
+                "heightIn": 14,
+                "bleedIn": 0.125,
+                "artworkFileId": "art-front",
+                "artworkByChoice": {
+                  "option": "Color",
+                  "files": {
+                    "Blue": "art-blue",
+                    "Red": "art-red"
+                  }
+                }
+              },
+              {
+                "id": "back",
+                "name": "Back / Rear!",
+                "widthIn": 10,
+                "heightIn": 8,
+                "bleedIn": 0.25,
+                "showWhen": {
+                  "option": "Back print",
+                  "values": [
+                    "Yes"
+                  ]
+                }
+              }
+            ],
+            "zones": [
+              {
+                "id": "z1",
+                "viewId": "front",
+                "kind": "text",
+                "label": "Name",
+                "x": 0.2,
+                "y": 0.1,
+                "width": 0.6,
+                "height": 0.12,
+                "rotation": 0,
+                "required": true,
+                "maxLength": 20,
+                "fonts": [
+                  "Oswald",
+                  "Roboto"
+                ],
+                "outline": true,
+                "paletteId": "team",
+                "defaultColor": "#ff0000",
+                "placeholder": "YOUR NAME"
+              },
+              {
+                "id": "z2",
+                "viewId": "front",
+                "kind": "number",
+                "label": "Number",
+                "x": 0.3,
+                "y": 0.3,
+                "width": 0.4,
+                "height": 0.3,
+                "rotation": 5,
+                "required": false,
+                "maxLength": 3
+              },
+              {
+                "id": "z3",
+                "viewId": "front",
+                "kind": "color",
+                "label": "Body",
+                "x": 0,
+                "y": 0,
+                "width": 1,
+                "height": 1,
+                "rotation": 0,
+                "required": false,
+                "fillTargets": [
+                  "body",
+                  "sleeve"
+                ],
+                "paletteId": "team"
+              },
+              {
+                "id": "z4",
+                "viewId": "back",
+                "kind": "logo",
+                "label": "Sponsor logos",
+                "x": 0.1,
+                "y": 0.6,
+                "width": 0.8,
+                "height": 0.25,
+                "rotation": 0,
+                "required": false,
+                "maxLogos": 2
+              },
+              {
+                "id": "z5",
+                "viewId": "back",
+                "kind": "image",
+                "label": "Picture",
+                "x": 0.3,
+                "y": 0.1,
+                "width": 0.4,
+                "height": 0.4,
+                "rotation": -10,
+                "required": false,
+                "showWhen": {
+                  "option": "Extras",
+                  "values": [
+                    "Photo"
+                  ]
+                }
+              }
+            ],
+            "palettes": [
+              {
+                "id": "team",
+                "name": "Team",
+                "colors": [
+                  {
+                    "name": "Red",
+                    "hex": "#ff0000"
+                  },
+                  {
+                    "name": "Navy",
+                    "hex": "#001f5b"
+                  }
+                ]
+              }
+            ],
+            "requireLogoRights": true
+          }
+        ],
+        [
+          {
+            "name": "  A   very   long name xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "productIds": [
+              "p1",
+              "p1",
+              "bad/id",
+              "  p3  ",
+              7
+            ],
+            "views": [
+              {
+                "id": "v1",
+                "name": "",
+                "widthIn": -3,
+                "heightIn": "12",
+                "bleedIn": 9,
+                "extra": 1
+              },
+              {
+                "id": "v1",
+                "name": "Dup"
+              },
+              {
+                "id": "bad id!",
+                "name": "X"
+              },
+              {
+                "name": "No id"
+              }
+            ],
+            "zones": [
+              {
+                "id": "q",
+                "viewId": "v1",
+                "kind": "weird",
+                "label": "L",
+                "x": 2,
+                "y": -1,
+                "width": 5,
+                "height": 0,
+                "rotation": 400
+              },
+              {
+                "id": "r",
+                "viewId": "missing",
+                "kind": "text"
+              },
+              {
+                "id": "s",
+                "viewId": "v1",
+                "kind": "logo",
+                "maxLogos": 99,
+                "paletteId": "none"
+              }
+            ],
+            "palettes": [
+              {
+                "id": "pp",
+                "name": "P",
+                "colors": [
+                  {
+                    "name": "Bad",
+                    "hex": "red"
+                  },
+                  {
+                    "name": "Up",
+                    "hex": "#ABCDEF"
+                  }
+                ]
+              }
+            ],
+            "requireLogoRights": false
+          }
+        ],
+        [
+          {}
+        ],
+        [
+          "not a template"
+        ],
+        [
+          {
+            "name": "New template"
+          }
+        ]
+      ]
+    },
+    "showsFor": {
+      "module": "libs/plugins/design-studio/src/lib/model/template.ts",
+      "args": [
+        [
+          {
+            "option": "Size",
+            "values": [
+              "L",
+              "XL"
+            ]
+          },
+          {
+            "Size": "L"
+          }
+        ],
+        [
+          {
+            "option": "Size",
+            "values": [
+              "L"
+            ]
+          },
+          {
+            "Size": "M"
+          }
+        ],
+        [
+          {
+            "option": "Walls",
+            "values": [
+              "Full"
+            ]
+          },
+          {
+            "Walls": [
+              "Half",
+              "Full"
+            ]
+          }
+        ],
+        [
+          {
+            "option": "Walls",
+            "values": [
+              "Full"
+            ]
+          },
+          {}
+        ]
+      ]
+    },
+    "viewArtworkFileId": {
+      "module": "libs/plugins/design-studio/src/lib/model/template.ts",
+      "args": [
+        [
+          {
+            "id": "front",
+            "name": "Front",
+            "widthIn": 12,
+            "heightIn": 14,
+            "bleedIn": 0.125,
+            "artworkFileId": "art-front",
+            "artworkByChoice": {
+              "option": "Color",
+              "files": {
+                "Blue": "art-blue",
+                "Red": "art-red"
+              }
+            }
+          },
+          {
+            "Color": "Red"
+          }
+        ],
+        [
+          {
+            "id": "front",
+            "name": "Front",
+            "widthIn": 12,
+            "heightIn": 14,
+            "bleedIn": 0.125,
+            "artworkFileId": "art-front",
+            "artworkByChoice": {
+              "option": "Color",
+              "files": {
+                "Blue": "art-blue",
+                "Red": "art-red"
+              }
+            }
+          },
+          {
+            "Color": "Green"
+          }
+        ],
+        [
+          {
+            "id": "front",
+            "name": "Front",
+            "widthIn": 12,
+            "heightIn": 14,
+            "bleedIn": 0.125,
+            "artworkFileId": "art-front",
+            "artworkByChoice": {
+              "option": "Color",
+              "files": {
+                "Blue": "art-blue",
+                "Red": "art-red"
+              }
+            }
+          },
+          {
+            "Color": [
+              "Green",
+              "Blue"
+            ]
+          }
+        ],
+        [
+          {
+            "id": "back",
+            "name": "Back / Rear!",
+            "widthIn": 10,
+            "heightIn": 8,
+            "bleedIn": 0.25,
+            "showWhen": {
+              "option": "Back print",
+              "values": [
+                "Yes"
+              ]
+            }
+          },
+          {}
+        ]
+      ]
+    },
+    "viewArtworkFileIds": {
+      "module": "libs/plugins/design-studio/src/lib/model/template.ts",
+      "args": [
+        [
+          {
+            "id": "front",
+            "name": "Front",
+            "widthIn": 12,
+            "heightIn": 14,
+            "bleedIn": 0.125,
+            "artworkFileId": "art-front",
+            "artworkByChoice": {
+              "option": "Color",
+              "files": {
+                "Blue": "art-blue",
+                "Red": "art-red"
+              }
+            }
+          }
+        ],
+        [
+          {
+            "id": "back",
+            "name": "Back / Rear!",
+            "widthIn": 10,
+            "heightIn": 8,
+            "bleedIn": 0.25,
+            "showWhen": {
+              "option": "Back print",
+              "values": [
+                "Yes"
+              ]
+            }
+          }
+        ],
+        [
+          {
+            "id": "v",
+            "name": "V",
+            "widthIn": 1,
+            "heightIn": 1,
+            "bleedIn": 0,
+            "artworkFileId": "a",
+            "artworkByChoice": {
+              "option": "C",
+              "files": {
+                "A": "a",
+                "B": "b"
+              }
+            }
+          }
+        ]
+      ]
+    },
+    "visibleViews": {
+      "module": "libs/plugins/design-studio/src/lib/model/template.ts",
+      "args": [
+        [
+          {
+            "name": "Team jersey",
+            "productIds": [
+              "p1",
+              "p2"
+            ],
+            "views": [
+              {
+                "id": "front",
+                "name": "Front",
+                "widthIn": 12,
+                "heightIn": 14,
+                "bleedIn": 0.125,
+                "artworkFileId": "art-front",
+                "artworkByChoice": {
+                  "option": "Color",
+                  "files": {
+                    "Blue": "art-blue",
+                    "Red": "art-red"
+                  }
+                }
+              },
+              {
+                "id": "back",
+                "name": "Back / Rear!",
+                "widthIn": 10,
+                "heightIn": 8,
+                "bleedIn": 0.25,
+                "showWhen": {
+                  "option": "Back print",
+                  "values": [
+                    "Yes"
+                  ]
+                }
+              }
+            ],
+            "zones": [
+              {
+                "id": "z1",
+                "viewId": "front",
+                "kind": "text",
+                "label": "Name",
+                "x": 0.2,
+                "y": 0.1,
+                "width": 0.6,
+                "height": 0.12,
+                "rotation": 0,
+                "required": true,
+                "maxLength": 20,
+                "fonts": [
+                  "Oswald",
+                  "Roboto"
+                ],
+                "outline": true,
+                "paletteId": "team",
+                "defaultColor": "#ff0000",
+                "placeholder": "YOUR NAME"
+              },
+              {
+                "id": "z2",
+                "viewId": "front",
+                "kind": "number",
+                "label": "Number",
+                "x": 0.3,
+                "y": 0.3,
+                "width": 0.4,
+                "height": 0.3,
+                "rotation": 5,
+                "required": false,
+                "maxLength": 3
+              },
+              {
+                "id": "z3",
+                "viewId": "front",
+                "kind": "color",
+                "label": "Body",
+                "x": 0,
+                "y": 0,
+                "width": 1,
+                "height": 1,
+                "rotation": 0,
+                "required": false,
+                "fillTargets": [
+                  "body",
+                  "sleeve"
+                ],
+                "paletteId": "team"
+              },
+              {
+                "id": "z4",
+                "viewId": "back",
+                "kind": "logo",
+                "label": "Sponsor logos",
+                "x": 0.1,
+                "y": 0.6,
+                "width": 0.8,
+                "height": 0.25,
+                "rotation": 0,
+                "required": false,
+                "maxLogos": 2
+              },
+              {
+                "id": "z5",
+                "viewId": "back",
+                "kind": "image",
+                "label": "Picture",
+                "x": 0.3,
+                "y": 0.1,
+                "width": 0.4,
+                "height": 0.4,
+                "rotation": -10,
+                "required": false,
+                "showWhen": {
+                  "option": "Extras",
+                  "values": [
+                    "Photo"
+                  ]
+                }
+              }
+            ],
+            "palettes": [
+              {
+                "id": "team",
+                "name": "Team",
+                "colors": [
+                  {
+                    "name": "Red",
+                    "hex": "#ff0000"
+                  },
+                  {
+                    "name": "Navy",
+                    "hex": "#001f5b"
+                  }
+                ]
+              }
+            ],
+            "requireLogoRights": true
+          },
+          {
+            "Back print": "Yes"
+          }
+        ],
+        [
+          {
+            "name": "Team jersey",
+            "productIds": [
+              "p1",
+              "p2"
+            ],
+            "views": [
+              {
+                "id": "front",
+                "name": "Front",
+                "widthIn": 12,
+                "heightIn": 14,
+                "bleedIn": 0.125,
+                "artworkFileId": "art-front",
+                "artworkByChoice": {
+                  "option": "Color",
+                  "files": {
+                    "Blue": "art-blue",
+                    "Red": "art-red"
+                  }
+                }
+              },
+              {
+                "id": "back",
+                "name": "Back / Rear!",
+                "widthIn": 10,
+                "heightIn": 8,
+                "bleedIn": 0.25,
+                "showWhen": {
+                  "option": "Back print",
+                  "values": [
+                    "Yes"
+                  ]
+                }
+              }
+            ],
+            "zones": [
+              {
+                "id": "z1",
+                "viewId": "front",
+                "kind": "text",
+                "label": "Name",
+                "x": 0.2,
+                "y": 0.1,
+                "width": 0.6,
+                "height": 0.12,
+                "rotation": 0,
+                "required": true,
+                "maxLength": 20,
+                "fonts": [
+                  "Oswald",
+                  "Roboto"
+                ],
+                "outline": true,
+                "paletteId": "team",
+                "defaultColor": "#ff0000",
+                "placeholder": "YOUR NAME"
+              },
+              {
+                "id": "z2",
+                "viewId": "front",
+                "kind": "number",
+                "label": "Number",
+                "x": 0.3,
+                "y": 0.3,
+                "width": 0.4,
+                "height": 0.3,
+                "rotation": 5,
+                "required": false,
+                "maxLength": 3
+              },
+              {
+                "id": "z3",
+                "viewId": "front",
+                "kind": "color",
+                "label": "Body",
+                "x": 0,
+                "y": 0,
+                "width": 1,
+                "height": 1,
+                "rotation": 0,
+                "required": false,
+                "fillTargets": [
+                  "body",
+                  "sleeve"
+                ],
+                "paletteId": "team"
+              },
+              {
+                "id": "z4",
+                "viewId": "back",
+                "kind": "logo",
+                "label": "Sponsor logos",
+                "x": 0.1,
+                "y": 0.6,
+                "width": 0.8,
+                "height": 0.25,
+                "rotation": 0,
+                "required": false,
+                "maxLogos": 2
+              },
+              {
+                "id": "z5",
+                "viewId": "back",
+                "kind": "image",
+                "label": "Picture",
+                "x": 0.3,
+                "y": 0.1,
+                "width": 0.4,
+                "height": 0.4,
+                "rotation": -10,
+                "required": false,
+                "showWhen": {
+                  "option": "Extras",
+                  "values": [
+                    "Photo"
+                  ]
+                }
+              }
+            ],
+            "palettes": [
+              {
+                "id": "team",
+                "name": "Team",
+                "colors": [
+                  {
+                    "name": "Red",
+                    "hex": "#ff0000"
+                  },
+                  {
+                    "name": "Navy",
+                    "hex": "#001f5b"
+                  }
+                ]
+              }
+            ],
+            "requireLogoRights": true
+          },
+          {}
+        ]
+      ]
+    },
+    "cleanDesign": {
+      "module": "libs/plugins/design-studio/src/lib/model/design.ts",
+      "args": [
+        [
+          {
+            "templateId": "t1",
+            "productId": "p1",
+            "choices": {
+              "Back print": [
+                "Yes"
+              ],
+              "Color": "Red",
+              "Extras": [
+                "Photo"
+              ]
+            },
+            "values": {
+              "z1": {
+                "text": "  GOVER   jr ",
+                "color": "#001F5B",
+                "font": "Oswald",
+                "outline": "#ff0000"
+              },
+              "z2": {
+                "text": "07"
+              },
+              "z3": {
+                "color": "#001f5b"
+              },
+              "z4": {
+                "fileIds": [
+                  "logo-a",
+                  "logo-b",
+                  "logo-c"
+                ]
+              },
+              "z5": {
+                "fileIds": [
+                  "pic-1"
+                ]
+              }
+            },
+            "logoRights": true,
+            "title": "Mine"
+          },
+          {
+            "name": "Team jersey",
+            "productIds": [
+              "p1",
+              "p2"
+            ],
+            "views": [
+              {
+                "id": "front",
+                "name": "Front",
+                "widthIn": 12,
+                "heightIn": 14,
+                "bleedIn": 0.125,
+                "artworkFileId": "art-front",
+                "artworkByChoice": {
+                  "option": "Color",
+                  "files": {
+                    "Blue": "art-blue",
+                    "Red": "art-red"
+                  }
+                }
+              },
+              {
+                "id": "back",
+                "name": "Back / Rear!",
+                "widthIn": 10,
+                "heightIn": 8,
+                "bleedIn": 0.25,
+                "showWhen": {
+                  "option": "Back print",
+                  "values": [
+                    "Yes"
+                  ]
+                }
+              }
+            ],
+            "zones": [
+              {
+                "id": "z1",
+                "viewId": "front",
+                "kind": "text",
+                "label": "Name",
+                "x": 0.2,
+                "y": 0.1,
+                "width": 0.6,
+                "height": 0.12,
+                "rotation": 0,
+                "required": true,
+                "maxLength": 20,
+                "fonts": [
+                  "Oswald",
+                  "Roboto"
+                ],
+                "outline": true,
+                "paletteId": "team",
+                "defaultColor": "#ff0000",
+                "placeholder": "YOUR NAME"
+              },
+              {
+                "id": "z2",
+                "viewId": "front",
+                "kind": "number",
+                "label": "Number",
+                "x": 0.3,
+                "y": 0.3,
+                "width": 0.4,
+                "height": 0.3,
+                "rotation": 5,
+                "required": false,
+                "maxLength": 3
+              },
+              {
+                "id": "z3",
+                "viewId": "front",
+                "kind": "color",
+                "label": "Body",
+                "x": 0,
+                "y": 0,
+                "width": 1,
+                "height": 1,
+                "rotation": 0,
+                "required": false,
+                "fillTargets": [
+                  "body",
+                  "sleeve"
+                ],
+                "paletteId": "team"
+              },
+              {
+                "id": "z4",
+                "viewId": "back",
+                "kind": "logo",
+                "label": "Sponsor logos",
+                "x": 0.1,
+                "y": 0.6,
+                "width": 0.8,
+                "height": 0.25,
+                "rotation": 0,
+                "required": false,
+                "maxLogos": 2
+              },
+              {
+                "id": "z5",
+                "viewId": "back",
+                "kind": "image",
+                "label": "Picture",
+                "x": 0.3,
+                "y": 0.1,
+                "width": 0.4,
+                "height": 0.4,
+                "rotation": -10,
+                "required": false,
+                "showWhen": {
+                  "option": "Extras",
+                  "values": [
+                    "Photo"
+                  ]
+                }
+              }
+            ],
+            "palettes": [
+              {
+                "id": "team",
+                "name": "Team",
+                "colors": [
+                  {
+                    "name": "Red",
+                    "hex": "#ff0000"
+                  },
+                  {
+                    "name": "Navy",
+                    "hex": "#001f5b"
+                  }
+                ]
+              }
+            ],
+            "requireLogoRights": true
+          }
+        ],
+        [
+          {
+            "templateId": "t1",
+            "productId": "p2",
+            "choices": {
+              "Color": "Green"
+            },
+            "values": {
+              "z1": {
+                "text": "Ann",
+                "color": "#00ff00",
+                "font": "Comic Sans"
+              },
+              "z2": {
+                "text": "1a"
+              },
+              "z3": {
+                "color": "#ff0000"
+              }
+            },
+            "logoRights": false
+          },
+          {
+            "name": "Team jersey",
+            "productIds": [
+              "p1",
+              "p2"
+            ],
+            "views": [
+              {
+                "id": "front",
+                "name": "Front",
+                "widthIn": 12,
+                "heightIn": 14,
+                "bleedIn": 0.125,
+                "artworkFileId": "art-front",
+                "artworkByChoice": {
+                  "option": "Color",
+                  "files": {
+                    "Blue": "art-blue",
+                    "Red": "art-red"
+                  }
+                }
+              },
+              {
+                "id": "back",
+                "name": "Back / Rear!",
+                "widthIn": 10,
+                "heightIn": 8,
+                "bleedIn": 0.25,
+                "showWhen": {
+                  "option": "Back print",
+                  "values": [
+                    "Yes"
+                  ]
+                }
+              }
+            ],
+            "zones": [
+              {
+                "id": "z1",
+                "viewId": "front",
+                "kind": "text",
+                "label": "Name",
+                "x": 0.2,
+                "y": 0.1,
+                "width": 0.6,
+                "height": 0.12,
+                "rotation": 0,
+                "required": true,
+                "maxLength": 20,
+                "fonts": [
+                  "Oswald",
+                  "Roboto"
+                ],
+                "outline": true,
+                "paletteId": "team",
+                "defaultColor": "#ff0000",
+                "placeholder": "YOUR NAME"
+              },
+              {
+                "id": "z2",
+                "viewId": "front",
+                "kind": "number",
+                "label": "Number",
+                "x": 0.3,
+                "y": 0.3,
+                "width": 0.4,
+                "height": 0.3,
+                "rotation": 5,
+                "required": false,
+                "maxLength": 3
+              },
+              {
+                "id": "z3",
+                "viewId": "front",
+                "kind": "color",
+                "label": "Body",
+                "x": 0,
+                "y": 0,
+                "width": 1,
+                "height": 1,
+                "rotation": 0,
+                "required": false,
+                "fillTargets": [
+                  "body",
+                  "sleeve"
+                ],
+                "paletteId": "team"
+              },
+              {
+                "id": "z4",
+                "viewId": "back",
+                "kind": "logo",
+                "label": "Sponsor logos",
+                "x": 0.1,
+                "y": 0.6,
+                "width": 0.8,
+                "height": 0.25,
+                "rotation": 0,
+                "required": false,
+                "maxLogos": 2
+              },
+              {
+                "id": "z5",
+                "viewId": "back",
+                "kind": "image",
+                "label": "Picture",
+                "x": 0.3,
+                "y": 0.1,
+                "width": 0.4,
+                "height": 0.4,
+                "rotation": -10,
+                "required": false,
+                "showWhen": {
+                  "option": "Extras",
+                  "values": [
+                    "Photo"
+                  ]
+                }
+              }
+            ],
+            "palettes": [
+              {
+                "id": "team",
+                "name": "Team",
+                "colors": [
+                  {
+                    "name": "Red",
+                    "hex": "#ff0000"
+                  },
+                  {
+                    "name": "Navy",
+                    "hex": "#001f5b"
+                  }
+                ]
+              }
+            ],
+            "requireLogoRights": true
+          }
+        ],
+        [
+          {
+            "templateId": "t1",
+            "choices": {},
+            "values": {}
+          },
+          {
+            "name": "Team jersey",
+            "productIds": [
+              "p1",
+              "p2"
+            ],
+            "views": [
+              {
+                "id": "front",
+                "name": "Front",
+                "widthIn": 12,
+                "heightIn": 14,
+                "bleedIn": 0.125,
+                "artworkFileId": "art-front",
+                "artworkByChoice": {
+                  "option": "Color",
+                  "files": {
+                    "Blue": "art-blue",
+                    "Red": "art-red"
+                  }
+                }
+              },
+              {
+                "id": "back",
+                "name": "Back / Rear!",
+                "widthIn": 10,
+                "heightIn": 8,
+                "bleedIn": 0.25,
+                "showWhen": {
+                  "option": "Back print",
+                  "values": [
+                    "Yes"
+                  ]
+                }
+              }
+            ],
+            "zones": [
+              {
+                "id": "z1",
+                "viewId": "front",
+                "kind": "text",
+                "label": "Name",
+                "x": 0.2,
+                "y": 0.1,
+                "width": 0.6,
+                "height": 0.12,
+                "rotation": 0,
+                "required": true,
+                "maxLength": 20,
+                "fonts": [
+                  "Oswald",
+                  "Roboto"
+                ],
+                "outline": true,
+                "paletteId": "team",
+                "defaultColor": "#ff0000",
+                "placeholder": "YOUR NAME"
+              },
+              {
+                "id": "z2",
+                "viewId": "front",
+                "kind": "number",
+                "label": "Number",
+                "x": 0.3,
+                "y": 0.3,
+                "width": 0.4,
+                "height": 0.3,
+                "rotation": 5,
+                "required": false,
+                "maxLength": 3
+              },
+              {
+                "id": "z3",
+                "viewId": "front",
+                "kind": "color",
+                "label": "Body",
+                "x": 0,
+                "y": 0,
+                "width": 1,
+                "height": 1,
+                "rotation": 0,
+                "required": false,
+                "fillTargets": [
+                  "body",
+                  "sleeve"
+                ],
+                "paletteId": "team"
+              },
+              {
+                "id": "z4",
+                "viewId": "back",
+                "kind": "logo",
+                "label": "Sponsor logos",
+                "x": 0.1,
+                "y": 0.6,
+                "width": 0.8,
+                "height": 0.25,
+                "rotation": 0,
+                "required": false,
+                "maxLogos": 2
+              },
+              {
+                "id": "z5",
+                "viewId": "back",
+                "kind": "image",
+                "label": "Picture",
+                "x": 0.3,
+                "y": 0.1,
+                "width": 0.4,
+                "height": 0.4,
+                "rotation": -10,
+                "required": false,
+                "showWhen": {
+                  "option": "Extras",
+                  "values": [
+                    "Photo"
+                  ]
+                }
+              }
+            ],
+            "palettes": [
+              {
+                "id": "team",
+                "name": "Team",
+                "colors": [
+                  {
+                    "name": "Red",
+                    "hex": "#ff0000"
+                  },
+                  {
+                    "name": "Navy",
+                    "hex": "#001f5b"
+                  }
+                ]
+              }
+            ],
+            "requireLogoRights": true
+          }
+        ]
+      ]
+    },
+    "liveZones": {
+      "module": "libs/plugins/design-studio/src/lib/model/design.ts",
+      "args": [
+        [
+          {
+            "name": "Team jersey",
+            "productIds": [
+              "p1",
+              "p2"
+            ],
+            "views": [
+              {
+                "id": "front",
+                "name": "Front",
+                "widthIn": 12,
+                "heightIn": 14,
+                "bleedIn": 0.125,
+                "artworkFileId": "art-front",
+                "artworkByChoice": {
+                  "option": "Color",
+                  "files": {
+                    "Blue": "art-blue",
+                    "Red": "art-red"
+                  }
+                }
+              },
+              {
+                "id": "back",
+                "name": "Back / Rear!",
+                "widthIn": 10,
+                "heightIn": 8,
+                "bleedIn": 0.25,
+                "showWhen": {
+                  "option": "Back print",
+                  "values": [
+                    "Yes"
+                  ]
+                }
+              }
+            ],
+            "zones": [
+              {
+                "id": "z1",
+                "viewId": "front",
+                "kind": "text",
+                "label": "Name",
+                "x": 0.2,
+                "y": 0.1,
+                "width": 0.6,
+                "height": 0.12,
+                "rotation": 0,
+                "required": true,
+                "maxLength": 20,
+                "fonts": [
+                  "Oswald",
+                  "Roboto"
+                ],
+                "outline": true,
+                "paletteId": "team",
+                "defaultColor": "#ff0000",
+                "placeholder": "YOUR NAME"
+              },
+              {
+                "id": "z2",
+                "viewId": "front",
+                "kind": "number",
+                "label": "Number",
+                "x": 0.3,
+                "y": 0.3,
+                "width": 0.4,
+                "height": 0.3,
+                "rotation": 5,
+                "required": false,
+                "maxLength": 3
+              },
+              {
+                "id": "z3",
+                "viewId": "front",
+                "kind": "color",
+                "label": "Body",
+                "x": 0,
+                "y": 0,
+                "width": 1,
+                "height": 1,
+                "rotation": 0,
+                "required": false,
+                "fillTargets": [
+                  "body",
+                  "sleeve"
+                ],
+                "paletteId": "team"
+              },
+              {
+                "id": "z4",
+                "viewId": "back",
+                "kind": "logo",
+                "label": "Sponsor logos",
+                "x": 0.1,
+                "y": 0.6,
+                "width": 0.8,
+                "height": 0.25,
+                "rotation": 0,
+                "required": false,
+                "maxLogos": 2
+              },
+              {
+                "id": "z5",
+                "viewId": "back",
+                "kind": "image",
+                "label": "Picture",
+                "x": 0.3,
+                "y": 0.1,
+                "width": 0.4,
+                "height": 0.4,
+                "rotation": -10,
+                "required": false,
+                "showWhen": {
+                  "option": "Extras",
+                  "values": [
+                    "Photo"
+                  ]
+                }
+              }
+            ],
+            "palettes": [
+              {
+                "id": "team",
+                "name": "Team",
+                "colors": [
+                  {
+                    "name": "Red",
+                    "hex": "#ff0000"
+                  },
+                  {
+                    "name": "Navy",
+                    "hex": "#001f5b"
+                  }
+                ]
+              }
+            ],
+            "requireLogoRights": true
+          },
+          {
+            "Back print": [
+              "Yes"
+            ],
+            "Extras": [
+              "Photo"
+            ]
+          }
+        ],
+        [
+          {
+            "name": "Team jersey",
+            "productIds": [
+              "p1",
+              "p2"
+            ],
+            "views": [
+              {
+                "id": "front",
+                "name": "Front",
+                "widthIn": 12,
+                "heightIn": 14,
+                "bleedIn": 0.125,
+                "artworkFileId": "art-front",
+                "artworkByChoice": {
+                  "option": "Color",
+                  "files": {
+                    "Blue": "art-blue",
+                    "Red": "art-red"
+                  }
+                }
+              },
+              {
+                "id": "back",
+                "name": "Back / Rear!",
+                "widthIn": 10,
+                "heightIn": 8,
+                "bleedIn": 0.25,
+                "showWhen": {
+                  "option": "Back print",
+                  "values": [
+                    "Yes"
+                  ]
+                }
+              }
+            ],
+            "zones": [
+              {
+                "id": "z1",
+                "viewId": "front",
+                "kind": "text",
+                "label": "Name",
+                "x": 0.2,
+                "y": 0.1,
+                "width": 0.6,
+                "height": 0.12,
+                "rotation": 0,
+                "required": true,
+                "maxLength": 20,
+                "fonts": [
+                  "Oswald",
+                  "Roboto"
+                ],
+                "outline": true,
+                "paletteId": "team",
+                "defaultColor": "#ff0000",
+                "placeholder": "YOUR NAME"
+              },
+              {
+                "id": "z2",
+                "viewId": "front",
+                "kind": "number",
+                "label": "Number",
+                "x": 0.3,
+                "y": 0.3,
+                "width": 0.4,
+                "height": 0.3,
+                "rotation": 5,
+                "required": false,
+                "maxLength": 3
+              },
+              {
+                "id": "z3",
+                "viewId": "front",
+                "kind": "color",
+                "label": "Body",
+                "x": 0,
+                "y": 0,
+                "width": 1,
+                "height": 1,
+                "rotation": 0,
+                "required": false,
+                "fillTargets": [
+                  "body",
+                  "sleeve"
+                ],
+                "paletteId": "team"
+              },
+              {
+                "id": "z4",
+                "viewId": "back",
+                "kind": "logo",
+                "label": "Sponsor logos",
+                "x": 0.1,
+                "y": 0.6,
+                "width": 0.8,
+                "height": 0.25,
+                "rotation": 0,
+                "required": false,
+                "maxLogos": 2
+              },
+              {
+                "id": "z5",
+                "viewId": "back",
+                "kind": "image",
+                "label": "Picture",
+                "x": 0.3,
+                "y": 0.1,
+                "width": 0.4,
+                "height": 0.4,
+                "rotation": -10,
+                "required": false,
+                "showWhen": {
+                  "option": "Extras",
+                  "values": [
+                    "Photo"
+                  ]
+                }
+              }
+            ],
+            "palettes": [
+              {
+                "id": "team",
+                "name": "Team",
+                "colors": [
+                  {
+                    "name": "Red",
+                    "hex": "#ff0000"
+                  },
+                  {
+                    "name": "Navy",
+                    "hex": "#001f5b"
+                  }
+                ]
+              }
+            ],
+            "requireLogoRights": true
+          },
+          {
+            "Back print": "Yes"
+          }
+        ],
+        [
+          {
+            "name": "Team jersey",
+            "productIds": [
+              "p1",
+              "p2"
+            ],
+            "views": [
+              {
+                "id": "front",
+                "name": "Front",
+                "widthIn": 12,
+                "heightIn": 14,
+                "bleedIn": 0.125,
+                "artworkFileId": "art-front",
+                "artworkByChoice": {
+                  "option": "Color",
+                  "files": {
+                    "Blue": "art-blue",
+                    "Red": "art-red"
+                  }
+                }
+              },
+              {
+                "id": "back",
+                "name": "Back / Rear!",
+                "widthIn": 10,
+                "heightIn": 8,
+                "bleedIn": 0.25,
+                "showWhen": {
+                  "option": "Back print",
+                  "values": [
+                    "Yes"
+                  ]
+                }
+              }
+            ],
+            "zones": [
+              {
+                "id": "z1",
+                "viewId": "front",
+                "kind": "text",
+                "label": "Name",
+                "x": 0.2,
+                "y": 0.1,
+                "width": 0.6,
+                "height": 0.12,
+                "rotation": 0,
+                "required": true,
+                "maxLength": 20,
+                "fonts": [
+                  "Oswald",
+                  "Roboto"
+                ],
+                "outline": true,
+                "paletteId": "team",
+                "defaultColor": "#ff0000",
+                "placeholder": "YOUR NAME"
+              },
+              {
+                "id": "z2",
+                "viewId": "front",
+                "kind": "number",
+                "label": "Number",
+                "x": 0.3,
+                "y": 0.3,
+                "width": 0.4,
+                "height": 0.3,
+                "rotation": 5,
+                "required": false,
+                "maxLength": 3
+              },
+              {
+                "id": "z3",
+                "viewId": "front",
+                "kind": "color",
+                "label": "Body",
+                "x": 0,
+                "y": 0,
+                "width": 1,
+                "height": 1,
+                "rotation": 0,
+                "required": false,
+                "fillTargets": [
+                  "body",
+                  "sleeve"
+                ],
+                "paletteId": "team"
+              },
+              {
+                "id": "z4",
+                "viewId": "back",
+                "kind": "logo",
+                "label": "Sponsor logos",
+                "x": 0.1,
+                "y": 0.6,
+                "width": 0.8,
+                "height": 0.25,
+                "rotation": 0,
+                "required": false,
+                "maxLogos": 2
+              },
+              {
+                "id": "z5",
+                "viewId": "back",
+                "kind": "image",
+                "label": "Picture",
+                "x": 0.3,
+                "y": 0.1,
+                "width": 0.4,
+                "height": 0.4,
+                "rotation": -10,
+                "required": false,
+                "showWhen": {
+                  "option": "Extras",
+                  "values": [
+                    "Photo"
+                  ]
+                }
+              }
+            ],
+            "palettes": [
+              {
+                "id": "team",
+                "name": "Team",
+                "colors": [
+                  {
+                    "name": "Red",
+                    "hex": "#ff0000"
+                  },
+                  {
+                    "name": "Navy",
+                    "hex": "#001f5b"
+                  }
+                ]
+              }
+            ],
+            "requireLogoRights": true
+          },
+          {}
+        ]
+      ]
+    },
+    "designSummary": {
+      "module": "libs/plugins/design-studio/src/lib/model/design.ts",
+      "args": [
+        [
+          {
+            "name": "Team jersey",
+            "productIds": [
+              "p1",
+              "p2"
+            ],
+            "views": [
+              {
+                "id": "front",
+                "name": "Front",
+                "widthIn": 12,
+                "heightIn": 14,
+                "bleedIn": 0.125,
+                "artworkFileId": "art-front",
+                "artworkByChoice": {
+                  "option": "Color",
+                  "files": {
+                    "Blue": "art-blue",
+                    "Red": "art-red"
+                  }
+                }
+              },
+              {
+                "id": "back",
+                "name": "Back / Rear!",
+                "widthIn": 10,
+                "heightIn": 8,
+                "bleedIn": 0.25,
+                "showWhen": {
+                  "option": "Back print",
+                  "values": [
+                    "Yes"
+                  ]
+                }
+              }
+            ],
+            "zones": [
+              {
+                "id": "z1",
+                "viewId": "front",
+                "kind": "text",
+                "label": "Name",
+                "x": 0.2,
+                "y": 0.1,
+                "width": 0.6,
+                "height": 0.12,
+                "rotation": 0,
+                "required": true,
+                "maxLength": 20,
+                "fonts": [
+                  "Oswald",
+                  "Roboto"
+                ],
+                "outline": true,
+                "paletteId": "team",
+                "defaultColor": "#ff0000",
+                "placeholder": "YOUR NAME"
+              },
+              {
+                "id": "z2",
+                "viewId": "front",
+                "kind": "number",
+                "label": "Number",
+                "x": 0.3,
+                "y": 0.3,
+                "width": 0.4,
+                "height": 0.3,
+                "rotation": 5,
+                "required": false,
+                "maxLength": 3
+              },
+              {
+                "id": "z3",
+                "viewId": "front",
+                "kind": "color",
+                "label": "Body",
+                "x": 0,
+                "y": 0,
+                "width": 1,
+                "height": 1,
+                "rotation": 0,
+                "required": false,
+                "fillTargets": [
+                  "body",
+                  "sleeve"
+                ],
+                "paletteId": "team"
+              },
+              {
+                "id": "z4",
+                "viewId": "back",
+                "kind": "logo",
+                "label": "Sponsor logos",
+                "x": 0.1,
+                "y": 0.6,
+                "width": 0.8,
+                "height": 0.25,
+                "rotation": 0,
+                "required": false,
+                "maxLogos": 2
+              },
+              {
+                "id": "z5",
+                "viewId": "back",
+                "kind": "image",
+                "label": "Picture",
+                "x": 0.3,
+                "y": 0.1,
+                "width": 0.4,
+                "height": 0.4,
+                "rotation": -10,
+                "required": false,
+                "showWhen": {
+                  "option": "Extras",
+                  "values": [
+                    "Photo"
+                  ]
+                }
+              }
+            ],
+            "palettes": [
+              {
+                "id": "team",
+                "name": "Team",
+                "colors": [
+                  {
+                    "name": "Red",
+                    "hex": "#ff0000"
+                  },
+                  {
+                    "name": "Navy",
+                    "hex": "#001f5b"
+                  }
+                ]
+              }
+            ],
+            "requireLogoRights": true
+          },
+          {
+            "templateId": "t1",
+            "productId": "p1",
+            "choices": {
+              "Back print": [
+                "Yes"
+              ],
+              "Color": "Red",
+              "Extras": [
+                "Photo"
+              ]
+            },
+            "values": {
+              "z1": {
+                "text": "GOVER jr",
+                "color": "#001f5b",
+                "font": "Oswald",
+                "outline": "#ff0000"
+              },
+              "z2": {
+                "text": "07"
+              },
+              "z3": {
+                "color": "#001f5b"
+              },
+              "z4": {
+                "fileIds": [
+                  "logo-a",
+                  "logo-b"
+                ]
+              },
+              "z5": {
+                "fileIds": [
+                  "pic-1"
+                ]
+              }
+            },
+            "logoRights": true
+          }
+        ],
+        [
+          {
+            "name": "Team jersey",
+            "productIds": [
+              "p1",
+              "p2"
+            ],
+            "views": [
+              {
+                "id": "front",
+                "name": "Front",
+                "widthIn": 12,
+                "heightIn": 14,
+                "bleedIn": 0.125,
+                "artworkFileId": "art-front",
+                "artworkByChoice": {
+                  "option": "Color",
+                  "files": {
+                    "Blue": "art-blue",
+                    "Red": "art-red"
+                  }
+                }
+              },
+              {
+                "id": "back",
+                "name": "Back / Rear!",
+                "widthIn": 10,
+                "heightIn": 8,
+                "bleedIn": 0.25,
+                "showWhen": {
+                  "option": "Back print",
+                  "values": [
+                    "Yes"
+                  ]
+                }
+              }
+            ],
+            "zones": [
+              {
+                "id": "z1",
+                "viewId": "front",
+                "kind": "text",
+                "label": "Name",
+                "x": 0.2,
+                "y": 0.1,
+                "width": 0.6,
+                "height": 0.12,
+                "rotation": 0,
+                "required": true,
+                "maxLength": 20,
+                "fonts": [
+                  "Oswald",
+                  "Roboto"
+                ],
+                "outline": true,
+                "paletteId": "team",
+                "defaultColor": "#ff0000",
+                "placeholder": "YOUR NAME"
+              },
+              {
+                "id": "z2",
+                "viewId": "front",
+                "kind": "number",
+                "label": "Number",
+                "x": 0.3,
+                "y": 0.3,
+                "width": 0.4,
+                "height": 0.3,
+                "rotation": 5,
+                "required": false,
+                "maxLength": 3
+              },
+              {
+                "id": "z3",
+                "viewId": "front",
+                "kind": "color",
+                "label": "Body",
+                "x": 0,
+                "y": 0,
+                "width": 1,
+                "height": 1,
+                "rotation": 0,
+                "required": false,
+                "fillTargets": [
+                  "body",
+                  "sleeve"
+                ],
+                "paletteId": "team"
+              },
+              {
+                "id": "z4",
+                "viewId": "back",
+                "kind": "logo",
+                "label": "Sponsor logos",
+                "x": 0.1,
+                "y": 0.6,
+                "width": 0.8,
+                "height": 0.25,
+                "rotation": 0,
+                "required": false,
+                "maxLogos": 2
+              },
+              {
+                "id": "z5",
+                "viewId": "back",
+                "kind": "image",
+                "label": "Picture",
+                "x": 0.3,
+                "y": 0.1,
+                "width": 0.4,
+                "height": 0.4,
+                "rotation": -10,
+                "required": false,
+                "showWhen": {
+                  "option": "Extras",
+                  "values": [
+                    "Photo"
+                  ]
+                }
+              }
+            ],
+            "palettes": [
+              {
+                "id": "team",
+                "name": "Team",
+                "colors": [
+                  {
+                    "name": "Red",
+                    "hex": "#ff0000"
+                  },
+                  {
+                    "name": "Navy",
+                    "hex": "#001f5b"
+                  }
+                ]
+              }
+            ],
+            "requireLogoRights": true
+          },
+          {
+            "templateId": "t1",
+            "productId": "p2",
+            "choices": {
+              "Color": "Green"
+            },
+            "values": {
+              "z1": {
+                "text": "Ann"
+              },
+              "z3": {
+                "color": "#ff0000"
+              }
+            },
+            "logoRights": false
+          }
+        ],
+        [
+          {
+            "name": "Team jersey",
+            "productIds": [
+              "p1",
+              "p2"
+            ],
+            "views": [
+              {
+                "id": "front",
+                "name": "Front",
+                "widthIn": 12,
+                "heightIn": 14,
+                "bleedIn": 0.125,
+                "artworkFileId": "art-front",
+                "artworkByChoice": {
+                  "option": "Color",
+                  "files": {
+                    "Blue": "art-blue",
+                    "Red": "art-red"
+                  }
+                }
+              },
+              {
+                "id": "back",
+                "name": "Back / Rear!",
+                "widthIn": 10,
+                "heightIn": 8,
+                "bleedIn": 0.25,
+                "showWhen": {
+                  "option": "Back print",
+                  "values": [
+                    "Yes"
+                  ]
+                }
+              }
+            ],
+            "zones": [
+              {
+                "id": "z1",
+                "viewId": "front",
+                "kind": "text",
+                "label": "Name",
+                "x": 0.2,
+                "y": 0.1,
+                "width": 0.6,
+                "height": 0.12,
+                "rotation": 0,
+                "required": true,
+                "maxLength": 20,
+                "fonts": [
+                  "Oswald",
+                  "Roboto"
+                ],
+                "outline": true,
+                "paletteId": "team",
+                "defaultColor": "#ff0000",
+                "placeholder": "YOUR NAME"
+              },
+              {
+                "id": "z2",
+                "viewId": "front",
+                "kind": "number",
+                "label": "Number",
+                "x": 0.3,
+                "y": 0.3,
+                "width": 0.4,
+                "height": 0.3,
+                "rotation": 5,
+                "required": false,
+                "maxLength": 3
+              },
+              {
+                "id": "z3",
+                "viewId": "front",
+                "kind": "color",
+                "label": "Body",
+                "x": 0,
+                "y": 0,
+                "width": 1,
+                "height": 1,
+                "rotation": 0,
+                "required": false,
+                "fillTargets": [
+                  "body",
+                  "sleeve"
+                ],
+                "paletteId": "team"
+              },
+              {
+                "id": "z4",
+                "viewId": "back",
+                "kind": "logo",
+                "label": "Sponsor logos",
+                "x": 0.1,
+                "y": 0.6,
+                "width": 0.8,
+                "height": 0.25,
+                "rotation": 0,
+                "required": false,
+                "maxLogos": 2
+              },
+              {
+                "id": "z5",
+                "viewId": "back",
+                "kind": "image",
+                "label": "Picture",
+                "x": 0.3,
+                "y": 0.1,
+                "width": 0.4,
+                "height": 0.4,
+                "rotation": -10,
+                "required": false,
+                "showWhen": {
+                  "option": "Extras",
+                  "values": [
+                    "Photo"
+                  ]
+                }
+              }
+            ],
+            "palettes": [
+              {
+                "id": "team",
+                "name": "Team",
+                "colors": [
+                  {
+                    "name": "Red",
+                    "hex": "#ff0000"
+                  },
+                  {
+                    "name": "Navy",
+                    "hex": "#001f5b"
+                  }
+                ]
+              }
+            ],
+            "requireLogoRights": true
+          },
+          {
+            "templateId": "t1",
+            "productId": "p1",
+            "choices": {
+              "Back print": "Yes"
+            },
+            "values": {
+              "z1": {
+                "text": "Bo",
+                "font": "Roboto"
+              },
+              "z4": {
+                "fileIds": [
+                  "logo-a"
+                ]
+              }
+            },
+            "logoRights": false
+          }
+        ],
+        [
+          {
+            "name": "Team jersey",
+            "productIds": [
+              "p1",
+              "p2"
+            ],
+            "views": [
+              {
+                "id": "front",
+                "name": "Front",
+                "widthIn": 12,
+                "heightIn": 14,
+                "bleedIn": 0.125,
+                "artworkFileId": "art-front",
+                "artworkByChoice": {
+                  "option": "Color",
+                  "files": {
+                    "Blue": "art-blue",
+                    "Red": "art-red"
+                  }
+                }
+              },
+              {
+                "id": "back",
+                "name": "Back / Rear!",
+                "widthIn": 10,
+                "heightIn": 8,
+                "bleedIn": 0.25,
+                "showWhen": {
+                  "option": "Back print",
+                  "values": [
+                    "Yes"
+                  ]
+                }
+              }
+            ],
+            "zones": [
+              {
+                "id": "z1",
+                "viewId": "front",
+                "kind": "text",
+                "label": "Name",
+                "x": 0.2,
+                "y": 0.1,
+                "width": 0.6,
+                "height": 0.12,
+                "rotation": 0,
+                "required": true,
+                "maxLength": 20,
+                "fonts": [
+                  "Oswald",
+                  "Roboto"
+                ],
+                "outline": true,
+                "paletteId": "team",
+                "defaultColor": "#ff0000",
+                "placeholder": "YOUR NAME"
+              },
+              {
+                "id": "z2",
+                "viewId": "front",
+                "kind": "number",
+                "label": "Number",
+                "x": 0.3,
+                "y": 0.3,
+                "width": 0.4,
+                "height": 0.3,
+                "rotation": 5,
+                "required": false,
+                "maxLength": 3
+              },
+              {
+                "id": "z3",
+                "viewId": "front",
+                "kind": "color",
+                "label": "Body",
+                "x": 0,
+                "y": 0,
+                "width": 1,
+                "height": 1,
+                "rotation": 0,
+                "required": false,
+                "fillTargets": [
+                  "body",
+                  "sleeve"
+                ],
+                "paletteId": "team"
+              },
+              {
+                "id": "z4",
+                "viewId": "back",
+                "kind": "logo",
+                "label": "Sponsor logos",
+                "x": 0.1,
+                "y": 0.6,
+                "width": 0.8,
+                "height": 0.25,
+                "rotation": 0,
+                "required": false,
+                "maxLogos": 2
+              },
+              {
+                "id": "z5",
+                "viewId": "back",
+                "kind": "image",
+                "label": "Picture",
+                "x": 0.3,
+                "y": 0.1,
+                "width": 0.4,
+                "height": 0.4,
+                "rotation": -10,
+                "required": false,
+                "showWhen": {
+                  "option": "Extras",
+                  "values": [
+                    "Photo"
+                  ]
+                }
+              }
+            ],
+            "palettes": [
+              {
+                "id": "team",
+                "name": "Team",
+                "colors": [
+                  {
+                    "name": "Red",
+                    "hex": "#ff0000"
+                  },
+                  {
+                    "name": "Navy",
+                    "hex": "#001f5b"
+                  }
+                ]
+              }
+            ],
+            "requireLogoRights": true
+          },
+          {
+            "templateId": "t1",
+            "productId": "",
+            "choices": {},
+            "values": {},
+            "logoRights": false
+          }
+        ]
+      ]
+    },
+    "designFonts": {
+      "module": "libs/plugins/design-studio/src/lib/model/print-file.ts",
+      "args": [
+        [
+          {
+            "name": "Team jersey",
+            "productIds": [
+              "p1",
+              "p2"
+            ],
+            "views": [
+              {
+                "id": "front",
+                "name": "Front",
+                "widthIn": 12,
+                "heightIn": 14,
+                "bleedIn": 0.125,
+                "artworkFileId": "art-front",
+                "artworkByChoice": {
+                  "option": "Color",
+                  "files": {
+                    "Blue": "art-blue",
+                    "Red": "art-red"
+                  }
+                }
+              },
+              {
+                "id": "back",
+                "name": "Back / Rear!",
+                "widthIn": 10,
+                "heightIn": 8,
+                "bleedIn": 0.25,
+                "showWhen": {
+                  "option": "Back print",
+                  "values": [
+                    "Yes"
+                  ]
+                }
+              }
+            ],
+            "zones": [
+              {
+                "id": "z1",
+                "viewId": "front",
+                "kind": "text",
+                "label": "Name",
+                "x": 0.2,
+                "y": 0.1,
+                "width": 0.6,
+                "height": 0.12,
+                "rotation": 0,
+                "required": true,
+                "maxLength": 20,
+                "fonts": [
+                  "Oswald",
+                  "Roboto"
+                ],
+                "outline": true,
+                "paletteId": "team",
+                "defaultColor": "#ff0000",
+                "placeholder": "YOUR NAME"
+              },
+              {
+                "id": "z2",
+                "viewId": "front",
+                "kind": "number",
+                "label": "Number",
+                "x": 0.3,
+                "y": 0.3,
+                "width": 0.4,
+                "height": 0.3,
+                "rotation": 5,
+                "required": false,
+                "maxLength": 3
+              },
+              {
+                "id": "z3",
+                "viewId": "front",
+                "kind": "color",
+                "label": "Body",
+                "x": 0,
+                "y": 0,
+                "width": 1,
+                "height": 1,
+                "rotation": 0,
+                "required": false,
+                "fillTargets": [
+                  "body",
+                  "sleeve"
+                ],
+                "paletteId": "team"
+              },
+              {
+                "id": "z4",
+                "viewId": "back",
+                "kind": "logo",
+                "label": "Sponsor logos",
+                "x": 0.1,
+                "y": 0.6,
+                "width": 0.8,
+                "height": 0.25,
+                "rotation": 0,
+                "required": false,
+                "maxLogos": 2
+              },
+              {
+                "id": "z5",
+                "viewId": "back",
+                "kind": "image",
+                "label": "Picture",
+                "x": 0.3,
+                "y": 0.1,
+                "width": 0.4,
+                "height": 0.4,
+                "rotation": -10,
+                "required": false,
+                "showWhen": {
+                  "option": "Extras",
+                  "values": [
+                    "Photo"
+                  ]
+                }
+              }
+            ],
+            "palettes": [
+              {
+                "id": "team",
+                "name": "Team",
+                "colors": [
+                  {
+                    "name": "Red",
+                    "hex": "#ff0000"
+                  },
+                  {
+                    "name": "Navy",
+                    "hex": "#001f5b"
+                  }
+                ]
+              }
+            ],
+            "requireLogoRights": true
+          },
+          {
+            "templateId": "t1",
+            "productId": "p1",
+            "choices": {
+              "Back print": [
+                "Yes"
+              ],
+              "Color": "Red",
+              "Extras": [
+                "Photo"
+              ]
+            },
+            "values": {
+              "z1": {
+                "text": "GOVER jr",
+                "color": "#001f5b",
+                "font": "Oswald",
+                "outline": "#ff0000"
+              },
+              "z2": {
+                "text": "07"
+              },
+              "z3": {
+                "color": "#001f5b"
+              },
+              "z4": {
+                "fileIds": [
+                  "logo-a",
+                  "logo-b"
+                ]
+              },
+              "z5": {
+                "fileIds": [
+                  "pic-1"
+                ]
+              }
+            },
+            "logoRights": true
+          }
+        ],
+        [
+          {
+            "name": "Team jersey",
+            "productIds": [
+              "p1",
+              "p2"
+            ],
+            "views": [
+              {
+                "id": "front",
+                "name": "Front",
+                "widthIn": 12,
+                "heightIn": 14,
+                "bleedIn": 0.125,
+                "artworkFileId": "art-front",
+                "artworkByChoice": {
+                  "option": "Color",
+                  "files": {
+                    "Blue": "art-blue",
+                    "Red": "art-red"
+                  }
+                }
+              },
+              {
+                "id": "back",
+                "name": "Back / Rear!",
+                "widthIn": 10,
+                "heightIn": 8,
+                "bleedIn": 0.25,
+                "showWhen": {
+                  "option": "Back print",
+                  "values": [
+                    "Yes"
+                  ]
+                }
+              }
+            ],
+            "zones": [
+              {
+                "id": "z1",
+                "viewId": "front",
+                "kind": "text",
+                "label": "Name",
+                "x": 0.2,
+                "y": 0.1,
+                "width": 0.6,
+                "height": 0.12,
+                "rotation": 0,
+                "required": true,
+                "maxLength": 20,
+                "fonts": [
+                  "Oswald",
+                  "Roboto"
+                ],
+                "outline": true,
+                "paletteId": "team",
+                "defaultColor": "#ff0000",
+                "placeholder": "YOUR NAME"
+              },
+              {
+                "id": "z2",
+                "viewId": "front",
+                "kind": "number",
+                "label": "Number",
+                "x": 0.3,
+                "y": 0.3,
+                "width": 0.4,
+                "height": 0.3,
+                "rotation": 5,
+                "required": false,
+                "maxLength": 3
+              },
+              {
+                "id": "z3",
+                "viewId": "front",
+                "kind": "color",
+                "label": "Body",
+                "x": 0,
+                "y": 0,
+                "width": 1,
+                "height": 1,
+                "rotation": 0,
+                "required": false,
+                "fillTargets": [
+                  "body",
+                  "sleeve"
+                ],
+                "paletteId": "team"
+              },
+              {
+                "id": "z4",
+                "viewId": "back",
+                "kind": "logo",
+                "label": "Sponsor logos",
+                "x": 0.1,
+                "y": 0.6,
+                "width": 0.8,
+                "height": 0.25,
+                "rotation": 0,
+                "required": false,
+                "maxLogos": 2
+              },
+              {
+                "id": "z5",
+                "viewId": "back",
+                "kind": "image",
+                "label": "Picture",
+                "x": 0.3,
+                "y": 0.1,
+                "width": 0.4,
+                "height": 0.4,
+                "rotation": -10,
+                "required": false,
+                "showWhen": {
+                  "option": "Extras",
+                  "values": [
+                    "Photo"
+                  ]
+                }
+              }
+            ],
+            "palettes": [
+              {
+                "id": "team",
+                "name": "Team",
+                "colors": [
+                  {
+                    "name": "Red",
+                    "hex": "#ff0000"
+                  },
+                  {
+                    "name": "Navy",
+                    "hex": "#001f5b"
+                  }
+                ]
+              }
+            ],
+            "requireLogoRights": true
+          },
+          {
+            "templateId": "t1",
+            "productId": "p2",
+            "choices": {
+              "Color": "Green"
+            },
+            "values": {
+              "z1": {
+                "text": "Ann"
+              },
+              "z3": {
+                "color": "#ff0000"
+              }
+            },
+            "logoRights": false
+          }
+        ],
+        [
+          {
+            "name": "Team jersey",
+            "productIds": [
+              "p1",
+              "p2"
+            ],
+            "views": [
+              {
+                "id": "front",
+                "name": "Front",
+                "widthIn": 12,
+                "heightIn": 14,
+                "bleedIn": 0.125,
+                "artworkFileId": "art-front",
+                "artworkByChoice": {
+                  "option": "Color",
+                  "files": {
+                    "Blue": "art-blue",
+                    "Red": "art-red"
+                  }
+                }
+              },
+              {
+                "id": "back",
+                "name": "Back / Rear!",
+                "widthIn": 10,
+                "heightIn": 8,
+                "bleedIn": 0.25,
+                "showWhen": {
+                  "option": "Back print",
+                  "values": [
+                    "Yes"
+                  ]
+                }
+              }
+            ],
+            "zones": [
+              {
+                "id": "z1",
+                "viewId": "front",
+                "kind": "text",
+                "label": "Name",
+                "x": 0.2,
+                "y": 0.1,
+                "width": 0.6,
+                "height": 0.12,
+                "rotation": 0,
+                "required": true,
+                "maxLength": 20,
+                "fonts": [
+                  "Oswald",
+                  "Roboto"
+                ],
+                "outline": true,
+                "paletteId": "team",
+                "defaultColor": "#ff0000",
+                "placeholder": "YOUR NAME"
+              },
+              {
+                "id": "z2",
+                "viewId": "front",
+                "kind": "number",
+                "label": "Number",
+                "x": 0.3,
+                "y": 0.3,
+                "width": 0.4,
+                "height": 0.3,
+                "rotation": 5,
+                "required": false,
+                "maxLength": 3
+              },
+              {
+                "id": "z3",
+                "viewId": "front",
+                "kind": "color",
+                "label": "Body",
+                "x": 0,
+                "y": 0,
+                "width": 1,
+                "height": 1,
+                "rotation": 0,
+                "required": false,
+                "fillTargets": [
+                  "body",
+                  "sleeve"
+                ],
+                "paletteId": "team"
+              },
+              {
+                "id": "z4",
+                "viewId": "back",
+                "kind": "logo",
+                "label": "Sponsor logos",
+                "x": 0.1,
+                "y": 0.6,
+                "width": 0.8,
+                "height": 0.25,
+                "rotation": 0,
+                "required": false,
+                "maxLogos": 2
+              },
+              {
+                "id": "z5",
+                "viewId": "back",
+                "kind": "image",
+                "label": "Picture",
+                "x": 0.3,
+                "y": 0.1,
+                "width": 0.4,
+                "height": 0.4,
+                "rotation": -10,
+                "required": false,
+                "showWhen": {
+                  "option": "Extras",
+                  "values": [
+                    "Photo"
+                  ]
+                }
+              }
+            ],
+            "palettes": [
+              {
+                "id": "team",
+                "name": "Team",
+                "colors": [
+                  {
+                    "name": "Red",
+                    "hex": "#ff0000"
+                  },
+                  {
+                    "name": "Navy",
+                    "hex": "#001f5b"
+                  }
+                ]
+              }
+            ],
+            "requireLogoRights": true
+          },
+          {
+            "templateId": "t1",
+            "productId": "p1",
+            "choices": {
+              "Back print": "Yes"
+            },
+            "values": {
+              "z1": {
+                "text": "Bo",
+                "font": "Roboto"
+              },
+              "z4": {
+                "fileIds": [
+                  "logo-a"
+                ]
+              }
+            },
+            "logoRights": false
+          }
+        ],
+        [
+          {
+            "name": "Team jersey",
+            "productIds": [
+              "p1",
+              "p2"
+            ],
+            "views": [
+              {
+                "id": "front",
+                "name": "Front",
+                "widthIn": 12,
+                "heightIn": 14,
+                "bleedIn": 0.125,
+                "artworkFileId": "art-front",
+                "artworkByChoice": {
+                  "option": "Color",
+                  "files": {
+                    "Blue": "art-blue",
+                    "Red": "art-red"
+                  }
+                }
+              },
+              {
+                "id": "back",
+                "name": "Back / Rear!",
+                "widthIn": 10,
+                "heightIn": 8,
+                "bleedIn": 0.25,
+                "showWhen": {
+                  "option": "Back print",
+                  "values": [
+                    "Yes"
+                  ]
+                }
+              }
+            ],
+            "zones": [
+              {
+                "id": "z1",
+                "viewId": "front",
+                "kind": "text",
+                "label": "Name",
+                "x": 0.2,
+                "y": 0.1,
+                "width": 0.6,
+                "height": 0.12,
+                "rotation": 0,
+                "required": true,
+                "maxLength": 20,
+                "fonts": [
+                  "Oswald",
+                  "Roboto"
+                ],
+                "outline": true,
+                "paletteId": "team",
+                "defaultColor": "#ff0000",
+                "placeholder": "YOUR NAME"
+              },
+              {
+                "id": "z2",
+                "viewId": "front",
+                "kind": "number",
+                "label": "Number",
+                "x": 0.3,
+                "y": 0.3,
+                "width": 0.4,
+                "height": 0.3,
+                "rotation": 5,
+                "required": false,
+                "maxLength": 3
+              },
+              {
+                "id": "z3",
+                "viewId": "front",
+                "kind": "color",
+                "label": "Body",
+                "x": 0,
+                "y": 0,
+                "width": 1,
+                "height": 1,
+                "rotation": 0,
+                "required": false,
+                "fillTargets": [
+                  "body",
+                  "sleeve"
+                ],
+                "paletteId": "team"
+              },
+              {
+                "id": "z4",
+                "viewId": "back",
+                "kind": "logo",
+                "label": "Sponsor logos",
+                "x": 0.1,
+                "y": 0.6,
+                "width": 0.8,
+                "height": 0.25,
+                "rotation": 0,
+                "required": false,
+                "maxLogos": 2
+              },
+              {
+                "id": "z5",
+                "viewId": "back",
+                "kind": "image",
+                "label": "Picture",
+                "x": 0.3,
+                "y": 0.1,
+                "width": 0.4,
+                "height": 0.4,
+                "rotation": -10,
+                "required": false,
+                "showWhen": {
+                  "option": "Extras",
+                  "values": [
+                    "Photo"
+                  ]
+                }
+              }
+            ],
+            "palettes": [
+              {
+                "id": "team",
+                "name": "Team",
+                "colors": [
+                  {
+                    "name": "Red",
+                    "hex": "#ff0000"
+                  },
+                  {
+                    "name": "Navy",
+                    "hex": "#001f5b"
+                  }
+                ]
+              }
+            ],
+            "requireLogoRights": true
+          },
+          {
+            "templateId": "t1",
+            "productId": "",
+            "choices": {},
+            "values": {},
+            "logoRights": false
+          }
+        ]
+      ]
+    },
+    "zoneLettering": {
+      "module": "libs/plugins/design-studio/src/lib/model/design.ts",
+      "args": [
+        [
+          {
+            "id": "z1",
+            "viewId": "front",
+            "kind": "text",
+            "label": "Name",
+            "x": 0.2,
+            "y": 0.1,
+            "width": 0.6,
+            "height": 0.12,
+            "rotation": 0,
+            "required": true,
+            "maxLength": 20,
+            "fonts": [
+              "Oswald",
+              "Roboto"
+            ],
+            "outline": true,
+            "paletteId": "team",
+            "defaultColor": "#ff0000",
+            "placeholder": "YOUR NAME"
+          },
+          {
+            "text": "A",
+            "font": "Roboto",
+            "color": "#001f5b",
+            "outline": "#ff0000"
+          }
+        ],
+        [
+          {
+            "id": "z1",
+            "viewId": "front",
+            "kind": "text",
+            "label": "Name",
+            "x": 0.2,
+            "y": 0.1,
+            "width": 0.6,
+            "height": 0.12,
+            "rotation": 0,
+            "required": true,
+            "maxLength": 20,
+            "fonts": [
+              "Oswald",
+              "Roboto"
+            ],
+            "outline": true,
+            "paletteId": "team",
+            "defaultColor": "#ff0000",
+            "placeholder": "YOUR NAME"
+          },
+          {
+            "text": "A"
+          }
+        ],
+        [
+          {
+            "id": "z2",
+            "viewId": "front",
+            "kind": "number",
+            "label": "Number",
+            "x": 0.3,
+            "y": 0.3,
+            "width": 0.4,
+            "height": 0.3,
+            "rotation": 5,
+            "required": false,
+            "maxLength": 3
+          },
+          {
+            "text": "7"
+          }
+        ]
+      ]
+    },
+    "nestSvg": {
+      "module": "libs/plugins/design-studio/src/lib/model/print-file.ts",
+      "args": [
+        [
+          "<?xml version=\"1.0\"?><!DOCTYPE svg><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\" viewBox=\"0 0 100 50\"><path id=\"body\" fill=\"#fff\" d=\"M0 0h10\"/><g id=\"sleeve\" style=\"fill:#000\"><path id=\"sleeve-l\" d=\"M1 1\"/></g><rect id=\"other\"/></svg>",
+          {
+            "x": 1,
+            "y": 2,
+            "width": 3,
+            "height": 4
+          },
+          "meet"
+        ],
+        [
+          "<svg width=\"20\" height=\"20\"><circle id=\"body\" r=\"5\"/></svg>",
+          {
+            "x": 0.5,
+            "y": 0.25,
+            "width": 2,
+            "height": 2
+          },
+          "slice"
+        ],
+        [
+          "<?xml version=\"1.0\"?><!DOCTYPE svg><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\" viewBox=\"0 0 100 50\"><path id=\"body\" fill=\"#fff\" d=\"M0 0h10\"/><g id=\"sleeve\" style=\"fill:#000\"><path id=\"sleeve-l\" d=\"M1 1\"/></g><rect id=\"other\"/></svg>",
+          {
+            "x": 0,
+            "y": 0,
+            "width": 1,
+            "height": 1
+          },
+          "none"
+        ],
+        [
+          "not svg",
+          {
+            "x": 0,
+            "y": 0,
+            "width": 1,
+            "height": 1
+          },
+          "meet"
+        ]
+      ]
+    },
+    "recolorSvg": {
+      "module": "libs/plugins/design-studio/src/lib/model/recolor.ts",
+      "args": [
+        [
+          "<?xml version=\"1.0\"?><!DOCTYPE svg><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\" viewBox=\"0 0 100 50\"><path id=\"body\" fill=\"#fff\" d=\"M0 0h10\"/><g id=\"sleeve\" style=\"fill:#000\"><path id=\"sleeve-l\" d=\"M1 1\"/></g><rect id=\"other\"/></svg>",
+          {
+            "body": "#ff0000",
+            "sleeve": "#001f5b"
+          }
+        ],
+        [
+          "<svg width=\"20\" height=\"20\"><circle id=\"body\" r=\"5\"/></svg>",
+          {}
+        ],
+        [
+          "<svg width=\"20\" height=\"20\"><circle id=\"body\" r=\"5\"/></svg>",
+          {
+            "body": "#00ff00",
+            "missing": "#000000"
+          }
+        ]
+      ]
+    },
+    "safeFileName": {
+      "module": "libs/plugins/design-studio/src/lib/model/print-file.ts",
+      "args": [
+        [
+          "Order #1001, Team jersey Front"
+        ],
+        [
+          "  ***  "
+        ],
+        [
+          "Back / Rear!"
+        ],
+        [
+          "ünïcødé name.png"
+        ],
+        [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ]
+      ]
+    },
+    "crc32": {
+      "module": "libs/plugins/design-studio/src/lib/model/zip.ts",
+      "args": [
+        [
+          []
+        ],
+        [
+          [
+            104,
+            101,
+            108,
+            108,
+            111
+          ]
+        ],
+        [
+          [
+            0,
+            255,
+            128,
+            7,
+            42,
+            13,
+            10
+          ]
+        ]
+      ]
+    },
+    "viewPrintSvg": {
+      "module": "libs/plugins/design-studio/src/lib/model/print-file.ts",
+      "args": [
+        [
+          {
+            "template": {
+              "name": "Team jersey",
+              "productIds": [
+                "p1",
+                "p2"
+              ],
+              "views": [
+                {
+                  "id": "front",
+                  "name": "Front",
+                  "widthIn": 12,
+                  "heightIn": 14,
+                  "bleedIn": 0.125,
+                  "artworkFileId": "art-front",
+                  "artworkByChoice": {
+                    "option": "Color",
+                    "files": {
+                      "Blue": "art-blue",
+                      "Red": "art-red"
+                    }
+                  }
+                },
+                {
+                  "id": "back",
+                  "name": "Back / Rear!",
+                  "widthIn": 10,
+                  "heightIn": 8,
+                  "bleedIn": 0.25,
+                  "showWhen": {
+                    "option": "Back print",
+                    "values": [
+                      "Yes"
+                    ]
+                  }
+                }
+              ],
+              "zones": [
+                {
+                  "id": "z1",
+                  "viewId": "front",
+                  "kind": "text",
+                  "label": "Name",
+                  "x": 0.2,
+                  "y": 0.1,
+                  "width": 0.6,
+                  "height": 0.12,
+                  "rotation": 0,
+                  "required": true,
+                  "maxLength": 20,
+                  "fonts": [
+                    "Oswald",
+                    "Roboto"
+                  ],
+                  "outline": true,
+                  "paletteId": "team",
+                  "defaultColor": "#ff0000",
+                  "placeholder": "YOUR NAME"
+                },
+                {
+                  "id": "z2",
+                  "viewId": "front",
+                  "kind": "number",
+                  "label": "Number",
+                  "x": 0.3,
+                  "y": 0.3,
+                  "width": 0.4,
+                  "height": 0.3,
+                  "rotation": 5,
+                  "required": false,
+                  "maxLength": 3
+                },
+                {
+                  "id": "z3",
+                  "viewId": "front",
+                  "kind": "color",
+                  "label": "Body",
+                  "x": 0,
+                  "y": 0,
+                  "width": 1,
+                  "height": 1,
+                  "rotation": 0,
+                  "required": false,
+                  "fillTargets": [
+                    "body",
+                    "sleeve"
+                  ],
+                  "paletteId": "team"
+                },
+                {
+                  "id": "z4",
+                  "viewId": "back",
+                  "kind": "logo",
+                  "label": "Sponsor logos",
+                  "x": 0.1,
+                  "y": 0.6,
+                  "width": 0.8,
+                  "height": 0.25,
+                  "rotation": 0,
+                  "required": false,
+                  "maxLogos": 2
+                },
+                {
+                  "id": "z5",
+                  "viewId": "back",
+                  "kind": "image",
+                  "label": "Picture",
+                  "x": 0.3,
+                  "y": 0.1,
+                  "width": 0.4,
+                  "height": 0.4,
+                  "rotation": -10,
+                  "required": false,
+                  "showWhen": {
+                    "option": "Extras",
+                    "values": [
+                      "Photo"
+                    ]
+                  }
+                }
+              ],
+              "palettes": [
+                {
+                  "id": "team",
+                  "name": "Team",
+                  "colors": [
+                    {
+                      "name": "Red",
+                      "hex": "#ff0000"
+                    },
+                    {
+                      "name": "Navy",
+                      "hex": "#001f5b"
+                    }
+                  ]
+                }
+              ],
+              "requireLogoRights": true
+            },
+            "design": {
+              "templateId": "t1",
+              "productId": "p1",
+              "choices": {
+                "Back print": [
+                  "Yes"
+                ],
+                "Color": "Red",
+                "Extras": [
+                  "Photo"
+                ]
+              },
+              "values": {
+                "z1": {
+                  "text": "GOVER jr",
+                  "color": "#001f5b",
+                  "font": "Oswald",
+                  "outline": "#ff0000"
+                },
+                "z2": {
+                  "text": "07"
+                },
+                "z3": {
+                  "color": "#001f5b"
+                },
+                "z4": {
+                  "fileIds": [
+                    "logo-a",
+                    "logo-b"
+                  ]
+                },
+                "z5": {
+                  "fileIds": [
+                    "pic-1"
+                  ]
+                }
+              },
+              "logoRights": true
+            },
+            "view": {
+              "id": "front",
+              "name": "Front",
+              "widthIn": 12,
+              "heightIn": 14,
+              "bleedIn": 0.125,
+              "artworkFileId": "art-front",
+              "artworkByChoice": {
+                "option": "Color",
+                "files": {
+                  "Blue": "art-blue",
+                  "Red": "art-red"
+                }
+              }
+            },
+            "artwork": {
+              "kind": "svg",
+              "text": "<?xml version=\"1.0\"?><!DOCTYPE svg><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"50\" viewBox=\"0 0 100 50\"><path id=\"body\" fill=\"#fff\" d=\"M0 0h10\"/><g id=\"sleeve\" style=\"fill:#000\"><path id=\"sleeve-l\" d=\"M1 1\"/></g><rect id=\"other\"/></svg>"
+            },
+            "files": {
+              "logo-a": {
+                "kind": "raster",
+                "dataUrl": "data:image/png;base64,iVBORw0KGgo="
+              },
+              "logo-b": {
+                "kind": "svg",
+                "text": "<svg width=\"20\" height=\"20\"><circle id=\"body\" r=\"5\"/></svg>"
+              },
+              "pic-1": {
+                "kind": "raster",
+                "dataUrl": "data:image/jpeg;base64,/9j/4AAQ"
+              }
+            }
+          }
+        ],
+        [
+          {
+            "template": {
+              "name": "Team jersey",
+              "productIds": [
+                "p1",
+                "p2"
+              ],
+              "views": [
+                {
+                  "id": "front",
+                  "name": "Front",
+                  "widthIn": 12,
+                  "heightIn": 14,
+                  "bleedIn": 0.125,
+                  "artworkFileId": "art-front",
+                  "artworkByChoice": {
+                    "option": "Color",
+                    "files": {
+                      "Blue": "art-blue",
+                      "Red": "art-red"
+                    }
+                  }
+                },
+                {
+                  "id": "back",
+                  "name": "Back / Rear!",
+                  "widthIn": 10,
+                  "heightIn": 8,
+                  "bleedIn": 0.25,
+                  "showWhen": {
+                    "option": "Back print",
+                    "values": [
+                      "Yes"
+                    ]
+                  }
+                }
+              ],
+              "zones": [
+                {
+                  "id": "z1",
+                  "viewId": "front",
+                  "kind": "text",
+                  "label": "Name",
+                  "x": 0.2,
+                  "y": 0.1,
+                  "width": 0.6,
+                  "height": 0.12,
+                  "rotation": 0,
+                  "required": true,
+                  "maxLength": 20,
+                  "fonts": [
+                    "Oswald",
+                    "Roboto"
+                  ],
+                  "outline": true,
+                  "paletteId": "team",
+                  "defaultColor": "#ff0000",
+                  "placeholder": "YOUR NAME"
+                },
+                {
+                  "id": "z2",
+                  "viewId": "front",
+                  "kind": "number",
+                  "label": "Number",
+                  "x": 0.3,
+                  "y": 0.3,
+                  "width": 0.4,
+                  "height": 0.3,
+                  "rotation": 5,
+                  "required": false,
+                  "maxLength": 3
+                },
+                {
+                  "id": "z3",
+                  "viewId": "front",
+                  "kind": "color",
+                  "label": "Body",
+                  "x": 0,
+                  "y": 0,
+                  "width": 1,
+                  "height": 1,
+                  "rotation": 0,
+                  "required": false,
+                  "fillTargets": [
+                    "body",
+                    "sleeve"
+                  ],
+                  "paletteId": "team"
+                },
+                {
+                  "id": "z4",
+                  "viewId": "back",
+                  "kind": "logo",
+                  "label": "Sponsor logos",
+                  "x": 0.1,
+                  "y": 0.6,
+                  "width": 0.8,
+                  "height": 0.25,
+                  "rotation": 0,
+                  "required": false,
+                  "maxLogos": 2
+                },
+                {
+                  "id": "z5",
+                  "viewId": "back",
+                  "kind": "image",
+                  "label": "Picture",
+                  "x": 0.3,
+                  "y": 0.1,
+                  "width": 0.4,
+                  "height": 0.4,
+                  "rotation": -10,
+                  "required": false,
+                  "showWhen": {
+                    "option": "Extras",
+                    "values": [
+                      "Photo"
+                    ]
+                  }
+                }
+              ],
+              "palettes": [
+                {
+                  "id": "team",
+                  "name": "Team",
+                  "colors": [
+                    {
+                      "name": "Red",
+                      "hex": "#ff0000"
+                    },
+                    {
+                      "name": "Navy",
+                      "hex": "#001f5b"
+                    }
+                  ]
+                }
+              ],
+              "requireLogoRights": true
+            },
+            "design": {
+              "templateId": "t1",
+              "productId": "p1",
+              "choices": {
+                "Back print": [
+                  "Yes"
+                ],
+                "Color": "Red",
+                "Extras": [
+                  "Photo"
+                ]
+              },
+              "values": {
+                "z1": {
+                  "text": "GOVER jr",
+                  "color": "#001f5b",
+                  "font": "Oswald",
+                  "outline": "#ff0000"
+                },
+                "z2": {
+                  "text": "07"
+                },
+                "z3": {
+                  "color": "#001f5b"
+                },
+                "z4": {
+                  "fileIds": [
+                    "logo-a",
+                    "logo-b"
+                  ]
+                },
+                "z5": {
+                  "fileIds": [
+                    "pic-1"
+                  ]
+                }
+              },
+              "logoRights": true
+            },
+            "view": {
+              "id": "back",
+              "name": "Back / Rear!",
+              "widthIn": 10,
+              "heightIn": 8,
+              "bleedIn": 0.25,
+              "showWhen": {
+                "option": "Back print",
+                "values": [
+                  "Yes"
+                ]
+              }
+            },
+            "artwork": {
+              "kind": "raster",
+              "dataUrl": "data:image/png;base64,AAAA"
+            },
+            "files": {
+              "logo-a": {
+                "kind": "raster",
+                "dataUrl": "data:image/png;base64,iVBORw0KGgo="
+              },
+              "logo-b": {
+                "kind": "svg",
+                "text": "<svg width=\"20\" height=\"20\"><circle id=\"body\" r=\"5\"/></svg>"
+              },
+              "pic-1": {
+                "kind": "raster",
+                "dataUrl": "data:image/jpeg;base64,/9j/4AAQ"
+              }
+            }
+          }
+        ],
+        [
+          {
+            "template": {
+              "name": "Team jersey",
+              "productIds": [
+                "p1",
+                "p2"
+              ],
+              "views": [
+                {
+                  "id": "front",
+                  "name": "Front",
+                  "widthIn": 12,
+                  "heightIn": 14,
+                  "bleedIn": 0.125,
+                  "artworkFileId": "art-front",
+                  "artworkByChoice": {
+                    "option": "Color",
+                    "files": {
+                      "Blue": "art-blue",
+                      "Red": "art-red"
+                    }
+                  }
+                },
+                {
+                  "id": "back",
+                  "name": "Back / Rear!",
+                  "widthIn": 10,
+                  "heightIn": 8,
+                  "bleedIn": 0.25,
+                  "showWhen": {
+                    "option": "Back print",
+                    "values": [
+                      "Yes"
+                    ]
+                  }
+                }
+              ],
+              "zones": [
+                {
+                  "id": "z1",
+                  "viewId": "front",
+                  "kind": "text",
+                  "label": "Name",
+                  "x": 0.2,
+                  "y": 0.1,
+                  "width": 0.6,
+                  "height": 0.12,
+                  "rotation": 0,
+                  "required": true,
+                  "maxLength": 20,
+                  "fonts": [
+                    "Oswald",
+                    "Roboto"
+                  ],
+                  "outline": true,
+                  "paletteId": "team",
+                  "defaultColor": "#ff0000",
+                  "placeholder": "YOUR NAME"
+                },
+                {
+                  "id": "z2",
+                  "viewId": "front",
+                  "kind": "number",
+                  "label": "Number",
+                  "x": 0.3,
+                  "y": 0.3,
+                  "width": 0.4,
+                  "height": 0.3,
+                  "rotation": 5,
+                  "required": false,
+                  "maxLength": 3
+                },
+                {
+                  "id": "z3",
+                  "viewId": "front",
+                  "kind": "color",
+                  "label": "Body",
+                  "x": 0,
+                  "y": 0,
+                  "width": 1,
+                  "height": 1,
+                  "rotation": 0,
+                  "required": false,
+                  "fillTargets": [
+                    "body",
+                    "sleeve"
+                  ],
+                  "paletteId": "team"
+                },
+                {
+                  "id": "z4",
+                  "viewId": "back",
+                  "kind": "logo",
+                  "label": "Sponsor logos",
+                  "x": 0.1,
+                  "y": 0.6,
+                  "width": 0.8,
+                  "height": 0.25,
+                  "rotation": 0,
+                  "required": false,
+                  "maxLogos": 2
+                },
+                {
+                  "id": "z5",
+                  "viewId": "back",
+                  "kind": "image",
+                  "label": "Picture",
+                  "x": 0.3,
+                  "y": 0.1,
+                  "width": 0.4,
+                  "height": 0.4,
+                  "rotation": -10,
+                  "required": false,
+                  "showWhen": {
+                    "option": "Extras",
+                    "values": [
+                      "Photo"
+                    ]
+                  }
+                }
+              ],
+              "palettes": [
+                {
+                  "id": "team",
+                  "name": "Team",
+                  "colors": [
+                    {
+                      "name": "Red",
+                      "hex": "#ff0000"
+                    },
+                    {
+                      "name": "Navy",
+                      "hex": "#001f5b"
+                    }
+                  ]
+                }
+              ],
+              "requireLogoRights": true
+            },
+            "design": {
+              "templateId": "t1",
+              "productId": "p1",
+              "choices": {},
+              "values": {},
+              "logoRights": false
+            },
+            "view": {
+              "id": "front",
+              "name": "Front",
+              "widthIn": 12,
+              "heightIn": 14,
+              "bleedIn": 0.125,
+              "artworkFileId": "art-front",
+              "artworkByChoice": {
+                "option": "Color",
+                "files": {
+                  "Blue": "art-blue",
+                  "Red": "art-red"
+                }
+              }
+            },
+            "artwork": {
+              "kind": "svg",
+              "text": "<svg width=\"20\" height=\"20\"><circle id=\"body\" r=\"5\"/></svg>"
+            },
+            "files": {}
+          }
+        ]
+      ]
+    },
     "formatOrderNumber": {
       "module": "libs/plugins/commerce/src/lib/model/commerce-orders.ts",
       "args": [
@@ -9152,6 +12876,433 @@
           {
             "lift": -0.125,
             "confidence": 0.2
+          }
+        ]
+      ]
+    },
+    "isInThreadEmailStep": {
+      "module": "libs/plugins/outreach/src/lib/engine/sequence-validation.ts",
+      "args": [
+        [
+          [
+            {
+              "id": "a",
+              "kind": "email",
+              "delayBusinessDays": 0,
+              "subject": "Hi",
+              "replyInThread": false,
+              "body": "Hi",
+              "templateId": null
+            },
+            {
+              "id": "b",
+              "kind": "task",
+              "taskKind": "call",
+              "title": "Call them",
+              "delayBusinessDays": 1
+            },
+            {
+              "id": "c",
+              "kind": "email",
+              "delayBusinessDays": 3,
+              "subject": "",
+              "replyInThread": true,
+              "body": "Again",
+              "templateId": null
+            },
+            {
+              "id": "d",
+              "kind": "email",
+              "delayBusinessDays": 2,
+              "subject": "New angle",
+              "replyInThread": false,
+              "body": "Fresh",
+              "templateId": null
+            }
+          ],
+          0
+        ],
+        [
+          [
+            {
+              "id": "a",
+              "kind": "email",
+              "delayBusinessDays": 0,
+              "subject": "Hi",
+              "replyInThread": false,
+              "body": "Hi",
+              "templateId": null
+            },
+            {
+              "id": "b",
+              "kind": "task",
+              "taskKind": "call",
+              "title": "Call them",
+              "delayBusinessDays": 1
+            },
+            {
+              "id": "c",
+              "kind": "email",
+              "delayBusinessDays": 3,
+              "subject": "",
+              "replyInThread": true,
+              "body": "Again",
+              "templateId": null
+            },
+            {
+              "id": "d",
+              "kind": "email",
+              "delayBusinessDays": 2,
+              "subject": "New angle",
+              "replyInThread": false,
+              "body": "Fresh",
+              "templateId": null
+            }
+          ],
+          1
+        ],
+        [
+          [
+            {
+              "id": "a",
+              "kind": "email",
+              "delayBusinessDays": 0,
+              "subject": "Hi",
+              "replyInThread": false,
+              "body": "Hi",
+              "templateId": null
+            },
+            {
+              "id": "b",
+              "kind": "task",
+              "taskKind": "call",
+              "title": "Call them",
+              "delayBusinessDays": 1
+            },
+            {
+              "id": "c",
+              "kind": "email",
+              "delayBusinessDays": 3,
+              "subject": "",
+              "replyInThread": true,
+              "body": "Again",
+              "templateId": null
+            },
+            {
+              "id": "d",
+              "kind": "email",
+              "delayBusinessDays": 2,
+              "subject": "New angle",
+              "replyInThread": false,
+              "body": "Fresh",
+              "templateId": null
+            }
+          ],
+          2
+        ],
+        [
+          [
+            {
+              "id": "a",
+              "kind": "email",
+              "delayBusinessDays": 0,
+              "subject": "Hi",
+              "replyInThread": false,
+              "body": "Hi",
+              "templateId": null
+            },
+            {
+              "id": "b",
+              "kind": "task",
+              "taskKind": "call",
+              "title": "Call them",
+              "delayBusinessDays": 1
+            },
+            {
+              "id": "c",
+              "kind": "email",
+              "delayBusinessDays": 3,
+              "subject": "",
+              "replyInThread": true,
+              "body": "Again",
+              "templateId": null
+            },
+            {
+              "id": "d",
+              "kind": "email",
+              "delayBusinessDays": 2,
+              "subject": "New angle",
+              "replyInThread": false,
+              "body": "Fresh",
+              "templateId": null
+            }
+          ],
+          3
+        ],
+        [
+          [
+            {
+              "id": "a",
+              "kind": "email",
+              "delayBusinessDays": 0,
+              "subject": "Hi",
+              "replyInThread": false,
+              "body": "Hi",
+              "templateId": null
+            },
+            {
+              "id": "b",
+              "kind": "task",
+              "taskKind": "call",
+              "title": "Call them",
+              "delayBusinessDays": 1
+            },
+            {
+              "id": "c",
+              "kind": "email",
+              "delayBusinessDays": 3,
+              "subject": "",
+              "replyInThread": true,
+              "body": "Again",
+              "templateId": null
+            },
+            {
+              "id": "d",
+              "kind": "email",
+              "delayBusinessDays": 2,
+              "subject": "New angle",
+              "replyInThread": false,
+              "body": "Fresh",
+              "templateId": null
+            }
+          ],
+          2,
+          2
+        ],
+        [
+          [
+            {
+              "id": "a",
+              "kind": "email",
+              "delayBusinessDays": 0,
+              "subject": "Hi",
+              "replyInThread": false,
+              "body": "Hi",
+              "templateId": null
+            },
+            {
+              "id": "b",
+              "kind": "task",
+              "taskKind": "call",
+              "title": "Call them",
+              "delayBusinessDays": 1
+            },
+            {
+              "id": "c",
+              "kind": "email",
+              "delayBusinessDays": 3,
+              "subject": "",
+              "replyInThread": true,
+              "body": "Again",
+              "templateId": null
+            },
+            {
+              "id": "d",
+              "kind": "email",
+              "delayBusinessDays": 2,
+              "subject": "New angle",
+              "replyInThread": false,
+              "body": "Fresh",
+              "templateId": null
+            }
+          ],
+          3,
+          2
+        ],
+        [
+          [
+            {
+              "id": "a",
+              "kind": "email",
+              "delayBusinessDays": 0,
+              "subject": "Hi",
+              "replyInThread": false,
+              "body": "Hi",
+              "templateId": null
+            },
+            {
+              "id": "b",
+              "kind": "task",
+              "taskKind": "call",
+              "title": "Call them",
+              "delayBusinessDays": 1
+            },
+            {
+              "id": "c",
+              "kind": "email",
+              "delayBusinessDays": 3,
+              "subject": "",
+              "replyInThread": true,
+              "body": "Again",
+              "templateId": null
+            },
+            {
+              "id": "d",
+              "kind": "email",
+              "delayBusinessDays": 2,
+              "subject": "New angle",
+              "replyInThread": false,
+              "body": "Fresh",
+              "templateId": null
+            }
+          ],
+          9
+        ],
+        [
+          null,
+          0
+        ]
+      ]
+    },
+    "posReaderSplashArtworkProblem": {
+      "module": "libs/plugins/commerce/src/lib/model/pos-reader-splash.ts",
+      "args": [
+        [
+          {
+            "contentType": "image/png",
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        [
+          {
+            "contentType": "image/webp",
+            "width": 2160,
+            "height": 3840
+          }
+        ],
+        [
+          {
+            "contentType": "image/gif",
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        [
+          {
+            "contentType": "image/png",
+            "bytes": 15000001,
+            "width": 1080,
+            "height": 1920
+          }
+        ],
+        [
+          {
+            "contentType": null,
+            "width": 0,
+            "height": 0
+          }
+        ],
+        [
+          {
+            "contentType": "image/jpeg",
+            "width": 1920,
+            "height": 1080
+          }
+        ],
+        [
+          {
+            "contentType": "image/jpeg",
+            "width": 720,
+            "height": 1280
+          }
+        ],
+        [
+          {
+            "contentType": "image/jpeg",
+            "width": 1085,
+            "height": 1920
+          }
+        ],
+        [
+          {
+            "width": 1100,
+            "height": 1960
+          }
+        ]
+      ]
+    },
+    "validateOutreachCuratedStep": {
+      "module": "libs/plugins/outreach/src/lib/engine/sequence-validation.ts",
+      "args": [
+        [
+          {
+            "subject": "Quick idea",
+            "body": "Hi there, worth a look?",
+            "startsThread": true
+          },
+          "stepOverrides.0"
+        ],
+        [
+          {
+            "subject": "Re: Quick idea",
+            "body": "Hi",
+            "startsThread": true
+          },
+          "stepOverrides.2"
+        ],
+        [
+          {
+            "subject": "Fwd: RE: hello",
+            "body": "Hi",
+            "startsThread": true
+          }
+        ],
+        [
+          {
+            "subject": "   ",
+            "body": "  ",
+            "startsThread": true
+          },
+          "stepOverrides.1"
+        ],
+        [
+          {
+            "subject": null,
+            "body": "Two links https://a.example.com and https://b.example.com.",
+            "startsThread": false
+          },
+          "stepOverrides.3"
+        ],
+        [
+          {
+            "subject": "20% off this week",
+            "body": "**Bold** and a [link](https://x.example.com) for a limited time",
+            "startsThread": true
+          },
+          "stepOverrides.0"
+        ],
+        [
+          {
+            "subject": "Hi {{contact.nickname}}",
+            "body": "Hello {{contact.firstName}}, {{enrollment.personalLine}} {{bogus.field}}",
+            "startsThread": true
+          },
+          "stepOverrides.0"
+        ],
+        [
+          {
+            "subject": "Ignored when in the thread",
+            "body": "Short answer (see https://aglyn.com/pricing).",
+            "startsThread": false
+          },
+          "stepOverrides.2"
+        ],
+        [
+          {
+            "subject": "Join our next cohort",
+            "body": "<p>Hi</p>",
+            "startsThread": true
           }
         ]
       ]
