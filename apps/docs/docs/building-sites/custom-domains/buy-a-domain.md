@@ -17,7 +17,8 @@ your workspace holds is listed on its **Domains** page — see
 
 :::info Plan availability
 **Starter and above.** On Free, the card says domains can be bought on the Starter
-plan and above, with a **See plans** button.
+plan and above, with a **See plans** button. Once your workspace is on a paid plan you
+can buy a domain straight away; there is no waiting period after your first payment.
 :::
 
 ## Steps {#steps}
@@ -72,7 +73,7 @@ arrives, check your spam folder, then contact support.
 
 | What you see | What it means |
 | --- | --- |
-| A notice above the search | Something has to happen before your workspace can buy a domain, and the notice says what — for example, only a member who manages billing can buy, or your first plan payment hasn't cleared yet. |
+| A notice above the search | Something has to happen before your workspace can buy a domain, and the notice says what — for example, only a member who manages billing can buy, or buying is paused while a payment review is open. |
 | "The price changed a moment ago" | The registrar's price moved while you were filling in the form. The dialog shows the new price; press buy again if you still want it. |
 | "That name was just taken" | Someone else registered it first. Pick another. |
 | An email saying we couldn't register it | The registrar couldn't complete the registration. Any charge was refunded automatically. |
