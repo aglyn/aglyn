@@ -44,11 +44,17 @@ export interface DesignViewSwitcherProps extends Rest {
   size?: ButtonSize
   /** Buttons share the row's width. */
   fullWidth?: boolean
+  /**
+   * The words on a first button that shows every side at once, such as
+   * "All" (AGL-4312). Empty, there is no such button.
+   */
+  allLabel?: string
 }
 
 /** View Switcher (AGL-4288): one button per view the shopper's choices show. */
 export const DesignViewSwitcher = forwardRef<HTMLDivElement, DesignViewSwitcherProps>((props, ref) => {
-  const { selectedVariant = 'contained', otherVariant = 'outlined', size = 'small', fullWidth = false, ...rest } = props
+  const { selectedVariant = 'contained', otherVariant = 'outlined', size = 'small', fullWidth = false, allLabel, ...rest } = props
+  const all = typeof allLabel === 'string' ? allLabel.trim() : ''
   const studio = useStudio()
   const views = studio?.views ?? []
   const shown = studioWaiting(studio) ? [] : showsSample(studio) && !views.length ? [{ id: 'front', name: 'Front' }, { id: 'back', name: 'Back' }] : views
@@ -57,8 +63,20 @@ export const DesignViewSwitcher = forwardRef<HTMLDivElement, DesignViewSwitcherP
     <Box ref={rootRef} {...rest}>
       {/* Buttons, not a toggle group: a site's host shares the basic parts only. */}
       <Stack direction="row" spacing={1} role="group" aria-label="Which side to design" sx={{ flexWrap: 'wrap', gap: 1 }}>
+        {all && shown.length > 1 && (
+          <Button
+            size={size}
+            variant={studio?.showingAll ? selectedVariant : otherVariant}
+            sx={fullWidth ? { flex: '1 1 0' } : undefined}
+            aria-pressed={!!studio?.showingAll}
+            onClick={() => studio?.showAll()}
+          >
+            {all}
+          </Button>
+        )}
         {shown.map((view) => {
-          const current = (studio?.view?.id ?? 'front') === view.id
+          // With an All button, no single side is lit while every side shows.
+          const current = !(all && studio?.showingAll) && (studio?.view?.id ?? 'front') === view.id
           return (
             <Button
               key={view.id}

@@ -96,6 +96,13 @@ export interface StudioState {
   views: DesignView[]
   view: DesignView | null
   setView(viewId: string): void
+  /**
+   * Every side at once (AGL-4312): true until the shopper picks one side on a
+   * View Switcher, and again after its All button. Previews set to follow the
+   * side buttons read it; the view in front stays as it was.
+   */
+  showingAll: boolean
+  showAll(): void
   design: DesignData | null
   setZoneValue(zoneId: string, value: DesignZoneValue): void
   setLogoRights(confirmed: boolean): void
