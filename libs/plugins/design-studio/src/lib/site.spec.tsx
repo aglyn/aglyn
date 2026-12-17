@@ -41,6 +41,8 @@ function studio(overrides: Partial<StudioState> = {}): StudioState {
     views: [],
     view: null,
     setView: jest.fn(),
+    showingAll: true,
+    showAll: jest.fn(),
     design: null,
     setZoneValue: jest.fn(),
     setLogoRights: jest.fn(),

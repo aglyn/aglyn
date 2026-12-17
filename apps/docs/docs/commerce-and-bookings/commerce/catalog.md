@@ -176,6 +176,18 @@ the block in the Besigner and set **Show choices as** to **Picture cards**.
   option such as "How many" with values like "24 to 99" and "100 or more", and
   give each variant its own price.
 
+Three settings on the **Choices** element change how the cards look:
+
+- **Card pictures**: **Fill the frame** (some of the picture may be cut off),
+  or **Show the whole picture** on a light tint, for things like a whole
+  jersey or a sign.
+- **Show prices on cards**: turn it off when every choice costs the same and
+  the price shows elsewhere on the page.
+- **Group by first word**: for choices named like *Nova Black Out* and
+  *Strike Sapphire*. A button for each first word (*Nova*, *Strike*) sits
+  over the cards of the one picked, and each card is named by the rest
+  (*Black Out*). The order still reads the whole name.
+
 Picture cards change only how the choices look. The cart and checkout price
 them the same way, and **Add to cart** and **Buy now** work as before.
 

@@ -145,9 +145,25 @@ export function addOnPriceLabel(
   return cents > 0 ? `+${formatCents(cents)}` : 'No extra charge'
 }
 
+/**
+ * A choice's name split at its first word (AGL-4312): "Nova Black Out" is
+ * the family "Nova" and the card "Black Out". A one-word name is both.
+ */
+export function splitFirstWord(value: string): { family: string; rest: string } {
+  const clean = value.trim().replace(/\s+/g, ' ')
+  const at = clean.indexOf(' ')
+  return at < 0 ? { family: clean, rest: clean } : { family: clean.slice(0, at), rest: clean.slice(at + 1) }
+}
+
+/** The families of an option's values, in their first-seen order. */
+export function firstWordFamilies(values: readonly string[]): string[] {
+  return [...new Set(values.map((value) => splitFirstWord(value).family))]
+}
+
 interface ChoiceCardProps {
   name: string
-  price: string
+  /** Absent: the card shows no price (AGL-4312). */
+  price?: string
   note?: string
   imageUrl?: string
   selected: boolean
@@ -158,11 +174,13 @@ interface ChoiceCardProps {
   /** The owner's tag on the card: "Most popular". */
   tag?: string
   includes?: readonly string[]
+  /** `contain` shows the whole picture on a tint; `cover` (the default) fills the frame. */
+  pictureFit?: 'cover' | 'contain'
 }
 
 /** One card: picture, name, price and note, pressed to pick; a combo's contents fold out below. */
 function ChoiceCard(props: ChoiceCardProps) {
-  const { name, price, note, imageUrl, selected, disabled, role, onPress, badge, tag, includes } = props
+  const { name, price, note, imageUrl, selected, disabled, role, onPress, badge, tag, includes, pictureFit = 'cover' } = props
   const { hostId } = Aglyn.useSite()
   const [open, setOpen] = useState(false)
   const contentsId = useId()
@@ -191,7 +209,11 @@ function ChoiceCard(props: ChoiceCardProps) {
             component="img"
             image={src}
             alt=""
-            sx={{ aspectRatio: '4 / 3', objectFit: 'cover' }}
+            sx={
+              pictureFit === 'contain'
+                ? { aspectRatio: '4 / 3', objectFit: 'contain', bgcolor: 'action.hover', p: 1 }
+                : { aspectRatio: '4 / 3', objectFit: 'cover' }
+            }
             {...storeImageSizing(src, '(min-width: 600px) 240px, 50vw')}
             {...Aglyn.DEFERRED_IMAGE_ATTRIBUTES}
           />
@@ -206,9 +228,11 @@ function ChoiceCard(props: ChoiceCardProps) {
           {tag ? (
             <Chip size="small" color="primary" variant="outlined" label={tag} sx={{ my: 0.5, maxWidth: '100%' }} />
           ) : null}
-          <Typography variant="body2" color={selected ? 'primary' : 'text.primary'} sx={{ fontWeight: 600 }}>
-            {price}
-          </Typography>
+          {price ? (
+            <Typography variant="body2" color={selected ? 'primary' : 'text.primary'} sx={{ fontWeight: 600 }}>
+              {price}
+            </Typography>
+          ) : null}
           {note ? (
             <Typography variant="caption" color="text.secondary" component="p">
               {note}
@@ -371,6 +395,49 @@ export interface ProductChoiceCardsProps {
   disabled?: boolean
   /** Number the steps and draw the row of steps above them; on unless false. */
   steps?: boolean
+  /** How a card's picture sits in its frame (AGL-4312): fill it, or show all of it. */
+  pictureFit?: 'cover' | 'contain'
+  /** A price on each option's card; on unless false (AGL-4312). */
+  showPrices?: boolean
+  /**
+   * Group an option's cards by the first word of their names (AGL-4312): a
+   * button per family ("Nova", "Strike") over the cards of the one in view,
+   * each card named by the rest ("Black Out").
+   */
+  groupByFirstWord?: boolean
+}
+
+/** Buttons for an option's families over the cards of the one in view (AGL-4312). */
+function FamilyCards(props: {
+  label: string
+  values: readonly string[]
+  picked?: string
+  children: (values: readonly string[]) => ReactNode
+}) {
+  const { label, values, picked, children } = props
+  const families = firstWordFamilies(values)
+  const pickedFamily = picked ? splitFirstWord(picked).family : undefined
+  const [viewing, setViewing] = useState<string | undefined>(undefined)
+  const current = viewing && families.includes(viewing) ? viewing : (pickedFamily ?? families[0])
+  if (families.length < 2) return <>{children(values)}</>
+  return (
+    <>
+      <Stack direction="row" role="group" aria-label={`${label} families`} sx={{ gridColumn: '1 / -1', flexWrap: 'wrap', gap: 1 }}>
+        {families.map((family) => (
+          <Button
+            key={family}
+            size="small"
+            variant={family === current ? 'contained' : 'outlined'}
+            aria-pressed={family === current}
+            onClick={() => setViewing(family)}
+          >
+            {family}
+          </Button>
+        ))}
+      </Stack>
+      {children(values.filter((value) => splitFirstWord(value).family === current))}
+    </>
+  )
 }
 
 /** The product's options and add-ons as picture cards (AGL-4205). */
@@ -390,6 +457,9 @@ export function ProductChoiceCards(props: ProductChoiceCardsProps) {
     unpricedLabel,
     disabled,
     steps: numbered = true,
+    pictureFit = 'cover',
+    showPrices = true,
+    groupByFirstWord = false,
   } = props
   const prefix = useId().replace(/:/g, '')
   // Only when: groups whose choice is not picked are not offered yet.
@@ -411,6 +481,30 @@ export function ProductChoiceCards(props: ProductChoiceCardsProps) {
       required: modifierGroupRequired(group),
     })),
   ]
+  const optionCard = (optionName: string, choice: string) => {
+    const variant = variantForOptionValue(variants, selections, optionName, choice)
+    const price = !showPrices
+      ? undefined
+      : typeof variant?.priceUsd === 'number'
+        ? formatVariant
+          ? formatVariant(variant)
+          : formatCents(Math.round(variant.priceUsd * 100))
+        : unpricedLabel
+    return (
+      <ChoiceCard
+        key={choice}
+        name={groupByFirstWord ? splitFirstWord(choice).rest : choice}
+        price={price}
+        pictureFit={pictureFit}
+        note={variant?.note}
+        imageUrl={variant?.imageUrl}
+        selected={selections[optionName] === choice}
+        role="radio"
+        badge={variant?.soldOut ? <Chip size="small" variant="outlined" label="Sold out" /> : null}
+        onPress={() => onSelect(optionName, choice)}
+      />
+    )
+  }
   const addOnCard = (group: ProductModifierGroup, option: ProductModifierOption, chosen: string[]) => {
     const selected = chosen.includes(option.id)
     const full = group.max > 1 && chosen.length >= group.max
@@ -449,28 +543,13 @@ export function ProductChoiceCards(props: ProductChoiceCardsProps) {
           answered={steps[index]?.answered}
           anchorId={steps[index]?.anchorId}
         >
-          {option.values.map((choice) => {
-            const variant = variantForOptionValue(variants, selections, option.name, choice)
-            return (
-              <ChoiceCard
-                key={choice}
-                name={choice}
-                price={
-                  typeof variant?.priceUsd === 'number'
-                    ? formatVariant
-                      ? formatVariant(variant)
-                      : formatCents(Math.round(variant.priceUsd * 100))
-                    : unpricedLabel
-                }
-                note={variant?.note}
-                imageUrl={variant?.imageUrl}
-                selected={selections[option.name] === choice}
-                role="radio"
-                badge={variant?.soldOut ? <Chip size="small" variant="outlined" label="Sold out" /> : null}
-                onPress={() => onSelect(option.name, choice)}
-              />
-            )
-          })}
+          {groupByFirstWord ? (
+            <FamilyCards label={option.name} values={option.values} picked={selections[option.name]}>
+              {(values) => values.map((choice) => optionCard(option.name, choice))}
+            </FamilyCards>
+          ) : (
+            option.values.map((choice) => optionCard(option.name, choice))
+          )}
         </CardGroup>
       ))}
       {shown.map((group, index) => {

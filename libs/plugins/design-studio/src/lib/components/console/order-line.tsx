@@ -126,7 +126,15 @@ async function buildPack(storage: PluginStorage, loaded: Loaded, orderLabel: str
     for (const file of Object.values(studioFiles)) URL.revokeObjectURL(file.url)
   }
   const fonts = designFonts(template, design)
-  for (const family of fonts) entries.push(...(await googleFontFiles(family)))
+  // A Google font's files ride the pack; a font the shop uploaded to its own
+  // theme does not, and the note says to use the shop's copy (AGL-4312).
+  const included: string[] = []
+  for (const family of fonts) {
+    const files = await googleFontFiles(family)
+    if (files.length) included.push(family)
+    entries.push(...files)
+  }
+  const ownFonts = fonts.filter((family) => !included.includes(family))
   const note = [
     `${template.name} — ${orderLabel}`,
     '',
@@ -135,7 +143,8 @@ async function buildPack(storage: PluginStorage, loaded: Loaded, orderLabel: str
     'print/      one SVG per printed piece, at its real size in inches with bleed. Text is live text.',
     'preview/    a picture of each piece, as the customer saw it.',
     'customer-files/  the logos and pictures the customer sent, as sent.',
-    fonts.length ? `fonts/      the fonts used: ${fonts.join(', ')}. Install them before opening the SVGs.` : '',
+    included.length ? `fonts/      ${included.join(', ')}. Install them before opening the SVGs.` : '',
+    ownFonts.length ? `Your own fonts: ${ownFonts.join(', ')}. Install your copy before opening the SVGs.` : '',
     design.logoRights ? 'The customer confirmed they may use the logos they sent.' : '',
   ].filter((line, index, all) => line || all[index - 1])
   entries.push({ name: 'README.txt', bytes: encoder.encode(note.join('\n') + '\n') })
