@@ -116,6 +116,7 @@ export type DomainAlertKind =
   | 'renewalUnpaid'
   | 'disputed'
   | 'transferStuck'
+  | 'transferFailed'
   | 'swapRollbackFailed'
 
 export interface LifecycleEffects {
@@ -482,6 +483,8 @@ async function refundAndClose(
       { status: 'refunded', failure: reason },
       { event: 'refunded', detail: formatUsdCents(refundedCents) },
     )) ?? registration
+  // Staff hear of every failed transfer in, beside the owner (AGL-4314).
+  if (tell.kind === 'transferInFailed') await effects.alert('transferFailed', closed, reason)
   const charged = refundedCents || (registration.purchaseInvoiceId ? registration.firstYearCents : 0)
   await effects.email(tell.kind, closed, {
     'domain.refund': charged
