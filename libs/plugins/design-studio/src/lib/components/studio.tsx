@@ -55,6 +55,11 @@ const emptyDesign = (templateId: string, product: StudioProduct | null): DesignD
   logoRights: false,
 })
 
+/** How many changes Undo remembers. */
+const UNDO_LIMIT = 50
+/** A pause in typing longer than this starts a new change to undo. */
+const UNDO_PAUSE_MS = 1000
+
 /** Reads a picture's pixel size in the browser; null when it cannot. */
 async function imagePixels(file: Blob): Promise<{ width: number; height: number } | null> {
   if (typeof createImageBitmap !== 'function') return null
@@ -98,6 +103,32 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const snapshot = useRef<(() => Promise<Blob | null>) | null>(null)
 
+  // Undo (AGL-4310): the designs before each change, newest last. Typing in
+  // one field counts as one change until the shopper pauses or moves on.
+  const past = useRef<DesignData[]>([])
+  const lastChange = useRef<{ key: string; at: number } | null>(null)
+  const [pastCount, setPastCount] = useState(0)
+  const change = useCallback((update: (current: DesignData) => DesignData, key?: string) => {
+    setDesign((current) => {
+      if (!current) return current
+      const next = update(current)
+      if (next === current) return current
+      const now = Date.now()
+      const typing = !!key && lastChange.current?.key === key && now - lastChange.current.at < UNDO_PAUSE_MS
+      lastChange.current = key ? { key, at: now } : null
+      if (!typing) {
+        past.current = [...past.current, current].slice(-UNDO_LIMIT)
+        setPastCount(past.current.length)
+      }
+      return next
+    })
+  }, [])
+  const forgetHistory = useCallback(() => {
+    past.current = []
+    lastChange.current = null
+    setPastCount(0)
+  }, [])
+
   // The template: the one pinned, else the first published one made for the product.
   useEffect(() => {
     if (!storage) {
@@ -131,8 +162,12 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
   // A fresh design for the template, keeping what the shopper typed when the template stays.
   useEffect(() => {
     if (!templateRecord) return
-    setDesign((current) => (current && current.templateId === templateRecord.id ? current : emptyDesign(templateRecord.id, product)))
-  }, [templateRecord, product])
+    setDesign((current) => {
+      if (current && current.templateId === templateRecord.id) return current
+      forgetHistory()
+      return emptyDesign(templateRecord.id, product)
+    })
+  }, [templateRecord, product, forgetHistory])
 
   // The product's choices decide which pieces show.
   const choicesKey = JSON.stringify(productChoices(product))
@@ -146,14 +181,28 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
   const view = views.find((entry) => entry.id === viewId) ?? views[0] ?? null
   const problems = useMemo(() => (template && design ? designProblems(template, design) : []), [template, design])
 
-  const setZoneValue = useCallback((zoneId: string, value: DesignZoneValue) => {
-    setDesign((current) => (current ? { ...current, values: { ...current.values, [zoneId]: { ...current.values[zoneId], ...value } } } : current))
-  }, [])
+  const setZoneValue = useCallback(
+    (zoneId: string, value: DesignZoneValue) => {
+      // Only text is typed a letter at a time; a color or font pick is its own change.
+      const typed = Object.keys(value).length === 1 && 'text' in value
+      change((current) => ({ ...current, values: { ...current.values, [zoneId]: { ...current.values[zoneId], ...value } } }), typed ? `text:${zoneId}` : undefined)
+    },
+    [change],
+  )
   const setLogoRights = useCallback((confirmed: boolean) => {
-    setDesign((current) => (current ? { ...current, logoRights: confirmed } : current))
-  }, [])
+    change((current) => ({ ...current, logoRights: confirmed }))
+  }, [change])
   const setTitle = useCallback((title: string) => {
-    setDesign((current) => (current ? { ...current, title } : current))
+    change((current) => ({ ...current, title }), 'title')
+  }, [change])
+  const undo = useCallback(() => {
+    const previous = past.current[past.current.length - 1]
+    if (!previous) return
+    past.current = past.current.slice(0, -1)
+    lastChange.current = null
+    setPastCount(past.current.length)
+    // The product's choices stay as picked now: they are the store's, not the design's.
+    setDesign((current) => (current ? { ...previous, choices: current.choices, productId: current.productId } : previous))
   }, [])
 
   /**
@@ -239,30 +288,25 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
           ...(warning ? { warning } : {}),
         },
       }))
-      setDesign((current) => {
-        if (!current) return current
+      change((current) => {
         const max = zone.kind === 'logo' ? zone.maxLogos ?? 1 : 1
         const existing = zone.kind === 'logo' ? current.values[zoneId]?.fileIds ?? [] : []
         return { ...current, values: { ...current.values, [zoneId]: { fileIds: [...existing, sent.file.id].slice(-max) } } }
       })
       return null
     },
-    [sample, template, storage, view, ensureRecord],
+    [sample, template, storage, view, ensureRecord, change],
   )
 
   const removeFile = useCallback((zoneId: string, fileId: string) => {
-    setDesign((current) =>
-      current
-        ? {
-            ...current,
-            values: {
-              ...current.values,
-              [zoneId]: { fileIds: (current.values[zoneId]?.fileIds ?? []).filter((id) => id !== fileId) },
-            },
-          }
-        : current,
-    )
-  }, [])
+    change((current) => ({
+      ...current,
+      values: {
+        ...current.values,
+        [zoneId]: { fileIds: (current.values[zoneId]?.fileIds ?? []).filter((id) => id !== fileId) },
+      },
+    }))
+  }, [change])
 
   /** Saves the design, its line and, when the preview can draw one, a fresh picture of it. */
   const persist = useCallback(
@@ -316,7 +360,7 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
       const next = cleanDesign(record.data, template)
       setRecordId(record.locked ? null : record.id)
       setFilesRecordId(record.id)
-      setDesign({ ...next, choices: product ? productChoices(product) : next.choices })
+      change(() => ({ ...next, choices: product ? productChoices(product) : next.choices }))
       setFiles(
         Object.fromEntries(
           record.files.map((file) => [
@@ -326,8 +370,25 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
         ),
       )
     },
-    [template, storage, product],
+    [template, storage, product, change],
   )
+
+  /**
+   * Start over (AGL-4310): the design as the template starts it, the first
+   * side in front. A saved design stays in My designs; the next save makes a
+   * new one. Undo brings back what was cleared.
+   */
+  const startOver = useCallback(() => {
+    if (!templateRecord) return
+    change((current) => {
+      const fresh = emptyDesign(templateRecord.id, product)
+      return { ...fresh, choices: current.choices }
+    })
+    setRecordId(null)
+    setViewId(null)
+    setSavedAt(null)
+  }, [templateRecord, product, change])
+  const started = !!design && (Object.keys(design.values).length > 0 || design.logoRights || !!design.title)
 
   // The line: when the shopper adds to cart, the design is saved and named on it.
   const prepare = useCallback(async () => {
@@ -378,6 +439,10 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
     recordId,
     open,
     registerSnapshot,
+    canUndo: pastCount > 0,
+    undo,
+    started,
+    startOver,
   }
 
   const rootRef = useCommandRef(ref, studioCommandHandlers(state))

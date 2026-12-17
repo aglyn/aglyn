@@ -36,10 +36,22 @@ import {
   mdiFormatListBulleted,
   mdiFormatText,
   mdiPaletteOutline,
+  mdiRestart,
+  mdiUndo,
   mdiViewCarouselOutline,
+  mdiViewSplitVertical,
 } from './constants/icons'
 import { DesignFields } from './components/fields'
-import { DesignChecklist, DesignRights, DesignSave, DesignSummary, DesignViewSwitcher, MyDesigns } from './components/pieces'
+import {
+  DesignChecklist,
+  DesignRights,
+  DesignSave,
+  DesignStartOver,
+  DesignSummary,
+  DesignUndo,
+  DesignViewSwitcher,
+  MyDesigns,
+} from './components/pieces'
 import { DesignPreview } from './components/preview'
 import { DesignStudio } from './components/studio'
 import { STUDIO_COMMANDS } from './components/studio-context'
@@ -57,6 +69,8 @@ export const ROLES = {
   summary: elementId('summary'),
   save: elementId('save'),
   myDesigns: elementId('my-designs'),
+  undo: elementId('undo'),
+  startOver: elementId('start-over'),
 } as const
 
 const leaf = { selfClosing: FEATURE_FLAG.ENABLED }
@@ -74,6 +88,31 @@ interface Element {
   commands?: ReadonlyArray<{ id: string; label: string }>
 }
 
+type Attribute = NonNullable<Aglyn.ComponentSchema['attributes']>[number]
+
+const BUTTON_STYLES = [
+  { value: 'contained', label: 'Filled' },
+  { value: 'outlined', label: 'Outlined' },
+  { value: 'text', label: 'Text' },
+]
+const words = (description: string, label = 'Words'): Attribute =>
+  ({ name: 'label', description, component: FieldComponentType.TEXT_FIELD, label }) as Attribute
+const text = (name: string, label: string, description: string): Attribute =>
+  ({ name, description, component: FieldComponentType.TEXT_FIELD, label }) as Attribute
+const buttonStyle = (name = 'variant', label = 'Style', description = 'How the button looks.'): Attribute =>
+  ({ name, description, component: FieldComponentType.SELECT, label, options: BUTTON_STYLES }) as Attribute
+const buttonSize: Attribute = {
+  name: 'size',
+  description: 'How big the button is.',
+  component: FieldComponentType.SELECT,
+  label: 'Size',
+  options: [
+    { value: 'small', label: 'Small' },
+    { value: 'medium', label: 'Medium' },
+    { value: 'large', label: 'Large' },
+  ],
+} as Attribute
+
 const ELEMENTS: Element[] = [
   {
     role: 'studio',
@@ -85,7 +124,7 @@ const ELEMENTS: Element[] = [
       'design to the line Add to cart and Buy now send.',
     iconPath: mdiPaletteOutline.path,
     container: true,
-    commands: [STUDIO_COMMANDS.next, STUDIO_COMMANDS.previous, STUDIO_COMMANDS.save],
+    commands: [STUDIO_COMMANDS.next, STUDIO_COMMANDS.previous, STUDIO_COMMANDS.save, STUDIO_COMMANDS.undo, STUDIO_COMMANDS.startOver],
     attributes: [
       {
         name: 'templateId',
@@ -124,6 +163,18 @@ const ELEMENTS: Element[] = [
     description: 'A button for each side or piece the shopper can design: front and back, left and right, roof and walls.',
     iconPath: mdiViewCarouselOutline.path,
     commands: [STUDIO_COMMANDS.next, STUDIO_COMMANDS.previous],
+    attributes: [
+      buttonStyle('selectedVariant', 'Side in front', 'How the button of the side in front looks.'),
+      buttonStyle('otherVariant', 'Other sides', 'How the other sides’ buttons look.'),
+      buttonSize,
+      {
+        name: 'fullWidth',
+        description: 'The buttons share the whole row.',
+        component: FieldComponentType.SWITCH,
+        label: 'Fill the row?',
+      } as Attribute,
+    ],
+    props: { selectedVariant: 'contained', otherVariant: 'outlined', size: 'small' },
   },
   {
     role: 'fields',
@@ -165,6 +216,20 @@ const ELEMENTS: Element[] = [
     displayName: 'Design Checklist',
     description: 'What the shopper still has to fill in before they can buy. Hidden once the design is ready.',
     iconPath: mdiAlertCircleOutline.path,
+    attributes: [
+      text('heading', 'Heading (optional)', 'A line above the list, such as “Before you add it to your cart”.'),
+      {
+        name: 'severity',
+        description: 'The box’s color.',
+        component: FieldComponentType.SELECT,
+        label: 'Color',
+        options: [
+          { value: 'info', label: 'Note' },
+          { value: 'warning', label: 'Warning' },
+        ],
+      } as Attribute,
+    ],
+    props: { severity: 'info' },
   },
   {
     role: 'summary',
@@ -172,6 +237,7 @@ const ELEMENTS: Element[] = [
     displayName: 'Design Summary',
     description: 'The design in words, as the order will show it.',
     iconPath: mdiFormatListBulleted.path,
+    attributes: [text('heading', 'Heading (optional)', 'A heading above the lines, such as “Your design”.')],
   },
   {
     role: 'save',
@@ -181,18 +247,10 @@ const ELEMENTS: Element[] = [
     iconPath: mdiContentSaveOutline.path,
     commands: [STUDIO_COMMANDS.save],
     attributes: [
-      { name: 'label', description: 'The button’s words.', component: FieldComponentType.TEXT_FIELD, label: 'Words' },
-      {
-        name: 'variant',
-        description: 'How the button looks.',
-        component: FieldComponentType.SELECT,
-        label: 'Style',
-        options: [
-          { value: 'contained', label: 'Filled' },
-          { value: 'outlined', label: 'Outlined' },
-          { value: 'text', label: 'Text' },
-        ],
-      },
+      words('The button’s words.'),
+      buttonStyle(),
+      buttonSize,
+      text('savedText', 'Once saved', 'What shows under the button once the design is saved.'),
     ],
     props: { variant: 'outlined' },
   },
@@ -202,6 +260,44 @@ const ELEMENTS: Element[] = [
     displayName: 'My Designs',
     description: 'The designs the shopper saved for this product on this device. Opening one puts it back in the studio.',
     iconPath: mdiFolderOutline.path,
+    attributes: [
+      text('heading', 'Heading', 'The heading above the list.'),
+      text('openLabel', 'Open button', 'The words on each design’s button.'),
+    ],
+  },
+  {
+    role: 'undo',
+    component: DesignUndo,
+    displayName: 'Undo',
+    description: 'Steps the design back one change: a letter typed, a color picked, a logo added or removed. Greyed out until there is a change.',
+    iconPath: mdiUndo.path,
+    commands: [STUDIO_COMMANDS.undo],
+    attributes: [words('The button’s words.'), buttonStyle(), buttonSize],
+    props: { variant: 'text' },
+  },
+  {
+    role: 'startOver',
+    component: DesignStartOver,
+    displayName: 'Start Over',
+    description:
+      'Clears the design back to how the template starts it, so a shopper who made a mistake can begin again. Asks first; Undo brings the design back.',
+    iconPath: mdiRestart.path,
+    commands: [STUDIO_COMMANDS.startOver],
+    attributes: [
+      words('The button’s words.'),
+      buttonStyle(),
+      buttonSize,
+      {
+        name: 'confirm',
+        description: 'Ask the shopper first, right where the button is.',
+        component: FieldComponentType.SWITCH,
+        label: 'Ask first?',
+      } as Attribute,
+      text('question', 'Question', 'What the shopper is asked, such as “Clear your design and start over?”.'),
+      text('yesLabel', 'Yes button', 'The words on the button that clears the design.'),
+      text('noLabel', 'No button', 'The words on the button that keeps it.'),
+    ],
+    props: { variant: 'text', confirm: true },
   },
 ]
 
@@ -221,12 +317,45 @@ function schemaFor(element: Element): Aglyn.ComponentSchema {
   } as Aglyn.ComponentSchema
 }
 
-const node = (role: keyof typeof ROLES, props: Record<string, unknown> = {}) => ({
+type PresetNode = { $id: null; componentId: string; pluginId: string; props: Record<string, unknown>; nodes?: PresetNode[] }
+
+const node = (role: keyof typeof ROLES, props: Record<string, unknown> = {}, nodes?: PresetNode[]): PresetNode => ({
   $id: null,
   componentId: ROLES[role],
   pluginId: BUNDLE_ID,
   props,
+  ...(nodes ? { nodes } : {}),
 })
+
+/*
+ * The standard elements the layouts are built from (AGL-4310): a preset only
+ * names them, so every piece it drops in is the site's own Grid, Stack or
+ * Text element, styled by the theme and picked and changed like any other.
+ */
+const mui = (componentId: string, props: Record<string, unknown> = {}, nodes?: PresetNode[]): PresetNode => ({
+  $id: null,
+  componentId,
+  pluginId: 'mui',
+  props,
+  ...(nodes ? { nodes } : {}),
+})
+const commerce = (componentId: string, props: Record<string, unknown> = {}, nodes?: PresetNode[]): PresetNode => ({
+  $id: null,
+  componentId,
+  pluginId: 'commerce',
+  props,
+  ...(nodes ? { nodes } : {}),
+})
+const heading = (children: string, variant = 'h5') => mui('muiTypography', { variant, component: 'h2', children })
+const note = (children: string) => mui('muiTypography', { variant: 'body2', color: 'text.secondary', children })
+
+/** Undo, Start over and Save in a row that wraps on a phone. */
+const actionsRow = () =>
+  mui('muiStack', { direction: 'row', spacing: 1, useFlexGap: true, flexWrap: 'wrap' }, [
+    node('undo', { variant: 'text' }),
+    node('startOver', { variant: 'text', confirm: true }),
+    node('save', { variant: 'outlined' }),
+  ])
 
 /** The studio as it drops in: every piece inside, ready to rearrange. */
 const STUDIO_CHILDREN = [
@@ -235,27 +364,129 @@ const STUDIO_CHILDREN = [
   node('fields', { show: 'view' }),
   node('rights'),
   node('checklist'),
-  node('save', { variant: 'outlined' }),
+  actionsRow(),
   node('myDesigns'),
 ]
 
-function presetsFor(element: Element): Aglyn.PresetSchema[] {
-  return [
-    {
-      $id: presetId(ROLES[element.role]),
-      type: NodeType.PRESET,
-      displayName: element.displayName,
-      pluginId: BUNDLE_ID,
-      description: element.description.split('. ')[0],
-      category: ComponentCategory.INPUT,
-      icon: icon(element.iconPath),
-      tags: ['customize', 'personalize', 'design', 'jersey', 'wrap', 'print', 'logo'],
-      data: {
-        ...node(element.role, element.props ?? {}),
-        ...(element.role === 'studio' ? { nodes: STUDIO_CHILDREN } : {}),
+/** The preview on one side, everything the shopper fills in on the other; stacked on a phone. */
+const sideBySide = (): PresetNode[] => [
+  mui('muiGrid', { container: true, spacing: 4 }, [
+    mui('muiGrid', { size: 'xs:12 md:6' }, [
+      mui('muiStack', { spacing: 2 }, [node('preview', { showEmptyZones: true }), node('views', { fullWidth: true })]),
+    ]),
+    mui('muiGrid', { size: 'xs:12 md:6' }, [
+      mui('muiStack', { spacing: 3 }, [
+        heading('Make it yours'),
+        note('Add your name, number, logos and colors. The picture changes as you go.'),
+        node('fields', { show: 'all' }),
+        node('rights'),
+        node('checklist', { heading: 'Before you add it to your cart' }),
+        actionsRow(),
+        node('myDesigns'),
+      ]),
+    ]),
+  ]),
+]
+
+/** One column, the picture first: made for phones and narrow sections. */
+const stacked = (): PresetNode[] => [
+  mui('muiStack', { spacing: 2 }, [
+    node('preview', { showEmptyZones: true }),
+    node('views', { fullWidth: true, size: 'medium' }),
+    node('fields', { show: 'view' }),
+    node('rights'),
+    node('checklist'),
+    actionsRow(),
+    node('summary', { heading: 'Your design' }),
+  ]),
+]
+
+interface Layout {
+  key: string
+  displayName: string
+  description: string
+  iconPath: string
+  data: PresetNode
+}
+
+/** The ready-made layouts offered beside each element's own preset. */
+function layoutsFor(element: Element): Layout[] {
+  if (element.role === 'studio') {
+    return [
+      {
+        key: 'side-by-side',
+        displayName: 'Design Studio: side by side',
+        description: 'The picture on one side and the fields on the other, stacked on a phone',
+        iconPath: mdiViewSplitVertical.path,
+        data: node('studio', {}, sideBySide()),
       },
-    } as Aglyn.PresetSchema,
-  ]
+      {
+        key: 'stacked',
+        displayName: 'Design Studio: one column',
+        description: 'The picture first, then the fields and buttons: made for phones and narrow sections',
+        iconPath: mdiPaletteOutline.path,
+        data: node('studio', {}, stacked()),
+      },
+      {
+        key: 'product-designer',
+        displayName: 'Product designer with Add to cart',
+        description: 'A Product with the studio side by side, its name, price and Add to cart: drop it on a product page',
+        iconPath: mdiPaletteOutline.path,
+        data: commerce('commerce-product', {}, [
+          mui('muiStack', { spacing: 3 }, [
+            commerce('product-name'),
+            commerce('product-price'),
+            node('studio', {}, sideBySide()),
+            commerce('product-choices', { style: 'cards' }),
+            commerce('product-add-to-cart'),
+          ]),
+        ]),
+      },
+    ]
+  }
+  if (element.role === 'startOver') {
+    return [
+      {
+        key: 'actions',
+        displayName: 'Design buttons: Undo, Start over, Save',
+        description: 'The three buttons a shopper uses to fix a mistake or keep a design, in one row',
+        iconPath: mdiRestart.path,
+        data: actionsRow(),
+      },
+    ]
+  }
+  return []
+}
+
+const TAGS = ['customize', 'personalize', 'design', 'jersey', 'wrap', 'print', 'logo', 'undo', 'start over', 'reset']
+
+function presetsFor(element: Element): Aglyn.PresetSchema[] {
+  const own = {
+    $id: presetId(ROLES[element.role]),
+    type: NodeType.PRESET,
+    displayName: element.displayName,
+    pluginId: BUNDLE_ID,
+    description: element.description.split('. ')[0],
+    category: ComponentCategory.INPUT,
+    icon: icon(element.iconPath),
+    tags: TAGS,
+    data: element.role === 'studio' ? node('studio', element.props ?? {}, STUDIO_CHILDREN) : node(element.role, element.props ?? {}),
+  } as Aglyn.PresetSchema
+  const layouts = layoutsFor(element).map(
+    (layout) =>
+      ({
+        $id: `${presetId(ROLES[element.role])}.${layout.key}`,
+        type: NodeType.PRESET,
+        displayName: layout.displayName,
+        pluginId: BUNDLE_ID,
+        description: layout.description,
+        category: ComponentCategory.INPUT,
+        icon: icon(layout.iconPath),
+        tags: TAGS,
+        data: layout.data,
+      }) as Aglyn.PresetSchema,
+  )
+  return [own, ...layouts]
 }
 
 export const DESIGN_STUDIO_BUNDLE: Aglyn.FeatureBundleEntry[] = ELEMENTS.map((element) => ({
