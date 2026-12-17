@@ -22,6 +22,7 @@ import {
   type NativeNavContribution,
 } from '@aglyn/aglyn/app-utils/native-nav'
 import { MARKETPLACE_LICENSES_SECTION_ID } from './model/marketplace-section-ids'
+import type { NativeLinkRoute } from '@aglyn/aglyn/app-utils/native-links'
 
 /**
  * The Marketplace in the native apps' navigation (AGL-3943): the rows this plugin
@@ -66,4 +67,18 @@ export const NATIVE_NAV_ROWS: readonly NativeNavContribution[] = [
       console: nativeNavRef('orgPluginTab', '/marketplace'),
     },
   },
+]
+
+/**
+ * The console paths this plugin's screens answer in the apps (AGL-4305): both apps register exactly these from the
+ * generated table (`NATIVE_DEEP_LINKS`), and `apps/console/specs/native-link-coverage.spec.ts` holds every console URL to
+ * it. Each id is one `mobile.contributes.deepLinks` names in plugins.config.json.
+ */
+export const NATIVE_NAV_LINKS: readonly NativeLinkRoute[] = [
+  { plugin: 'marketplace', id: 'marketplace.page', path: '/marketplace', screen: 'marketplace.browse' },
+  { plugin: 'marketplace', id: 'marketplace.browse-page', path: '/marketplace/browse', screen: 'marketplace.browse' },
+  { plugin: 'marketplace', id: 'marketplace.installed-page', path: '/marketplace/installed', screen: 'marketplace.installed' },
+  { plugin: 'marketplace', id: 'marketplace.licences-page', path: '/marketplace/licences', screen: 'marketplace.licenses' },
+  { plugin: 'marketplace', id: 'marketplace.sell-page', path: '/marketplace/:section(profile|listings|payouts|sales)', screen: 'marketplace.sell' },
+  { plugin: 'marketplace', id: 'marketplace.listing-page', path: '/marketplace/:listingId(!upload)', screen: 'marketplace.listing' },
 ]

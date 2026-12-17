@@ -186,6 +186,10 @@
       "why": "The line a native store build shows where a buying control is left out (the owner's decision of 2026-11-19): the web billing link's label and the no-link sentence, one wording for both apps; no imports at all."
     },
     {
+      "path": "libs/aglyn/src/lib/app-utils/native-links.ts",
+      "why": "The console paths the native apps answer, as one table both apps register from, and the port of their link matcher the console's link-coverage spec runs (AGL-4305); no imports at all."
+    },
+    {
       "path": "libs/aglyn/src/lib/app-utils/native-nav.ts",
       "why": "The native apps' navigation as data: the lists and groups, the core's own rows and the assembly that places each plugin's rows (AGL-3943); no imports at all."
     },

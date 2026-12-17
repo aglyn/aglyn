@@ -135,30 +135,16 @@ public func registerSitePlatformNative(_ r: NativePluginRegistrar) {
     r.screen(kind.screen, title: kind.title, requiresSite: true, icon: kind.systemImage) { context, params in
       ArtifactsScreen(context: context, kind: kind, initialID: params["id"])
     }
-    r.deepLink("site.\(kind.collection)-page", path: "/\(kind.collection)", screen: kind.screen)
-    r.deepLink("site.\(kind.singular)-page", path: "/\(kind.collection)/:id", screen: kind.screen)
   }
-  r.deepLink("site.layouts-list-page", path: "/layouts/list", screen: ArtifactKind.layout.screen)
   r.quickAction("site.media-open", title: "Media", icon: SiteSymbols.media, order: 20, screen: siteMediaScreen)
   r.quickAction(
     "site.pages-open", title: "Pages", icon: SiteSymbols.page, order: 10, screen: sitePagesScreen, requiresSite: true)
   r.quickAction("site.sites-open", title: "Sites", icon: SiteSymbols.site, order: 5, screen: siteSitesScreen)
 
-  r.deepLink("site.sites-page", path: "/hosts", screen: siteSitesScreen)
-  r.deepLink("site.pages-page", path: "/screens", screen: sitePagesScreen)
-  r.deepLink("site.page-besigner-list", path: "/screens/list", screen: sitePagesScreen)
-  // `/{org}/media` (the workspace library) and `/{org}/hosts/{site}/media` both
-  // end in `/media`; the screen reads which from the link's site.
-  r.deepLink("site.media-page", path: "/media", screen: siteMediaScreen)
-  r.deepLink("site.setup-page", path: "/setup", screen: siteSetupScreen)
-  r.deepLink("site.setup-section-page", path: "/setup/:section", screen: siteSetupScreen)
-  r.deepLink("site.theme-page", path: "/theme", screen: siteThemeScreen)
-  r.deepLink("site.content-page", path: "/content", screen: siteContentScreen)
-  r.deepLink("site.collection-page", path: "/content/:collectionSlug", screen: siteContentScreen)
-  r.deepLink("site.entry-page", path: "/content/:collectionSlug/entries/:entryId", screen: siteContentScreen)
-  r.deepLink("site.page-view", path: "/screens/:screenId/versions/:versionId/view", screen: sitePagesScreen)
-  // One page's own address opens Pages on that page, as on Android (AGL-4215).
-  r.deepLink("site.page-page", path: "/screens/:screenId", screen: sitePagesScreen)
+  // The console paths the site platform answers: the generated link table (`NATIVE_DEEP_LINKS`, its `SITE_PLATFORM_LINKS`
+  // in native-links.ts), Sites, Pages, Media, Setup, Theme, Content, and the components, layouts and templates lists and
+  // details pages; their `/versions/…/besigner` and `/preview` pages stay the Besigner's.
+  r.declaredDeepLinks()
 }
 
 /// The registration as a manifest row, for the shells to load before the plugins.

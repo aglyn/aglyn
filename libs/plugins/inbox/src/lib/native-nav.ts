@@ -22,6 +22,7 @@ import {
   type NativeNavContribution,
   type NativeNavRow,
 } from '@aglyn/aglyn/app-utils/native-nav'
+import type { NativeLinkRoute } from '@aglyn/aglyn/app-utils/native-links'
 
 /**
  * The Inbox in the native apps' navigation (AGL-3943): the rows this plugin
@@ -58,4 +59,15 @@ function row(scope: 'org' | 'host', order: number): NativeNavRow {
 export const NATIVE_NAV_ROWS: readonly NativeNavContribution[] = [
   { list: 'workspace', group: 'workspace', row: row('org', 30) },
   { list: 'site', group: 'customers', row: row('host', 10) },
+]
+
+/**
+ * The console paths this plugin's screens answer in the apps (AGL-4305): both apps register exactly these from the
+ * generated table (`NATIVE_DEEP_LINKS`), and `apps/console/specs/native-link-coverage.spec.ts` holds every console URL to
+ * it. Each id is one `mobile.contributes.deepLinks` names in plugins.config.json.
+ */
+export const NATIVE_NAV_LINKS: readonly NativeLinkRoute[] = [
+  { plugin: 'inbox', id: 'inbox.page', path: '/inbox', screen: 'inbox.submissions' },
+  { plugin: 'inbox', id: 'inbox.submissions-page', path: '/inbox/submissions', screen: 'inbox.submissions' },
+  { plugin: 'inbox', id: 'inbox.people-page', path: '/inbox/contacts', screen: 'inbox.people' },
 ]

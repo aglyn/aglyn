@@ -35,7 +35,6 @@ fun registerInboxNative(r: NativePluginRegistrar) {
   r.widget("inbox.glance", title = "Inbox", order = 60, size = WidgetSize.HALF, requiresSite = true) { context -> InboxGlanceWidget(context) }
   r.quickAction("inbox.open", "Inbox", "inbox", 60, requiresSite = true, screen = INBOX_SCREEN)
   r.quickAction("inbox.people", "Members & leads", "group", 62, requiresSite = true, screen = INBOX_PEOPLE_SCREEN)
-  r.deepLink("inbox.page", path = "/inbox", screen = INBOX_SCREEN)
-  r.deepLink("inbox.submissions-page", path = "/inbox/submissions", screen = INBOX_SCREEN)
-  r.deepLink("inbox.people-page", path = "/inbox/contacts", screen = INBOX_PEOPLE_SCREEN)
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 }

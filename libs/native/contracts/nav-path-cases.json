@@ -1,5 +1,5 @@
 {
-  "about": "AGL-4059: every way into a place opens the same path as a link to it (the sidebar's mode, the area row or section, then each screen pushed over it). Replayed by libs/native/apple/Tests/AglynCoreTests/NavPathTests.swift and libs/native/kotlin/shell/src/desktopTest/kotlin/com/aglyn/shell/NavPathCasesTest.kt against the real nav manifest. Routes are the console paths the platform, the spec screens and the plugins register; staff is the staff list (its rows are the staff spec screens). Each case also names the scope every entry opens on (site, workspace: the whole workspace, leaving a site on screen; unchanged: where the window stands) whether the area is one of its row's sections (pushed over the row's own place on a pinned phone tab), and whether a Starred row it was opened from stays selected (only in the everyday list; a setting selects its own row). An entry's via: link (a console path), universal (https), aglyn, notification and push (a stored link, put in the console's form by notificationLink), search (a record row's link), starred and recent (account items), searchScreen (a screens-and-settings row: its id and screen, in the scope in use).",
+  "about": "AGL-4059: every way into a place opens the same path as a link to it (the sidebar's mode, the area row or section, then each screen pushed over it). Replayed by libs/native/apple/Tests/AglynCoreTests/NavPathTests.swift and libs/native/kotlin/shell/src/desktopTest/kotlin/com/aglyn/shell/NavPathCasesTest.kt against the real nav manifest. Routes are the console paths the platform, the spec screens and the plugins register, with the scope a route is preferred in when two share a path (a site's /admin and the staff console's, AGL-4305); staff is the staff list (its rows are the staff spec screens). Each case also names the scope every entry opens on (site, workspace: the whole workspace, leaving a site on screen; unchanged: where the window stands) whether the area is one of its row's sections (pushed over the row's own place on a pinned phone tab), and whether a Starred row it was opened from stays selected (only in the everyday list; a setting selects its own row). An entry's via: link (a console path), universal (https), aglyn, notification and push (a stored link, put in the console's form by notificationLink), search (a record row's link), starred and recent (account items), searchScreen (a screens-and-settings row: its id and screen, in the scope in use).",
   "routes": [
     { "path": "/hosts", "screen": "site.sites" },
     { "path": "/screens", "screen": "site.pages" },
@@ -39,15 +39,15 @@
     { "path": "/team/roles", "screen": "core.team.roles" },
     { "path": "/ai-jobs", "screen": "ai.jobs" },
     { "path": "/ai-jobs/:jobId", "screen": "ai.job" },
-    { "path": "/admin", "screen": "core.site.general" },
-    { "path": "/admin/general", "screen": "core.site.general" },
-    { "path": "/admin/plugins", "screen": "core.site.plugins" },
-    { "path": "/admin/plugins/:pluginId", "screen": "core.site.plugin" },
-    { "path": "/admin", "screen": "core.staff.overview" },
-    { "path": "/admin/orgs", "screen": "core.staff.orgs" },
-    { "path": "/admin/orgs/:orgId", "screen": "core.staff.org" }
+    { "path": "/admin", "screen": "core.site.general", "scope": "site" },
+    { "path": "/admin/general", "screen": "core.site.general", "scope": "site" },
+    { "path": "/admin/plugins", "screen": "core.site.plugins", "scope": "site" },
+    { "path": "/admin/plugins/:pluginId", "screen": "core.site.plugin", "scope": "site" },
+    { "path": "/admin", "screen": "core.staff.overview", "scope": "staff" },
+    { "path": "/admin/orgs", "screen": "core.staff.orgs", "scope": "staff" },
+    { "path": "/admin/orgs/:orgId", "screen": "core.staff.org", "scope": "staff" }
   ],
-  "staff": ["core.staff.orgs"],
+  "staff": ["core.staff.overview", "core.staff.orgs"],
   "cases": [
     {
       "name": "an order: the site's Orders, then the order",
@@ -330,6 +330,27 @@
       "entries": [
         { "via": "link", "link": "/admin/orgs/o1#site-care" },
         { "via": "notification", "link": "/admin/orgs/o1", "orgSlug": "acme" }
+      ]
+    },
+    {
+      "name": "the staff console's root (AGL-4305): the staff list's Overview, never a site's Admin",
+      "scope": "unchanged",
+      "expect": { "mode": "staff", "area": { "row": "core.staff.overview", "screen": "core.staff.overview", "params": {} }, "pushed": [], "opensSection": false, "starredRowStays": false },
+      "entries": [
+        { "via": "link", "link": "/admin" },
+        { "via": "universal", "link": "https://console.example.com/admin" },
+        { "via": "aglyn", "link": "aglyn://admin" },
+        { "via": "notification", "link": "/admin", "orgSlug": "acme" }
+      ]
+    },
+    {
+      "name": "a site's Admin (AGL-4305): Site settings, Admin, General, never the staff Overview",
+      "scope": "site",
+      "expect": { "mode": "siteSettings", "area": { "row": "general", "screen": "core.site.general", "params": {} }, "pushed": [], "opensSection": false, "starredRowStays": false },
+      "entries": [
+        { "via": "link", "link": "/acme/hosts/shop/admin" },
+        { "via": "universal", "link": "https://console.example.com/acme/hosts/shop/admin" },
+        { "via": "notification", "link": "/h1/admin", "orgSlug": "acme", "hostId": "h1", "hostSubdomain": "shop" }
       ]
     }
   ]

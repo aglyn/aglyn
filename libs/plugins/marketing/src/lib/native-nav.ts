@@ -22,6 +22,7 @@ import {
   type NativeNavContribution,
   type NativeNavRow,
 } from '@aglyn/aglyn/app-utils/native-nav'
+import type { NativeLinkRoute } from '@aglyn/aglyn/app-utils/native-links'
 
 /**
  * Marketing in the native apps' navigation (AGL-3943): the rows this plugin
@@ -60,4 +61,20 @@ function row(scope: 'org' | 'host', order: number): NativeNavRow {
 export const NATIVE_NAV_ROWS: readonly NativeNavContribution[] = [
   { list: 'workspace', group: 'workspace', row: row('org', 50) },
   { list: 'site', group: 'customers', row: row('host', 40) },
+]
+
+/**
+ * The console paths this plugin's screens answer in the apps (AGL-4305): both apps register exactly these from the
+ * generated table (`NATIVE_DEEP_LINKS`), and `apps/console/specs/native-link-coverage.spec.ts` holds every console URL to
+ * it. Each id is one `mobile.contributes.deepLinks` names in plugins.config.json.
+ */
+export const NATIVE_NAV_LINKS: readonly NativeLinkRoute[] = [
+  { plugin: 'marketing', id: 'marketing.page', path: '/marketing', screen: 'marketing.overview' },
+  { plugin: 'marketing', id: 'marketing.overview-page', path: '/marketing/overview', screen: 'marketing.overview' },
+  { plugin: 'marketing', id: 'marketing.campaigns-page', path: '/marketing/campaigns', screen: 'marketing.campaigns' },
+  { plugin: 'marketing', id: 'marketing.conversions-page', path: '/marketing/conversions', screen: 'marketing.conversions' },
+  { plugin: 'marketing', id: 'marketing.overlays-page', path: '/marketing/overlays', screen: 'marketing.overlays' },
+  { plugin: 'marketing', id: 'marketing.experiments-page', path: '/marketing/experiments', screen: 'marketing.experiments' },
+  { plugin: 'marketing', id: 'marketing.campaign-page', path: '/marketing/campaigns/:campaign', screen: 'marketing.campaigns' },
+  { plugin: 'marketing', id: 'marketing.inbox-campaigns-page', path: '/inbox/campaigns', screen: 'marketing.campaigns' },
 ]

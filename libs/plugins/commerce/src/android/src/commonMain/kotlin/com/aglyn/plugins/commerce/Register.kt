@@ -128,25 +128,8 @@ fun registerCommerceNative(r: NativePluginRegistrar) {
   }
   r.screen(COMMERCE_SCAN_SCREEN, title = "Scan stock", requiresSite = true, icon = "qr_code_scanner") { context, _ -> ScanScreen(context) }
   r.screen(COMMERCE_SALES_SCREEN, title = "Sales", requiresSite = true, icon = "insights") { context, _ -> SalesScreen(context) }
-  r.deepLink("commerce.orders-page", path = "/products/orders", screen = "commerce.orders")
-  r.deepLink("commerce.products-page", path = "/products", screen = "commerce.products")
-  // The Products page's own address (its Catalog section, where the sidebar and every "Edit product" link land) and one
-  // product on it (`?product=`, the site's edit bar and the page and order links).
-  r.deepLink("commerce.catalog-page", path = "/products/catalog", screen = "commerce.products")
-  r.deepLink("commerce.product-link", path = "/products/catalog?product=:productId", screen = COMMERCE_PRODUCT_SCREEN)
-  // The console's own addresses for one order or quote (`?order=`, the Orders card and order notices; `?quote=`) and for
-  // the store pages the app has a screen for: returns, one return, shipping and customer notifications (AGL-4215).
-  r.deepLink("commerce.order-link", path = "/products/orders?order=:orderId", screen = COMMERCE_ORDER_SCREEN)
-  r.deepLink("commerce.quote-link", path = "/products/orders?quote=:quote", screen = COMMERCE_QUOTE_SCREEN)
-  r.deepLink("commerce.returns-page", path = "/products/returns", screen = "commerce.returns")
-  r.deepLink("commerce.return-link", path = "/products/returns?return=:returnId", screen = "commerce.return")
-  r.deepLink("commerce.shipping-page", path = "/products/shipping", screen = "commerce.settingsShipping")
-  // Products › Point of sale, and the hardware emails' `#pos-hardware` (AGL-4038): the Hardware screen.
-  r.deepLink("commerce.pos-page", path = "/products/pos", screen = COMMERCE_HARDWARE_SCREEN)
-  // The Tap to Pay on iPhone launch link (AGL-4061), registered here too so both apps resolve the same declared links:
-  // Card readers. The launch push is never sent to Android.
-  r.deepLink("commerce.tap-to-pay-link", path = "/products/pos?setUp=:setUp", screen = COMMERCE_CARD_READERS_SCREEN)
-  r.deepLink("commerce.notifications-page", path = "/products/notifications", screen = "commerce.settingsNotifications")
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 
   r.tab("commerce.orders-tab", title = "Orders", icon = "receipt", screen = COMMERCE_ORDERS_SCREEN, order = 100)
   r.tab("commerce.products-tab", title = "Products", icon = "inventory", screen = COMMERCE_PRODUCTS_SCREEN, order = 110)
