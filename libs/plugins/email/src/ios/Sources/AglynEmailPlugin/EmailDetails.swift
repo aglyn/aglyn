@@ -421,7 +421,8 @@ struct EmailTopicScreen: View {
     .navigationTitle(storedName)
     .aglynScreenTitle(storedName)
     .aglynPrimaryAction(id: "topic-save", "Save", systemImage: "checkmark", enabled: dirty && !busy) { save(archived: archived) }
-    .task(id: topicID) {
+    // Keyed on the workspace too: a link opened at launch reaches here before the workspace resolves.
+    .task(id: "\(context.orgID ?? "")/\(topicID)") {
       guard let orgID = context.orgID else { return }
       doc.start(context.firestore, ["orgs", orgID, "emailTopics", topicID])
     }
