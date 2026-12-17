@@ -9,6 +9,44 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.54.0 — 2026-12-17
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.53.0...v1.54.0)
+
+### Added
+
+- **native:** guided ai start in build for a client, with style pictures and a build step that fits ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** build for a client, every step, and its create-workspace switch ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** outreach reply and curate, enrollment rows, reader start-up screen setting ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** design studio templates, editor and the design on an order line ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** business phone in the apps: inbox, conversation, calls, setup and settings ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** staff Hardware orders and Reader start-up screen pages ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** an outreach person's page with pause, resume, stop and do-not-contact ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** marketplace publisher page and Publish a plugin links ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** automation, accounting and outreach nav sections; retired and legacy links ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **email:** native consent-group editor on both platforms ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **email:** native audience filter editing and find-people ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **email:** read-only template html preview in the native apps ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** open the email detail pages, data records, waivers and conversions ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+
+### Fixed
+
+- **native:** the design studio seed takes its saved design's colors from the palette ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** phone seed, single section chips and phone form polish ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** a publisher's grid acts as the open site; desktop staff debug sign-in ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** workspace audiences enroll as a site, count subscribers, name plugin sources ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **email:** topic screen loads when opened before the workspace resolves ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+
+<details>
+<summary>Also in this release: 2 test, 2 chore</summary>
+
+- **native:** exempt the generated contracts that carry the nonprofit and community site kind ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** seed the client build's site and intake, and a reply on the replied enrollment ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** link coverage allowlist holds only the deliberate pos entry ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** lane snapshots can pick a workspace scope ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+
+</details>
+
 ## v1.53.0 — 2026-12-17
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.52.0...v1.53.0)
