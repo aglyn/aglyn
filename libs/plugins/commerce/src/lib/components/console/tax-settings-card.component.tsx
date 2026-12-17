@@ -33,7 +33,7 @@ import {
   Typography,
 } from '@mui/material'
 import { doc, setDoc } from 'firebase/firestore'
-import { useCallback, useState } from 'react'
+import { useCallback } from 'react'
 import { useFirestore } from '@aglyn/tenant-feature-instance'
 import {
   useFirestoreDoc,
@@ -52,6 +52,7 @@ import {
   StripeTaxReadinessPanel,
   useStoreTaxReadiness,
 } from './stripe-tax-readiness.component'
+import { useTypedNumberText } from './use-typed-number-text'
 
 export interface TaxSettingsCardProps {
   hostId: string
@@ -170,22 +171,10 @@ export function TaxSettingsCard(props: TaxSettingsCardProps) {
    * still reads as the stored number; once the number changes some other
    * way (a newer save, a removed row), the stored number shows instead.
    */
-  const [typedRates, setTypedRates] = useState<Record<string, string>>({})
-  const rateBoxText = (
-    key: string,
-    stored: number | undefined | null,
-    blankAs: number | undefined,
-  ) => {
-    const typed = typedRates[key]
-    if (typed !== undefined && Object.is(parseRateText(typed) ?? blankAs, stored)) {
-      return typed
-    }
-    return stored === undefined || stored === null ? '' : String(stored)
-  }
-  const typeRate = (key: string, text: string) =>
-    setTypedRates((typed) => ({ ...typed, [key]: text }))
+  const typedRates = useTypedNumberText()
+  const manualPct = (text: string) => parseRateText(text) ?? 0
   const typeFlat = (key: 'lodging' | 'service', text: string) => {
-    typeRate(key, text)
+    typedRates.type(key, text)
     // Blank clears the rate, which is how the regime is turned back off.
     updateFlat(key, { pct: parseRateText(text) })
   }
@@ -395,12 +384,10 @@ export function TaxSettingsCard(props: TaxSettingsCardProps) {
                 />
                 <TextField
                   label="%"
-                  value={rateBoxText(`rate-${index}`, rate.pct, 0)}
+                  value={typedRates.show(`rate-${index}`, rate.pct, manualPct)}
                   onChange={(event) => {
-                    typeRate(`rate-${index}`, event.target.value)
-                    updateRate(index, {
-                      pct: parseRateText(event.target.value) ?? 0,
-                    })
+                    typedRates.type(`rate-${index}`, event.target.value)
+                    updateRate(index, { pct: manualPct(event.target.value) })
                   }}
                   size="small"
                   sx={{ width: 80 }}
@@ -464,7 +451,7 @@ export function TaxSettingsCard(props: TaxSettingsCardProps) {
           <Stack direction="row" spacing={1}>
             <TextField
               label="Rate %"
-              value={rateBoxText('lodging', current.lodging?.pct, undefined)}
+              value={typedRates.show('lodging', current.lodging?.pct, parseRateText)}
               onChange={(event) => typeFlat('lodging', event.target.value)}
               size="small"
               sx={{ width: 110 }}
@@ -534,7 +521,7 @@ export function TaxSettingsCard(props: TaxSettingsCardProps) {
           <Stack direction="row" spacing={1}>
             <TextField
               label="Rate %"
-              value={rateBoxText('service', current.service?.pct, undefined)}
+              value={typedRates.show('service', current.service?.pct, parseRateText)}
               onChange={(event) => typeFlat('service', event.target.value)}
               size="small"
               sx={{ width: 110 }}

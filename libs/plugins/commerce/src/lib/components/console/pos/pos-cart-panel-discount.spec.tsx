@@ -21,7 +21,8 @@
  * only fails at the sale.
  */
 
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { posPermissionRefusal } from '../../../model/plugin-permissions'
 import { PosCartPanel } from './pos-cart-panel.component'
 
@@ -47,5 +48,37 @@ describe('the basket discount and the discount key (AGL-4047)', () => {
     expect((screen.getByRole('textbox', { name: 'Discount %' }) as HTMLInputElement).disabled).toBe(true)
     expect(screen.getByLabelText(reason)).toBeTruthy()
     expect(reason).toContain('Give discounts at the register')
+  })
+})
+
+/** Types into a box one key at a time, each change building on what it shows. */
+const typeKeys = (input: HTMLInputElement, keys: string) => {
+  fireEvent.change(input, { target: { value: '' } })
+  for (const key of keys) fireEvent.change(input, { target: { value: input.value + key } })
+}
+
+describe('the basket discount takes a decimal key by key (AGL-4311)', () => {
+  it('keeps 12. on screen mid-typing and hands on 12.5', () => {
+    const handed: number[] = []
+    function Register() {
+      const [pct, setPct] = useState(0)
+      return (
+        <PosCartPanel
+          {...base}
+          discountPct={pct}
+          onDiscountPct={(value) => {
+            handed.push(value)
+            setPct(value)
+          }}
+        />
+      )
+    }
+    render(<Register />)
+    const box = screen.getByLabelText('Discount %') as HTMLInputElement
+    typeKeys(box, '12.')
+    expect(box.value).toBe('12.')
+    fireEvent.change(box, { target: { value: box.value + '5' } })
+    expect(box.value).toBe('12.5')
+    expect(handed[handed.length - 1]).toBe(12.5)
   })
 })
