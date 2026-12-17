@@ -54,7 +54,7 @@ import {
   type ProductPageContextValue,
   type ProductPagePiece,
 } from './product-page-context'
-import { MOCKUP_LABEL_DEFAULT, PRICE_COMING_SOON_LABEL, productPageQuotedNote } from './product-page-model'
+import { MOCKUP_LABEL_DEFAULT, PRICE_COMING_SOON_LABEL, mergeStepPicks, productPageQuotedNote } from './product-page-model'
 import { useProductPageState, type ProductPageState } from './product-page-state'
 import { storeImageSizing } from './store-image-sizing'
 import { StorefrontPaymentElementFallback } from './storefront-payment-element-fallback'
@@ -604,12 +604,8 @@ export const ProductChoices = forwardRef<HTMLDivElement, PieceProps<ProductChoic
             variantId={s.variant?.id}
             value={s.addOns}
             onChange={(next) => {
-              // A pick in one step keeps the picks of the steps shown elsewhere.
-              const others = wanted
-                ? s.addOns.filter((pick) => !groups.some((group) => group.id === pick.groupId))
-                : []
               s.setActiveImage(null)
-              s.setAddOns([...others, ...next])
+              s.setAddOns(wanted ? mergeStepPicks(s.addOns, next, groups) : next)
             }}
             formatCents={s.shopper.formatBaseCents}
             formatAddOn={s.shopper.formatAddOn}
