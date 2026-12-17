@@ -35,7 +35,6 @@ import {
   updateRegistration,
 } from './db'
 import type { DomainsActor } from './gates'
-import { PURCHASE_REFUSAL_COPY } from './purchase-refusals'
 import type { RegistrantContact, RegistrarDriver } from './registrar'
 import { offerFor } from './search'
 import type { DomainChargeResult } from './stripe'
@@ -158,12 +157,6 @@ export interface LifecycleEffects {
     merge: Record<string, string>,
   ): Promise<void>
   alert(kind: DomainAlertKind, registration: DomainRegistrationDoc, detail: string): Promise<void>
-  /**
-   * Core's `consumePurchaseGatePreclearance` (AGL-3955): spends the staff
-   * preclearance that stood in for the payment history. True exactly once
-   * per id; false (never a throw) for one spent, expired or unknown.
-   */
-  consumePreclearance(preclearanceId: string): Promise<boolean>
   /** Waits between polls of a fresh order; a spec passes a no-op. */
   sleep(ms: number): Promise<void>
 }
@@ -188,7 +181,6 @@ export type PurchaseOutcome =
         | 'registration-failed'
         | 'registrar-unavailable'
         | 'no-product'
-        | 'no-payment-history'
       error: string
       /** For `price-changed`: what it costs now. */
       firstYearCents?: number
@@ -254,8 +246,6 @@ const REFUSAL_COPY = {
   'registrar-unavailable':
     'The registrar didn’t answer just now. Nothing was charged. Try again in a minute.',
   'no-product': 'Buying domains isn’t set up on this deployment yet.',
-  // A preclearance that would not spend leaves the gate it stood in for.
-  'no-payment-history': PURCHASE_REFUSAL_COPY['no-payment-history'],
 } as const
 
 function refused(
@@ -295,11 +285,6 @@ export async function purchaseDomain(
     domain: string
     expectedFirstYearCents: number
     contact: RegistrantContact
-    /**
-     * The staff preclearance `purchaseClearance` found standing in for the
-     * 72 h payment history (AGL-3955), spent below; absent otherwise.
-     */
-    preclearanceId?: string | null
     /**
      * Buy the name into the workspace, connected to no site (AGL-4040):
      * from the Domains page, or for a site that already has a domain.
@@ -382,28 +367,6 @@ export async function purchaseDomain(
     return registration
   })
   if (!held) return refused('taken', 409)
-
-  // The preclearance, when one stood in for the payment history: spent now,
-  // with the name held and nothing charged, so one waiver buys one name and
-  // a second purchase racing on the same waiver is refused before its card
-  // is touched. A waiver that will not spend is no waiver: the gate refuses
-  // as it would have, and the hold is let go as a decline lets it go.
-  if (input.preclearanceId) {
-    const spent = await effects.consumePreclearance(input.preclearanceId).catch(() => false)
-    if (spent !== true) {
-      await updateRegistration(
-        domain,
-        { status: 'declined', failure: 'no-payment-history' },
-        { event: 'preclearance-refused' },
-      )
-      return refused('no-payment-history', 409)
-    }
-    // Which waiver bought the name, for staff reading its history. The waiver
-    // is spent either way, so a failed note never costs the purchase.
-    await updateRegistration(domain, {}, { event: 'precleared', detail: input.preclearanceId }).catch(
-      () => null,
-    )
-  }
 
   // The charge.
   if (offer.firstYearCents > 0) {
@@ -1207,7 +1170,6 @@ export type TransferInOutcome =
         | 'declined'
         | 'requires-action'
         | 'no-product'
-        | 'no-payment-history'
         | 'registrar-unavailable'
         | 'already-here'
         | 'renew-instead'
@@ -1232,7 +1194,6 @@ const TRANSFER_COPY: Record<Extract<TransferInOutcome, { ok: 'refused' }>['code'
   declined: REFUSAL_COPY.declined,
   'requires-action': REFUSAL_COPY['requires-action'],
   'no-product': REFUSAL_COPY['no-product'],
-  'no-payment-history': REFUSAL_COPY['no-payment-history'],
   'registrar-unavailable':
     'The registrar didn’t answer just now. Nothing was charged. Try again in a minute.',
   'already-here':
@@ -1346,7 +1307,6 @@ export async function startTransferIn(
     authCode: string
     contact: RegistrantContact
     expectedPriceCents: number
-    preclearanceId?: string | null
   },
 ): Promise<TransferInOutcome> {
   const domain = input.domain.trim().toLowerCase()
@@ -1413,21 +1373,6 @@ export async function startTransferIn(
   })
   if (held === 'taken' || held === 'already-here' || held === 'renew-instead') {
     return transferRefused(held, 409)
-  }
-
-  if (input.preclearanceId) {
-    const spent = await effects.consumePreclearance(input.preclearanceId).catch(() => false)
-    if (spent !== true) {
-      await updateRegistration(
-        domain,
-        { status: 'declined', failure: 'no-payment-history' },
-        { event: 'preclearance-refused' },
-      )
-      return transferRefused('no-payment-history', 409)
-    }
-    await updateRegistration(domain, {}, { event: 'precleared', detail: input.preclearanceId }).catch(
-      () => null,
-    )
   }
 
   if (quote.priceCents > 0) {
