@@ -117,6 +117,14 @@ export interface StudioState {
   open(record: PluginRecordView): void
   /** Draws a view as a PNG, for the cart's picture; answers how to take it back. */
   registerSnapshot(snapshot: () => Promise<Blob | null>): () => void
+  /** Whether there is a change to step back from (AGL-4310). */
+  canUndo: boolean
+  /** Steps the design back one change. */
+  undo(): void
+  /** Whether the shopper has changed anything since the design started. */
+  started: boolean
+  /** Clears the design back to the template's starting state; Undo brings it back. */
+  startOver(): void
 }
 
 export const StudioContext = createContext<StudioState | null>(null)
@@ -150,6 +158,8 @@ export const STUDIO_COMMANDS = {
   next: { id: 'next-view', label: 'Show the next side' },
   previous: { id: 'previous-view', label: 'Show the previous side' },
   save: { id: 'save-design', label: 'Save the design' },
+  undo: { id: 'undo-design', label: 'Undo the last change' },
+  startOver: { id: 'start-over', label: 'Start the design over' },
 } as const
 
 /** The handlers for the studio's commands, from its state. */
@@ -164,6 +174,8 @@ export function studioCommandHandlers(studio: StudioState | null): Record<string
     [STUDIO_COMMANDS.next.id]: step(1),
     [STUDIO_COMMANDS.previous.id]: step(-1),
     [STUDIO_COMMANDS.save.id]: () => void studio?.save(),
+    [STUDIO_COMMANDS.undo.id]: () => studio?.undo(),
+    [STUDIO_COMMANDS.startOver.id]: () => studio?.startOver(),
   }
 }
 

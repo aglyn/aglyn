@@ -25,6 +25,7 @@ Published by Aglyn and signed by Aglyn staff, so its elements run in the page it
 ## Why stores use it
 
 - **More orders, fewer emails.** Shoppers design it themselves instead of sending a back-and-forth of mockups.
+- **Mistakes are easy to fix.** Undo takes back the last change and Start over clears the design, so nobody gives up halfway.
 - **Fewer reprints.** Required fields are checked before checkout, logos that are too low resolution for the print size get a warning, and shoppers confirm they have the rights to every logo they add.
 - **Prices you control.** The studio never sets a price. Sizes, add-ons and extras come from your store, so a back print or a second logo is just another add-on.
 - **Print-ready from the first order.** Every view has its real size in inches and its bleed. Each order comes with a print pack: SVG artwork, the fonts it uses and a preview picture.
@@ -47,10 +48,16 @@ Site elements, all in the plugin's namespace `aglyn.design-studio`:
 - **Logo Rights**: the shopper confirms they may use the logos they added.
 - **Design Checklist**: what's still missing before the design can go in the cart.
 - **Design Summary**: a short list of everything chosen.
+- **Undo**: takes back the shopper's last change, one step at a time.
+- **Start Over**: clears the design after asking; Undo brings it back.
 - **Save Design**: keeps a design to finish later.
 - **My Designs**: the shopper's saved designs on this site.
 
-Interactions: the studio offers "Show the next side" and "Show the previous side" as element commands, for your own buttons.
+Ready-made layouts: side by side, one column for phones, a whole product designer with Add to cart, and a row of Undo, Start over and Save. They are built from the site's own Grid, Stack and Text elements, so the theme styles them and every part can be changed.
+
+Every label, heading and question can be reworded in the settings panel, and every button's style and size picked there; colors and fonts come from the theme.
+
+Interactions: the studio offers "Show the next side", "Show the previous side", "Save the design", "Undo the last change" and "Start the design over" as element commands, for your own buttons.
 
 In the console: the **Design Studio** page (templates, views, zones, color palettes) and the design on each order line.
 
