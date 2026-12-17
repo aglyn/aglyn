@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +32,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.aglyn.contracts.orgPermissionLabel
+import com.aglyn.contracts.permissionRefusalText
 import com.aglyn.core.ApiMethod
 import com.aglyn.core.ConsoleApiError
 import com.aglyn.core.FilterOp
@@ -62,6 +64,8 @@ import com.aglyn.ui.FieldSpec
 import com.aglyn.ui.FormSheet
 import com.aglyn.ui.LiveQueryList
 import com.aglyn.ui.NoticeBanner
+import com.aglyn.ui.MenuAction
+import com.aglyn.ui.OverflowMenu
 import com.aglyn.ui.OutlinedButton
 import com.aglyn.ui.PropertyRow
 import com.aglyn.ui.SectionCard
@@ -69,6 +73,7 @@ import com.aglyn.ui.SkeletonList
 import com.aglyn.ui.StatusChip
 import com.aglyn.ui.StatusTone
 import com.aglyn.ui.SwitchRow
+import com.aglyn.ui.TextButton
 import com.aglyn.ui.space
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -93,9 +98,17 @@ import kotlinx.serialization.json.contentOrNull
 suspend fun EmailActions.renameDesign(id: String, name: String) =
   context.writer.merge("hosts/$hostId/screens/$id", nameSearchFields(name) + ("displayName" to name))
 
-/** The console's audience settings save: its name (with the keys the lists table searches) and its membership. */
-suspend fun EmailActions.editList(id: String, name: String, dynamic: Boolean) =
-  context.writer.merge("orgs/$orgId/lists/$id", nameSearchFields(name) + ("kind" to if (dynamic) "dynamic" else "manual"))
+/**
+ * The console's audience save (`ListEditCard`'s `updateDoc`): its name with the keys the lists table searches, its
+ * membership, the rule whichever kind was chosen (replaced whole, so a filter taken out is gone), and the site its
+ * filters read only when that changed.
+ */
+suspend fun EmailActions.editList(id: String, name: String, dynamic: Boolean, rule: AudienceRule, ruleHostId: String?) =
+  context.writer.update(
+    "orgs/$orgId/lists/$id",
+    nameSearchFields(name) + ("kind" to if (dynamic) "dynamic" else "manual") + ("rule" to rule) +
+      (ruleHostId?.let { mapOf("hostId" to it) } ?: emptyMap()),
+  )
 
 /** The console's `writeEmailTopic`: name, description, retired, and the confirmation (null = the site's setting). */
 suspend fun EmailActions.saveTopic(id: String, name: String, description: String, archived: Boolean, doubleOptIn: Boolean?) =
@@ -149,16 +162,54 @@ private fun DetailColumn(tag: String, content: @Composable () -> Unit) {
 
 /*---------- An audience's settings ----------*/
 
-/** An audience's settings, as the console's edit page has them: its name and whether membership keeps growing. */
+/**
+ * An audience's settings, as the console's edit page has them: its name, whether membership keeps growing, whose people
+ * its filters read, and the filters themselves ([AudienceFilterSections]), saved together as one write.
+ */
 @Composable
 fun ListEditSheet(actions: EmailActions, listId: String, name: String, dynamic: Boolean, onDismiss: () -> Unit, onSaved: () -> Unit) {
+  val context = actions.context
   val coroutines = rememberCoroutineScope()
   val busy = remember { Busy() }
   var draft by remember { mutableStateOf(name) }
   var live by remember { mutableStateOf(if (dynamic) "dynamic" else "manual") }
-  FormSheet("Edit audience", busy, onDismiss, confirmEnabled = draft.isNotBlank(), modifier = Modifier.testTag("list-edit"), onConfirm = {
-    busy.run(coroutines, onDone = { onDismiss(); onSaved() }) { actions.editList(listId, draft.trim(), live == "dynamic") }
-  }) {
+  var filters by remember { mutableStateOf(AudienceRuleDraft()) }
+  var storedHostId by remember { mutableStateOf("") }
+  var chosenHostId by remember { mutableStateOf("") }
+  // null while the list is read; false when it could not be.
+  var listRead by remember { mutableStateOf<Boolean?>(null) }
+  LaunchedEffect(listId) {
+    // Seeded once, from the rule as the sweep reads it back.
+    val document = runCatching { context.firestore.get("orgs/${actions.orgId}/lists/$listId") }.getOrNull()
+    if (document == null) {
+      listRead = false
+      return@LaunchedEffect
+    }
+    filters = audienceRuleToDraft(normalizeAudienceRule(document.data["rule"]))
+    storedHostId = document.string("hostId").orEmpty()
+    listRead = true
+  }
+  // The list's rules write an audience for an org-wide member holding "Manage data".
+  val canSave = rememberMemberPermissions(context).workspace["data.manage"] == true
+  val pageHostId = context.hostId
+  val sites = (rememberWorkspaceSites(context) as? Live.Ready)?.value.orEmpty()
+  // The stored site stands until somebody chooses another; on the workspace's page only while it is still listed.
+  val storedIsOffered = if (pageHostId == null) sites.any { it.id == storedHostId } else storedHostId.isNotEmpty()
+  val ruleHostId = chosenHostId.ifEmpty { if (storedIsOffered) storedHostId else pageHostId ?: sites.singleOrNull()?.id.orEmpty() }
+  val drawsFromAnotherSite = pageHostId != null && storedHostId.isNotEmpty() && storedHostId != pageHostId
+  FormSheet(
+    "Edit audience", busy, onDismiss, confirmEnabled = canSave && listRead == true && draft.isNotBlank(), modifier = Modifier.testTag("list-edit"),
+    onConfirm = {
+      busy.run(coroutines, onDone = { onDismiss(); onSaved() }) {
+        actions.editList(
+          listId, draft.trim(), live == "dynamic", audienceDraftToRule(filters),
+          ruleHostId.takeIf { it.isNotEmpty() && it != storedHostId },
+        )
+      }
+    },
+  ) {
+    if (!canSave) NoticeBanner(permissionRefusalText("data.manage"))
+    if (listRead == false) NoticeBanner("This list could not be loaded. It may have been deleted.", StatusTone.ERROR)
     FieldEditor(FieldSpec("name", "List name", required = true), draft, { draft = it })
     FieldEditor(
       FieldSpec(
@@ -167,12 +218,52 @@ fun ListEditSheet(actions: EmailActions, listId: String, name: String, dynamic: 
         help = if (live == "dynamic") {
           "Everyone matching these filters is enrolled automatically, about every fifteen minutes, and leaves when they stop matching. Anyone added by hand stays. Being matched is not consent to be emailed — a campaign still only reaches people whose consent is on record."
         } else {
-          "Membership does not change on its own. Use the filters to find people, then add them from the audience page — who you add is who stays on the list."
+          "Membership does not change on its own. Use the filters below to FIND people, then add them from the audience page — who you add is who stays on the list."
         },
       ),
       live, { live = it },
     )
-    Text("The filters this list reads are edited on the website for now.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // Whose people, said before the filters that read them: a picker on the workspace's page; under a site, only when the
+    // stored site is another one, with the one control that moves it here.
+    if (pageHostId == null) {
+      FieldEditor(
+        FieldSpec(
+          "site", "Site", FieldKind.SELECT, options = sites.map { FieldOption(it.id, it.name.ifEmpty { it.address ?: it.id }) },
+          help = "The site whose leads, members and form submissions these filters read. A list draws from one site’s people.",
+        ),
+        ruleHostId.takeIf { id -> sites.any { it.id == id } }.orEmpty(), { chosenHostId = it },
+      )
+    } else if (drawsFromAnotherSite) {
+      NoticeBanner(
+        if (chosenHostId.isEmpty()) {
+          "These filters read another site’s people — the site this list was set up on. Saving here keeps it that way."
+        } else {
+          "Saving moves these filters onto this site’s people. The next sweep re-draws the audience from them."
+        },
+        action = {
+          TextButton({ chosenHostId = if (chosenHostId.isEmpty()) pageHostId else "" }) {
+            Text(if (chosenHostId.isEmpty()) "Use this site" else "Keep the other site")
+          }
+        },
+      )
+    }
+    if (listRead == true && ruleHostId.isNotEmpty()) {
+      key(ruleHostId) {
+        AudienceFilterSections(context, actions.orgId, ruleHostId, listId, filters, { filters = it })
+      }
+    } else if (listRead == true && pageHostId == null) {
+      Text(
+        "Choose the site whose people these filters read to edit them.",
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    // A rule with no source matches nobody; on a live list the next sweep would empty it.
+    if (live == "dynamic" && filters.sources.isEmpty()) {
+      NoticeBanner(
+        "These filters draw from no source, so they match nobody. The next sweep would empty the list of everyone the rule enrolled.",
+        StatusTone.WARNING,
+      )
+    }
   }
 }
 
@@ -297,6 +388,8 @@ fun EmailTemplateScreen(context: NativePluginContext, screenId: String) {
         }
       }
     }
+    // Last, as on the console's page: the frame is the tallest thing here.
+    EmailTemplatePreviewSection(context, hostId, screenId, row.versionId)
   }
 }
 
@@ -525,6 +618,9 @@ fun OrgConsentGroupsSection(context: NativePluginContext) {
   var pending by remember { mutableStateOf<Boolean?>(null) }
   var notice by remember { mutableStateOf<Pair<String, StatusTone>?>(null) }
   val busy = remember { Busy() }
+  // The editor open (its mode and group), and a change this screen started before the org's marker for it arrives.
+  var editing by remember { mutableStateOf<Pair<ConsentGroupEditMode, String?>?>(null) }
+  var started by remember { mutableStateOf<String?>(null) }
   val org = when (val value = live) {
     Live.Loading -> return SkeletonList(rows = 4, modifier = Modifier.padding(space(2f)))
     is Live.Failed -> return EmptyState("Could not load consent groups", body = value.error.message, icon = AglynIcons.named("error"))
@@ -538,16 +634,30 @@ fun OrgConsentGroupsSection(context: NativePluginContext) {
   // The two keys the consent-group routes ask (`useConsentGroupAccess`); the first one missing, by its name.
   val missing = listOf("org.settings", "data.manage").firstOrNull { workspace[it] != true }?.let(::orgPermissionLabel)
   fun siteName(id: String) = sites.firstOrNull { it.id == id }?.name ?: id
+  LaunchedEffect(change?.changeId) { if (started != null && change?.changeId == started) started = null }
+  // The console's `blockedReason`: why no group can be created or changed right now.
+  val blocked = when {
+    missing != null -> "You need the $missing permission to change consent groups."
+    change != null || started != null -> "Finishing the last change."
+    sites.size < CONSENT_GROUP_MIN_SITES && sites.isNotEmpty() -> "A consent group needs at least two sites."
+    else -> null
+  }
   DetailColumn("org-consent-groups") {
     notice?.let { NoticeBanner(it.first, it.second) }
     Text(
       "Sites in a consent group send as one. Their signup forms name the group, someone who signs up on one of those forms can hear from every site in it, and an unsubscribe or opt-out on any of them stops marketing email from all of them. A site in no group sends on its own.",
       style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    when {
-      missing != null -> NoticeBanner("You need the $missing permission to change consent groups.", StatusTone.INFO)
-      change != null -> NoticeBanner("Finishing the last change.", StatusTone.INFO)
-      sites.size < CONSENT_GROUP_MIN_SITES && sites.isNotEmpty() -> NoticeBanner("A consent group needs at least two sites.", StatusTone.INFO)
+    blocked?.let { NoticeBanner(it, StatusTone.INFO) }
+    Button(onClick = { editing = ConsentGroupEditMode.CREATE to null }, enabled = blocked == null, modifier = Modifier.testTag("consent-group-new")) {
+      Text("New group")
+    }
+    val running = change ?: started?.let { ConsentGroupChange(it, "carry", emptyList()) }
+    if (running != null) key(running.changeId) {
+      ConsentGroupChangeProgress(context, orgId, running, canDrive = missing == null) { canceled ->
+        if (!canceled) notice = "Consent groups updated" to StatusTone.SUCCESS
+        started = null
+      }
     }
     SectionCard("Consent groups", Modifier.fillMaxWidth()) {
       if (groups.isEmpty()) Text(
@@ -556,9 +666,19 @@ fun OrgConsentGroupsSection(context: NativePluginContext) {
       )
       for (group in groups) {
         Column(Modifier.padding(vertical = space(0.5f)).testTag("consent-group-${group.id}"), verticalArrangement = Arrangement.spacedBy(space(0.5f))) {
-          FlowRow(horizontalArrangement = Arrangement.spacedBy(space(1f))) {
+          FlowRow(horizontalArrangement = Arrangement.spacedBy(space(1f)), verticalArrangement = Arrangement.Center) {
             Text(group.name, style = MaterialTheme.typography.titleSmall)
             if (change != null && group.hostIds.any { it in change.hostIds }) StatusChip("Changing", StatusTone.INFO)
+            OverflowMenu(
+              listOf(
+                MenuAction("edit", "Edit group", enabled = blocked == null, reason = blocked) { editing = ConsentGroupEditMode.EDIT to group.id },
+                MenuAction("dissolve", "Dissolve group", destructive = true, enabled = blocked == null, reason = blocked) {
+                  editing = ConsentGroupEditMode.DISSOLVE to group.id
+                },
+              ),
+              Modifier.testTag("consent-group-actions-${group.id}"),
+              contentDescription = group.name,
+            )
           }
           Text(group.id, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = MaterialTheme.colorScheme.onSurfaceVariant)
           Text(group.hostIds.joinToString(", ") { siteName(it) }, style = MaterialTheme.typography.bodyMedium)
@@ -595,6 +715,11 @@ fun OrgConsentGroupsSection(context: NativePluginContext) {
           (if (groups.isEmpty()) " Your organization has not declared a consent group, so this changes nothing until it does." else ""),
         enabled = missing == null && !busy.busy,
       )
+    }
+  }
+  editing?.let { (mode, groupId) ->
+    ConsentGroupEditorSheet(context, orgId, mode, groupId, org, sites, onDismiss = { editing = null }) { changeId, done ->
+      if (done) notice = "Consent groups updated" to StatusTone.SUCCESS else started = changeId
     }
   }
 }

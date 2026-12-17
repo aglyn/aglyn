@@ -25,12 +25,15 @@ extension EmailActions {
     try await context.writer.merge(["hosts", hostID, "screens", id], fields)
   }
 
-  /// The console's audience settings save: its name (with the keys the lists table searches) and its membership. The
-  /// rule's filters are not touched here.
-  func editList(_ id: String, name: String, dynamic: Bool) async throws {
+  /// The console's audience save (`ListEditCard`'s `updateDoc`): its name with the keys the lists table searches, its
+  /// membership, the rule whichever kind was chosen (replaced whole, so a filter taken out is gone), and the site its
+  /// filters read only when that changed.
+  func editList(_ id: String, name: String, dynamic: Bool, rule: AudienceRule, hostID ruleHostID: String?) async throws {
     var fields = nameSearchFields(name)
     fields["kind"] = dynamic ? "dynamic" : "manual"
-    try await context.writer.merge(["orgs", orgID, "lists", id], fields)
+    fields["rule"] = rule
+    if let ruleHostID { fields["hostId"] = ruleHostID }
+    try await context.writer.update(["orgs", orgID, "lists", id], fields)
   }
 
   /// The console's `writeEmailTopic`: name, description, retired, and the confirmation (nil = the site's setting).
@@ -71,8 +74,8 @@ func setConsentGroupConfirmation(_ context: NativePluginContext, orgID: String, 
 
 // MARK: An audience's settings
 
-/// An audience's settings, as the console's edit page has them: its name and whether membership keeps growing. Its
-/// rule's filters are edited on the website for now.
+/// An audience's settings, as the console's edit page has them: its name, whether membership keeps growing, whose
+/// people its filters read, and the filters themselves (`AudienceFilterSections`), saved together as one write.
 struct ListEditSheet: View {
   let actions: EmailActions
   let listID: String
@@ -82,12 +85,40 @@ struct ListEditSheet: View {
   @State private var draftName = ""
   @State private var live = false
   @State private var loaded = false
+  @State private var filters = AudienceRuleDraft()
+  @State private var storedHostID = ""
+  @State private var chosenHostID = ""
+  /// nil while the list is read; false when it could not be.
+  @State private var listRead: Bool?
+
+  private var context: NativePluginContext { actions.context }
+  /// The site whose page this is; nil on the workspace's page.
+  private var pageHostID: String? { context.hostID }
+  /// The stored site stands until somebody chooses another; on the workspace's page only while it is still listed.
+  private var storedIsOffered: Bool {
+    pageHostID == nil ? context.sites.contains { $0.id == storedHostID } : !storedHostID.isEmpty
+  }
+  /// Whose leads, members and form submissions the filters read.
+  private var ruleHostID: String {
+    if !chosenHostID.isEmpty { return chosenHostID }
+    if storedIsOffered { return storedHostID }
+    return pageHostID ?? (context.sites.count == 1 ? context.sites[0].id : "")
+  }
+  /// Under a site, the filters were last set up on a different one.
+  private var drawsFromAnotherSite: Bool { pageHostID != nil && !storedHostID.isEmpty && storedHostID != pageHostID }
+  /// The list's rules write an audience for an org-wide member holding "Manage data".
+  private var canSave: Bool { context.canInWorkspace("data.manage") }
+  private var trimmedName: String { draftName.trimmingCharacters(in: .whitespaces) }
 
   var body: some View {
-    AglynFormSheet("Edit audience", canConfirm: !draftName.trimmingCharacters(in: .whitespaces).isEmpty, save: {
-      try await actions.editList(listID, name: draftName.trimmingCharacters(in: .whitespaces), dynamic: live)
+    AglynFormSheet("Edit audience", canConfirm: canSave && listRead == true && !trimmedName.isEmpty, save: {
+      try await actions.editList(
+        listID, name: trimmedName, dynamic: live, rule: audienceDraftToRule(filters),
+        hostID: !ruleHostID.isEmpty && ruleHostID != storedHostID ? ruleHostID : nil)
       onSaved()
     }) {
+      if !canSave { AglynNotice(context.refusal("data.manage"), tone: .info) }
+      if listRead == false { AglynNotice("This list could not be loaded. It may have been deleted.", tone: .error) }
       Section {
         TextField("List name", text: $draftName).accessibilityIdentifier("list-edit-name")
         Picker("Membership", selection: $live) {
@@ -99,11 +130,39 @@ struct ListEditSheet: View {
         Text(
           live
             ? "Everyone matching these filters is enrolled automatically, about every fifteen minutes, and leaves when they stop matching. Anyone added by hand stays. Being matched is not consent to be emailed — a campaign still only reaches people whose consent is on record."
-            : "Membership does not change on its own. Use the filters to find people, then add them from the audience page — who you add is who stays on the list."
+            : "Membership does not change on its own. Use the filters below to FIND people, then add them from the audience page — who you add is who stays on the list."
         )
       }
-      Section {
-        Text("The filters this list reads are edited on the website for now.").foregroundStyle(.secondary)
+      // Whose people, said before the filters that read them: a picker on the workspace's page; under a site, only when
+      // the stored site is another one, with the one control that moves it here.
+      if pageHostID == nil {
+        Section {
+          Picker("Site", selection: Binding(get: { context.sites.contains { $0.id == ruleHostID } ? ruleHostID : "" }, set: { chosenHostID = $0 })) {
+            Text("Choose a site").tag("")
+            ForEach(context.sites) { Text($0.name.isEmpty ? ($0.subdomain.isEmpty ? $0.id : $0.subdomain) : $0.name).tag($0.id) }
+          }
+          .accessibilityIdentifier("list-edit-site")
+        } footer: {
+          Text("The site whose leads, members and form submissions these filters read. A list draws from one site’s people.")
+        }
+      } else if drawsFromAnotherSite, let pageHostID {
+        AglynNotice(
+          chosenHostID.isEmpty
+            ? "These filters read another site’s people — the site this list was set up on. Saving here keeps it that way."
+            : "Saving moves these filters onto this site’s people. The next sweep re-draws the audience from them.",
+          tone: .info, actionTitle: chosenHostID.isEmpty ? "Use this site" : "Keep the other site",
+          action: { chosenHostID = chosenHostID.isEmpty ? pageHostID : "" })
+      }
+      if listRead == true, let orgID = context.orgID, !ruleHostID.isEmpty {
+        AudienceFilterSections(context: context, orgID: orgID, hostID: ruleHostID, listID: listID, draft: $filters).id(ruleHostID)
+      } else if listRead == true, pageHostID == nil {
+        Section { Text("Choose the site whose people these filters read to edit them.").foregroundStyle(.secondary) }
+      }
+      // A rule with no source matches nobody; on a live list the next sweep would empty it.
+      if live && filters.sources.isEmpty {
+        AglynNotice(
+          "These filters draw from no source, so they match nobody. The next sweep would empty the list of everyone the rule enrolled.",
+          tone: .warning)
       }
     }
     .onAppear {
@@ -111,6 +170,17 @@ struct ListEditSheet: View {
       loaded = true
       draftName = name
       live = dynamic
+    }
+    .task {
+      // Seeded once, from the rule as the sweep reads it back.
+      guard listRead == nil, let orgID = context.orgID else { return }
+      guard let document = try? await context.firestore.readOnce(["orgs", orgID, "lists", listID]) else {
+        listRead = false
+        return
+      }
+      filters = audienceRuleToDraft(normalizeAudienceRule(document.data["rule"]))
+      storedHostID = document.string("hostId") ?? ""
+      listRead = true
     }
   }
 }
@@ -255,6 +325,8 @@ struct EmailTemplateScreen: View {
           }
         }
       }
+      // Last, as on the console's page: the frame is the tallest thing here.
+      EmailTemplatePreviewSection(context: context, hostID: hostID, screenID: screenID, versionID: document.string("versionId"))
     }
     .formStyle(.grouped)
     .aglynFormBackground()
@@ -607,10 +679,27 @@ struct OrgConsentGroupsSection: View {
   @State private var confirmation: Bool?
   @State private var busy = false
   @State private var notice: (String, AglynTone)?
+  @State private var editing: EditingGroup?
+  /// A change this screen started, shown before the org's marker for it arrives.
+  @State private var started: String?
+
+  private struct EditingGroup: Identifiable {
+    let mode: ConsentGroupEditMode
+    let groupID: String?
+    var id: String { "\(mode.rawValue)-\(groupID ?? "new")" }
+  }
 
   /// The two keys the consent-group routes ask (`useConsentGroupAccess`); the first one missing, by its name.
   private var missing: String? {
     ["org.settings", "data.manage"].first { !context.canInWorkspace($0) }.map { orgPermissionLabel(ContractValues.shared.orgRoleGrants, key: $0) }
+  }
+
+  /// The console's `blockedReason`: why no group can be created or changed right now, or nil.
+  private func blocked(_ change: ConsentGroupChange?) -> String? {
+    if let missing { return "You need the \(missing) permission to change consent groups." }
+    if change != nil || started != nil { return "Finishing the last change." }
+    if context.sites.count < consentGroupMinSites { return "A consent group needs at least two sites." }
+    return nil
   }
 
   var body: some View {
@@ -629,13 +718,19 @@ struct OrgConsentGroupsSection: View {
             "Sites in a consent group send as one. Their signup forms name the group, someone who signs up on one of those forms can hear from every site in it, and an unsubscribe or opt-out on any of them stops marketing email from all of them. A site in no group sends on its own."
           )
           .foregroundStyle(.secondary)
-          if let missing {
-            Text("You need the \(missing) permission to change consent groups.").foregroundStyle(.secondary)
-          } else if change != nil {
-            Text("Finishing the last change.").foregroundStyle(.secondary)
-          } else if context.sites.count < consentGroupMinSites {
-            Text("A consent group needs at least two sites.").foregroundStyle(.secondary)
+          if let blocked = blocked(change) {
+            Text(blocked).foregroundStyle(.secondary)
           }
+          Button("New group") { editing = EditingGroup(mode: .create, groupID: nil) }
+            .disabled(blocked(change) != nil)
+            .accessibilityIdentifier("consent-group-new")
+        }
+        if let orgID = context.orgID, let running = change ?? started.map({ ConsentGroupChange(changeID: $0, phase: "carry", hostIDs: []) }) {
+          ConsentGroupChangeProgressView(context: context, orgID: orgID, change: running, canDrive: missing == nil) { canceled in
+            if !canceled { notice = ("Consent groups updated", .success) }
+            started = nil
+          }
+          .id(running.changeID)
         }
         Section("Consent groups") {
           if groups.isEmpty {
@@ -657,6 +752,17 @@ struct OrgConsentGroupsSection: View {
               }
             }
             .padding(.vertical, 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .topTrailing) {
+              Menu {
+                Button("Edit group") { editing = EditingGroup(mode: .edit, groupID: group.id) }
+                Button("Dissolve group", role: .destructive) { editing = EditingGroup(mode: .dissolve, groupID: group.id) }
+              } label: {
+                Image(systemName: "ellipsis.circle").accessibilityLabel(group.name)
+              }
+              .disabled(blocked(change) != nil)
+              .accessibilityIdentifier("consent-group-actions-\(group.id)")
+            }
             .accessibilityIdentifier("consent-group-\(group.id)")
           }
           if unusable > 0 {
@@ -690,6 +796,18 @@ struct OrgConsentGroupsSection: View {
     .aglynFormBackground()
     .task(id: context.orgID) { if let orgID = context.orgID { org.start(context.firestore, ["orgs", orgID]) } }
     .onChange(of: stored) { _, _ in confirmation = nil }
+    .onChange(of: consentGroupChange(org.document?.data)?.changeID) { _, marker in
+      if let started, marker == started { self.started = nil }
+    }
+    .sheet(item: $editing) { editing in
+      if let orgID = context.orgID {
+        ConsentGroupEditorSheet(
+          context: context, orgID: orgID, mode: editing.mode, groupID: editing.groupID, org: org.document?.data
+        ) { changeID, done in
+          if done { notice = ("Consent groups updated", .success) } else { started = changeID }
+        }
+      }
+    }
     .onDisappear { org.stop() }
   }
 

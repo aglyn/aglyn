@@ -420,10 +420,13 @@ fun consentGroupDisclosure(name: String, sites: Int): String? =
   if (name.isEmpty() || sites < CONSENT_GROUP_MIN_SITES) null else "You'll receive marketing email from $name, which covers $sites sites."
 
 /** A consent-group change in flight (`consentGroupsChange` on the org): its id, its phase and the sites it moves. */
-data class ConsentGroupChange(val changeId: String, val phase: String, val hostIds: List<String>)
+data class ConsentGroupChange(val changeId: String, val phase: String, val hostIds: List<String>, val declaredAtMs: Long? = null)
 
 fun consentGroupChange(org: Map<String, Any?>?): ConsentGroupChange? {
   val marker = org?.get("consentGroupsChange") as? Map<*, *> ?: return null
   val id = (marker["changeId"] as? String)?.takeIf { it.isNotEmpty() } ?: return null
-  return ConsentGroupChange(id, marker["phase"] as? String ?: "", (marker["hostIds"] as? List<*>).orEmpty().filterIsInstance<String>())
+  return ConsentGroupChange(
+    id, marker["phase"] as? String ?: "", (marker["hostIds"] as? List<*>).orEmpty().filterIsInstance<String>(),
+    (marker["declaredAtMs"] as? Number)?.toLong(),
+  )
 }

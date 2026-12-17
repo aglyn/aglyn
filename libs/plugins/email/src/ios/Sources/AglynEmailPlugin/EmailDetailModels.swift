@@ -457,9 +457,11 @@ struct ConsentGroupChange: Equatable {
   let changeID: String
   let phase: String
   let hostIDs: [String]
+  var declaredAtMs: Double? = nil
 }
 
 func consentGroupChange(_ org: [String: Any]?) -> ConsentGroupChange? {
   guard let marker = org?["consentGroupsChange"] as? [String: Any], let id = marker["changeId"] as? String, !id.isEmpty else { return nil }
-  return ConsentGroupChange(changeID: id, phase: marker["phase"] as? String ?? "", hostIDs: (marker["hostIds"] as? [Any] ?? []).compactMap { $0 as? String })
+  return ConsentGroupChange(changeID: id, phase: marker["phase"] as? String ?? "", hostIDs: (marker["hostIds"] as? [Any] ?? []).compactMap { $0 as? String },
+    declaredAtMs: (marker["declaredAtMs"] as? NSNumber)?.doubleValue)
 }
