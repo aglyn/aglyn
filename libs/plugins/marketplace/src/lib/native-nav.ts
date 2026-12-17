@@ -84,4 +84,6 @@ export const NATIVE_NAV_LINKS: readonly NativeLinkRoute[] = [
   { plugin: 'marketplace', id: 'marketplace.listing-page', path: '/marketplace/:listingId(!upload|publish|publisher)', screen: 'marketplace.listing' },
   // A publisher's page: their profile and what they have shared (AGL-4305).
   { plugin: 'marketplace', id: 'marketplace.publisher-page', path: '/marketplace/publisher/:publisher', screen: 'marketplace.publisher' },
+  // The Design Studio's templates, a marketplace plugin's page on a site (AGL-4305): the screen asks the site's installs.
+  { plugin: 'marketplace', id: 'marketplace.design-studio-page', path: '/design-studio', screen: 'marketplace.design-studio', scope: 'site' },
 ]

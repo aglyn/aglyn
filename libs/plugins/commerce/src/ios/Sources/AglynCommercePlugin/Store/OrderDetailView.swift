@@ -4,6 +4,7 @@
 import AglynContracts
 import AglynCore
 import AglynPluginHost
+import AglynScreens
 import AglynUI
 import SwiftUI
 
@@ -133,6 +134,7 @@ struct OrderDetailView: View {
                   if withdrawn { StatusChip("Refunded", tone: .warning) }
                 }
               }
+              OrderLineExtras(context: context, orderID: orderID, number: row.number, line: line)
             }
             .padding(.vertical, 10)
             .contextMenu {
@@ -164,6 +166,7 @@ struct OrderDetailView: View {
                     .accessibilityIdentifier("order-refund-line-\(index)")
                 }
               }
+              OrderLineExtras(context: context, orderID: orderID, number: row.number, line: line)
             }
           }
         }
@@ -680,3 +683,48 @@ func copyToClipboard(_ text: String) {
 }
 
 extension OrderFulfillment: @retroactive Identifiable {}
+
+/// Under a line, what a plugin added to it (AGL-4305), as the console's order dialog shows it: each extension's picture,
+/// title and lines, then the plugins' `orderLine` zone with the line handed over (the Design Studio's Open design and
+/// Download print pack sit there).
+struct OrderLineExtras: View {
+  let context: NativePluginContext
+  let orderID: String
+  let number: String
+  let line: OrderLineItem
+
+  var body: some View {
+    let extensions = line.extensions ?? []
+    ForEach(Array(extensions.enumerated()), id: \.offset) { _, entry in
+      HStack(alignment: .top, spacing: AglynSpace.oneAndHalf) {
+        if let src = entry.previewUrl, ConsoleImageSource.request(src) != nil {
+          // A plugin's record file (`/api/plugin-storage/file`) is not public: fetched as the signed-in person.
+          ConsoleImage(src: src, api: context.api, label: entry.title)
+            .frame(width: 56, height: 56)
+            .background(AglynColor.secondary.opacity(0.08))
+            .clipShape(RoundedRectangle(cornerRadius: 4))
+        } else if let link = entry.previewUrl.flatMap(URL.init(string:)) {
+          AsyncImage(url: link) { image in image.resizable().scaledToFit() } placeholder: { Color.clear }
+            .frame(width: 56, height: 56)
+            .background(AglynColor.secondary.opacity(0.08))
+            .clipShape(RoundedRectangle(cornerRadius: 4))
+            .accessibilityLabel(entry.title)
+        }
+        VStack(alignment: .leading, spacing: 2) {
+          Text(entry.title).font(AglynFont.caption).bold()
+          ForEach(Array(entry.summary.enumerated()), id: \.offset) { _, text in
+            Text(text).font(AglynFont.caption).foregroundStyle(.secondary)
+          }
+        }
+      }
+      .padding(.leading, AglynSpace.two)
+      .accessibilityIdentifier("order-line-extension-\(entry.ref)")
+    }
+    SlotWidgets(
+      context: context, slot: "orderLine",
+      props: [
+        "orderId": orderID, "orderNumber": number, "lineName": line.name,
+        "lineExtensions": (try? String(decoding: JSONEncoder().encode(extensions), as: UTF8.self)) ?? "[]",
+      ])
+  }
+}

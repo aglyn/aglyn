@@ -514,6 +514,7 @@ fun OrderDetailPane(context: NativePluginContext, orderId: String, onChanged: ()
           onSendInvoice = onSendInvoice,
           openCustomer = customerLink?.let { link -> { context.openLink(link) } },
           storeCurrency = storeCurrency,
+          lineExtras = { line -> OrderLineExtras(context, orderId, detail.label, line) },
         ) {
           context.navigate(COMMERCE_ORDER_SERVICES_SCREEN, mapOf("orderId" to orderId))
         }
@@ -541,6 +542,8 @@ private fun OrderDetailContent(
   onSendInvoice: () -> Unit,
   openCustomer: (() -> Unit)? = null,
   storeCurrency: String = "USD",
+  /** What plugins add under a line (AGL-4305): its extensions and the `orderLine` zone. */
+  lineExtras: @Composable (com.aglyn.contracts.OrderLineItem) -> Unit = {},
   openServices: () -> Unit,
 ) {
   val order = detail.order
@@ -662,6 +665,7 @@ private fun OrderDetailContent(
                 Text("Refund line", color = MaterialTheme.colorScheme.error)
               }
             }
+            lineExtras(line)
           }
           if (beside && refundable) {
             androidx.compose.material3.DropdownMenu(lineMenu, onDismissRequest = { lineMenu = false }) {

@@ -239,6 +239,7 @@ const areas = [
   ['accounting', 'seedAccounting'],
   ['integrations', 'seedIntegrations'],
   ['listings', 'seedListings'],
+  ['design-studio', 'seedDesignStudio'],
   ['white-label', 'seedWhiteLabel'],
   ['usage', 'seedUsage'],
   ['legacy-workspace', 'seedLegacyWorkspace'],

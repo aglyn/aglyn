@@ -497,18 +497,18 @@ final class MarketplaceTests: XCTestCase {
         "marketplace.browse", "marketplace.installed", "marketplace.licenses", "marketplace.listing", "marketplace.plugin-settings", "marketplace.sell",
         "marketplace.publish", "marketplace.publishTemplate", "marketplace.publisherAgreement", "marketplace.publishLayout", "marketplace.publishComponent",
         "marketplace.publishTheme", "marketplace.publishDatasetSchema", "marketplace.publishEmailTemplate", "marketplace.publishEmailStarter",
-        "marketplace.publishPlugin", "marketplace.publishStarter", "marketplace.publisher",
+        "marketplace.publishPlugin", "marketplace.publishStarter", "marketplace.publisher", "marketplace.design-studio",
       ],
       widgets: [
         "marketplace.artifact-publish", "marketplace.org-installs", "marketplace.plugin-installation", "marketplace.site-connections", "marketplace.template-gallery",
         "marketplace.template-install-status",
-        "marketplace.starter-picker",
+        "marketplace.starter-picker", "marketplace.design-order-line",
       ],
       quickActions: ["marketplace.open"],
       deepLinks: [
         "marketplace.listing-page", "marketplace.page", "marketplace.browse-page", "marketplace.installed-page",
         "marketplace.licences-page", "marketplace.sell-page", "marketplace.publish.link", "marketplace.publisher-page",
-        "marketplace.publishPlugin.link", "marketplace.publishPlugin.link2",
+        "marketplace.publishPlugin.link", "marketplace.publishPlugin.link2", "marketplace.design-studio-page",
       ])
     let result = NativePluginLoader.load(
       [NativePluginManifestEntry(id: "marketplace", contributes: declared, register: registerMarketplaceNative)], into: registry)
@@ -541,6 +541,8 @@ final class MarketplaceTests: XCTestCase {
       ("/acme/marketplace/publisher/studio", .screen("marketplace.publisher", ["orgSlug": "acme", "publisher": "studio"]), #line),
       ("/acme/marketplace/publish/plugin", .screen("marketplace.publishPlugin", org), #line),
       ("/acme/marketplace/publish/plugin?listing=l1", .screen("marketplace.publishPlugin", ["orgSlug": "acme", "listing": "l1"]), #line),
+      // A site's Design Studio, a marketplace plugin's page (AGL-4305).
+      ("/acme/hosts/shop/design-studio", .screen("marketplace.design-studio", ["orgSlug": "acme", "hostSlug": "shop"]), #line),
     ]
     for (link, expected, line) in cases { XCTAssertEqual(registry.resolve(link), expected, link, line: line) }
   }
