@@ -569,9 +569,11 @@ struct ListDetail: View {
     let row = doc.document.map(emailListRow)
     VStack(spacing: 0) {
       if let notice { AglynNotice(notice.0, tone: notice.1) { self.notice = nil }.aglynContentEdges() }
-      if let row, row.dynamic {
-        AglynNotice("Everyone the list's rule matches is on it. The rule is edited on the website for now; its members are listed here.", tone: .info)
+      // How membership is decided, a live list's filters, and on a fixed list with filters, finding the people they select.
+      if let document = doc.document {
+        AudienceRulePanel(context: context, actions: actions, listID: listID, document: document) { notice = ($0, .success) }
           .aglynContentEdges()
+          .padding(.vertical, AglynSpace.one)
       }
       TextField("Search members", text: $searchText)
         .textFieldStyle(.roundedBorder)

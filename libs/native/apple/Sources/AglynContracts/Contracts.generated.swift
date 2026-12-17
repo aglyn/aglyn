@@ -6568,6 +6568,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
   public let consentOptOutTitle: String
   public let contactLifecycleStageLabels: [String: String]
   public let contactListDeclaration: ListQueryDeclaration
+  public let contactSourceLabels: [String: String]
   public let contentSchemaTypeDefault: ContentSchemaType
   public let contentSchemaTypeOptions: [ContentSchemaTypeOptionsItem]
   public let coreSiteRolePresets: [String: [String: Bool]]
@@ -6610,6 +6611,9 @@ public struct ContractValues: Codable, Hashable, Sendable {
   public let duplicateCopies: [String: [String]]
   public let duplicateNameMax: Int
   public let duplicateNamePrefix: String
+  public let dynamicListMaxCustomClauses: Int
+  public let dynamicListMaxGroups: Int
+  public let dynamicListMaxListReferences: Int
   public let emailBlockStarterTreesJson: String
   public let emailListQuery: ListQueryDeclaration
   public let emailStateLabels: [String: String]
@@ -6970,6 +6974,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
     case consentOptOutTitle = "CONSENT_OPT_OUT_TITLE"
     case contactLifecycleStageLabels = "CONTACT_LIFECYCLE_STAGE_LABELS"
     case contactListDeclaration = "CONTACT_LIST_DECLARATION"
+    case contactSourceLabels = "CONTACT_SOURCE_LABELS"
     case contentSchemaTypeDefault = "CONTENT_SCHEMA_TYPE_DEFAULT"
     case contentSchemaTypeOptions = "CONTENT_SCHEMA_TYPE_OPTIONS"
     case coreSiteRolePresets = "CORE_SITE_ROLE_PRESETS"
@@ -7012,6 +7017,9 @@ public struct ContractValues: Codable, Hashable, Sendable {
     case duplicateCopies = "DUPLICATE_COPIES"
     case duplicateNameMax = "DUPLICATE_NAME_MAX"
     case duplicateNamePrefix = "DUPLICATE_NAME_PREFIX"
+    case dynamicListMaxCustomClauses = "DYNAMIC_LIST_MAX_CUSTOM_CLAUSES"
+    case dynamicListMaxGroups = "DYNAMIC_LIST_MAX_GROUPS"
+    case dynamicListMaxListReferences = "DYNAMIC_LIST_MAX_LIST_REFERENCES"
     case emailBlockStarterTreesJson = "EMAIL_BLOCK_STARTER_TREES_JSON"
     case emailListQuery = "EMAIL_LIST_QUERY"
     case emailStateLabels = "EMAIL_STATE_LABELS"

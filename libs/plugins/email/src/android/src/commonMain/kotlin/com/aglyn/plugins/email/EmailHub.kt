@@ -520,8 +520,11 @@ fun ListDetail(context: NativePluginContext, actions: EmailActions, listId: Stri
       )
     }
     notice?.let { NoticeBanner(it.first, it.second, Modifier.padding(horizontal = space(2f))) }
-    if (row?.dynamic == true) {
-      NoticeBanner("Everyone the list's rule matches is on it. The rule is edited on the website for now; its members are listed here.", StatusTone.INFO, Modifier.padding(horizontal = space(2f)))
+    // How membership is decided, a live list's filters, and on a fixed list with filters, finding the people they select.
+    (doc as? Live.Ready)?.value?.let { listDoc ->
+      AudienceRulePanel(context, actions, listId, listDoc.data, Modifier.padding(horizontal = space(2f), vertical = space(1f))) {
+        notice = it to StatusTone.SUCCESS
+      }
     }
     SearchField(search, { search = it; if (it.isBlank()) asked = "" }, placeholder = "Search members", modifier = Modifier.padding(horizontal = space(2f), vertical = space(1f)), onSearch = { asked = search })
     val now = remember { nowMillis() }

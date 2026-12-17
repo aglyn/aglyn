@@ -54,6 +54,10 @@
       "why": "Reached by crm.ts: a contact's shape and its holder facets."
     },
     {
+      "path": "libs/aglyn/src/lib/app-utils/container-membership.ts",
+      "why": "Reached by dynamic-list-rule.ts: the campaign ids a rule names are normalized as a stored membership (normalizeContainerIds); imports contacts.ts, listed."
+    },
+    {
       "path": "libs/aglyn/src/lib/app-utils/content-authors.ts",
       "why": "Reached by business-profile: pure helpers it reads (AGL-3668)."
     },
@@ -84,6 +88,10 @@
     {
       "path": "libs/aglyn/src/lib/app-utils/duplicate-resource.ts",
       "why": "The activity code a copy writes and the words a reader sees for it (DUPLICATE_ACTIVITY_ACTION_LABELS): the Activity lists name a duplicate in words; no imports."
+    },
+    {
+      "path": "libs/aglyn/src/lib/app-utils/dynamic-list-rule.ts",
+      "why": "An audience's rule (normalizeDynamicListRule, the custom-field operators, the saved-view translation), replayed by the native audience filters (AGL-4305); imports plugin-contact-capture, container-membership, contacts and crm, all listed."
     },
     {
       "path": "libs/aglyn/src/lib/app-utils/element-animation.ts",

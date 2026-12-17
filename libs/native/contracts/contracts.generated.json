@@ -1840,6 +1840,17 @@
       }
     ]
   },
+  "CONTACT_SOURCE_LABELS": {
+    "account": "Account",
+    "api": "API",
+    "booking": "Booking",
+    "form": "Form",
+    "import": "Import",
+    "manual": "Added by hand",
+    "member": "Member",
+    "newsletter": "Newsletter",
+    "order": "Customer"
+  },
   "CONTENT_SCHEMA_TYPE_DEFAULT": "Article",
   "CONTENT_SCHEMA_TYPE_OPTIONS": [
     {
@@ -2390,6 +2401,9 @@
   },
   "DUPLICATE_NAME_MAX": 200,
   "DUPLICATE_NAME_PREFIX": "Copy of ",
+  "DYNAMIC_LIST_MAX_CUSTOM_CLAUSES": 20,
+  "DYNAMIC_LIST_MAX_GROUPS": 40,
+  "DYNAMIC_LIST_MAX_LIST_REFERENCES": 5,
   "EMAIL_BLOCK_STARTER_TREES_JSON": "{\"header\":{\"$id\":null,\"componentId\":\"emailSection\",\"pluginId\":\"email\",\"props\":{\"align\":\"center\",\"padding\":24,\"emailRole\":\"header\"},\"nodes\":[{\"$id\":null,\"componentId\":\"emailImage\",\"pluginId\":\"email\",\"props\":{\"alt\":\"Your company logo\",\"width\":160,\"align\":\"center\"}},{\"$id\":null,\"componentId\":\"emailText\",\"pluginId\":\"email\",\"props\":{\"children\":\"Your company\",\"variant\":\"subheading\",\"align\":\"center\"}}]},\"footer\":{\"$id\":null,\"componentId\":\"emailSection\",\"pluginId\":\"email\",\"props\":{\"align\":\"center\",\"padding\":24,\"emailRole\":\"footer\"},\"nodes\":[{\"$id\":null,\"componentId\":\"emailDivider\",\"pluginId\":\"email\",\"props\":{}},{\"$id\":null,\"componentId\":\"emailText\",\"pluginId\":\"email\",\"props\":{\"children\":\"Your company · 123 Main St, City\",\"variant\":\"caption\",\"align\":\"center\",\"color\":\"#6b6b6b\"}},{\"$id\":null,\"componentId\":\"emailText\",\"pluginId\":\"email\",\"props\":{\"children\":\"You're receiving this because you're a customer of Your company.\",\"variant\":\"caption\",\"align\":\"center\",\"color\":\"#6b6b6b\"}}]}}",
   "EMAIL_LIST_QUERY": {
     "fields": [
