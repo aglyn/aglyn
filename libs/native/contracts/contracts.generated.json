@@ -5654,6 +5654,12 @@
       "screen": "outreach.sequences"
     },
     {
+      "id": "outreach.enrollment-page",
+      "path": "/outreach/sequences/:sequence/enrollments/:enrollment",
+      "plugin": "outreach",
+      "screen": "outreach.enrollment"
+    },
+    {
       "id": "redirects.page",
       "path": "/redirects",
       "plugin": "redirects",

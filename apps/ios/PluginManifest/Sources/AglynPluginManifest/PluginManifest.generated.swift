@@ -171,7 +171,7 @@ public enum NativePluginManifest {
     ),
     NativePluginManifestEntry(
       id: "outreach",
-      contributes: ["screens": ["outreach.compliance", "outreach.mailboxes", "outreach.sequences"], "widgets": ["outreach.glance"], "deepLinks": ["outreach.compliance-page", "outreach.mailboxes-page", "outreach.page", "outreach.sequence-page", "outreach.sequences-page"]],
+      contributes: ["screens": ["outreach.compliance", "outreach.enrollment", "outreach.mailboxes", "outreach.sequences"], "widgets": ["outreach.glance"], "deepLinks": ["outreach.compliance-page", "outreach.enrollment-page", "outreach.mailboxes-page", "outreach.page", "outreach.sequence-page", "outreach.sequences-page"]],
       register: AglynOutreachPlugin.registerOutreachNative
     ),
     NativePluginManifestEntry(

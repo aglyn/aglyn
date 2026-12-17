@@ -70,4 +70,11 @@ export const NATIVE_NAV_LINKS: readonly NativeLinkRoute[] = [
   { plugin: 'outreach', id: 'outreach.mailboxes-page', path: '/outreach/mailboxes', screen: 'outreach.mailboxes' },
   { plugin: 'outreach', id: 'outreach.compliance-page', path: '/outreach/compliance', screen: 'outreach.compliance' },
   { plugin: 'outreach', id: 'outreach.sequence-page', path: '/outreach/sequences/:sequence', screen: 'outreach.sequences' },
+  // One person in a sequence (AGL-4305).
+  {
+    plugin: 'outreach',
+    id: 'outreach.enrollment-page',
+    path: '/outreach/sequences/:sequence/enrollments/:enrollment',
+    screen: 'outreach.enrollment',
+  },
 ]

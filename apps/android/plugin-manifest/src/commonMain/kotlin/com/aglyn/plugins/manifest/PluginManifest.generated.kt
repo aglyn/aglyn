@@ -173,7 +173,7 @@ object NativePluginManifest {
         ),
         NativePluginManifestEntry(
             id = "outreach",
-            contributes = mapOf("screens" to listOf("outreach.compliance", "outreach.mailboxes", "outreach.sequences"), "widgets" to listOf("outreach.glance"), "deepLinks" to listOf("outreach.compliance-page", "outreach.mailboxes-page", "outreach.page", "outreach.sequence-page", "outreach.sequences-page")),
+            contributes = mapOf("screens" to listOf("outreach.compliance", "outreach.enrollment", "outreach.mailboxes", "outreach.sequences"), "widgets" to listOf("outreach.glance"), "deepLinks" to listOf("outreach.compliance-page", "outreach.enrollment-page", "outreach.mailboxes-page", "outreach.page", "outreach.sequence-page", "outreach.sequences-page")),
             register = ::registerOutreachNative,
         ),
         NativePluginManifestEntry(

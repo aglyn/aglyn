@@ -1720,9 +1720,9 @@
         "ios": { "module": "AglynOutreachPlugin", "register": "registerOutreachNative" },
         "android": { "package": "com.aglyn.plugins.outreach", "register": "registerOutreachNative" },
         "contributes": {
-          "screens": ["outreach.sequences", "outreach.mailboxes", "outreach.compliance"],
+          "screens": ["outreach.sequences", "outreach.mailboxes", "outreach.compliance", "outreach.enrollment"],
           "widgets": ["outreach.glance"],
-          "deepLinks": ["outreach.page", "outreach.sequences-page", "outreach.mailboxes-page", "outreach.compliance-page", "outreach.sequence-page"]
+          "deepLinks": ["outreach.page", "outreach.sequences-page", "outreach.mailboxes-page", "outreach.compliance-page", "outreach.sequence-page", "outreach.enrollment-page"]
         }
       },
       "activityMutationPaths": [

@@ -18,6 +18,8 @@ import Foundation
 let outreachSequencesScreen = "outreach.sequences"
 let outreachMailboxesScreen = "outreach.mailboxes"
 let outreachComplianceScreen = "outreach.compliance"
+/// One person in a sequence (`/outreach/sequences/{id}/enrollments/{eid}`, AGL-4305).
+let outreachEnrollmentScreen = "outreach.enrollment"
 
 func outreachRoute(_ name: String) -> String { "/api/outreach/\(name)" }
 
@@ -465,8 +467,12 @@ struct OutreachAPI {
   func setStatus(_ sequenceID: String, _ action: String) async throws { try await post("sequences/status", ["sequenceId": sequenceID, "action": action]) }
   func delete(_ sequenceID: String) async throws { try await post("sequences/delete", ["sequenceId": sequenceID]) }
 
-  func enrollmentAction(_ enrollmentID: String, _ action: String) async throws {
-    try await post("enrollments/action", ["enrollmentId": enrollmentID, "action": action])
+  /// Pause, resume, stop or do-not-contact, with the member's optional Why; answers whether it changed anything and, for
+  /// do-not-contact, how many other sequences it stopped them in.
+  @discardableResult
+  func enrollmentAction(_ enrollmentID: String, _ action: String, detail: String? = nil) async throws -> (changed: Bool, stoppedOthers: Int) {
+    let answer = try await post("enrollments/action", ["enrollmentId": enrollmentID, "action": action, "detail": detail])
+    return (answer?["changed"]?.boolValue ?? true, Int(answer?["stoppedOthers"]?.numberValue ?? 0))
   }
 
   func preview(sequenceID: String, kind: String, ids: [String]) async throws -> [PreviewPerson] {
@@ -516,4 +522,143 @@ func enUSGrouped(_ value: Int) -> String {
   formatter.numberStyle = .decimal
   formatter.locale = Locale(identifier: "en_US")
   return formatter.string(from: NSNumber(value: value)) ?? String(value)
+}
+
+// MARK: One person in a sequence (`enrollment-detail.tsx`, AGL-4305)
+
+/// Why an enrollment is not active, as the console says it (`OUTREACH_STOP_REASON_LABELS`).
+let enrollmentStopReasonLabels: [String: String] = [
+  "reply": "They replied", "hard_bounce": "The address bounced", "opt_out_reply": "They asked not to be emailed",
+  "unsubscribe": "They unsubscribed", "do_not_contact": "On the do-not-contact list", "gate": "No longer eligible", "manual": "By a member",
+  "gateway_blocked_here": "Held — gateway refused this sender twice", "sequence_archived": "The sequence was archived",
+  "send_failed": "An email couldn't be sent",
+]
+
+/// What a member may do to one person (`outreachEnrollmentActionsFor`), without Reply and Curate, which the apps do not
+/// offer: the reply is written in the mailbox and the curated step needs the console's editor.
+func enrollmentActions(status: String) -> [String] {
+  var actions: [String] = []
+  if status == "active" { actions += ["pause", "stop"] }
+  if status == "paused" { actions += ["resume", "stop"] }
+  if status != "opted_out" { actions.append("do_not_contact") }
+  return actions
+}
+
+/// The console's words for each action (`OUTREACH_ENROLLMENT_ACTION_LABELS`).
+let enrollmentActionLabels: [String: String] = [
+  "pause": "Pause", "resume": "Resume", "stop": "Stop", "do_not_contact": "Mark do-not-contact",
+]
+
+/// The two actions that ask first, with a Why (`CONFIRM`): title, body and the button.
+let enrollmentActionConfirms: [String: (title: String, body: String, label: String)] = [
+  "stop": ("Stop this enrollment?", "They won’t get any more steps from this sequence, and they can’t be enrolled in it again.", "Stop"),
+  "do_not_contact": (
+    "Mark do-not-contact?",
+    "The address goes on your organization’s do-not-contact list, which every sequence checks before every send, and they are stopped in every sequence they are in.",
+    "Mark do-not-contact"
+  ),
+]
+
+/// What the console says once an action is done (`DONE_LABELS` and the do-not-contact sentence).
+func enrollmentActionDone(_ action: String, changed: Bool, stoppedOthers: Int) -> String {
+  if action == "do_not_contact" {
+    let others = stoppedOthers > 0 ? ", and stopped in \(stoppedOthers) other \(stoppedOthers == 1 ? "sequence" : "sequences")" : ""
+    return "Marked do-not-contact\(others)."
+  }
+  guard changed else { return "Nothing to change." }
+  return ["pause": "Paused.", "resume": "Resumed.", "stop": "Stopped."][action] ?? "Done."
+}
+
+/// The person's figures (`outreachEnrollmentFigures`).
+struct EnrollmentFigures: Equatable {
+  var emailsSent = 0
+  var opens = 0
+  var machineOpens = 0
+  var clicks = 0
+  var scannerClicks = 0
+  /// Links followed, and whether that is a floor rather than the count.
+  var linksFollowed = 0
+  var linksAtLeast = false
+  var replies = 0
+  var answers = 0
+  var anything = false
+}
+
+/// One enrollment, as the person's page reads it.
+struct EnrollmentDetailModel {
+  let id: String
+  let data: [String: Any]
+
+  private func count(_ value: Any?) -> Int {
+    guard let number = value as? NSNumber, number.doubleValue.isFinite, number.doubleValue > 0 else { return 0 }
+    return Int(number.doubleValue.rounded(.down))
+  }
+  var status: String { data["status"] as? String ?? "active" }
+  var email: String { data["email"] as? String ?? "" }
+  var contactName: String? { (data["contactName"] as? String).flatMap { $0.isEmpty ? nil : $0 } }
+  var name: String { contactName ?? email }
+  var stepIndex: Int { (data["stepIndex"] as? NSNumber)?.intValue ?? 0 }
+  var target: String { data["target"] as? String ?? "contact" }
+  var sequenceID: String? { data["sequenceId"] as? String }
+  var mailboxID: String? { (data["mailboxId"] as? String).flatMap { $0.isEmpty ? nil : $0 } }
+  var stopReason: String? { (data["stopReason"] as? String).flatMap { $0.isEmpty ? nil : $0 } }
+  var stopDetail: String? { (data["stopDetail"] as? String).flatMap { $0.isEmpty ? nil : $0 } }
+  var nextDueAtMs: Double? { (data["nextDueAtMs"] as? NSNumber)?.doubleValue }
+  var personalLine: String? { (data["personalLine"] as? String).flatMap { $0.isEmpty ? nil : $0 } }
+  var cold: Bool { data["cold"] as? Bool == true }
+  var createdAtMs: Double? { (data["createdAtMs"] as? NSNumber)?.doubleValue }
+  var updatedAtMs: Double? { (data["updatedAtMs"] as? NSNumber)?.doubleValue }
+  var stoppedAtMs: Double? { (data["stoppedAtMs"] as? NSNumber)?.doubleValue }
+  var open: Bool { status == "active" || status == "paused" }
+  /// Paused because their gateway refused this sender: the next email is held until Resume.
+  var held: Bool { status == "paused" && stopReason == "gateway_blocked_here" }
+  var curated: Bool { (data["stepOverrides"] as? [String: Any])?[String(stepIndex)] != nil }
+
+  /// `outreachCurrentStepLabel`.
+  func currentStepLabel(_ steps: [SequenceStep]) -> String {
+    if status == "finished" || stepIndex >= steps.count { return "All steps done" }
+    let step = steps[stepIndex]
+    let kind = step.kind == "email" ? "Email" : step.kind == "task" ? (taskKindLabels.first { $0.0 == step.taskKind }?.1 ?? "Step") : "Step"
+    return "Step \(stepIndex + 1) of \(steps.count) · \(kind)"
+  }
+
+  /// `outreachStopLabel`.
+  var stopLabel: String {
+    guard let stopReason else { return "" }
+    let reason = enrollmentStopReasonLabels[stopReason] ?? ""
+    return stopDetail.map { "\(reason) — \($0)" } ?? reason
+  }
+
+  /// `outreachEnrollmentFigures`, with `outreachClickSummary` and `readOutreachEngagement`.
+  var figures: EnrollmentFigures {
+    let engagement = data["engagement"] as? [String: Any] ?? [:]
+    let records = (data["stepRecords"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }
+    let inbound = (data["inboundMessages"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }
+    let clicks = count(engagement["clicks"])
+    let machineClicks = count(engagement["machineClicks"])
+    let loggedClicks = min(count(engagement["loggedClicks"]), clicks)
+    var links: [String] = []
+    for case let link as String in engagement["links"] as? [Any] ?? [] where !link.isEmpty && !links.contains(link) { links.append(link) }
+    links = Array(links.prefix(20))
+    let lastClickURL = engagement["lastClickUrl"] as? String
+    var followed = links
+    if let lastClickURL, !followed.contains(lastClickURL) { followed.append(lastClickURL) }
+    let exact = clicks - loggedClicks == 0 || (clicks == 1 && lastClickURL != nil)
+    let linkCount: Int? = clicks == 0 ? 0 : exact ? followed.count : nil
+    var figures = EnrollmentFigures()
+    figures.emailsSent = records.filter { $0["kind"] as? String == "email" }.count
+    figures.clicks = clicks
+    figures.scannerClicks = machineClicks
+    figures.linksFollowed = linkCount ?? followed.count
+    figures.linksAtLeast = linkCount == nil ? true : links.count >= 20
+    figures.opens = count(engagement["opens"])
+    figures.machineOpens = count(engagement["machineOpens"])
+    let stoppedByReply = status == "replied" || stopReason == "reply" || stopReason == "opt_out_reply"
+    figures.replies = max(inbound.filter { $0["kind"] as? String != "auto_reply" }.count, stoppedByReply ? 1 : 0)
+    figures.answers = records.filter { $0["kind"] as? String == "manual_reply" }.count
+    figures.anything =
+      figures.emailsSent > 0 || !records.isEmpty || clicks > 0 || machineClicks > 0 || figures.opens > 0 || figures.machineOpens > 0
+      || !inbound.isEmpty || stoppedAtMs != nil
+    return figures
+  }
 }
