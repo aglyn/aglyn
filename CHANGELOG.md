@@ -31,6 +31,7 @@ content on the marketing site and is written separately.
 
 ### Fixed
 
+- **domains:** buy or transfer in a domain with no 72-hour payment wait ([AGL-4313](https://linear.app/aglyn/issue/AGL-4313))
 - **native:** the design studio seed takes its saved design's colors from the palette ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
 - **native:** phone seed, single section chips and phone form polish ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
 - **native:** a publisher's grid acts as the open site; desktop staff debug sign-in ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
