@@ -812,15 +812,17 @@ private fun Block(
     "list" -> ListBlock(block, title, footer, model, context, selection, open, trigger)
     "image" -> {
       // `{ "type": "image", "src": "{item.url}", "caption": "…" }`: a picture the route hands over (a staff media preview).
+      // `"auth": "console"`: `src` is a console route that is not public, fetched with the person's token ([ConsoleImage]).
       val source = ScreenValues.render(block.string("src").orEmpty(), context)
       if (source.isNotEmpty()) {
         SectionCard(title) {
-          RemoteImage(
-            source,
-            block.string("caption")?.let { ScreenValues.render(it, context) },
-            Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 320.dp),
-            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-          )
+          val caption = block.string("caption")?.let { ScreenValues.render(it, context) }
+          val frame = Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 320.dp).testTag("image-${block.id}")
+          if (block.string("auth") == "console") {
+            ConsoleImage(source, plugin.api, caption, frame)
+          } else {
+            RemoteImage(source, caption, frame, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+          }
           footer?.let { Text(it, Modifier.padding(horizontal = space(2f), vertical = space(1f)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
       }

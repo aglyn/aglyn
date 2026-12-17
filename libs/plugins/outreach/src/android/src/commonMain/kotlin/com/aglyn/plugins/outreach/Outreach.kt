@@ -359,6 +359,10 @@ class OutreachApi(private val api: ConsoleApiClient, val orgId: String) {
   suspend fun post(name: String, fields: Map<String, Any?>): JsonObject? =
     api.request(outreachRoute(name), ApiMethod.POST, firestoreJson((fields + ("orgId" to orgId)).filterValues { it != null })).obj()
 
+  /** [post] with one field sent even when it is null: `curate/save` clears a step's copy with `override: null`. */
+  suspend fun postKeepingNull(name: String, fields: Map<String, Any?>, key: String, value: Any?): JsonObject? =
+    api.request(outreachRoute(name), ApiMethod.POST, firestoreJson(fields.filterValues { it != null } + ("orgId" to orgId) + (key to value))).obj()
+
   suspend fun get(name: String): JsonObject? = api.request(outreachRoute(name), query = mapOf("orgId" to orgId)).obj()
 
   suspend fun save(sequenceId: String?, name: String, hostId: String, mailboxId: String, steps: List<SequenceStep>, settings: Map<String, Any?>, campaignIds: List<String>): String? {
@@ -417,18 +421,11 @@ val ENROLLMENT_STOP_REASON_LABELS = mapOf(
   "send_failed" to "An email couldn't be sent",
 )
 
-/**
- * What a member may do to one person (`outreachEnrollmentActionsFor`), without Reply and Curate, which the apps do not
- * offer: the reply is written in the mailbox and the curated step needs the console's editor.
- */
-fun enrollmentActions(status: String): List<String> = buildList {
-  if (status == "active") addAll(listOf("pause", "stop"))
-  if (status == "paused") addAll(listOf("resume", "stop"))
-  if (status != "opted_out") add("do_not_contact")
-}
-
-/** The console's words for each action (`OUTREACH_ENROLLMENT_ACTION_LABELS`). */
-val ENROLLMENT_ACTION_LABELS = mapOf("pause" to "Pause", "resume" to "Resume", "stop" to "Stop", "do_not_contact" to "Mark do-not-contact")
+/** The console's words for each action (`OUTREACH_ENROLLMENT_ACTION_LABELS`); what a member may do is `enrollmentActions` in OutreachPerson.kt. */
+val ENROLLMENT_ACTION_LABELS = mapOf(
+  "reply" to "Reply in thread", "curate" to "Curate next step", "pause" to "Pause", "resume" to "Resume", "stop" to "Stop",
+  "do_not_contact" to "Mark do-not-contact",
+)
 
 /** The two actions that ask first, with a Why (`CONFIRM`). */
 data class EnrollmentConfirm(val title: String, val body: String, val label: String)

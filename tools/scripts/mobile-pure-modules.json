@@ -622,6 +622,10 @@
       "why": "The commerce plugin's permission keys (managePos) and their tier defaults, assembled into the contracts' ORG_ROLE_GRANTS (AGL-4047); type-only imports."
     },
     {
+      "path": "libs/plugins/commerce/src/lib/model/pos-reader-splash.ts",
+      "why": "The card readers' start-up screen: its screen sizes, the artwork check a picked image must pass and the status the store route answers, so the native Card readers screen refuses the same images with the same words (AGL-4305); no imports."
+    },
+    {
       "path": "libs/plugins/commerce/src/lib/model/workspace-site-permissions.ts",
       "why": "The commerce plugin's keys for members of the whole workspace only (refunds, the register's approvals, order webhooks), assembled into the contracts' ORG_ROLE_GRANTS (AGL-4047); type-only imports."
     },
@@ -1240,6 +1244,26 @@
     {
       "path": "libs/plugins/marketing/src/lib/model/template-report.ts",
       "why": "One email template's report over the emails sent from it (templateReport), replayed by the native template page (AGL-4305); imports send-report.ts and email-record.ts, both listed."
+    },
+    {
+      "path": "libs/plugins/design-studio/src/lib/model/template.ts",
+      "why": "The Design Studio's templates (cleanDesignTemplate, showsFor, the views' artwork): the apps' Design Studio page saves the shape the console saves and replays these (AGL-4305); no imports."
+    },
+    {
+      "path": "libs/plugins/design-studio/src/lib/model/design.ts",
+      "why": "A shopper's design read against its template (cleanDesign, zoneLettering, liveZones, designSummary): the apps' order line shows the console's lines (AGL-4305); imports only template.ts."
+    },
+    {
+      "path": "libs/plugins/design-studio/src/lib/model/print-file.ts",
+      "why": "A design view's print SVG, the pack's file names and fonts (viewPrintSvg, nestSvg, safeFileName, designFonts): the apps build the console's print pack (AGL-4305); imports only the listed model modules."
+    },
+    {
+      "path": "libs/plugins/design-studio/src/lib/model/recolor.ts",
+      "why": "Coloring an SVG's named parts (recolorSvg) for the print file and the editor's artwork (AGL-4305); no imports."
+    },
+    {
+      "path": "libs/plugins/design-studio/src/lib/model/zip.ts",
+      "why": "The print pack's zip (crc32, zipStored), replayed by the apps' own zip writer (AGL-4305); no imports."
     }
   ]
 }

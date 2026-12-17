@@ -277,6 +277,9 @@ fun CardReadersScreen(context: NativePluginContext) {
         needsAddress = (readiness as? Load.Ready)?.value?.locationReady == false,
         onChanged = { refresh++ },
       )
+      // What the smart readers show while idle (the console card's `PosReaderSplashSetting`); nothing where readers are
+      // not offered.
+      ReaderSplashSection(context, hostId)
     }
   }
 
