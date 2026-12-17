@@ -126,7 +126,7 @@ public enum NativePluginManifest {
     ),
     NativePluginManifestEntry(
       id: "inbox",
-      contributes: ["screens": ["inbox.people", "inbox.submission", "inbox.submissions"], "widgets": ["inbox.glance", "inbox.needs-you", "inbox.sidebar-count"], "quickActions": ["inbox.open", "inbox.people"], "deepLinks": ["inbox.page", "inbox.people-page", "inbox.submissions-page"]],
+      contributes: ["screens": ["inbox.people", "inbox.submission", "inbox.submissions"], "widgets": ["inbox.glance", "inbox.needs-you", "inbox.sidebar-count"], "quickActions": ["inbox.open", "inbox.people"], "deepLinks": ["inbox.campaigns-page", "inbox.page", "inbox.people-page", "inbox.submissions-page"]],
       register: AglynInboxPlugin.registerInboxNative
     ),
     NativePluginManifestEntry(
@@ -151,7 +151,7 @@ public enum NativePluginManifest {
     ),
     NativePluginManifestEntry(
       id: "marketing",
-      contributes: ["screens": ["marketing.campaigns", "marketing.conversions", "marketing.experiments", "marketing.overlays", "marketing.overview", "marketing.staffOrgEmail", "marketing.staffOrgEmailSend"], "widgets": ["marketing.last-campaign"], "quickActions": ["marketing.open"], "deepLinks": ["marketing.campaign-page", "marketing.campaigns-page", "marketing.conversions-page", "marketing.experiments-page", "marketing.inbox-campaigns-page", "marketing.overlays-page", "marketing.overview-page", "marketing.page"]],
+      contributes: ["screens": ["marketing.campaigns", "marketing.conversions", "marketing.experiments", "marketing.overlays", "marketing.overview", "marketing.staffOrgEmail", "marketing.staffOrgEmailSend"], "widgets": ["marketing.last-campaign"], "quickActions": ["marketing.open"], "deepLinks": ["marketing.campaign-page", "marketing.campaigns-page", "marketing.conversions-page", "marketing.experiments-page", "marketing.overlays-page", "marketing.overview-page", "marketing.page"]],
       register: AglynMarketingPlugin.registerMarketingNative
     ),
     NativePluginManifestEntry(

@@ -70,4 +70,7 @@ export const NATIVE_NAV_LINKS: readonly NativeLinkRoute[] = [
   { plugin: 'inbox', id: 'inbox.page', path: '/inbox', screen: 'inbox.submissions' },
   { plugin: 'inbox', id: 'inbox.submissions-page', path: '/inbox/submissions', screen: 'inbox.submissions' },
   { plugin: 'inbox', id: 'inbox.people-page', path: '/inbox/contacts', screen: 'inbox.people' },
+  // The hub's Campaigns section is marketing's screen (`nativeNavHubSection(…, { pluginId: 'marketing' })` above); the
+  // path is the Inbox's, so the Inbox answers it.
+  { plugin: 'inbox', id: 'inbox.campaigns-page', path: '/inbox/campaigns', screen: 'marketing.campaigns' },
 ]

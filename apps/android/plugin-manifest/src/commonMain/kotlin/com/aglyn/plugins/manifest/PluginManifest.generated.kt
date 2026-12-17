@@ -128,7 +128,7 @@ object NativePluginManifest {
         ),
         NativePluginManifestEntry(
             id = "inbox",
-            contributes = mapOf("screens" to listOf("inbox.people", "inbox.submission", "inbox.submissions"), "widgets" to listOf("inbox.glance", "inbox.needs-you", "inbox.sidebar-count"), "quickActions" to listOf("inbox.open", "inbox.people"), "deepLinks" to listOf("inbox.page", "inbox.people-page", "inbox.submissions-page")),
+            contributes = mapOf("screens" to listOf("inbox.people", "inbox.submission", "inbox.submissions"), "widgets" to listOf("inbox.glance", "inbox.needs-you", "inbox.sidebar-count"), "quickActions" to listOf("inbox.open", "inbox.people"), "deepLinks" to listOf("inbox.campaigns-page", "inbox.page", "inbox.people-page", "inbox.submissions-page")),
             register = ::registerInboxNative,
         ),
         NativePluginManifestEntry(
@@ -153,7 +153,7 @@ object NativePluginManifest {
         ),
         NativePluginManifestEntry(
             id = "marketing",
-            contributes = mapOf("screens" to listOf("marketing.campaigns", "marketing.conversions", "marketing.experiments", "marketing.overlays", "marketing.overview", "marketing.staffOrgEmail", "marketing.staffOrgEmailSend"), "widgets" to listOf("marketing.last-campaign"), "quickActions" to listOf("marketing.open"), "deepLinks" to listOf("marketing.campaign-page", "marketing.campaigns-page", "marketing.conversions-page", "marketing.experiments-page", "marketing.inbox-campaigns-page", "marketing.overlays-page", "marketing.overview-page", "marketing.page")),
+            contributes = mapOf("screens" to listOf("marketing.campaigns", "marketing.conversions", "marketing.experiments", "marketing.overlays", "marketing.overview", "marketing.staffOrgEmail", "marketing.staffOrgEmailSend"), "widgets" to listOf("marketing.last-campaign"), "quickActions" to listOf("marketing.open"), "deepLinks" to listOf("marketing.campaign-page", "marketing.campaigns-page", "marketing.conversions-page", "marketing.experiments-page", "marketing.overlays-page", "marketing.overview-page", "marketing.page")),
             register = ::registerMarketingNative,
         ),
         NativePluginManifestEntry(

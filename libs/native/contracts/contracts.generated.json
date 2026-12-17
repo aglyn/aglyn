@@ -5429,6 +5429,12 @@
       "screen": "inbox.people"
     },
     {
+      "id": "inbox.campaigns-page",
+      "path": "/inbox/campaigns",
+      "plugin": "inbox",
+      "screen": "marketing.campaigns"
+    },
+    {
       "id": "logic.page",
       "path": "/logic",
       "plugin": "logic",
@@ -5473,12 +5479,6 @@
     {
       "id": "marketing.campaign-page",
       "path": "/marketing/campaigns/:campaign",
-      "plugin": "marketing",
-      "screen": "marketing.campaigns"
-    },
-    {
-      "id": "marketing.inbox-campaigns-page",
-      "path": "/inbox/campaigns",
       "plugin": "marketing",
       "screen": "marketing.campaigns"
     },

@@ -76,5 +76,4 @@ export const NATIVE_NAV_LINKS: readonly NativeLinkRoute[] = [
   { plugin: 'marketing', id: 'marketing.overlays-page', path: '/marketing/overlays', screen: 'marketing.overlays' },
   { plugin: 'marketing', id: 'marketing.experiments-page', path: '/marketing/experiments', screen: 'marketing.experiments' },
   { plugin: 'marketing', id: 'marketing.campaign-page', path: '/marketing/campaigns/:campaign', screen: 'marketing.campaigns' },
-  { plugin: 'marketing', id: 'marketing.inbox-campaigns-page', path: '/inbox/campaigns', screen: 'marketing.campaigns' },
 ]
