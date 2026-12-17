@@ -66,5 +66,5 @@ fun nextDigestSendMs(nowMs: Long, time: DigestSendTime): Long {
   return at
 }
 
-/** "Thu Dec 17, 6:00 AM" for [atMs] in [timeZone]. */
-fun digestSendLabel(atMs: Long, timeZone: String): String = formatLocalDay(atMs, "EEE MMM d, h:mm a", timeZone)
+/** "Thu, Dec 17, 6:00 AM" for [atMs] in [timeZone]. */
+fun digestSendLabel(atMs: Long, timeZone: String): String = formatLocalDay(atMs, "EEE, MMM d, h:mm a", timeZone)
