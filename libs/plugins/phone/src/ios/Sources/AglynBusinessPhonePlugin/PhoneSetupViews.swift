@@ -82,7 +82,7 @@ struct PhoneChooseNumberCard: View {
         }
         .accessibilityIdentifier("phone-number-kind")
         if kind == "local" {
-          TextField("Area code", text: $areaCode)
+          TextField("Area code", text: $areaCode).aglynFieldLabel("Area code", value: areaCode)
             #if os(iOS)
               .keyboardType(.numberPad)
             #endif
@@ -118,7 +118,7 @@ struct PhoneChooseNumberCard: View {
             ForEach(shared.context.sites) { site in Text(site.name).tag(site.id) }
           }
           .accessibilityIdentifier("phone-number-site")
-          TextField("Name in the inbox", text: $label).accessibilityIdentifier("phone-number-label")
+          TextField("Name in the inbox", text: $label).aglynFieldLabel("Name in the inbox", value: label).accessibilityIdentifier("phone-number-label")
           Button("Use \(formatPhoneForDisplay(picked.e164))") {
             phoneRun($busy, $notice, done: "\(formatPhoneForDisplay(picked.e164)) is your business number.") {
               try await shared.api.buyNumber(e164: picked.e164, kind: kind, hostID: hostID, label: label)
@@ -234,14 +234,21 @@ struct PhoneComplianceCard: View {
           "What your texts are for", text: $form.useCaseDescription,
           prompt: Text("Answering customer questions, booking and reservation reminders, waiver links."), axis: .vertical
         )
+        .aglynFieldLabel(
+          "What your texts are for", value: form.useCaseDescription,
+          prompt: "Answering customer questions, booking and reservation reminders, waiver links.")
         .lineLimit(2...6)
         TextField(
           "How customers agree to texts", text: $form.optInDescription,
           prompt: Text("Customers text our number first, or give us their number at checkout and agree to texts."), axis: .vertical
         )
+        .aglynFieldLabel(
+          "How customers agree to texts", value: form.optInDescription,
+          prompt: "Customers text our number first, or give us their number at checkout and agree to texts.")
         .lineLimit(2...6)
         ForEach(0..<2, id: \.self) { index in
           TextField("Example text \(index + 1)", text: sample(index))
+            .aglynFieldLabel("Example text \(index + 1)", value: sample(index).wrappedValue)
         }
       }
       .disabled(!editable)
@@ -292,6 +299,7 @@ struct PhoneComplianceCard: View {
 
   private func field(_ label: String, _ key: WritableKeyPath<PhoneComplianceForm, String>) -> some View {
     TextField(label, text: Binding(get: { form[keyPath: key] }, set: { form[keyPath: key] = $0 }))
+      .aglynFieldLabel(label, value: form[keyPath: key])
       .accessibilityIdentifier("phone-compliance-\(label.lowercased().replacingOccurrences(of: " ", with: "-"))")
   }
 
@@ -371,15 +379,15 @@ struct PhonePortSheet: View {
       }
     ) {
       Section {
-        TextField("Number to move", text: $number).accessibilityIdentifier("phone-port-number")
-        TextField("Account holder name", text: $accountHolderName)
-        TextField("Current carrier", text: $currentCarrier)
-        TextField("Account number", text: $accountNumber)
-        TextField("Transfer PIN", text: $pin)
-        TextField("Service street address", text: $street)
-        TextField("City", text: $city)
-        TextField("State", text: $region)
-        TextField("ZIP code", text: $postalCode)
+        TextField("Number to move", text: $number).aglynFieldLabel("Number to move", value: number).accessibilityIdentifier("phone-port-number")
+        TextField("Account holder name", text: $accountHolderName).aglynFieldLabel("Account holder name", value: accountHolderName)
+        TextField("Current carrier", text: $currentCarrier).aglynFieldLabel("Current carrier", value: currentCarrier)
+        TextField("Account number", text: $accountNumber).aglynFieldLabel("Account number", value: accountNumber)
+        TextField("Transfer PIN", text: $pin).aglynFieldLabel("Transfer PIN", value: pin)
+        TextField("Service street address", text: $street).aglynFieldLabel("Service street address", value: street)
+        TextField("City", text: $city).aglynFieldLabel("City", value: city)
+        TextField("State", text: $region).aglynFieldLabel("State", value: region)
+        TextField("ZIP code", text: $postalCode).aglynFieldLabel("ZIP code", value: postalCode)
         Picker("Site it answers for", selection: $hostID) {
           ForEach(sites) { site in Text(site.name).tag(site.id) }
         }
@@ -437,7 +445,7 @@ struct PhoneSettingsSection: View {
         "During hours, calls ring the cells below. Outside them, callers hear your closed message and can leave a voicemail. With no days ticked, the number is always open."
       )
       .font(AglynFont.subheadline).foregroundStyle(.secondary)
-      TextField("Time zone", text: $settings.timeZone).disabled(locked).accessibilityIdentifier("phone-time-zone")
+      TextField("Time zone", text: $settings.timeZone).aglynFieldLabel("Time zone", value: settings.timeZone).disabled(locked).accessibilityIdentifier("phone-time-zone")
       ForEach(Array(phoneDays.enumerated()), id: \.offset) { day, name in
         let span = settings.span(day)
         Toggle(
@@ -481,7 +489,7 @@ struct PhoneSettingsSection: View {
 
   private var calls: some View {
     Section {
-      TextField("Ring these cell phones", text: $forwardText)
+      TextField("Ring these cell phones", text: $forwardText).aglynFieldLabel("Ring these cell phones", value: forwardText)
         .onChange(of: forwardText) { _, value in
           settings.forwardTo = value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         }
@@ -499,10 +507,10 @@ struct PhoneSettingsSection: View {
       }
       .disabled(locked)
       .accessibilityIdentifier("phone-ring-seconds")
-      TextField("Voicemail greeting", text: $settings.voicemailGreeting, axis: .vertical).disabled(locked)
-      TextField("Closed message", text: $settings.closedGreeting, axis: .vertical).disabled(locked)
+      TextField("Voicemail greeting", text: $settings.voicemailGreeting, axis: .vertical).aglynFieldLabel("Voicemail greeting", value: settings.voicemailGreeting).disabled(locked)
+      TextField("Closed message", text: $settings.closedGreeting, axis: .vertical).aglynFieldLabel("Closed message", value: settings.closedGreeting).disabled(locked)
       Toggle("Write out voicemails as text", isOn: $settings.voicemailTranscription).disabled(locked)
-      TextField("Text a missed caller", text: $settings.missedCallText, axis: .vertical).disabled(locked)
+      TextField("Text a missed caller", text: $settings.missedCallText, axis: .vertical).aglynFieldLabel("Text a missed caller", value: settings.missedCallText).disabled(locked)
       Text("Sent from your number after a call nobody answered. Leave it empty to send nothing.")
         .font(AglynFont.caption).foregroundStyle(.secondary)
     } header: {
@@ -519,7 +527,7 @@ struct PhoneSettingsSection: View {
       ForEach($settings.templates) { $template in
         VStack(alignment: .leading, spacing: AglynSpace.one) {
           HStack {
-            TextField("Name", text: $template.label).disabled(locked)
+            TextField("Name", text: $template.label).aglynFieldLabel("Name", value: template.label).disabled(locked)
             if !locked {
               Button {
                 settings.templates.removeAll { $0.id == template.id }
@@ -530,7 +538,7 @@ struct PhoneSettingsSection: View {
               .accessibilityLabel("Remove \(template.label)")
             }
           }
-          TextField("Text", text: $template.body, axis: .vertical).disabled(locked)
+          TextField("Text", text: $template.body, axis: .vertical).aglynFieldLabel("Text", value: template.body).disabled(locked)
         }
       }
       if !locked {

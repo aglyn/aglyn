@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.aglyn.core.SiteLiveUrl
 import com.aglyn.core.StoreBilling
@@ -372,9 +373,11 @@ fun PhoneConversationView(shared: PhoneSectionContext, threadId: String, onArchi
           is PhoneConversation.Entry.Call -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Text(
               "${describeCallForTimeline(entry.call)} · ${formatPhoneTime(entry.call.startedAtMs)}",
-              Modifier.border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50)).padding(horizontal = space(1f), vertical = 3.dp)
-                .testTag("phone-call-${entry.call.id}"),
-              style = MaterialTheme.typography.labelSmall,
+              // A long voicemail wraps, so the pill's corners are a fixed radius: a 50% radius on two lines cuts the text.
+              Modifier.padding(horizontal = space(2f)).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+                .padding(horizontal = space(1.5f), vertical = space(0.5f)).testTag("phone-call-${entry.call.id}"),
+              style = MaterialTheme.typography.bodySmall,
+              textAlign = TextAlign.Center,
             )
           }
         }

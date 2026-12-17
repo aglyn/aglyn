@@ -235,6 +235,7 @@ const areas = [
   ['funnels', 'seedFunnels'],
   ['ai-jobs', 'seedAiJobs'],
   ['sequences', 'seedSequences'],
+  ['phone', 'seedPhone'],
   ['accounting', 'seedAccounting'],
   ['integrations', 'seedIntegrations'],
   ['listings', 'seedListings'],

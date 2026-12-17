@@ -980,7 +980,7 @@ struct AreaView: View {
   @State private var searchInHead = false
 
   /// The areas whose screens draw their own section chips.
-  private static let selfSectioned: Set<String> = ["crm", "emails", "marketing", "marketplace"]
+  private static let selfSectioned: Set<String> = ["crm", "emails", "marketing", "marketplace", "sequences", "phone"]
 
   /// A section chip: the sidebar's selection on the Mac and iPad; on a phone the pushed area swaps for the section in
   /// place, so every section stays one tap from its area (AGL-3993).

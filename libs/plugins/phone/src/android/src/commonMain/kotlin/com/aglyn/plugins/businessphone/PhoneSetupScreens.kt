@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -420,27 +419,31 @@ fun PhoneSettingsSection(shared: PhoneSectionContext) {
         PhoneTextField("Time zone", settings.timeZone, { settings = settings.copy(timeZone = it) }, enabled = !locked)
         PHONE_DAYS.forEachIndexed { day, name ->
           val span = settings.span(day)
-          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space(1f))) {
-            Row(Modifier.width(150.dp), verticalAlignment = Alignment.CenterVertically) {
+          // The day and its tick on one line, its hours under it: a phone is too narrow for both time fields beside the day.
+          Column(verticalArrangement = Arrangement.spacedBy(space(0.5f))) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
               Checkbox(
                 checked = span != null,
                 onCheckedChange = { on -> settings = settings.withSpan(day, if (on) PhoneOpenSpan(day, 9 * 60, 17 * 60) else null) },
                 enabled = !locked,
                 modifier = Modifier.testTag("phone-day-$day"),
               )
-              Text(name, style = MaterialTheme.typography.bodyMedium)
+              Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+              if (span == null) {
+                Text("Closed", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              }
             }
             if (span != null) {
-              FieldEditor(
-                FieldSpec("phone-opens-$day", "Opens", FieldKind.TIME), toClock(span.openMinute),
-                { settings = settings.withSpan(day, span.copy(openMinute = fromClock(it))) }, Modifier.weight(1f), enabled = !locked,
-              )
-              FieldEditor(
-                FieldSpec("phone-closes-$day", "Closes", FieldKind.TIME), toClock(span.closeMinute),
-                { settings = settings.withSpan(day, span.copy(closeMinute = fromClock(it))) }, Modifier.weight(1f), enabled = !locked,
-              )
-            } else {
-              Text("Closed", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              Row(horizontalArrangement = Arrangement.spacedBy(space(1f))) {
+                FieldEditor(
+                  FieldSpec("phone-opens-$day", "Opens", FieldKind.TIME), toClock(span.openMinute),
+                  { settings = settings.withSpan(day, span.copy(openMinute = fromClock(it))) }, Modifier.weight(1f), enabled = !locked,
+                )
+                FieldEditor(
+                  FieldSpec("phone-closes-$day", "Closes", FieldKind.TIME), toClock(span.closeMinute),
+                  { settings = settings.withSpan(day, span.copy(closeMinute = fromClock(it))) }, Modifier.weight(1f), enabled = !locked,
+                )
+              }
             }
           }
         }

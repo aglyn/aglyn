@@ -482,12 +482,12 @@ struct PhoneNewTextSheet: View {
       save: { try await send(to, message) }
     ) {
       Section {
-        TextField("To", text: $to, prompt: Text("(830) 555-0142"))
+        TextField("To", text: $to, prompt: Text("(830) 555-0142")).aglynFieldLabel("To", value: to, prompt: "(830) 555-0142")
           #if os(iOS)
             .keyboardType(.phonePad)
           #endif
           .accessibilityIdentifier("phone-new-to")
-        TextField("Message", text: $message, axis: .vertical)
+        TextField("Message", text: $message, axis: .vertical).aglynFieldLabel("Message", value: message)
           .lineLimit(3...10)
           .onChange(of: message) { _, value in if value.count > phoneMaxBodyChars { message = String(value.prefix(phoneMaxBodyChars)) } }
           .accessibilityIdentifier("phone-new-message")
@@ -631,8 +631,8 @@ struct PhoneCallSheet: View {
       save: { try await call(to, cell) }
     ) {
       Section {
-        TextField("Number to call", text: $to).accessibilityIdentifier("phone-call-to")
-        TextField("Your cell", text: $cell).accessibilityIdentifier("phone-call-cell")
+        TextField("Number to call", text: $to).aglynFieldLabel("Number to call", value: to).accessibilityIdentifier("phone-call-to")
+        TextField("Your cell", text: $cell).aglynFieldLabel("Your cell", value: cell).accessibilityIdentifier("phone-call-cell")
       } footer: {
         Text("Phone rings your cell first. When you answer, it calls the customer, and they see your business number.")
       }
