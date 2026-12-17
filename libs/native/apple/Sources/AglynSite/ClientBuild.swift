@@ -571,8 +571,11 @@ public struct ClientBuildAPI: Sendable {
   }
 
   /// Gives the site the starter (`POST /api/hosts/starter`, `requestStarterSiteOutcome`).
-  public func requestStarter(hostID: String) async -> ClientBuildStarterOutcome {
-    let read: JSONValue? = try? await api.request("/api/hosts/starter", method: .post, body: jsonBody(["hostId": hostID]))
+  public func requestStarter(hostID: String, style: String? = nil) async -> ClientBuildStarterOutcome {
+    // In the style the guided start chose for it, when it chose one (AGL-4049).
+    var fields: [String: Any?] = ["hostId": hostID]
+    if let style, !style.isEmpty { fields["style"] = style }
+    let read: JSONValue? = try? await api.request("/api/hosts/starter", method: .post, body: jsonBody(fields))
     guard let answer = read else { return .failed }
     switch answer["provisioned"]?.boolValue {
     case true: return .provisioned

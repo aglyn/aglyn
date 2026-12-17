@@ -26,8 +26,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,9 +44,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import com.aglyn.contracts.Contracts
 import com.aglyn.core.BundleWords
 import com.aglyn.core.ConsoleApiClient
 import com.aglyn.core.ConsoleApiError
@@ -52,7 +58,12 @@ import com.aglyn.core.DEFAULT_TENANT_APEX
 import com.aglyn.core.HostStatus
 import com.aglyn.core.Live
 import com.aglyn.core.siteAddress
+import com.aglyn.pluginhost.HostFirstRunClientBuild
+import com.aglyn.pluginhost.HostFirstRunIntake
+import com.aglyn.pluginhost.HostFirstRunZone
+import com.aglyn.pluginhost.LocalHostFirstRunZone
 import com.aglyn.pluginhost.NativePluginContext
+import com.aglyn.pluginhost.SlotWidgets
 import com.aglyn.site.media.FreshPhotoLink
 import com.aglyn.site.media.PhotoLinkCode
 import com.aglyn.site.media.PhotoLinksApi
@@ -73,6 +84,7 @@ import com.aglyn.ui.StatusTone
 import com.aglyn.ui.SwitchRow
 import com.aglyn.ui.TextButton
 import com.aglyn.ui.problemMessage
+import com.aglyn.ui.sheetDialogProperties
 import com.aglyn.ui.space
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -199,7 +211,9 @@ private fun ClientBuildFlow(context: NativePluginContext, api: ClientBuildApi, o
               ClientBuildStep.DETAILS -> DetailsStep(state, api)
               ClientBuildStep.DOMAIN -> DomainStep(state, api)
               ClientBuildStep.PHOTOS -> PhotosStep(context, state, api)
-              ClientBuildStep.BUILD -> state.record?.hostId?.let { BuildStep(state, api, it) }
+              ClientBuildStep.BUILD -> state.record?.let { record ->
+                record.hostId?.let { BuildStep(context, state, api, orgId, record, it) }
+              }
               ClientBuildStep.SEND -> state.record?.let { record ->
                 record.hostId?.let { SendStep(context, state, api, orgId, orgName, record, it) }
               }
@@ -567,22 +581,34 @@ private fun PhotoLinkPanel(context: NativePluginContext, state: ClientBuildState
 /* ---------- the build ---------- */
 
 /**
- * The build step. The guided AI start (the console's `hostFirstRun` zone) does not open in the app, so the step offers
- * what the console offers beside it: the starter site, the published Home page and layout every new site is born with.
+ * The build step (the console's BuildStep): the guided AI start, which the AI plugin draws in the `hostFirstRun` zone
+ * (AGL-4305), or the starter site, the published Home page and layout every new site is born with. The zone is drawn
+ * closed first, so its widget can say whether it is offered here; "Open the guided start" draws it open, full screen.
  */
 @Composable
-private fun BuildStep(state: ClientBuildState, api: ClientBuildApi, hostId: String) {
+private fun BuildStep(
+  context: NativePluginContext, state: ClientBuildState, api: ClientBuildApi, orgId: String, record: ClientBuildRecord, hostId: String,
+) {
   val scope = rememberCoroutineScope()
+  val zoned = context.slotWidgets(HostFirstRunZone.SLOT).isNotEmpty()
+  // Whether the zone's widget may be offered: null while it is asked, as the console's `ready`.
+  var available by remember(orgId) { mutableStateOf(if (zoned) null else false) }
+  var open by remember { mutableStateOf(false) }
+  var hidden by remember { mutableStateOf(false) }
+  var started by remember { mutableStateOf(false) }
   var starting by remember { mutableStateOf(false) }
   var starterError by remember { mutableStateOf<String?>(null) }
+  val ready = available != null
+  val offered = available == true && !hidden
   // Recorded only once the starter exists (written now, or already there from an earlier try).
-  val giveStarter: () -> Unit = {
+  val giveStarter: (String?) -> Unit = { style ->
+    open = false
     if (!starting) {
       starting = true
       starterError = null
       scope.launch {
         try {
-          if (api.requestStarter(hostId) == ClientBuildStarterOutcome.FAILED) {
+          if (api.requestStarter(hostId, style) == ClientBuildStarterOutcome.FAILED) {
             starterError = "The starter site could not be added. Try again."
           } else if (state.save(api, "starter" to true) == null) {
             starterError = "The starter site was added, but the build could not be saved. Try again."
@@ -595,14 +621,73 @@ private fun BuildStep(state: ClientBuildState, api: ClientBuildApi, hostId: Stri
       }
     }
   }
-  NoticeBanner(
-    "The guided AI start does not open in the app. Give the site the starter here, or run the guided start on the web console.",
-    StatusTone.INFO, Modifier.testTag("client-build-guided-start-web"),
+  val intake = record.intake
+  fun zone(opened: Boolean) = HostFirstRunZone(
+    orgId = orgId,
+    orgSlug = context.orgSlug,
+    hostId = hostId,
+    host = record.host,
+    open = opened,
+    available = { available = it },
+    startBlank = giveStarter,
+    // Closing after the start began: the job builds the site.
+    leave = {
+      open = false
+      if (started) state.step = ClientBuildStep.SEND
+    },
+    clientBuild = HostFirstRunClientBuild(
+      intake = HostFirstRunIntake(
+        businessName = intake[ClientBuildField.BUSINESS_NAME], whatTheyDo = intake[ClientBuildField.WHAT_THEY_DO],
+        towns = intake[ClientBuildField.TOWNS], phone = intake[ClientBuildField.PHONE], email = intake[ClientBuildField.EMAIL],
+        hours = intake[ClientBuildField.HOURS], ownerWords = intake[ClientBuildField.OWNER_WORDS],
+      ),
+      onStarted = { jobId ->
+        started = true
+        scope.launch { state.save(api, "jobId" to jobId) }
+      },
+      ready = { shown ->
+        if (!shown) {
+          hidden = true
+          open = false
+        }
+      },
+    ),
   )
-  starterError?.let { NoticeBanner(it, StatusTone.WARNING, action = { TextButton(onClick = giveStarter, enabled = !starting) { Text("Try again") } }) }
+  // The zone, closed: its widget draws nothing and answers whether it is offered.
+  if (zoned) CompositionLocalProvider(LocalHostFirstRunZone provides zone(false)) { SlotWidgets(context, HostFirstRunZone.SLOT) }
+  when {
+    !ready -> LinearProgressIndicator(
+      Modifier.fillMaxWidth().testTag("client-build-guided-start-checking").semantics { contentDescription = "Checking the guided start…" },
+    )
+    offered -> Text(
+      "The guided start opens on its review, filled in from the details. Check it with the owner, then plan the site. " +
+        "It builds and publishes the site in a few minutes.",
+      style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.testTag("client-build-guided-start-offered"),
+    )
+    else -> NoticeBanner(
+      "The guided AI start is not available on this workspace: it needs ${Contracts.platformBrandName} AI, which can be added " +
+        "to the comp from the staff organization page. Or give the site the starter for now.",
+      StatusTone.WARNING, Modifier.testTag("client-build-guided-start-unavailable"),
+      action = { TextButton(onClick = { context.navigate("core.staff.org", mapOf("orgId" to orgId)) }) { Text("Staff page") } },
+    )
+  }
+  starterError?.let { NoticeBanner(it, StatusTone.WARNING, action = { TextButton(onClick = { giveStarter(null) }, enabled = !starting) { Text("Try again") } }) }
   BackAndContinue({ state.step = ClientBuildStep.PHOTOS }, backEnabled = !starting) {
-    Button(onClick = giveStarter, enabled = !starting, modifier = Modifier.testTag("client-build-use-starter")) {
-      Text(if (starting) "Adding the starter…" else "Use the starter site")
+    Row(horizontalArrangement = Arrangement.spacedBy(space(1f))) {
+      OutlinedButton(onClick = { giveStarter(null) }, enabled = !starting && ready, modifier = Modifier.testTag("client-build-use-starter")) {
+        Text(if (starting) "Adding the starter…" else "Use the starter site")
+      }
+      Button(onClick = { open = true }, enabled = offered && !starting, modifier = Modifier.testTag("client-build-open-guided-start")) {
+        Text("Open the guided start")
+      }
+    }
+  }
+  if (open) {
+    Dialog(onDismissRequest = {}, properties = sheetDialogProperties(dismissOnClickOutside = false)) {
+      Surface(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalHostFirstRunZone provides zone(true)) { SlotWidgets(context, HostFirstRunZone.SLOT) }
+      }
     }
   }
 }

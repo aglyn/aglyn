@@ -371,6 +371,124 @@
         }
       ]
     },
+    "aiCreditRangeText": {
+      "module": "libs/plugins/ai/src/lib/model/ai-credit-estimate.ts",
+      "cases": [
+        {
+          "args": [
+            {
+              "likely": 106,
+              "p90": 200,
+              "ceiling": 650
+            }
+          ],
+          "result": "About 106 credits (up to 650)"
+        },
+        {
+          "args": [
+            {
+              "likely": 650,
+              "p90": 650,
+              "ceiling": 650
+            }
+          ],
+          "result": "About 650 credits"
+        },
+        {
+          "args": [
+            {
+              "likely": 1234,
+              "p90": 2000,
+              "ceiling": 12345
+            }
+          ],
+          "result": "About 1,234 credits (up to 12,345)"
+        }
+      ]
+    },
+    "aiFreeSiteCreditRange": {
+      "module": "libs/plugins/ai/src/lib/model/ai-site-job.ts",
+      "cases": [
+        {
+          "args": [
+            1,
+            {
+              "siteKind": null
+            }
+          ],
+          "result": {
+            "ceiling": 199,
+            "likely": 85,
+            "p90": 165
+          }
+        },
+        {
+          "args": [
+            1,
+            {
+              "siteKind": "store"
+            }
+          ],
+          "result": {
+            "ceiling": 199,
+            "likely": 85,
+            "p90": 165
+          }
+        },
+        {
+          "args": [
+            1,
+            {
+              "siteKind": "blog"
+            }
+          ],
+          "result": {
+            "ceiling": 203,
+            "likely": 89,
+            "p90": 169
+          }
+        },
+        {
+          "args": [
+            2,
+            {
+              "siteKind": null
+            }
+          ],
+          "result": {
+            "ceiling": 243,
+            "likely": 113,
+            "p90": 203
+          }
+        },
+        {
+          "args": [
+            2,
+            {
+              "siteKind": "store"
+            }
+          ],
+          "result": {
+            "ceiling": 243,
+            "likely": 113,
+            "p90": 203
+          }
+        },
+        {
+          "args": [
+            2,
+            {
+              "siteKind": "blog"
+            }
+          ],
+          "result": {
+            "ceiling": 247,
+            "likely": 117,
+            "p90": 207
+          }
+        }
+      ]
+    },
     "aiProductsImportJob": {
       "module": "libs/plugins/ai/src/lib/model/ai-products-bulk.ts",
       "cases": [
@@ -735,6 +853,6270 @@
             null
           ],
           "result": null
+        }
+      ]
+    },
+    "aiSiteCreditRange": {
+      "module": "libs/plugins/ai/src/lib/model/ai-site-job.ts",
+      "cases": [
+        {
+          "args": [
+            1,
+            {
+              "welcomeEmail": true,
+              "siteKind": null
+            }
+          ],
+          "result": {
+            "ceiling": 500,
+            "likely": 219,
+            "p90": 253
+          }
+        },
+        {
+          "args": [
+            1,
+            {
+              "welcomeEmail": true,
+              "siteKind": "store"
+            }
+          ],
+          "result": {
+            "ceiling": 550,
+            "likely": 283,
+            "p90": 319
+          }
+        },
+        {
+          "args": [
+            1,
+            {
+              "welcomeEmail": true,
+              "siteKind": "blog"
+            }
+          ],
+          "result": {
+            "ceiling": 650,
+            "likely": 269,
+            "p90": 318
+          }
+        },
+        {
+          "args": [
+            1,
+            {
+              "welcomeEmail": true,
+              "siteKind": "trades"
+            }
+          ],
+          "result": {
+            "ceiling": 500,
+            "likely": 219,
+            "p90": 253
+          }
+        },
+        {
+          "args": [
+            1,
+            {
+              "welcomeEmail": false,
+              "siteKind": null
+            }
+          ],
+          "result": {
+            "ceiling": 450,
+            "likely": 170,
+            "p90": 202
+          }
+        },
+        {
+          "args": [
+            1,
+            {
+              "welcomeEmail": false,
+              "siteKind": "store"
+            }
+          ],
+          "result": {
+            "ceiling": 500,
+            "likely": 234,
+            "p90": 268
+          }
+        },
+        {
+          "args": [
+            1,
+            {
+              "welcomeEmail": false,
+              "siteKind": "blog"
+            }
+          ],
+          "result": {
+            "ceiling": 600,
+            "likely": 220,
+            "p90": 267
+          }
+        },
+        {
+          "args": [
+            1,
+            {
+              "welcomeEmail": false,
+              "siteKind": "trades"
+            }
+          ],
+          "result": {
+            "ceiling": 450,
+            "likely": 170,
+            "p90": 202
+          }
+        },
+        {
+          "args": [
+            2,
+            {
+              "welcomeEmail": true,
+              "siteKind": null
+            }
+          ],
+          "result": {
+            "ceiling": 800,
+            "likely": 246,
+            "p90": 300
+          }
+        },
+        {
+          "args": [
+            2,
+            {
+              "welcomeEmail": true,
+              "siteKind": "store"
+            }
+          ],
+          "result": {
+            "ceiling": 850,
+            "likely": 310,
+            "p90": 366
+          }
+        },
+        {
+          "args": [
+            2,
+            {
+              "welcomeEmail": true,
+              "siteKind": "blog"
+            }
+          ],
+          "result": {
+            "ceiling": 950,
+            "likely": 296,
+            "p90": 365
+          }
+        },
+        {
+          "args": [
+            2,
+            {
+              "welcomeEmail": true,
+              "siteKind": "trades"
+            }
+          ],
+          "result": {
+            "ceiling": 800,
+            "likely": 246,
+            "p90": 300
+          }
+        },
+        {
+          "args": [
+            2,
+            {
+              "welcomeEmail": false,
+              "siteKind": null
+            }
+          ],
+          "result": {
+            "ceiling": 750,
+            "likely": 197,
+            "p90": 249
+          }
+        },
+        {
+          "args": [
+            2,
+            {
+              "welcomeEmail": false,
+              "siteKind": "store"
+            }
+          ],
+          "result": {
+            "ceiling": 800,
+            "likely": 261,
+            "p90": 315
+          }
+        },
+        {
+          "args": [
+            2,
+            {
+              "welcomeEmail": false,
+              "siteKind": "blog"
+            }
+          ],
+          "result": {
+            "ceiling": 900,
+            "likely": 247,
+            "p90": 314
+          }
+        },
+        {
+          "args": [
+            2,
+            {
+              "welcomeEmail": false,
+              "siteKind": "trades"
+            }
+          ],
+          "result": {
+            "ceiling": 750,
+            "likely": 197,
+            "p90": 249
+          }
+        },
+        {
+          "args": [
+            3,
+            {
+              "welcomeEmail": true,
+              "siteKind": null
+            }
+          ],
+          "result": {
+            "ceiling": 1100,
+            "likely": 273,
+            "p90": 347
+          }
+        },
+        {
+          "args": [
+            3,
+            {
+              "welcomeEmail": true,
+              "siteKind": "store"
+            }
+          ],
+          "result": {
+            "ceiling": 1150,
+            "likely": 337,
+            "p90": 413
+          }
+        },
+        {
+          "args": [
+            3,
+            {
+              "welcomeEmail": true,
+              "siteKind": "blog"
+            }
+          ],
+          "result": {
+            "ceiling": 1250,
+            "likely": 323,
+            "p90": 412
+          }
+        },
+        {
+          "args": [
+            3,
+            {
+              "welcomeEmail": true,
+              "siteKind": "trades"
+            }
+          ],
+          "result": {
+            "ceiling": 1100,
+            "likely": 273,
+            "p90": 347
+          }
+        },
+        {
+          "args": [
+            3,
+            {
+              "welcomeEmail": false,
+              "siteKind": null
+            }
+          ],
+          "result": {
+            "ceiling": 1050,
+            "likely": 224,
+            "p90": 296
+          }
+        },
+        {
+          "args": [
+            3,
+            {
+              "welcomeEmail": false,
+              "siteKind": "store"
+            }
+          ],
+          "result": {
+            "ceiling": 1100,
+            "likely": 288,
+            "p90": 362
+          }
+        },
+        {
+          "args": [
+            3,
+            {
+              "welcomeEmail": false,
+              "siteKind": "blog"
+            }
+          ],
+          "result": {
+            "ceiling": 1200,
+            "likely": 274,
+            "p90": 361
+          }
+        },
+        {
+          "args": [
+            3,
+            {
+              "welcomeEmail": false,
+              "siteKind": "trades"
+            }
+          ],
+          "result": {
+            "ceiling": 1050,
+            "likely": 224,
+            "p90": 296
+          }
+        },
+        {
+          "args": [
+            4,
+            {
+              "welcomeEmail": true,
+              "siteKind": null
+            }
+          ],
+          "result": {
+            "ceiling": 1400,
+            "likely": 300,
+            "p90": 394
+          }
+        },
+        {
+          "args": [
+            4,
+            {
+              "welcomeEmail": true,
+              "siteKind": "store"
+            }
+          ],
+          "result": {
+            "ceiling": 1450,
+            "likely": 364,
+            "p90": 460
+          }
+        },
+        {
+          "args": [
+            4,
+            {
+              "welcomeEmail": true,
+              "siteKind": "blog"
+            }
+          ],
+          "result": {
+            "ceiling": 1550,
+            "likely": 350,
+            "p90": 459
+          }
+        },
+        {
+          "args": [
+            4,
+            {
+              "welcomeEmail": true,
+              "siteKind": "trades"
+            }
+          ],
+          "result": {
+            "ceiling": 1400,
+            "likely": 300,
+            "p90": 394
+          }
+        },
+        {
+          "args": [
+            4,
+            {
+              "welcomeEmail": false,
+              "siteKind": null
+            }
+          ],
+          "result": {
+            "ceiling": 1350,
+            "likely": 251,
+            "p90": 343
+          }
+        },
+        {
+          "args": [
+            4,
+            {
+              "welcomeEmail": false,
+              "siteKind": "store"
+            }
+          ],
+          "result": {
+            "ceiling": 1400,
+            "likely": 315,
+            "p90": 409
+          }
+        },
+        {
+          "args": [
+            4,
+            {
+              "welcomeEmail": false,
+              "siteKind": "blog"
+            }
+          ],
+          "result": {
+            "ceiling": 1500,
+            "likely": 301,
+            "p90": 408
+          }
+        },
+        {
+          "args": [
+            4,
+            {
+              "welcomeEmail": false,
+              "siteKind": "trades"
+            }
+          ],
+          "result": {
+            "ceiling": 1350,
+            "likely": 251,
+            "p90": 343
+          }
+        },
+        {
+          "args": [
+            5,
+            {
+              "welcomeEmail": true,
+              "siteKind": null
+            }
+          ],
+          "result": {
+            "ceiling": 1700,
+            "likely": 327,
+            "p90": 441
+          }
+        },
+        {
+          "args": [
+            5,
+            {
+              "welcomeEmail": true,
+              "siteKind": "store"
+            }
+          ],
+          "result": {
+            "ceiling": 1750,
+            "likely": 391,
+            "p90": 507
+          }
+        },
+        {
+          "args": [
+            5,
+            {
+              "welcomeEmail": true,
+              "siteKind": "blog"
+            }
+          ],
+          "result": {
+            "ceiling": 1850,
+            "likely": 377,
+            "p90": 506
+          }
+        },
+        {
+          "args": [
+            5,
+            {
+              "welcomeEmail": true,
+              "siteKind": "trades"
+            }
+          ],
+          "result": {
+            "ceiling": 1700,
+            "likely": 327,
+            "p90": 441
+          }
+        },
+        {
+          "args": [
+            5,
+            {
+              "welcomeEmail": false,
+              "siteKind": null
+            }
+          ],
+          "result": {
+            "ceiling": 1650,
+            "likely": 278,
+            "p90": 390
+          }
+        },
+        {
+          "args": [
+            5,
+            {
+              "welcomeEmail": false,
+              "siteKind": "store"
+            }
+          ],
+          "result": {
+            "ceiling": 1700,
+            "likely": 342,
+            "p90": 456
+          }
+        },
+        {
+          "args": [
+            5,
+            {
+              "welcomeEmail": false,
+              "siteKind": "blog"
+            }
+          ],
+          "result": {
+            "ceiling": 1800,
+            "likely": 328,
+            "p90": 455
+          }
+        },
+        {
+          "args": [
+            5,
+            {
+              "welcomeEmail": false,
+              "siteKind": "trades"
+            }
+          ],
+          "result": {
+            "ceiling": 1650,
+            "likely": 278,
+            "p90": 390
+          }
+        },
+        {
+          "args": [
+            6,
+            {
+              "welcomeEmail": true,
+              "siteKind": null
+            }
+          ],
+          "result": {
+            "ceiling": 2000,
+            "likely": 354,
+            "p90": 488
+          }
+        },
+        {
+          "args": [
+            6,
+            {
+              "welcomeEmail": true,
+              "siteKind": "store"
+            }
+          ],
+          "result": {
+            "ceiling": 2050,
+            "likely": 418,
+            "p90": 554
+          }
+        },
+        {
+          "args": [
+            6,
+            {
+              "welcomeEmail": true,
+              "siteKind": "blog"
+            }
+          ],
+          "result": {
+            "ceiling": 2150,
+            "likely": 404,
+            "p90": 553
+          }
+        },
+        {
+          "args": [
+            6,
+            {
+              "welcomeEmail": true,
+              "siteKind": "trades"
+            }
+          ],
+          "result": {
+            "ceiling": 2000,
+            "likely": 354,
+            "p90": 488
+          }
+        },
+        {
+          "args": [
+            6,
+            {
+              "welcomeEmail": false,
+              "siteKind": null
+            }
+          ],
+          "result": {
+            "ceiling": 1950,
+            "likely": 305,
+            "p90": 437
+          }
+        },
+        {
+          "args": [
+            6,
+            {
+              "welcomeEmail": false,
+              "siteKind": "store"
+            }
+          ],
+          "result": {
+            "ceiling": 2000,
+            "likely": 369,
+            "p90": 503
+          }
+        },
+        {
+          "args": [
+            6,
+            {
+              "welcomeEmail": false,
+              "siteKind": "blog"
+            }
+          ],
+          "result": {
+            "ceiling": 2100,
+            "likely": 355,
+            "p90": 502
+          }
+        },
+        {
+          "args": [
+            6,
+            {
+              "welcomeEmail": false,
+              "siteKind": "trades"
+            }
+          ],
+          "result": {
+            "ceiling": 1950,
+            "likely": 305,
+            "p90": 437
+          }
+        },
+        {
+          "args": [
+            7,
+            {
+              "welcomeEmail": true,
+              "siteKind": null
+            }
+          ],
+          "result": {
+            "ceiling": 2300,
+            "likely": 381,
+            "p90": 535
+          }
+        },
+        {
+          "args": [
+            7,
+            {
+              "welcomeEmail": true,
+              "siteKind": "store"
+            }
+          ],
+          "result": {
+            "ceiling": 2350,
+            "likely": 445,
+            "p90": 601
+          }
+        },
+        {
+          "args": [
+            7,
+            {
+              "welcomeEmail": true,
+              "siteKind": "blog"
+            }
+          ],
+          "result": {
+            "ceiling": 2450,
+            "likely": 431,
+            "p90": 600
+          }
+        },
+        {
+          "args": [
+            7,
+            {
+              "welcomeEmail": true,
+              "siteKind": "trades"
+            }
+          ],
+          "result": {
+            "ceiling": 2300,
+            "likely": 381,
+            "p90": 535
+          }
+        },
+        {
+          "args": [
+            7,
+            {
+              "welcomeEmail": false,
+              "siteKind": null
+            }
+          ],
+          "result": {
+            "ceiling": 2250,
+            "likely": 332,
+            "p90": 484
+          }
+        },
+        {
+          "args": [
+            7,
+            {
+              "welcomeEmail": false,
+              "siteKind": "store"
+            }
+          ],
+          "result": {
+            "ceiling": 2300,
+            "likely": 396,
+            "p90": 550
+          }
+        },
+        {
+          "args": [
+            7,
+            {
+              "welcomeEmail": false,
+              "siteKind": "blog"
+            }
+          ],
+          "result": {
+            "ceiling": 2400,
+            "likely": 382,
+            "p90": 549
+          }
+        },
+        {
+          "args": [
+            7,
+            {
+              "welcomeEmail": false,
+              "siteKind": "trades"
+            }
+          ],
+          "result": {
+            "ceiling": 2250,
+            "likely": 332,
+            "p90": 484
+          }
+        },
+        {
+          "args": [
+            8,
+            {
+              "welcomeEmail": true,
+              "siteKind": null
+            }
+          ],
+          "result": {
+            "ceiling": 2600,
+            "likely": 408,
+            "p90": 582
+          }
+        },
+        {
+          "args": [
+            8,
+            {
+              "welcomeEmail": true,
+              "siteKind": "store"
+            }
+          ],
+          "result": {
+            "ceiling": 2650,
+            "likely": 472,
+            "p90": 648
+          }
+        },
+        {
+          "args": [
+            8,
+            {
+              "welcomeEmail": true,
+              "siteKind": "blog"
+            }
+          ],
+          "result": {
+            "ceiling": 2750,
+            "likely": 458,
+            "p90": 647
+          }
+        },
+        {
+          "args": [
+            8,
+            {
+              "welcomeEmail": true,
+              "siteKind": "trades"
+            }
+          ],
+          "result": {
+            "ceiling": 2600,
+            "likely": 408,
+            "p90": 582
+          }
+        },
+        {
+          "args": [
+            8,
+            {
+              "welcomeEmail": false,
+              "siteKind": null
+            }
+          ],
+          "result": {
+            "ceiling": 2550,
+            "likely": 359,
+            "p90": 531
+          }
+        },
+        {
+          "args": [
+            8,
+            {
+              "welcomeEmail": false,
+              "siteKind": "store"
+            }
+          ],
+          "result": {
+            "ceiling": 2600,
+            "likely": 423,
+            "p90": 597
+          }
+        },
+        {
+          "args": [
+            8,
+            {
+              "welcomeEmail": false,
+              "siteKind": "blog"
+            }
+          ],
+          "result": {
+            "ceiling": 2700,
+            "likely": 409,
+            "p90": 596
+          }
+        },
+        {
+          "args": [
+            8,
+            {
+              "welcomeEmail": false,
+              "siteKind": "trades"
+            }
+          ],
+          "result": {
+            "ceiling": 2550,
+            "likely": 359,
+            "p90": 531
+          }
+        }
+      ]
+    },
+    "aiSiteHoursSentence": {
+      "module": "libs/plugins/ai/src/lib/model/ai-site-details.ts",
+      "cases": [
+        {
+          "args": [
+            "Mo-Fr 09:00-17:00"
+          ],
+          "result": "Mon–Fri 9am–5pm"
+        },
+        {
+          "args": [
+            "Mo-Fr 09:00-17:00\nSa 10:00-14:00"
+          ],
+          "result": "Mon–Fri 9am–5pm; Sat 10am–2pm"
+        },
+        {
+          "args": [
+            "Mo,We,Fr 08:30-12:00"
+          ],
+          "result": "Mon, Wed, Fri 8:30am–12pm"
+        },
+        {
+          "args": [
+            "Sa-Mo 00:00-23:30"
+          ],
+          "result": "Mon, Sat, Sun 12am–11:30pm"
+        },
+        {
+          "args": [
+            "Tu 12:00-13:15\r\nTh 12:00-13:15"
+          ],
+          "result": "Tue 12pm–1:15pm; Thu 12pm–1:15pm"
+        },
+        {
+          "args": [
+            "garbage\nSu 10:00-16:00"
+          ],
+          "result": "Sun 10am–4pm"
+        },
+        {
+          "args": [
+            ""
+          ],
+          "result": ""
+        },
+        {
+          "args": [
+            "Mo-Tu 09:00-17:00"
+          ],
+          "result": "Mon, Tue 9am–5pm"
+        },
+        {
+          "args": [
+            "Monday-Friday 7:00-19:00"
+          ],
+          "result": "Mon–Fri 7am–7pm"
+        }
+      ]
+    },
+    "aiSiteSocialLinks": {
+      "module": "libs/plugins/ai/src/lib/model/ai-site-details.ts",
+      "cases": [
+        {
+          "args": [
+            "instagram.com/x"
+          ],
+          "result": [
+            "https://instagram.com/x"
+          ]
+        },
+        {
+          "args": [
+            "https://instagram.com/x\nhttps://Instagram.com/x"
+          ],
+          "result": [
+            "https://instagram.com/x"
+          ]
+        },
+        {
+          "args": [
+            "http://facebook.com/y"
+          ],
+          "result": [
+            "https://facebook.com/y"
+          ]
+        },
+        {
+          "args": [
+            "not a link"
+          ],
+          "result": null
+        },
+        {
+          "args": [
+            "www.example.com, https://a.co/b https://c.io/d https://e.io https://f.io https://g.io https://h.io"
+          ],
+          "result": [
+            "https://www.example.com",
+            "https://a.co/b",
+            "https://c.io/d",
+            "https://e.io",
+            "https://f.io",
+            "https://g.io"
+          ]
+        },
+        {
+          "args": [
+            ""
+          ],
+          "result": []
+        },
+        {
+          "args": [
+            "https://localhost/x"
+          ],
+          "result": null
+        },
+        {
+          "args": [
+            "ftp://files.example.com"
+          ],
+          "result": null
+        },
+        {
+          "args": [
+            "example.com/path?q=1#top"
+          ],
+          "result": [
+            "https://example.com/path?q=1#top"
+          ]
+        }
+      ]
+    },
+    "aiSiteStartAnswersFromClientBuild": {
+      "module": "libs/plugins/ai/src/lib/model/ai-site-start.ts",
+      "cases": [
+        {
+          "args": [
+            {
+              "businessName": "Harbor Plumbing",
+              "whatTheyDo": "Emergency plumbing and drain cleaning for homes",
+              "towns": "Austin, Round Rock and Pflugerville",
+              "phone": "(512) 555-0142",
+              "email": "owner@harborplumbing.com",
+              "hours": "Mon-Fri 8am to 5pm, Sat 9am-1pm",
+              "ownerWords": "We show up when we say we will."
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "city": "",
+            "country": "",
+            "email": "owner@harborplumbing.com",
+            "example": null,
+            "founded": "",
+            "hours": "Mo-Fr 08:00-17:00\nSa 09:00-13:00",
+            "kind": null,
+            "languages": "",
+            "pages": 5,
+            "phone": "(512) 555-0142",
+            "postalCode": "",
+            "priceRange": "",
+            "region": "",
+            "serviceArea": "Austin\nRound Rock\nPflugerville",
+            "siteType": "Emergency plumbing and drain cleaning for homes",
+            "social": "",
+            "street": "",
+            "style": "auto",
+            "submissions": "inbox",
+            "tagline": "",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "businessName": "",
+              "whatTheyDo": "",
+              "towns": "",
+              "phone": "",
+              "email": "",
+              "hours": "",
+              "ownerWords": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "city": "",
+            "country": "",
+            "email": "",
+            "example": null,
+            "founded": "",
+            "hours": "",
+            "kind": null,
+            "languages": "",
+            "pages": 5,
+            "phone": "",
+            "postalCode": "",
+            "priceRange": "",
+            "region": "",
+            "serviceArea": "",
+            "siteType": "",
+            "social": "",
+            "street": "",
+            "style": "auto",
+            "submissions": "inbox",
+            "tagline": "",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "businessName": "Bella's Bakery",
+              "whatTheyDo": "a family bakery and cafe",
+              "towns": "Waco",
+              "phone": "555",
+              "email": "not-an-email",
+              "hours": "by appointment",
+              "ownerWords": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "city": "",
+            "country": "",
+            "email": "",
+            "example": null,
+            "founded": "",
+            "hours": "",
+            "kind": null,
+            "languages": "",
+            "pages": 5,
+            "phone": "",
+            "postalCode": "",
+            "priceRange": "",
+            "region": "",
+            "serviceArea": "Waco",
+            "siteType": "a family bakery and cafe",
+            "social": "",
+            "street": "",
+            "style": "auto",
+            "submissions": "inbox",
+            "tagline": "",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "businessName": "North Texas Roofing & Restoration Specialists of the Greater Dallas Fort Worth Metroplex and Surrounding Counties LLC",
+              "whatTheyDo": "We repair and replace residential and commercial roofs after hail and wind storms, handle insurance claims start to finish, and install gutters",
+              "towns": "Dallas; Fort Worth\nArlington & Irving",
+              "phone": "+44 20 7946 0958",
+              "email": "hello@studio.co.uk",
+              "hours": "Mo-Fr 07:00-19:00\nSa 08:00-12:00",
+              "ownerWords": "  Family   owned\nsince 1998.  "
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "city": "",
+            "country": "",
+            "email": "hello@studio.co.uk",
+            "example": null,
+            "founded": "",
+            "hours": "Mo-Fr 07:00-19:00\nSa 08:00-12:00",
+            "kind": null,
+            "languages": "",
+            "pages": 5,
+            "phone": "+44 20 7946 0958",
+            "postalCode": "",
+            "priceRange": "",
+            "region": "",
+            "serviceArea": "Dallas\nFort Worth\nArlington\nIrving",
+            "siteType": "We repair and replace residential and commercial roofs after hail and wind storms, handle insurance claims start to",
+            "social": "",
+            "street": "",
+            "style": "auto",
+            "submissions": "inbox",
+            "tagline": "",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "businessName": "  Spaced   Name  ",
+              "whatTheyDo": "dog grooming",
+              "towns": "",
+              "phone": "512.555.0199",
+              "email": "a@b.io",
+              "hours": "Tue-Sat 9:30 a.m. to 6 p.m.; Sun 12pm-4pm",
+              "ownerWords": "Gentle with every dog"
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "city": "",
+            "country": "",
+            "email": "a@b.io",
+            "example": null,
+            "founded": "",
+            "hours": "Tu-Sa 09:30-18:00\nSu 12:00-16:00",
+            "kind": null,
+            "languages": "",
+            "pages": 5,
+            "phone": "512.555.0199",
+            "postalCode": "",
+            "priceRange": "",
+            "region": "",
+            "serviceArea": "",
+            "siteType": "dog grooming",
+            "social": "",
+            "street": "",
+            "style": "auto",
+            "submissions": "inbox",
+            "tagline": "",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "businessName": "Peak Roofing",
+              "whatTheyDo": "roofing contractor",
+              "towns": "Austin and Round Rock",
+              "phone": "12345678901234567",
+              "email": "x@y",
+              "hours": "8–5",
+              "ownerWords": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "city": "",
+            "country": "",
+            "email": "",
+            "example": null,
+            "founded": "",
+            "hours": "",
+            "kind": null,
+            "languages": "",
+            "pages": 5,
+            "phone": "",
+            "postalCode": "",
+            "priceRange": "",
+            "region": "",
+            "serviceArea": "Austin\nRound Rock",
+            "siteType": "roofing contractor",
+            "social": "",
+            "street": "",
+            "style": "auto",
+            "submissions": "inbox",
+            "tagline": "",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "businessName": "Corner Cafe",
+              "whatTheyDo": "a coffee shop",
+              "towns": "Brooklyn",
+              "phone": "",
+              "email": "hi@cornercafe.nyc",
+              "hours": "Monday to Friday 7am-3pm\nSaturday 8am-2pm",
+              "ownerWords": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "city": "",
+            "country": "",
+            "email": "hi@cornercafe.nyc",
+            "example": null,
+            "founded": "",
+            "hours": "Mo-Fr 07:00-15:00\nSa 08:00-14:00",
+            "kind": null,
+            "languages": "",
+            "pages": 5,
+            "phone": "",
+            "postalCode": "",
+            "priceRange": "",
+            "region": "",
+            "serviceArea": "Brooklyn",
+            "siteType": "a coffee shop",
+            "social": "",
+            "street": "",
+            "style": "auto",
+            "submissions": "inbox",
+            "tagline": "",
+            "welcomeEmail": true
+          }
+        }
+      ]
+    },
+    "aiSiteStartBrief": {
+      "module": "libs/plugins/ai/src/lib/model/ai-site-start.ts",
+      "cases": [
+        {
+          "args": [
+            {
+              "siteType": "a roofing company",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "A 5-page website for a roofing company. Make it a home services & trades site. Plan a page for each thing a visitor comes to do, with the contact form on the page a visitor opens to get in touch."
+        },
+        {
+          "args": [
+            {
+              "siteType": "a roofing company",
+              "audience": "homeowners after a storm",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 1,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "A 1-page website for a roofing company. It is for homeowners after a storm. Make it a home services & trades site. Plan the page around what a visitor comes to do, with a contact form on it. Ask the contact form for what homeowners after a storm would be asked for."
+        },
+        {
+          "args": [
+            {
+              "siteType": "a law firm",
+              "audience": "",
+              "example": null,
+              "style": "business",
+              "kind": "business",
+              "pages": 8,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "A 8-page website for a law firm. Make it a business & services site. Plan a page for each thing a visitor comes to do, with the contact form on the page a visitor opens to get in touch."
+        },
+        {
+          "args": [
+            {
+              "siteType": "  a yoga studio ",
+              "audience": "  beginners ",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "A 5-page website for a yoga studio. It is for beginners. Make it a yoga & mindfulness site. Plan a page for each thing a visitor comes to do, with the contact form on the page a visitor opens to get in touch. Ask the contact form for what beginners would be asked for."
+        },
+        {
+          "args": [
+            {
+              "siteType": "a food blog about cooking",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 2,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "A 2-page website for a food blog about cooking. Make it a blog & writing site. Plan a page for each thing a visitor comes to do, with the contact form on the page a visitor opens to get in touch."
+        },
+        {
+          "args": [
+            {
+              "siteType": "a neighborhood dog groomer that takes bookings",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "A 5-page website for a neighborhood dog groomer that takes bookings. Make it a business & services site. Plan a page for each thing a visitor comes to do, with the contact form on the page a visitor opens to get in touch."
+        },
+        {
+          "args": [
+            {
+              "siteType": "a roofing company",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "A 5-page website for a roofing company. Make it a home services & trades site. Plan a page for each thing a visitor comes to do, with the contact form on the page a visitor opens to get in touch."
+        },
+        {
+          "args": [
+            {
+              "siteType": "a law firm",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "A 5-page website for a law firm. Make it a law, finance & consulting site. Plan a page for each thing a visitor comes to do, with the contact form on the page a visitor opens to get in touch."
+        },
+        {
+          "args": [
+            {
+              "siteType": "a food bank",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "A 5-page website for a food bank. Make it a nonprofit & community site. Plan a page for each thing a visitor comes to do, with the contact form on the page a visitor opens to get in touch."
+        },
+        {
+          "args": [
+            {
+              "siteType": "a band that sells merch",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "A 5-page website for a band that sells merch. Make it a music & bands site. Plan a page for each thing a visitor comes to do, with the contact form on the page a visitor opens to get in touch."
+        },
+        {
+          "args": [
+            {
+              "siteType": "a music teacher",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "A 5-page website for a music teacher. Make it a courses & education site. Plan a page for each thing a visitor comes to do, with the contact form on the page a visitor opens to get in touch."
+        },
+        {
+          "args": [
+            {
+              "siteType": "a guitar shop",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "A 5-page website for a guitar shop. Make it a online store site. Plan a page for each thing a visitor comes to do, with the contact form on the page a visitor opens to get in touch."
+        },
+        {
+          "args": [
+            {
+              "siteType": "a bookstore with author events",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "A 5-page website for a bookstore with author events. Make it a online store site. Plan a page for each thing a visitor comes to do, with the contact form on the page a visitor opens to get in touch."
+        },
+        {
+          "args": [
+            {
+              "siteType": "a food blog about cooking",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "A 5-page website for a food blog about cooking. Make it a blog & writing site. Plan a page for each thing a visitor comes to do, with the contact form on the page a visitor opens to get in touch."
+        },
+        {
+          "args": [
+            {
+              "siteType": "a pottery studio: stoneware and classes",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "A 5-page website for a pottery studio: stoneware and classes. Make it a portfolio site. Plan a page for each thing a visitor comes to do, with the contact form on the page a visitor opens to get in touch."
+        },
+        {
+          "args": [
+            {
+              "siteType": "a wedding photographer",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "A 5-page website for a wedding photographer. Make it a photography site. Plan a page for each thing a visitor comes to do, with the contact form on the page a visitor opens to get in touch."
+        },
+        {
+          "args": [
+            {
+              "siteType": "a neighborhood book club",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "A 5-page website for a neighborhood book club. Make it a nonprofit & community site. Plan a page for each thing a visitor comes to do, with the contact form on the page a visitor opens to get in touch."
+        }
+      ]
+    },
+    "aiSiteStartClientBrief": {
+      "module": "libs/plugins/ai/src/lib/model/ai-site-start.ts",
+      "cases": [
+        {
+          "args": [
+            {
+              "businessName": "Harbor Plumbing",
+              "whatTheyDo": "Emergency plumbing and drain cleaning for homes",
+              "towns": "Austin, Round Rock and Pflugerville",
+              "phone": "(512) 555-0142",
+              "email": "owner@harborplumbing.com",
+              "hours": "Mon-Fri 8am to 5pm, Sat 9am-1pm",
+              "ownerWords": "We show up when we say we will."
+            }
+          ],
+          "result": "The business is called Harbor Plumbing. It serves Austin, Round Rock and Pflugerville. Visitors reach it to call (512) 555-0142 or email owner@harborplumbing.com; say so wherever the site tells them how to get in touch. Its hours are Mon-Fri 8am to 5pm, Sat 9am-1pm. In the owner's own words: \"We show up when we say we will.\" Write the copy so it sounds like them."
+        },
+        {
+          "args": [
+            {
+              "businessName": "",
+              "whatTheyDo": "",
+              "towns": "",
+              "phone": "",
+              "email": "",
+              "hours": "",
+              "ownerWords": ""
+            }
+          ],
+          "result": ""
+        },
+        {
+          "args": [
+            {
+              "businessName": "Bella's Bakery",
+              "whatTheyDo": "a family bakery and cafe",
+              "towns": "Waco",
+              "phone": "555",
+              "email": "not-an-email",
+              "hours": "by appointment",
+              "ownerWords": ""
+            }
+          ],
+          "result": "The business is called Bella's Bakery. It serves Waco. Visitors reach it to call 555 or email not-an-email; say so wherever the site tells them how to get in touch. Its hours are by appointment."
+        },
+        {
+          "args": [
+            {
+              "businessName": "North Texas Roofing & Restoration Specialists of the Greater Dallas Fort Worth Metroplex and Surrounding Counties LLC",
+              "whatTheyDo": "We repair and replace residential and commercial roofs after hail and wind storms, handle insurance claims start to finish, and install gutters",
+              "towns": "Dallas; Fort Worth\nArlington & Irving",
+              "phone": "+44 20 7946 0958",
+              "email": "hello@studio.co.uk",
+              "hours": "Mo-Fr 07:00-19:00\nSa 08:00-12:00",
+              "ownerWords": "  Family   owned\nsince 1998.  "
+            }
+          ],
+          "result": "The business is called North Texas Roofing & Restoration Specialists of the Greater Dallas Fort Worth Metroplex and Surrounding Counties LLC. It serves Dallas; Fort Worth\nArlington & Irving. Visitors reach it to call +44 20 7946 0958 or email hello@studio.co.uk; say so wherever the site tells them how to get in touch. Its hours are Mo-Fr 07:00-19:00\nSa 08:00-12:00. In the owner's own words: \"Family owned since 1998.\" Write the copy so it sounds like them."
+        },
+        {
+          "args": [
+            {
+              "businessName": "  Spaced   Name  ",
+              "whatTheyDo": "dog grooming",
+              "towns": "",
+              "phone": "512.555.0199",
+              "email": "a@b.io",
+              "hours": "Tue-Sat 9:30 a.m. to 6 p.m.; Sun 12pm-4pm",
+              "ownerWords": "Gentle with every dog"
+            }
+          ],
+          "result": "The business is called Spaced   Name. Visitors reach it to call 512.555.0199 or email a@b.io; say so wherever the site tells them how to get in touch. Its hours are Tue-Sat 9:30 a.m. to 6 p.m.; Sun 12pm-4pm. In the owner's own words: \"Gentle with every dog\" Write the copy so it sounds like them."
+        },
+        {
+          "args": [
+            {
+              "businessName": "Peak Roofing",
+              "whatTheyDo": "roofing contractor",
+              "towns": "Austin and Round Rock",
+              "phone": "12345678901234567",
+              "email": "x@y",
+              "hours": "8–5",
+              "ownerWords": ""
+            }
+          ],
+          "result": "The business is called Peak Roofing. It serves Austin and Round Rock. Visitors reach it to call 12345678901234567 or email x@y; say so wherever the site tells them how to get in touch. Its hours are 8–5."
+        },
+        {
+          "args": [
+            {
+              "businessName": "Corner Cafe",
+              "whatTheyDo": "a coffee shop",
+              "towns": "Brooklyn",
+              "phone": "",
+              "email": "hi@cornercafe.nyc",
+              "hours": "Monday to Friday 7am-3pm\nSaturday 8am-2pm",
+              "ownerWords": ""
+            }
+          ],
+          "result": "The business is called Corner Cafe. It serves Brooklyn. Visitors reach it to email hi@cornercafe.nyc; say so wherever the site tells them how to get in touch. Its hours are Monday to Friday 7am-3pm\nSaturday 8am-2pm."
+        }
+      ]
+    },
+    "aiSiteStartClientInputs": {
+      "module": "libs/plugins/ai/src/lib/model/ai-site-start.ts",
+      "cases": [
+        {
+          "args": [
+            {
+              "businessName": "Harbor Plumbing",
+              "whatTheyDo": "Emergency plumbing and drain cleaning for homes",
+              "towns": "Austin, Round Rock and Pflugerville",
+              "phone": "(512) 555-0142",
+              "email": "owner@harborplumbing.com",
+              "hours": "Mon-Fri 8am to 5pm, Sat 9am-1pm",
+              "ownerWords": "We show up when we say we will."
+            }
+          ],
+          "result": {
+            "businessName": "Harbor Plumbing",
+            "city": "Austin, Round Rock and Pflugerville"
+          }
+        },
+        {
+          "args": [
+            {
+              "businessName": "",
+              "whatTheyDo": "",
+              "towns": "",
+              "phone": "",
+              "email": "",
+              "hours": "",
+              "ownerWords": ""
+            }
+          ],
+          "result": {
+            "businessName": "",
+            "city": ""
+          }
+        },
+        {
+          "args": [
+            {
+              "businessName": "Bella's Bakery",
+              "whatTheyDo": "a family bakery and cafe",
+              "towns": "Waco",
+              "phone": "555",
+              "email": "not-an-email",
+              "hours": "by appointment",
+              "ownerWords": ""
+            }
+          ],
+          "result": {
+            "businessName": "Bella's Bakery",
+            "city": "Waco"
+          }
+        },
+        {
+          "args": [
+            {
+              "businessName": "North Texas Roofing & Restoration Specialists of the Greater Dallas Fort Worth Metroplex and Surrounding Counties LLC",
+              "whatTheyDo": "We repair and replace residential and commercial roofs after hail and wind storms, handle insurance claims start to finish, and install gutters",
+              "towns": "Dallas; Fort Worth\nArlington & Irving",
+              "phone": "+44 20 7946 0958",
+              "email": "hello@studio.co.uk",
+              "hours": "Mo-Fr 07:00-19:00\nSa 08:00-12:00",
+              "ownerWords": "  Family   owned\nsince 1998.  "
+            }
+          ],
+          "result": {
+            "businessName": "North Texas Roofing & Restoration Specialists of the Greater Dallas Fort Worth Metroplex and Surrounding Counties LLC",
+            "city": "Dallas; Fort Worth Arlington & Irving"
+          }
+        },
+        {
+          "args": [
+            {
+              "businessName": "  Spaced   Name  ",
+              "whatTheyDo": "dog grooming",
+              "towns": "",
+              "phone": "512.555.0199",
+              "email": "a@b.io",
+              "hours": "Tue-Sat 9:30 a.m. to 6 p.m.; Sun 12pm-4pm",
+              "ownerWords": "Gentle with every dog"
+            }
+          ],
+          "result": {
+            "businessName": "Spaced Name",
+            "city": ""
+          }
+        },
+        {
+          "args": [
+            {
+              "businessName": "Peak Roofing",
+              "whatTheyDo": "roofing contractor",
+              "towns": "Austin and Round Rock",
+              "phone": "12345678901234567",
+              "email": "x@y",
+              "hours": "8–5",
+              "ownerWords": ""
+            }
+          ],
+          "result": {
+            "businessName": "Peak Roofing",
+            "city": "Austin and Round Rock"
+          }
+        },
+        {
+          "args": [
+            {
+              "businessName": "Corner Cafe",
+              "whatTheyDo": "a coffee shop",
+              "towns": "Brooklyn",
+              "phone": "",
+              "email": "hi@cornercafe.nyc",
+              "hours": "Monday to Friday 7am-3pm\nSaturday 8am-2pm",
+              "ownerWords": ""
+            }
+          ],
+          "result": {
+            "businessName": "Corner Cafe",
+            "city": "Brooklyn"
+          }
+        },
+        {
+          "args": [
+            {
+              "businessName": "Harbor Plumbing",
+              "whatTheyDo": "Emergency plumbing and drain cleaning for homes",
+              "towns": "Austin, Round Rock and Pflugerville",
+              "phone": "(512) 555-0142",
+              "email": "owner@harborplumbing.com",
+              "hours": "Mon-Fri 8am to 5pm, Sat 9am-1pm",
+              "ownerWords": "We show up when we say we will."
+            },
+            {
+              "siteType": "",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "Austin",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "214 Main Street",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "businessName": "Harbor Plumbing",
+            "city": "Austin"
+          }
+        },
+        {
+          "args": [
+            {
+              "businessName": "Harbor Plumbing",
+              "whatTheyDo": "Emergency plumbing and drain cleaning for homes",
+              "towns": "Austin, Round Rock and Pflugerville",
+              "phone": "(512) 555-0142",
+              "email": "owner@harborplumbing.com",
+              "hours": "Mon-Fri 8am to 5pm, Sat 9am-1pm",
+              "ownerWords": "We show up when we say we will."
+            },
+            {
+              "siteType": "",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "78701",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "businessName": "Harbor Plumbing",
+            "city": ""
+          }
+        },
+        {
+          "args": [
+            {
+              "businessName": "North Texas Roofing & Restoration Specialists of the Greater Dallas Fort Worth Metroplex and Surrounding Counties LLC",
+              "whatTheyDo": "We repair and replace residential and commercial roofs after hail and wind storms, handle insurance claims start to finish, and install gutters",
+              "towns": "Dallas; Fort Worth\nArlington & Irving",
+              "phone": "+44 20 7946 0958",
+              "email": "hello@studio.co.uk",
+              "hours": "Mo-Fr 07:00-19:00\nSa 08:00-12:00",
+              "ownerWords": "  Family   owned\nsince 1998.  "
+            },
+            {
+              "siteType": "",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "Ignored",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "  ",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "businessName": "North Texas Roofing & Restoration Specialists of the Greater Dallas Fort Worth Metroplex and Surrounding Counties LLC",
+            "city": "Dallas; Fort Worth Arlington & Irving"
+          }
+        }
+      ]
+    },
+    "aiSiteStartClientNote": {
+      "module": "libs/plugins/ai/src/lib/model/ai-site-start.ts",
+      "cases": [
+        {
+          "args": [
+            {
+              "businessName": "Harbor Plumbing",
+              "whatTheyDo": "Emergency plumbing and drain cleaning for homes",
+              "towns": "Austin, Round Rock and Pflugerville",
+              "phone": "(512) 555-0142",
+              "email": "owner@harborplumbing.com",
+              "hours": "Mon-Fri 8am to 5pm, Sat 9am-1pm",
+              "ownerWords": "We show up when we say we will."
+            }
+          ],
+          "result": "Also from the client’s details: Harbor Plumbing and the owner's own words."
+        },
+        {
+          "args": [
+            {
+              "businessName": "",
+              "whatTheyDo": "",
+              "towns": "",
+              "phone": "",
+              "email": "",
+              "hours": "",
+              "ownerWords": ""
+            }
+          ],
+          "result": "Built from the client’s details."
+        },
+        {
+          "args": [
+            {
+              "businessName": "Bella's Bakery",
+              "whatTheyDo": "a family bakery and cafe",
+              "towns": "Waco",
+              "phone": "555",
+              "email": "not-an-email",
+              "hours": "by appointment",
+              "ownerWords": ""
+            }
+          ],
+          "result": "Also from the client’s details: Bella's Bakery."
+        },
+        {
+          "args": [
+            {
+              "businessName": "North Texas Roofing & Restoration Specialists of the Greater Dallas Fort Worth Metroplex and Surrounding Counties LLC",
+              "whatTheyDo": "We repair and replace residential and commercial roofs after hail and wind storms, handle insurance claims start to finish, and install gutters",
+              "towns": "Dallas; Fort Worth\nArlington & Irving",
+              "phone": "+44 20 7946 0958",
+              "email": "hello@studio.co.uk",
+              "hours": "Mo-Fr 07:00-19:00\nSa 08:00-12:00",
+              "ownerWords": "  Family   owned\nsince 1998.  "
+            }
+          ],
+          "result": "Also from the client’s details: North Texas Roofing & Restoration Specialists of the Greater Dallas Fort Worth Metroplex and Surrounding Counties LLC and the owner's own words."
+        },
+        {
+          "args": [
+            {
+              "businessName": "  Spaced   Name  ",
+              "whatTheyDo": "dog grooming",
+              "towns": "",
+              "phone": "512.555.0199",
+              "email": "a@b.io",
+              "hours": "Tue-Sat 9:30 a.m. to 6 p.m.; Sun 12pm-4pm",
+              "ownerWords": "Gentle with every dog"
+            }
+          ],
+          "result": "Also from the client’s details: Spaced   Name and the owner's own words."
+        },
+        {
+          "args": [
+            {
+              "businessName": "Peak Roofing",
+              "whatTheyDo": "roofing contractor",
+              "towns": "Austin and Round Rock",
+              "phone": "12345678901234567",
+              "email": "x@y",
+              "hours": "8–5",
+              "ownerWords": ""
+            }
+          ],
+          "result": "Also from the client’s details: Peak Roofing."
+        },
+        {
+          "args": [
+            {
+              "businessName": "Corner Cafe",
+              "whatTheyDo": "a coffee shop",
+              "towns": "Brooklyn",
+              "phone": "",
+              "email": "hi@cornercafe.nyc",
+              "hours": "Monday to Friday 7am-3pm\nSaturday 8am-2pm",
+              "ownerWords": ""
+            }
+          ],
+          "result": "Also from the client’s details: Corner Cafe."
+        }
+      ]
+    },
+    "aiSiteStartInputs": {
+      "module": "libs/plugins/ai/src/lib/model/ai-site-start.ts",
+      "cases": [
+        {
+          "args": [
+            {
+              "siteType": "a neighborhood dog groomer that takes bookings",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a neighborhood dog groomer that takes bookings",
+            "city": "",
+            "pages": 5,
+            "siteKind": "business",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a roofing company",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a roofing company",
+            "city": "",
+            "pages": 5,
+            "siteKind": "trades",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a law firm",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a law firm",
+            "city": "",
+            "pages": 5,
+            "siteKind": "professional",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a food bank",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a food bank",
+            "city": "",
+            "pages": 5,
+            "siteKind": "nonprofit",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a band that sells merch",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a band that sells merch",
+            "city": "",
+            "pages": 5,
+            "siteKind": "music",
+            "starter": "landing",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a music teacher",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a music teacher",
+            "city": "",
+            "pages": 5,
+            "siteKind": "education",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a guitar shop",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a guitar shop",
+            "city": "",
+            "pages": 5,
+            "siteKind": "store",
+            "starter": "physical-shop",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a bookstore with author events",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a bookstore with author events",
+            "city": "",
+            "pages": 5,
+            "siteKind": "store",
+            "starter": "physical-shop",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a food blog about cooking",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a food blog about cooking",
+            "city": "",
+            "pages": 5,
+            "siteKind": "blog",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a pottery studio: stoneware and classes",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a pottery studio: stoneware and classes",
+            "city": "",
+            "pages": 5,
+            "siteKind": "portfolio",
+            "starter": "portfolio",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a wedding photographer",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a wedding photographer",
+            "city": "",
+            "pages": 5,
+            "siteKind": "photography",
+            "starter": "portfolio",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a neighborhood book club",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a neighborhood book club",
+            "city": "",
+            "pages": 5,
+            "siteKind": "nonprofit",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a bike shop",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a bike shop",
+            "city": "",
+            "pages": 5,
+            "siteKind": "store",
+            "starter": "physical-shop",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a hiking group",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a hiking group",
+            "city": "",
+            "pages": 5,
+            "siteKind": "nonprofit",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a cooking class studio",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a cooking class studio",
+            "city": "",
+            "pages": 5,
+            "siteKind": "education",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a pet store",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a pet store",
+            "city": "",
+            "pages": 5,
+            "siteKind": "store",
+            "starter": "physical-shop",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a writers group",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a writers group",
+            "city": "",
+            "pages": 5,
+            "siteKind": "nonprofit",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "Cafés & non-profits",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "Cafés & non-profits",
+            "city": "",
+            "pages": 5,
+            "siteKind": "nonprofit",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "an Italian restaurant",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "an Italian restaurant",
+            "city": "",
+            "pages": 5,
+            "siteKind": "restaurant",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a yoga studio",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a yoga studio",
+            "city": "",
+            "pages": 5,
+            "siteKind": "yoga",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a dental practice",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a dental practice",
+            "city": "",
+            "pages": 5,
+            "siteKind": "wellness",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a church",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a church",
+            "city": "",
+            "pages": 5,
+            "siteKind": "nonprofit",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a personal portfolio",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a personal portfolio",
+            "city": "",
+            "pages": 5,
+            "siteKind": "portfolio",
+            "starter": "portfolio",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "an event",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "an event",
+            "city": "",
+            "pages": 5,
+            "siteKind": "events",
+            "starter": "landing",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a shop",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a shop",
+            "city": "",
+            "pages": 5,
+            "siteKind": "store",
+            "starter": "physical-shop",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a nonprofit",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a nonprofit",
+            "city": "",
+            "pages": 5,
+            "siteKind": "nonprofit",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a trades business",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a trades business",
+            "city": "",
+            "pages": 5,
+            "siteKind": "business",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a professional practice",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a professional practice",
+            "city": "",
+            "pages": 5,
+            "siteKind": "business",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a restaurant or cafe",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a restaurant or cafe",
+            "city": "",
+            "pages": 5,
+            "siteKind": "restaurant",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a local service business",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a local service business",
+            "city": "",
+            "pages": 5,
+            "siteKind": "business",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "booking a DJ",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "booking a DJ",
+            "city": "",
+            "pages": 5,
+            "siteKind": "music",
+            "starter": "landing",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "something",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "something",
+            "city": "",
+            "pages": 5,
+            "siteKind": "business",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "Emergency plumbing and drain cleaning for homes",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "Emergency plumbing and drain cleaning for homes",
+            "city": "",
+            "pages": 5,
+            "siteKind": "trades",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a family bakery and cafe",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a family bakery and cafe",
+            "city": "",
+            "pages": 5,
+            "siteKind": "restaurant",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "dog grooming",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "dog grooming",
+            "city": "",
+            "pages": 5,
+            "siteKind": "business",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "roofing contractor",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "roofing contractor",
+            "city": "",
+            "pages": 5,
+            "siteKind": "trades",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a coffee shop",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a coffee shop",
+            "city": "",
+            "pages": 5,
+            "siteKind": "restaurant",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "an online store selling handmade candles",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "an online store selling handmade candles",
+            "city": "",
+            "pages": 5,
+            "siteKind": "store",
+            "starter": "physical-shop",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a wedding venue",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a wedding venue",
+            "city": "",
+            "pages": 5,
+            "siteKind": "events",
+            "starter": "landing",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a real estate agent",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a real estate agent",
+            "city": "",
+            "pages": 5,
+            "siteKind": "realestate",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a hair salon",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a hair salon",
+            "city": "",
+            "pages": 5,
+            "siteKind": "beauty",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a fitness gym with classes",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a fitness gym with classes",
+            "city": "",
+            "pages": 5,
+            "siteKind": "fitness",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a children's daycare",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a children's daycare",
+            "city": "",
+            "pages": 5,
+            "siteKind": "education",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "an accounting firm",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "an accounting firm",
+            "city": "",
+            "pages": 5,
+            "siteKind": "professional",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a tattoo studio",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a tattoo studio",
+            "city": "",
+            "pages": 5,
+            "siteKind": "beauty",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a podcast",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a podcast",
+            "city": "",
+            "pages": 5,
+            "siteKind": "blog",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a conference for developers",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a conference for developers",
+            "city": "",
+            "pages": 5,
+            "siteKind": "events",
+            "starter": "landing",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a school",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a school",
+            "city": "",
+            "pages": 5,
+            "siteKind": "education",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a vet clinic",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a vet clinic",
+            "city": "",
+            "pages": 5,
+            "siteKind": "wellness",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a marketing agency",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a marketing agency",
+            "city": "",
+            "pages": 5,
+            "siteKind": "studio",
+            "starter": "portfolio",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a studio",
+              "audience": "brides and grooms planning a wedding",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "brides and grooms planning a wedding",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a studio",
+            "city": "",
+            "pages": 5,
+            "siteKind": "events",
+            "starter": "landing",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a club",
+              "audience": "local runners who meet on weekends",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "local runners who meet on weekends",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a club",
+            "city": "",
+            "pages": 5,
+            "siteKind": "fitness",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a business",
+              "audience": "families looking for a church",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "families looking for a church",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a business",
+            "city": "",
+            "pages": 5,
+            "siteKind": "nonprofit",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "lessons",
+              "audience": "students learning guitar",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "students learning guitar",
+            "brand": "",
+            "businessName": "",
+            "businessType": "lessons",
+            "city": "",
+            "pages": 5,
+            "siteKind": "education",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a shop",
+              "audience": "dog owners",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "dog owners",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a shop",
+            "city": "",
+            "pages": 5,
+            "siteKind": "store",
+            "starter": "physical-shop",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "roofing",
+              "audience": "",
+              "example": null,
+              "style": "trades",
+              "kind": "trades",
+              "pages": 6,
+              "submissions": "lead",
+              "welcomeEmail": false,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "roofing",
+            "city": "",
+            "pages": 6,
+            "siteKind": "trades",
+            "starter": "business",
+            "submissions": "lead",
+            "welcomeEmail": false
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "a restaurant",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": {
+            "audience": "",
+            "brand": "",
+            "businessName": "",
+            "businessType": "a restaurant",
+            "city": "",
+            "pages": 5,
+            "siteKind": "restaurant",
+            "starter": "business",
+            "submissions": "inbox",
+            "welcomeEmail": true
+          }
+        },
+        {
+          "args": [
+            {
+              "siteType": "  padded   type  ",
+              "audience": "  some people ",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": " Austin ",
+              "brand": "#1565c0",
+              "phone": " (512) 555-0142 ",
+              "email": " a@b.io ",
+              "tagline": "Fast  and \t fair",
+              "founded": "2015",
+              "serviceArea": "Austin\nRound Rock",
+              "priceRange": "$$",
+              "languages": "English, Spanish",
+              "street": "214 Main Street",
+              "region": "TX",
+              "postalCode": "78701",
+              "country": "United States",
+              "hours": "Mo-Fr 09:00-17:00",
+              "social": "instagram.com/x\nhttps://facebook.com/y"
+            }
+          ],
+          "result": {
+            "audience": "some people",
+            "brand": "#1565c0",
+            "businessName": "",
+            "businessType": "padded   type",
+            "city": "Austin",
+            "country": "United States",
+            "email": "a@b.io",
+            "founded": "2015",
+            "hours": "Mo-Fr 09:00-17:00",
+            "languages": "English, Spanish",
+            "pages": 5,
+            "phone": "(512) 555-0142",
+            "postalCode": "78701",
+            "priceRange": "$$",
+            "region": "TX",
+            "serviceArea": "Austin\nRound Rock",
+            "siteKind": "business",
+            "social": "instagram.com/x\nhttps://facebook.com/y",
+            "starter": "business",
+            "street": "214 Main Street",
+            "submissions": "inbox",
+            "tagline": "Fast  and \t fair",
+            "welcomeEmail": true
+          }
+        }
+      ]
+    },
+    "aiSiteStartRefusal": {
+      "module": "libs/plugins/ai/src/lib/model/ai-site-start.ts",
+      "cases": [
+        {
+          "args": [
+            {
+              "siteType": "",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "Say what kind of site this is."
+        },
+        {
+          "args": [
+            {
+              "siteType": "   ",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "Say what kind of site this is."
+        },
+        {
+          "args": [
+            {
+              "siteType": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "Keep what kind of site this is under 120 characters."
+        },
+        {
+          "args": [
+            {
+              "siteType": "ok",
+              "audience": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "Keep who the site is for under 120 characters."
+        },
+        {
+          "args": [
+            {
+              "siteType": "ok",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 3,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "A site is planned with 4 to 8 pages."
+        },
+        {
+          "args": [
+            {
+              "siteType": "ok",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 9,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "A site is planned with 4 to 8 pages."
+        },
+        {
+          "args": [
+            {
+              "siteType": "ok",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 3,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            },
+            {
+              "freeTaste": true
+            }
+          ],
+          "result": "A site is planned with 1 to 2 pages."
+        },
+        {
+          "args": [
+            {
+              "siteType": "ok",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 2,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            },
+            {
+              "freeTaste": true
+            }
+          ],
+          "result": null
+        },
+        {
+          "args": [
+            {
+              "siteType": "ok",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 4.5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "A site is planned with 4 to 8 pages."
+        },
+        {
+          "args": [
+            {
+              "siteType": "ok",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "elsewhere",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "Say where the contact form’s submissions go."
+        },
+        {
+          "args": [
+            {
+              "siteType": "ok",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "555",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "Enter the phone number with its area code, like (512) 555-0142 or +44 20 7946 0958."
+        },
+        {
+          "args": [
+            {
+              "siteType": "ok",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "call me",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "Enter the phone number with its area code, like (512) 555-0142 or +44 20 7946 0958."
+        },
+        {
+          "args": [
+            {
+              "siteType": "ok",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "nope",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "Enter an email address, like hello@yourbusiness.com."
+        },
+        {
+          "args": [
+            {
+              "siteType": "ok",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "a@b.io",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": null
+        },
+        {
+          "args": [
+            {
+              "siteType": "ok",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "Keep this under 120 characters."
+        },
+        {
+          "args": [
+            {
+              "siteType": "ok",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "2015",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": null
+        },
+        {
+          "args": [
+            {
+              "siteType": "ok",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": "not a link at all"
+            }
+          ],
+          "result": "Paste each profile’s address, one a line, like instagram.com/yourbusiness."
+        },
+        {
+          "args": [
+            {
+              "siteType": "ok",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": "instagram.com/x, https://tiktok.com/@y http://facebook.com/z"
+            }
+          ],
+          "result": null
+        },
+        {
+          "args": [
+            {
+              "siteType": "ok",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "Keep this under 120 characters."
+        },
+        {
+          "args": [
+            {
+              "siteType": "ok",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "Keep this under 120 characters."
+        },
+        {
+          "args": [
+            {
+              "siteType": "ok",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "Keep this under 400 characters."
+        },
+        {
+          "args": [
+            {
+              "siteType": "ok",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+              "social": ""
+            }
+          ],
+          "result": "Keep this under 600 characters."
+        },
+        {
+          "args": [
+            {
+              "siteType": "ok",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "111111111111111111111",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": "Keep this under 20 characters."
+        },
+        {
+          "args": [
+            {
+              "siteType": "ok",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": null
+        }
+      ]
+    },
+    "aiSiteStartStepErrors": {
+      "module": "libs/plugins/ai/src/lib/model/ai-site-start-steps.ts",
+      "cases": [
+        {
+          "args": [
+            "choose",
+            {
+              "siteType": "",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": []
+        },
+        {
+          "args": [
+            "choose",
+            {
+              "siteType": "a bakery",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": []
+        },
+        {
+          "args": [
+            "choose",
+            {
+              "siteType": "a bakery",
+              "audience": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 12,
+              "submissions": "nowhere",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "phone": "12",
+              "email": "bad",
+              "tagline": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": "%%%"
+            }
+          ],
+          "result": []
+        },
+        {
+          "args": [
+            "choose",
+            {
+              "siteType": "a bakery",
+              "audience": "",
+              "example": null,
+              "style": "restaurant",
+              "kind": "restaurant",
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+              "region": "",
+              "postalCode": "",
+              "country": "ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": []
+        },
+        {
+          "args": [
+            "kind",
+            {
+              "siteType": "",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": [
+            {
+              "code": "required",
+              "field": "siteType",
+              "message": "Say what kind of site this is."
+            }
+          ]
+        },
+        {
+          "args": [
+            "kind",
+            {
+              "siteType": "a bakery",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": []
+        },
+        {
+          "args": [
+            "kind",
+            {
+              "siteType": "a bakery",
+              "audience": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 12,
+              "submissions": "nowhere",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "phone": "12",
+              "email": "bad",
+              "tagline": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": "%%%"
+            }
+          ],
+          "result": [
+            {
+              "code": "too_long",
+              "field": "tagline",
+              "message": "Keep this under 120 characters."
+            }
+          ]
+        },
+        {
+          "args": [
+            "kind",
+            {
+              "siteType": "a bakery",
+              "audience": "",
+              "example": null,
+              "style": "restaurant",
+              "kind": "restaurant",
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+              "region": "",
+              "postalCode": "",
+              "country": "ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": []
+        },
+        {
+          "args": [
+            "audience",
+            {
+              "siteType": "",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": []
+        },
+        {
+          "args": [
+            "audience",
+            {
+              "siteType": "a bakery",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": []
+        },
+        {
+          "args": [
+            "audience",
+            {
+              "siteType": "a bakery",
+              "audience": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 12,
+              "submissions": "nowhere",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "phone": "12",
+              "email": "bad",
+              "tagline": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": "%%%"
+            }
+          ],
+          "result": [
+            {
+              "code": "too_long",
+              "field": "audience",
+              "message": "Keep who the site is for under 120 characters."
+            }
+          ]
+        },
+        {
+          "args": [
+            "audience",
+            {
+              "siteType": "a bakery",
+              "audience": "",
+              "example": null,
+              "style": "restaurant",
+              "kind": "restaurant",
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+              "region": "",
+              "postalCode": "",
+              "country": "ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": []
+        },
+        {
+          "args": [
+            "style",
+            {
+              "siteType": "",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": [
+            {
+              "code": "required",
+              "field": "style",
+              "message": "Choose a style, or Pick for me."
+            }
+          ]
+        },
+        {
+          "args": [
+            "style",
+            {
+              "siteType": "a bakery",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": []
+        },
+        {
+          "args": [
+            "style",
+            {
+              "siteType": "a bakery",
+              "audience": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 12,
+              "submissions": "nowhere",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "phone": "12",
+              "email": "bad",
+              "tagline": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": "%%%"
+            }
+          ],
+          "result": [
+            {
+              "code": "required",
+              "field": "style",
+              "message": "Choose a style, or Pick for me."
+            },
+            {
+              "code": "too_long",
+              "field": "brand",
+              "message": "Keep this under 120 characters."
+            }
+          ]
+        },
+        {
+          "args": [
+            "style",
+            {
+              "siteType": "a bakery",
+              "audience": "",
+              "example": null,
+              "style": "restaurant",
+              "kind": "restaurant",
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+              "region": "",
+              "postalCode": "",
+              "country": "ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": []
+        },
+        {
+          "args": [
+            "details",
+            {
+              "siteType": "",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": []
+        },
+        {
+          "args": [
+            "details",
+            {
+              "siteType": "a bakery",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": []
+        },
+        {
+          "args": [
+            "details",
+            {
+              "siteType": "a bakery",
+              "audience": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 12,
+              "submissions": "nowhere",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "phone": "12",
+              "email": "bad",
+              "tagline": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": "%%%"
+            }
+          ],
+          "result": [
+            {
+              "code": "invalid",
+              "field": "phone",
+              "message": "Enter the phone number with its area code, like (512) 555-0142 or +44 20 7946 0958."
+            },
+            {
+              "code": "invalid",
+              "field": "email",
+              "message": "Enter an email address, like hello@yourbusiness.com."
+            },
+            {
+              "code": "invalid",
+              "field": "submissions",
+              "message": "Say where the contact form’s submissions go."
+            },
+            {
+              "code": "out_of_range",
+              "field": "pages",
+              "message": "A site is planned with 4 to 8 pages."
+            },
+            {
+              "code": "invalid",
+              "field": "social",
+              "message": "Paste each profile’s address, one a line, like instagram.com/yourbusiness."
+            }
+          ]
+        },
+        {
+          "args": [
+            "details",
+            {
+              "siteType": "a bakery",
+              "audience": "",
+              "example": null,
+              "style": "restaurant",
+              "kind": "restaurant",
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+              "region": "",
+              "postalCode": "",
+              "country": "ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": [
+            {
+              "code": "too_long",
+              "field": "street",
+              "message": "Keep this under 120 characters."
+            },
+            {
+              "code": "too_long",
+              "field": "country",
+              "message": "Keep this under 80 characters."
+            }
+          ]
+        },
+        {
+          "args": [
+            "review",
+            {
+              "siteType": "",
+              "audience": "",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": []
+        },
+        {
+          "args": [
+            "review",
+            {
+              "siteType": "a bakery",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": []
+        },
+        {
+          "args": [
+            "review",
+            {
+              "siteType": "a bakery",
+              "audience": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+              "example": null,
+              "style": null,
+              "kind": null,
+              "pages": 12,
+              "submissions": "nowhere",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "phone": "12",
+              "email": "bad",
+              "tagline": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": "%%%"
+            }
+          ],
+          "result": []
+        },
+        {
+          "args": [
+            "review",
+            {
+              "siteType": "a bakery",
+              "audience": "",
+              "example": null,
+              "style": "restaurant",
+              "kind": "restaurant",
+              "pages": 5,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+              "region": "",
+              "postalCode": "",
+              "country": "ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "hours": "",
+              "social": ""
+            }
+          ],
+          "result": []
+        },
+        {
+          "args": [
+            "details",
+            {
+              "siteType": "x",
+              "audience": "",
+              "example": null,
+              "style": "auto",
+              "kind": null,
+              "pages": 4,
+              "submissions": "inbox",
+              "welcomeEmail": true,
+              "city": "",
+              "brand": "",
+              "phone": "",
+              "email": "",
+              "tagline": "",
+              "founded": "",
+              "serviceArea": "",
+              "priceRange": "",
+              "languages": "",
+              "street": "",
+              "region": "",
+              "postalCode": "",
+              "country": "",
+              "hours": "",
+              "social": ""
+            },
+            {
+              "freeTaste": true
+            }
+          ],
+          "result": [
+            {
+              "code": "out_of_range",
+              "field": "pages",
+              "message": "A site is planned with 1 to 2 pages."
+            }
+          ]
         }
       ]
     },

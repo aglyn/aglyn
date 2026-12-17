@@ -22,7 +22,7 @@ final class AIPluginTests: XCTestCase {
         "ai.seo-audit", "ai.seo-start", "ai.site-memory", "ai.create-page", "ai.create-template", "ai.create-layout",
         "ai.create-form", "ai.create-component", "ai.needs-you", "ai.assist-panel", "ai.insight-ask", "ai.org-insight-ask",
         "ai.explain-funnel",
-        "ai.crm-record",
+        "ai.crm-record", "ai.site-start",
       ],
       quickActions: ["ai.open"],
       deepLinks: ["ai.job.link", "ai.jobs.link", "ai.signals.link"])
@@ -32,6 +32,8 @@ final class AIPluginTests: XCTestCase {
     // What it adds to Setup → SEO and Business profile is in those pages' slots, and never on Home.
     XCTAssertEqual(registry.widgets(for: .aglyn, slot: "hostSeo").map(\.id), ["ai.seo-audit", "ai.seo-start"])
     XCTAssertEqual(registry.widgets(for: .aglyn, slot: "hostBusinessProfile").map(\.id), ["ai.site-memory"])
+    // The guided start is Build for a client's `hostFirstRun` zone (AGL-4305), and never on Home.
+    XCTAssertEqual(registry.widgets(for: .aglyn, slot: HostFirstRunZone.slot).map(\.id), ["ai.site-start"])
     // "Ask AI about these numbers" is Home's and Analytics' glance on a site, and the workspace Home's card.
     XCTAssertEqual(registry.widgets(for: .aglyn).map(\.id), ["ai.insight-ask"])
     XCTAssertEqual(registry.widgets(for: .aglyn, slot: "orgDashboard").map(\.id), ["ai.org-insight-ask"])

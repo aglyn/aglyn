@@ -1,6 +1,7 @@
 // Copyright 2026 Aglyn LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import AglynContracts
 import AglynCore
 import AglynPluginHost
 import AglynUI
@@ -148,7 +149,9 @@ struct ClientBuildFlow: View {
     case .domain: ClientBuildDomainStepView(model: model, api: api)
     case .photos: ClientBuildPhotosStep(context: context, model: model, api: api)
     case .build:
-      if let hostID = model.record?.hostID { ClientBuildBuildStep(model: model, api: api, hostID: hostID) }
+      if let record = model.record, let hostID = record.hostID {
+        ClientBuildBuildStep(context: context, model: model, api: api, orgID: orgID, record: record, hostID: hostID)
+      }
     case .send:
       if let record = model.record, let hostID = record.hostID {
         ClientBuildSendStep(context: context, model: model, api: api, orgID: orgID, orgName: orgName, record: record, hostID: hostID)
@@ -568,42 +571,133 @@ struct ClientBuildPhotoLinkPanel: View {
 
 // MARK: The build
 
-/// The build step. The guided AI start (the console's `hostFirstRun` zone) does not open in the app, so the step offers
-/// what the console offers beside it: the starter site, the published Home page and layout every new site is born with.
+/// The build step (the console's BuildStep): the guided AI start, which the AI plugin draws in the `hostFirstRun` zone
+/// (AGL-4305), or the starter site, the published Home page and layout every new site is born with. The zone is drawn
+/// closed first, so its widget can say whether it is offered here; "Open the guided start" draws it open, full screen.
 struct ClientBuildBuildStep: View {
+  let context: NativePluginContext
   @Bindable var model: ClientBuildModel
   let api: ClientBuildAPI
+  let orgID: String
+  let record: ClientBuildRecord
   let hostID: String
+  /// Whether the zone's widget may be offered: nil while it is asked, as the console's `ready`.
+  @State private var available: Bool?
+  @State private var open = false
+  @State private var hidden = false
+  @State private var started = false
   @State private var starting = false
   @State private var starterError: String?
 
+  private var zoned: Bool { !context.slotWidgets(HostFirstRunZone.slot).isEmpty }
+  private var ready: Bool { (zoned ? available : false) != nil }
+  private var offered: Bool { zoned && available == true && !hidden }
+
   var body: some View {
-    AglynNotice(
-      "The guided AI start does not open in the app. Give the site the starter here, or run the guided start on the web console.",
-      tone: .info
-    )
-    .accessibilityIdentifier("client-build-guided-start-web")
-    if let starterError {
-      AglynNotice(starterError, tone: .warning, actionTitle: starting ? nil : "Try again") { giveStarter() }
+    Group {
+      if !ready {
+      ProgressView()
+        .frame(maxWidth: .infinity)
+        .accessibilityLabel("Checking the guided start…")
+        .accessibilityIdentifier("client-build-guided-start-checking")
+    } else if offered {
+      Text(
+        "The guided start opens on its review, filled in from the details. Check it with the owner, then plan the site. "
+          + "It builds and publishes the site in a few minutes."
+      )
+      .font(AglynFont.subheadline).foregroundStyle(.secondary)
+      .accessibilityIdentifier("client-build-guided-start-offered")
+    } else {
+      AglynNotice(
+        "The guided AI start is not available on this workspace: it needs \(ContractValues.shared.platformBrandName) AI, which can "
+          + "be added to the comp from the staff organization page. Or give the site the starter for now.",
+        tone: .warning, actionTitle: "Staff page"
+      ) { context.navigate("core.staff.org", ["orgId": orgID]) }
+      .accessibilityIdentifier("client-build-guided-start-unavailable")
+      }
     }
-    HStack {
-      Button("Back") { model.step = .photos }.disabled(starting)
-      Spacer()
-      Button(starting ? "Adding the starter…" : "Use the starter site") { giveStarter() }
-        .buttonStyle(.aglynProminent)
-        .disabled(starting)
-        .accessibilityIdentifier("client-build-use-starter")
+    // The zone, closed, behind the words rather than a row of its own: its widget draws nothing and answers whether it
+    // is offered.
+    .background {
+      if zoned { SlotWidgets(context: context, slot: HostFirstRunZone.slot).environment(\.hostFirstRunZone, zone(open: false)) }
+    }
+    if let starterError {
+      AglynNotice(starterError, tone: .warning, actionTitle: starting ? nil : "Try again") { giveStarter(nil) }
+    }
+    // Side by side where they fit; on a phone stacked, the guided start on top, as the console's `column-reverse`.
+    ViewThatFits(in: .horizontal) {
+      HStack {
+        backButton
+        Spacer()
+        starterButton
+        guidedButton
+      }
+      VStack(alignment: .leading, spacing: AglynSpace.one) {
+        guidedButton.frame(maxWidth: .infinity)
+        starterButton.frame(maxWidth: .infinity)
+        backButton
+      }
+    }
+    .fullScreenCoverIfAvailable(isPresented: $open) {
+      SlotWidgets(context: context, slot: HostFirstRunZone.slot).environment(\.hostFirstRunZone, zone(open: true))
     }
   }
 
-  /// Recorded only once the starter exists (written now, or already there from an earlier try).
-  private func giveStarter() {
+  private var backButton: some View {
+    Button("Back") { model.step = .photos }.disabled(starting)
+  }
+
+  private var starterButton: some View {
+    Button(starting ? "Adding the starter…" : "Use the starter site") { giveStarter(nil) }
+      .buttonStyle(.aglynSecondary)
+      .disabled(starting || !ready)
+      .accessibilityIdentifier("client-build-use-starter")
+  }
+
+  private var guidedButton: some View {
+    Button("Open the guided start") { open = true }
+      .buttonStyle(.aglynProminent)
+      .disabled(!offered || starting)
+      .accessibilityIdentifier("client-build-open-guided-start")
+  }
+
+  private func zone(open opened: Bool) -> HostFirstRunZone {
+    let intake = record.intake
+    return HostFirstRunZone(
+      orgID: orgID, orgSlug: context.orgSlug, hostID: hostID, host: record.host, open: opened,
+      available: { available = $0 },
+      startBlank: { giveStarter($0) },
+      // Closing after the start began: the job builds the site.
+      leave: {
+        open = false
+        if started { model.step = .send }
+      },
+      clientBuild: HostFirstRunClientBuild(
+        intake: HostFirstRunIntake(
+          businessName: intake.businessName, whatTheyDo: intake.whatTheyDo, towns: intake.towns, phone: intake.phone,
+          email: intake.email, hours: intake.hours, ownerWords: intake.ownerWords),
+        onStarted: { jobID in
+          started = true
+          Task { _ = await model.save(api, ["jobId": jobID]) }
+        },
+        ready: { shown in
+          if !shown {
+            hidden = true
+            open = false
+          }
+        }))
+  }
+
+  /// Recorded only once the starter exists (written now, or already there from an earlier try), in the style the guided
+  /// start chose for it when it chose one.
+  private func giveStarter(_ style: String?) {
+    open = false
     guard !starting else { return }
     starting = true
     starterError = nil
     Task {
       defer { starting = false }
-      if await api.requestStarter(hostID: hostID) == .failed {
+      if await api.requestStarter(hostID: hostID, style: style) == .failed {
         starterError = "The starter site could not be added. Try again."
         return
       }
@@ -613,6 +707,20 @@ struct ClientBuildBuildStep: View {
       }
       model.step = .send
     }
+  }
+}
+
+extension View {
+  /// Full screen on a phone, a sheet where there is no full-screen cover.
+  @ViewBuilder
+  fileprivate func fullScreenCoverIfAvailable<Content: View>(
+    isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Content
+  ) -> some View {
+    #if os(iOS)
+      fullScreenCover(isPresented: isPresented, content: content)
+    #else
+      sheet(isPresented: isPresented, content: content)
+    #endif
   }
 }
 

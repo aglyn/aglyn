@@ -436,10 +436,14 @@ class ClientBuildApi(private val api: ConsoleApiClient, private val orgId: Strin
     return ClientBuildAddressCheck.Available
   }
 
-  /** Gives the site the starter (`POST /api/hosts/starter`, `requestStarterSiteOutcome`). */
-  suspend fun requestStarter(hostId: String): ClientBuildStarterOutcome {
+  /**
+   * Gives the site the starter (`POST /api/hosts/starter`, `requestStarterSiteOutcome`), in the style the guided start
+   * chose for it when it chose one (AGL-4049).
+   */
+  suspend fun requestStarter(hostId: String, style: String? = null): ClientBuildStarterOutcome {
     val answer = try {
-      api.request("/api/hosts/starter", ApiMethod.POST, jsonValue(mapOf("hostId" to hostId))) as? JsonObject
+      val body = if (style.isNullOrEmpty()) mapOf("hostId" to hostId) else mapOf("hostId" to hostId, "style" to style)
+      api.request("/api/hosts/starter", ApiMethod.POST, jsonValue(body)) as? JsonObject
     } catch (error: CancellationException) {
       throw error
     } catch (error: Exception) {
