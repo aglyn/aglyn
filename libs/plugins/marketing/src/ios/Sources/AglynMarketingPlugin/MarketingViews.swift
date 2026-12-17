@@ -124,8 +124,9 @@ struct MarketingHubScreen: View {
           CampaignsSection(context: context, actions: actions, access: access, initial: initial)
         }
       case .conversions:
+        // `/{org}/marketing/conversions/{campaignId}` narrows to one campaign, on the site picked, as the console's does.
         WorkspaceSitePick(context: context, key: "marketing.conversions", prompt: "Conversions of") { site in
-          ConversionsSection(context: site, actions: MarketingActions(context: site, orgID: orgID, hostID: site.hostID ?? ""))
+          ConversionsSection(context: site, actions: MarketingActions(context: site, orgID: orgID, hostID: site.hostID ?? ""), campaignID: initial)
         }
       case .overlays:
         if access.org.ready && !access.carries("marketingOverlays") {

@@ -145,19 +145,22 @@ export async function voidInvoice(invoiceId: string): Promise<boolean> {
  * Refunds a paid domain invoice in full. Never throws.
  *
  * Idempotent per invoice: a sweep that refunds again after a lost answer
- * re-reads the first refund instead of making a second.
+ * re-reads the first refund instead of making a second. And a charge already
+ * refunded some other way (staff in the Stripe dashboard, an earlier pass
+ * past the idempotency window) is never refunded again: only what is left
+ * of it is, and a charge with nothing left counts as refunded (AGL-4314).
  */
 export async function refundInvoice(
   invoiceId: string,
   reason: string,
 ): Promise<{ ok: boolean; refundedCents: number }> {
   const invoice = await stripe(
-    `invoices/${encodeURIComponent(invoiceId)}?expand[]=payment_intent`,
+    `invoices/${encodeURIComponent(invoiceId)}?expand[]=payment_intent.latest_charge`,
     null,
   )
   if (!invoice.ok) return { ok: false, refundedCents: 0 }
   const paymentIntent = invoice.body?.['payment_intent'] as
-    | { id?: unknown }
+    | { id?: unknown; latest_charge?: unknown }
     | string
     | null
     | undefined
@@ -167,16 +170,28 @@ export async function refundInvoice(
     // Nothing collected: a $0 first year, or an invoice paid out of band.
     return { ok: true, refundedCents: 0 }
   }
+  const charge =
+    typeof paymentIntent === 'object' && paymentIntent?.latest_charge &&
+    typeof paymentIntent.latest_charge === 'object'
+      ? (paymentIntent.latest_charge as { amount?: unknown; amount_refunded?: unknown })
+      : null
+  const amount = Number(charge?.amount ?? 0)
+  const alreadyRefunded = Number(charge?.amount_refunded ?? 0)
+  if (charge && amount > 0 && alreadyRefunded >= amount) {
+    return { ok: true, refundedCents: alreadyRefunded }
+  }
+  const partly = charge !== null && alreadyRefunded > 0
   const refund = await stripe(
     'refunds',
     {
       payment_intent: paymentIntentId,
+      ...(partly ? { amount: String(amount - alreadyRefunded) } : {}),
       'metadata[pluginId]': BUNDLE_ID,
       'metadata[invoiceId]': invoiceId,
       'metadata[reason]': reason,
     },
-    `dom-refund-${invoiceId}`,
+    partly ? `dom-refund-${invoiceId}-rest-${alreadyRefunded}` : `dom-refund-${invoiceId}`,
   )
   if (!refund.ok) return { ok: false, refundedCents: 0 }
-  return { ok: true, refundedCents: Number(refund.body?.['amount'] ?? 0) }
+  return { ok: true, refundedCents: alreadyRefunded + Number(refund.body?.['amount'] ?? 0) }
 }

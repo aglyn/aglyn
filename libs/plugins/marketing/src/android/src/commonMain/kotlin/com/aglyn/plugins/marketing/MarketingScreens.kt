@@ -161,7 +161,8 @@ private fun MarketingSectionBody(context: NativePluginContext, orgId: String, se
   when (section) {
     MarketingSection.OVERVIEW -> OverviewSection(context, actions, open)
     MarketingSection.CAMPAIGNS -> CampaignsSection(context, actions, access, initial)
-    MarketingSection.CONVERSIONS -> ConversionsSection(context, actions, null)
+    // `/{org}/marketing/conversions/{campaignId}` narrows to one campaign, on the site picked, as the console's does.
+    MarketingSection.CONVERSIONS -> ConversionsSection(context, actions, initial)
     MarketingSection.OVERLAYS -> if (access.orgReady && !access.carries("marketingOverlays")) {
       EmptyState("Overlays come with Starter", body = "Announcement bars and popups are included from the Starter plan. Change the plan under Billing to use them.", icon = AglynIcons.named("web_asset"))
     } else {

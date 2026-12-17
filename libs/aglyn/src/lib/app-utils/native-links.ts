@@ -91,6 +91,8 @@ export const SITE_PLATFORM_LINKS: readonly NativeLinkRoute[] = [
   { plugin: 'site', id: 'site.content-page', path: '/content', screen: 'site.content' },
   { plugin: 'site', id: 'site.collection-page', path: '/content/:collectionSlug', screen: 'site.content' },
   { plugin: 'site', id: 'site.entry-page', path: '/content/:collectionSlug/entries/:entryId', screen: 'site.content' },
+  // Build for a client (AGL-3958), staff only: the one-screen build a workspace made with "Build for a client" lands on.
+  { plugin: 'site', id: 'site.client-build-page', path: '/client-build', screen: 'site.clientBuild', scope: 'workspace' },
 ]
 
 /** The core's half of the table; the plugins' and the spec screens' are added by `generate:native-contracts`. */

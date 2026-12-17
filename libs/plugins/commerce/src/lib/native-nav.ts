@@ -161,4 +161,6 @@ export const NATIVE_NAV_LINKS: readonly NativeLinkRoute[] = [
   { plugin: 'commerce', id: 'commerce.notifications-page', path: '/products/notifications', screen: 'commerce.settingsNotifications' },
   // The store's analytics section is the Sales screen the Products row's Analytics section opens (AGL-4305).
   { plugin: 'commerce', id: 'commerce.analytics-page', path: '/products/analytics', screen: 'commerce.sales' },
+  // The retired `settings` section, which the console sends to Payments (`COMMERCE_RETIRED_SECTIONS`, AGL-4305).
+  { plugin: 'commerce', id: 'commerce.retired-settings-page', path: '/products/settings', screen: 'commerce.settingsPayments' },
 ]

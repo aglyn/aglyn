@@ -497,17 +497,18 @@ final class MarketplaceTests: XCTestCase {
         "marketplace.browse", "marketplace.installed", "marketplace.licenses", "marketplace.listing", "marketplace.plugin-settings", "marketplace.sell",
         "marketplace.publish", "marketplace.publishTemplate", "marketplace.publisherAgreement", "marketplace.publishLayout", "marketplace.publishComponent",
         "marketplace.publishTheme", "marketplace.publishDatasetSchema", "marketplace.publishEmailTemplate", "marketplace.publishEmailStarter",
-        "marketplace.publishPlugin", "marketplace.publishStarter",
+        "marketplace.publishPlugin", "marketplace.publishStarter", "marketplace.publisher", "marketplace.design-studio",
       ],
       widgets: [
         "marketplace.artifact-publish", "marketplace.org-installs", "marketplace.plugin-installation", "marketplace.site-connections", "marketplace.template-gallery",
         "marketplace.template-install-status",
-        "marketplace.starter-picker",
+        "marketplace.starter-picker", "marketplace.design-order-line",
       ],
       quickActions: ["marketplace.open"],
       deepLinks: [
         "marketplace.listing-page", "marketplace.page", "marketplace.browse-page", "marketplace.installed-page",
-        "marketplace.licences-page", "marketplace.sell-page", "marketplace.publish.link",
+        "marketplace.licences-page", "marketplace.sell-page", "marketplace.publish.link", "marketplace.publisher-page",
+        "marketplace.publishPlugin.link", "marketplace.publishPlugin.link2", "marketplace.design-studio-page",
       ])
     let result = NativePluginLoader.load(
       [NativePluginManifestEntry(id: "marketplace", contributes: declared, register: registerMarketplaceNative)], into: registry)
@@ -536,7 +537,35 @@ final class MarketplaceTests: XCTestCase {
       ("/acme/marketplace", .screen("marketplace.browse", org), #line),
       ("/acme/marketplace/upload", .screen("marketplace.publish", org), #line),
       ("/acme/marketplace/l1", .screen("marketplace.listing", ["orgSlug": "acme", "listingId": "l1"]), #line),
+      // A publisher's page and Publish a plugin are pages of the hub, never a listing called "publisher" (AGL-4305).
+      ("/acme/marketplace/publisher/studio", .screen("marketplace.publisher", ["orgSlug": "acme", "publisher": "studio"]), #line),
+      ("/acme/marketplace/publish/plugin", .screen("marketplace.publishPlugin", org), #line),
+      ("/acme/marketplace/publish/plugin?listing=l1", .screen("marketplace.publishPlugin", ["orgSlug": "acme", "listing": "l1"]), #line),
+      // A site's Design Studio, a marketplace plugin's page (AGL-4305).
+      ("/acme/hosts/shop/design-studio", .screen("marketplace.design-studio", ["orgSlug": "acme", "hostSlug": "shop"]), #line),
     ]
     for (link, expected, line) in cases { XCTAssertEqual(registry.resolve(link), expected, link, line: line) }
+  }
+
+  /// A publisher's page reads the console's profile card: https links only, in its order, and a real support address.
+  func testAPublisherProfileReadsTheConsolesCard() {
+    let profile = PublisherProfile(id: "p1", data: [
+      "handle": "studio", "bio": "",
+      "website": "https://studio.test", "githubUrl": "http://insecure.test", "xUrl": "https://x.test/studio",
+      "supportUrl": "https://" + String(repeating: "a", count: 500), "supportEmail": "help@studio.test",
+    ])
+    XCTAssertEqual(profile.title, "@studio")
+    XCTAssertNil(profile.bio)
+    XCTAssertEqual(profile.links.map(\.label), ["Website", "X"])
+    XCTAssertEqual(profile.supportEmail, "help@studio.test")
+    XCTAssertEqual(PublisherProfile(id: "p1", data: ["displayName": "Studio", "supportEmail": "not an email"]).title, "Studio")
+    XCTAssertNil(PublisherProfile(id: "p1", data: ["supportEmail": "not an email"]).supportEmail)
+    XCTAssertEqual(PublisherProfile(id: "", data: [:]).title, "Publisher")
+  }
+
+  /// A publisher's grid is browse narrowed to them: each audience scope paired with their id.
+  func testAPublishersGridIsBrowseNarrowedToThem() {
+    let request = browseRequest(viewerOrgID: "o1", category: nil, search: "", sort: .newest, publisherID: "p1")
+    XCTAssertEqual(request.base, browseBase(viewerOrgID: "o1", publisherID: "p1"))
   }
 }

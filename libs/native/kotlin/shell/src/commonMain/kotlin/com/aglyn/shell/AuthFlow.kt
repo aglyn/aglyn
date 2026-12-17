@@ -264,10 +264,13 @@ suspend fun ShellServices.settleFirstRun(workspace: WorkspaceState) {
 }
 
 /** "Create an organization" from the empty workspace list, or "Create it now" for the name sign-up could not use. Null on success. */
-suspend fun ShellServices.createWorkspace(name: String, slug: String? = null): String? {
-  val outcome = signUp.createWorkspace(name, slug)
-  if (outcome.slug != null) {
+suspend fun ShellServices.createWorkspace(name: String, slug: String? = null, clientComp: com.aglyn.core.ClientComp? = null): String? {
+  val outcome = signUp.createWorkspace(name, slug, clientComp)
+  val created = outcome.slug
+  if (created != null) {
     authFlow.firstRun = FirstRunState.Idle
+    // A build for a client goes on to its one-screen build (AGL-3958), once the new workspace is on screen.
+    if (clientComp != null) authFlow.landingLink = com.aglyn.core.ClientComp.destination(created)
     return null
   }
   return outcome.error ?: "Organization creation failed"

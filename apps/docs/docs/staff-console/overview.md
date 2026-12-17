@@ -616,11 +616,9 @@ site's **Custom Domain** page, since the link carries no domain to buy.
   on the Custom Domain page themselves, with their own contact details and their own
   acceptance of the registration terms. The price is checked again at purchase. Where
   buying domains is not available yet, the domain fields are disabled with the reason.
-- **One purchase without the waiting period.** Buying a domain normally waits for a
-  paid invoice at least 72 hours old. A link you make stands in for that wait for one
-  domain purchase in that workspace within its 24 hours, because you met the owner and
-  your name is on the audit row. The brand-lookalike check and the per-workspace limits
-  still apply.
+- **No waiting period to buy it.** Once the owner has paid, the workspace can buy the
+  domain straight away. The brand-lookalike check and the per-workspace limits still
+  apply.
 - **A website build fee (optional).** The same **Website build fee** field as the
   **Hand off** dialog, with **What the owner sees** under it. The link, the QR and the
   QR's summary carry the fee, and the owner's Billing page adds it to the total due

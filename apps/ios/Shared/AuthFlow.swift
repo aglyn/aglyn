@@ -323,12 +323,17 @@ extension AppModel {
   }
 
   /// "Create an organization" from the empty workspace list, or "Create it now" for the name sign-up could not use.
-  func createWorkspace(named name: String, slug: String? = nil) async -> String? {
+  /// With `clientComp` (staff, "Build for a client"), the new workspace opens on its one-screen build.
+  func createWorkspace(named name: String, slug: String? = nil, clientComp: ClientComp? = nil) async -> String? {
     guard let service = signUpService else { return "This build is not configured." }
-    let outcome = await service.createWorkspace(name: name, slug: slug)
-    if outcome.slug != nil {
+    let outcome = await service.createWorkspace(name: name, slug: slug, clientComp: clientComp)
+    if let created = outcome.slug {
       workspace?.reload()
       firstRun = .idle
+      if clientComp != nil {
+        (push.pendingOrgID, push.pendingHostID) = (nil, nil)
+        push.pendingLink = ClientComp.destination(orgSlug: created)
+      }
       return nil
     }
     return outcome.error ?? "Organization creation failed"

@@ -14,8 +14,9 @@ it from your workspace's menu. Opening it takes the **Manage the workspace's dom
 permission, which workspace owners and admins have.
 
 :::info Plan availability
-**Starter and above** for buying, transferring in and connecting domains. On a plan
-without domains, the page still lists the domains you hold, and you can still turn
+**Starter and above** for buying, transferring in and connecting domains, straight away
+once your workspace is on a paid plan: there is no waiting period after your first
+payment. On a plan without domains, the page still lists the domains you hold, and you can still turn
 auto-renew on or off, edit their contacts and DNS records, or move them to another
 registrar.
 :::

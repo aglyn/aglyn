@@ -18,10 +18,12 @@ import SwiftUI
  */
 
 enum EmailSection: String, CaseIterable, Identifiable, Hashable {
-  case messages, templates, audiences, topics, sending, suppressions
+  case messages, templates, audiences, topics, sending
+  case consentGroups = "consent-groups"
+  case suppressions
   var id: String { rawValue }
   var screen: String { "email.\(rawValue)" }
-  var label: String { rawValue.capitalized }
+  var label: String { self == .consentGroups ? "Consent groups" : rawValue.capitalized }
 
   var symbol: String {
     switch self {
@@ -30,6 +32,7 @@ enum EmailSection: String, CaseIterable, Identifiable, Hashable {
     case .audiences: "person.3"
     case .topics: "tag"
     case .sending: "paperplane"
+    case .consentGroups: "link"
     case .suppressions: "nosign"
     }
   }
@@ -98,11 +101,18 @@ func emailDesignDocuments(screenID: String, versionID: String, displayName: Stri
 struct EmailActions {
   let context: NativePluginContext
   let orgID: String
+  /// The site the writes are made as; empty on the workspace's own Audiences and Topics, which no site owns.
   let hostID: String
+
+  /// The same writes made as one site: who a workspace audience's people are enrolled as.
+  func onSite(_ hostID: String) -> EmailActions {
+    EmailActions(context: context.onSite(hostID), orgID: orgID, hostID: hostID)
+  }
 
   private func post(_ route: String, _ fields: [String: Any?]) async throws -> JSONValue? {
     var all = fields
-    if all["hostId"] == nil { all["hostId"] = hostID }
+    // On the workspace's page there is no site (an empty `hostID`): a write names its own, never an empty one.
+    if all["hostId"] == nil, !hostID.isEmpty { all["hostId"] = hostID }
     return try await context.api.request(route, method: .post, body: jsonBody(all))
   }
 
@@ -243,11 +253,29 @@ struct EmailHubScreen: View {
   var composeCampaign: String?
   /// Opened from Create new (`new=1`): the section opens its create sheet.
   var startNew = false
+  /// Opened from a record's edit address (`…/messages/{id}/edit`, `…/audiences/{id}/edit`): the record opens on its edit.
+  var startEditing = false
+  /// On the workspace's page, the site a link names (`/{org}/emails/suppressions/{hostId}`): that site's section, unpicked.
+  var site: String?
 
   var body: some View {
     AglynSectionHub(EmailSection.allCases, selection: $section, label: \.label, systemImage: \.symbol) {
       Group {
-        if context.hostID == nil {
+        if context.hostID == nil && section == .consentGroups {
+          // Consent groups are declared for the workspace, so its page edits them with no site.
+          OrgConsentGroupsSection(context: context)
+        } else if context.hostID == nil && (section == .audiences || section == .topics), let orgID = context.orgID {
+          // Audiences and topics are the workspace's own, so its page lists them with no site, as the console's org page
+          // does; an audience's page asks which site its people are enrolled as.
+          let actions = EmailActions(context: context, orgID: orgID, hostID: "")
+          if section == .audiences {
+            AudiencesSection(context: context, actions: actions, initial: initial, editInitial: startEditing)
+          } else {
+            TopicsSection(context: context, actions: actions)
+          }
+        } else if context.hostID == nil, let site {
+          sections(context.onSite(site))
+        } else if context.hostID == nil {
           // The workspace's Emails page: the same sections, read one site at a time, as the console's org page does.
           WorkspaceSitePick(context: context, key: "emails", prompt: "Emails of") { site in sections(site) }
         } else {
@@ -266,11 +294,12 @@ struct EmailHubScreen: View {
     if let orgID = context.orgID, let hostID = context.hostID {
       let actions = EmailActions(context: context, orgID: orgID, hostID: hostID)
       switch section {
-      case .messages: EmailsScreen(context: context, initial: initial, composeCampaign: composeCampaign)
+      case .messages: EmailsScreen(context: context, initial: initial, composeCampaign: composeCampaign, editInitial: startEditing)
       case .templates: TemplatesSection(context: context, actions: actions, startNew: startNew)
-      case .audiences: AudiencesSection(context: context, actions: actions, initial: initial)
+      case .audiences: AudiencesSection(context: context, actions: actions, initial: initial, editInitial: startEditing)
       case .topics: TopicsSection(context: context, actions: actions)
       case .sending: SendingSection(context: context, actions: actions)
+      case .consentGroups: SiteConsentGroupSection(context: context)
       case .suppressions: SuppressionsSection(context: context, actions: actions)
       }
     }
@@ -316,11 +345,12 @@ struct TemplatesSection: View {
         emptyMessage: "Design an email once in the Besigner and send it from any campaign.", systemImage: "paintbrush",
         onMore: { list.loadMore() }, onRetry: { list.retry() }
       ) { row in
+        // The console's row opens the template's own page; the Besigner is one press from there and from the menu.
         Button {
-          open(row)
+          context.navigate("email.template", ["id": row.id, "hostId": actions.hostID])
         } label: {
           AglynRow(row.name, subtitle: row.installed ? "Installed" : "Yours", systemImage: "envelope.open") {
-            Image(systemName: "paintbrush.pointed").foregroundStyle(.secondary)
+            Image(systemName: "chevron.right").foregroundStyle(.tertiary)
           }
         }
         .buttonStyle(.aglynRow)
@@ -419,6 +449,9 @@ struct AudiencesSection: View {
   let context: NativePluginContext
   let actions: EmailActions
   var initial: String?
+  /// Opened from a list's edit address (`/emails/audiences/{id}/edit`): that list opens on its settings.
+  var editInitial = false
+  @State private var pushed: String?
   @State private var list = LiveQueryList(pageSize: 25, map: emailListRow)
   @State private var kind = ""
   @State private var searchText = ""
@@ -434,13 +467,18 @@ struct AudiencesSection: View {
           pane(selectable: true)
         } detail: {
           if let selection {
-            ListDetail(context: context, actions: actions, listID: selection).id(selection)
+            ListDetail(context: context, actions: actions, listID: selection, startEditing: editInitial && selection == initial).id(selection)
           } else {
             AglynSelectionPlaceholder("No list selected", systemImage: "person.3")
           }
         }
       } else {
         pane(selectable: false)
+          // One list's address on a phone opens that list over the lists, as a tap on its row does.
+          .aglynPushDestination(item: $pushed) { id in
+            ListDetail(context: context, actions: actions, listID: id, startEditing: editInitial && id == initial)
+          }
+          .task(id: initial) { if pushed == nil, let initial { pushed = initial } }
       }
     }
     .aglynSearchable(text: $searchText, prompt: "Search lists", onSubmit: { search = searchText })
@@ -527,6 +565,10 @@ struct ListDetail: View {
   let context: NativePluginContext
   let actions: EmailActions
   let listID: String
+  /// Opened on its settings (the console's `/emails/audiences/{id}/edit`).
+  var startEditing = false
+  @State private var startedEditing = false
+  @State private var editing = false
   @Environment(\.dismiss) private var dismiss
   @Environment(\.aglynWideChrome) private var wide
   @State private var doc = ObservedDocument()
@@ -538,53 +580,73 @@ struct ListDetail: View {
   @State private var confirmDelete = false
   @State private var removing: ListMemberRow?
   @State private var notice: (String, AglynTone)?
+  /// On the workspace's page, the site the reader chose to work this audience as ("Enroll as").
+  @State private var chosenHostID = ""
+  /// The server's count of the list's members (`getCountFromServer`); nil while counting or when it could not.
+  @State private var subscribers: Int?
+  @State private var counted = 0
+
+  /// The console's order (`list-detail-card`): the page's site, the reader's choice, the site the list was made on
+  /// while the workspace still has it, else the only site. Empty until one is chosen.
+  private var enrollHostID: String {
+    audienceEnrollHostID(
+      pageHostID: context.hostID, chosen: chosenHostID, listHostID: doc.document?.string("hostId"), sites: context.sites.map(\.id))
+  }
+
+  /// Who people are added as: this page's site, or on the workspace's page the site they are enrolled as.
+  private var enrollActions: EmailActions? {
+    if !actions.hostID.isEmpty { return actions }
+    return enrollHostID.isEmpty ? nil : actions.onSite(enrollHostID)
+  }
 
   var body: some View {
     let row = doc.document.map(emailListRow)
     VStack(spacing: 0) {
       if let notice { AglynNotice(notice.0, tone: notice.1) { self.notice = nil }.aglynContentEdges() }
-      if let row, row.dynamic {
-        AglynNotice("Everyone the list's rule matches is on it. The rule is edited on the website for now; its members are listed here.", tone: .info)
-          .aglynContentEdges()
-      }
-      TextField("Search members", text: $searchText)
-        .textFieldStyle(.roundedBorder)
-        .onSubmit { search = searchText }
+      Text(subscriberCountText(subscribers))
+        .font(AglynFont.caption).foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .aglynContentEdges()
+        .padding(.top, AglynSpace.one)
+        .accessibilityIdentifier("list-subscribers")
+      // How membership is decided, a live list's filters, and on a fixed list with filters, finding the people they select.
+      if let document = doc.document {
+        AudienceRulePanel(context: context, actions: actions, listID: listID, document: document, chosenHostID: $chosenHostID) {
+          notice = ($0, .success)
+          counted += 1
+        }
         .aglynContentEdges()
         .padding(.vertical, AglynSpace.one)
-      AglynLiveList(
-        rows: members.rows, ready: members.ready, failure: members.failure, hasMore: members.hasMore,
-        failedTitle: "Could not load members", emptyTitle: search.isEmpty ? "Nobody on this list yet" : "No members match",
-        emptyMessage: "Add people by address; each is checked against consent and suppressions first.", systemImage: "person",
-        onMore: { members.loadMore() }, onRetry: { members.retry() }
-      ) { member in
-        AglynRow(
-          member.name.flatMap { $0.isEmpty ? nil : $0 } ?? member.email,
-          subtitle: [member.name == nil ? nil : member.email, member.via == "rule" ? "Rule" : "Added", member.joinedAt.map { relativeTime($0) }]
-            .compactMap { $0 }.joined(separator: " · "),
-          systemImage: "person")
-          .swipeActions { Button("Remove", role: .destructive) { removing = member } }
-          .contextMenu { Button("Remove from this list", systemImage: "person.badge.minus", role: .destructive) { removing = member } }
       }
+      // The members are read for one site at a time, so the workspace's page draws them once a site is chosen.
+      if enrollActions != nil { members(row) }
     }
     .navigationTitle(row?.name ?? "List")
     .aglynScreenTitle(row?.name ?? "List")
     // Add people is the head's one primary action on the Mac and iPad; on a phone it stays first in the list's menu.
-    .aglynWidePrimaryAction(id: "list-add-people", "Add people", systemImage: "person.badge.plus") { adding = true }
+    .aglynWidePrimaryAction(id: "list-add-people", "Add people", systemImage: "person.badge.plus", enabled: enrollActions != nil) {
+      adding = true
+    }
     .aglynScreenToolbar(id: "email-list") {
       Menu {
-        if !wide { Button("Add people", systemImage: "person.badge.plus") { adding = true } }
+        if !wide { Button("Add people", systemImage: "person.badge.plus") { adding = true }.disabled(enrollActions == nil) }
         // The console's Import and Export on a list's page: the records wizard and export sheet, on this list.
         Button("Import and export", systemImage: "arrow.up.arrow.down") {
           context.navigate("email.list.transfer", ["list": listID, "name": row?.name ?? "this list", "resource": "email.list-members:\(listID)"])
         }
         .accessibilityIdentifier("list-transfer")
+        Button("Edit audience", systemImage: "slider.horizontal.3") { editing = true }
+          .accessibilityIdentifier("list-edit")
         Button("Rename", systemImage: "pencil") { renaming = true }
         Button("Delete list", systemImage: "trash", role: .destructive) { confirmDelete = true }
       } label: {
         Label(wide ? "More" : "List", systemImage: "ellipsis.circle")
       }
       .accessibilityIdentifier("list-actions")
+    }
+    .task(id: "\(listID)|\(counted)") {
+      subscribers = nil
+      subscribers = try? await context.firestore.count(FirestoreQuery(["orgs", actions.orgID, "lists", listID, "members"]))
     }
     .task(id: "\(listID)|\(search)") {
       doc.start(context.firestore, ["orgs", actions.orgID, "lists", listID])
@@ -596,10 +658,23 @@ struct ListDetail: View {
       members.stop()
     }
     .sheet(isPresented: $adding) {
-      AddPeopleSheet(actions: actions, listID: listID) { notice = ("Added \($0) to the list.", .success) }
+      if let enrollActions {
+        AddPeopleSheet(actions: enrollActions, listID: listID) {
+          notice = ("Added \($0) to the list.", .success)
+          counted += 1
+        }
+      }
     }
     .sheet(isPresented: $renaming) {
       NameSheet(title: "Rename list", label: "Name", initial: row?.name ?? "", confirm: "Save") { try await actions.renameList(listID, $0) }
+    }
+    .sheet(isPresented: $editing) {
+      ListEditSheet(actions: actions, listID: listID, name: row?.name ?? "", dynamic: row?.dynamic == true) { notice = ("List saved", .success) }
+    }
+    .task(id: doc.document == nil) {
+      guard startEditing, !startedEditing, doc.document != nil else { return }
+      startedEditing = true
+      editing = true
     }
     .confirmationDialog("Delete list?", isPresented: $confirmDelete, titleVisibility: .visible) {
       Button("Delete", role: .destructive) {
@@ -619,11 +694,41 @@ struct ListDetail: View {
       Button("Remove", role: .destructive) {
         guard let member = removing else { return }
         Task {
-          do { try await actions.removeMember(listID: listID, memberID: member.id) } catch { notice = (problemText(error), .error) }
+          do {
+            try await actions.removeMember(listID: listID, memberID: member.id)
+            counted += 1
+          } catch {
+            notice = (problemText(error), .error)
+          }
         }
       }
     } message: {
       Text("\(removing?.email ?? "They") will no longer get emails sent to this list.")
+    }
+  }
+
+  /// The members: search, and each row with Remove.
+  private func members(_ row: EmailListRow?) -> some View {
+    VStack(spacing: 0) {
+        TextField("Search members", text: $searchText)
+          .textFieldStyle(.roundedBorder)
+          .onSubmit { search = searchText }
+          .aglynContentEdges()
+          .padding(.vertical, AglynSpace.one)
+        AglynLiveList(
+          rows: members.rows, ready: members.ready, failure: members.failure, hasMore: members.hasMore,
+          failedTitle: "Could not load members", emptyTitle: search.isEmpty ? "Nobody on this list yet" : "No members match",
+          emptyMessage: "Add people by address; each is checked against consent and suppressions first.", systemImage: "person",
+          onMore: { members.loadMore() }, onRetry: { members.retry() }
+        ) { member in
+          AglynRow(
+            member.name.flatMap { $0.isEmpty ? nil : $0 } ?? member.email,
+            subtitle: [member.name == nil ? nil : member.email, member.via == "rule" ? "Rule" : "Added", member.joinedAt.map { relativeTime($0) }]
+              .compactMap { $0 }.joined(separator: " · "),
+            systemImage: "person")
+            .swipeActions { Button("Remove", role: .destructive) { removing = member } }
+            .contextMenu { Button("Remove from this list", systemImage: "person.badge.minus", role: .destructive) { removing = member } }
+        }
     }
   }
 }
@@ -737,6 +842,10 @@ struct TopicsSection: View {
         systemImage: "tag", onMore: {}, onRetry: { list.retry() }
       ) { topic in
         AglynRow(topic.name, subtitle: [topic.description, topic.archived ? "Retired" : nil].compactMap { $0 }.joined(separator: " · "), systemImage: "tag") {
+          Button("Open", systemImage: "chevron.right") { context.navigate("email.topic", ["id": topic.id]) }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("topic-open-\(topic.id)")
           Button(topic.archived ? "Restore" : "Retire") {
             Task {
               do { try await actions.setTopicArchived(topic.id, !topic.archived) } catch { self.error = problemText(error) }
@@ -933,6 +1042,9 @@ struct SendingSection: View {
           ForEach(view.domains) { domain in
             AglynRow(domain.domain, subtitle: domain.status.capitalized, systemImage: domain.status == "verified" ? "checkmark.seal" : "hourglass") {
               Menu {
+                Button("Open", systemImage: "chevron.right") {
+                  context.navigate("email.sending-domain", ["domain": domain.domain, "hostId": actions.hostID])
+                }
                 if domain.status == "verified" && view.selected != domain.domain {
                   Button("Send from this domain") { act(["domain": domain.domain], "This site now sends from \(domain.domain).") }
                 }

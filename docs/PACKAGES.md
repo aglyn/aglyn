@@ -561,7 +561,7 @@ service, used by fifteen plugins.
 - **Core never imports a contract.** Rule 3 is unchanged: `libs/aglyn`,
   `libs/tenant/**`, the apps and the rest of core import no plugin, contracts
   included. When core needs something from a plugin, core defines the seam
-  (`core.purchase-gate-preclearance`, `core.domain-search`) and the plugin
+  (`core.domain-search`, for one) and the plugin
   provides it.
 
 ## `package.json` per lib

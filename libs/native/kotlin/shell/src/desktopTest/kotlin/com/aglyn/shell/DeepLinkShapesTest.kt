@@ -43,8 +43,8 @@ class DeepLinkShapesTest {
       "/acme/hosts/shop/products/promotions" to screen("commerce.promotions", *site),
       "/acme/hosts/shop/products/analytics" to screen("commerce.sales", *site),
       "/acme/accounting/activity" to screen("accounting.activity", "orgSlug" to "acme"),
-      // No native screen yet: the shell's nearest answer, never a listing or an order.
-      "/acme/hosts/shop/emails/templates/t1" to NativeLinkTarget.Unmatched("/acme/hosts/shop/emails/templates/t1"),
+      // One email template is its own page (AGL-4305), never the Besigner or the templates list.
+      "/acme/hosts/shop/emails/templates/t1" to screen("email.template", *site, "id" to "t1"),
       // The marketplace hub's sections win over a listing's `/marketplace/{id}`.
       "/acme/marketplace/payouts" to screen("marketplace.sell", "orgSlug" to "acme", "section" to "payouts"),
       "/acme/marketplace/listings" to screen("marketplace.sell", "orgSlug" to "acme", "section" to "listings"),
@@ -57,7 +57,9 @@ class DeepLinkShapesTest {
       "/acme/settings/sso" to screen("core.settings.sso", "orgSlug" to "acme"),
       // A staff link's `#fragment` names a spot on the page, never part of its id.
       "/admin/orgs/org-1#site-care" to screen("core.staff.org", "orgId" to "org-1"),
-      "/admin/hardware-orders" to NativeLinkTarget.Unmatched("/admin/hardware-orders"),
+      // A plugin's staff page opens in the staff scope like core's (AGL-4305).
+      "/admin/hardware-orders" to screen("commerce.staffHardwareOrders"),
+      "/admin/reader-start-up-screen" to screen("commerce.staffReaderSplash"),
       // A site's Admin and the staff console share `/admin`; each opens in its own scope (AGL-4305).
       "/admin" to screen("core.staff.overview"),
       "/acme/hosts/shop/admin" to screen("core.site.general", *site),

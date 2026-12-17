@@ -87,6 +87,37 @@ export const CONTACT_SOURCE_LABELS: Record<ContactSource, string> = {
   account: 'Account',
 }
 
+/** A capture door a plugin declares for the native apps: its source word and how it reads. */
+export interface NativeContactSourceDeclaration {
+  source: string
+  label: string
+}
+
+/**
+ * How every capture source reads in the native apps (AGL-4305): the core's
+ * {@link CONTACT_SOURCE_LABELS}, then each door a plugin declares in its
+ * `NATIVE_CONTACT_SOURCES`, as the console's `labelContactSource` reads them.
+ * This is the core's half; `generate:native-contracts` adds the plugins' with
+ * {@link assembleContactSourceLabels}, so the core never names a plugin.
+ */
+export const NATIVE_CONTACT_SOURCE_LABELS: Readonly<Record<string, string>> = CONTACT_SOURCE_LABELS
+
+/**
+ * The core's labels with each plugin's doors added after them. A plugin that
+ * declares a core word changes nothing, as `labelContactSource` asks the core
+ * first.
+ */
+export function assembleContactSourceLabels(
+  core: Readonly<Record<string, string>>,
+  doors: readonly NativeContactSourceDeclaration[] = [],
+): Record<string, string> {
+  const labels: Record<string, string> = { ...core }
+  for (const door of doors) {
+    if (!Object.hasOwn(labels, door.source)) labels[door.source] = door.label
+  }
+  return labels
+}
+
 export interface ContactInteraction {
   type: ContactSource
   /** Source doc id (formSubmissions/siteMembers/orders/bookings). */

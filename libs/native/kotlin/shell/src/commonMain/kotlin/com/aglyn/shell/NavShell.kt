@@ -95,8 +95,8 @@ import kotlinx.coroutines.launch
 /** The slot the AI panel's widget is drawn in (its plugin's, e.g. Assist). */
 internal const val ASSIST_PANEL_SLOT = "assistPanel"
 
-/** Areas whose screens draw their own section chips (the CRM, Emails, Marketing and Marketplace hubs): no tabs over them. */
-internal val SELF_SECTIONED_ROWS = setOf("crm", "emails", "marketing", "marketplace", "orders")
+/** Areas whose screens draw their own section chips (the CRM, Emails, Marketing, Marketplace, Sequences and Phone hubs): no tabs over them. */
+internal val SELF_SECTIONED_ROWS = setOf("crm", "emails", "marketing", "marketplace", "orders", "sequences", "phone")
 
 /** Room the window leaves at the top for its own controls (the Mac's traffic lights over a transparent title bar). */
 val LocalTitleBarInset = androidx.compose.runtime.staticCompositionLocalOf { 0.dp }

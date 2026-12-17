@@ -92,6 +92,30 @@ public struct AccountPushSettingsAccountValue: Codable, Hashable, Sendable {
   }
 }
 
+public struct AiFreeSiteWorstCase: Codable, Hashable, Sendable {
+  public var form: Double
+  public var layout: Double
+  public var listing: Double
+  public var look: Double
+  public var page: Double
+  public var plan: Double
+  public var post: Double
+  public var retry: Double
+  public var section: Double
+
+  public init(form: Double, layout: Double, listing: Double, look: Double, page: Double, plan: Double, post: Double, retry: Double, section: Double) {
+    self.form = form
+    self.layout = layout
+    self.listing = listing
+    self.look = look
+    self.page = page
+    self.plan = plan
+    self.post = post
+    self.retry = retry
+    self.section = section
+  }
+}
+
 public struct AiInsightCardCopy: Codable, Hashable, Sendable {
   public var action: String
   public var site: String
@@ -147,6 +171,239 @@ public struct AiInsightDialogCopy: Codable, Hashable, Sendable {
     self.unanswered = unanswered
     self.windowLabel = windowLabel
     self.working = working
+  }
+}
+
+public struct AiMeasuredCredits: Codable, Hashable, Sendable {
+  public var median: Double
+  public var p90: Double
+
+  public init(median: Double, p90: Double) {
+    self.median = median
+    self.p90 = p90
+  }
+}
+
+public struct AiMeasuredPaidSiteCredits: Codable, Hashable, Sendable {
+  public var email: AiMeasuredPaidSiteCreditsEmail
+  public var form: AiMeasuredPaidSiteCreditsForm
+  public var layout: AiMeasuredPaidSiteCreditsLayout
+  public var page: AiMeasuredPaidSiteCreditsPage
+  public var plan: AiMeasuredPaidSiteCreditsPlan
+  public var products: AiMeasuredPaidSiteCreditsProducts
+  public var theme: AiMeasuredPaidSiteCreditsTheme
+
+  public init(email: AiMeasuredPaidSiteCreditsEmail, form: AiMeasuredPaidSiteCreditsForm, layout: AiMeasuredPaidSiteCreditsLayout, page: AiMeasuredPaidSiteCreditsPage, plan: AiMeasuredPaidSiteCreditsPlan, products: AiMeasuredPaidSiteCreditsProducts, theme: AiMeasuredPaidSiteCreditsTheme) {
+    self.email = email
+    self.form = form
+    self.layout = layout
+    self.page = page
+    self.plan = plan
+    self.products = products
+    self.theme = theme
+  }
+}
+
+public struct AiMeasuredPaidSiteCreditsEmail: Codable, Hashable, Sendable {
+  public var median: Int
+  public var p90: Int
+
+  public init(median: Int, p90: Int) {
+    self.median = median
+    self.p90 = p90
+  }
+}
+
+public struct AiMeasuredPaidSiteCreditsForm: Codable, Hashable, Sendable {
+  public var median: Int
+  public var p90: Int
+
+  public init(median: Int, p90: Int) {
+    self.median = median
+    self.p90 = p90
+  }
+}
+
+public struct AiMeasuredPaidSiteCreditsLayout: Codable, Hashable, Sendable {
+  public var median: Int
+  public var p90: Int
+
+  public init(median: Int, p90: Int) {
+    self.median = median
+    self.p90 = p90
+  }
+}
+
+public struct AiMeasuredPaidSiteCreditsPage: Codable, Hashable, Sendable {
+  public var median: Int
+  public var p90: Int
+
+  public init(median: Int, p90: Int) {
+    self.median = median
+    self.p90 = p90
+  }
+}
+
+public struct AiMeasuredPaidSiteCreditsPlan: Codable, Hashable, Sendable {
+  public var median: Int
+  public var p90: Int
+
+  public init(median: Int, p90: Int) {
+    self.median = median
+    self.p90 = p90
+  }
+}
+
+public struct AiMeasuredPaidSiteCreditsProducts: Codable, Hashable, Sendable {
+  public var median: Int
+  public var p90: Int
+
+  public init(median: Int, p90: Int) {
+    self.median = median
+    self.p90 = p90
+  }
+}
+
+public struct AiMeasuredPaidSiteCreditsTheme: Codable, Hashable, Sendable {
+  public var median: Int
+  public var p90: Int
+
+  public init(median: Int, p90: Int) {
+    self.median = median
+    self.p90 = p90
+  }
+}
+
+public struct AiMeasuredUnitCredits: Codable, Hashable, Sendable {
+  public var form: AiMeasuredUnitCreditsForm
+  public var layout: AiMeasuredUnitCreditsLayout
+  public var page: AiMeasuredUnitCreditsPage
+  public var plan: AiMeasuredUnitCreditsPlan
+  public var theme: AiMeasuredUnitCreditsTheme
+
+  public init(form: AiMeasuredUnitCreditsForm, layout: AiMeasuredUnitCreditsLayout, page: AiMeasuredUnitCreditsPage, plan: AiMeasuredUnitCreditsPlan, theme: AiMeasuredUnitCreditsTheme) {
+    self.form = form
+    self.layout = layout
+    self.page = page
+    self.plan = plan
+    self.theme = theme
+  }
+}
+
+public struct AiMeasuredUnitCreditsForm: Codable, Hashable, Sendable {
+  public var median: Int
+  public var p90: Int
+
+  public init(median: Int, p90: Int) {
+    self.median = median
+    self.p90 = p90
+  }
+}
+
+public struct AiMeasuredUnitCreditsLayout: Codable, Hashable, Sendable {
+  public var median: Int
+  public var p90: Int
+
+  public init(median: Int, p90: Int) {
+    self.median = median
+    self.p90 = p90
+  }
+}
+
+public struct AiMeasuredUnitCreditsPage: Codable, Hashable, Sendable {
+  public var median: Int
+  public var p90: Int
+
+  public init(median: Int, p90: Int) {
+    self.median = median
+    self.p90 = p90
+  }
+}
+
+public struct AiMeasuredUnitCreditsPlan: Codable, Hashable, Sendable {
+  public var median: Int
+  public var p90: Int
+
+  public init(median: Int, p90: Int) {
+    self.median = median
+    self.p90 = p90
+  }
+}
+
+public struct AiMeasuredUnitCreditsTheme: Codable, Hashable, Sendable {
+  public var median: Int
+  public var p90: Int
+
+  public init(median: Int, p90: Int) {
+    self.median = median
+    self.p90 = p90
+  }
+}
+
+public struct AiSiteKind: Codable, Hashable, Sendable {
+  public var blurb: String
+  public var hints: [String]
+  public var id: String
+  public var keywords: [String]
+  public var label: String
+  public var starter: String
+
+  public init(blurb: String, hints: [String], id: String, keywords: [String], label: String, starter: String) {
+    self.blurb = blurb
+    self.hints = hints
+    self.id = id
+    self.keywords = keywords
+    self.label = label
+    self.starter = starter
+  }
+}
+
+/// A newer server value decodes as `.unknown`, so an older app never fails on it.
+public enum AiSiteStartExtraKey: String, Codable, CaseIterable, Hashable, Sendable {
+  case brand = "brand"
+  case city = "city"
+  case country = "country"
+  case email = "email"
+  case founded = "founded"
+  case hours = "hours"
+  case languages = "languages"
+  case phone = "phone"
+  case postalCode = "postalCode"
+  case priceRange = "priceRange"
+  case region = "region"
+  case serviceArea = "serviceArea"
+  case social = "social"
+  case street = "street"
+  case tagline = "tagline"
+  case unknown = ""
+
+  public init(from decoder: Decoder) throws {
+    let raw = try decoder.singleValueContainer().decode(String.self)
+    self = Self(rawValue: raw) ?? .unknown
+  }
+}
+
+public struct AiSiteSubmissionChoicesItem: Codable, Hashable, Sendable {
+  public var blurb: String
+  public var id: AiSiteSubmissions
+  public var label: String
+
+  public init(blurb: String, id: AiSiteSubmissions, label: String) {
+    self.blurb = blurb
+    self.id = id
+    self.label = label
+  }
+}
+
+/// A newer server value decodes as `.unknown`, so an older app never fails on it.
+public enum AiSiteSubmissions: String, Codable, CaseIterable, Hashable, Sendable {
+  case inbox = "inbox"
+  case lead = "lead"
+  case unknown = ""
+
+  public init(from decoder: Decoder) throws {
+    let raw = try decoder.singleValueContainer().decode(String.self)
+    self = Self(rawValue: raw) ?? .unknown
   }
 }
 
@@ -6514,12 +6771,35 @@ public struct ContractValues: Codable, Hashable, Sendable {
   public let activityTypeLabels: [String: String]
   public let aiActivityActionLabels: [String: String]
   public let aiActivityActionSentences: [String: String]
+  public let aiFreeSiteMaxSections: Int
+  public let aiFreeSiteWorstCaseCredits: AiFreeSiteWorstCase
   public let aiInsightCardCopy: AiInsightCardCopy
   public let aiInsightDefaultDays: Int
   public let aiInsightDialogCopy: AiInsightDialogCopy
   public let aiInsightPlaceholders: [String: String]
   public let aiInsightQuestionMaxChars: Int
   public let aiInsightWindows: [Double]
+  public let aiJobAutoConfirmInput: String
+  public let aiMeasuredPageSections: Int
+  public let aiMeasuredPaidSiteCredits: AiMeasuredPaidSiteCredits
+  public let aiMeasuredPassCredits: AiMeasuredCredits
+  public let aiMeasuredUnitCredits: AiMeasuredUnitCredits
+  public let aiSiteDetailMaxChars: [String: Double]
+  public let aiSiteFreePagesNote: String
+  public let aiSiteFreePosts: Int
+  public let aiSiteInputMaxChars: Int
+  public let aiSiteKinds: [AiSiteKind]
+  public let aiSiteMaxSections: Int
+  public let aiSiteNominalSections: Int
+  public let aiSitePassCredits: Int
+  public let aiSiteSocialMax: Int
+  public let aiSiteStartExtraKeys: [AiSiteStartExtraKey]
+  public let aiSiteStartMoreFields: [String: [AiSiteStartExtraKey]]
+  public let aiSiteStartPosts: Int
+  public let aiSiteStartStepLabels: [String: String]
+  public let aiSiteStartStyleRequired: String
+  public let aiSiteStartTypes: [String]
+  public let aiSiteSubmissionChoices: [AiSiteSubmissionChoicesItem]
   public let appAppearances: [AppAppearance]
   public let appDensities: [AppDensity]
   public let appIconIdMax: Int
@@ -6568,6 +6848,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
   public let consentOptOutTitle: String
   public let contactLifecycleStageLabels: [String: String]
   public let contactListDeclaration: ListQueryDeclaration
+  public let contactSourceLabels: [String: String]
   public let contentSchemaTypeDefault: ContentSchemaType
   public let contentSchemaTypeOptions: [ContentSchemaTypeOptionsItem]
   public let coreSiteRolePresets: [String: [String: Bool]]
@@ -6610,6 +6891,9 @@ public struct ContractValues: Codable, Hashable, Sendable {
   public let duplicateCopies: [String: [String]]
   public let duplicateNameMax: Int
   public let duplicateNamePrefix: String
+  public let dynamicListMaxCustomClauses: Int
+  public let dynamicListMaxGroups: Int
+  public let dynamicListMaxListReferences: Int
   public let emailBlockStarterTreesJson: String
   public let emailListQuery: ListQueryDeclaration
   public let emailStateLabels: [String: String]
@@ -6632,6 +6916,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
   public let formListQuery: ListQueryDeclaration
   public let formScopedSubmissionListQuery: ListQueryDeclaration
   public let formStatusOptions: [FormStatusOptionsItem]
+  public let freeAiTasteCreditsPerMonth: Int
   public let fulfillmentCarrierChoices: [String]
   public let fulfillmentOtherCarrier: String
   public let functionBuiltinNames: [String]
@@ -6693,6 +6978,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
   public let nameTokenMaxPrefix: Int
   public let nativeCampaignSendStatuses: [NativeCampaignSendStatusesItem]
   public let nativeContactLifecycleStages: [String]
+  public let nativeContactSourceLabels: [String: String]
   public let nativeCreatePermissionReason: String
   public let nativeCreatePlanReason: String
   public let nativeCreateSiteRoleReason: String
@@ -6733,6 +7019,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
   public let oneBoxSearchPath: String
   public let oneBoxWorkspacesGroup: String
   public let openDisputeClause: ListFilterClause
+  public let openingHoursMaxRows: Int
   public let orderChannelLabels: [String: String]
   public let orderChannelOptions: [ListFilterOption]
   public let orderCourierStateLabels: [String: String]
@@ -6866,6 +7153,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
   public let siteListDeclaration: ListQueryDeclaration
   public let siteMemberListQuery: ListQueryDeclaration
   public let siteSloganMaxLength: Int
+  public let siteStyleAuto: String
   public let siteTemplateShelfBase: [ListQueryFilter]
   public let siteTemplateShelfQuery: ListQueryDeclaration
   public let starColors: [StarColor]
@@ -6916,12 +7204,35 @@ public struct ContractValues: Codable, Hashable, Sendable {
     case activityTypeLabels = "ACTIVITY_TYPE_LABELS"
     case aiActivityActionLabels = "AI_ACTIVITY_ACTION_LABELS"
     case aiActivityActionSentences = "AI_ACTIVITY_ACTION_SENTENCES"
+    case aiFreeSiteMaxSections = "AI_FREE_SITE_MAX_SECTIONS"
+    case aiFreeSiteWorstCaseCredits = "AI_FREE_SITE_WORST_CASE_CREDITS"
     case aiInsightCardCopy = "AI_INSIGHT_CARD_COPY"
     case aiInsightDefaultDays = "AI_INSIGHT_DEFAULT_DAYS"
     case aiInsightDialogCopy = "AI_INSIGHT_DIALOG_COPY"
     case aiInsightPlaceholders = "AI_INSIGHT_PLACEHOLDERS"
     case aiInsightQuestionMaxChars = "AI_INSIGHT_QUESTION_MAX_CHARS"
     case aiInsightWindows = "AI_INSIGHT_WINDOWS"
+    case aiJobAutoConfirmInput = "AI_JOB_AUTO_CONFIRM_INPUT"
+    case aiMeasuredPageSections = "AI_MEASURED_PAGE_SECTIONS"
+    case aiMeasuredPaidSiteCredits = "AI_MEASURED_PAID_SITE_CREDITS"
+    case aiMeasuredPassCredits = "AI_MEASURED_PASS_CREDITS"
+    case aiMeasuredUnitCredits = "AI_MEASURED_UNIT_CREDITS"
+    case aiSiteDetailMaxChars = "AI_SITE_DETAIL_MAX_CHARS"
+    case aiSiteFreePagesNote = "AI_SITE_FREE_PAGES_NOTE"
+    case aiSiteFreePosts = "AI_SITE_FREE_POSTS"
+    case aiSiteInputMaxChars = "AI_SITE_INPUT_MAX_CHARS"
+    case aiSiteKinds = "AI_SITE_KINDS"
+    case aiSiteMaxSections = "AI_SITE_MAX_SECTIONS"
+    case aiSiteNominalSections = "AI_SITE_NOMINAL_SECTIONS"
+    case aiSitePassCredits = "AI_SITE_PASS_CREDITS"
+    case aiSiteSocialMax = "AI_SITE_SOCIAL_MAX"
+    case aiSiteStartExtraKeys = "AI_SITE_START_EXTRA_KEYS"
+    case aiSiteStartMoreFields = "AI_SITE_START_MORE_FIELDS"
+    case aiSiteStartPosts = "AI_SITE_START_POSTS"
+    case aiSiteStartStepLabels = "AI_SITE_START_STEP_LABELS"
+    case aiSiteStartStyleRequired = "AI_SITE_START_STYLE_REQUIRED"
+    case aiSiteStartTypes = "AI_SITE_START_TYPES"
+    case aiSiteSubmissionChoices = "AI_SITE_SUBMISSION_CHOICES"
     case appAppearances = "APP_APPEARANCES"
     case appDensities = "APP_DENSITIES"
     case appIconIdMax = "APP_ICON_ID_MAX"
@@ -6970,6 +7281,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
     case consentOptOutTitle = "CONSENT_OPT_OUT_TITLE"
     case contactLifecycleStageLabels = "CONTACT_LIFECYCLE_STAGE_LABELS"
     case contactListDeclaration = "CONTACT_LIST_DECLARATION"
+    case contactSourceLabels = "CONTACT_SOURCE_LABELS"
     case contentSchemaTypeDefault = "CONTENT_SCHEMA_TYPE_DEFAULT"
     case contentSchemaTypeOptions = "CONTENT_SCHEMA_TYPE_OPTIONS"
     case coreSiteRolePresets = "CORE_SITE_ROLE_PRESETS"
@@ -7012,6 +7324,9 @@ public struct ContractValues: Codable, Hashable, Sendable {
     case duplicateCopies = "DUPLICATE_COPIES"
     case duplicateNameMax = "DUPLICATE_NAME_MAX"
     case duplicateNamePrefix = "DUPLICATE_NAME_PREFIX"
+    case dynamicListMaxCustomClauses = "DYNAMIC_LIST_MAX_CUSTOM_CLAUSES"
+    case dynamicListMaxGroups = "DYNAMIC_LIST_MAX_GROUPS"
+    case dynamicListMaxListReferences = "DYNAMIC_LIST_MAX_LIST_REFERENCES"
     case emailBlockStarterTreesJson = "EMAIL_BLOCK_STARTER_TREES_JSON"
     case emailListQuery = "EMAIL_LIST_QUERY"
     case emailStateLabels = "EMAIL_STATE_LABELS"
@@ -7034,6 +7349,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
     case formListQuery = "FORM_LIST_QUERY"
     case formScopedSubmissionListQuery = "FORM_SCOPED_SUBMISSION_LIST_QUERY"
     case formStatusOptions = "FORM_STATUS_OPTIONS"
+    case freeAiTasteCreditsPerMonth = "FREE_AI_TASTE_CREDITS_PER_MONTH"
     case fulfillmentCarrierChoices = "FULFILLMENT_CARRIER_CHOICES"
     case fulfillmentOtherCarrier = "FULFILLMENT_OTHER_CARRIER"
     case functionBuiltinNames = "FUNCTION_BUILTIN_NAMES"
@@ -7095,6 +7411,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
     case nameTokenMaxPrefix = "NAME_TOKEN_MAX_PREFIX"
     case nativeCampaignSendStatuses = "NATIVE_CAMPAIGN_SEND_STATUSES"
     case nativeContactLifecycleStages = "NATIVE_CONTACT_LIFECYCLE_STAGES"
+    case nativeContactSourceLabels = "NATIVE_CONTACT_SOURCE_LABELS"
     case nativeCreatePermissionReason = "NATIVE_CREATE_PERMISSION_REASON"
     case nativeCreatePlanReason = "NATIVE_CREATE_PLAN_REASON"
     case nativeCreateSiteRoleReason = "NATIVE_CREATE_SITE_ROLE_REASON"
@@ -7135,6 +7452,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
     case oneBoxSearchPath = "ONE_BOX_SEARCH_PATH"
     case oneBoxWorkspacesGroup = "ONE_BOX_WORKSPACES_GROUP"
     case openDisputeClause = "OPEN_DISPUTE_CLAUSE"
+    case openingHoursMaxRows = "OPENING_HOURS_MAX_ROWS"
     case orderChannelLabels = "ORDER_CHANNEL_LABELS"
     case orderChannelOptions = "ORDER_CHANNEL_OPTIONS"
     case orderCourierStateLabels = "ORDER_COURIER_STATE_LABELS"
@@ -7268,6 +7586,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
     case siteListDeclaration = "SITE_LIST_DECLARATION"
     case siteMemberListQuery = "SITE_MEMBER_LIST_QUERY"
     case siteSloganMaxLength = "SITE_SLOGAN_MAX_LENGTH"
+    case siteStyleAuto = "SITE_STYLE_AUTO"
     case siteTemplateShelfBase = "SITE_TEMPLATE_SHELF_BASE"
     case siteTemplateShelfQuery = "SITE_TEMPLATE_SHELF_QUERY"
     case starColors = "STAR_COLORS"

@@ -153,6 +153,8 @@ final class DeepLinkTests: XCTestCase {
     Route(path: "/settings/sso", screen: "core.settings.sso"),
     Route(path: "/admin/orgs", screen: "core.staff.orgs"),
     Route(path: "/admin/orgs/:orgId", screen: "core.staff.org"),
+    Route(path: "/admin/hardware-orders", screen: "commerce.staffHardwareOrders"),
+    Route(path: "/admin/reader-start-up-screen", screen: "commerce.staffReaderSplash"),
   ]
 
   func testEveryStoredLinkShapeOpensThePageItNames() {
@@ -185,7 +187,9 @@ final class DeepLinkTests: XCTestCase {
       // A staff link's `#fragment` names a spot on the page, never part of its id.
       ("/admin/orgs/org-1#site-care", .screen("core.staff.org", ["orgId": "org-1"]), #line),
       ("/admin/orgs#top", .screen("core.staff.orgs", [:]), #line),
-      ("/admin/hardware-orders", .unavailable("/admin/hardware-orders"), #line),
+      // A plugin's staff page opens in the staff scope like core's (AGL-4305).
+      ("/admin/hardware-orders", .screen("commerce.staffHardwareOrders", [:]), #line),
+      ("/admin/reader-start-up-screen", .screen("commerce.staffReaderSplash", [:]), #line),
       ("/acme/hosts/shop/analytics", .unavailable("/acme/hosts/shop/analytics"), #line),
       ("/acme/crm/leads/l1", .screen("crm.lead", ["orgSlug": "acme", "lead": "l1"]), #line),
       ("/acme/crm/leads", .screen("crm.leads", ["orgSlug": "acme"]), #line),

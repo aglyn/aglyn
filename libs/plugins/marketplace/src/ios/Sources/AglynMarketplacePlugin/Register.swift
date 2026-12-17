@@ -20,6 +20,10 @@ public func registerMarketplaceNative(_ r: NativePluginRegistrar) {
       BrowseScreen(context: context)
     }
   }
+  // A publisher's page: who they are and what they have shared (`/marketplace/publisher/{handle}`, AGL-4305).
+  r.screen(marketplacePublisherScreen, title: "Publisher", icon: "person.crop.square") { context, params in
+    PublisherScreen(context: context, segment: params["publisher"] ?? "")
+  }
   r.screen(marketplaceInstalledScreen, title: "Installed", requiresSite: true, icon: "puzzlepiece.extension") { context, _ in
     InstalledScreen(context: context)
   }
@@ -60,6 +64,15 @@ public func registerMarketplaceNative(_ r: NativePluginRegistrar) {
   // names the plugin that fills it.
   r.widget("marketplace.starter-picker", title: "Choose your starter", order: 10, slot: StarterPickerZone.slot) {
     StarterPickerWidget(context: $0)
+  }
+  // The Design Studio, a marketplace plugin, in the apps (AGL-4305): a site's design templates
+  // (`/{org}/hosts/{site}/design-studio`), and Open design and Download print pack under an order line that carries a
+  // design (the console's `orderLine` zone).
+  r.screen(marketplaceDesignStudioScreen, title: "Design Studio", requiresSite: true, icon: "paintpalette") { context, _ in
+    DesignStudioScreen(context: context)
+  }
+  r.widget("marketplace.design-order-line", title: "Design", order: 10, requiresSite: true, slot: "orderLine") {
+    DesignOrderLineWidget(context: $0)
   }
   r.quickAction("marketplace.open", title: "Marketplace", icon: "storefront", order: 60, screen: marketplaceBrowseScreen)
   // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
