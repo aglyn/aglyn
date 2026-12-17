@@ -507,7 +507,7 @@ final class MarketplaceTests: XCTestCase {
       quickActions: ["marketplace.open"],
       deepLinks: [
         "marketplace.listing-page", "marketplace.page", "marketplace.browse-page", "marketplace.installed-page",
-        "marketplace.licences-page", "marketplace.sell-page",
+        "marketplace.licences-page", "marketplace.sell-page", "marketplace.publish.link",
       ])
     let result = NativePluginLoader.load(
       [NativePluginManifestEntry(id: "marketplace", contributes: declared, register: registerMarketplaceNative)], into: registry)
@@ -534,7 +534,7 @@ final class MarketplaceTests: XCTestCase {
       ("/acme/marketplace/installed", .screen("marketplace.installed", org), #line),
       ("/acme/marketplace/licences", .screen("marketplace.licenses", org), #line),
       ("/acme/marketplace", .screen("marketplace.browse", org), #line),
-      ("/acme/marketplace/upload", .unavailable("/acme/marketplace/upload"), #line),
+      ("/acme/marketplace/upload", .screen("marketplace.publish", org), #line),
       ("/acme/marketplace/l1", .screen("marketplace.listing", ["orgSlug": "acme", "listingId": "l1"]), #line),
     ]
     for (link, expected, line) in cases { XCTAssertEqual(registry.resolve(link), expected, link, line: line) }
