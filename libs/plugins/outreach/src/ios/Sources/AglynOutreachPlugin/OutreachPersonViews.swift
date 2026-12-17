@@ -292,7 +292,7 @@ struct OutreachRecordReplyWidget: View {
   private var chosen: FirestoreDocument? { outreachEnrollmentToAnswer(enrollments) }
 
   var body: some View {
-    Group {
+    VStack(spacing: 0) {
       if let chosen, let box = mailbox.document {
         let address = (box.string("sendAs").flatMap { $0.isEmpty ? nil : $0 }) ?? box.string("email") ?? ""
         VStack(alignment: .leading, spacing: AglynSpace.one) {
