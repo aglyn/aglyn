@@ -28,6 +28,16 @@ final class SiteTests: XCTestCase {
     return registry
   }
 
+  /// The site platform registers exactly its rows of the generated link table (`NATIVE_DEEP_LINKS`, AGL-4305), the one
+  /// table the Kotlin kit registers from too.
+  func testThePlatformRegistersTheGeneratedLinkTable() {
+    let registered = Set(registry().deepLinks.map { [$0.pluginID, $0.id, $0.path, $0.screen, $0.scope ?? ""] })
+    let table = Set(
+      ContractValues.shared.nativeDeepLinks.filter { $0.plugin == sitePlatformID }
+        .map { [$0.plugin, $0.id, $0.path, $0.screen, $0.scope?.rawValue ?? ""] })
+    XCTAssertEqual(registered, table)
+  }
+
   private func doc(_ id: String, _ fields: [String: Any]) -> FirestoreDocument {
     FirestoreDocument(id: id, data: fields)
   }

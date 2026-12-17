@@ -12,6 +12,13 @@ public protocol DeepLinkRoute {
   var path: String { get }
   /// The screen id it opens.
   var screen: String { get }
+  /// The console scope (`site`, `workspace` or `staff`) the route is preferred in when another route answers the same
+  /// path (AGL-4305): a site's `/admin` is Site admin, the staff console's `/admin` is Staff › Overview. Nil: any scope.
+  var scope: String? { get }
+}
+
+extension DeepLinkRoute {
+  public var scope: String? { nil }
 }
 
 /// Where a link goes: a registered screen, the Besigner (the only web
@@ -263,7 +270,7 @@ public enum DeepLinks {
       query = [:]
     }
     let scope = splitConsoleScope(path)
-    if let (screen, params) = match(scope.rest, query: query, routes: routes) {
+    if let (screen, params) = match(scope.rest, query: query, routes: routes, scope: scope) {
       var merged = params
       if let org = scope.orgSlug { merged["orgSlug"] = org }
       if let host = scope.hostSlug { merged["hostSlug"] = host }
@@ -272,9 +279,24 @@ public enum DeepLinks {
     return isBesignerPath(raw) ? .besigner(raw) : .unavailable(full)
   }
 
+  /// Whether a link's scope is the one a route is preferred in (`DeepLinkRoute.scope`).
+  public static func scopeFits(_ routeScope: String?, _ link: Scope) -> Bool {
+    switch routeScope {
+    case "staff"?: link.orgSlug == nil
+    case "site"?: link.hostSlug != nil
+    case "workspace"?: link.orgSlug != nil && link.hostSlug == nil
+    default: true
+    }
+  }
+
   /// The registered screen a scoped console path (`/products/orders`, the part after `/{orgSlug}/hosts/{hostSlug}`) and
   /// its query open, with the query, the query keys a pattern binds and the path's params; nil when no route answers it.
-  public static func match(_ rest: String, query: NativeParams, routes: [any DeepLinkRoute]) -> (screen: String, params: NativeParams)? {
+  /// When the link's `scope` is known, a route preferred in that scope wins over one that is not (AGL-4305: the staff
+  /// console's `/admin` is Staff › Overview, a site's is Site admin › General); a route preferred elsewhere still answers
+  /// when nothing else does.
+  public static func match(
+    _ rest: String, query: NativeParams, routes: [any DeepLinkRoute], scope: Scope? = nil
+  ) -> (screen: String, params: NativeParams)? {
     // Most specific pattern first: in a tie in length, the one that needs more of the query, then the one with fewer
     // segments that take any value (`/marketplace/payouts` and `:section(payouts|…)` before `:listingId`).
     let ordered = routes.enumerated().map { (offset: $0.offset, route: $0.element, pattern: RoutePattern($0.element.path)) }
@@ -284,12 +306,15 @@ public enum DeepLinks {
         if a.pattern.openParams != b.pattern.openParams { return a.pattern.openParams < b.pattern.openParams }
         return a.offset < b.offset
       }
-    for (_, route, pattern) in ordered {
-      guard let params = matchPathPattern(pattern.path, rest), let bound = pattern.bind(query) else { continue }
-      var merged = query
-      merged.merge(bound) { _, new in new }
-      merged.merge(params) { _, new in new }
-      return (route.screen, merged)
+    for preferred in scope == nil ? [false] : [true, false] {
+      for (_, route, pattern) in ordered {
+        if preferred, let scope, !scopeFits(route.scope, scope) { continue }
+        guard let params = matchPathPattern(pattern.path, rest), let bound = pattern.bind(query) else { continue }
+        var merged = query
+        merged.merge(bound) { _, new in new }
+        merged.merge(params) { _, new in new }
+        return (route.screen, merged)
+      }
     }
     return nil
   }

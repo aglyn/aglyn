@@ -2225,6 +2225,9 @@
       "subtitle": "Components, layouts, themes, dataset schemas, emails, plugins and the whole site",
       "icon": "square.and.arrow.up|upload",
       "scope": "site",
+      "links": [
+        "/marketplace/upload"
+      ],
       "order": 49,
       "load": {
         "components": {

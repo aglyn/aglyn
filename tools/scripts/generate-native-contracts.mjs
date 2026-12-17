@@ -48,6 +48,7 @@ import {
 import { checkCases, pluginSettingsSpec } from './lib/native-plugin-settings.mjs'
 import { billingEstimateCases, overageCaptionCases } from './lib/native-billing-estimate.mjs'
 import { transferResourcesSpec } from './lib/native-transfer-resources.mjs'
+import { specLinks } from './lib/native-spec-links.mjs'
 import {
   functionCases,
   functionCasesContent,
@@ -178,7 +179,9 @@ async function main() {
   // A value assembled from its module's half and the parts other modules
   // declare (the nav manifest: the core's lists, each plugin's rows), so the
   // core never names a plugin (docs/PACKAGES.md rule 3).
-  for (const [name, { with: assemble, collect = [], parts = [] }] of Object.entries(config.assembled ?? {})) {
+  for (const [name, { with: assemble, collect = [], parts = [], specLinks: withSpecLinks }] of Object.entries(
+    config.assembled ?? {},
+  )) {
     const owner = model.values.find((value) => value.name === name)?.module
     if (!owner) throw new Error(`assembled names ${name}, which no module's values list`)
     const fn = (await load(owner))[assemble]
@@ -189,6 +192,8 @@ async function main() {
       const loaded = await load(part)
       collect.forEach((exportName, index) => gathered[index].push(...(loaded[exportName] ?? [])))
     }
+    // The native link table also takes every spec screen's own links, read from the screen specs (AGL-4305).
+    if (withSpecLinks) gathered.push(specLinks(ROOT))
     values[name] = plainValue(fn(values[name], ...gathered), name)
   }
 

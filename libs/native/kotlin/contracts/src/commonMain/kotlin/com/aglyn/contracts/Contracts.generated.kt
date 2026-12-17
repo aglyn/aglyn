@@ -1610,6 +1610,28 @@ data class NativeCrmPicklist(
 )
 
 @Serializable
+data class NativeLinkRoute(
+    val id: String,
+    val path: String,
+    val plugin: String,
+    val scope: NativeLinkScope? = null,
+    val screen: String,
+    val spec: Boolean? = null,
+)
+
+/** A newer server value decodes as [UNKNOWN], so an older app never fails on it. */
+@Serializable(with = NativeLinkScopeSerializer::class)
+enum class NativeLinkScope(val raw: String) {
+    SITE("site"),
+    STAFF("staff"),
+    WORKSPACE("workspace"),
+    UNKNOWN(""),
+}
+
+internal object NativeLinkScopeSerializer :
+    RawEnumSerializer<NativeLinkScope>("com.aglyn.contracts.NativeLinkScope", NativeLinkScope.entries, NativeLinkScope.UNKNOWN, { it.raw })
+
+@Serializable
 data class NativeNavAction(
     val icon: NativeNavIcon,
     val id: String,
@@ -4414,6 +4436,7 @@ internal data class ContractValuesPart5(
     @SerialName("NATIVE_CRM_REPORT_PERIODS") val nativeCrmReportPeriods: List<String>,
     @SerialName("NATIVE_CRM_TASK_KINDS") val nativeCrmTaskKinds: List<String>,
     @SerialName("NATIVE_CURRENCY_FRACTION_DIGITS") val nativeCurrencyFractionDigits: Map<String, Double>,
+    @SerialName("NATIVE_DEEP_LINKS") val nativeDeepLinks: List<NativeLinkRoute>,
     @SerialName("NATIVE_EMAIL_STATE_STATUSES") val nativeEmailStateStatuses: List<String>,
     @SerialName("NATIVE_NAV_MANIFEST") val nativeNavManifest: NativeNavManifest,
     @SerialName("NATIVE_NAV_SHELL_SCREENS") val nativeNavShellScreens: List<String>,
@@ -4450,11 +4473,11 @@ internal data class ContractValuesPart5(
     @SerialName("ORDER_STATUS_LABELS") val orderStatusLabels: Map<String, String>,
     @SerialName("ORDER_STATUS_OPTIONS") val orderStatusOptions: List<ListFilterOption>,
     @SerialName("ORDERS_TO_SHIP_FILTER_LABEL") val ordersToShipFilterLabel: String,
-    @SerialName("ORDERS_TO_SHIP_FILTER_VALUE") val ordersToShipFilterValue: JsonElement,
 )
 
 @Serializable
 internal data class ContractValuesPart6(
+    @SerialName("ORDERS_TO_SHIP_FILTER_VALUE") val ordersToShipFilterValue: JsonElement,
     @SerialName("ORG_ROLE_GRANTS") val orgRoleGrants: OrgRoleGrants,
     @SerialName("ORG_ROLE_NAMES") val orgRoleNames: List<OrgRoleName>,
     @SerialName("ORG_SUBMISSION_LIST_QUERY") val orgSubmissionListQuery: ListQueryDeclaration,
@@ -4502,11 +4525,11 @@ internal data class ContractValuesPart6(
     @SerialName("POS_HARDWARE_SHOP_TEXT") val posHardwareShopText: PosHardwareShopText,
     @SerialName("POS_HARDWARE_STATUS_LABELS") val posHardwareStatusLabels: Map<String, String>,
     @SerialName("POS_HARDWARE_WAITING_TEXT") val posHardwareWaitingText: PosHardwareWaitingText,
-    @SerialName("POS_KIOSK_CATALOG_LIMIT") val posKioskCatalogLimit: Long,
 )
 
 @Serializable
 internal data class ContractValuesPart7(
+    @SerialName("POS_KIOSK_CATALOG_LIMIT") val posKioskCatalogLimit: Long,
     @SerialName("POS_KIOSK_DONE_SECONDS") val posKioskDoneSeconds: Long,
     @SerialName("POS_KIOSK_IDLE_SECONDS_DEFAULT") val posKioskIdleSecondsDefault: Long,
     @SerialName("POS_KIOSK_IDLE_SECONDS_MAX") val posKioskIdleSecondsMax: Long,
@@ -4554,11 +4577,11 @@ internal data class ContractValuesPart7(
     @SerialName("REFUND_BLOCKED_BY_DISPUTE") val refundBlockedByDispute: String,
     @SerialName("REMINDER_WINDOW_END_HOURS") val reminderWindowEndHours: Long,
     @SerialName("REMINDER_WINDOW_START_HOURS") val reminderWindowStartHours: Long,
-    @SerialName("REPLY_BODY_MAX") val replyBodyMax: Long,
 )
 
 @Serializable
 internal data class ContractValuesPart8(
+    @SerialName("REPLY_BODY_MAX") val replyBodyMax: Long,
     @SerialName("REPLY_SUBJECT_MAX") val replySubjectMax: Long,
     @SerialName("RESERVATION_GUESTS_ROUTE") val reservationGuestsRoute: String,
     @SerialName("RESERVED_SCREEN_ROUTE_SEGMENTS") val reservedScreenRouteSegments: List<String>,
@@ -4606,11 +4629,11 @@ internal data class ContractValuesPart8(
     @SerialName("THEME_ACCENTS") val themeAccents: List<ThemeNamedAccent>,
     @SerialName("THEME_CONSOLE_FIELDS") val themeConsoleFields: List<String>,
     @SerialName("THEME_DARK_RAIL_SEEDS") val themeDarkRailSeeds: Map<String, String>,
-    @SerialName("THEME_DENSITIES") val themeDensities: List<ThemeDensity>,
 )
 
 @Serializable
 internal data class ContractValuesPart9(
+    @SerialName("THEME_DENSITIES") val themeDensities: List<ThemeDensity>,
     @SerialName("THEME_FIGMA_BASE") val themeFigmaBase: ThemeColorsPair,
     @SerialName("THEME_NON_TEXT_CONTRAST") val themeNonTextContrast: Long,
     @SerialName("THEME_PALETTES") val themePalettes: List<ThemePalette>,
@@ -4847,6 +4870,7 @@ class ContractValues internal constructor(
     val nativeCrmReportPeriods: List<String> get() = part5.nativeCrmReportPeriods
     val nativeCrmTaskKinds: List<String> get() = part5.nativeCrmTaskKinds
     val nativeCurrencyFractionDigits: Map<String, Double> get() = part5.nativeCurrencyFractionDigits
+    val nativeDeepLinks: List<NativeLinkRoute> get() = part5.nativeDeepLinks
     val nativeEmailStateStatuses: List<String> get() = part5.nativeEmailStateStatuses
     val nativeNavManifest: NativeNavManifest get() = part5.nativeNavManifest
     val nativeNavShellScreens: List<String> get() = part5.nativeNavShellScreens
@@ -4883,7 +4907,7 @@ class ContractValues internal constructor(
     val orderStatusLabels: Map<String, String> get() = part5.orderStatusLabels
     val orderStatusOptions: List<ListFilterOption> get() = part5.orderStatusOptions
     val ordersToShipFilterLabel: String get() = part5.ordersToShipFilterLabel
-    val ordersToShipFilterValue: JsonElement get() = part5.ordersToShipFilterValue
+    val ordersToShipFilterValue: JsonElement get() = part6.ordersToShipFilterValue
     val orgRoleGrants: OrgRoleGrants get() = part6.orgRoleGrants
     val orgRoleNames: List<OrgRoleName> get() = part6.orgRoleNames
     val orgSubmissionListQuery: ListQueryDeclaration get() = part6.orgSubmissionListQuery
@@ -4931,7 +4955,7 @@ class ContractValues internal constructor(
     val posHardwareShopText: PosHardwareShopText get() = part6.posHardwareShopText
     val posHardwareStatusLabels: Map<String, String> get() = part6.posHardwareStatusLabels
     val posHardwareWaitingText: PosHardwareWaitingText get() = part6.posHardwareWaitingText
-    val posKioskCatalogLimit: Long get() = part6.posKioskCatalogLimit
+    val posKioskCatalogLimit: Long get() = part7.posKioskCatalogLimit
     val posKioskDoneSeconds: Long get() = part7.posKioskDoneSeconds
     val posKioskIdleSecondsDefault: Long get() = part7.posKioskIdleSecondsDefault
     val posKioskIdleSecondsMax: Long get() = part7.posKioskIdleSecondsMax
@@ -4979,7 +5003,7 @@ class ContractValues internal constructor(
     val refundBlockedByDispute: String get() = part7.refundBlockedByDispute
     val reminderWindowEndHours: Long get() = part7.reminderWindowEndHours
     val reminderWindowStartHours: Long get() = part7.reminderWindowStartHours
-    val replyBodyMax: Long get() = part7.replyBodyMax
+    val replyBodyMax: Long get() = part8.replyBodyMax
     val replySubjectMax: Long get() = part8.replySubjectMax
     val reservationGuestsRoute: String get() = part8.reservationGuestsRoute
     val reservedScreenRouteSegments: List<String> get() = part8.reservedScreenRouteSegments
@@ -5027,7 +5051,7 @@ class ContractValues internal constructor(
     val themeAccents: List<ThemeNamedAccent> get() = part8.themeAccents
     val themeConsoleFields: List<String> get() = part8.themeConsoleFields
     val themeDarkRailSeeds: Map<String, String> get() = part8.themeDarkRailSeeds
-    val themeDensities: List<ThemeDensity> get() = part8.themeDensities
+    val themeDensities: List<ThemeDensity> get() = part9.themeDensities
     val themeFigmaBase: ThemeColorsPair get() = part9.themeFigmaBase
     val themeNonTextContrast: Long get() = part9.themeNonTextContrast
     val themePalettes: List<ThemePalette> get() = part9.themePalettes

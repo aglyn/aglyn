@@ -23,6 +23,7 @@ import {
   nativeNavIcon,
   nativeNavRef,
 } from '@aglyn/aglyn/app-utils/native-nav'
+import type { NativeLinkRoute } from '@aglyn/aglyn/app-utils/native-links'
 
 /**
  * The CRM in the native apps' navigation (AGL-3943): the rows this plugin
@@ -88,4 +89,26 @@ function contact(scope: 'org' | 'host', order: number): NativeNavCreateContribut
 export const NATIVE_NAV_CREATE: readonly NativeNavCreateContribution[] = [
   { scope: 'workspace', item: contact('org', 20) },
   { scope: 'site', item: contact('host', 70) },
+]
+
+/**
+ * The console paths this plugin's screens answer in the apps (AGL-4305): both apps register exactly these from the
+ * generated table (`NATIVE_DEEP_LINKS`), and `apps/console/specs/native-link-coverage.spec.ts` holds every console URL to
+ * it. Each id is one `mobile.contributes.deepLinks` names in plugins.config.json.
+ */
+export const NATIVE_NAV_LINKS: readonly NativeLinkRoute[] = [
+  { plugin: 'crm', id: 'crm.page', path: '/crm', screen: 'crm.contacts' },
+  { plugin: 'crm', id: 'crm.legacy-contacts', path: '/contacts', screen: 'crm.contacts' },
+  { plugin: 'crm', id: 'crm.contacts-page', path: '/crm/contacts', screen: 'crm.contacts' },
+  { plugin: 'crm', id: 'crm.leads-page', path: '/crm/leads', screen: 'crm.leads' },
+  { plugin: 'crm', id: 'crm.companies-page', path: '/crm/companies', screen: 'crm.companies' },
+  { plugin: 'crm', id: 'crm.deals-page', path: '/crm/deals', screen: 'crm.deals' },
+  { plugin: 'crm', id: 'crm.tasks-page', path: '/crm/tasks', screen: 'crm.tasks' },
+  { plugin: 'crm', id: 'crm.reports-page', path: '/crm/reports', screen: 'crm.reports' },
+  { plugin: 'crm', id: 'crm.fields-page', path: '/crm/fields', screen: 'crm.fields' },
+  { plugin: 'crm', id: 'crm.settings-page', path: '/crm/settings', screen: 'crm.settings' },
+  { plugin: 'crm', id: 'crm.contact-page', path: '/crm/contacts/:contact', screen: 'crm.contact' },
+  { plugin: 'crm', id: 'crm.lead-page', path: '/crm/leads/:lead', screen: 'crm.lead' },
+  { plugin: 'crm', id: 'crm.company-page', path: '/crm/companies/:company', screen: 'crm.company' },
+  { plugin: 'crm', id: 'crm.deal-page', path: '/crm/deals/:deal', screen: 'crm.deal' },
 ]

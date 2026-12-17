@@ -21,6 +21,28 @@ final class ShellTests: XCTestCase {
     XCTAssertNotNil(registry.screen("redirects.list"))
   }
 
+  /// The app registers exactly the generated link table (`NATIVE_DEEP_LINKS`, AGL-4305), the one table the Kotlin kit
+  /// registers from too and the console's link-coverage spec holds every console URL to; and the store and marketplace
+  /// sections the sidebar already opened open from their links too.
+  func testTheAppRegistersTheGeneratedLinkTable() {
+    let registry = NativePluginRegistry()
+    let entries = [CoreScreens.manifestEntry] + AppModel.platformEntries + NativePluginManifest.entries
+    _ = NativePluginLoader.load(entries, into: registry)
+    let loaded = Set(entries.map(\.id))
+    let registered = Set(registry.deepLinks.map { [$0.pluginID, $0.id, $0.path, $0.screen, $0.scope ?? ""] })
+    let table = Set(
+      ContractValues.shared.nativeDeepLinks.filter { loaded.contains($0.plugin) }
+        .map { [$0.plugin, $0.id, $0.path, $0.screen, $0.scope?.rawValue ?? ""] })
+    XCTAssertEqual(registered, table)
+    let site: NativeParams = ["orgSlug": "acme", "hostSlug": "shop"]
+    XCTAssertEqual(registry.resolve("/acme/hosts/shop/products/promotions"), .screen("commerce.promotions", site))
+    XCTAssertEqual(registry.resolve("/acme/hosts/shop/products/analytics"), .screen("commerce.sales", site))
+    XCTAssertEqual(registry.resolve("/acme/accounting/activity"), .screen("accounting.activity", ["orgSlug": "acme"]))
+    XCTAssertEqual(registry.resolve("/acme/marketplace/upload"), .screen("marketplace.publish", ["orgSlug": "acme"]))
+    XCTAssertEqual(registry.resolve("/admin"), .screen("core.staff.overview", [:]))
+    XCTAssertEqual(registry.resolve("/acme/hosts/shop/admin"), .screen("core.site.general", site))
+  }
+
   func testTheRegistersOrdersZoneHoldsTheDeliveryQueueForThePosAppOnly() {
     let registry = NativePluginRegistry()
     _ = NativePluginLoader.load(NativePluginManifest.entries, into: registry)

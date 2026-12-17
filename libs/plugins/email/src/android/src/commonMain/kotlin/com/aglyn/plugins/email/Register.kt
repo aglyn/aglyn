@@ -19,10 +19,8 @@ fun registerEmailNative(r: NativePluginRegistrar) {
     }
   }
   r.quickAction("email.open", "Emails", "mail", 64, requiresSite = true, screen = EmailSection.MESSAGES.screen)
-  r.deepLink("email.page", path = "/emails", screen = EmailSection.MESSAGES.screen)
-  for (section in EmailSection.entries) r.deepLink("email.${section.key}-page", path = "/emails/${section.key}", screen = section.screen)
-  r.deepLink("email.message-page", path = "/emails/messages/:message", screen = EmailSection.MESSAGES.screen)
-  r.deepLink("email.list-page", path = "/emails/audiences/:list", screen = EmailSection.AUDIENCES.screen)
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
   // The import wizard's steps for a list's members: whether the file may change contacts already held, and the statement of permission.
   SpecScreens.register(EmailScreenJson.files.flatMap { ScreenSpec.parseFile(it) }, r)
 }

@@ -9,6 +9,7 @@ import XCTest
 private struct Route: DeepLinkRoute {
   let path: String
   let screen: String
+  var scope: String? = nil
 }
 
 /// Every way into a place lands where a link to it does (AGL-4059): a link, a universal and an `aglyn://` link, a
@@ -24,7 +25,7 @@ final class NavPathTests: XCTestCase {
   }()
 
   private var routes: [Route] {
-    (Self.fixture["routes"] as? [[String: String]] ?? []).map { Route(path: $0["path"] ?? "", screen: $0["screen"] ?? "") }
+    (Self.fixture["routes"] as? [[String: String]] ?? []).map { Route(path: $0["path"] ?? "", screen: $0["screen"] ?? "", scope: $0["scope"]) }
   }
 
   private var lists: NavPathLists {

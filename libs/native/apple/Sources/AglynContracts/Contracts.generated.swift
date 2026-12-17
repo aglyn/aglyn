@@ -2409,6 +2409,37 @@ public struct NativeCrmPicklist: Codable, Hashable, Sendable {
   }
 }
 
+public struct NativeLinkRoute: Codable, Hashable, Sendable {
+  public var id: String
+  public var path: String
+  public var plugin: String
+  public var scope: NativeLinkScope?
+  public var screen: String
+  public var spec: Bool?
+
+  public init(id: String, path: String, plugin: String, scope: NativeLinkScope? = nil, screen: String, spec: Bool? = nil) {
+    self.id = id
+    self.path = path
+    self.plugin = plugin
+    self.scope = scope
+    self.screen = screen
+    self.spec = spec
+  }
+}
+
+/// A newer server value decodes as `.unknown`, so an older app never fails on it.
+public enum NativeLinkScope: String, Codable, CaseIterable, Hashable, Sendable {
+  case site = "site"
+  case staff = "staff"
+  case workspace = "workspace"
+  case unknown = ""
+
+  public init(from decoder: Decoder) throws {
+    let raw = try decoder.singleValueContainer().decode(String.self)
+    self = Self(rawValue: raw) ?? .unknown
+  }
+}
+
 public struct NativeNavAction: Codable, Hashable, Sendable {
   public var icon: NativeNavIcon
   public var id: String
@@ -6680,6 +6711,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
   public let nativeCrmReportPeriods: [String]
   public let nativeCrmTaskKinds: [String]
   public let nativeCurrencyFractionDigits: [String: Double]
+  public let nativeDeepLinks: [NativeLinkRoute]
   public let nativeEmailStateStatuses: [String]
   public let nativeNavManifest: NativeNavManifest
   public let nativeNavShellScreens: [String]
@@ -7081,6 +7113,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
     case nativeCrmReportPeriods = "NATIVE_CRM_REPORT_PERIODS"
     case nativeCrmTaskKinds = "NATIVE_CRM_TASK_KINDS"
     case nativeCurrencyFractionDigits = "NATIVE_CURRENCY_FRACTION_DIGITS"
+    case nativeDeepLinks = "NATIVE_DEEP_LINKS"
     case nativeEmailStateStatuses = "NATIVE_EMAIL_STATE_STATUSES"
     case nativeNavManifest = "NATIVE_NAV_MANIFEST"
     case nativeNavShellScreens = "NATIVE_NAV_SHELL_SCREENS"

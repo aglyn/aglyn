@@ -112,25 +112,8 @@ public func registerCommerceNative(_ r: NativePluginRegistrar) {
   r.screen(commerceSalesScreen, title: "Sales", requiresSite: true, icon: "chart.bar") { context, _ in
     SalesScreen(context: context)
   }
-  r.deepLink("commerce.orders-page", path: "/products/orders", screen: commerceOrdersScreen)
-  r.deepLink("commerce.products-page", path: "/products", screen: commerceProductsScreen)
-  // The Products page's own address (its Catalog section, where the sidebar and every "Edit product" link land) and one
-  // product on it (`?product=`, the site's edit bar and the page and order links).
-  r.deepLink("commerce.catalog-page", path: "/products/catalog", screen: commerceProductsScreen)
-  r.deepLink("commerce.product-link", path: "/products/catalog?product=:productId", screen: commerceProductScreen)
-  // The console's own addresses for one order or quote (`?order=`, the Orders card and order notices; `?quote=`) and for
-  // the store pages the app has a screen for: returns, one return, shipping and customer notifications (AGL-4215).
-  r.deepLink("commerce.order-link", path: "/products/orders?order=:orderId", screen: commerceOrderScreen)
-  r.deepLink("commerce.quote-link", path: "/products/orders?quote=:quote", screen: commerceQuoteScreen)
-  r.deepLink("commerce.returns-page", path: "/products/returns", screen: "commerce.returns")
-  r.deepLink("commerce.return-link", path: "/products/returns?return=:returnId", screen: "commerce.return")
-  r.deepLink("commerce.shipping-page", path: "/products/shipping", screen: "commerce.settingsShipping")
-  // Products › Point of sale, and the hardware emails' `#pos-hardware` (AGL-4038): the Hardware screen.
-  r.deepLink("commerce.pos-page", path: "/products/pos", screen: commerceHardwareScreen)
-  // The Tap to Pay on iPhone launch push and email (AGL-4061): Card readers, starting Set up Tap to Pay on iPhone when
-  // `setUp=tapToPay` (`TapToPaySetUpScreen.params`). Aglyn POS only: the Aglyn app has no Card readers screen.
-  r.deepLink("commerce.tap-to-pay-link", path: "/products/pos?setUp=:setUp", screen: commerceCardReadersScreen)
-  r.deepLink("commerce.notifications-page", path: "/products/notifications", screen: "commerce.settingsNotifications")
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 
   r.tab("commerce.orders-tab", title: "Orders", icon: "bag", screen: commerceOrdersScreen, order: 100)
   r.tab("commerce.products-tab", title: "Products", icon: "shippingbox", screen: commerceProductsScreen, order: 110)

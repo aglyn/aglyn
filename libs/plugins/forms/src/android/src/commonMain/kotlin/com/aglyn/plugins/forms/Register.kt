@@ -17,6 +17,6 @@ fun registerFormsNative(r: NativePluginRegistrar) {
     FormsScreen(context, initialFormId = params["form"] ?: params["formId"])
   }
   r.quickAction("forms.open", title = "Forms", icon = "dynamic_form", order = 30, requiresSite = true, screen = FORMS_LIST_SCREEN)
-  r.deepLink("forms.page", path = "/forms", screen = FORMS_LIST_SCREEN)
-  r.deepLink("forms.record", path = "/forms/:formId", screen = FORMS_FORM_SCREEN)
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 }
