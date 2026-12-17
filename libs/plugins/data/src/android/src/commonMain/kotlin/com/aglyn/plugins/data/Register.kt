@@ -22,6 +22,6 @@ fun registerDataNative(r: NativePluginRegistrar) {
     if (datasetId == null) DatasetsScreen(context) else SchemaScreen(context, datasetId)
   }
   r.quickAction("data.open", title = "Data", icon = "dataset", order = 40, screen = DATA_DATASETS_SCREEN)
-  // `/data` on a site and `/{org}/data` for the workspace both end here: datasets belong to the workspace.
-  r.deepLink("data.page", path = "/data", screen = DATA_DATASETS_SCREEN)
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 }

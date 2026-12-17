@@ -42,9 +42,8 @@ public func registerInboxNative(_ r: NativePluginRegistrar) {
   }
   r.quickAction("inbox.open", title: "Inbox", icon: "tray", order: 60, screen: inboxSubmissionsScreen, requiresSite: true)
   r.quickAction("inbox.people", title: "Members & leads", icon: "person.2", order: 62, screen: inboxPeopleScreen, requiresSite: true)
-  r.deepLink("inbox.page", path: "/inbox", screen: inboxSubmissionsScreen)
-  r.deepLink("inbox.submissions-page", path: "/inbox/submissions", screen: inboxSubmissionsScreen)
-  r.deepLink("inbox.people-page", path: "/inbox/contacts", screen: inboxPeopleScreen)
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 }
 
 enum InboxSymbols {

@@ -23,6 +23,7 @@ import {
   nativeNavIcon,
   nativeNavRef,
 } from '@aglyn/aglyn/app-utils/native-nav'
+import type { NativeLinkRoute } from '@aglyn/aglyn/app-utils/native-links'
 
 /**
  * Emails in the native apps' navigation (AGL-3943): the rows this plugin
@@ -82,4 +83,21 @@ export const NATIVE_NAV_CREATE: readonly NativeNavCreateContribution[] = [
       console: nativeNavRef('orgPluginSection', '/emails/templates'),
     },
   },
+]
+
+/**
+ * The console paths this plugin's screens answer in the apps (AGL-4305): both apps register exactly these from the
+ * generated table (`NATIVE_DEEP_LINKS`), and `apps/console/specs/native-link-coverage.spec.ts` holds every console URL to
+ * it. Each id is one `mobile.contributes.deepLinks` names in plugins.config.json.
+ */
+export const NATIVE_NAV_LINKS: readonly NativeLinkRoute[] = [
+  { plugin: 'email', id: 'email.page', path: '/emails', screen: 'email.messages' },
+  { plugin: 'email', id: 'email.messages-page', path: '/emails/messages', screen: 'email.messages' },
+  { plugin: 'email', id: 'email.templates-page', path: '/emails/templates', screen: 'email.templates' },
+  { plugin: 'email', id: 'email.audiences-page', path: '/emails/audiences', screen: 'email.audiences' },
+  { plugin: 'email', id: 'email.topics-page', path: '/emails/topics', screen: 'email.topics' },
+  { plugin: 'email', id: 'email.sending-page', path: '/emails/sending', screen: 'email.sending' },
+  { plugin: 'email', id: 'email.suppressions-page', path: '/emails/suppressions', screen: 'email.suppressions' },
+  { plugin: 'email', id: 'email.message-page', path: '/emails/messages/:message', screen: 'email.messages' },
+  { plugin: 'email', id: 'email.list-page', path: '/emails/audiences/:list', screen: 'email.audiences' },
 ]

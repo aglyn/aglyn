@@ -50,9 +50,7 @@ public func registerCrmNative(_ r: NativePluginRegistrar) {
   r.quickAction("crm.open", title: "CRM", icon: "person.2", order: 70, screen: CrmSection.contacts.screen, requiresSite: true)
   r.quickAction("crm.deals-action", title: CrmSection.deals.label, icon: "dollarsign.circle", order: 72, screen: CrmSection.deals.screen, requiresSite: true)
   r.quickAction("crm.tasks-action", title: "Tasks", icon: "checklist", order: 74, screen: CrmSection.tasks.screen, requiresSite: true)
-  r.deepLink("crm.page", path: "/crm", screen: CrmSection.contacts.screen)
-  r.deepLink("crm.legacy-contacts", path: "/contacts", screen: CrmSection.contacts.screen)
-  for section in CrmSection.allCases { r.deepLink("crm.\(section.rawValue)-page", path: "/crm/\(section.rawValue)", screen: section.screen) }
-  for kind in CrmKind.allCases { r.deepLink("crm.\(kind.param)-page", path: "/crm/\(kind.collection)/:\(kind.param)", screen: kind.detailScreen) }
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 }
 

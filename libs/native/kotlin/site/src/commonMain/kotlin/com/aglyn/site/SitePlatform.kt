@@ -68,25 +68,13 @@ fun registerSitePlatformNative(r: NativePluginRegistrar) {
   r.quickAction("site.pages-open", title = "Pages", icon = "description", order = 10, requiresSite = true, screen = SITE_PAGES_SCREEN)
   r.quickAction("site.sites-open", title = "Sites", icon = "public", order = 5, screen = SITE_SITES_SCREEN)
 
-  r.deepLink("site.sites-page", path = "/hosts", screen = SITE_SITES_SCREEN)
-  r.deepLink("site.pages-page", path = "/screens", screen = SITE_PAGES_SCREEN)
-  r.deepLink("site.page-besigner-list", path = "/screens/list", screen = SITE_PAGES_SCREEN)
-  // `/{org}/media` (the workspace library) and `/{org}/hosts/{site}/media` both end in `/media`; the screen reads which from the link's site.
-  r.deepLink("site.media-page", path = "/media", screen = SITE_MEDIA_SCREEN)
-  r.deepLink("site.page-view", path = "/screens/:screenId/versions/:versionId/view", screen = SITE_PAGES_SCREEN)
-  // One page's own address opens Pages on that page (AGL-4215).
-  r.deepLink("site.page-page", path = "/screens/:screenId", screen = SITE_PAGES_SCREEN)
-
   // Components, layouts and templates: the lists and each one's details page;
   // their `/versions/…/besigner` and `/preview` pages stay the Besigner's.
   for (kind in ArtifactKind.entries) {
     r.screen(kind.screen, title = kind.title, requiresSite = true, icon = kind.icon, layout = ScreenLayout.LIST_DETAIL) { context, params ->
       ArtifactsScreen(context, kind, initialId = params["id"])
     }
-    r.deepLink("site.${kind.collection}-page", path = "/${kind.collection}", screen = kind.screen)
-    r.deepLink("site.${kind.singular}-page", path = "/${kind.collection}/:id", screen = kind.screen)
   }
-  r.deepLink("site.layouts-list-page", path = "/layouts/list", screen = ArtifactKind.LAYOUT.screen)
 
   // Setup: its sections (`/setup/seo`, or the old `/setup?tab=hostSeo`), and
   // the site's theme page, which is the Theme section on its own.
@@ -96,17 +84,16 @@ fun registerSitePlatformNative(r: NativePluginRegistrar) {
   r.screen(SITE_THEME_SCREEN, title = "Theme", requiresSite = true, icon = "palette", layout = ScreenLayout.LIST_DETAIL) { context, _ ->
     SetupScreen(context, initialSection = "theme")
   }
-  r.deepLink("site.setup-page", path = "/setup", screen = SITE_SETUP_SCREEN)
-  r.deepLink("site.setup-section-page", path = "/setup/:section", screen = SITE_SETUP_SCREEN)
-  r.deepLink("site.theme-page", path = "/theme", screen = SITE_THEME_SCREEN)
 
   // Content: the collections, one collection's entries, and one entry.
   r.screen(SITE_CONTENT_SCREEN, title = "Content", requiresSite = true, icon = "article", layout = ScreenLayout.LIST_DETAIL) { context, params ->
     ContentScreen(context, initialCollection = params["collectionSlug"], initialEntry = params["entryId"]?.takeIf { it != "new" })
   }
-  r.deepLink("site.content-page", path = "/content", screen = SITE_CONTENT_SCREEN)
-  r.deepLink("site.collection-page", path = "/content/:collectionSlug", screen = SITE_CONTENT_SCREEN)
-  r.deepLink("site.entry-page", path = "/content/:collectionSlug/entries/:entryId", screen = SITE_CONTENT_SCREEN)
+
+  // The console paths the site platform answers: the generated link table (`NATIVE_DEEP_LINKS`, its `SITE_PLATFORM_LINKS`
+  // in native-links.ts), Sites, Pages, Media, Setup, Theme, Content, and the components, layouts and templates lists and
+  // details pages; their `/versions/…/besigner` and `/preview` pages stay the Besigner's.
+  r.declaredDeepLinks()
 }
 
 /** The registration as a manifest row, for the shells to load before the plugins. */

@@ -43,7 +43,8 @@ Site elements, all in the plugin's namespace `aglyn.design-studio`:
 
 - **Design Studio**: the container that ties a product to its template. Everything below sits inside one, inside the store's Product element.
 - **Design Preview**: the live picture of the current side.
-- **Design View Switcher**: front, back, sleeves, walls; one button per view.
+- **Design View Switcher**: front, back, sleeves, walls; one button per view, with an optional All button.
+- **Design Side**: one side with its preview and name, shown with All or its own button.
 - **Design Fields**: the text, number, logo and color inputs for the current side.
 - **Logo Rights**: the shopper confirms they may use the logos they added.
 - **Design Checklist**: what's still missing before the design can go in the cart.
@@ -53,7 +54,7 @@ Site elements, all in the plugin's namespace `aglyn.design-studio`:
 - **Save Design**: keeps a design to finish later.
 - **My Designs**: the shopper's saved designs on this site.
 
-Ready-made layouts: side by side, one column for phones, a whole product designer with Add to cart, and a row of Undo, Start over and Save. They are built from the site's own Grid, Stack and Text elements, so the theme styles them and every part can be changed.
+Ready-made layouts: side by side, one column for phones, a whole product designer with Add to cart, every side at once with All and side buttons, and a row of Undo, Start over and Save. Sample words such as YOURNAME and 123 can show at full strength, so every side looks finished from the start. They are built from the site's own Grid, Stack and Text elements, so the theme styles them and every part can be changed.
 
 Every label, heading and question can be reworded in the settings panel, and every button's style and size picked there; colors and fonts come from the theme.
 

@@ -99,6 +99,12 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
   const [files, setFiles] = useState<Record<string, StudioFile>>({})
   const [recordId, setRecordId] = useState<string | null>(null)
   const [viewId, setViewId] = useState<string | null>(null)
+  const [showingAll, setShowingAll] = useState(true)
+  const pickView = useCallback((id: string) => {
+    setViewId(id)
+    setShowingAll(false)
+  }, [])
+  const showAll = useCallback(() => setShowingAll(true), [])
   const [saving, setSaving] = useState(false)
   const [savedAt, setSavedAt] = useState<number | null>(null)
   const snapshot = useRef<(() => Promise<Blob | null>) | null>(null)
@@ -386,6 +392,7 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
     })
     setRecordId(null)
     setViewId(null)
+    setShowingAll(true)
     setSavedAt(null)
   }, [templateRecord, product, change])
   const started = !!design && (Object.keys(design.values).length > 0 || design.logoRights || !!design.title)
@@ -424,7 +431,9 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
     template,
     views,
     view,
-    setView: setViewId,
+    setView: pickView,
+    showingAll,
+    showAll,
     design,
     setZoneValue,
     setLogoRights,

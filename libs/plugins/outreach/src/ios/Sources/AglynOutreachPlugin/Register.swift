@@ -16,9 +16,6 @@ public func registerOutreachNative(_ r: NativePluginRegistrar) {
     }
   }
   r.widget("outreach.glance", title: "Sequences", icon: "arrow.triangle.branch", order: 76, size: .half) { OutreachGlanceWidget(context: $0) }
-  r.deepLink("outreach.page", path: "/outreach", screen: outreachSequencesScreen)
-  for section in OutreachSection.allCases {
-    r.deepLink("outreach.\(section.rawValue)-page", path: "/outreach/\(section.rawValue)", screen: section.screen)
-  }
-  r.deepLink("outreach.sequence-page", path: "/outreach/sequences/:sequence", screen: outreachSequencesScreen)
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 }

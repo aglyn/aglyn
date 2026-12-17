@@ -1,6 +1,7 @@
 // Copyright 2026 Aglyn LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import AglynContracts
 import AglynCore
 import AglynPluginHost
 import Foundation
@@ -149,6 +150,22 @@ final class ScreenSpecTests: XCTestCase {
       } else {
         XCTFail("/acme/team/u9 did not open the member")
       }
+    }
+  }
+
+  /// The core spec screens register exactly the core's rows of the generated link table (`NATIVE_DEEP_LINKS`, AGL-4305),
+  /// each with the scope its spec names, so a site's `/admin` and the staff console's open their own screens.
+  func testCoreRegistersTheGeneratedLinkTable() {
+    let registry = MainActor.assumeIsolated { NativePluginRegistry() }
+    _ = MainActor.assumeIsolated { NativePluginLoader.load([CoreScreens.manifestEntry], into: registry) }
+    MainActor.assumeIsolated {
+      let registered = Set(registry.deepLinks.map { [$0.pluginID, $0.id, $0.path, $0.screen, $0.scope ?? ""] })
+      let table = Set(
+        ContractValues.shared.nativeDeepLinks.filter { $0.plugin == CoreScreens.pluginID }
+          .map { [$0.plugin, $0.id, $0.path, $0.screen, $0.scope?.rawValue ?? ""] })
+      XCTAssertEqual(registered, table)
+      XCTAssertEqual(registry.resolve("/admin"), .screen("core.staff.overview", [:]))
+      XCTAssertEqual(registry.resolve("/acme/hosts/shop/admin"), .screen("core.site.general", ["orgSlug": "acme", "hostSlug": "shop"]))
     }
   }
 

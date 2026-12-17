@@ -17,11 +17,14 @@
 
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
-import { forwardRef, useEffect, useMemo, useState } from 'react'
+import { createContext, forwardRef, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { liveZones, zoneLettering, type DesignData } from '../model/design'
 import { recolorSvg } from '../model/recolor'
 import { viewArtworkFileId, type DesignChoices, type DesignTemplateData, type DesignView, type DesignZone } from '../model/template'
 import { useStudio, type StudioFile } from './studio-context'
+
+/** The side a Design Side holds, for the previews inside it (AGL-4312). */
+const SideContext = createContext<string | null>(null)
 
 /*==========================================
  * DRAWING A VIEW (AGL-4288): the same layers on the page and on a canvas.
@@ -162,10 +165,12 @@ function ZoneLayer(props: {
   design: DesignData
   files: Record<string, StudioFile>
   showEmpty: boolean
+  /** Sample words at full strength, and no empty logo boxes (AGL-4312). */
+  sample?: boolean
   /** The view's width over its height, so a zone keeps its printed shape. */
   viewAspect: number
 }) {
-  const { zone, design, files, showEmpty, viewAspect } = props
+  const { zone, design, files, showEmpty, sample, viewAspect } = props
   const value = design.values[zone.id]
   const box = {
     position: 'absolute' as const,
@@ -178,7 +183,9 @@ function ZoneLayer(props: {
   }
   if (zone.kind === 'text' || zone.kind === 'number') {
     const typed = value?.text ?? ''
-    const shown = typed || (showEmpty ? zone.placeholder ?? zone.label : '')
+    // Sample words (AGL-4312) are the template's own placeholder only, never
+    // the field's name: "YOURNAME", not "Name on jersey".
+    const shown = typed || (showEmpty ? (sample ? zone.placeholder ?? '' : zone.placeholder ?? zone.label) : '')
     if (!shown) return null
     // An SVG of the box's own printed proportions, so the words fit it at any
     // size. A zone's width and height are fractions of the view, and a view is
@@ -203,7 +210,7 @@ function ZoneLayer(props: {
             {...(drawn.outline
               ? { stroke: drawn.outline, strokeWidth: fontSize * 0.14, strokeLinejoin: 'round' as const, paintOrder: 'stroke' }
               : {})}
-            opacity={typed ? 1 : 0.35}
+            opacity={typed || sample ? 1 : 0.35}
             {...(wide ? { textLength: aspect * 0.96, lengthAdjust: 'spacingAndGlyphs' } : {})}
           >
             {shown}
@@ -215,7 +222,7 @@ function ZoneLayer(props: {
   if (zone.kind === 'logo' || zone.kind === 'image') {
     const ids = value?.fileIds ?? []
     if (!ids.length) {
-      return showEmpty ? <Box sx={{ ...box, border: '1px dashed', borderColor: 'text.disabled', opacity: 0.6 }} /> : null
+      return showEmpty && !sample ? <Box sx={{ ...box, border: '1px dashed', borderColor: 'text.disabled', opacity: 0.6 }} /> : null
     }
     return (
       <Box sx={{ ...box, display: 'flex', gap: '2%' }}>
@@ -244,6 +251,12 @@ export interface DesignPreviewProps {
    * the one in front: several previews then show every side at once (AGL-4301).
    */
   viewName?: string
+  /**
+   * Where nothing is filled in, draw the template's sample words at full
+   * strength in the field's own lettering, and no box for an empty logo
+   * spot: the side looks finished before the shopper types (AGL-4312).
+   */
+  sampleWords?: boolean
   [key: string]: any // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 
@@ -252,11 +265,14 @@ export interface DesignPreviewProps {
  * designed it so far. It also paints the picture the cart and the order show.
  */
 export const DesignPreview = forwardRef<HTMLDivElement, DesignPreviewProps>((props, ref) => {
-  const { showEmptyZones = true, viewName, ...rest } = props
+  const { showEmptyZones = true, viewName, sampleWords = false, ...rest } = props
   const studio = useStudio()
   const template = studio?.template ?? null
   const design = studio?.design ?? null
-  const wanted = typeof viewName === 'string' ? viewName.trim().toLowerCase() : ''
+  // Inside a Design Side, the side it holds unless this preview names its own.
+  const side = useContext(SideContext)
+  const named = typeof viewName === 'string' && viewName.trim() ? viewName : side
+  const wanted = named ? named.trim().toLowerCase() : ''
   const pinned = wanted ? studio?.views.find((entry) => entry.name.trim().toLowerCase() === wanted) ?? null : null
   // A side the shopper's choices hide shows nothing, rather than another side.
   const view = wanted ? pinned : studio?.view ?? null
@@ -285,7 +301,9 @@ export const DesignPreview = forwardRef<HTMLDivElement, DesignPreviewProps>((pro
     )
   }
   // A pinned side the shopper's choices hide takes no room.
-  if (wanted && template && design && !view) return <Box ref={ref} {...rest} />
+  if (wanted && template && design && !view) {
+    return <Box ref={ref} {...rest} sx={[...(Array.isArray(rest['sx']) ? rest['sx'] : [rest['sx']]), { display: 'none' }]} />
+  }
   if (!view || !design || !template) {
     return (
       <Box ref={ref} {...rest} sx={[{ aspectRatio: '4 / 3', bgcolor: 'action.hover', borderRadius: 1, display: 'grid', placeItems: 'center' }, ...(Array.isArray(rest['sx']) ? rest['sx'] : [rest['sx']])]}>
@@ -310,6 +328,7 @@ export const DesignPreview = forwardRef<HTMLDivElement, DesignPreviewProps>((pro
             design={design}
             files={studio.files}
             showEmpty={showEmptyZones}
+            sample={sampleWords}
             viewAspect={view.widthIn / Math.max(view.heightIn, 0.001)}
           />
         ))}
@@ -318,3 +337,40 @@ export const DesignPreview = forwardRef<HTMLDivElement, DesignPreviewProps>((pro
   )
 })
 DesignPreview.displayName = 'AglynDesignPreview'
+
+export interface DesignSideProps {
+  /** The side, by its name on the template ("Back"). */
+  viewName?: string
+  /**
+   * Show only while a View Switcher is on All or on this side. Off, the side
+   * always shows.
+   */
+  followViews?: boolean
+  children?: ReactNode
+  [key: string]: any // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+
+/**
+ * Design Side (AGL-4312): one side of the product and whatever is laid out
+ * with it (its preview, its name, a note), shown and put away together. A
+ * preview inside it shows this side. It takes no room while the shopper's
+ * choices hide the side, or, following the side buttons, while another side
+ * is picked.
+ */
+export const DesignSide = forwardRef<HTMLDivElement, DesignSideProps>((props, ref) => {
+  const { viewName, followViews = true, children, ...rest } = props
+  const studio = useStudio()
+  const wanted = typeof viewName === 'string' ? viewName.trim().toLowerCase() : ''
+  const view = wanted ? studio?.views.find((entry) => entry.name.trim().toLowerCase() === wanted) ?? null : null
+  const ready = !!studio?.template && !!studio?.design
+  const hidden =
+    !!studio && ready && !!wanted && (!view || (followViews && !studio.showingAll && studio.view?.id !== view.id))
+  return (
+    <SideContext.Provider value={wanted ? viewName ?? null : null}>
+      <Box ref={ref} {...rest} sx={[...(Array.isArray(rest['sx']) ? rest['sx'] : [rest['sx']]), hidden ? { display: 'none' } : {}]}>
+        {children}
+      </Box>
+    </SideContext.Provider>
+  )
+})
+DesignSide.displayName = 'AglynDesignSide'

@@ -5043,6 +5043,1297 @@
     "xpf": 0,
     "yer": 0
   },
+  "NATIVE_DEEP_LINKS": [
+    {
+      "id": "site.sites-page",
+      "path": "/hosts",
+      "plugin": "site",
+      "screen": "site.sites"
+    },
+    {
+      "id": "site.pages-page",
+      "path": "/screens",
+      "plugin": "site",
+      "screen": "site.pages"
+    },
+    {
+      "id": "site.page-besigner-list",
+      "path": "/screens/list",
+      "plugin": "site",
+      "screen": "site.pages"
+    },
+    {
+      "id": "site.media-page",
+      "path": "/media",
+      "plugin": "site",
+      "screen": "site.media"
+    },
+    {
+      "id": "site.page-view",
+      "path": "/screens/:screenId/versions/:versionId/view",
+      "plugin": "site",
+      "screen": "site.pages"
+    },
+    {
+      "id": "site.page-page",
+      "path": "/screens/:screenId",
+      "plugin": "site",
+      "screen": "site.pages"
+    },
+    {
+      "id": "site.components-page",
+      "path": "/components",
+      "plugin": "site",
+      "screen": "site.components"
+    },
+    {
+      "id": "site.component-page",
+      "path": "/components/:id",
+      "plugin": "site",
+      "screen": "site.components"
+    },
+    {
+      "id": "site.layouts-page",
+      "path": "/layouts",
+      "plugin": "site",
+      "screen": "site.layouts"
+    },
+    {
+      "id": "site.layout-page",
+      "path": "/layouts/:id",
+      "plugin": "site",
+      "screen": "site.layouts"
+    },
+    {
+      "id": "site.templates-page",
+      "path": "/templates",
+      "plugin": "site",
+      "screen": "site.templates"
+    },
+    {
+      "id": "site.template-page",
+      "path": "/templates/:id",
+      "plugin": "site",
+      "screen": "site.templates"
+    },
+    {
+      "id": "site.layouts-list-page",
+      "path": "/layouts/list",
+      "plugin": "site",
+      "screen": "site.layouts"
+    },
+    {
+      "id": "site.setup-page",
+      "path": "/setup",
+      "plugin": "site",
+      "screen": "site.setup"
+    },
+    {
+      "id": "site.setup-section-page",
+      "path": "/setup/:section",
+      "plugin": "site",
+      "screen": "site.setup"
+    },
+    {
+      "id": "site.theme-page",
+      "path": "/theme",
+      "plugin": "site",
+      "screen": "site.theme"
+    },
+    {
+      "id": "site.content-page",
+      "path": "/content",
+      "plugin": "site",
+      "screen": "site.content"
+    },
+    {
+      "id": "site.collection-page",
+      "path": "/content/:collectionSlug",
+      "plugin": "site",
+      "screen": "site.content"
+    },
+    {
+      "id": "site.entry-page",
+      "path": "/content/:collectionSlug/entries/:entryId",
+      "plugin": "site",
+      "screen": "site.content"
+    },
+    {
+      "id": "bookings.page",
+      "path": "/bookings",
+      "plugin": "bookings",
+      "screen": "bookings.calendar"
+    },
+    {
+      "id": "commerce.orders-page",
+      "path": "/products/orders",
+      "plugin": "commerce",
+      "screen": "commerce.orders"
+    },
+    {
+      "id": "commerce.products-page",
+      "path": "/products",
+      "plugin": "commerce",
+      "screen": "commerce.products"
+    },
+    {
+      "id": "commerce.catalog-page",
+      "path": "/products/catalog",
+      "plugin": "commerce",
+      "screen": "commerce.products"
+    },
+    {
+      "id": "commerce.product-link",
+      "path": "/products/catalog?product=:productId",
+      "plugin": "commerce",
+      "screen": "commerce.product"
+    },
+    {
+      "id": "commerce.order-link",
+      "path": "/products/orders?order=:orderId",
+      "plugin": "commerce",
+      "screen": "commerce.order"
+    },
+    {
+      "id": "commerce.quote-link",
+      "path": "/products/orders?quote=:quote",
+      "plugin": "commerce",
+      "screen": "commerce.quote"
+    },
+    {
+      "id": "commerce.returns-page",
+      "path": "/products/returns",
+      "plugin": "commerce",
+      "screen": "commerce.returns"
+    },
+    {
+      "id": "commerce.return-link",
+      "path": "/products/returns?return=:returnId",
+      "plugin": "commerce",
+      "screen": "commerce.return"
+    },
+    {
+      "id": "commerce.shipping-page",
+      "path": "/products/shipping",
+      "plugin": "commerce",
+      "screen": "commerce.settingsShipping"
+    },
+    {
+      "id": "commerce.pos-page",
+      "path": "/products/pos",
+      "plugin": "commerce",
+      "screen": "commerce.hardware"
+    },
+    {
+      "id": "commerce.tap-to-pay-link",
+      "path": "/products/pos?setUp=:setUp",
+      "plugin": "commerce",
+      "screen": "commerce.card-readers"
+    },
+    {
+      "id": "commerce.notifications-page",
+      "path": "/products/notifications",
+      "plugin": "commerce",
+      "screen": "commerce.settingsNotifications"
+    },
+    {
+      "id": "commerce.analytics-page",
+      "path": "/products/analytics",
+      "plugin": "commerce",
+      "screen": "commerce.sales"
+    },
+    {
+      "id": "crm.page",
+      "path": "/crm",
+      "plugin": "crm",
+      "screen": "crm.contacts"
+    },
+    {
+      "id": "crm.legacy-contacts",
+      "path": "/contacts",
+      "plugin": "crm",
+      "screen": "crm.contacts"
+    },
+    {
+      "id": "crm.contacts-page",
+      "path": "/crm/contacts",
+      "plugin": "crm",
+      "screen": "crm.contacts"
+    },
+    {
+      "id": "crm.leads-page",
+      "path": "/crm/leads",
+      "plugin": "crm",
+      "screen": "crm.leads"
+    },
+    {
+      "id": "crm.companies-page",
+      "path": "/crm/companies",
+      "plugin": "crm",
+      "screen": "crm.companies"
+    },
+    {
+      "id": "crm.deals-page",
+      "path": "/crm/deals",
+      "plugin": "crm",
+      "screen": "crm.deals"
+    },
+    {
+      "id": "crm.tasks-page",
+      "path": "/crm/tasks",
+      "plugin": "crm",
+      "screen": "crm.tasks"
+    },
+    {
+      "id": "crm.reports-page",
+      "path": "/crm/reports",
+      "plugin": "crm",
+      "screen": "crm.reports"
+    },
+    {
+      "id": "crm.fields-page",
+      "path": "/crm/fields",
+      "plugin": "crm",
+      "screen": "crm.fields"
+    },
+    {
+      "id": "crm.settings-page",
+      "path": "/crm/settings",
+      "plugin": "crm",
+      "screen": "crm.settings"
+    },
+    {
+      "id": "crm.contact-page",
+      "path": "/crm/contacts/:contact",
+      "plugin": "crm",
+      "screen": "crm.contact"
+    },
+    {
+      "id": "crm.lead-page",
+      "path": "/crm/leads/:lead",
+      "plugin": "crm",
+      "screen": "crm.lead"
+    },
+    {
+      "id": "crm.company-page",
+      "path": "/crm/companies/:company",
+      "plugin": "crm",
+      "screen": "crm.company"
+    },
+    {
+      "id": "crm.deal-page",
+      "path": "/crm/deals/:deal",
+      "plugin": "crm",
+      "screen": "crm.deal"
+    },
+    {
+      "id": "data.page",
+      "path": "/data",
+      "plugin": "data",
+      "screen": "data.datasets"
+    },
+    {
+      "id": "email.page",
+      "path": "/emails",
+      "plugin": "email",
+      "screen": "email.messages"
+    },
+    {
+      "id": "email.messages-page",
+      "path": "/emails/messages",
+      "plugin": "email",
+      "screen": "email.messages"
+    },
+    {
+      "id": "email.templates-page",
+      "path": "/emails/templates",
+      "plugin": "email",
+      "screen": "email.templates"
+    },
+    {
+      "id": "email.audiences-page",
+      "path": "/emails/audiences",
+      "plugin": "email",
+      "screen": "email.audiences"
+    },
+    {
+      "id": "email.topics-page",
+      "path": "/emails/topics",
+      "plugin": "email",
+      "screen": "email.topics"
+    },
+    {
+      "id": "email.sending-page",
+      "path": "/emails/sending",
+      "plugin": "email",
+      "screen": "email.sending"
+    },
+    {
+      "id": "email.suppressions-page",
+      "path": "/emails/suppressions",
+      "plugin": "email",
+      "screen": "email.suppressions"
+    },
+    {
+      "id": "email.message-page",
+      "path": "/emails/messages/:message",
+      "plugin": "email",
+      "screen": "email.messages"
+    },
+    {
+      "id": "email.list-page",
+      "path": "/emails/audiences/:list",
+      "plugin": "email",
+      "screen": "email.audiences"
+    },
+    {
+      "id": "events-calendar.page",
+      "path": "/events",
+      "plugin": "events-calendar",
+      "screen": "events-calendar.events"
+    },
+    {
+      "id": "forms.page",
+      "path": "/forms",
+      "plugin": "forms",
+      "screen": "forms.list"
+    },
+    {
+      "id": "forms.record",
+      "path": "/forms/:formId",
+      "plugin": "forms",
+      "screen": "forms.form"
+    },
+    {
+      "id": "funnels.page",
+      "path": "/funnels",
+      "plugin": "funnels",
+      "screen": "funnels.list"
+    },
+    {
+      "id": "inbox.page",
+      "path": "/inbox",
+      "plugin": "inbox",
+      "screen": "inbox.submissions"
+    },
+    {
+      "id": "inbox.submissions-page",
+      "path": "/inbox/submissions",
+      "plugin": "inbox",
+      "screen": "inbox.submissions"
+    },
+    {
+      "id": "inbox.people-page",
+      "path": "/inbox/contacts",
+      "plugin": "inbox",
+      "screen": "inbox.people"
+    },
+    {
+      "id": "inbox.campaigns-page",
+      "path": "/inbox/campaigns",
+      "plugin": "inbox",
+      "screen": "marketing.campaigns"
+    },
+    {
+      "id": "logic.page",
+      "path": "/logic",
+      "plugin": "logic",
+      "screen": "logic.page"
+    },
+    {
+      "id": "marketing.page",
+      "path": "/marketing",
+      "plugin": "marketing",
+      "screen": "marketing.overview"
+    },
+    {
+      "id": "marketing.overview-page",
+      "path": "/marketing/overview",
+      "plugin": "marketing",
+      "screen": "marketing.overview"
+    },
+    {
+      "id": "marketing.campaigns-page",
+      "path": "/marketing/campaigns",
+      "plugin": "marketing",
+      "screen": "marketing.campaigns"
+    },
+    {
+      "id": "marketing.conversions-page",
+      "path": "/marketing/conversions",
+      "plugin": "marketing",
+      "screen": "marketing.conversions"
+    },
+    {
+      "id": "marketing.overlays-page",
+      "path": "/marketing/overlays",
+      "plugin": "marketing",
+      "screen": "marketing.overlays"
+    },
+    {
+      "id": "marketing.experiments-page",
+      "path": "/marketing/experiments",
+      "plugin": "marketing",
+      "screen": "marketing.experiments"
+    },
+    {
+      "id": "marketing.campaign-page",
+      "path": "/marketing/campaigns/:campaign",
+      "plugin": "marketing",
+      "screen": "marketing.campaigns"
+    },
+    {
+      "id": "marketplace.page",
+      "path": "/marketplace",
+      "plugin": "marketplace",
+      "screen": "marketplace.browse"
+    },
+    {
+      "id": "marketplace.browse-page",
+      "path": "/marketplace/browse",
+      "plugin": "marketplace",
+      "screen": "marketplace.browse"
+    },
+    {
+      "id": "marketplace.installed-page",
+      "path": "/marketplace/installed",
+      "plugin": "marketplace",
+      "screen": "marketplace.installed"
+    },
+    {
+      "id": "marketplace.licences-page",
+      "path": "/marketplace/licences",
+      "plugin": "marketplace",
+      "screen": "marketplace.licenses"
+    },
+    {
+      "id": "marketplace.sell-page",
+      "path": "/marketplace/:section(profile|listings|payouts|sales)",
+      "plugin": "marketplace",
+      "screen": "marketplace.sell"
+    },
+    {
+      "id": "marketplace.listing-page",
+      "path": "/marketplace/:listingId(!upload)",
+      "plugin": "marketplace",
+      "screen": "marketplace.listing"
+    },
+    {
+      "id": "outreach.page",
+      "path": "/outreach",
+      "plugin": "outreach",
+      "screen": "outreach.sequences"
+    },
+    {
+      "id": "outreach.sequences-page",
+      "path": "/outreach/sequences",
+      "plugin": "outreach",
+      "screen": "outreach.sequences"
+    },
+    {
+      "id": "outreach.mailboxes-page",
+      "path": "/outreach/mailboxes",
+      "plugin": "outreach",
+      "screen": "outreach.mailboxes"
+    },
+    {
+      "id": "outreach.compliance-page",
+      "path": "/outreach/compliance",
+      "plugin": "outreach",
+      "screen": "outreach.compliance"
+    },
+    {
+      "id": "outreach.sequence-page",
+      "path": "/outreach/sequences/:sequence",
+      "plugin": "outreach",
+      "screen": "outreach.sequences"
+    },
+    {
+      "id": "redirects.page",
+      "path": "/redirects",
+      "plugin": "redirects",
+      "screen": "redirects.list"
+    },
+    {
+      "id": "workflows.page",
+      "path": "/automation",
+      "plugin": "workflows",
+      "screen": "workflows.automation"
+    },
+    {
+      "id": "core.account.profile.link",
+      "path": "/manage/user",
+      "plugin": "core",
+      "screen": "core.account.profile",
+      "spec": true
+    },
+    {
+      "id": "core.account.profile.link2",
+      "path": "/manage/user/basic",
+      "plugin": "core",
+      "screen": "core.account.profile",
+      "spec": true
+    },
+    {
+      "id": "core.account.profile.link3",
+      "path": "/manage/user/profile",
+      "plugin": "core",
+      "screen": "core.account.profile",
+      "spec": true
+    },
+    {
+      "id": "core.account.emails.link",
+      "path": "/manage/user/emails",
+      "plugin": "core",
+      "screen": "core.account.emails",
+      "spec": true
+    },
+    {
+      "id": "core.account.security.link",
+      "path": "/manage/user/security",
+      "plugin": "core",
+      "screen": "core.account.security",
+      "spec": true
+    },
+    {
+      "id": "core.account.security.link2",
+      "path": "/manage/user/account",
+      "plugin": "core",
+      "screen": "core.account.security",
+      "spec": true
+    },
+    {
+      "id": "core.account.close.link",
+      "path": "/manage/user/close",
+      "plugin": "core",
+      "screen": "core.account.close",
+      "spec": true
+    },
+    {
+      "id": "core.support.link",
+      "path": "/support",
+      "plugin": "core",
+      "screen": "core.support",
+      "spec": true
+    },
+    {
+      "id": "core.support.link2",
+      "path": "/manage/report-issue",
+      "plugin": "core",
+      "screen": "core.support",
+      "spec": true
+    },
+    {
+      "id": "core.support.tickets.link",
+      "path": "/support/tickets",
+      "plugin": "core",
+      "screen": "core.support.tickets",
+      "spec": true
+    },
+    {
+      "id": "core.support.ticket.link",
+      "path": "/support/tickets/:ticketId",
+      "plugin": "core",
+      "screen": "core.support.ticket",
+      "spec": true
+    },
+    {
+      "id": "core.support.forum.link",
+      "path": "/support/forum",
+      "plugin": "core",
+      "screen": "core.support.forum",
+      "spec": true
+    },
+    {
+      "id": "core.support.thread.link",
+      "path": "/support/forum/:threadId",
+      "plugin": "core",
+      "screen": "core.support.thread",
+      "spec": true
+    },
+    {
+      "id": "core.billing.link",
+      "path": "/billing",
+      "plugin": "core",
+      "screen": "core.billing",
+      "spec": true
+    },
+    {
+      "id": "core.billing.link2",
+      "path": "/billing/plans",
+      "plugin": "core",
+      "screen": "core.billing",
+      "spec": true
+    },
+    {
+      "id": "core.billing.invoices.link",
+      "path": "/billing/invoices",
+      "plugin": "core",
+      "screen": "core.billing.invoices",
+      "spec": true
+    },
+    {
+      "id": "core.billing.usage.link",
+      "path": "/billing/usage",
+      "plugin": "core",
+      "screen": "core.billing.usage",
+      "spec": true
+    },
+    {
+      "id": "core.billing.settings.link",
+      "path": "/billing/settings",
+      "plugin": "core",
+      "screen": "core.billing.settings",
+      "spec": true
+    },
+    {
+      "id": "core.site.general.link",
+      "path": "/admin",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.general",
+      "spec": true
+    },
+    {
+      "id": "core.site.general.link2",
+      "path": "/admin/general",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.general",
+      "spec": true
+    },
+    {
+      "id": "core.site.domain.link",
+      "path": "/admin/domain",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.domain",
+      "spec": true
+    },
+    {
+      "id": "core.site.users.link",
+      "path": "/users",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.users",
+      "spec": true
+    },
+    {
+      "id": "core.site.member.link",
+      "path": "/users/:memberId",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.member",
+      "spec": true
+    },
+    {
+      "id": "core.site.security.link",
+      "path": "/admin/security",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.security",
+      "spec": true
+    },
+    {
+      "id": "core.site.errorPages.link",
+      "path": "/admin/error-pages",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.errorPages",
+      "spec": true
+    },
+    {
+      "id": "core.site.activity.link",
+      "path": "/admin/activity",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.activity",
+      "spec": true
+    },
+    {
+      "id": "core.site.backup.link",
+      "path": "/admin/backup",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.backup",
+      "spec": true
+    },
+    {
+      "id": "core.site.delete.link",
+      "path": "/admin/danger",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.delete",
+      "spec": true
+    },
+    {
+      "id": "core.site.plugins.link",
+      "path": "/admin/plugins",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.plugins",
+      "spec": true
+    },
+    {
+      "id": "core.site.plugin.link",
+      "path": "/admin/plugins/:pluginId",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.plugin",
+      "spec": true
+    },
+    {
+      "id": "core.staff.overview.link",
+      "path": "/admin",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.overview",
+      "spec": true
+    },
+    {
+      "id": "core.staff.overview.link2",
+      "path": "/admin/overview",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.overview",
+      "spec": true
+    },
+    {
+      "id": "core.staff.orgs.link",
+      "path": "/admin/orgs",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.orgs",
+      "spec": true
+    },
+    {
+      "id": "core.staff.org.link",
+      "path": "/admin/orgs/:orgId",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.org",
+      "spec": true
+    },
+    {
+      "id": "core.staff.sites.link",
+      "path": "/admin/sites",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.sites",
+      "spec": true
+    },
+    {
+      "id": "core.staff.site.link",
+      "path": "/admin/sites/:hostId",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.site",
+      "spec": true
+    },
+    {
+      "id": "core.staff.site.link2",
+      "path": "/admin/orgs/:orgId/host/:hostId",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.site",
+      "spec": true
+    },
+    {
+      "id": "core.staff.users.link",
+      "path": "/admin/users",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.users",
+      "spec": true
+    },
+    {
+      "id": "core.staff.user.link",
+      "path": "/admin/users/:uid",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.user",
+      "spec": true
+    },
+    {
+      "id": "core.staff.support.link",
+      "path": "/admin/support",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.support",
+      "spec": true
+    },
+    {
+      "id": "core.staff.abuse.link",
+      "path": "/admin/abuse-reports",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.abuse",
+      "spec": true
+    },
+    {
+      "id": "core.staff.lockdown.link",
+      "path": "/admin/lockdown",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.lockdown",
+      "spec": true
+    },
+    {
+      "id": "core.staff.quarantine.link",
+      "path": "/admin/media-quarantine",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.quarantine",
+      "spec": true
+    },
+    {
+      "id": "core.staff.coupons.link",
+      "path": "/admin/coupons",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.coupons",
+      "spec": true
+    },
+    {
+      "id": "core.staff.revenue.link",
+      "path": "/admin/revenue",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.revenue",
+      "spec": true
+    },
+    {
+      "id": "core.staff.margin.link",
+      "path": "/admin/margin-utilization",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.margin",
+      "spec": true
+    },
+    {
+      "id": "core.staff.emails.link",
+      "path": "/admin/emails",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.emails",
+      "spec": true
+    },
+    {
+      "id": "core.staff.suppressions.link",
+      "path": "/admin/contact-suppressions",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.suppressions",
+      "spec": true
+    },
+    {
+      "id": "core.staff.flags.link",
+      "path": "/admin/flags",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.flags",
+      "spec": true
+    },
+    {
+      "id": "core.staff.health.link",
+      "path": "/admin/health",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.health",
+      "spec": true
+    },
+    {
+      "id": "core.staff.maintenance.link",
+      "path": "/admin/maintenance",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.maintenance",
+      "spec": true
+    },
+    {
+      "id": "core.staff.alerts.link",
+      "path": "/admin/operator-alerts",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.alerts",
+      "spec": true
+    },
+    {
+      "id": "core.staff.audit.link",
+      "path": "/admin/audit",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.audit",
+      "spec": true
+    },
+    {
+      "id": "core.staff.tax.link",
+      "path": "/admin/tax-return",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.tax",
+      "spec": true
+    },
+    {
+      "id": "core.staff.settings.link",
+      "path": "/admin/settings",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.settings",
+      "spec": true
+    },
+    {
+      "id": "core.staff.churn.link",
+      "path": "/admin/churn",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.churn",
+      "spec": true
+    },
+    {
+      "id": "core.staff.marketplaceReports.link",
+      "path": "/admin/marketplace-reports",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.marketplaceReports",
+      "spec": true
+    },
+    {
+      "id": "core.staff.pluginReviews.link",
+      "path": "/admin/plugin-reviews",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.pluginReviews",
+      "spec": true
+    },
+    {
+      "id": "core.staff.pluginReview.link",
+      "path": "/admin/plugin-reviews/:listingId",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.pluginReview",
+      "spec": true
+    },
+    {
+      "id": "core.staff.counterNotice.link",
+      "path": "/admin/abuse-reports/counter-notices/:noticeId",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.counterNotice",
+      "spec": true
+    },
+    {
+      "id": "core.staff.abuseReport.link",
+      "path": "/admin/abuse-reports/:reportId",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.abuseReport",
+      "spec": true
+    },
+    {
+      "id": "core.staff.emailSuppressions.link",
+      "path": "/admin/emails/suppressions",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.emailSuppressions",
+      "spec": true
+    },
+    {
+      "id": "core.team.link",
+      "path": "/team",
+      "plugin": "core",
+      "screen": "core.team",
+      "spec": true
+    },
+    {
+      "id": "core.team.link2",
+      "path": "/team/members",
+      "plugin": "core",
+      "screen": "core.team",
+      "spec": true
+    },
+    {
+      "id": "core.team.member.link",
+      "path": "/team/:uid",
+      "plugin": "core",
+      "screen": "core.team.member",
+      "spec": true
+    },
+    {
+      "id": "core.team.roles.link",
+      "path": "/team/roles",
+      "plugin": "core",
+      "screen": "core.team.roles",
+      "spec": true
+    },
+    {
+      "id": "core.team.activity.link",
+      "path": "/team/activity",
+      "plugin": "core",
+      "screen": "core.team.activity",
+      "spec": true
+    },
+    {
+      "id": "core.settings.data.link",
+      "path": "/settings/data",
+      "plugin": "core",
+      "screen": "core.settings.data",
+      "spec": true
+    },
+    {
+      "id": "core.settings.link",
+      "path": "/settings",
+      "plugin": "core",
+      "screen": "core.settings",
+      "spec": true
+    },
+    {
+      "id": "core.settings.general.link",
+      "path": "/settings/general",
+      "plugin": "core",
+      "screen": "core.settings.general",
+      "spec": true
+    },
+    {
+      "id": "core.settings.profile.link",
+      "path": "/settings/profile",
+      "plugin": "core",
+      "screen": "core.settings.profile",
+      "spec": true
+    },
+    {
+      "id": "core.settings.branding.link",
+      "path": "/settings/branding",
+      "plugin": "core",
+      "screen": "core.settings.branding",
+      "spec": true
+    },
+    {
+      "id": "core.settings.apiKeys.link",
+      "path": "/settings/api-keys",
+      "plugin": "core",
+      "screen": "core.settings.apiKeys",
+      "spec": true
+    },
+    {
+      "id": "core.settings.sso.link",
+      "path": "/settings/sso",
+      "plugin": "core",
+      "screen": "core.settings.sso",
+      "spec": true
+    },
+    {
+      "id": "core.settings.holds.link",
+      "path": "/settings/holds",
+      "plugin": "core",
+      "screen": "core.settings.holds",
+      "spec": true
+    },
+    {
+      "id": "core.settings.privacy.link",
+      "path": "/settings/privacy",
+      "plugin": "core",
+      "screen": "core.settings.privacy",
+      "spec": true
+    },
+    {
+      "id": "core.settings.integrations.link",
+      "path": "/settings/integrations",
+      "plugin": "core",
+      "screen": "core.settings.integrations",
+      "spec": true
+    },
+    {
+      "id": "core.settings.ownership.link",
+      "path": "/settings/ownership",
+      "plugin": "core",
+      "screen": "core.settings.ownership",
+      "spec": true
+    },
+    {
+      "id": "core.settings.delete.link",
+      "path": "/settings/delete",
+      "plugin": "core",
+      "screen": "core.settings.delete",
+      "spec": true
+    },
+    {
+      "id": "core.plugins.link",
+      "path": "/plugins",
+      "plugin": "core",
+      "screen": "core.plugins",
+      "spec": true
+    },
+    {
+      "id": "core.plugins.link2",
+      "path": "/settings/plugins",
+      "plugin": "core",
+      "screen": "core.plugins",
+      "spec": true
+    },
+    {
+      "id": "core.plugin.link",
+      "path": "/plugins/:pluginId",
+      "plugin": "core",
+      "screen": "core.plugin",
+      "spec": true
+    },
+    {
+      "id": "accounting.books.link",
+      "path": "/accounting",
+      "plugin": "accounting",
+      "screen": "accounting.books",
+      "spec": true
+    },
+    {
+      "id": "accounting.books.link2",
+      "path": "/accounting/connection",
+      "plugin": "accounting",
+      "screen": "accounting.books",
+      "spec": true
+    },
+    {
+      "id": "accounting.activity.link",
+      "path": "/accounting/activity",
+      "plugin": "accounting",
+      "screen": "accounting.activity",
+      "spec": true
+    },
+    {
+      "id": "ai.jobs.link",
+      "path": "/ai-jobs",
+      "plugin": "ai",
+      "scope": "site",
+      "screen": "ai.jobs",
+      "spec": true
+    },
+    {
+      "id": "ai.job.link",
+      "path": "/ai-jobs/:jobId",
+      "plugin": "ai",
+      "scope": "site",
+      "screen": "ai.job",
+      "spec": true
+    },
+    {
+      "id": "ai.signals.link",
+      "path": "/admin/assist-signals",
+      "plugin": "ai",
+      "scope": "staff",
+      "screen": "ai.signals",
+      "spec": true
+    },
+    {
+      "id": "commerce.reservations.link",
+      "path": "/products/reservations",
+      "plugin": "commerce",
+      "scope": "site",
+      "screen": "commerce.reservations",
+      "spec": true
+    },
+    {
+      "id": "commerce.subscriptions.link",
+      "path": "/products/subscriptions",
+      "plugin": "commerce",
+      "scope": "site",
+      "screen": "commerce.subscriptions",
+      "spec": true
+    },
+    {
+      "id": "commerce.subscription.link",
+      "path": "/products/subscriptions?subscription=:subscriptionId",
+      "plugin": "commerce",
+      "scope": "site",
+      "screen": "commerce.subscription",
+      "spec": true
+    },
+    {
+      "id": "commerce.promotions.link",
+      "path": "/products/promotions",
+      "plugin": "commerce",
+      "scope": "site",
+      "screen": "commerce.promotions",
+      "spec": true
+    },
+    {
+      "id": "commerce.settingsPayments.link",
+      "path": "/products/payments",
+      "plugin": "commerce",
+      "scope": "site",
+      "screen": "commerce.settingsPayments",
+      "spec": true
+    },
+    {
+      "id": "commerce.settingsCheckout.link",
+      "path": "/products/checkout",
+      "plugin": "commerce",
+      "scope": "site",
+      "screen": "commerce.settingsCheckout",
+      "spec": true
+    },
+    {
+      "id": "commerce.settingsTaxes.link",
+      "path": "/products/taxes",
+      "plugin": "commerce",
+      "scope": "site",
+      "screen": "commerce.settingsTaxes",
+      "spec": true
+    },
+    {
+      "id": "commerce.settingsChannels.link",
+      "path": "/products/channels",
+      "plugin": "commerce",
+      "scope": "site",
+      "screen": "commerce.settingsChannels",
+      "spec": true
+    },
+    {
+      "id": "commerce.settings.link",
+      "path": "/products/integrations",
+      "plugin": "commerce",
+      "scope": "site",
+      "screen": "commerce.settings",
+      "spec": true
+    },
+    {
+      "id": "domains.list.link",
+      "path": "/domains",
+      "plugin": "domains",
+      "screen": "domains.list",
+      "spec": true
+    },
+    {
+      "id": "domains.domain.link",
+      "path": "/domains/:domain",
+      "plugin": "domains",
+      "screen": "domains.domain",
+      "spec": true
+    },
+    {
+      "id": "marketplace.publish.link",
+      "path": "/marketplace/upload",
+      "plugin": "marketplace",
+      "scope": "site",
+      "screen": "marketplace.publish",
+      "spec": true
+    },
+    {
+      "id": "waivers.home.link",
+      "path": "/waivers",
+      "plugin": "waivers",
+      "scope": "site",
+      "screen": "waivers.home",
+      "spec": true
+    },
+    {
+      "id": "waivers.sign.link",
+      "path": "/waivers/sign/:waiverId",
+      "plugin": "waivers",
+      "scope": "site",
+      "screen": "waivers.sign",
+      "spec": true
+    }
+  ],
   "NATIVE_EMAIL_STATE_STATUSES": [
     "ok",
     "undeliverable",

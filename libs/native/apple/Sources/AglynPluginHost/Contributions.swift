@@ -311,6 +311,8 @@ public struct NativeDeepLink: Identifiable, DeepLinkRoute {
   /// A console path pattern, e.g. `/redirects/:redirectId`; the org/site prefix is stripped before matching.
   public let path: String
   public let screen: String
+  /// The console scope it is preferred in when another link answers the same path (`DeepLinkRoute.scope`).
+  public var scope: String? = nil
 }
 
 public enum NativeContributionKind: String, CaseIterable, Sendable {

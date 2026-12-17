@@ -982,6 +982,10 @@
         "ACCOUNT_PHOTO_FIELD"
       ]
     },
+    "libs/aglyn/src/lib/app-utils/native-links.ts": {
+      "types": ["NativeLinkRoute", "NativeLinkScope"],
+      "values": ["NATIVE_DEEP_LINKS"]
+    },
     "libs/aglyn/src/lib/app-utils/native-nav.ts": {
       "types": [
         "NativeNavManifest",
@@ -1172,6 +1176,36 @@
         "NATIVE_NAV_ELSEWHERE",
         "NATIVE_NAV_CREATE"
       ],
+      "parts": [
+        "libs/plugins/accounting/src/lib/native-nav.ts",
+        "libs/plugins/ai/src/lib/native-nav.ts",
+        "libs/plugins/bookings/src/lib/native-nav.ts",
+        "libs/plugins/commerce/src/lib/native-nav.ts",
+        "libs/plugins/crm/src/lib/native-nav.ts",
+        "libs/plugins/data/src/lib/native-nav.ts",
+        "libs/plugins/domains/src/lib/native-nav.ts",
+        "libs/plugins/email/src/lib/native-nav.ts",
+        "libs/plugins/events-calendar/src/lib/native-nav.ts",
+        "libs/plugins/forms/src/lib/native-nav.ts",
+        "libs/plugins/funnels/src/lib/native-nav.ts",
+        "libs/plugins/inbox/src/lib/native-nav.ts",
+        "libs/plugins/logic/src/lib/native-nav.ts",
+        "libs/plugins/marketing/src/lib/native-nav.ts",
+        "libs/plugins/marketplace/src/lib/native-nav.ts",
+        "libs/plugins/outreach/src/lib/native-nav.ts",
+        "libs/plugins/redirects/src/lib/native-nav.ts",
+        "libs/plugins/sms/src/lib/native-nav.ts",
+        "libs/plugins/waivers/src/lib/native-nav.ts",
+        "libs/plugins/workflows/src/lib/native-nav.ts"
+      ]
+    },
+    "NATIVE_DEEP_LINKS": {
+      "$comment": "Every console path the apps answer with a screen (AGL-4305): the site platform's links, each plugin's NATIVE_NAV_LINKS, then every spec screen's links (specLinks), assembled by assembleNativeDeepLinks. Both apps register from it and apps/console/specs/native-link-coverage.spec.ts holds every console URL to it.",
+      "with": "assembleNativeDeepLinks",
+      "collect": [
+        "NATIVE_NAV_LINKS"
+      ],
+      "specLinks": true,
       "parts": [
         "libs/plugins/accounting/src/lib/native-nav.ts",
         "libs/plugins/ai/src/lib/native-nav.ts",

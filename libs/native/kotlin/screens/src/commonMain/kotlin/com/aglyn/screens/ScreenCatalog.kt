@@ -27,6 +27,12 @@ object SpecScreens {
   /** The deep-link ids a spec registers: `<screen id>.link`, `.link2`, … */
   fun linkIds(spec: ScreenSpec): List<String> = spec.links.indices.map { if (it == 0) "${spec.id}.link" else "${spec.id}.link${it + 1}" }
 
+  /**
+   * The console scope a spec's links are preferred in when another link shares the path (AGL-4305): a site screen's
+   * (`/admin` is Site admin › General) or a staff screen's (`/admin` is Staff › Overview); any other spec's answer anywhere.
+   */
+  fun linkScope(spec: ScreenSpec): String? = spec.scope.takeIf { it == "site" || it == "staff" }
+
   /** The id of the widget a spec's `cardSlot` registers. */
   fun cardId(spec: ScreenSpec): String = "${spec.id}.card"
 
@@ -46,7 +52,7 @@ object SpecScreens {
       registrar.screen(spec.id, spec.label, requiresSite = spec.requiresSite, icon = spec.icon) { context, params ->
         SpecScreen(spec, context, params)
       }
-      spec.links.forEachIndexed { index, path -> registrar.deepLink(linkIds(spec)[index], path, spec.id) }
+      spec.links.forEachIndexed { index, path -> registrar.deepLink(linkIds(spec)[index], path, spec.id, linkScope(spec)) }
       spec.cardSlot?.let { slot ->
         registrar.widget(cardId(spec), spec.label, spec.order, requiresSite = spec.requiresSite, slot = slot) { context ->
           SpecCard(spec, registrar.pluginId, context)

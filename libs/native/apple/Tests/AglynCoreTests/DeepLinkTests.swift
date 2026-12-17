@@ -8,6 +8,7 @@ import XCTest
 private struct Route: DeepLinkRoute {
   let path: String
   let screen: String
+  var scope: String? = nil
 }
 
 final class DeepLinkTests: XCTestCase {
@@ -35,6 +36,23 @@ final class DeepLinkTests: XCTestCase {
     XCTAssertNil(DeepLinks.resolve("//evil.example/x", routes: routes))
     XCTAssertNil(DeepLinks.resolve("javascript:alert(1)", routes: routes))
     XCTAssertNil(DeepLinks.consolePath(of: ""))
+  }
+
+  /// A site's Admin and the staff console share `/admin`; each opens in its own scope, whichever registered first (AGL-4305).
+  func testASharedPathOpensTheScreenOfTheLinksOwnScope() {
+    let shared = [
+      Route(path: "/admin", screen: "core.site.general", scope: "site"),
+      Route(path: "/admin/general", screen: "core.site.general", scope: "site"),
+      Route(path: "/admin", screen: "core.staff.overview", scope: "staff"),
+    ]
+    for routes in [shared, shared.reversed()] {
+      XCTAssertEqual(DeepLinks.resolve("/admin", routes: routes), .screen("core.staff.overview", [:]))
+      XCTAssertEqual(
+        DeepLinks.resolve("/acme/hosts/shop/admin", routes: routes),
+        .screen("core.site.general", ["orgSlug": "acme", "hostSlug": "shop"]))
+      // A route preferred elsewhere still answers when nothing in the link's own scope does.
+      XCTAssertEqual(DeepLinks.resolve("/admin/general", routes: routes), .screen("core.site.general", [:]))
+    }
   }
 
   func testTreatsTheConsoleTopLevelSectionsAsUnscoped() {

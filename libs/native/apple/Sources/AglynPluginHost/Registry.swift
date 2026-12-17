@@ -1,6 +1,7 @@
 // Copyright 2026 Aglyn LLC
 // SPDX-License-Identifier: Apache-2.0
 
+import AglynContracts
 import AglynCore
 import Observation
 import SwiftUI
@@ -234,9 +235,17 @@ public final class NativePluginRegistrar {
     }
   }
 
-  public func deepLink(_ id: String, path: String, screen: String) {
+  public func deepLink(_ id: String, path: String, screen: String, scope: String? = nil) {
     admit(.deepLinks, id) {
-      try registry.add(NativeDeepLink(pluginID: pluginID, id: id, path: path, screen: screen))
+      try registry.add(NativeDeepLink(pluginID: pluginID, id: id, path: path, screen: screen, scope: scope))
+    }
+  }
+
+  /// Registers the console paths this plugin answers, as the generated link table declares them (`NATIVE_DEEP_LINKS`,
+  /// each plugin's `NATIVE_NAV_LINKS`; AGL-4305). A spec screen's own links are registered with the spec.
+  public func declaredDeepLinks(_ table: [NativeLinkRoute] = ContractValues.shared.nativeDeepLinks) {
+    for link in table where link.plugin == pluginID && link.spec != true {
+      deepLink(link.id, path: link.path, screen: link.screen, scope: link.scope?.rawValue)
     }
   }
 }

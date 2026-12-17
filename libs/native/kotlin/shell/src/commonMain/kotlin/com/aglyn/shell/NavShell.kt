@@ -878,6 +878,7 @@ private fun titleFor(services: ShellServices, navigator: ShellNavigator, route: 
   is Route.Screen -> named ?: services.registry.screen(route.screenId)?.title ?: "Not found"
   is Route.Besigner -> "Besigner"
   Route.Analytics -> "Analytics"
+  is Route.NotInApp -> "Not in the app"
   Route.Switcher -> "Switch workspace or site"
   Route.NotificationSettings -> "Notifications"
   Route.ThemeSettings -> "Theme"
@@ -919,6 +920,7 @@ private fun ShellBody(
     is Route.Screen -> PluginScreenHost(services, context, route.screenId, route.params, workspace.site != null, onPickSite) { navigator.back() }
     is Route.Besigner -> services.besigner(route.path, { navigator.back() }) { link -> navigator.back(); context.openLink(link) }
     Route.Analytics -> AnalyticsScreen(services, context, navigator::openWeb)
+    is Route.NotInApp -> NotInAppScreen()
     Route.Switcher -> SwitcherScreen(services.workspace, workspace, services.api.origin) { navigator.back() }
     Route.NotificationSettings -> NotificationSettingsScreen(services, uid)
     Route.ThemeSettings -> ThemeSettingsScreen(services, workspace, onWorkspaceColor)
