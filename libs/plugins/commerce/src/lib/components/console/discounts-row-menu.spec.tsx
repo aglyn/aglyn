@@ -125,3 +125,38 @@ describe('the Discounts list rows', () => {
     expect(await screen.findByText('Edit discount')).toBeTruthy()
   })
 })
+
+/** Types into a box one key at a time, each change building on what it shows. */
+const typeKeys = (input: HTMLInputElement, keys: string) => {
+  fireEvent.change(input, { target: { value: '' } })
+  for (const key of keys) fireEvent.change(input, { target: { value: input.value + key } })
+}
+
+describe('the discount editor takes decimals key by key (AGL-4311)', () => {
+  const openSummer = async () => {
+    render(<DiscountsCard hostId="host-1" />)
+    fireEvent.click(screen.getByText(/15% off/))
+    await screen.findByText('Edit discount')
+  }
+
+  it('keeps 12. and then 12.5 in the percent box', async () => {
+    await openSummer()
+    const box = screen.getByLabelText('%') as HTMLInputElement
+    typeKeys(box, '12.')
+    expect(box.value).toBe('12.')
+    typeKeys(box, '12.5')
+    expect(box.value).toBe('12.5')
+  })
+
+  it('keeps 4.99 in the amount off box and 25.50 in the minimum subtotal', async () => {
+    await openSummer()
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Type' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Fixed amount off' }))
+    const off = screen.getByLabelText('$ off') as HTMLInputElement
+    typeKeys(off, '4.99')
+    expect(off.value).toBe('4.99')
+    const minimum = screen.getByLabelText('Min subtotal ($)') as HTMLInputElement
+    typeKeys(minimum, '25.50')
+    expect(minimum.value).toBe('25.50')
+  })
+})

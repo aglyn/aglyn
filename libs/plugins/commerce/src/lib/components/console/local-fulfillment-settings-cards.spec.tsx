@@ -212,4 +212,31 @@ describe('the Local delivery card', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add zone' }))
     expect(screen.queryByLabelText('Matched by')).toBeNull()
   })
+
+  it('takes dollar amounts with cents key by key (AGL-4311)', async () => {
+    const typeKeys = (input: HTMLInputElement, keys: string) => {
+      fireEvent.change(input, { target: { value: '' } })
+      for (const key of keys) fireEvent.change(input, { target: { value: input.value + key } })
+    }
+    render(<LocalDeliverySettingsCard hostId="host-1" />)
+    fireEvent.click(screen.getByLabelText('Deliver orders yourself'))
+    fireEvent.click(screen.getByRole('button', { name: 'Add zone' }))
+    const fee = screen.getByLabelText('Fee ($)') as HTMLInputElement
+    const minimum = screen.getByLabelText('Minimum order ($)') as HTMLInputElement
+    const freeOver = screen.getByLabelText('Free over ($)') as HTMLInputElement
+    typeKeys(fee, '4.')
+    expect(fee.value).toBe('4.')
+    typeKeys(fee, '4.99')
+    typeKeys(minimum, '20.50')
+    typeKeys(freeOver, '0.5')
+    expect([fee.value, minimum.value, freeOver.value]).toEqual(['4.99', '20.50', '0.5'])
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(mockSetDoc).toHaveBeenCalledTimes(1))
+    const [, value] = mockSetDoc.mock.calls[0] as unknown as [string, any]
+    expect(value.localDelivery.zones[0]).toMatchObject({
+      feeCents: 499,
+      minimumCents: 2050,
+      freeOverCents: 50,
+    })
+  })
 })
