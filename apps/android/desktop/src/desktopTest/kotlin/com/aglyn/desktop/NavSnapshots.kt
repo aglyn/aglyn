@@ -37,7 +37,9 @@ fun main() = runBlocking {
   val original = aglyn.accountPrefs.state.value.theme
   fun theme(change: (com.aglyn.contracts.AppThemePrefs) -> com.aglyn.contracts.AppThemePrefs) = aglyn.accountPrefs.setTheme(change(original), deviceOnly = true)
   // "narrow": the desktop window at its narrow end, for the content-edge sweep (Zach 10/19).
-  val sizes = mapOf("phone" to (412 to 892), "tablet" to (1024 to 768), "desktop" to (1440 to 900), "narrow" to (1024 to 720))
+  val sizes = mapOf("phone" to (412 to 892), "tablet" to (1024 to 768), "desktop" to (1440 to 900), "narrow" to (1024 to 720),
+    // "tall": a phone-width screen long enough to show a whole settings page in one picture.
+    "tall" to (412 to 3400))
     .filterKeys { it in (System.getProperty("aglyn.snapshotSizes") ?: "phone,tablet,desktop").split(',') }
   val states: List<Pair<String, suspend (ShellNavigator) -> Unit>> = listOf(
     "site-home" to { nav -> site?.let { aglyn.workspace.selectSite(it) }; nav.select(ShellNavigator.HOME) },
@@ -56,6 +58,8 @@ fun main() = runBlocking {
     "shortcuts" to { nav -> site?.let { aglyn.workspace.selectSite(it) }; nav.select(ShellNavigator.HOME); nav.command = ShellCommand.SHORTCUTS },
     // Phase 4: Theme settings, the marketplace home, and the app in Night, Ocean and Compact.
     "theme-settings" to { nav -> nav.select(ShellNavigator.SETTINGS); nav.push(com.aglyn.shell.Route.ThemeSettings) },
+    // Notification settings, with "Send my daily emails and notifications at" (AGL-4308).
+    "notification-settings" to { nav -> nav.select(ShellNavigator.SETTINGS); nav.push(com.aglyn.shell.Route.NotificationSettings) },
     "marketplace" to { nav -> site?.let { aglyn.workspace.selectSite(it) }; nav.select(NavKeys.of("marketplace.browse")) },
     "theme-night" to { nav -> theme { it.copy(theme = com.aglyn.contracts.AppThemeName.NIGHT) }; site?.let { aglyn.workspace.selectSite(it) }; nav.select(NavKeys.of("commerce.orders")) },
     "theme-ocean" to { nav -> theme { it.copy(theme = com.aglyn.contracts.AppThemeName.OCEAN) }; site?.let { aglyn.workspace.selectSite(it) }; nav.select(NavKeys.of("commerce.orders")) },

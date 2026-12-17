@@ -92,35 +92,13 @@ on:
     # between (AGL-3439), past the row's six-hour grace, so the row went red
     # on `/api/health/crons` and the month's window lost most of its hours.
     # The route stays in the `workflow_dispatch` list for a manual run.
-    # The daily CRM digest (AGL-2619): per org, per member with open work,
-    # one console notification and one email naming their overdue and
-    # due-today tasks and the leads nobody has worked. 13:00 UTC is 08:00
-    # America/Chicago, the zone the route draws "today" in.
-    #
-    # ON THIS RUNNER DELIBERATELY, drift and all. GitHub's best-effort
-    # dispatch is exactly what a morning summary can absorb: an hour late is
-    # still the morning, and a dropped day is a day nobody is reminded — which
-    # is what every day was before this route existed. The route is
-    # idempotent per member per UTC day (`orgs/{orgId}/crmDigests/{day}`), so
-    # a manual re-dispatch after a dropped day sends only what never went.
-    #
-    # NOT in `SCHEDULED_JOBS`, and `scheduled-crons-wiring.spec.ts` says why
-    # by name: a new inventory row reds `/api/health/crons` against TODAY's
-    # fire time the moment the console build is live, before the job has had
-    # a chance to run, and the crons door is what the uptime monitors read.
-    # The route records its beat regardless, so the row can be added once a
-    # beat exists.
-    - cron: '0 13 * * *' # crm-daily-digest — daily 13:00 UTC (08:00 America/Chicago)
-    # The weekly summary (AGL-3867): Mondays 13:00 UTC (08:00 America/Chicago),
-    # the free email that tells each workspace's owners and admins how their
-    # sites did the week before. Here rather than on Cloud Scheduler for the
-    # CRM digest's reasons: an hour of drift is still Monday morning, and the
-    # route is idempotent per person per ISO week
-    # (`orgs/{orgId}/weeklySummaries/{week}`), so a manual re-dispatch after a
-    # dropped Monday sends only what never went. NOT in `SCHEDULED_JOBS` yet,
-    # for the same reason the CRM digest is not: the route beats on every
-    # POST, so the row is added once a beat exists.
-    - cron: '0 13 * * 1' # weekly-summary — Mondays 13:00 UTC (08:00 America/Chicago)
+    # ⛔ The daily CRM digest (AGL-2619) and the weekly summary (AGL-3867)
+    # are NOT here any more; since AGL-4308 they run HOURLY on Cloud Scheduler
+    # as `consoleCrmDailyDigest` and `consoleWeeklySummary`, so each person is
+    # told at the hour they chose in their own time zone. GitHub dispatched
+    # their 13:00 UTC entries seven to eleven hours late, which put the
+    # digests around midnight. Both routes stay in the `workflow_dispatch`
+    # list for a manual run, which their markers keep from sending twice.
     # ⛔ The daily Site Care reconciliation (AGL-3959) is NOT here any more;
     # it runs on Cloud Scheduler as `consoleSiteCareReconcile`. GitHub
     # dispatched this `15 14 * * *` entry seven to eleven hours late every
@@ -374,8 +352,6 @@ jobs:
           DISPATCH_PATH: ${{ github.event.inputs.path }}
         run: |
           case "$FIRED_SCHEDULE" in
-            '0 13 * * *') path=/api/crm/daily-digest ;;
-            '0 13 * * 1') path=/api/admin/weekly-summary ;;
             '0 5 * * 1') path=/api/admin/firestore-export ;;
             '30 5 * * 1') path=/api/admin/reap-plugin-artifacts ;;
             '0 6 * * 1') path=/api/admin/reverify-plugin-versions ;;
