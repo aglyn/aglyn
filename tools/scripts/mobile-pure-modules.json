@@ -54,6 +54,10 @@
       "why": "Reached by crm.ts: a contact's shape and its holder facets."
     },
     {
+      "path": "libs/aglyn/src/lib/app-utils/container-membership.ts",
+      "why": "Reached by dynamic-list-rule.ts: the campaign ids a rule names are normalized as a stored membership (normalizeContainerIds); imports contacts.ts, listed."
+    },
+    {
       "path": "libs/aglyn/src/lib/app-utils/content-authors.ts",
       "why": "Reached by business-profile: pure helpers it reads (AGL-3668)."
     },
@@ -84,6 +88,10 @@
     {
       "path": "libs/aglyn/src/lib/app-utils/duplicate-resource.ts",
       "why": "The activity code a copy writes and the words a reader sees for it (DUPLICATE_ACTIVITY_ACTION_LABELS): the Activity lists name a duplicate in words; no imports."
+    },
+    {
+      "path": "libs/aglyn/src/lib/app-utils/dynamic-list-rule.ts",
+      "why": "An audience's rule (normalizeDynamicListRule, the custom-field operators, the saved-view translation), replayed by the native audience filters (AGL-4305); imports plugin-contact-capture, container-membership, contacts and crm, all listed."
     },
     {
       "path": "libs/aglyn/src/lib/app-utils/element-animation.ts",
@@ -1208,6 +1216,14 @@
     {
       "path": "libs/plugins/fonts/src/lib/picker/site-sample-text.ts",
       "why": "The words a font preview is drawn in (the site's name, search title and description), replayed by the native font picker (AGL-3668); no imports."
+    },
+    {
+      "path": "libs/plugins/marketing/src/lib/model/email-record.ts",
+      "why": "Who an email went to and when (emailAudienceLabel, emailSendTimeMs), read by the template report the native template page replays (AGL-4305); no imports."
+    },
+    {
+      "path": "libs/plugins/marketing/src/lib/model/template-report.ts",
+      "why": "One email template's report over the emails sent from it (templateReport), replayed by the native template page (AGL-4305); imports send-report.ts and email-record.ts, both listed."
     }
   ]
 }

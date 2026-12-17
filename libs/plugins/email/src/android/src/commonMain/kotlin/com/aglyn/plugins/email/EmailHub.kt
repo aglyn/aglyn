@@ -44,6 +44,8 @@ import com.aglyn.core.nowMillis
 import com.aglyn.core.relativeTime
 import com.aglyn.pluginhost.NativePluginContext
 import com.aglyn.pluginhost.PerSiteSection
+import com.aglyn.pluginhost.WorkspaceSiteChoice
+import com.aglyn.pluginhost.atSite
 import com.aglyn.ui.ActionDialog
 import com.aglyn.ui.AglynIcons
 import com.aglyn.ui.AglynListDetail
@@ -95,6 +97,7 @@ enum class EmailSection(val key: String, val label: String, val icon: String) {
   AUDIENCES("audiences", "Audiences", "groups"),
   TOPICS("topics", "Topics", "tag"),
   SENDING("sending", "Sending", "send"),
+  CONSENT_GROUPS("consent-groups", "Consent groups", "link"),
   SUPPRESSIONS("suppressions", "Suppressions", "block");
 
   val screen: String get() = "email.$key"
@@ -258,7 +261,17 @@ data class SendingView(
 
 /** The Emails hub: the console's sections as chips over the chosen one. */
 @Composable
-fun EmailHubScreen(context: NativePluginContext, initialSection: EmailSection, initial: String? = null, composeCampaign: String? = null, composeNew: Boolean = false) {
+fun EmailHubScreen(
+  context: NativePluginContext,
+  initialSection: EmailSection,
+  initial: String? = null,
+  composeCampaign: String? = null,
+  composeNew: Boolean = false,
+  /** Opened from a record's edit address (`…/messages/{id}/edit`, `…/audiences/{id}/edit`): the record opens on its edit. */
+  startEditing: Boolean = false,
+  /** On the workspace's page, the site a link names (`/{org}/emails/suppressions/{hostId}`): that site's section, unpicked. */
+  site: String? = null,
+) {
   val orgId = context.orgId ?: return
   // No site: the workspace's own Emails page. Audiences and topics are the workspace's already; messages, templates,
   // sending and suppressions are each site's own, read a site at a time as the console's workspace page reads them.
@@ -272,25 +285,31 @@ fun EmailHubScreen(context: NativePluginContext, initialSection: EmailSection, i
       { section = EmailSection.valueOf(it) },
       Modifier.padding(horizontal = space(2f), vertical = space(1f)).testTag("email-sections"),
     )
-    if (hostId != null) {
+    val named = site?.let { context.atSite(WorkspaceSiteChoice(it, it, null)) }
+    if (hostId != null || named != null) {
+      val here = named ?: context
+      val hereActions = if (named != null) EmailActions(named, orgId, named.hostId) else actions
       when (section) {
-        EmailSection.MESSAGES -> EmailsScreen(context, initial, composeCampaign, composeNew)
-        EmailSection.TEMPLATES -> TemplatesSection(context, actions, startNew = composeNew)
-        EmailSection.AUDIENCES -> AudiencesSection(context, actions, initial)
+        EmailSection.MESSAGES -> EmailsScreen(here, initial, composeCampaign, composeNew, startEditing)
+        EmailSection.TEMPLATES -> TemplatesSection(here, hereActions, startNew = composeNew)
+        EmailSection.AUDIENCES -> AudiencesSection(context, actions, initial, startEditing)
         EmailSection.TOPICS -> TopicsSection(context, actions)
-        EmailSection.SENDING -> SendingSection(actions)
-        EmailSection.SUPPRESSIONS -> SuppressionsSection(context, actions)
+        EmailSection.SENDING -> SendingSection(hereActions)
+        EmailSection.CONSENT_GROUPS -> if (hostId != null) SiteConsentGroupSection(context) else OrgConsentGroupsSection(context)
+        EmailSection.SUPPRESSIONS -> SuppressionsSection(here, hereActions)
       }
     } else {
       when (section) {
         EmailSection.MESSAGES -> PerSiteSection(context, "messages", "An email is sent as one site. Pick a site to see what it sent, or to write one.") { site ->
-          EmailsScreen(site, initial, composeCampaign, composeNew)
+          EmailsScreen(site, initial, composeCampaign, composeNew, startEditing)
         }
         EmailSection.TEMPLATES -> PerSiteSection(context, "templates", "Each template is one site's design. Pick a site to see its templates.") { site ->
           TemplatesSection(site, EmailActions(site, orgId, site.hostId), startNew = composeNew)
         }
-        EmailSection.AUDIENCES -> AudiencesSection(context, actions, initial)
+        EmailSection.AUDIENCES -> AudiencesSection(context, actions, initial, startEditing)
         EmailSection.TOPICS -> TopicsSection(context, actions)
+        // Consent groups are declared for the workspace, so its page edits them with no site.
+        EmailSection.CONSENT_GROUPS -> OrgConsentGroupsSection(context)
         EmailSection.SENDING -> PerSiteSection(context, "sending", "Each site sends from its own address. Pick a site to set up how it sends.") { site ->
           SendingSection(EmailActions(site, orgId, site.hostId))
         }
@@ -360,7 +379,8 @@ fun TemplatesSection(context: NativePluginContext, actions: EmailActions, startN
         title = row.name,
         supporting = if (row.installed) "Installed" else "Yours",
         icon = AglynIcons.named("drafts"),
-        onClick = { open(row) },
+        // The console's row opens the template's own page; the Besigner is one press from there and from the menu.
+        onClick = { context.navigate("email.template", mapOf("id" to row.id, "hostId" to hostId)) },
         modifier = Modifier.testTag("template-${row.id}"),
         trailing = {
           OverflowMenu(
@@ -408,7 +428,7 @@ data class ListMemberRow(val id: String, val email: String, val name: String?, v
 fun listMemberRowOf(doc: FirestoreDoc) = ListMemberRow(doc.id, doc.string("email") ?: doc.id, doc.string("name"), doc.string("via"), millisOf(doc.data["createdAt"] ?: doc.data["addedAt"]))
 
 @Composable
-fun AudiencesSection(context: NativePluginContext, actions: EmailActions, initial: String?) {
+fun AudiencesSection(context: NativePluginContext, actions: EmailActions, initial: String?, startEditing: Boolean = false) {
   val coroutines = rememberCoroutineScope()
   val list = remember(actions.orgId) { LiveQueryList(context.firestore, coroutines, 25, ::emailListRowOf) }
   var kind by rememberSaveable { mutableStateOf("") }
@@ -445,7 +465,7 @@ fun AudiencesSection(context: NativePluginContext, actions: EmailActions, initia
       }
     },
     detail = { selected ->
-      if (selected == null) SelectionPlaceholder("Pick a list to see who is on it", icon = AglynIcons.named("groups")) else ListDetail(context, actions, selected)
+      if (selected == null) SelectionPlaceholder("Pick a list to see who is on it", icon = AglynIcons.named("groups")) else ListDetail(context, actions, selected, startEditing && selected == initial)
     },
   )
   if (creating) NameSheet("New list", "", "Create", { creating = false }) { actions.createList(it) }
@@ -453,7 +473,7 @@ fun AudiencesSection(context: NativePluginContext, actions: EmailActions, initia
 
 /** One list: its members (search, remove), Add people, rename and delete. */
 @Composable
-fun ListDetail(context: NativePluginContext, actions: EmailActions, listId: String) {
+fun ListDetail(context: NativePluginContext, actions: EmailActions, listId: String, startEditing: Boolean = false) {
   val coroutines = rememberCoroutineScope()
   val doc by remember(listId) { context.firestore.observeDoc("orgs/${actions.orgId}/lists/$listId") }.collectAsState(Live.Loading)
   val members = remember(listId) { LiveQueryList(context.firestore, coroutines, 25, ::listMemberRowOf) }
@@ -461,6 +481,8 @@ fun ListDetail(context: NativePluginContext, actions: EmailActions, listId: Stri
   var asked by rememberSaveable(listId) { mutableStateOf("") }
   var adding by remember { mutableStateOf(false) }
   var renaming by remember { mutableStateOf(false) }
+  var editing by remember { mutableStateOf(false) }
+  var startedEditing by rememberSaveable(listId) { mutableStateOf(false) }
   var deleting by remember { mutableStateOf(false) }
   var removing by remember { mutableStateOf<ListMemberRow?>(null) }
   var notice by remember { mutableStateOf<Pair<String, StatusTone>?>(null) }
@@ -468,6 +490,13 @@ fun ListDetail(context: NativePluginContext, actions: EmailActions, listId: Stri
   val busy = remember { Busy() }
   LaunchedEffect(members, asked) { members.show { limit -> listMembersQuery(actions.orgId, listId, asked, limit) } }
   val row = (doc as? Live.Ready)?.value?.let(::emailListRowOf)
+  // The console's `/emails/audiences/{id}/edit`: the list opens on its settings, once.
+  LaunchedEffect(row != null, startEditing) {
+    if (startEditing && row != null && !startedEditing) {
+      startedEditing = true
+      editing = true
+    }
+  }
   // A deleted list closes its detail.
   CloseWhenGone(if (gone) false else (doc as? Live.Ready)?.let { it.value != null })
   if (gone) {
@@ -484,14 +513,18 @@ fun ListDetail(context: NativePluginContext, actions: EmailActions, listId: Stri
           MenuAction("list-transfer", "Import and export") {
             context.navigate("email.list.transfer", mapOf("list" to listId, "name" to (row?.name ?: "this list"), "resource" to "email.list-members:$listId"))
           },
+          MenuAction("list-edit", "Edit audience") { editing = true },
           MenuAction("rename", "Rename") { renaming = true },
           MenuAction("delete-list", "Delete list", destructive = true) { deleting = true },
         ),
       )
     }
     notice?.let { NoticeBanner(it.first, it.second, Modifier.padding(horizontal = space(2f))) }
-    if (row?.dynamic == true) {
-      NoticeBanner("Everyone the list's rule matches is on it. The rule is edited on the website for now; its members are listed here.", StatusTone.INFO, Modifier.padding(horizontal = space(2f)))
+    // How membership is decided, a live list's filters, and on a fixed list with filters, finding the people they select.
+    (doc as? Live.Ready)?.value?.let { listDoc ->
+      AudienceRulePanel(context, actions, listId, listDoc.data, Modifier.padding(horizontal = space(2f), vertical = space(1f))) {
+        notice = it to StatusTone.SUCCESS
+      }
     }
     SearchField(search, { search = it; if (it.isBlank()) asked = "" }, placeholder = "Search members", modifier = Modifier.padding(horizontal = space(2f), vertical = space(1f)), onSearch = { asked = search })
     val now = remember { nowMillis() }
@@ -520,6 +553,7 @@ fun ListDetail(context: NativePluginContext, actions: EmailActions, listId: Stri
     }
   }
   if (renaming) NameSheet("Rename list", row?.name.orEmpty(), "Save", { renaming = false }) { actions.renameList(listId, it) }
+  if (editing && row != null) ListEditSheet(actions, listId, row.name, row.dynamic, { editing = false }) { notice = "List saved" to StatusTone.SUCCESS }
   if (deleting) ActionDialog(
     title = "Delete list?",
     body = "The list and its memberships go. The people stay in your contacts, and emails already sent keep their reports.",
@@ -610,6 +644,8 @@ fun TopicsSection(context: NativePluginContext, actions: EmailActions) {
             AglynListItem(
               title = topic.name,
               supporting = listOfNotNull(topic.description, if (topic.archived) "Retired" else null).joinToString(" · "),
+              onClick = { context.navigate("email.topic", mapOf("id" to topic.id)) },
+              modifier = Modifier.testTag("topic-${topic.id}"),
               icon = AglynIcons.named("tag"),
               trailing = {
                 OutlinedButton(onClick = {
@@ -766,6 +802,8 @@ fun SendingSection(actions: EmailActions) {
             AglynListItem(
               title = domain,
               supporting = status.replaceFirstChar { it.uppercase() },
+              onClick = { actions.context.navigate("email.sending-domain", mapOf("domain" to domain, "hostId" to (actions.hostId ?: ""))) },
+              modifier = Modifier.testTag("domain-$domain"),
               icon = AglynIcons.named(if (status == "verified") "verified" else "hourglass"),
               trailing = {
                 OverflowMenu(

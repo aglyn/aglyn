@@ -14824,6 +14824,458 @@
         }
       ]
     },
+    "dynamicListDimensionsForCrmView": {
+      "module": "libs/aglyn/src/lib/app-utils/dynamic-list-rule.ts",
+      "cases": [
+        {
+          "args": [
+            []
+          ],
+          "result": {
+            "dimensions": {},
+            "unsupported": []
+          }
+        },
+        {
+          "args": [
+            [
+              {
+                "field": "tags",
+                "op": "isAnyOf",
+                "value": "VIP, wholesale"
+              },
+              {
+                "field": "tags",
+                "op": "contains",
+                "value": "Gold"
+              },
+              {
+                "field": "ownerUid",
+                "op": "equals",
+                "value": "u1"
+              },
+              {
+                "field": "ownerUid",
+                "op": "isAnyOf",
+                "value": "u2,u3"
+              },
+              {
+                "field": "lifecycleStage",
+                "op": "is",
+                "value": "customer"
+              },
+              {
+                "field": "companyId",
+                "op": "equals",
+                "value": "co1"
+              },
+              {
+                "field": "source",
+                "op": "isAnyOf",
+                "value": "form, order"
+              },
+              {
+                "field": "createdAt",
+                "op": "after",
+                "value": "2026-01-01"
+              },
+              {
+                "field": "createdAt",
+                "op": "before",
+                "value": "2026-03-01"
+              },
+              {
+                "field": "ordersCount",
+                "op": ">=",
+                "value": "3"
+              },
+              {
+                "field": "ltvCents",
+                "op": ">",
+                "value": "5000"
+              },
+              {
+                "field": "custom_plan",
+                "op": "contains",
+                "value": "pro"
+              },
+              {
+                "field": "custom_seats",
+                "op": "isEmpty",
+                "value": ""
+              },
+              {
+                "field": "custom_Plan Name",
+                "op": "=",
+                "value": "x"
+              }
+            ]
+          ],
+          "result": {
+            "dimensions": {
+              "behavior": {
+                "ltvCentsAtLeast": 5001,
+                "ordersCountAtLeast": 3
+              },
+              "captureSources": [
+                "form",
+                "order"
+              ],
+              "companyIds": [
+                "co1"
+              ],
+              "createdAfterMs": 1767312000000,
+              "createdBeforeMs": 1772323200000,
+              "custom": [
+                {
+                  "key": "plan",
+                  "op": "contains",
+                  "value": "pro"
+                },
+                {
+                  "key": "seats",
+                  "op": "unset"
+                },
+                {
+                  "key": "plan_name",
+                  "op": "eq",
+                  "value": "x"
+                }
+              ],
+              "lifecycleStages": [
+                "customer"
+              ],
+              "ownerUids": [
+                "u1",
+                "u2",
+                "u3"
+              ],
+              "tags": [
+                "vip",
+                "wholesale",
+                "gold"
+              ]
+            },
+            "unsupported": []
+          }
+        },
+        {
+          "args": [
+            [
+              {
+                "field": "createdAt",
+                "op": "onOrAfter",
+                "value": "2026-02-01"
+              }
+            ]
+          ],
+          "result": {
+            "dimensions": {
+              "createdAfterMs": 1769904000000
+            },
+            "unsupported": []
+          }
+        },
+        {
+          "args": [
+            [
+              {
+                "field": "createdAt",
+                "op": "onOrBefore",
+                "value": "2026-02-01"
+              }
+            ]
+          ],
+          "result": {
+            "dimensions": {
+              "createdBeforeMs": 1769990400000
+            },
+            "unsupported": []
+          }
+        },
+        {
+          "args": [
+            [
+              {
+                "field": "createdAt",
+                "op": "is",
+                "value": "2026-02-01"
+              }
+            ]
+          ],
+          "result": {
+            "dimensions": {
+              "createdAfterMs": 1769904000000,
+              "createdBeforeMs": 1769990400000
+            },
+            "unsupported": []
+          }
+        },
+        {
+          "args": [
+            [
+              {
+                "field": "name",
+                "op": "contains",
+                "value": "a"
+              }
+            ]
+          ],
+          "result": {
+            "dimensions": {},
+            "unsupported": [
+              {
+                "field": "name",
+                "op": "contains",
+                "value": "a"
+              }
+            ]
+          }
+        },
+        {
+          "args": [
+            [
+              {
+                "field": "ltvCents",
+                "op": "<",
+                "value": "100"
+              }
+            ]
+          ],
+          "result": {
+            "dimensions": {},
+            "unsupported": [
+              {
+                "field": "ltvCents",
+                "op": "<",
+                "value": "100"
+              }
+            ]
+          }
+        },
+        {
+          "args": [
+            [
+              {
+                "field": "source",
+                "op": "isAnyOf",
+                "value": "form,waiver"
+              }
+            ]
+          ],
+          "result": {
+            "dimensions": {},
+            "unsupported": [
+              {
+                "field": "source",
+                "op": "isAnyOf",
+                "value": "form,waiver"
+              }
+            ]
+          }
+        },
+        {
+          "args": [
+            [
+              {
+                "field": "lifecycleStage",
+                "op": "isAnyOf",
+                "value": "customer,bogus"
+              }
+            ]
+          ],
+          "result": {
+            "dimensions": {},
+            "unsupported": [
+              {
+                "field": "lifecycleStage",
+                "op": "isAnyOf",
+                "value": "customer,bogus"
+              }
+            ]
+          }
+        },
+        {
+          "args": [
+            [
+              {
+                "field": "createdAt",
+                "op": "isEmpty",
+                "value": ""
+              }
+            ]
+          ],
+          "result": {
+            "dimensions": {},
+            "unsupported": [
+              {
+                "field": "createdAt",
+                "op": "isEmpty",
+                "value": ""
+              }
+            ]
+          }
+        },
+        {
+          "args": [
+            [
+              {
+                "field": "createdAt",
+                "op": "after",
+                "value": "not a date"
+              }
+            ]
+          ],
+          "result": {
+            "dimensions": {},
+            "unsupported": [
+              {
+                "field": "createdAt",
+                "op": "after",
+                "value": "not a date"
+              }
+            ]
+          }
+        },
+        {
+          "args": [
+            [
+              {
+                "field": "custom_",
+                "op": "equals",
+                "value": "x"
+              }
+            ]
+          ],
+          "result": {
+            "dimensions": {},
+            "unsupported": [
+              {
+                "field": "custom_",
+                "op": "equals",
+                "value": "x"
+              }
+            ]
+          }
+        },
+        {
+          "args": [
+            [
+              {
+                "field": "custom_plan",
+                "op": "startsWith",
+                "value": "x"
+              }
+            ]
+          ],
+          "result": {
+            "dimensions": {},
+            "unsupported": [
+              {
+                "field": "custom_plan",
+                "op": "startsWith",
+                "value": "x"
+              }
+            ]
+          }
+        },
+        {
+          "args": [
+            [
+              {
+                "field": "custom_9",
+                "op": "equals",
+                "value": "x"
+              }
+            ]
+          ],
+          "result": {
+            "dimensions": {},
+            "unsupported": [
+              {
+                "field": "custom_9",
+                "op": "equals",
+                "value": "x"
+              }
+            ]
+          }
+        },
+        {
+          "args": [
+            [
+              {
+                "field": "tags",
+                "op": "isAnyOf",
+                "value": " , "
+              }
+            ]
+          ],
+          "result": {
+            "dimensions": {},
+            "unsupported": [
+              {
+                "field": "tags",
+                "op": "isAnyOf",
+                "value": " , "
+              }
+            ]
+          }
+        },
+        {
+          "args": [
+            [
+              {
+                "field": "updatedAt",
+                "op": "after",
+                "value": "2026-01-01"
+              },
+              {
+                "field": "tags",
+                "op": "equals",
+                "value": "a"
+              }
+            ]
+          ],
+          "result": {
+            "dimensions": {
+              "tags": [
+                "a"
+              ]
+            },
+            "unsupported": [
+              {
+                "field": "updatedAt",
+                "op": "after",
+                "value": "2026-01-01"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "dynamicListRuleIsEmpty": {
+      "module": "libs/aglyn/src/lib/app-utils/dynamic-list-rule.ts",
+      "cases": [
+        {
+          "args": [
+            {
+              "sources": []
+            }
+          ],
+          "result": true
+        },
+        {
+          "args": [
+            {
+              "sources": [
+                "leads"
+              ]
+            }
+          ],
+          "result": false
+        }
+      ]
+    },
     "effectiveDatasetModel": {
       "module": "libs/plugins/data/src/lib/model/dataset-model-core.ts",
       "cases": [
@@ -32073,6 +32525,316 @@
               }
             ],
             "sort": null
+          }
+        }
+      ]
+    },
+    "normalizeDynamicListRule": {
+      "module": "libs/aglyn/src/lib/app-utils/dynamic-list-rule.ts",
+      "cases": [
+        {
+          "args": [
+            null
+          ],
+          "result": {
+            "sources": []
+          }
+        },
+        {
+          "args": [
+            {}
+          ],
+          "result": {
+            "sources": []
+          }
+        },
+        {
+          "args": [
+            {
+              "sources": [
+                "contacts",
+                "bogus",
+                "leads",
+                " siteMembers "
+              ],
+              "segmentId": " seg1 ",
+              "viewId": "",
+              "negate": true,
+              "tags": [
+                "vip",
+                " ",
+                "x"
+              ],
+              "captureSources": [
+                "form",
+                "waiver"
+              ],
+              "formNames": [
+                "Contact us"
+              ],
+              "campaignIds": [
+                "c1",
+                "c1",
+                " c2 ",
+                5
+              ],
+              "createdAfterMs": 1700000000000,
+              "createdBeforeMs": "1800000000000",
+              "behavior": {
+                "ordersCountAtLeast": 3,
+                "ltvCentsAtLeast": -5,
+                "lastPurchaseWithinDays": "30",
+                "noPurchaseForDays": null
+              },
+              "engagement": {
+                "openedWithinDays": 7,
+                "clickedWithinDays": 0,
+                "notOpenedForDays": 90.5,
+                "notClickedForDays": "x"
+              },
+              "inListIds": [
+                "a",
+                "b",
+                "c",
+                "d",
+                "e",
+                "f"
+              ],
+              "notInListIds": [
+                "z"
+              ],
+              "ownerUids": [
+                "u1"
+              ],
+              "lifecycleStages": [
+                "customer",
+                "nope"
+              ],
+              "companyIds": [
+                "co1"
+              ],
+              "custom": [
+                {
+                  "key": "Plan Name",
+                  "op": "eq",
+                  "value": " Enterprise "
+                },
+                {
+                  "key": "seats",
+                  "op": "gt",
+                  "value": 10
+                },
+                {
+                  "key": "vip",
+                  "op": "eq",
+                  "value": true
+                },
+                {
+                  "key": "x",
+                  "op": "set",
+                  "value": "ignored"
+                },
+                {
+                  "key": "y",
+                  "op": "contains",
+                  "value": "  "
+                },
+                {
+                  "key": "1bad",
+                  "op": "eq",
+                  "value": "a"
+                },
+                {
+                  "key": "z",
+                  "op": "bogus",
+                  "value": "a"
+                },
+                {
+                  "key": "w",
+                  "op": "lt"
+                },
+                {
+                  "key": "-Due-Date-",
+                  "op": "unset"
+                }
+              ],
+              "engagedWithinDays": 14
+            }
+          ],
+          "result": {
+            "behavior": {
+              "lastPurchaseWithinDays": 30,
+              "noPurchaseForDays": 0,
+              "ordersCountAtLeast": 3
+            },
+            "campaignIds": [
+              "c1",
+              "c2"
+            ],
+            "captureSources": [
+              "form",
+              "waiver"
+            ],
+            "companyIds": [
+              "co1"
+            ],
+            "createdAfterMs": 1700000000000,
+            "createdBeforeMs": 1800000000000,
+            "custom": [
+              {
+                "key": "plan_name",
+                "op": "eq",
+                "value": "Enterprise"
+              },
+              {
+                "key": "seats",
+                "op": "gt",
+                "value": 10
+              },
+              {
+                "key": "vip",
+                "op": "eq",
+                "value": true
+              },
+              {
+                "key": "x",
+                "op": "set"
+              },
+              {
+                "key": "bad",
+                "op": "eq",
+                "value": "a"
+              },
+              {
+                "key": "due_date",
+                "op": "unset"
+              }
+            ],
+            "engagedWithinDays": 14,
+            "engagement": {
+              "clickedWithinDays": 0,
+              "notOpenedForDays": 90.5,
+              "openedWithinDays": 7
+            },
+            "formNames": [
+              "Contact us"
+            ],
+            "inListIds": [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ],
+            "lifecycleStages": [
+              "customer"
+            ],
+            "negate": true,
+            "notInListIds": [
+              "z"
+            ],
+            "ownerUids": [
+              "u1"
+            ],
+            "segmentId": "seg1",
+            "sources": [
+              "contacts",
+              "leads",
+              "siteMembers"
+            ],
+            "tags": [
+              "vip",
+              "x"
+            ]
+          }
+        },
+        {
+          "args": [
+            {
+              "sources": [
+                "formSubmissions"
+              ],
+              "any": [
+                {
+                  "tags": [
+                    "a"
+                  ]
+                },
+                {},
+                {
+                  "negate": true
+                },
+                {
+                  "negate": true,
+                  "behavior": {
+                    "ordersCountAtLeast": 2
+                  }
+                },
+                {
+                  "negate": "yes",
+                  "formNames": [
+                    "F"
+                  ]
+                },
+                null,
+                {
+                  "custom": [
+                    {
+                      "key": "plan",
+                      "op": "neq",
+                      "value": "free"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "result": {
+            "any": [
+              {
+                "tags": [
+                  "a"
+                ]
+              },
+              {
+                "behavior": {
+                  "ordersCountAtLeast": 2
+                },
+                "negate": true
+              },
+              {
+                "formNames": [
+                  "F"
+                ]
+              },
+              {
+                "custom": [
+                  {
+                    "key": "plan",
+                    "op": "neq",
+                    "value": "free"
+                  }
+                ]
+              }
+            ],
+            "sources": [
+              "formSubmissions"
+            ]
+          }
+        },
+        {
+          "args": [
+            {
+              "sources": "contacts",
+              "segmentId": 12,
+              "viewId": " v1 ",
+              "negate": "true"
+            }
+          ],
+          "result": {
+            "segmentId": "12",
+            "sources": [],
+            "viewId": "v1"
           }
         }
       ]
@@ -71572,6 +72334,16 @@
                       },
                       {
                         "console": {
+                          "id": "/emails/consent-groups",
+                          "surface": "hostPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/email-campaigns/overview",
+                        "id": "consent-groups",
+                        "label": "Consent groups",
+                        "screen": "email.consent-groups"
+                      },
+                      {
+                        "console": {
                           "id": "/emails/suppressions",
                           "surface": "hostPluginSection"
                         },
@@ -72099,6 +72871,16 @@
                         "id": "sending",
                         "label": "Sending",
                         "screen": "email.sending"
+                      },
+                      {
+                        "console": {
+                          "id": "/emails/consent-groups",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/email-campaigns/overview",
+                        "id": "consent-groups",
+                        "label": "Consent groups",
+                        "screen": "email.consent-groups"
                       },
                       {
                         "console": {
@@ -73052,6 +73834,16 @@
                         "id": "sending",
                         "label": "Sending",
                         "screen": "email.sending"
+                      },
+                      {
+                        "console": {
+                          "id": "/emails/consent-groups",
+                          "surface": "hostPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/email-campaigns/overview",
+                        "id": "consent-groups",
+                        "label": "Consent groups",
+                        "screen": "email.consent-groups"
                       },
                       {
                         "console": {
@@ -74433,6 +75225,16 @@
                       },
                       {
                         "console": {
+                          "id": "/emails/consent-groups",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/email-campaigns/overview",
+                        "id": "consent-groups",
+                        "label": "Consent groups",
+                        "screen": "email.consent-groups"
+                      },
+                      {
+                        "console": {
                           "id": "/emails/suppressions",
                           "surface": "orgPluginSection"
                         },
@@ -75367,6 +76169,16 @@
                       },
                       {
                         "console": {
+                          "id": "/emails/consent-groups",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/email-campaigns/overview",
+                        "id": "consent-groups",
+                        "label": "Consent groups",
+                        "screen": "email.consent-groups"
+                      },
+                      {
+                        "console": {
                           "id": "/emails/suppressions",
                           "surface": "orgPluginSection"
                         },
@@ -76249,6 +77061,16 @@
                         "id": "sending",
                         "label": "Sending",
                         "screen": "email.sending"
+                      },
+                      {
+                        "console": {
+                          "id": "/emails/consent-groups",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/email-campaigns/overview",
+                        "id": "consent-groups",
+                        "label": "Consent groups",
+                        "screen": "email.consent-groups"
                       },
                       {
                         "console": {
@@ -94413,6 +95235,379 @@
             "o1"
           ],
           "result": "org:o1"
+        }
+      ]
+    },
+    "templateReport": {
+      "module": "libs/plugins/marketing/src/lib/model/template-report.ts",
+      "cases": [
+        {
+          "args": [
+            []
+          ],
+          "result": {
+            "audiences": [],
+            "bounced": 0,
+            "caveats": [
+              {
+                "id": "no-campaigns",
+                "message": "This design has never been sent, so there is nothing to measure."
+              }
+            ],
+            "clicks": 0,
+            "complained": 0,
+            "delivered": null,
+            "lastSentAtMs": null,
+            "opens": 0,
+            "rates": {
+              "bounce": null,
+              "click": null,
+              "clickToOpen": null,
+              "complaint": null,
+              "delivery": null,
+              "open": null,
+              "unsubscribe": null
+            },
+            "recipients": 0,
+            "sent": 0,
+            "sentCampaigns": 0,
+            "totalCampaigns": 0,
+            "uniqueClicks": null,
+            "uniqueOpens": null,
+            "unsubscribes": 0
+          }
+        },
+        {
+          "args": [
+            [
+              {
+                "campaignId": "c1",
+                "subject": "S c1",
+                "sentAtMs": null,
+                "status": "scheduled",
+                "audience": "leads",
+                "stats": null
+              }
+            ]
+          ],
+          "result": {
+            "audiences": [],
+            "bounced": 0,
+            "caveats": [
+              {
+                "id": "no-campaigns",
+                "message": "No campaign using this design has been sent yet, so there is nothing to measure. The campaigns below are scheduled or were canceled before they went out."
+              }
+            ],
+            "clicks": 0,
+            "complained": 0,
+            "delivered": null,
+            "lastSentAtMs": null,
+            "opens": 0,
+            "rates": {
+              "bounce": null,
+              "click": null,
+              "clickToOpen": null,
+              "complaint": null,
+              "delivery": null,
+              "open": null,
+              "unsubscribe": null
+            },
+            "recipients": 0,
+            "sent": 0,
+            "sentCampaigns": 0,
+            "totalCampaigns": 1,
+            "uniqueClicks": null,
+            "uniqueOpens": null,
+            "unsubscribes": 0
+          }
+        },
+        {
+          "args": [
+            [
+              {
+                "campaignId": "c1",
+                "subject": "S c1",
+                "sentAtMs": 1700000000000,
+                "status": "sent",
+                "audience": "list",
+                "listId": "l1",
+                "listName": "Regulars",
+                "stats": {
+                  "sent": 1000,
+                  "recipients": 1100,
+                  "delivered": 980,
+                  "opens": 700,
+                  "uniqueOpens": 420,
+                  "clicks": 90,
+                  "uniqueClicks": 60,
+                  "bounced": 20,
+                  "complained": 1,
+                  "unsubscribes": 4,
+                  "clickTracked": true
+                }
+              },
+              {
+                "campaignId": "c2",
+                "subject": "S c2",
+                "sentAtMs": 1700000100000,
+                "status": "sent",
+                "audience": "list",
+                "listId": "l1",
+                "listName": "",
+                "stats": {
+                  "sent": 50,
+                  "recipients": 50,
+                  "opens": 3,
+                  "audienceSizeTruncated": true
+                }
+              },
+              {
+                "campaignId": "c3",
+                "subject": "S c3",
+                "sentAtMs": 1700000200000,
+                "status": "sent",
+                "audience": "leads",
+                "stats": {
+                  "sent": 200,
+                  "recipients": 210,
+                  "delivered": 190,
+                  "uniqueOpens": 40,
+                  "bounced": 10,
+                  "complained": 2,
+                  "unsubscribes": 1
+                }
+              },
+              {
+                "campaignId": "c4",
+                "subject": "S c4",
+                "sentAtMs": null,
+                "status": "canceled",
+                "audience": "members",
+                "stats": null
+              },
+              {
+                "campaignId": "c5",
+                "subject": "S c5",
+                "sentAtMs": 1700000300000,
+                "status": "sent",
+                "audience": "list",
+                "stats": {
+                  "sent": 5
+                }
+              }
+            ],
+            true
+          ],
+          "result": {
+            "audiences": [
+              {
+                "addressed": 1150,
+                "campaigns": 2,
+                "id": "list:l1",
+                "label": "Regulars"
+              },
+              {
+                "addressed": 210,
+                "campaigns": 1,
+                "id": "leads",
+                "label": "All leads"
+              }
+            ],
+            "bounced": 30,
+            "caveats": [
+              {
+                "id": "delivery-partial",
+                "message": "2 of 4 campaigns using this design recorded no delivery events, so they are left out of every rate taken over delivered — open, click, complaint and unsubscribe. Their counts are still included above."
+              },
+              {
+                "id": "click-tracking-partial",
+                "message": "1 of these campaigns did not record carrying an HTML part. Click tracking rewrites links in the HTML, so those sends report zero clicks whatever recipients did, and they are left out of the click rates rather than counted as sends nobody clicked."
+              },
+              {
+                "id": "campaigns-truncated",
+                "message": "This design has been used by more campaigns than one read returns, so every total here is a floor — the real figures are at least this large."
+              },
+              {
+                "id": "audience-truncated",
+                "message": "At least one of these sends stopped audience resolution at its read ceiling, so the audience figures it contributed are floors."
+              }
+            ],
+            "clicks": 90,
+            "complained": 3,
+            "delivered": 1170,
+            "lastSentAtMs": 1700000300000,
+            "opens": 703,
+            "rates": {
+              "bounce": {
+                "denominator": 1255,
+                "denominatorLabel": "sent across 4 campaigns",
+                "numerator": 30,
+                "value": 0.02390438247011952
+              },
+              "click": {
+                "denominator": 980,
+                "denominatorLabel": "delivered across 1 of 4 campaigns",
+                "numerator": 60,
+                "value": 0.061224489795918366
+              },
+              "clickToOpen": {
+                "denominator": 420,
+                "denominatorLabel": "unique openers across 1 of 4 campaigns",
+                "numerator": 60,
+                "value": 0.14285714285714285
+              },
+              "complaint": {
+                "denominator": 1170,
+                "denominatorLabel": "delivered across 2 of 4 campaigns",
+                "numerator": 3,
+                "value": 0.002564102564102564
+              },
+              "delivery": {
+                "denominator": 1200,
+                "denominatorLabel": "sent across 2 of 4 campaigns",
+                "numerator": 1170,
+                "value": 0.975
+              },
+              "open": {
+                "denominator": 1170,
+                "denominatorLabel": "delivered across 2 of 4 campaigns",
+                "numerator": 460,
+                "value": 0.39316239316239315
+              },
+              "unsubscribe": {
+                "denominator": 1170,
+                "denominatorLabel": "delivered across 2 of 4 campaigns",
+                "numerator": 5,
+                "value": 0.004273504273504274
+              }
+            },
+            "recipients": 1360,
+            "sent": 1255,
+            "sentCampaigns": 4,
+            "totalCampaigns": 5,
+            "uniqueClicks": 60,
+            "uniqueOpens": 460,
+            "unsubscribes": 5
+          }
+        },
+        {
+          "args": [
+            [
+              {
+                "campaignId": "c1",
+                "subject": "S c1",
+                "sentAtMs": 1700000000000,
+                "status": "sent",
+                "audience": "members",
+                "stats": {
+                  "sent": 1000,
+                  "recipients": 1100,
+                  "delivered": 980,
+                  "opens": 700,
+                  "uniqueOpens": 420,
+                  "clicks": 90,
+                  "uniqueClicks": 60,
+                  "bounced": 20,
+                  "complained": 1,
+                  "unsubscribes": 4,
+                  "clickTracked": true
+                }
+              },
+              {
+                "campaignId": "c2",
+                "subject": "S c2",
+                "sentAtMs": 1700000100000,
+                "status": "sent",
+                "audience": "list",
+                "listId": "l2",
+                "listName": "",
+                "stats": {
+                  "sent": 10,
+                  "recipients": 12,
+                  "delivered": 10,
+                  "uniqueOpens": 5,
+                  "uniqueClicks": 1,
+                  "clickTracked": true
+                }
+              }
+            ]
+          ],
+          "result": {
+            "audiences": [
+              {
+                "addressed": 1100,
+                "campaigns": 1,
+                "id": "members",
+                "label": "All site members"
+              },
+              {
+                "addressed": 12,
+                "campaigns": 1,
+                "id": "list:l2",
+                "label": "A list this send did not name",
+                "unnamed": true
+              }
+            ],
+            "bounced": 20,
+            "caveats": [],
+            "clicks": 90,
+            "complained": 1,
+            "delivered": 990,
+            "lastSentAtMs": 1700000100000,
+            "opens": 700,
+            "rates": {
+              "bounce": {
+                "denominator": 1010,
+                "denominatorLabel": "sent across 2 campaigns",
+                "numerator": 20,
+                "value": 0.019801980198019802
+              },
+              "click": {
+                "denominator": 990,
+                "denominatorLabel": "delivered across 2 campaigns",
+                "numerator": 61,
+                "value": 0.06161616161616162
+              },
+              "clickToOpen": {
+                "denominator": 425,
+                "denominatorLabel": "unique openers across 2 campaigns",
+                "numerator": 61,
+                "value": 0.14352941176470588
+              },
+              "complaint": {
+                "denominator": 990,
+                "denominatorLabel": "delivered across 2 campaigns",
+                "numerator": 1,
+                "value": 0.00101010101010101
+              },
+              "delivery": {
+                "denominator": 1010,
+                "denominatorLabel": "sent across 2 campaigns",
+                "numerator": 990,
+                "value": 0.9801980198019802
+              },
+              "open": {
+                "denominator": 990,
+                "denominatorLabel": "delivered across 2 campaigns",
+                "numerator": 425,
+                "value": 0.4292929292929293
+              },
+              "unsubscribe": {
+                "denominator": 990,
+                "denominatorLabel": "delivered across 2 campaigns",
+                "numerator": 4,
+                "value": 0.00404040404040404
+              }
+            },
+            "recipients": 1112,
+            "sent": 1010,
+            "sentCampaigns": 2,
+            "totalCampaigns": 2,
+            "uniqueClicks": 61,
+            "uniqueOpens": 425,
+            "unsubscribes": 4
+          }
         }
       ]
     },

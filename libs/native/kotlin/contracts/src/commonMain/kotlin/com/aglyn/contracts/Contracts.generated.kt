@@ -4281,6 +4281,7 @@ internal data class ContractValuesPart2(
     @SerialName("CONSENT_OPT_OUT_TITLE") val consentOptOutTitle: String,
     @SerialName("CONTACT_LIFECYCLE_STAGE_LABELS") val contactLifecycleStageLabels: Map<String, String>,
     @SerialName("CONTACT_LIST_DECLARATION") val contactListDeclaration: ListQueryDeclaration,
+    @SerialName("CONTACT_SOURCE_LABELS") val contactSourceLabels: Map<String, String>,
     @SerialName("CONTENT_SCHEMA_TYPE_DEFAULT") val contentSchemaTypeDefault: ContentSchemaType,
     @SerialName("CONTENT_SCHEMA_TYPE_OPTIONS") val contentSchemaTypeOptions: List<ContentSchemaTypeOptionsItem>,
     @SerialName("CORE_SITE_ROLE_PRESETS") val coreSiteRolePresets: Map<String, Map<String, Boolean>>,
@@ -4316,17 +4317,20 @@ internal data class ContractValuesPart2(
     @SerialName("DEFAULT_NOTIFICATION_SOUND") val defaultNotificationSound: String,
     @SerialName("DEFAULT_TITLE_PATTERN") val defaultTitlePattern: String,
     @SerialName("DROP_OFF_MAX_HOURS") val dropOffMaxHours: Double,
-    @SerialName("DROP_OFF_WAIT_HOURS") val dropOffWaitHours: List<Double>,
 )
 
 @Serializable
 internal data class ContractValuesPart3(
+    @SerialName("DROP_OFF_WAIT_HOURS") val dropOffWaitHours: List<Double>,
     @SerialName("DROP_OFF_WATCHES_MAX") val dropOffWatchesMax: Long,
     @SerialName("DUPLICABLE_RESOURCE_NOUNS") val duplicableResourceNouns: Map<String, String>,
     @SerialName("DUPLICATE_ACTIVITY_ACTION_LABELS") val duplicateActivityActionLabels: Map<String, String>,
     @SerialName("DUPLICATE_COPIES") val duplicateCopies: Map<String, List<String>>,
     @SerialName("DUPLICATE_NAME_MAX") val duplicateNameMax: Long,
     @SerialName("DUPLICATE_NAME_PREFIX") val duplicateNamePrefix: String,
+    @SerialName("DYNAMIC_LIST_MAX_CUSTOM_CLAUSES") val dynamicListMaxCustomClauses: Long,
+    @SerialName("DYNAMIC_LIST_MAX_GROUPS") val dynamicListMaxGroups: Long,
+    @SerialName("DYNAMIC_LIST_MAX_LIST_REFERENCES") val dynamicListMaxListReferences: Long,
     @SerialName("EMAIL_BLOCK_STARTER_TREES_JSON") val emailBlockStarterTreesJson: String,
     @SerialName("EMAIL_LIST_QUERY") val emailListQuery: ListQueryDeclaration,
     @SerialName("EMAIL_STATE_LABELS") val emailStateLabels: Map<String, String>,
@@ -4365,14 +4369,14 @@ internal data class ContractValuesPart3(
     @SerialName("HELD_LICENCE_QUERY") val heldLicenceQuery: ListQueryDeclaration,
     @SerialName("HOST_ANALYTICS_WIDGET_ID") val hostAnalyticsWidgetId: String,
     @SerialName("HOST_EVENTS") val hostEvents: List<HostEventDeclaration>,
-    @SerialName("HOST_VARIABLE_TYPE_LABELS") val hostVariableTypeLabels: Map<String, String>,
-    @SerialName("IMAGE_EDIT_ASPECTS_JSON") val imageEditAspectsJson: String,
-    @SerialName("IMAGE_EDIT_JPEG_QUALITY") val imageEditJpegQuality: Double,
-    @SerialName("IMAGE_EDIT_PREVIEW_MAX") val imageEditPreviewMax: Long,
 )
 
 @Serializable
 internal data class ContractValuesPart4(
+    @SerialName("HOST_VARIABLE_TYPE_LABELS") val hostVariableTypeLabels: Map<String, String>,
+    @SerialName("IMAGE_EDIT_ASPECTS_JSON") val imageEditAspectsJson: String,
+    @SerialName("IMAGE_EDIT_JPEG_QUALITY") val imageEditJpegQuality: Double,
+    @SerialName("IMAGE_EDIT_PREVIEW_MAX") val imageEditPreviewMax: Long,
     @SerialName("INSTALL_TARGETS") val installTargets: Map<String, List<InstallTarget>>,
     @SerialName("LABEL_CODE_MAX_LENGTH") val labelCodeMaxLength: Long,
     @SerialName("LABEL_SIZES") val labelSizes: List<LabelSize>,
@@ -4417,14 +4421,14 @@ internal data class ContractValuesPart4(
     @SerialName("NATIVE_CREATE_PERMISSION_REASON") val nativeCreatePermissionReason: String,
     @SerialName("NATIVE_CREATE_PLAN_REASON") val nativeCreatePlanReason: String,
     @SerialName("NATIVE_CREATE_SITE_ROLE_REASON") val nativeCreateSiteRoleReason: String,
-    @SerialName("NATIVE_CRM_ACTIVITY_DIRECTIONS") val nativeCrmActivityDirections: Map<String, List<String>>,
-    @SerialName("NATIVE_CRM_ACTIVITY_ICON_PATHS") val nativeCrmActivityIconPaths: Map<String, String>,
-    @SerialName("NATIVE_CRM_ACTIVITY_KINDS") val nativeCrmActivityKinds: List<String>,
-    @SerialName("NATIVE_CRM_FIELD_CURRENCIES") val nativeCrmFieldCurrencies: List<String>,
 )
 
 @Serializable
 internal data class ContractValuesPart5(
+    @SerialName("NATIVE_CRM_ACTIVITY_DIRECTIONS") val nativeCrmActivityDirections: Map<String, List<String>>,
+    @SerialName("NATIVE_CRM_ACTIVITY_ICON_PATHS") val nativeCrmActivityIconPaths: Map<String, String>,
+    @SerialName("NATIVE_CRM_ACTIVITY_KINDS") val nativeCrmActivityKinds: List<String>,
+    @SerialName("NATIVE_CRM_FIELD_CURRENCIES") val nativeCrmFieldCurrencies: List<String>,
     @SerialName("NATIVE_CRM_FIELD_DEFAULT_CURRENCY") val nativeCrmFieldDefaultCurrency: String,
     @SerialName("NATIVE_CRM_FIELD_OBJECTS") val nativeCrmFieldObjects: List<String>,
     @SerialName("NATIVE_CRM_FIELD_TYPE_LABELS") val nativeCrmFieldTypeLabels: Map<String, String>,
@@ -4469,14 +4473,14 @@ internal data class ContractValuesPart5(
     @SerialName("ORDER_LOCAL_DELIVERY_STATUS_LABELS") val orderLocalDeliveryStatusLabels: Map<String, String>,
     @SerialName("ORDER_PICKUP_STATUS_LABELS") val orderPickupStatusLabels: Map<String, String>,
     @SerialName("ORDER_SHIPPING_PRESET_CHOICES") val orderShippingPresetChoices: List<ShippingPresetChoice>,
-    @SerialName("ORDER_STATUS_COLOR") val orderStatusColor: Map<String, OrderStatusColorValue>,
-    @SerialName("ORDER_STATUS_LABELS") val orderStatusLabels: Map<String, String>,
-    @SerialName("ORDER_STATUS_OPTIONS") val orderStatusOptions: List<ListFilterOption>,
-    @SerialName("ORDERS_TO_SHIP_FILTER_LABEL") val ordersToShipFilterLabel: String,
 )
 
 @Serializable
 internal data class ContractValuesPart6(
+    @SerialName("ORDER_STATUS_COLOR") val orderStatusColor: Map<String, OrderStatusColorValue>,
+    @SerialName("ORDER_STATUS_LABELS") val orderStatusLabels: Map<String, String>,
+    @SerialName("ORDER_STATUS_OPTIONS") val orderStatusOptions: List<ListFilterOption>,
+    @SerialName("ORDERS_TO_SHIP_FILTER_LABEL") val ordersToShipFilterLabel: String,
     @SerialName("ORDERS_TO_SHIP_FILTER_VALUE") val ordersToShipFilterValue: JsonElement,
     @SerialName("ORG_ROLE_GRANTS") val orgRoleGrants: OrgRoleGrants,
     @SerialName("ORG_ROLE_NAMES") val orgRoleNames: List<OrgRoleName>,
@@ -4521,14 +4525,14 @@ internal data class ContractValuesPart6(
     @SerialName("POS_DISPLAY_THANKS_MS") val posDisplayThanksMs: Long,
     @SerialName("POS_HARDWARE_ANCHOR") val posHardwareAnchor: String,
     @SerialName("POS_HARDWARE_MAX_PER_LINE") val posHardwareMaxPerLine: Long,
-    @SerialName("POS_HARDWARE_RETURN_LABELS") val posHardwareReturnLabels: Map<String, String>,
-    @SerialName("POS_HARDWARE_SHOP_TEXT") val posHardwareShopText: PosHardwareShopText,
-    @SerialName("POS_HARDWARE_STATUS_LABELS") val posHardwareStatusLabels: Map<String, String>,
-    @SerialName("POS_HARDWARE_WAITING_TEXT") val posHardwareWaitingText: PosHardwareWaitingText,
 )
 
 @Serializable
 internal data class ContractValuesPart7(
+    @SerialName("POS_HARDWARE_RETURN_LABELS") val posHardwareReturnLabels: Map<String, String>,
+    @SerialName("POS_HARDWARE_SHOP_TEXT") val posHardwareShopText: PosHardwareShopText,
+    @SerialName("POS_HARDWARE_STATUS_LABELS") val posHardwareStatusLabels: Map<String, String>,
+    @SerialName("POS_HARDWARE_WAITING_TEXT") val posHardwareWaitingText: PosHardwareWaitingText,
     @SerialName("POS_KIOSK_CATALOG_LIMIT") val posKioskCatalogLimit: Long,
     @SerialName("POS_KIOSK_DONE_SECONDS") val posKioskDoneSeconds: Long,
     @SerialName("POS_KIOSK_IDLE_SECONDS_DEFAULT") val posKioskIdleSecondsDefault: Long,
@@ -4573,14 +4577,14 @@ internal data class ContractValuesPart7(
     @SerialName("RECENT_ORGS_FIELD") val recentOrgsField: String,
     @SerialName("RECENT_ORGS_MAX") val recentOrgsMax: Long,
     @SerialName("RECENTS_FIELD") val recentsField: String,
-    @SerialName("RECENTS_MAX") val recentsMax: Long,
-    @SerialName("REFUND_BLOCKED_BY_DISPUTE") val refundBlockedByDispute: String,
-    @SerialName("REMINDER_WINDOW_END_HOURS") val reminderWindowEndHours: Long,
-    @SerialName("REMINDER_WINDOW_START_HOURS") val reminderWindowStartHours: Long,
 )
 
 @Serializable
 internal data class ContractValuesPart8(
+    @SerialName("RECENTS_MAX") val recentsMax: Long,
+    @SerialName("REFUND_BLOCKED_BY_DISPUTE") val refundBlockedByDispute: String,
+    @SerialName("REMINDER_WINDOW_END_HOURS") val reminderWindowEndHours: Long,
+    @SerialName("REMINDER_WINDOW_START_HOURS") val reminderWindowStartHours: Long,
     @SerialName("REPLY_BODY_MAX") val replyBodyMax: Long,
     @SerialName("REPLY_SUBJECT_MAX") val replySubjectMax: Long,
     @SerialName("RESERVATION_GUESTS_ROUTE") val reservationGuestsRoute: String,
@@ -4625,14 +4629,14 @@ internal data class ContractValuesPart8(
     @SerialName("TEMPLATE_LIST_QUERY") val templateListQuery: ListQueryDeclaration,
     @SerialName("TENANT_EMAIL_COLLECTION") val tenantEmailCollection: String,
     @SerialName("TENANT_EMAILS") val tenantEmails: List<TenantEmailEntry>,
-    @SerialName("THEME_ACCENT_SWATCHES") val themeAccentSwatches: List<ThemeAccentSwatch>,
-    @SerialName("THEME_ACCENTS") val themeAccents: List<ThemeNamedAccent>,
-    @SerialName("THEME_CONSOLE_FIELDS") val themeConsoleFields: List<String>,
-    @SerialName("THEME_DARK_RAIL_SEEDS") val themeDarkRailSeeds: Map<String, String>,
 )
 
 @Serializable
 internal data class ContractValuesPart9(
+    @SerialName("THEME_ACCENT_SWATCHES") val themeAccentSwatches: List<ThemeAccentSwatch>,
+    @SerialName("THEME_ACCENTS") val themeAccents: List<ThemeNamedAccent>,
+    @SerialName("THEME_CONSOLE_FIELDS") val themeConsoleFields: List<String>,
+    @SerialName("THEME_DARK_RAIL_SEEDS") val themeDarkRailSeeds: Map<String, String>,
     @SerialName("THEME_DENSITIES") val themeDensities: List<ThemeDensity>,
     @SerialName("THEME_FIGMA_BASE") val themeFigmaBase: ThemeColorsPair,
     @SerialName("THEME_NON_TEXT_CONTRAST") val themeNonTextContrast: Long,
@@ -4727,6 +4731,7 @@ class ContractValues internal constructor(
     val consentOptOutTitle: String get() = part2.consentOptOutTitle
     val contactLifecycleStageLabels: Map<String, String> get() = part2.contactLifecycleStageLabels
     val contactListDeclaration: ListQueryDeclaration get() = part2.contactListDeclaration
+    val contactSourceLabels: Map<String, String> get() = part2.contactSourceLabels
     val contentSchemaTypeDefault: ContentSchemaType get() = part2.contentSchemaTypeDefault
     val contentSchemaTypeOptions: List<ContentSchemaTypeOptionsItem> get() = part2.contentSchemaTypeOptions
     val coreSiteRolePresets: Map<String, Map<String, Boolean>> get() = part2.coreSiteRolePresets
@@ -4762,13 +4767,16 @@ class ContractValues internal constructor(
     val defaultNotificationSound: String get() = part2.defaultNotificationSound
     val defaultTitlePattern: String get() = part2.defaultTitlePattern
     val dropOffMaxHours: Double get() = part2.dropOffMaxHours
-    val dropOffWaitHours: List<Double> get() = part2.dropOffWaitHours
+    val dropOffWaitHours: List<Double> get() = part3.dropOffWaitHours
     val dropOffWatchesMax: Long get() = part3.dropOffWatchesMax
     val duplicableResourceNouns: Map<String, String> get() = part3.duplicableResourceNouns
     val duplicateActivityActionLabels: Map<String, String> get() = part3.duplicateActivityActionLabels
     val duplicateCopies: Map<String, List<String>> get() = part3.duplicateCopies
     val duplicateNameMax: Long get() = part3.duplicateNameMax
     val duplicateNamePrefix: String get() = part3.duplicateNamePrefix
+    val dynamicListMaxCustomClauses: Long get() = part3.dynamicListMaxCustomClauses
+    val dynamicListMaxGroups: Long get() = part3.dynamicListMaxGroups
+    val dynamicListMaxListReferences: Long get() = part3.dynamicListMaxListReferences
     val emailBlockStarterTreesJson: String get() = part3.emailBlockStarterTreesJson
     val emailListQuery: ListQueryDeclaration get() = part3.emailListQuery
     val emailStateLabels: Map<String, String> get() = part3.emailStateLabels
@@ -4807,10 +4815,10 @@ class ContractValues internal constructor(
     val heldLicenceQuery: ListQueryDeclaration get() = part3.heldLicenceQuery
     val hostAnalyticsWidgetId: String get() = part3.hostAnalyticsWidgetId
     val hostEvents: List<HostEventDeclaration> get() = part3.hostEvents
-    val hostVariableTypeLabels: Map<String, String> get() = part3.hostVariableTypeLabels
-    val imageEditAspectsJson: String get() = part3.imageEditAspectsJson
-    val imageEditJpegQuality: Double get() = part3.imageEditJpegQuality
-    val imageEditPreviewMax: Long get() = part3.imageEditPreviewMax
+    val hostVariableTypeLabels: Map<String, String> get() = part4.hostVariableTypeLabels
+    val imageEditAspectsJson: String get() = part4.imageEditAspectsJson
+    val imageEditJpegQuality: Double get() = part4.imageEditJpegQuality
+    val imageEditPreviewMax: Long get() = part4.imageEditPreviewMax
     val installTargets: Map<String, List<InstallTarget>> get() = part4.installTargets
     val labelCodeMaxLength: Long get() = part4.labelCodeMaxLength
     val labelSizes: List<LabelSize> get() = part4.labelSizes
@@ -4855,10 +4863,10 @@ class ContractValues internal constructor(
     val nativeCreatePermissionReason: String get() = part4.nativeCreatePermissionReason
     val nativeCreatePlanReason: String get() = part4.nativeCreatePlanReason
     val nativeCreateSiteRoleReason: String get() = part4.nativeCreateSiteRoleReason
-    val nativeCrmActivityDirections: Map<String, List<String>> get() = part4.nativeCrmActivityDirections
-    val nativeCrmActivityIconPaths: Map<String, String> get() = part4.nativeCrmActivityIconPaths
-    val nativeCrmActivityKinds: List<String> get() = part4.nativeCrmActivityKinds
-    val nativeCrmFieldCurrencies: List<String> get() = part4.nativeCrmFieldCurrencies
+    val nativeCrmActivityDirections: Map<String, List<String>> get() = part5.nativeCrmActivityDirections
+    val nativeCrmActivityIconPaths: Map<String, String> get() = part5.nativeCrmActivityIconPaths
+    val nativeCrmActivityKinds: List<String> get() = part5.nativeCrmActivityKinds
+    val nativeCrmFieldCurrencies: List<String> get() = part5.nativeCrmFieldCurrencies
     val nativeCrmFieldDefaultCurrency: String get() = part5.nativeCrmFieldDefaultCurrency
     val nativeCrmFieldObjects: List<String> get() = part5.nativeCrmFieldObjects
     val nativeCrmFieldTypeLabels: Map<String, String> get() = part5.nativeCrmFieldTypeLabels
@@ -4903,10 +4911,10 @@ class ContractValues internal constructor(
     val orderLocalDeliveryStatusLabels: Map<String, String> get() = part5.orderLocalDeliveryStatusLabels
     val orderPickupStatusLabels: Map<String, String> get() = part5.orderPickupStatusLabels
     val orderShippingPresetChoices: List<ShippingPresetChoice> get() = part5.orderShippingPresetChoices
-    val orderStatusColor: Map<String, OrderStatusColorValue> get() = part5.orderStatusColor
-    val orderStatusLabels: Map<String, String> get() = part5.orderStatusLabels
-    val orderStatusOptions: List<ListFilterOption> get() = part5.orderStatusOptions
-    val ordersToShipFilterLabel: String get() = part5.ordersToShipFilterLabel
+    val orderStatusColor: Map<String, OrderStatusColorValue> get() = part6.orderStatusColor
+    val orderStatusLabels: Map<String, String> get() = part6.orderStatusLabels
+    val orderStatusOptions: List<ListFilterOption> get() = part6.orderStatusOptions
+    val ordersToShipFilterLabel: String get() = part6.ordersToShipFilterLabel
     val ordersToShipFilterValue: JsonElement get() = part6.ordersToShipFilterValue
     val orgRoleGrants: OrgRoleGrants get() = part6.orgRoleGrants
     val orgRoleNames: List<OrgRoleName> get() = part6.orgRoleNames
@@ -4951,10 +4959,10 @@ class ContractValues internal constructor(
     val posDisplayThanksMs: Long get() = part6.posDisplayThanksMs
     val posHardwareAnchor: String get() = part6.posHardwareAnchor
     val posHardwareMaxPerLine: Long get() = part6.posHardwareMaxPerLine
-    val posHardwareReturnLabels: Map<String, String> get() = part6.posHardwareReturnLabels
-    val posHardwareShopText: PosHardwareShopText get() = part6.posHardwareShopText
-    val posHardwareStatusLabels: Map<String, String> get() = part6.posHardwareStatusLabels
-    val posHardwareWaitingText: PosHardwareWaitingText get() = part6.posHardwareWaitingText
+    val posHardwareReturnLabels: Map<String, String> get() = part7.posHardwareReturnLabels
+    val posHardwareShopText: PosHardwareShopText get() = part7.posHardwareShopText
+    val posHardwareStatusLabels: Map<String, String> get() = part7.posHardwareStatusLabels
+    val posHardwareWaitingText: PosHardwareWaitingText get() = part7.posHardwareWaitingText
     val posKioskCatalogLimit: Long get() = part7.posKioskCatalogLimit
     val posKioskDoneSeconds: Long get() = part7.posKioskDoneSeconds
     val posKioskIdleSecondsDefault: Long get() = part7.posKioskIdleSecondsDefault
@@ -4999,10 +5007,10 @@ class ContractValues internal constructor(
     val recentOrgsField: String get() = part7.recentOrgsField
     val recentOrgsMax: Long get() = part7.recentOrgsMax
     val recentsField: String get() = part7.recentsField
-    val recentsMax: Long get() = part7.recentsMax
-    val refundBlockedByDispute: String get() = part7.refundBlockedByDispute
-    val reminderWindowEndHours: Long get() = part7.reminderWindowEndHours
-    val reminderWindowStartHours: Long get() = part7.reminderWindowStartHours
+    val recentsMax: Long get() = part8.recentsMax
+    val refundBlockedByDispute: String get() = part8.refundBlockedByDispute
+    val reminderWindowEndHours: Long get() = part8.reminderWindowEndHours
+    val reminderWindowStartHours: Long get() = part8.reminderWindowStartHours
     val replyBodyMax: Long get() = part8.replyBodyMax
     val replySubjectMax: Long get() = part8.replySubjectMax
     val reservationGuestsRoute: String get() = part8.reservationGuestsRoute
@@ -5047,10 +5055,10 @@ class ContractValues internal constructor(
     val templateListQuery: ListQueryDeclaration get() = part8.templateListQuery
     val tenantEmailCollection: String get() = part8.tenantEmailCollection
     val tenantEmails: List<TenantEmailEntry> get() = part8.tenantEmails
-    val themeAccentSwatches: List<ThemeAccentSwatch> get() = part8.themeAccentSwatches
-    val themeAccents: List<ThemeNamedAccent> get() = part8.themeAccents
-    val themeConsoleFields: List<String> get() = part8.themeConsoleFields
-    val themeDarkRailSeeds: Map<String, String> get() = part8.themeDarkRailSeeds
+    val themeAccentSwatches: List<ThemeAccentSwatch> get() = part9.themeAccentSwatches
+    val themeAccents: List<ThemeNamedAccent> get() = part9.themeAccents
+    val themeConsoleFields: List<String> get() = part9.themeConsoleFields
+    val themeDarkRailSeeds: Map<String, String> get() = part9.themeDarkRailSeeds
     val themeDensities: List<ThemeDensity> get() = part9.themeDensities
     val themeFigmaBase: ThemeColorsPair get() = part9.themeFigmaBase
     val themeNonTextContrast: Long get() = part9.themeNonTextContrast

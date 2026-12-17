@@ -215,13 +215,19 @@ final class DataTests: XCTestCase {
         NativePluginManifestEntry(
           id: "data",
           contributes: [
-            "screens": ["data.datasets", "data.records", "data.schema"], "quickActions": ["data.open"], "deepLinks": ["data.page"],
+            "screens": ["data.datasets", "data.records", "data.schema"], "quickActions": ["data.open"],
+            "deepLinks": ["data.page", "data.dataset-page", "data.record-page"],
           ], register: registerDataNative)
       ], into: registry)
     XCTAssertEqual(result.failed, [])
     XCTAssertEqual(registry.screen("data.datasets")?.requiresSite, false)
     XCTAssertEqual(registry.quickActions(for: .aglyn).map(\.id), ["data.open"])
     XCTAssertEqual(registry.resolve("https://app.aglyn.com/acme/data"), .screen("data.datasets", ["orgSlug": "acme"]))
+    // One dataset and one record (AGL-4305), on the workspace's page and a site's.
+    XCTAssertEqual(registry.resolve("https://app.aglyn.com/acme/data/ds1"), .screen("data.datasets", ["orgSlug": "acme", "datasetId": "ds1"]))
+    XCTAssertEqual(
+      registry.resolve("https://app.aglyn.com/acme/hosts/shop/data/ds1/records/r1"),
+      .screen("data.records", ["orgSlug": "acme", "hostSlug": "shop", "datasetId": "ds1", "record": "r1"]))
   }
 
   func testReadsADatasetAndItsModel() {

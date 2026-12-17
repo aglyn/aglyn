@@ -401,6 +401,18 @@
         "CRM_DEFAULT_VIEWS_FIELD"
       ]
     },
+    "libs/aglyn/src/lib/app-utils/contacts.ts": {
+      "values": [
+        "CONTACT_SOURCE_LABELS"
+      ]
+    },
+    "libs/aglyn/src/lib/app-utils/dynamic-list-rule.ts": {
+      "values": [
+        "DYNAMIC_LIST_MAX_GROUPS",
+        "DYNAMIC_LIST_MAX_CUSTOM_CLAUSES",
+        "DYNAMIC_LIST_MAX_LIST_REFERENCES"
+      ]
+    },
     "libs/plugins/crm/src/lib/constants/contact-filters.ts": {
       "values": [
         "CONTACT_LIST_DECLARATION"
@@ -43880,6 +43892,544 @@
           [
             "crm-glance",
             "crm-glance"
+          ]
+        ]
+      ]
+    },
+    "templateReport": {
+      "module": "libs/plugins/marketing/src/lib/model/template-report.ts",
+      "args": [
+        [
+          []
+        ],
+        [
+          [
+            {
+              "campaignId": "c1",
+              "subject": "S c1",
+              "sentAtMs": null,
+              "status": "scheduled",
+              "audience": "leads",
+              "stats": null
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "campaignId": "c1",
+              "subject": "S c1",
+              "sentAtMs": 1700000000000,
+              "status": "sent",
+              "audience": "list",
+              "listId": "l1",
+              "listName": "Regulars",
+              "stats": {
+                "sent": 1000,
+                "recipients": 1100,
+                "delivered": 980,
+                "opens": 700,
+                "uniqueOpens": 420,
+                "clicks": 90,
+                "uniqueClicks": 60,
+                "bounced": 20,
+                "complained": 1,
+                "unsubscribes": 4,
+                "clickTracked": true
+              }
+            },
+            {
+              "campaignId": "c2",
+              "subject": "S c2",
+              "sentAtMs": 1700000100000,
+              "status": "sent",
+              "audience": "list",
+              "listId": "l1",
+              "listName": "",
+              "stats": {
+                "sent": 50,
+                "recipients": 50,
+                "opens": 3,
+                "audienceSizeTruncated": true
+              }
+            },
+            {
+              "campaignId": "c3",
+              "subject": "S c3",
+              "sentAtMs": 1700000200000,
+              "status": "sent",
+              "audience": "leads",
+              "stats": {
+                "sent": 200,
+                "recipients": 210,
+                "delivered": 190,
+                "uniqueOpens": 40,
+                "bounced": 10,
+                "complained": 2,
+                "unsubscribes": 1
+              }
+            },
+            {
+              "campaignId": "c4",
+              "subject": "S c4",
+              "sentAtMs": null,
+              "status": "canceled",
+              "audience": "members",
+              "stats": null
+            },
+            {
+              "campaignId": "c5",
+              "subject": "S c5",
+              "sentAtMs": 1700000300000,
+              "status": "sent",
+              "audience": "list",
+              "stats": {
+                "sent": 5
+              }
+            }
+          ],
+          true
+        ],
+        [
+          [
+            {
+              "campaignId": "c1",
+              "subject": "S c1",
+              "sentAtMs": 1700000000000,
+              "status": "sent",
+              "audience": "members",
+              "stats": {
+                "sent": 1000,
+                "recipients": 1100,
+                "delivered": 980,
+                "opens": 700,
+                "uniqueOpens": 420,
+                "clicks": 90,
+                "uniqueClicks": 60,
+                "bounced": 20,
+                "complained": 1,
+                "unsubscribes": 4,
+                "clickTracked": true
+              }
+            },
+            {
+              "campaignId": "c2",
+              "subject": "S c2",
+              "sentAtMs": 1700000100000,
+              "status": "sent",
+              "audience": "list",
+              "listId": "l2",
+              "listName": "",
+              "stats": {
+                "sent": 10,
+                "recipients": 12,
+                "delivered": 10,
+                "uniqueOpens": 5,
+                "uniqueClicks": 1,
+                "clickTracked": true
+              }
+            }
+          ]
+        ]
+      ]
+    },
+    "normalizeDynamicListRule": {
+      "module": "libs/aglyn/src/lib/app-utils/dynamic-list-rule.ts",
+      "args": [
+        [
+          null
+        ],
+        [
+          {}
+        ],
+        [
+          {
+            "sources": [
+              "contacts",
+              "bogus",
+              "leads",
+              " siteMembers "
+            ],
+            "segmentId": " seg1 ",
+            "viewId": "",
+            "negate": true,
+            "tags": [
+              "vip",
+              " ",
+              "x"
+            ],
+            "captureSources": [
+              "form",
+              "waiver"
+            ],
+            "formNames": [
+              "Contact us"
+            ],
+            "campaignIds": [
+              "c1",
+              "c1",
+              " c2 ",
+              5
+            ],
+            "createdAfterMs": 1700000000000,
+            "createdBeforeMs": "1800000000000",
+            "behavior": {
+              "ordersCountAtLeast": 3,
+              "ltvCentsAtLeast": -5,
+              "lastPurchaseWithinDays": "30",
+              "noPurchaseForDays": null
+            },
+            "engagement": {
+              "openedWithinDays": 7,
+              "clickedWithinDays": 0,
+              "notOpenedForDays": 90.5,
+              "notClickedForDays": "x"
+            },
+            "inListIds": [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e",
+              "f"
+            ],
+            "notInListIds": [
+              "z"
+            ],
+            "ownerUids": [
+              "u1"
+            ],
+            "lifecycleStages": [
+              "customer",
+              "nope"
+            ],
+            "companyIds": [
+              "co1"
+            ],
+            "custom": [
+              {
+                "key": "Plan Name",
+                "op": "eq",
+                "value": " Enterprise "
+              },
+              {
+                "key": "seats",
+                "op": "gt",
+                "value": 10
+              },
+              {
+                "key": "vip",
+                "op": "eq",
+                "value": true
+              },
+              {
+                "key": "x",
+                "op": "set",
+                "value": "ignored"
+              },
+              {
+                "key": "y",
+                "op": "contains",
+                "value": "  "
+              },
+              {
+                "key": "1bad",
+                "op": "eq",
+                "value": "a"
+              },
+              {
+                "key": "z",
+                "op": "bogus",
+                "value": "a"
+              },
+              {
+                "key": "w",
+                "op": "lt"
+              },
+              {
+                "key": "-Due-Date-",
+                "op": "unset"
+              }
+            ],
+            "engagedWithinDays": 14
+          }
+        ],
+        [
+          {
+            "sources": [
+              "formSubmissions"
+            ],
+            "any": [
+              {
+                "tags": [
+                  "a"
+                ]
+              },
+              {},
+              {
+                "negate": true
+              },
+              {
+                "negate": true,
+                "behavior": {
+                  "ordersCountAtLeast": 2
+                }
+              },
+              {
+                "negate": "yes",
+                "formNames": [
+                  "F"
+                ]
+              },
+              null,
+              {
+                "custom": [
+                  {
+                    "key": "plan",
+                    "op": "neq",
+                    "value": "free"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "sources": "contacts",
+            "segmentId": 12,
+            "viewId": " v1 ",
+            "negate": "true"
+          }
+        ]
+      ]
+    },
+    "dynamicListRuleIsEmpty": {
+      "module": "libs/aglyn/src/lib/app-utils/dynamic-list-rule.ts",
+      "args": [
+        [
+          {
+            "sources": []
+          }
+        ],
+        [
+          {
+            "sources": [
+              "leads"
+            ]
+          }
+        ]
+      ]
+    },
+    "dynamicListDimensionsForCrmView": {
+      "module": "libs/aglyn/src/lib/app-utils/dynamic-list-rule.ts",
+      "args": [
+        [
+          []
+        ],
+        [
+          [
+            {
+              "field": "tags",
+              "op": "isAnyOf",
+              "value": "VIP, wholesale"
+            },
+            {
+              "field": "tags",
+              "op": "contains",
+              "value": "Gold"
+            },
+            {
+              "field": "ownerUid",
+              "op": "equals",
+              "value": "u1"
+            },
+            {
+              "field": "ownerUid",
+              "op": "isAnyOf",
+              "value": "u2,u3"
+            },
+            {
+              "field": "lifecycleStage",
+              "op": "is",
+              "value": "customer"
+            },
+            {
+              "field": "companyId",
+              "op": "equals",
+              "value": "co1"
+            },
+            {
+              "field": "source",
+              "op": "isAnyOf",
+              "value": "form, order"
+            },
+            {
+              "field": "createdAt",
+              "op": "after",
+              "value": "2026-01-01"
+            },
+            {
+              "field": "createdAt",
+              "op": "before",
+              "value": "2026-03-01"
+            },
+            {
+              "field": "ordersCount",
+              "op": ">=",
+              "value": "3"
+            },
+            {
+              "field": "ltvCents",
+              "op": ">",
+              "value": "5000"
+            },
+            {
+              "field": "custom_plan",
+              "op": "contains",
+              "value": "pro"
+            },
+            {
+              "field": "custom_seats",
+              "op": "isEmpty",
+              "value": ""
+            },
+            {
+              "field": "custom_Plan Name",
+              "op": "=",
+              "value": "x"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "field": "createdAt",
+              "op": "onOrAfter",
+              "value": "2026-02-01"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "field": "createdAt",
+              "op": "onOrBefore",
+              "value": "2026-02-01"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "field": "createdAt",
+              "op": "is",
+              "value": "2026-02-01"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "field": "name",
+              "op": "contains",
+              "value": "a"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "field": "ltvCents",
+              "op": "<",
+              "value": "100"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "field": "source",
+              "op": "isAnyOf",
+              "value": "form,waiver"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "field": "lifecycleStage",
+              "op": "isAnyOf",
+              "value": "customer,bogus"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "field": "createdAt",
+              "op": "isEmpty",
+              "value": ""
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "field": "createdAt",
+              "op": "after",
+              "value": "not a date"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "field": "custom_",
+              "op": "equals",
+              "value": "x"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "field": "custom_plan",
+              "op": "startsWith",
+              "value": "x"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "field": "custom_9",
+              "op": "equals",
+              "value": "x"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "field": "tags",
+              "op": "isAnyOf",
+              "value": " , "
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "field": "updatedAt",
+              "op": "after",
+              "value": "2026-01-01"
+            },
+            {
+              "field": "tags",
+              "op": "equals",
+              "value": "a"
+            }
           ]
         ]
       ]

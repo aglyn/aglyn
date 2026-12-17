@@ -43,8 +43,8 @@ class DeepLinkShapesTest {
       "/acme/hosts/shop/products/promotions" to screen("commerce.promotions", *site),
       "/acme/hosts/shop/products/analytics" to screen("commerce.sales", *site),
       "/acme/accounting/activity" to screen("accounting.activity", "orgSlug" to "acme"),
-      // No native screen yet: the shell's nearest answer, never a listing or an order.
-      "/acme/hosts/shop/emails/templates/t1" to NativeLinkTarget.Unmatched("/acme/hosts/shop/emails/templates/t1"),
+      // One email template is its own page (AGL-4305), never the Besigner or the templates list.
+      "/acme/hosts/shop/emails/templates/t1" to screen("email.template", *site, "id" to "t1"),
       // The marketplace hub's sections win over a listing's `/marketplace/{id}`.
       "/acme/marketplace/payouts" to screen("marketplace.sell", "orgSlug" to "acme", "section" to "payouts"),
       "/acme/marketplace/listings" to screen("marketplace.sell", "orgSlug" to "acme", "section" to "listings"),

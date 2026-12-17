@@ -1867,7 +1867,7 @@
         "contributes": {
           "screens": ["data.datasets", "data.records", "data.schema"],
           "quickActions": ["data.open"],
-          "deepLinks": ["data.page"]
+          "deepLinks": ["data.page", "data.dataset-page", "data.record-page"]
         }
       },
       "modules": {
@@ -2046,9 +2046,9 @@
         "ios": { "module": "AglynEmailPlugin", "register": "registerEmailNative" },
         "android": { "package": "com.aglyn.plugins.email", "register": "registerEmailNative" },
         "contributes": {
-          "screens": ["email.messages", "email.templates", "email.audiences", "email.topics", "email.sending", "email.suppressions", "email.import.existing", "email.import.consent", "email.list.transfer"],
+          "screens": ["email.messages", "email.templates", "email.audiences", "email.topics", "email.sending", "email.suppressions", "email.import.existing", "email.import.consent", "email.list.transfer", "email.template", "email.topic", "email.sending-domain", "email.consent-groups"],
           "quickActions": ["email.open"],
-          "deepLinks": ["email.page", "email.messages-page", "email.templates-page", "email.audiences-page", "email.topics-page", "email.sending-page", "email.suppressions-page", "email.message-page", "email.list-page"]
+          "deepLinks": ["email.page", "email.messages-page", "email.templates-page", "email.audiences-page", "email.topics-page", "email.sending-page", "email.suppressions-page", "email.message-page", "email.list-page", "email.message-edit-page", "email.list-edit-page", "email.template-page", "email.topic-page", "email.sending-domain-page", "email.consent-groups-page", "email.site-suppressions-page"]
         }
       },
       "transferResources": [
@@ -2491,7 +2491,7 @@
           "screens": ["marketing.overview", "marketing.campaigns", "marketing.conversions", "marketing.overlays", "marketing.experiments", "marketing.staffOrgEmail", "marketing.staffOrgEmailSend"],
           "widgets": ["marketing.last-campaign"],
           "quickActions": ["marketing.open"],
-          "deepLinks": ["marketing.page", "marketing.overview-page", "marketing.campaigns-page", "marketing.conversions-page", "marketing.overlays-page", "marketing.experiments-page", "marketing.campaign-page"]
+          "deepLinks": ["marketing.page", "marketing.overview-page", "marketing.campaigns-page", "marketing.conversions-page", "marketing.overlays-page", "marketing.experiments-page", "marketing.campaign-page", "marketing.campaign-conversions-page"]
         }
       },
       "analyticsProvider": {
@@ -3599,7 +3599,9 @@
           ],
           "deepLinks": [
             "waivers.home.link",
-            "waivers.sign.link"
+            "waivers.sign.link",
+            "waivers.waiver.link",
+            "waivers.waiver.link2"
           ]
         }
       },
