@@ -206,7 +206,8 @@ Video, before it.
 
 Some elements offer things they can do when you ask: a
 [Design Studio](../../commerce-and-bookings/commerce/design-studio.md) can show
-the next side, show the previous side, or save the design.
+the next side, show the previous side, save the design, undo the last change
+or start the design over.
 *When clicked → **Run an element's command*** lets any button, picture or link
 on the page ask for one:
 
