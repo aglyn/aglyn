@@ -430,3 +430,45 @@ describe('the notifications feed after the settings moved out (AGL-3226)', () =>
     expect(screen.queryAllByRole('heading', { name: 'Notifications' })).toHaveLength(0)
   })
 })
+
+describe('Send my daily emails and notifications at (AGL-4308)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockStoredUser = {}
+    mockIsStaff = false
+  })
+
+  const zoneInput = () =>
+    within(screen.getByTestId('digest-schedule')).getByRole('combobox', { name: 'Time zone' }) as HTMLInputElement
+
+  it('shows 6:00 AM in the profile zone until the person chooses', async () => {
+    mockStoredUser = { timeZone: 'America/Denver' }
+    render(<Page />)
+    const section = await screen.findByTestId('digest-schedule')
+    expect(within(section).getByText('Send my daily emails and notifications at')).toBeTruthy()
+    await waitFor(() => expect(zoneInput().value).toBe('America/Denver'))
+    expect(within(section).getByText('6:00 AM')).toBeTruthy()
+  })
+
+  it('shows the chosen hour and zone over the profile zone', async () => {
+    mockStoredUser = { timeZone: 'America/Denver', digestSchedule: { hour: 7, timeZone: 'Europe/Berlin' } }
+    render(<Page />)
+    const section = await screen.findByTestId('digest-schedule')
+    await waitFor(() => expect(zoneInput().value).toBe('Europe/Berlin'))
+    expect(within(section).getByText('7:00 AM')).toBeTruthy()
+  })
+
+  it('writes the hour with the zone it is shown in', async () => {
+    mockStoredUser = { timeZone: 'America/Denver' }
+    render(<Page />)
+    const section = await screen.findByTestId('digest-schedule')
+    await waitFor(() => expect(zoneInput().value).toBe('America/Denver'))
+    fireEvent.mouseDown(within(section).getByRole('combobox', { name: 'Time' }))
+    fireEvent.click(await screen.findByRole('option', { name: '8:00 AM' }))
+    expect(mockSetDoc).toHaveBeenLastCalledWith(
+      { path: 'users/uid-1' },
+      { digestSchedule: { hour: 8, timeZone: 'America/Denver' } },
+      { merge: true },
+    )
+  })
+})

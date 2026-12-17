@@ -18,7 +18,15 @@
 
 import {
   DIGEST_PREFS_FIELD,
+  DIGEST_SCHEDULE_DESCRIPTION,
+  DIGEST_SCHEDULE_FIELD,
+  DIGEST_SCHEDULE_HOURS,
+  DIGEST_SCHEDULE_LABEL,
   digestEnabled,
+  digestHourLabel,
+  nextDigestSendMs,
+  PROFILE_TIME_ZONE_FIELD,
+  resolveDigestSchedule,
   INSIGHT_DIGESTS_FIELD,
   insightDigestSubscribed,
   NOTIFICATION_CATEGORY_LABELS,
@@ -38,6 +46,7 @@ import {
   type NotificationChannel,
   type NotificationSettings,
 } from '@aglyn/aglyn'
+import { TIME_ZONE_CHOICES } from '@aglyn/aglyn/app-utils/time-zone-choices'
 import {
   DEFAULT_NOTIFICATION_SOUND,
   NOTIFICATION_SOUNDS,
@@ -47,6 +56,7 @@ import { CardDisplay } from '@aglyn/shared-ui-jsx'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import type { NextPageWithLayout } from '@aglyn/shared-ui-next'
 import {
+  Autocomplete,
   Button,
   FormControlLabel,
   MenuItem,
@@ -66,6 +76,7 @@ import useIsStaff from '../../../../../../hooks/use-is-staff'
 import useNotificationAlertPrefs from '../../../../../../hooks/use-notification-prefs'
 import useNotificationSound from '../../../../../../hooks/use-notification-sound'
 import useOrgHosts from '../../../../../../hooks/use-org-hosts'
+import { browserTimeZone } from '../../../../../../hooks/use-record-profile-time-zone'
 import { useOrgScope } from '../../../../../../hooks/use-org-scope'
 import {
   desktopNotificationPermission,
@@ -156,6 +167,9 @@ const ManageNotificationSettings: NextPageWithLayout<
     {},
   )
   const [legacyPrefs, setLegacyPrefs] = useState<Record<string, boolean>>({})
+  // "Send my daily emails and notifications at" (AGL-4308): the stored
+  // schedule and profile zone, as the senders resolve them.
+  const [scheduleFields, setScheduleFields] = useState<Record<string, unknown>>({})
   useEffect(() => {
     if (!uid) return
     let active = true
@@ -177,6 +191,10 @@ const ManageNotificationSettings: NextPageWithLayout<
         setLegacyPrefs(
           (snapshot.get('notificationPrefs') as Record<string, boolean>) ?? {},
         )
+        setScheduleFields({
+          [DIGEST_SCHEDULE_FIELD]: snapshot.get(DIGEST_SCHEDULE_FIELD),
+          [PROFILE_TIME_ZONE_FIELD]: snapshot.get(PROFILE_TIME_ZONE_FIELD),
+        })
       } catch {
         // Defaults when the doc is unreadable — everything in the console,
         // nothing by email.
@@ -388,6 +406,52 @@ const ManageNotificationSettings: NextPageWithLayout<
       { [DIGEST_PREFS_FIELD]: next },
       { merge: true },
     ).catch(console.error)
+  }
+
+  /*
+   * The send time (AGL-4308). Shown as the senders will read it: the chosen
+   * zone, else the profile zone, else this browser's, which is the one the
+   * bell records as the profile zone on first sight. A change writes both
+   * the hour and the zone shown, so what the page says is what is stored.
+   */
+  const schedule = useMemo(
+    () => resolveDigestSchedule(scheduleFields, browserTimeZone() ?? undefined),
+    [scheduleFields],
+  )
+  const nextSend = useMemo(() => {
+    try {
+      return new Date(nextDigestSendMs(Date.now(), schedule)).toLocaleString('en-US', {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZone: schedule.timeZone,
+      })
+    } catch {
+      return ''
+    }
+  }, [schedule])
+  const timeZoneOptions = useMemo(
+    () =>
+      TIME_ZONE_CHOICES.includes(schedule.timeZone)
+        ? [...TIME_ZONE_CHOICES]
+        : [schedule.timeZone, ...TIME_ZONE_CHOICES],
+    [schedule.timeZone],
+  )
+  const saveSchedule = (next: { hour: number; timeZone: string }) => {
+    if (!uid) return
+    setScheduleFields((before) => ({ ...before, [DIGEST_SCHEDULE_FIELD]: next }))
+    void setDoc(
+      doc(firestore, 'users', uid),
+      { [DIGEST_SCHEDULE_FIELD]: next },
+      { merge: true },
+    )
+      .then(() => enqueueSnackbar('Send time saved', { variant: 'success' }))
+      .catch((error) => {
+        console.error(error)
+        enqueueSnackbar('That change did not save. Try again.', { variant: 'error' })
+      })
   }
 
   const toggleInsightDigest = (orgId: string) => {
@@ -606,6 +670,53 @@ const ManageNotificationSettings: NextPageWithLayout<
         contentBordered="all"
       >
         <Stack spacing={1.5}>
+          <Stack spacing={1} data-testid="digest-schedule">
+            <Typography variant="subtitle2" component="h3">
+              {DIGEST_SCHEDULE_LABEL}
+            </Typography>
+            <Stack
+              useFlexGap
+              direction="row"
+              spacing={1}
+              sx={{ flexWrap: 'wrap', rowGap: 1, alignItems: 'center' }}
+            >
+              <TextField
+                select
+                size="small"
+                label="Time"
+                value={schedule.hour}
+                onChange={(event) =>
+                  saveSchedule({ hour: Number(event.target.value), timeZone: schedule.timeZone })
+                }
+                slotProps={{ htmlInput: { 'data-testid': 'digest-schedule-hour' } }}
+                sx={{ minWidth: 140 }}
+              >
+                {DIGEST_SCHEDULE_HOURS.map((hour) => (
+                  <MenuItem key={hour} value={hour}>
+                    {digestHourLabel(hour)}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <Autocomplete
+                size="small"
+                disableClearable
+                options={timeZoneOptions}
+                value={schedule.timeZone}
+                getOptionLabel={(zone) => zone.replace(/_/g, ' ')}
+                onChange={(_, zone) => {
+                  if (zone) saveSchedule({ hour: schedule.hour, timeZone: zone })
+                }}
+                renderInput={(params) => (
+                  <TextField {...params} label="Time zone" data-testid="digest-schedule-zone" />
+                )}
+                sx={{ minWidth: 260, flex: '1 1 260px', maxWidth: 360 }}
+              />
+            </Stack>
+            <Typography variant="caption" color="text.secondary">
+              {DIGEST_SCHEDULE_DESCRIPTION}
+              {nextSend ? ` Next: ${nextSend}.` : ''}
+            </Typography>
+          </Stack>
           {NOTIFICATION_DIGESTS.map((digest) => (
             <Stack
               useFlexGap
