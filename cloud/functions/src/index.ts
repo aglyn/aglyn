@@ -884,15 +884,38 @@ const CONSOLE_DAILY_CRONS = {
     route: '/api/admin/reap-unverified-orgs?dryRun=0',
   },
   /*
-   * The weekly insights (AGL-2915), served by the AI plugin. Twice a day: the
-   * Monday 06:00 run makes the week's digests, which the AI jobs beat writes
-   * over the next minutes, and the 14:00 run delivers them — as does any later
-   * run, for a digest that finished late. Every other run reads one queue
-   * document and stops.
+   * The weekly insights (AGL-2915), served by the AI plugin. HOURLY since
+   * AGL-4308: Monday from 06:00 makes the week's digests, which the AI jobs
+   * beat writes over the next minutes, and every run delivers the written
+   * ones to the people whose own hour ("Send my daily emails and
+   * notifications at", 6:00 AM in their zone until they choose) has come.
+   * Every other run reads one queue document and stops.
    */
   'ai-insights-digest': {
-    schedule: '0 6,14 * * *',
+    schedule: '0 * * * *',
     route: '/api/admin/ai-insights-digest',
+  },
+  /*
+   * The daily CRM digest (AGL-2619), HOURLY since AGL-4308: each member is
+   * digested once their own chosen hour has come in their own zone, once per
+   * local day (`orgs/{orgId}/crmDigests/{day}`). It ran on GitHub Actions at
+   * 13:00 UTC, whose dispatch drifted it seven to eleven hours late — around
+   * midnight for its readers — and could only ever pick one hour for
+   * everybody. Five past, clear of the reminders' top of the hour.
+   */
+  'crm-daily-digest': {
+    schedule: '5 * * * *',
+    route: '/api/crm/daily-digest',
+  },
+  /*
+   * The weekly summary (AGL-3867), HOURLY since AGL-4308: each person is sent
+   * last week's figures on their own Monday at their own hour, once per week
+   * (`orgs/{orgId}/weeklySummaries/{week}`, `done` per person, so a run after
+   * they were told reads no figures). Was GitHub Actions, Mondays 13:00 UTC.
+   */
+  'weekly-summary': {
+    schedule: '10 * * * *',
+    route: '/api/admin/weekly-summary',
   },
   /*
    * HOURLY, and in this table anyway: nothing about `consoleDailyCron` is
@@ -1056,6 +1079,8 @@ export const consoleUsageAlerts = consoleDailyCron('usage-alerts')
 export const consoleReapSendingDomains = consoleDailyCron('reap-sending-domains')
 export const consoleReapUnverifiedOrgs = consoleDailyCron('reap-unverified-orgs')
 export const consoleAiInsightsDigest = consoleDailyCron('ai-insights-digest')
+export const consoleCrmDailyDigest = consoleDailyCron('crm-daily-digest')
+export const consoleWeeklySummary = consoleDailyCron('weekly-summary')
 export const consoleCrmTaskReminders = consoleDailyCron('crm-task-reminders')
 export const consoleRiskNoticeDigests = consoleDailyCron('risk-notice-digests')
 export const consoleUsageEmail = consoleDailyCron('usage-email')

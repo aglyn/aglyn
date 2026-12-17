@@ -2740,15 +2740,43 @@ export const SCHEDULED_JOBS: readonly ScheduledJob[] = [
   {
     id: 'ai-insights-digest',
     label: 'Weekly insights',
-    // 06:00 and 14:00 every day (AGL-2915): Monday's first run makes the
-    // week's digests and every run after it delivers the ones the AI jobs beat
-    // has written. Served by the AI plugin.
-    cron: '0 6,14 * * *',
+    // Hourly since AGL-4308 (06:00 and 14:00 before it, AGL-2915): Monday
+    // from 06:00 UTC makes the week's digests, and every run delivers the
+    // written ones to the people whose own hour has come. Served by the AI
+    // plugin. The dailies' ninety-minute grace.
+    cron: '0 * * * *',
     runner: 'cloud-scheduler',
     target: '/api/admin/ai-insights-digest',
     graceMinutes: 90,
     drives:
       'Each Monday, makes the weekly insights people asked for, and delivers them once they are written. If it stops, nobody who asked is sent their insights, and a digest parked for credits is never given up.',
+  },
+  {
+    id: 'crm-daily-digest',
+    label: 'Daily CRM digest',
+    // Hourly at five past (AGL-4308): each member is told at the hour they
+    // chose for their daily emails and notifications, in their own zone. On
+    // GitHub Actions at 13:00 UTC until then (AGL-2619), whose drift put it
+    // near midnight. The route beats on every POST. The dailies' grace.
+    cron: '5 * * * *',
+    runner: 'cloud-scheduler',
+    target: '/api/crm/daily-digest',
+    graceMinutes: 90,
+    drives:
+      'Tells each CRM member, once a day at their own hour, about their overdue and due-today tasks and the leads nobody has worked — a console notification, a push and an email (AGL-2619, AGL-4308). If it stops, late work and waiting leads go unmentioned.',
+  },
+  {
+    id: 'weekly-summary',
+    label: 'Weekly summary',
+    // Hourly at ten past (AGL-4308): each person is sent last week's summary
+    // on their own Monday at their own hour. On GitHub Actions Mondays at
+    // 13:00 UTC until then (AGL-3867). The route beats on every POST.
+    cron: '10 * * * *',
+    runner: 'cloud-scheduler',
+    target: '/api/admin/weekly-summary',
+    graceMinutes: 90,
+    drives:
+      'Sends each workspace’s owners, admins and site admins last week’s figures on their own Monday morning (AGL-3867, AGL-4308). If it stops, nobody hears how their sites did.',
   },
   {
     id: 'usage-email',
