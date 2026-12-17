@@ -6349,6 +6349,22 @@
       "spec": true
     },
     {
+      "id": "commerce.staffHardwareOrders.link",
+      "path": "/admin/hardware-orders",
+      "plugin": "commerce",
+      "scope": "staff",
+      "screen": "commerce.staffHardwareOrders",
+      "spec": true
+    },
+    {
+      "id": "commerce.staffReaderSplash.link",
+      "path": "/admin/reader-start-up-screen",
+      "plugin": "commerce",
+      "scope": "staff",
+      "screen": "commerce.staffReaderSplash",
+      "spec": true
+    },
+    {
       "id": "commerce.subscriptions.link",
       "path": "/products/subscriptions",
       "plugin": "commerce",

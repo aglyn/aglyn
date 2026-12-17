@@ -57,7 +57,9 @@ class DeepLinkShapesTest {
       "/acme/settings/sso" to screen("core.settings.sso", "orgSlug" to "acme"),
       // A staff link's `#fragment` names a spot on the page, never part of its id.
       "/admin/orgs/org-1#site-care" to screen("core.staff.org", "orgId" to "org-1"),
-      "/admin/hardware-orders" to NativeLinkTarget.Unmatched("/admin/hardware-orders"),
+      // A plugin's staff page opens in the staff scope like core's (AGL-4305).
+      "/admin/hardware-orders" to screen("commerce.staffHardwareOrders"),
+      "/admin/reader-start-up-screen" to screen("commerce.staffReaderSplash"),
       // A site's Admin and the staff console share `/admin`; each opens in its own scope (AGL-4305).
       "/admin" to screen("core.staff.overview"),
       "/acme/hosts/shop/admin" to screen("core.site.general", *site),
