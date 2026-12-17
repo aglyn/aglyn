@@ -3287,6 +3287,27 @@
           "orgField": "orgId"
         }
       ],
+      "mobile": {
+        "$comment": "AGL-4305: Phone natively, behind the console's gates (release_phone, the phone feature from the add-on, phone.use). Inbox (the conversations, one conversation with its texts and calls, the reply box with saved replies, New text, archive), Calls (the log with voicemail transcripts, and Call, which rings the member's own cell first), Setup (choose and release the number, the texting registration, move a number in; phone.manage) and Settings (hours, forwarding, greetings, the missed-call text and saved replies; phone.manage).",
+        "ios": { "module": "AglynBusinessPhonePlugin", "register": "registerBusinessPhoneNative" },
+        "android": { "package": "com.aglyn.plugins.businessphone", "register": "registerBusinessPhoneNative" },
+        "contributes": {
+          "screens": [
+            "business-phone.inbox",
+            "business-phone.conversation",
+            "business-phone.calls",
+            "business-phone.setup",
+            "business-phone.settings"
+          ],
+          "deepLinks": [
+            "business-phone.page",
+            "business-phone.inbox-page",
+            "business-phone.calls-page",
+            "business-phone.setup-page",
+            "business-phone.settings-page"
+          ]
+        }
+      },
       "catalog": {
         "order": 42,
         "label": "Phone",

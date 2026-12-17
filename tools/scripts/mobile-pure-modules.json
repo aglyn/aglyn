@@ -1086,6 +1086,22 @@
       "why": "The Phone plugin's constants: its id, add-on key, feature, nav tab id and permission keys with their tier defaults, assembled into the contracts' ORG_ROLE_GRANTS (AGL-4251); imports only a type."
     },
     {
+      "path": "libs/plugins/phone/src/lib/native-nav.ts",
+      "why": "Where the Phone hub sits for the native apps and the console links it answers (AGL-4305), assembled into the nav manifest and link table by generate:native-contracts; imports only the core's plain nav module."
+    },
+    {
+      "path": "libs/plugins/phone/src/lib/model/phone.types.ts",
+      "why": "Phone's stored shapes (threads, messages, calls, settings, compliance), read by its pure rules; no imports (AGL-4305)."
+    },
+    {
+      "path": "libs/plugins/phone/src/lib/model/phone-rules.ts",
+      "why": "Phone's pure rules: how a number reads, saved-reply placeholders and the texting registration's missing fields, replayed by the native Phone screens (AGL-4305); imports the listed contact.types and phone.types."
+    },
+    {
+      "path": "libs/plugins/phone/src/lib/model/phone-call-words.ts",
+      "why": "How a call reads in the Inbox and the call log, replayed by the native Phone screens (AGL-4305); imports only a type."
+    },
+    {
       "path": "libs/plugins/waivers/src/lib/native-nav.ts",
       "why": "Where this plugin's console tab sits for the native apps (AGL-4042), assembled into the nav manifest by generate:native-contracts; imports only the core's plain nav module."
     },

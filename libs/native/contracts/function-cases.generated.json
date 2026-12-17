@@ -13313,6 +13313,191 @@
         }
       ]
     },
+    "describeCallForTimeline": {
+      "module": "libs/plugins/phone/src/lib/model/phone-call-words.ts",
+      "cases": [
+        {
+          "args": [
+            {
+              "id": "c1",
+              "numberId": "n1",
+              "direction": "inbound",
+              "ours": "+18305550100",
+              "theirs": "+18305550142",
+              "twilioSid": "CA1",
+              "startedAtMs": 1793000000000,
+              "status": "voicemail",
+              "voicemail": {
+                "recordingSid": "RE1",
+                "durationSec": 12,
+                "transcript": "Call me back please",
+                "transcriptStatus": "completed"
+              }
+            }
+          ],
+          "result": "Voicemail: Call me back please"
+        },
+        {
+          "args": [
+            {
+              "id": "c1",
+              "numberId": "n1",
+              "direction": "inbound",
+              "ours": "+18305550100",
+              "theirs": "+18305550142",
+              "twilioSid": "CA1",
+              "startedAtMs": 1793000000000,
+              "status": "voicemail",
+              "voicemail": {
+                "recordingSid": "RE1",
+                "durationSec": 12,
+                "transcriptStatus": "pending"
+              }
+            }
+          ],
+          "result": "Left a voicemail"
+        },
+        {
+          "args": [
+            {
+              "id": "c1",
+              "numberId": "n1",
+              "direction": "inbound",
+              "ours": "+18305550100",
+              "theirs": "+18305550142",
+              "twilioSid": "CA1",
+              "startedAtMs": 1793000000000,
+              "status": "voicemail"
+            }
+          ],
+          "result": "Left a voicemail"
+        },
+        {
+          "args": [
+            {
+              "id": "c1",
+              "numberId": "n1",
+              "direction": "inbound",
+              "ours": "+18305550100",
+              "theirs": "+18305550142",
+              "twilioSid": "CA1",
+              "startedAtMs": 1793000000000,
+              "status": "missed"
+            }
+          ],
+          "result": "Missed call"
+        },
+        {
+          "args": [
+            {
+              "id": "c1",
+              "numberId": "n1",
+              "direction": "inbound",
+              "ours": "+18305550100",
+              "theirs": "+18305550142",
+              "twilioSid": "CA1",
+              "startedAtMs": 1793000000000,
+              "status": "no-answer"
+            }
+          ],
+          "result": "Missed call"
+        },
+        {
+          "args": [
+            {
+              "id": "c1",
+              "numberId": "n1",
+              "direction": "inbound",
+              "ours": "+18305550100",
+              "theirs": "+18305550142",
+              "twilioSid": "CA1",
+              "startedAtMs": 1793000000000,
+              "status": "completed",
+              "durationSec": 185
+            }
+          ],
+          "result": "Incoming call, 3 min"
+        },
+        {
+          "args": [
+            {
+              "id": "c1",
+              "numberId": "n1",
+              "direction": "inbound",
+              "ours": "+18305550100",
+              "theirs": "+18305550142",
+              "twilioSid": "CA1",
+              "startedAtMs": 1793000000000,
+              "status": "completed",
+              "durationSec": 20
+            }
+          ],
+          "result": "Incoming call, 1 min"
+        },
+        {
+          "args": [
+            {
+              "id": "c1",
+              "numberId": "n1",
+              "direction": "inbound",
+              "ours": "+18305550100",
+              "theirs": "+18305550142",
+              "twilioSid": "CA1",
+              "startedAtMs": 1793000000000,
+              "status": "completed",
+              "durationSec": 0
+            }
+          ],
+          "result": "Incoming call"
+        },
+        {
+          "args": [
+            {
+              "id": "c1",
+              "numberId": "n1",
+              "direction": "outbound",
+              "ours": "+18305550100",
+              "theirs": "+18305550142",
+              "twilioSid": "CA1",
+              "startedAtMs": 1793000000000,
+              "status": "completed",
+              "durationSec": 600
+            }
+          ],
+          "result": "Outgoing call, 10 min"
+        },
+        {
+          "args": [
+            {
+              "id": "c1",
+              "numberId": "n1",
+              "direction": "outbound",
+              "ours": "+18305550100",
+              "theirs": "+18305550142",
+              "twilioSid": "CA1",
+              "startedAtMs": 1793000000000,
+              "status": "busy"
+            }
+          ],
+          "result": "Outgoing call"
+        },
+        {
+          "args": [
+            {
+              "id": "c1",
+              "numberId": "n1",
+              "direction": "inbound",
+              "ours": "+18305550100",
+              "theirs": "+18305550142",
+              "twilioSid": "CA1",
+              "startedAtMs": 1793000000000,
+              "status": "ringing"
+            }
+          ],
+          "result": "Incoming call"
+        }
+      ]
+    },
     "describeChange": {
       "module": "libs/plugins/marketplace/src/lib/model/artifact-merge.ts",
       "cases": [
@@ -19226,6 +19411,76 @@
         }
       ]
     },
+    "fillPhoneTemplate": {
+      "module": "libs/plugins/phone/src/lib/model/phone-rules.ts",
+      "cases": [
+        {
+          "args": [
+            "Everything is on our website: {siteLink}",
+            {
+              "siteLink": "https://juniper.aglyn.app/",
+              "businessName": "Juniper"
+            }
+          ],
+          "result": "Everything is on our website: https://juniper.aglyn.app/"
+        },
+        {
+          "args": [
+            "Thanks for reaching out to {businessName}! We will get back to you shortly.",
+            {
+              "siteLink": null,
+              "businessName": "Juniper Coffee"
+            }
+          ],
+          "result": "Thanks for reaching out to Juniper Coffee! We will get back to you shortly."
+        },
+        {
+          "args": [
+            "Thanks for reaching out to {businessName}! We will get back to you shortly.",
+            {}
+          ],
+          "result": "Thanks for reaching out to ! We will get back to you shortly."
+        },
+        {
+          "args": [
+            "Book at {siteLink} and {siteLink}  today",
+            {
+              "siteLink": " https://a.example ",
+              "businessName": null
+            }
+          ],
+          "result": "Book at https://a.example and https://a.example today"
+        },
+        {
+          "args": [
+            "  {businessName}\t\t{siteLink}  ",
+            {
+              "siteLink": "x",
+              "businessName": "y"
+            }
+          ],
+          "result": "y x"
+        },
+        {
+          "args": [
+            "No placeholders here.",
+            {
+              "siteLink": "x"
+            }
+          ],
+          "result": "No placeholders here."
+        },
+        {
+          "args": [
+            "{other} stays",
+            {
+              "siteLink": "x"
+            }
+          ],
+          "result": "{other} stays"
+        }
+      ]
+    },
     "formatBookingWindows": {
       "module": "libs/plugins/bookings/src/lib/model/booking-service-form.ts",
       "cases": [
@@ -19716,6 +19971,47 @@
             {}
           ],
           "result": "#—"
+        }
+      ]
+    },
+    "formatPhoneForDisplay": {
+      "module": "libs/plugins/phone/src/lib/model/phone-rules.ts",
+      "cases": [
+        {
+          "args": [
+            "+18305550142"
+          ],
+          "result": "(830) 555-0142"
+        },
+        {
+          "args": [
+            "+14155550100"
+          ],
+          "result": "(415) 555-0100"
+        },
+        {
+          "args": [
+            "+442071838750"
+          ],
+          "result": "+442071838750"
+        },
+        {
+          "args": [
+            "8305550142"
+          ],
+          "result": "8305550142"
+        },
+        {
+          "args": [
+            ""
+          ],
+          "result": ""
+        },
+        {
+          "args": [
+            "+1830555014"
+          ],
+          "result": "+1830555014"
         }
       ]
     },
@@ -28506,6 +28802,175 @@
             "email": "a@example.com b@example.com",
             "name": "Bo"
           }
+        }
+      ]
+    },
+    "missingComplianceFields": {
+      "module": "libs/plugins/phone/src/lib/model/phone-rules.ts",
+      "cases": [
+        {
+          "args": [
+            {}
+          ],
+          "result": [
+            "Legal business name",
+            "EIN",
+            "Website",
+            "Street address",
+            "City",
+            "State",
+            "ZIP code",
+            "Contact first name",
+            "Contact last name",
+            "Contact email",
+            "Contact phone",
+            "What your texts are for",
+            "How customers agree to texts",
+            "Two example texts"
+          ]
+        },
+        {
+          "args": [
+            {
+              "kind": "a2p10dlc",
+              "legalBusinessName": "Juniper Coffee LLC",
+              "ein": "12-3456789",
+              "businessType": "llc",
+              "website": "https://juniper.example",
+              "street": "1 Main St",
+              "city": "Boerne",
+              "region": "TX",
+              "postalCode": "78006",
+              "country": "US",
+              "contactFirstName": "Sam",
+              "contactLastName": "Lee",
+              "contactEmail": "sam@juniper.example",
+              "contactPhone": "+18305550142",
+              "useCaseDescription": "Booking reminders",
+              "sampleMessages": [
+                "Your table is ready.",
+                "See you at 6."
+              ],
+              "optInDescription": "Customers text us first.",
+              "monthlyVolume": 1000
+            }
+          ],
+          "result": []
+        },
+        {
+          "args": [
+            {
+              "kind": "a2p10dlc",
+              "legalBusinessName": "Juniper Coffee LLC",
+              "ein": "",
+              "businessType": "sole-proprietor",
+              "website": "https://juniper.example",
+              "street": "1 Main St",
+              "city": "Boerne",
+              "region": "TX",
+              "postalCode": "78006",
+              "country": "US",
+              "contactFirstName": "Sam",
+              "contactLastName": "Lee",
+              "contactEmail": "sam@juniper.example",
+              "contactPhone": "+18305550142",
+              "useCaseDescription": "Booking reminders",
+              "sampleMessages": [
+                "Your table is ready.",
+                "See you at 6."
+              ],
+              "optInDescription": "Customers text us first.",
+              "monthlyVolume": 1000
+            }
+          ],
+          "result": []
+        },
+        {
+          "args": [
+            {
+              "kind": "a2p10dlc",
+              "legalBusinessName": "Juniper Coffee LLC",
+              "ein": "  ",
+              "businessType": "llc",
+              "website": "https://juniper.example",
+              "street": "1 Main St",
+              "city": "Boerne",
+              "region": "TX",
+              "postalCode": "78006",
+              "country": "US",
+              "contactFirstName": "Sam",
+              "contactLastName": "Lee",
+              "contactEmail": "sam@juniper.example",
+              "contactPhone": "+18305550142",
+              "useCaseDescription": "Booking reminders",
+              "sampleMessages": [
+                "one",
+                ""
+              ],
+              "optInDescription": "Customers text us first.",
+              "monthlyVolume": 1000
+            }
+          ],
+          "result": [
+            "EIN",
+            "Two example texts"
+          ]
+        },
+        {
+          "args": [
+            {
+              "kind": "a2p10dlc",
+              "legalBusinessName": "Juniper Coffee LLC",
+              "ein": "12-3456789",
+              "businessType": "llc",
+              "website": "",
+              "street": "1 Main St",
+              "city": "Boerne",
+              "region": "TX",
+              "postalCode": "78006",
+              "country": "US",
+              "contactFirstName": "Sam",
+              "contactLastName": "Lee",
+              "contactEmail": "",
+              "contactPhone": "+18305550142",
+              "useCaseDescription": "Booking reminders",
+              "sampleMessages": [
+                "a"
+              ],
+              "optInDescription": "Customers text us first.",
+              "monthlyVolume": 1000
+            }
+          ],
+          "result": [
+            "Website",
+            "Contact email",
+            "Two example texts"
+          ]
+        },
+        {
+          "args": [
+            {
+              "businessType": "sole-proprietor",
+              "sampleMessages": [
+                "a",
+                "b"
+              ]
+            }
+          ],
+          "result": [
+            "Legal business name",
+            "Website",
+            "Street address",
+            "City",
+            "State",
+            "ZIP code",
+            "Contact first name",
+            "Contact last name",
+            "Contact email",
+            "Contact phone",
+            "What your texts are for",
+            "How customers agree to texts"
+          ]
         }
       ]
     },

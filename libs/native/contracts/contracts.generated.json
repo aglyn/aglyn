@@ -5660,6 +5660,36 @@
       "screen": "outreach.enrollment"
     },
     {
+      "id": "business-phone.page",
+      "path": "/business-phone",
+      "plugin": "business-phone",
+      "screen": "business-phone.inbox"
+    },
+    {
+      "id": "business-phone.inbox-page",
+      "path": "/business-phone/inbox",
+      "plugin": "business-phone",
+      "screen": "business-phone.inbox"
+    },
+    {
+      "id": "business-phone.calls-page",
+      "path": "/business-phone/calls",
+      "plugin": "business-phone",
+      "screen": "business-phone.calls"
+    },
+    {
+      "id": "business-phone.setup-page",
+      "path": "/business-phone/setup",
+      "plugin": "business-phone",
+      "screen": "business-phone.setup"
+    },
+    {
+      "id": "business-phone.settings-page",
+      "path": "/business-phone/settings",
+      "plugin": "business-phone",
+      "screen": "business-phone.settings"
+    },
+    {
       "id": "redirects.page",
       "path": "/redirects",
       "plugin": "redirects",
@@ -6764,13 +6794,6 @@
       },
       {
         "console": {
-          "id": "/business-phone",
-          "surface": "orgPluginTab"
-        },
-        "where": "Not in the apps yet: Phone is on the web console only while it rolls out"
-      },
-      {
-        "console": {
           "id": "/pos",
           "surface": "hostPluginTab"
         },
@@ -7324,6 +7347,73 @@
                     "id": "compliance",
                     "label": "Compliance",
                     "screen": "outreach.compliance"
+                  }
+                ]
+              },
+              {
+                "console": {
+                  "id": "/business-phone",
+                  "surface": "orgPluginTab"
+                },
+                "docs": "/content-and-data/crm/phone",
+                "icon": {
+                  "android": "call",
+                  "apple": "phone"
+                },
+                "id": "phone",
+                "keywords": [
+                  "texts",
+                  "calls",
+                  "voicemail",
+                  "business number"
+                ],
+                "label": "Phone",
+                "order": 82,
+                "permissions": [
+                  "phone.use"
+                ],
+                "pluginId": "business-phone",
+                "screen": "business-phone.inbox",
+                "sections": [
+                  {
+                    "console": {
+                      "id": "/business-phone/inbox",
+                      "surface": "orgPluginSection"
+                    },
+                    "docs": "/content-and-data/crm/phone",
+                    "id": "inbox",
+                    "label": "Inbox",
+                    "screen": "business-phone.inbox"
+                  },
+                  {
+                    "console": {
+                      "id": "/business-phone/calls",
+                      "surface": "orgPluginSection"
+                    },
+                    "docs": "/content-and-data/crm/phone",
+                    "id": "calls",
+                    "label": "Calls",
+                    "screen": "business-phone.calls"
+                  },
+                  {
+                    "console": {
+                      "id": "/business-phone/setup",
+                      "surface": "orgPluginSection"
+                    },
+                    "docs": "/content-and-data/crm/phone",
+                    "id": "setup",
+                    "label": "Setup",
+                    "screen": "business-phone.setup"
+                  },
+                  {
+                    "console": {
+                      "id": "/business-phone/settings",
+                      "surface": "orgPluginSection"
+                    },
+                    "docs": "/content-and-data/crm/phone",
+                    "id": "settings",
+                    "label": "Settings",
+                    "screen": "business-phone.settings"
                   }
                 ]
               },
