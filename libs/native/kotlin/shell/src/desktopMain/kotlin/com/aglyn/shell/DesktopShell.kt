@@ -147,7 +147,9 @@ object DesktopShell {
     // sign-in form only against a local emulator on a demo- project.
     val project = config.firebase.projectId
     val debugSignIn = if (config.authEmulatorHost != null && project.startsWith("demo-")) {
-      "mobile-owner@example.test" to "seed-$project-mobile"
+      // `-Daglyn.debugAccount=staff` signs in as the seeded staff account, as the iOS app's `-AglynDebugAccount staff`.
+      if (System.getProperty("aglyn.debugAccount") == "staff") "mobile-staff@example.test" to "seed-$project-staff"
+      else "mobile-owner@example.test" to "seed-$project-mobile"
     } else {
       null
     }

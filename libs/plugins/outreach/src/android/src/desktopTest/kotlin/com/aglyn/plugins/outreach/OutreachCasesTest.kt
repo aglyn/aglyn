@@ -116,5 +116,38 @@ class OutreachCasesTest {
     }
     assertEquals("—", formatOutreachTime(null, null))
   }
-}
 
+  /** One person's page reads the console's figures, step label, stop words and actions (`enrollment-detail.tsx`, AGL-4305). */
+  @Test
+  fun anEnrollmentReadsAsTheConsolesPage() {
+    val person = EnrollmentDetailModel(
+      "e1",
+      mapOf(
+        "status" to "paused", "stopReason" to "gateway_blocked_here", "stepIndex" to 1L, "email" to "a@b.test",
+        "stepRecords" to listOf(mapOf("kind" to "email"), mapOf("kind" to "email"), mapOf("kind" to "manual_reply")),
+        "engagement" to mapOf("clicks" to 2L, "loggedClicks" to 1L, "lastClickUrl" to "https://x.test", "links" to listOf("https://y.test"), "opens" to 3L, "machineOpens" to 1L),
+        "inboundMessages" to listOf(mapOf("kind" to "reply"), mapOf("kind" to "auto_reply")),
+      ),
+    )
+    val steps = listOf(SequenceStep.of(mapOf("kind" to "email")), SequenceStep.of(mapOf("kind" to "task", "taskKind" to "call")))
+    assertEquals("a@b.test", person.name)
+    assertTrue(person.held)
+    assertEquals("Step 2 of 2 · Call", person.currentStepLabel(steps))
+    assertEquals("Held — gateway refused this sender twice", person.stopLabel)
+    val figures = person.figures
+    assertEquals(2, figures.emailsSent)
+    assertEquals(1, figures.answers)
+    assertEquals(1, figures.replies)
+    assertEquals(3, figures.opens)
+    assertEquals(2, figures.clicks)
+    // One click of two unlogged: the links followed are a floor, not the count.
+    assertEquals(2, figures.linksFollowed)
+    assertTrue(figures.linksAtLeast)
+    assertTrue(figures.anything)
+    assertEquals(listOf("resume", "stop", "do_not_contact"), enrollmentActions("paused"))
+    assertEquals(emptyList(), enrollmentActions("opted_out"))
+    assertEquals("Marked do-not-contact, and stopped in 2 other sequences.", enrollmentActionDone("do_not_contact", true, 2))
+    assertEquals("Nothing to change.", enrollmentActionDone("pause", false, 0))
+    assertEquals("All steps done", EnrollmentDetailModel("e2", mapOf("status" to "finished")).currentStepLabel(steps))
+  }
+}

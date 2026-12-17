@@ -1,0 +1,2603 @@
+{
+  "$comment": "Commerce staff pages (AGL-4305): the console plugin’s staffPages, Hardware orders (AGL-4038) and the Reader start-up screen (AGL-4048), for staff only; every write is refused server-side to a role the page does not allow (super and billing for orders, super for the start-up screen). Grammar: docs/mobile/native-architecture.md §13.",
+  "screens": [
+    {
+      "id": "commerce.staffHardwareOrders",
+      "title": "Hardware orders",
+      "label": "Hardware orders",
+      "subtitle": "Card readers bought from the POS hardware shop",
+      "icon": "creditcard|credit_card",
+      "scope": "staff",
+      "group": "staff",
+      "order": 40,
+      "requires": "staff.is",
+      "links": [
+        "/admin/hardware-orders"
+      ],
+      "load": {
+        "paid": {
+          "url": "/api/commerce/admin/hardware-orders?status=paid",
+          "cursor": "next",
+          "cursorParam": "after",
+          "items": "orders",
+          "when": "!params.filter"
+        },
+        "all": {
+          "url": "/api/commerce/admin/hardware-orders",
+          "cursor": "next",
+          "cursorParam": "after",
+          "items": "orders",
+          "when": "params.filter == all"
+        },
+        "status": {
+          "url": "/api/commerce/admin/hardware-orders?status={params.filter}",
+          "cursor": "next",
+          "cursorParam": "after",
+          "items": "orders",
+          "when": "params.filter != all,to-attach,returns && params.filter"
+        },
+        "attach": {
+          "url": "/api/commerce/admin/hardware-orders?attach=pending",
+          "cursor": "next",
+          "cursorParam": "after",
+          "items": "orders",
+          "when": "params.filter == to-attach"
+        },
+        "returns": {
+          "url": "/api/commerce/admin/hardware-orders?returns=requested",
+          "cursor": "next",
+          "cursorParam": "after",
+          "items": "orders",
+          "when": "params.filter == returns"
+        }
+      },
+      "blocks": [
+        {
+          "type": "links",
+          "title": "Status",
+          "items": [
+            {
+              "title": "Paid",
+              "icon": "line.3.horizontal.decrease.circle|filter_list",
+              "screen": "commerce.staffHardwareOrders",
+              "params": {}
+            },
+            {
+              "title": "All",
+              "icon": "line.3.horizontal.decrease.circle|filter_list",
+              "screen": "commerce.staffHardwareOrders",
+              "params": {
+                "filter": "all"
+              }
+            },
+            {
+              "title": "Ordered from Stripe",
+              "icon": "line.3.horizontal.decrease.circle|filter_list",
+              "screen": "commerce.staffHardwareOrders",
+              "params": {
+                "filter": "ordered"
+              }
+            },
+            {
+              "title": "Received",
+              "icon": "line.3.horizontal.decrease.circle|filter_list",
+              "screen": "commerce.staffHardwareOrders",
+              "params": {
+                "filter": "received"
+              }
+            },
+            {
+              "title": "Shipped",
+              "icon": "line.3.horizontal.decrease.circle|filter_list",
+              "screen": "commerce.staffHardwareOrders",
+              "params": {
+                "filter": "shipped"
+              }
+            },
+            {
+              "title": "Delivered",
+              "icon": "line.3.horizontal.decrease.circle|filter_list",
+              "screen": "commerce.staffHardwareOrders",
+              "params": {
+                "filter": "delivered"
+              }
+            },
+            {
+              "title": "Registered",
+              "icon": "line.3.horizontal.decrease.circle|filter_list",
+              "screen": "commerce.staffHardwareOrders",
+              "params": {
+                "filter": "registered"
+              }
+            },
+            {
+              "title": "Canceled",
+              "icon": "line.3.horizontal.decrease.circle|filter_list",
+              "screen": "commerce.staffHardwareOrders",
+              "params": {
+                "filter": "canceled"
+              }
+            },
+            {
+              "title": "Refunded",
+              "icon": "line.3.horizontal.decrease.circle|filter_list",
+              "screen": "commerce.staffHardwareOrders",
+              "params": {
+                "filter": "refunded"
+              }
+            },
+            {
+              "title": "Sold in person, to attach",
+              "icon": "line.3.horizontal.decrease.circle|filter_list",
+              "screen": "commerce.staffHardwareOrders",
+              "params": {
+                "filter": "to-attach"
+              }
+            },
+            {
+              "title": "Return requested",
+              "icon": "line.3.horizontal.decrease.circle|filter_list",
+              "screen": "commerce.staffHardwareOrders",
+              "params": {
+                "filter": "returns"
+              }
+            }
+          ]
+        },
+        {
+          "type": "notice",
+          "tone": "info",
+          "text": "Only a super or billing staff member can change an order.",
+          "when": "staff.role != super,billing"
+        },
+        {
+          "type": "list",
+          "title": "Hardware orders",
+          "items": "data.paid.orders",
+          "when": "!params.filter",
+          "primary": "{item.number}",
+          "secondary": "{item.lines.0.quantity} × {item.lines.0.name} · {item.totalCents:cents}",
+          "tertiary": "Placed {item.createdAtMs:datetime} · workspace {item.orgId}",
+          "icon": "creditcard|credit_card",
+          "badges": [
+            {
+              "text": "Paid",
+              "when": "item.status == paid",
+              "tone": "info"
+            },
+            {
+              "text": "Ordered from Stripe",
+              "when": "item.status == ordered",
+              "tone": "neutral"
+            },
+            {
+              "text": "Received",
+              "when": "item.status == received",
+              "tone": "neutral"
+            },
+            {
+              "text": "Shipped",
+              "when": "item.status == shipped",
+              "tone": "neutral"
+            },
+            {
+              "text": "Delivered",
+              "when": "item.status == delivered",
+              "tone": "success"
+            },
+            {
+              "text": "Registered",
+              "when": "item.status == registered",
+              "tone": "success"
+            },
+            {
+              "text": "Canceled",
+              "when": "item.status == canceled",
+              "tone": "error"
+            },
+            {
+              "text": "Refunded",
+              "when": "item.status == refunded",
+              "tone": "error"
+            },
+            {
+              "text": "test",
+              "when": "!item.livemode",
+              "tone": "warning"
+            },
+            {
+              "text": "Sold in person",
+              "when": "item.source == in_person",
+              "tone": "neutral"
+            },
+            {
+              "text": "to attach",
+              "when": "item.attachment.state == pending",
+              "tone": "warning"
+            },
+            {
+              "text": "Return requested",
+              "when": "item.returnRequest.state == requested",
+              "tone": "warning"
+            },
+            {
+              "text": "A refund is in progress.",
+              "when": "item.refundPending",
+              "tone": "warning"
+            }
+          ],
+          "actions": [
+            {
+              "id": "mark-ordered",
+              "label": "Mark ordered from stripe",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == paid",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "ordered"
+              },
+              "success": "Marked ordered from stripe",
+              "reload": true
+            },
+            {
+              "id": "mark-received",
+              "label": "Mark received",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == ordered",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "received"
+              },
+              "success": "Marked received",
+              "reload": true
+            },
+            {
+              "id": "mark-shipped",
+              "label": "Mark shipped",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == received",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "shipped",
+                "tracking": {
+                  "carrier": "{form.carrier}",
+                  "number": "{form.number}",
+                  "url": "{form.url}"
+                }
+              },
+              "success": "Marked shipped",
+              "reload": true,
+              "prompt": [
+                {
+                  "key": "carrier",
+                  "label": "Carrier",
+                  "kind": "text",
+                  "required": true,
+                  "initial": "{item.tracking.carrier}"
+                },
+                {
+                  "key": "number",
+                  "label": "Tracking number",
+                  "kind": "text",
+                  "required": true,
+                  "initial": "{item.tracking.number}"
+                },
+                {
+                  "key": "url",
+                  "label": "Tracking link (optional)",
+                  "kind": "url",
+                  "help": "Built from the carrier when left empty",
+                  "initial": "{item.tracking.url}"
+                }
+              ]
+            },
+            {
+              "id": "mark-delivered",
+              "label": "Mark delivered",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == shipped",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "delivered"
+              },
+              "success": "Marked delivered",
+              "reload": true
+            },
+            {
+              "id": "mark-registered",
+              "label": "Mark registered",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == delivered",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "registered"
+              },
+              "success": "Marked registered",
+              "reload": true
+            },
+            {
+              "id": "stripe-order",
+              "label": "Stripe hardware order id",
+              "icon": "number|tag",
+              "when": "staff.role == super,billing && item.status != canceled,refunded",
+              "url": "/api/commerce/admin/hardware-orders",
+              "prompt": [
+                {
+                  "key": "stripeHardwareOrderId",
+                  "label": "Stripe hardware order id",
+                  "kind": "text",
+                  "initial": "{item.stripeHardwareOrderId}"
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "stripeHardwareOrderId": "{form.stripeHardwareOrderId}"
+              },
+              "success": "Saved",
+              "reload": true
+            },
+            {
+              "id": "serials",
+              "label": "Save serial numbers",
+              "icon": "barcode|qr_code",
+              "when": "staff.role == super,billing && item.status == paid,ordered,received",
+              "url": "/api/commerce/admin/hardware-orders",
+              "prompt": [
+                {
+                  "key": "serials",
+                  "label": "Serial numbers",
+                  "kind": "lines",
+                  "help": "Record each reader’s serial number before it ships, one per line, in reader order."
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "serials",
+                "serials": "{form.serials}"
+              },
+              "success": "Serial numbers saved",
+              "reload": true
+            },
+            {
+              "id": "register-reader",
+              "label": "Register to the buyer’s store",
+              "icon": "creditcard|credit_card",
+              "when": "staff.role == super,billing && item.status == paid,ordered,received",
+              "url": "/api/commerce/admin/hardware-orders",
+              "prompt": [
+                {
+                  "key": "registrationCode",
+                  "label": "Pairing code the reader shows",
+                  "kind": "text",
+                  "required": true
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "register-reader",
+                "registrationCode": "{form.registrationCode}"
+              },
+              "success": "Reader registered to the buyer’s store",
+              "reload": true
+            },
+            {
+              "id": "decline-return",
+              "label": "Decline return",
+              "icon": "xmark.circle|cancel",
+              "when": "staff.role == super,billing && item.returnRequest.state == requested",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Decline this return?",
+              "confirmLabel": "Decline",
+              "prompt": [
+                {
+                  "key": "note",
+                  "label": "Note for the buyer (optional)",
+                  "kind": "multiline"
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "decline-return",
+                "note": "{form.note}"
+              },
+              "success": "Return request declined",
+              "reload": true
+            },
+            {
+              "id": "cancel",
+              "label": "Cancel and refund",
+              "icon": "xmark.octagon|cancel",
+              "destructive": true,
+              "when": "staff.role == super,billing && item.status == paid,ordered,received && !item.refundPending && item.source != in_person",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Cancel and refund this order?",
+              "confirmLabel": "Cancel and refund",
+              "prompt": [
+                {
+                  "key": "notifyBuyer",
+                  "label": "Email the buyer",
+                  "kind": "toggle",
+                  "initial": "true",
+                  "help": "Sends the buyer the canceled-and-refunded email. They get it once, even if their workspace or account later closes."
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "cancel",
+                "notifyBuyer": "{form.notifyBuyer}"
+              },
+              "success": "Canceled and refunded",
+              "reload": true,
+              "report": [
+                {
+                  "text": "The buyer was emailed.",
+                  "when": "response.buyerEmail == sent"
+                },
+                {
+                  "text": "The buyer had already been emailed.",
+                  "when": "response.buyerEmail == already"
+                },
+                {
+                  "text": "The buyer has no address to email.",
+                  "when": "response.buyerEmail == skipped"
+                },
+                {
+                  "text": "The email to the buyer did not send; press again to retry it.",
+                  "when": "response.buyerEmail == failed"
+                },
+                {
+                  "text": "The buyer was not emailed.",
+                  "when": "response.buyerEmail == off"
+                }
+              ]
+            },
+            {
+              "id": "refund",
+              "label": "Refund",
+              "icon": "arrow.uturn.backward.circle|undo",
+              "destructive": true,
+              "when": "staff.role == super,billing && item.source == in_person && item.status == paid,ordered,received && !item.refundPending",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Refund this order?",
+              "confirmLabel": "Refund",
+              "prompt": [
+                {
+                  "key": "notifyBuyer",
+                  "label": "Email the buyer",
+                  "kind": "toggle",
+                  "initial": "true",
+                  "help": "Sends the buyer the refund email with what came back to their card."
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "refund",
+                "notifyBuyer": "{form.notifyBuyer}"
+              },
+              "success": "Refunded",
+              "reload": true,
+              "report": [
+                {
+                  "text": "The buyer was emailed.",
+                  "when": "response.buyerEmail == sent"
+                },
+                {
+                  "text": "The buyer had already been emailed.",
+                  "when": "response.buyerEmail == already"
+                },
+                {
+                  "text": "The buyer has no address to email.",
+                  "when": "response.buyerEmail == skipped"
+                },
+                {
+                  "text": "The email to the buyer did not send; press again to retry it.",
+                  "when": "response.buyerEmail == failed"
+                },
+                {
+                  "text": "The buyer was not emailed.",
+                  "when": "response.buyerEmail == off"
+                }
+              ]
+            },
+            {
+              "id": "refund-return",
+              "label": "Refund return",
+              "icon": "arrow.uturn.backward.circle|undo",
+              "destructive": true,
+              "when": "staff.role == super,billing && !item.refundPending && item.status != canceled,refunded",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Refund this order?",
+              "confirmLabel": "Refund return",
+              "prompt": [
+                {
+                  "key": "restockingFee",
+                  "label": "Restocking fee Stripe charged (optional)",
+                  "kind": "number",
+                  "help": "In dollars. Leave it empty when Stripe charged none."
+                },
+                {
+                  "key": "notifyBuyer",
+                  "label": "Email the buyer",
+                  "kind": "toggle",
+                  "initial": "true",
+                  "help": "Sends the buyer the return refund email with what came back and what did not."
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "refund-return",
+                "notifyBuyer": "{form.notifyBuyer}",
+                "restockingFeeCents": "{round(form.restockingFee? * 100)}"
+              },
+              "success": "Refunded",
+              "reload": true,
+              "report": [
+                {
+                  "text": "The buyer was emailed.",
+                  "when": "response.buyerEmail == sent"
+                },
+                {
+                  "text": "The buyer had already been emailed.",
+                  "when": "response.buyerEmail == already"
+                },
+                {
+                  "text": "The buyer has no address to email.",
+                  "when": "response.buyerEmail == skipped"
+                },
+                {
+                  "text": "The email to the buyer did not send; press again to retry it.",
+                  "when": "response.buyerEmail == failed"
+                },
+                {
+                  "text": "The buyer was not emailed.",
+                  "when": "response.buyerEmail == off"
+                }
+              ]
+            },
+            {
+              "id": "forget-buyer",
+              "label": "Remove the buyer's details",
+              "icon": "person.crop.circle.badge.xmark|person_remove",
+              "destructive": true,
+              "when": "staff.role == super,billing",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Remove the buyer's details?",
+              "confirmLabel": "Remove",
+              "confirmMessage": "The address and account are taken off this order for good. The order, its amounts and where it was taxed stay.",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "forget-buyer"
+              },
+              "success": "Buyer's details removed",
+              "reload": true
+            }
+          ],
+          "empty": "No orders are paid.",
+          "count": true
+        },
+        {
+          "type": "list",
+          "title": "Hardware orders",
+          "items": "data.all.orders",
+          "when": "params.filter == all",
+          "primary": "{item.number}",
+          "secondary": "{item.lines.0.quantity} × {item.lines.0.name} · {item.totalCents:cents}",
+          "tertiary": "Placed {item.createdAtMs:datetime} · workspace {item.orgId}",
+          "icon": "creditcard|credit_card",
+          "badges": [
+            {
+              "text": "Paid",
+              "when": "item.status == paid",
+              "tone": "info"
+            },
+            {
+              "text": "Ordered from Stripe",
+              "when": "item.status == ordered",
+              "tone": "neutral"
+            },
+            {
+              "text": "Received",
+              "when": "item.status == received",
+              "tone": "neutral"
+            },
+            {
+              "text": "Shipped",
+              "when": "item.status == shipped",
+              "tone": "neutral"
+            },
+            {
+              "text": "Delivered",
+              "when": "item.status == delivered",
+              "tone": "success"
+            },
+            {
+              "text": "Registered",
+              "when": "item.status == registered",
+              "tone": "success"
+            },
+            {
+              "text": "Canceled",
+              "when": "item.status == canceled",
+              "tone": "error"
+            },
+            {
+              "text": "Refunded",
+              "when": "item.status == refunded",
+              "tone": "error"
+            },
+            {
+              "text": "test",
+              "when": "!item.livemode",
+              "tone": "warning"
+            },
+            {
+              "text": "Sold in person",
+              "when": "item.source == in_person",
+              "tone": "neutral"
+            },
+            {
+              "text": "to attach",
+              "when": "item.attachment.state == pending",
+              "tone": "warning"
+            },
+            {
+              "text": "Return requested",
+              "when": "item.returnRequest.state == requested",
+              "tone": "warning"
+            },
+            {
+              "text": "A refund is in progress.",
+              "when": "item.refundPending",
+              "tone": "warning"
+            }
+          ],
+          "actions": [
+            {
+              "id": "mark-ordered",
+              "label": "Mark ordered from stripe",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == paid",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "ordered"
+              },
+              "success": "Marked ordered from stripe",
+              "reload": true
+            },
+            {
+              "id": "mark-received",
+              "label": "Mark received",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == ordered",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "received"
+              },
+              "success": "Marked received",
+              "reload": true
+            },
+            {
+              "id": "mark-shipped",
+              "label": "Mark shipped",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == received",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "shipped",
+                "tracking": {
+                  "carrier": "{form.carrier}",
+                  "number": "{form.number}",
+                  "url": "{form.url}"
+                }
+              },
+              "success": "Marked shipped",
+              "reload": true,
+              "prompt": [
+                {
+                  "key": "carrier",
+                  "label": "Carrier",
+                  "kind": "text",
+                  "required": true,
+                  "initial": "{item.tracking.carrier}"
+                },
+                {
+                  "key": "number",
+                  "label": "Tracking number",
+                  "kind": "text",
+                  "required": true,
+                  "initial": "{item.tracking.number}"
+                },
+                {
+                  "key": "url",
+                  "label": "Tracking link (optional)",
+                  "kind": "url",
+                  "help": "Built from the carrier when left empty",
+                  "initial": "{item.tracking.url}"
+                }
+              ]
+            },
+            {
+              "id": "mark-delivered",
+              "label": "Mark delivered",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == shipped",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "delivered"
+              },
+              "success": "Marked delivered",
+              "reload": true
+            },
+            {
+              "id": "mark-registered",
+              "label": "Mark registered",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == delivered",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "registered"
+              },
+              "success": "Marked registered",
+              "reload": true
+            },
+            {
+              "id": "stripe-order",
+              "label": "Stripe hardware order id",
+              "icon": "number|tag",
+              "when": "staff.role == super,billing && item.status != canceled,refunded",
+              "url": "/api/commerce/admin/hardware-orders",
+              "prompt": [
+                {
+                  "key": "stripeHardwareOrderId",
+                  "label": "Stripe hardware order id",
+                  "kind": "text",
+                  "initial": "{item.stripeHardwareOrderId}"
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "stripeHardwareOrderId": "{form.stripeHardwareOrderId}"
+              },
+              "success": "Saved",
+              "reload": true
+            },
+            {
+              "id": "serials",
+              "label": "Save serial numbers",
+              "icon": "barcode|qr_code",
+              "when": "staff.role == super,billing && item.status == paid,ordered,received",
+              "url": "/api/commerce/admin/hardware-orders",
+              "prompt": [
+                {
+                  "key": "serials",
+                  "label": "Serial numbers",
+                  "kind": "lines",
+                  "help": "Record each reader’s serial number before it ships, one per line, in reader order."
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "serials",
+                "serials": "{form.serials}"
+              },
+              "success": "Serial numbers saved",
+              "reload": true
+            },
+            {
+              "id": "register-reader",
+              "label": "Register to the buyer’s store",
+              "icon": "creditcard|credit_card",
+              "when": "staff.role == super,billing && item.status == paid,ordered,received",
+              "url": "/api/commerce/admin/hardware-orders",
+              "prompt": [
+                {
+                  "key": "registrationCode",
+                  "label": "Pairing code the reader shows",
+                  "kind": "text",
+                  "required": true
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "register-reader",
+                "registrationCode": "{form.registrationCode}"
+              },
+              "success": "Reader registered to the buyer’s store",
+              "reload": true
+            },
+            {
+              "id": "decline-return",
+              "label": "Decline return",
+              "icon": "xmark.circle|cancel",
+              "when": "staff.role == super,billing && item.returnRequest.state == requested",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Decline this return?",
+              "confirmLabel": "Decline",
+              "prompt": [
+                {
+                  "key": "note",
+                  "label": "Note for the buyer (optional)",
+                  "kind": "multiline"
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "decline-return",
+                "note": "{form.note}"
+              },
+              "success": "Return request declined",
+              "reload": true
+            },
+            {
+              "id": "cancel",
+              "label": "Cancel and refund",
+              "icon": "xmark.octagon|cancel",
+              "destructive": true,
+              "when": "staff.role == super,billing && item.status == paid,ordered,received && !item.refundPending && item.source != in_person",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Cancel and refund this order?",
+              "confirmLabel": "Cancel and refund",
+              "prompt": [
+                {
+                  "key": "notifyBuyer",
+                  "label": "Email the buyer",
+                  "kind": "toggle",
+                  "initial": "true",
+                  "help": "Sends the buyer the canceled-and-refunded email. They get it once, even if their workspace or account later closes."
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "cancel",
+                "notifyBuyer": "{form.notifyBuyer}"
+              },
+              "success": "Canceled and refunded",
+              "reload": true,
+              "report": [
+                {
+                  "text": "The buyer was emailed.",
+                  "when": "response.buyerEmail == sent"
+                },
+                {
+                  "text": "The buyer had already been emailed.",
+                  "when": "response.buyerEmail == already"
+                },
+                {
+                  "text": "The buyer has no address to email.",
+                  "when": "response.buyerEmail == skipped"
+                },
+                {
+                  "text": "The email to the buyer did not send; press again to retry it.",
+                  "when": "response.buyerEmail == failed"
+                },
+                {
+                  "text": "The buyer was not emailed.",
+                  "when": "response.buyerEmail == off"
+                }
+              ]
+            },
+            {
+              "id": "refund",
+              "label": "Refund",
+              "icon": "arrow.uturn.backward.circle|undo",
+              "destructive": true,
+              "when": "staff.role == super,billing && item.source == in_person && item.status == paid,ordered,received && !item.refundPending",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Refund this order?",
+              "confirmLabel": "Refund",
+              "prompt": [
+                {
+                  "key": "notifyBuyer",
+                  "label": "Email the buyer",
+                  "kind": "toggle",
+                  "initial": "true",
+                  "help": "Sends the buyer the refund email with what came back to their card."
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "refund",
+                "notifyBuyer": "{form.notifyBuyer}"
+              },
+              "success": "Refunded",
+              "reload": true,
+              "report": [
+                {
+                  "text": "The buyer was emailed.",
+                  "when": "response.buyerEmail == sent"
+                },
+                {
+                  "text": "The buyer had already been emailed.",
+                  "when": "response.buyerEmail == already"
+                },
+                {
+                  "text": "The buyer has no address to email.",
+                  "when": "response.buyerEmail == skipped"
+                },
+                {
+                  "text": "The email to the buyer did not send; press again to retry it.",
+                  "when": "response.buyerEmail == failed"
+                },
+                {
+                  "text": "The buyer was not emailed.",
+                  "when": "response.buyerEmail == off"
+                }
+              ]
+            },
+            {
+              "id": "refund-return",
+              "label": "Refund return",
+              "icon": "arrow.uturn.backward.circle|undo",
+              "destructive": true,
+              "when": "staff.role == super,billing && !item.refundPending && item.status != canceled,refunded",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Refund this order?",
+              "confirmLabel": "Refund return",
+              "prompt": [
+                {
+                  "key": "restockingFee",
+                  "label": "Restocking fee Stripe charged (optional)",
+                  "kind": "number",
+                  "help": "In dollars. Leave it empty when Stripe charged none."
+                },
+                {
+                  "key": "notifyBuyer",
+                  "label": "Email the buyer",
+                  "kind": "toggle",
+                  "initial": "true",
+                  "help": "Sends the buyer the return refund email with what came back and what did not."
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "refund-return",
+                "notifyBuyer": "{form.notifyBuyer}",
+                "restockingFeeCents": "{round(form.restockingFee? * 100)}"
+              },
+              "success": "Refunded",
+              "reload": true,
+              "report": [
+                {
+                  "text": "The buyer was emailed.",
+                  "when": "response.buyerEmail == sent"
+                },
+                {
+                  "text": "The buyer had already been emailed.",
+                  "when": "response.buyerEmail == already"
+                },
+                {
+                  "text": "The buyer has no address to email.",
+                  "when": "response.buyerEmail == skipped"
+                },
+                {
+                  "text": "The email to the buyer did not send; press again to retry it.",
+                  "when": "response.buyerEmail == failed"
+                },
+                {
+                  "text": "The buyer was not emailed.",
+                  "when": "response.buyerEmail == off"
+                }
+              ]
+            },
+            {
+              "id": "forget-buyer",
+              "label": "Remove the buyer's details",
+              "icon": "person.crop.circle.badge.xmark|person_remove",
+              "destructive": true,
+              "when": "staff.role == super,billing",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Remove the buyer's details?",
+              "confirmLabel": "Remove",
+              "confirmMessage": "The address and account are taken off this order for good. The order, its amounts and where it was taxed stay.",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "forget-buyer"
+              },
+              "success": "Buyer's details removed",
+              "reload": true
+            }
+          ],
+          "empty": "No hardware orders yet.",
+          "count": true
+        },
+        {
+          "type": "list",
+          "title": "Hardware orders",
+          "items": "data.status.orders",
+          "when": "params.filter != all,to-attach,returns && params.filter",
+          "primary": "{item.number}",
+          "secondary": "{item.lines.0.quantity} × {item.lines.0.name} · {item.totalCents:cents}",
+          "tertiary": "Placed {item.createdAtMs:datetime} · workspace {item.orgId}",
+          "icon": "creditcard|credit_card",
+          "badges": [
+            {
+              "text": "Paid",
+              "when": "item.status == paid",
+              "tone": "info"
+            },
+            {
+              "text": "Ordered from Stripe",
+              "when": "item.status == ordered",
+              "tone": "neutral"
+            },
+            {
+              "text": "Received",
+              "when": "item.status == received",
+              "tone": "neutral"
+            },
+            {
+              "text": "Shipped",
+              "when": "item.status == shipped",
+              "tone": "neutral"
+            },
+            {
+              "text": "Delivered",
+              "when": "item.status == delivered",
+              "tone": "success"
+            },
+            {
+              "text": "Registered",
+              "when": "item.status == registered",
+              "tone": "success"
+            },
+            {
+              "text": "Canceled",
+              "when": "item.status == canceled",
+              "tone": "error"
+            },
+            {
+              "text": "Refunded",
+              "when": "item.status == refunded",
+              "tone": "error"
+            },
+            {
+              "text": "test",
+              "when": "!item.livemode",
+              "tone": "warning"
+            },
+            {
+              "text": "Sold in person",
+              "when": "item.source == in_person",
+              "tone": "neutral"
+            },
+            {
+              "text": "to attach",
+              "when": "item.attachment.state == pending",
+              "tone": "warning"
+            },
+            {
+              "text": "Return requested",
+              "when": "item.returnRequest.state == requested",
+              "tone": "warning"
+            },
+            {
+              "text": "A refund is in progress.",
+              "when": "item.refundPending",
+              "tone": "warning"
+            }
+          ],
+          "actions": [
+            {
+              "id": "mark-ordered",
+              "label": "Mark ordered from stripe",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == paid",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "ordered"
+              },
+              "success": "Marked ordered from stripe",
+              "reload": true
+            },
+            {
+              "id": "mark-received",
+              "label": "Mark received",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == ordered",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "received"
+              },
+              "success": "Marked received",
+              "reload": true
+            },
+            {
+              "id": "mark-shipped",
+              "label": "Mark shipped",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == received",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "shipped",
+                "tracking": {
+                  "carrier": "{form.carrier}",
+                  "number": "{form.number}",
+                  "url": "{form.url}"
+                }
+              },
+              "success": "Marked shipped",
+              "reload": true,
+              "prompt": [
+                {
+                  "key": "carrier",
+                  "label": "Carrier",
+                  "kind": "text",
+                  "required": true,
+                  "initial": "{item.tracking.carrier}"
+                },
+                {
+                  "key": "number",
+                  "label": "Tracking number",
+                  "kind": "text",
+                  "required": true,
+                  "initial": "{item.tracking.number}"
+                },
+                {
+                  "key": "url",
+                  "label": "Tracking link (optional)",
+                  "kind": "url",
+                  "help": "Built from the carrier when left empty",
+                  "initial": "{item.tracking.url}"
+                }
+              ]
+            },
+            {
+              "id": "mark-delivered",
+              "label": "Mark delivered",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == shipped",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "delivered"
+              },
+              "success": "Marked delivered",
+              "reload": true
+            },
+            {
+              "id": "mark-registered",
+              "label": "Mark registered",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == delivered",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "registered"
+              },
+              "success": "Marked registered",
+              "reload": true
+            },
+            {
+              "id": "stripe-order",
+              "label": "Stripe hardware order id",
+              "icon": "number|tag",
+              "when": "staff.role == super,billing && item.status != canceled,refunded",
+              "url": "/api/commerce/admin/hardware-orders",
+              "prompt": [
+                {
+                  "key": "stripeHardwareOrderId",
+                  "label": "Stripe hardware order id",
+                  "kind": "text",
+                  "initial": "{item.stripeHardwareOrderId}"
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "stripeHardwareOrderId": "{form.stripeHardwareOrderId}"
+              },
+              "success": "Saved",
+              "reload": true
+            },
+            {
+              "id": "serials",
+              "label": "Save serial numbers",
+              "icon": "barcode|qr_code",
+              "when": "staff.role == super,billing && item.status == paid,ordered,received",
+              "url": "/api/commerce/admin/hardware-orders",
+              "prompt": [
+                {
+                  "key": "serials",
+                  "label": "Serial numbers",
+                  "kind": "lines",
+                  "help": "Record each reader’s serial number before it ships, one per line, in reader order."
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "serials",
+                "serials": "{form.serials}"
+              },
+              "success": "Serial numbers saved",
+              "reload": true
+            },
+            {
+              "id": "register-reader",
+              "label": "Register to the buyer’s store",
+              "icon": "creditcard|credit_card",
+              "when": "staff.role == super,billing && item.status == paid,ordered,received",
+              "url": "/api/commerce/admin/hardware-orders",
+              "prompt": [
+                {
+                  "key": "registrationCode",
+                  "label": "Pairing code the reader shows",
+                  "kind": "text",
+                  "required": true
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "register-reader",
+                "registrationCode": "{form.registrationCode}"
+              },
+              "success": "Reader registered to the buyer’s store",
+              "reload": true
+            },
+            {
+              "id": "decline-return",
+              "label": "Decline return",
+              "icon": "xmark.circle|cancel",
+              "when": "staff.role == super,billing && item.returnRequest.state == requested",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Decline this return?",
+              "confirmLabel": "Decline",
+              "prompt": [
+                {
+                  "key": "note",
+                  "label": "Note for the buyer (optional)",
+                  "kind": "multiline"
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "decline-return",
+                "note": "{form.note}"
+              },
+              "success": "Return request declined",
+              "reload": true
+            },
+            {
+              "id": "cancel",
+              "label": "Cancel and refund",
+              "icon": "xmark.octagon|cancel",
+              "destructive": true,
+              "when": "staff.role == super,billing && item.status == paid,ordered,received && !item.refundPending && item.source != in_person",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Cancel and refund this order?",
+              "confirmLabel": "Cancel and refund",
+              "prompt": [
+                {
+                  "key": "notifyBuyer",
+                  "label": "Email the buyer",
+                  "kind": "toggle",
+                  "initial": "true",
+                  "help": "Sends the buyer the canceled-and-refunded email. They get it once, even if their workspace or account later closes."
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "cancel",
+                "notifyBuyer": "{form.notifyBuyer}"
+              },
+              "success": "Canceled and refunded",
+              "reload": true,
+              "report": [
+                {
+                  "text": "The buyer was emailed.",
+                  "when": "response.buyerEmail == sent"
+                },
+                {
+                  "text": "The buyer had already been emailed.",
+                  "when": "response.buyerEmail == already"
+                },
+                {
+                  "text": "The buyer has no address to email.",
+                  "when": "response.buyerEmail == skipped"
+                },
+                {
+                  "text": "The email to the buyer did not send; press again to retry it.",
+                  "when": "response.buyerEmail == failed"
+                },
+                {
+                  "text": "The buyer was not emailed.",
+                  "when": "response.buyerEmail == off"
+                }
+              ]
+            },
+            {
+              "id": "refund",
+              "label": "Refund",
+              "icon": "arrow.uturn.backward.circle|undo",
+              "destructive": true,
+              "when": "staff.role == super,billing && item.source == in_person && item.status == paid,ordered,received && !item.refundPending",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Refund this order?",
+              "confirmLabel": "Refund",
+              "prompt": [
+                {
+                  "key": "notifyBuyer",
+                  "label": "Email the buyer",
+                  "kind": "toggle",
+                  "initial": "true",
+                  "help": "Sends the buyer the refund email with what came back to their card."
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "refund",
+                "notifyBuyer": "{form.notifyBuyer}"
+              },
+              "success": "Refunded",
+              "reload": true,
+              "report": [
+                {
+                  "text": "The buyer was emailed.",
+                  "when": "response.buyerEmail == sent"
+                },
+                {
+                  "text": "The buyer had already been emailed.",
+                  "when": "response.buyerEmail == already"
+                },
+                {
+                  "text": "The buyer has no address to email.",
+                  "when": "response.buyerEmail == skipped"
+                },
+                {
+                  "text": "The email to the buyer did not send; press again to retry it.",
+                  "when": "response.buyerEmail == failed"
+                },
+                {
+                  "text": "The buyer was not emailed.",
+                  "when": "response.buyerEmail == off"
+                }
+              ]
+            },
+            {
+              "id": "refund-return",
+              "label": "Refund return",
+              "icon": "arrow.uturn.backward.circle|undo",
+              "destructive": true,
+              "when": "staff.role == super,billing && !item.refundPending && item.status != canceled,refunded",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Refund this order?",
+              "confirmLabel": "Refund return",
+              "prompt": [
+                {
+                  "key": "restockingFee",
+                  "label": "Restocking fee Stripe charged (optional)",
+                  "kind": "number",
+                  "help": "In dollars. Leave it empty when Stripe charged none."
+                },
+                {
+                  "key": "notifyBuyer",
+                  "label": "Email the buyer",
+                  "kind": "toggle",
+                  "initial": "true",
+                  "help": "Sends the buyer the return refund email with what came back and what did not."
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "refund-return",
+                "notifyBuyer": "{form.notifyBuyer}",
+                "restockingFeeCents": "{round(form.restockingFee? * 100)}"
+              },
+              "success": "Refunded",
+              "reload": true,
+              "report": [
+                {
+                  "text": "The buyer was emailed.",
+                  "when": "response.buyerEmail == sent"
+                },
+                {
+                  "text": "The buyer had already been emailed.",
+                  "when": "response.buyerEmail == already"
+                },
+                {
+                  "text": "The buyer has no address to email.",
+                  "when": "response.buyerEmail == skipped"
+                },
+                {
+                  "text": "The email to the buyer did not send; press again to retry it.",
+                  "when": "response.buyerEmail == failed"
+                },
+                {
+                  "text": "The buyer was not emailed.",
+                  "when": "response.buyerEmail == off"
+                }
+              ]
+            },
+            {
+              "id": "forget-buyer",
+              "label": "Remove the buyer's details",
+              "icon": "person.crop.circle.badge.xmark|person_remove",
+              "destructive": true,
+              "when": "staff.role == super,billing",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Remove the buyer's details?",
+              "confirmLabel": "Remove",
+              "confirmMessage": "The address and account are taken off this order for good. The order, its amounts and where it was taxed stay.",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "forget-buyer"
+              },
+              "success": "Buyer's details removed",
+              "reload": true
+            }
+          ],
+          "empty": "No orders are {params.filter}.",
+          "count": true
+        },
+        {
+          "type": "list",
+          "title": "Hardware orders",
+          "items": "data.attach.orders",
+          "when": "params.filter == to-attach",
+          "primary": "{item.number}",
+          "secondary": "{item.lines.0.quantity} × {item.lines.0.name} · {item.totalCents:cents}",
+          "tertiary": "Placed {item.createdAtMs:datetime} · workspace {item.orgId}",
+          "icon": "creditcard|credit_card",
+          "badges": [
+            {
+              "text": "Paid",
+              "when": "item.status == paid",
+              "tone": "info"
+            },
+            {
+              "text": "Ordered from Stripe",
+              "when": "item.status == ordered",
+              "tone": "neutral"
+            },
+            {
+              "text": "Received",
+              "when": "item.status == received",
+              "tone": "neutral"
+            },
+            {
+              "text": "Shipped",
+              "when": "item.status == shipped",
+              "tone": "neutral"
+            },
+            {
+              "text": "Delivered",
+              "when": "item.status == delivered",
+              "tone": "success"
+            },
+            {
+              "text": "Registered",
+              "when": "item.status == registered",
+              "tone": "success"
+            },
+            {
+              "text": "Canceled",
+              "when": "item.status == canceled",
+              "tone": "error"
+            },
+            {
+              "text": "Refunded",
+              "when": "item.status == refunded",
+              "tone": "error"
+            },
+            {
+              "text": "test",
+              "when": "!item.livemode",
+              "tone": "warning"
+            },
+            {
+              "text": "Sold in person",
+              "when": "item.source == in_person",
+              "tone": "neutral"
+            },
+            {
+              "text": "to attach",
+              "when": "item.attachment.state == pending",
+              "tone": "warning"
+            },
+            {
+              "text": "Return requested",
+              "when": "item.returnRequest.state == requested",
+              "tone": "warning"
+            },
+            {
+              "text": "A refund is in progress.",
+              "when": "item.refundPending",
+              "tone": "warning"
+            }
+          ],
+          "actions": [
+            {
+              "id": "mark-ordered",
+              "label": "Mark ordered from stripe",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == paid",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "ordered"
+              },
+              "success": "Marked ordered from stripe",
+              "reload": true
+            },
+            {
+              "id": "mark-received",
+              "label": "Mark received",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == ordered",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "received"
+              },
+              "success": "Marked received",
+              "reload": true
+            },
+            {
+              "id": "mark-shipped",
+              "label": "Mark shipped",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == received",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "shipped",
+                "tracking": {
+                  "carrier": "{form.carrier}",
+                  "number": "{form.number}",
+                  "url": "{form.url}"
+                }
+              },
+              "success": "Marked shipped",
+              "reload": true,
+              "prompt": [
+                {
+                  "key": "carrier",
+                  "label": "Carrier",
+                  "kind": "text",
+                  "required": true,
+                  "initial": "{item.tracking.carrier}"
+                },
+                {
+                  "key": "number",
+                  "label": "Tracking number",
+                  "kind": "text",
+                  "required": true,
+                  "initial": "{item.tracking.number}"
+                },
+                {
+                  "key": "url",
+                  "label": "Tracking link (optional)",
+                  "kind": "url",
+                  "help": "Built from the carrier when left empty",
+                  "initial": "{item.tracking.url}"
+                }
+              ]
+            },
+            {
+              "id": "mark-delivered",
+              "label": "Mark delivered",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == shipped",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "delivered"
+              },
+              "success": "Marked delivered",
+              "reload": true
+            },
+            {
+              "id": "mark-registered",
+              "label": "Mark registered",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == delivered",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "registered"
+              },
+              "success": "Marked registered",
+              "reload": true
+            },
+            {
+              "id": "stripe-order",
+              "label": "Stripe hardware order id",
+              "icon": "number|tag",
+              "when": "staff.role == super,billing && item.status != canceled,refunded",
+              "url": "/api/commerce/admin/hardware-orders",
+              "prompt": [
+                {
+                  "key": "stripeHardwareOrderId",
+                  "label": "Stripe hardware order id",
+                  "kind": "text",
+                  "initial": "{item.stripeHardwareOrderId}"
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "stripeHardwareOrderId": "{form.stripeHardwareOrderId}"
+              },
+              "success": "Saved",
+              "reload": true
+            },
+            {
+              "id": "serials",
+              "label": "Save serial numbers",
+              "icon": "barcode|qr_code",
+              "when": "staff.role == super,billing && item.status == paid,ordered,received",
+              "url": "/api/commerce/admin/hardware-orders",
+              "prompt": [
+                {
+                  "key": "serials",
+                  "label": "Serial numbers",
+                  "kind": "lines",
+                  "help": "Record each reader’s serial number before it ships, one per line, in reader order."
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "serials",
+                "serials": "{form.serials}"
+              },
+              "success": "Serial numbers saved",
+              "reload": true
+            },
+            {
+              "id": "register-reader",
+              "label": "Register to the buyer’s store",
+              "icon": "creditcard|credit_card",
+              "when": "staff.role == super,billing && item.status == paid,ordered,received",
+              "url": "/api/commerce/admin/hardware-orders",
+              "prompt": [
+                {
+                  "key": "registrationCode",
+                  "label": "Pairing code the reader shows",
+                  "kind": "text",
+                  "required": true
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "register-reader",
+                "registrationCode": "{form.registrationCode}"
+              },
+              "success": "Reader registered to the buyer’s store",
+              "reload": true
+            },
+            {
+              "id": "decline-return",
+              "label": "Decline return",
+              "icon": "xmark.circle|cancel",
+              "when": "staff.role == super,billing && item.returnRequest.state == requested",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Decline this return?",
+              "confirmLabel": "Decline",
+              "prompt": [
+                {
+                  "key": "note",
+                  "label": "Note for the buyer (optional)",
+                  "kind": "multiline"
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "decline-return",
+                "note": "{form.note}"
+              },
+              "success": "Return request declined",
+              "reload": true
+            },
+            {
+              "id": "cancel",
+              "label": "Cancel and refund",
+              "icon": "xmark.octagon|cancel",
+              "destructive": true,
+              "when": "staff.role == super,billing && item.status == paid,ordered,received && !item.refundPending && item.source != in_person",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Cancel and refund this order?",
+              "confirmLabel": "Cancel and refund",
+              "prompt": [
+                {
+                  "key": "notifyBuyer",
+                  "label": "Email the buyer",
+                  "kind": "toggle",
+                  "initial": "true",
+                  "help": "Sends the buyer the canceled-and-refunded email. They get it once, even if their workspace or account later closes."
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "cancel",
+                "notifyBuyer": "{form.notifyBuyer}"
+              },
+              "success": "Canceled and refunded",
+              "reload": true,
+              "report": [
+                {
+                  "text": "The buyer was emailed.",
+                  "when": "response.buyerEmail == sent"
+                },
+                {
+                  "text": "The buyer had already been emailed.",
+                  "when": "response.buyerEmail == already"
+                },
+                {
+                  "text": "The buyer has no address to email.",
+                  "when": "response.buyerEmail == skipped"
+                },
+                {
+                  "text": "The email to the buyer did not send; press again to retry it.",
+                  "when": "response.buyerEmail == failed"
+                },
+                {
+                  "text": "The buyer was not emailed.",
+                  "when": "response.buyerEmail == off"
+                }
+              ]
+            },
+            {
+              "id": "refund",
+              "label": "Refund",
+              "icon": "arrow.uturn.backward.circle|undo",
+              "destructive": true,
+              "when": "staff.role == super,billing && item.source == in_person && item.status == paid,ordered,received && !item.refundPending",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Refund this order?",
+              "confirmLabel": "Refund",
+              "prompt": [
+                {
+                  "key": "notifyBuyer",
+                  "label": "Email the buyer",
+                  "kind": "toggle",
+                  "initial": "true",
+                  "help": "Sends the buyer the refund email with what came back to their card."
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "refund",
+                "notifyBuyer": "{form.notifyBuyer}"
+              },
+              "success": "Refunded",
+              "reload": true,
+              "report": [
+                {
+                  "text": "The buyer was emailed.",
+                  "when": "response.buyerEmail == sent"
+                },
+                {
+                  "text": "The buyer had already been emailed.",
+                  "when": "response.buyerEmail == already"
+                },
+                {
+                  "text": "The buyer has no address to email.",
+                  "when": "response.buyerEmail == skipped"
+                },
+                {
+                  "text": "The email to the buyer did not send; press again to retry it.",
+                  "when": "response.buyerEmail == failed"
+                },
+                {
+                  "text": "The buyer was not emailed.",
+                  "when": "response.buyerEmail == off"
+                }
+              ]
+            },
+            {
+              "id": "refund-return",
+              "label": "Refund return",
+              "icon": "arrow.uturn.backward.circle|undo",
+              "destructive": true,
+              "when": "staff.role == super,billing && !item.refundPending && item.status != canceled,refunded",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Refund this order?",
+              "confirmLabel": "Refund return",
+              "prompt": [
+                {
+                  "key": "restockingFee",
+                  "label": "Restocking fee Stripe charged (optional)",
+                  "kind": "number",
+                  "help": "In dollars. Leave it empty when Stripe charged none."
+                },
+                {
+                  "key": "notifyBuyer",
+                  "label": "Email the buyer",
+                  "kind": "toggle",
+                  "initial": "true",
+                  "help": "Sends the buyer the return refund email with what came back and what did not."
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "refund-return",
+                "notifyBuyer": "{form.notifyBuyer}",
+                "restockingFeeCents": "{round(form.restockingFee? * 100)}"
+              },
+              "success": "Refunded",
+              "reload": true,
+              "report": [
+                {
+                  "text": "The buyer was emailed.",
+                  "when": "response.buyerEmail == sent"
+                },
+                {
+                  "text": "The buyer had already been emailed.",
+                  "when": "response.buyerEmail == already"
+                },
+                {
+                  "text": "The buyer has no address to email.",
+                  "when": "response.buyerEmail == skipped"
+                },
+                {
+                  "text": "The email to the buyer did not send; press again to retry it.",
+                  "when": "response.buyerEmail == failed"
+                },
+                {
+                  "text": "The buyer was not emailed.",
+                  "when": "response.buyerEmail == off"
+                }
+              ]
+            },
+            {
+              "id": "forget-buyer",
+              "label": "Remove the buyer's details",
+              "icon": "person.crop.circle.badge.xmark|person_remove",
+              "destructive": true,
+              "when": "staff.role == super,billing",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Remove the buyer's details?",
+              "confirmLabel": "Remove",
+              "confirmMessage": "The address and account are taken off this order for good. The order, its amounts and where it was taxed stay.",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "forget-buyer"
+              },
+              "success": "Buyer's details removed",
+              "reload": true
+            }
+          ],
+          "empty": "Every card reader sold in person is attached to a workspace.",
+          "count": true
+        },
+        {
+          "type": "list",
+          "title": "Hardware orders",
+          "items": "data.returns.orders",
+          "when": "params.filter == returns",
+          "primary": "{item.number}",
+          "secondary": "{item.lines.0.quantity} × {item.lines.0.name} · {item.totalCents:cents}",
+          "tertiary": "Placed {item.createdAtMs:datetime} · workspace {item.orgId}",
+          "icon": "creditcard|credit_card",
+          "badges": [
+            {
+              "text": "Paid",
+              "when": "item.status == paid",
+              "tone": "info"
+            },
+            {
+              "text": "Ordered from Stripe",
+              "when": "item.status == ordered",
+              "tone": "neutral"
+            },
+            {
+              "text": "Received",
+              "when": "item.status == received",
+              "tone": "neutral"
+            },
+            {
+              "text": "Shipped",
+              "when": "item.status == shipped",
+              "tone": "neutral"
+            },
+            {
+              "text": "Delivered",
+              "when": "item.status == delivered",
+              "tone": "success"
+            },
+            {
+              "text": "Registered",
+              "when": "item.status == registered",
+              "tone": "success"
+            },
+            {
+              "text": "Canceled",
+              "when": "item.status == canceled",
+              "tone": "error"
+            },
+            {
+              "text": "Refunded",
+              "when": "item.status == refunded",
+              "tone": "error"
+            },
+            {
+              "text": "test",
+              "when": "!item.livemode",
+              "tone": "warning"
+            },
+            {
+              "text": "Sold in person",
+              "when": "item.source == in_person",
+              "tone": "neutral"
+            },
+            {
+              "text": "to attach",
+              "when": "item.attachment.state == pending",
+              "tone": "warning"
+            },
+            {
+              "text": "Return requested",
+              "when": "item.returnRequest.state == requested",
+              "tone": "warning"
+            },
+            {
+              "text": "A refund is in progress.",
+              "when": "item.refundPending",
+              "tone": "warning"
+            }
+          ],
+          "actions": [
+            {
+              "id": "mark-ordered",
+              "label": "Mark ordered from stripe",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == paid",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "ordered"
+              },
+              "success": "Marked ordered from stripe",
+              "reload": true
+            },
+            {
+              "id": "mark-received",
+              "label": "Mark received",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == ordered",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "received"
+              },
+              "success": "Marked received",
+              "reload": true
+            },
+            {
+              "id": "mark-shipped",
+              "label": "Mark shipped",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == received",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "shipped",
+                "tracking": {
+                  "carrier": "{form.carrier}",
+                  "number": "{form.number}",
+                  "url": "{form.url}"
+                }
+              },
+              "success": "Marked shipped",
+              "reload": true,
+              "prompt": [
+                {
+                  "key": "carrier",
+                  "label": "Carrier",
+                  "kind": "text",
+                  "required": true,
+                  "initial": "{item.tracking.carrier}"
+                },
+                {
+                  "key": "number",
+                  "label": "Tracking number",
+                  "kind": "text",
+                  "required": true,
+                  "initial": "{item.tracking.number}"
+                },
+                {
+                  "key": "url",
+                  "label": "Tracking link (optional)",
+                  "kind": "url",
+                  "help": "Built from the carrier when left empty",
+                  "initial": "{item.tracking.url}"
+                }
+              ]
+            },
+            {
+              "id": "mark-delivered",
+              "label": "Mark delivered",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == shipped",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "delivered"
+              },
+              "success": "Marked delivered",
+              "reload": true
+            },
+            {
+              "id": "mark-registered",
+              "label": "Mark registered",
+              "icon": "arrow.right.circle|arrow_forward",
+              "when": "staff.role == super,billing && item.status == delivered",
+              "url": "/api/commerce/admin/hardware-orders",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "status": "registered"
+              },
+              "success": "Marked registered",
+              "reload": true
+            },
+            {
+              "id": "stripe-order",
+              "label": "Stripe hardware order id",
+              "icon": "number|tag",
+              "when": "staff.role == super,billing && item.status != canceled,refunded",
+              "url": "/api/commerce/admin/hardware-orders",
+              "prompt": [
+                {
+                  "key": "stripeHardwareOrderId",
+                  "label": "Stripe hardware order id",
+                  "kind": "text",
+                  "initial": "{item.stripeHardwareOrderId}"
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "update",
+                "stripeHardwareOrderId": "{form.stripeHardwareOrderId}"
+              },
+              "success": "Saved",
+              "reload": true
+            },
+            {
+              "id": "serials",
+              "label": "Save serial numbers",
+              "icon": "barcode|qr_code",
+              "when": "staff.role == super,billing && item.status == paid,ordered,received",
+              "url": "/api/commerce/admin/hardware-orders",
+              "prompt": [
+                {
+                  "key": "serials",
+                  "label": "Serial numbers",
+                  "kind": "lines",
+                  "help": "Record each reader’s serial number before it ships, one per line, in reader order."
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "serials",
+                "serials": "{form.serials}"
+              },
+              "success": "Serial numbers saved",
+              "reload": true
+            },
+            {
+              "id": "register-reader",
+              "label": "Register to the buyer’s store",
+              "icon": "creditcard|credit_card",
+              "when": "staff.role == super,billing && item.status == paid,ordered,received",
+              "url": "/api/commerce/admin/hardware-orders",
+              "prompt": [
+                {
+                  "key": "registrationCode",
+                  "label": "Pairing code the reader shows",
+                  "kind": "text",
+                  "required": true
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "register-reader",
+                "registrationCode": "{form.registrationCode}"
+              },
+              "success": "Reader registered to the buyer’s store",
+              "reload": true
+            },
+            {
+              "id": "decline-return",
+              "label": "Decline return",
+              "icon": "xmark.circle|cancel",
+              "when": "staff.role == super,billing && item.returnRequest.state == requested",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Decline this return?",
+              "confirmLabel": "Decline",
+              "prompt": [
+                {
+                  "key": "note",
+                  "label": "Note for the buyer (optional)",
+                  "kind": "multiline"
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "decline-return",
+                "note": "{form.note}"
+              },
+              "success": "Return request declined",
+              "reload": true
+            },
+            {
+              "id": "cancel",
+              "label": "Cancel and refund",
+              "icon": "xmark.octagon|cancel",
+              "destructive": true,
+              "when": "staff.role == super,billing && item.status == paid,ordered,received && !item.refundPending && item.source != in_person",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Cancel and refund this order?",
+              "confirmLabel": "Cancel and refund",
+              "prompt": [
+                {
+                  "key": "notifyBuyer",
+                  "label": "Email the buyer",
+                  "kind": "toggle",
+                  "initial": "true",
+                  "help": "Sends the buyer the canceled-and-refunded email. They get it once, even if their workspace or account later closes."
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "cancel",
+                "notifyBuyer": "{form.notifyBuyer}"
+              },
+              "success": "Canceled and refunded",
+              "reload": true,
+              "report": [
+                {
+                  "text": "The buyer was emailed.",
+                  "when": "response.buyerEmail == sent"
+                },
+                {
+                  "text": "The buyer had already been emailed.",
+                  "when": "response.buyerEmail == already"
+                },
+                {
+                  "text": "The buyer has no address to email.",
+                  "when": "response.buyerEmail == skipped"
+                },
+                {
+                  "text": "The email to the buyer did not send; press again to retry it.",
+                  "when": "response.buyerEmail == failed"
+                },
+                {
+                  "text": "The buyer was not emailed.",
+                  "when": "response.buyerEmail == off"
+                }
+              ]
+            },
+            {
+              "id": "refund",
+              "label": "Refund",
+              "icon": "arrow.uturn.backward.circle|undo",
+              "destructive": true,
+              "when": "staff.role == super,billing && item.source == in_person && item.status == paid,ordered,received && !item.refundPending",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Refund this order?",
+              "confirmLabel": "Refund",
+              "prompt": [
+                {
+                  "key": "notifyBuyer",
+                  "label": "Email the buyer",
+                  "kind": "toggle",
+                  "initial": "true",
+                  "help": "Sends the buyer the refund email with what came back to their card."
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "refund",
+                "notifyBuyer": "{form.notifyBuyer}"
+              },
+              "success": "Refunded",
+              "reload": true,
+              "report": [
+                {
+                  "text": "The buyer was emailed.",
+                  "when": "response.buyerEmail == sent"
+                },
+                {
+                  "text": "The buyer had already been emailed.",
+                  "when": "response.buyerEmail == already"
+                },
+                {
+                  "text": "The buyer has no address to email.",
+                  "when": "response.buyerEmail == skipped"
+                },
+                {
+                  "text": "The email to the buyer did not send; press again to retry it.",
+                  "when": "response.buyerEmail == failed"
+                },
+                {
+                  "text": "The buyer was not emailed.",
+                  "when": "response.buyerEmail == off"
+                }
+              ]
+            },
+            {
+              "id": "refund-return",
+              "label": "Refund return",
+              "icon": "arrow.uturn.backward.circle|undo",
+              "destructive": true,
+              "when": "staff.role == super,billing && !item.refundPending && item.status != canceled,refunded",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Refund this order?",
+              "confirmLabel": "Refund return",
+              "prompt": [
+                {
+                  "key": "restockingFee",
+                  "label": "Restocking fee Stripe charged (optional)",
+                  "kind": "number",
+                  "help": "In dollars. Leave it empty when Stripe charged none."
+                },
+                {
+                  "key": "notifyBuyer",
+                  "label": "Email the buyer",
+                  "kind": "toggle",
+                  "initial": "true",
+                  "help": "Sends the buyer the return refund email with what came back and what did not."
+                }
+              ],
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "refund-return",
+                "notifyBuyer": "{form.notifyBuyer}",
+                "restockingFeeCents": "{round(form.restockingFee? * 100)}"
+              },
+              "success": "Refunded",
+              "reload": true,
+              "report": [
+                {
+                  "text": "The buyer was emailed.",
+                  "when": "response.buyerEmail == sent"
+                },
+                {
+                  "text": "The buyer had already been emailed.",
+                  "when": "response.buyerEmail == already"
+                },
+                {
+                  "text": "The buyer has no address to email.",
+                  "when": "response.buyerEmail == skipped"
+                },
+                {
+                  "text": "The email to the buyer did not send; press again to retry it.",
+                  "when": "response.buyerEmail == failed"
+                },
+                {
+                  "text": "The buyer was not emailed.",
+                  "when": "response.buyerEmail == off"
+                }
+              ]
+            },
+            {
+              "id": "forget-buyer",
+              "label": "Remove the buyer's details",
+              "icon": "person.crop.circle.badge.xmark|person_remove",
+              "destructive": true,
+              "when": "staff.role == super,billing",
+              "url": "/api/commerce/admin/hardware-orders",
+              "confirm": "Remove the buyer's details?",
+              "confirmLabel": "Remove",
+              "confirmMessage": "The address and account are taken off this order for good. The order, its amounts and where it was taxed stay.",
+              "body": {
+                "orgId": "{item.orgId}",
+                "orderId": "{item.id}",
+                "action": "forget-buyer"
+              },
+              "success": "Buyer's details removed",
+              "reload": true
+            }
+          ],
+          "empty": "No return requests are waiting.",
+          "count": true
+        }
+      ]
+    },
+    {
+      "id": "commerce.staffReaderSplash",
+      "title": "Reader start-up screen",
+      "label": "Reader start-up screen",
+      "subtitle": "The default screen Stripe smart readers show while they wait for a payment",
+      "icon": "rectangle.portrait|photo_library",
+      "scope": "staff",
+      "group": "staff",
+      "order": 41,
+      "requires": "staff.is",
+      "links": [
+        "/admin/reader-start-up-screen"
+      ],
+      "load": {
+        "splash": "/api/commerce/admin/reader-splash"
+      },
+      "actions": [
+        {
+          "id": "apply",
+          "label": "Update stores",
+          "icon": "arrow.triangle.2.circlepath|sync",
+          "when": "staff.role == super && data.splash.ready",
+          "url": "/api/commerce/admin/reader-splash",
+          "body": {
+            "action": "apply"
+          },
+          "success": "Updated {response.applied} stores.",
+          "report": [
+            {
+              "text": "{response.failed} could not be updated.",
+              "when": "response.failed"
+            },
+            {
+              "text": "Press Update stores again for the rest.",
+              "when": "response.more"
+            }
+          ]
+        }
+      ],
+      "blocks": [
+        {
+          "type": "notice",
+          "tone": "neutral",
+          "text": "The default screen Stripe smart readers show while they wait for a payment, on every store that has not chosen its own logo or image. White-label workspaces never show it. Readers pick up a change within about ten minutes."
+        },
+        {
+          "type": "notice",
+          "tone": "info",
+          "text": "Each image must be a PNG or JPEG under 2 MB, at exactly the reader’s screen size. The WisePOS E screen is drawn from the S700 and S710 image when none is uploaded."
+        },
+        {
+          "type": "notice",
+          "tone": "info",
+          "text": "Only a super staff member can change the start-up screen.",
+          "when": "staff.role != super"
+        },
+        {
+          "type": "list",
+          "title": "Screens",
+          "items": "data.splash.families",
+          "primary": "{item.label}",
+          "secondary": "{item.width} × {item.height} pixels",
+          "tertiary": [
+            {
+              "text": "Uploaded {item.image.uploadedAtMs:datetime}.",
+              "when": "item.image"
+            },
+            {
+              "text": "Not uploaded: stores show the reader’s standard screen.",
+              "when": "!item.image && item.id == portrait-large"
+            },
+            {
+              "text": "Not uploaded: drawn from the S700 and S710 image.",
+              "when": "!item.image && item.id != portrait-large"
+            }
+          ],
+          "icon": "rectangle.portrait|photo_library",
+          "badges": [
+            {
+              "text": "Uploaded",
+              "when": "item.image",
+              "tone": "success"
+            }
+          ],
+          "actions": [
+            {
+              "id": "upload",
+              "label": "Upload",
+              "icon": "square.and.arrow.up|upload",
+              "when": "staff.role == super && !item.image",
+              "url": "/api/commerce/admin/reader-splash",
+              "prompt": [
+                {
+                  "key": "image",
+                  "label": "The {item.label} screen (PNG or JPEG under 2 MB)",
+                  "kind": "file",
+                  "parse": "base64",
+                  "required": true
+                }
+              ],
+              "body": {
+                "action": "upload",
+                "family": "{item.id}",
+                "dataBase64": "{form.image}"
+              },
+              "success": "Uploaded",
+              "reload": true,
+              "then": {
+                "id": "apply",
+                "label": "Update stores",
+                "url": "/api/commerce/admin/reader-splash",
+                "body": {
+                  "action": "apply"
+                }
+              }
+            },
+            {
+              "id": "replace",
+              "label": "Replace",
+              "icon": "square.and.arrow.up|upload",
+              "when": "staff.role == super && item.image",
+              "url": "/api/commerce/admin/reader-splash",
+              "prompt": [
+                {
+                  "key": "image",
+                  "label": "The {item.label} screen (PNG or JPEG under 2 MB)",
+                  "kind": "file",
+                  "parse": "base64",
+                  "required": true
+                }
+              ],
+              "body": {
+                "action": "upload",
+                "family": "{item.id}",
+                "dataBase64": "{form.image}"
+              },
+              "success": "Uploaded",
+              "reload": true,
+              "then": {
+                "id": "apply",
+                "label": "Update stores",
+                "url": "/api/commerce/admin/reader-splash",
+                "body": {
+                  "action": "apply"
+                }
+              }
+            },
+            {
+              "id": "remove",
+              "label": "Remove",
+              "icon": "trash|delete",
+              "destructive": true,
+              "when": "staff.role == super && item.image && item.id == portrait-large",
+              "url": "/api/commerce/admin/reader-splash",
+              "confirm": "Remove the {item.label} screen?",
+              "confirmLabel": "Remove",
+              "confirmMessage": "Without it there is no default: stores that use it go back to the reader’s standard screen.",
+              "body": {
+                "action": "remove",
+                "family": "{item.id}"
+              },
+              "success": "Removed",
+              "reload": true,
+              "then": {
+                "id": "apply",
+                "label": "Update stores",
+                "url": "/api/commerce/admin/reader-splash",
+                "body": {
+                  "action": "apply"
+                }
+              }
+            },
+            {
+              "id": "remove-drawn",
+              "label": "Remove",
+              "icon": "trash|delete",
+              "destructive": true,
+              "when": "staff.role == super && item.image && item.id != portrait-large",
+              "url": "/api/commerce/admin/reader-splash",
+              "confirm": "Remove the {item.label} screen?",
+              "confirmLabel": "Remove",
+              "confirmMessage": "This screen is then drawn from the S700 and S710 image.",
+              "body": {
+                "action": "remove",
+                "family": "{item.id}"
+              },
+              "success": "Removed",
+              "reload": true,
+              "then": {
+                "id": "apply",
+                "label": "Update stores",
+                "url": "/api/commerce/admin/reader-splash",
+                "body": {
+                  "action": "apply"
+                }
+              }
+            }
+          ],
+          "empty": "The start-up screen could not be read"
+        }
+      ]
+    }
+  ]
+}

@@ -223,6 +223,13 @@ async function main() {
     tokens: nameSearch.nameSearchTokens(input),
   }))
 
+  // The console answers its audience functions with every plugin's capture door registered (a saved view filtering on
+  // `waiver` is offered), so the replayed cases are taken the same way (AGL-4305).
+  const capture = await load('libs/aglyn/src/lib/plugin-manager/plugin-contact-capture.ts')
+  for (const [source, label] of Object.entries(values.NATIVE_CONTACT_SOURCE_LABELS ?? {})) {
+    if (!(source in values.CONTACT_SOURCE_LABELS)) capture.registerPluginContactSource({ source, label }, { pluginId: 'contracts' })
+  }
+
   const modules = {}
   for (const { module } of Object.values(config.functionCases ?? {})) {
     if (!pure.has(module)) throw new Error(`functionCases names ${module}, which is not on ${PURE}`)

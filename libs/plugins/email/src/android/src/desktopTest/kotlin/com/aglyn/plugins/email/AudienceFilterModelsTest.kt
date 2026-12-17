@@ -81,7 +81,16 @@ class AudienceFilterModelsTest {
   fun captureSourcesAreTheContracts() {
     assertEquals(Contracts.contactSourceLabels.keys, AUDIENCE_CAPTURE_SOURCE_ORDER.toSet())
     assertEquals(Contracts.contactSourceLabels["form"], audienceCaptureSourceOptions().first().second)
-    assertEquals("waiver", audienceSourceLabel("waiver"))
+    assertEquals("somethingElse", audienceSourceLabel("somethingElse"))
+  }
+
+  /** A plugin's capture door reads as the plugin declared it, is offered after the core's, and its saved views are offered. */
+  @Test
+  fun aPluginsCaptureSourceReadsByItsLabelAndItsViewsAreOffered() {
+    assertEquals("Waiver signed", audienceSourceLabel("waiver"))
+    assertEquals("waiver" to "Waiver signed", audienceCaptureSourceOptions().last())
+    assertTrue(audienceViewIsOffered(listOf(mapOf("field" to "source", "op" to "isAnyOf", "value" to "waiver"))))
+    assertFalse(audienceViewIsOffered(listOf(mapOf("field" to "source", "op" to "isAnyOf", "value" to "nobody"))))
   }
 
   private val filled = AudienceRuleDraft(tags = "vip, wholesale, ", createdAfter = "2026-01-01", ltvAtLeast = "500")
@@ -247,5 +256,14 @@ class AudienceFilterModelsTest {
       listOf("b@x.test — not added. Suppressed."),
       notAddedLines(Json.parseToJsonElement("""{"results":[{"input":"a@x.test","enrolled":true},{"input":"b@x.test","enrolled":false,"error":"Suppressed."}]}""")),
     )
+  }
+
+  /** The audience card's count reads as the console's (AGL-4305). */
+  @Test
+  fun theSubscriberCountReadsAsTheConsolesCard() {
+    assertEquals("Counting subscribers…", subscriberCountText(null))
+    assertEquals("0 subscribers", subscriberCountText(0))
+    assertEquals("1 subscriber", subscriberCountText(1))
+    assertEquals("1,234 subscribers", subscriberCountText(1234))
   }
 }

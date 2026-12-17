@@ -17,6 +17,10 @@ fun registerOutreachNative(r: NativePluginRegistrar) {
       OutreachHubScreen(context, section, params["sequence"] ?: params["id"])
     }
   }
+  // One person in a sequence, as a link to `/outreach/sequences/{id}/enrollments/{eid}` opens it (AGL-4305).
+  r.screen(OUTREACH_ENROLLMENT_SCREEN, title = "Enrollment", requiresSite = false, icon = "person") { context, params ->
+    OutreachEnrollmentScreen(context, params["sequence"].orEmpty(), params["enrollment"].orEmpty())
+  }
   r.widget("outreach.glance", title = "Sequences", order = 76, size = WidgetSize.HALF) { context -> OutreachGlanceWidget(context) }
   // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
   r.declaredDeepLinks()

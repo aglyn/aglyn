@@ -493,11 +493,11 @@
           "register": "registerCommerceNative"
         },
         "contributes": {
-          "screens": ["commerce.orders", "commerce.order", "commerce.quotes", "commerce.quote", "commerce.products", "commerce.product", "commerce.productMedia", "commerce.scan", "commerce.sales", "commerce.register", "commerce.card-readers", "commerce.hardware", "commerce.settings", "commerce.settingsPayments", "commerce.settingsCheckout", "commerce.settingsTaxes", "commerce.settingsShipping", "commerce.settingsNotifications", "commerce.settingsChannels", "commerce.returns", "commerce.returnsByStatus", "commerce.return", "commerce.siteMemberPurchases", "commerce.subscriptions", "commerce.subscription", "commerce.startReturn", "commerce.returnSettings", "commerce.stockMovements", "commerce.stockMovementsReason", "commerce.stockMovementsProduct", "commerce.stockMovementsOrder", "commerce.stockMovementsLocation", "commerce.stockMovementsProducts", "commerce.stockMovementsLocations", "commerce.categories", "commerce.collections", "commerce.collection", "commerce.collectionProducts", "commerce.collectionRules", "commerce.discounts", "commerce.coupons", "commerce.giftCards", "commerce.giftCardsSearch", "commerce.recovery", "commerce.fulfillmentQueue", "commerce.fulfillmentPickup", "commerce.fulfillmentDelivery", "commerce.reservations", "commerce.storeSettings", "commerce.notifications", "commerce.reviewSettings", "commerce.reviews", "commerce.suppliers", "commerce.locations", "commerce.tax", "commerce.payments", "commerce.paymentMethods", "commerce.shipstation", "commerce.shippingeasy", "commerce.orderWebhooks", "commerce.orderWebhookDeliveries", "commerce.memberPosts", "commerce.taxSummary", "commerce.quoteSettings", "commerce.shipping", "commerce.shippingTiers", "commerce.localDelivery", "commerce.manage", "commerce.promotions", "commerce.orderServices", "commerce.transfer", "commerce.ordersBulk", "commerce.productDetails", "commerce.productRelated", "commerce.display", "commerce.kiosk", "commerce.import.giftCards"],
+          "screens": ["commerce.orders", "commerce.order", "commerce.quotes", "commerce.quote", "commerce.products", "commerce.product", "commerce.productMedia", "commerce.scan", "commerce.sales", "commerce.register", "commerce.card-readers", "commerce.hardware", "commerce.settings", "commerce.settingsPayments", "commerce.settingsCheckout", "commerce.settingsTaxes", "commerce.settingsShipping", "commerce.settingsNotifications", "commerce.settingsChannels", "commerce.returns", "commerce.returnsByStatus", "commerce.return", "commerce.siteMemberPurchases", "commerce.subscriptions", "commerce.subscription", "commerce.startReturn", "commerce.returnSettings", "commerce.stockMovements", "commerce.stockMovementsReason", "commerce.stockMovementsProduct", "commerce.stockMovementsOrder", "commerce.stockMovementsLocation", "commerce.stockMovementsProducts", "commerce.stockMovementsLocations", "commerce.categories", "commerce.collections", "commerce.collection", "commerce.collectionProducts", "commerce.collectionRules", "commerce.discounts", "commerce.coupons", "commerce.giftCards", "commerce.giftCardsSearch", "commerce.recovery", "commerce.fulfillmentQueue", "commerce.fulfillmentPickup", "commerce.fulfillmentDelivery", "commerce.reservations", "commerce.storeSettings", "commerce.notifications", "commerce.reviewSettings", "commerce.reviews", "commerce.suppliers", "commerce.locations", "commerce.tax", "commerce.payments", "commerce.paymentMethods", "commerce.shipstation", "commerce.shippingeasy", "commerce.orderWebhooks", "commerce.orderWebhookDeliveries", "commerce.memberPosts", "commerce.taxSummary", "commerce.quoteSettings", "commerce.shipping", "commerce.shippingTiers", "commerce.localDelivery", "commerce.manage", "commerce.promotions", "commerce.orderServices", "commerce.transfer", "commerce.ordersBulk", "commerce.productDetails", "commerce.productRelated", "commerce.display", "commerce.kiosk", "commerce.import.giftCards", "commerce.staffHardwareOrders", "commerce.staffReaderSplash"],
           "tabs": ["commerce.orders-tab", "commerce.products-tab"],
           "widgets": ["commerce.today", "commerce.sales-trend", "commerce.to-ship", "commerce.glance", "commerce.needs-you", "commerce.newest-site-users", "commerce.quote-from-request", "commerce.quote-from-contact", "commerce.new-store-tax"],
           "quickActions": ["commerce.orders-to-ship", "commerce.new-product", "commerce.scan"],
-          "deepLinks": ["commerce.orders-page", "commerce.products-page", "commerce.catalog-page", "commerce.product-link", "commerce.order-link", "commerce.quote-link", "commerce.returns-page", "commerce.return-link", "commerce.shipping-page", "commerce.notifications-page", "commerce.pos-page", "commerce.tap-to-pay-link", "commerce.reservations.link", "commerce.settingsPayments.link", "commerce.settingsCheckout.link", "commerce.settingsTaxes.link", "commerce.settingsChannels.link", "commerce.settings.link", "commerce.subscriptions.link", "commerce.subscription.link", "commerce.analytics-page", "commerce.promotions.link"]
+          "deepLinks": ["commerce.orders-page", "commerce.products-page", "commerce.catalog-page", "commerce.product-link", "commerce.order-link", "commerce.quote-link", "commerce.returns-page", "commerce.return-link", "commerce.shipping-page", "commerce.notifications-page", "commerce.pos-page", "commerce.tap-to-pay-link", "commerce.reservations.link", "commerce.settingsPayments.link", "commerce.settingsCheckout.link", "commerce.settingsTaxes.link", "commerce.settingsChannels.link", "commerce.settings.link", "commerce.subscriptions.link", "commerce.subscription.link", "commerce.analytics-page", "commerce.promotions.link", "commerce.retired-settings-page", "commerce.staffHardwareOrders.link", "commerce.staffReaderSplash.link"]
         }
       },
       "requiredPersonEraser": true,
@@ -1202,10 +1202,10 @@
         "ios": { "module": "AglynMarketplacePlugin", "register": "registerMarketplaceNative" },
         "android": { "package": "com.aglyn.plugins.marketplace", "register": "registerMarketplaceNative" },
         "contributes": {
-          "screens": ["marketplace.browse", "marketplace.installed", "marketplace.licenses", "marketplace.listing", "marketplace.plugin-settings", "marketplace.sell", "marketplace.publish", "marketplace.publishTemplate", "marketplace.publishStarter", "marketplace.publisherAgreement", "marketplace.publishLayout", "marketplace.publishComponent", "marketplace.publishTheme", "marketplace.publishDatasetSchema", "marketplace.publishEmailTemplate", "marketplace.publishEmailStarter", "marketplace.publishPlugin"],
+          "screens": ["marketplace.browse", "marketplace.installed", "marketplace.licenses", "marketplace.listing", "marketplace.plugin-settings", "marketplace.sell", "marketplace.publish", "marketplace.publishTemplate", "marketplace.publishStarter", "marketplace.publisherAgreement", "marketplace.publishLayout", "marketplace.publishComponent", "marketplace.publishTheme", "marketplace.publishDatasetSchema", "marketplace.publishEmailTemplate", "marketplace.publishEmailStarter", "marketplace.publishPlugin", "marketplace.publisher"],
           "quickActions": ["marketplace.open"],
           "widgets": ["marketplace.artifact-publish", "marketplace.org-installs", "marketplace.plugin-installation", "marketplace.site-connections", "marketplace.template-gallery", "marketplace.template-install-status", "marketplace.starter-picker"],
-          "deepLinks": ["marketplace.listing-page", "marketplace.page", "marketplace.browse-page", "marketplace.installed-page", "marketplace.licences-page", "marketplace.sell-page", "marketplace.publish.link"]
+          "deepLinks": ["marketplace.listing-page", "marketplace.page", "marketplace.browse-page", "marketplace.installed-page", "marketplace.licences-page", "marketplace.sell-page", "marketplace.publish.link", "marketplace.publisher-page", "marketplace.publishPlugin.link", "marketplace.publishPlugin.link2"]
         }
       },
       "consoleRedirects": [
@@ -1374,7 +1374,7 @@
           "screens": ["crm.contacts", "crm.leads", "crm.companies", "crm.deals", "crm.tasks", "crm.reports", "crm.fields", "crm.settings", "crm.contact", "crm.lead", "crm.company", "crm.deal"],
           "widgets": ["crm.glance", "crm.tasks-due", "crm.org-glance", "crm.org-tasks-due"],
           "quickActions": ["crm.open", "crm.deals-action", "crm.tasks-action"],
-          "deepLinks": ["crm.page", "crm.legacy-contacts", "crm.contacts-page", "crm.leads-page", "crm.companies-page", "crm.deals-page", "crm.tasks-page", "crm.reports-page", "crm.fields-page", "crm.settings-page", "crm.contact-page", "crm.lead-page", "crm.company-page", "crm.deal-page"]
+          "deepLinks": ["crm.page", "crm.legacy-contacts", "crm.contacts-page", "crm.leads-page", "crm.companies-page", "crm.deals-page", "crm.tasks-page", "crm.reports-page", "crm.fields-page", "crm.settings-page", "crm.contact-page", "crm.lead-page", "crm.company-page", "crm.deal-page", "crm.legacy-lead-page"]
         }
       },
       "consoleRedirects": [
@@ -1720,9 +1720,9 @@
         "ios": { "module": "AglynOutreachPlugin", "register": "registerOutreachNative" },
         "android": { "package": "com.aglyn.plugins.outreach", "register": "registerOutreachNative" },
         "contributes": {
-          "screens": ["outreach.sequences", "outreach.mailboxes", "outreach.compliance"],
+          "screens": ["outreach.sequences", "outreach.mailboxes", "outreach.compliance", "outreach.enrollment"],
           "widgets": ["outreach.glance"],
-          "deepLinks": ["outreach.page", "outreach.sequences-page", "outreach.mailboxes-page", "outreach.compliance-page", "outreach.sequence-page"]
+          "deepLinks": ["outreach.page", "outreach.sequences-page", "outreach.mailboxes-page", "outreach.compliance-page", "outreach.sequence-page", "outreach.enrollment-page"]
         }
       },
       "activityMutationPaths": [
@@ -2799,7 +2799,8 @@
             "workflows.open"
           ],
           "deepLinks": [
-            "workflows.page"
+            "workflows.page",
+            "workflows.section-page"
           ]
         }
       },

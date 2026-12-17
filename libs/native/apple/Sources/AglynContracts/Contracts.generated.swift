@@ -6697,6 +6697,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
   public let nameTokenMaxPrefix: Int
   public let nativeCampaignSendStatuses: [NativeCampaignSendStatusesItem]
   public let nativeContactLifecycleStages: [String]
+  public let nativeContactSourceLabels: [String: String]
   public let nativeCreatePermissionReason: String
   public let nativeCreatePlanReason: String
   public let nativeCreateSiteRoleReason: String
@@ -7103,6 +7104,7 @@ public struct ContractValues: Codable, Hashable, Sendable {
     case nameTokenMaxPrefix = "NAME_TOKEN_MAX_PREFIX"
     case nativeCampaignSendStatuses = "NATIVE_CAMPAIGN_SEND_STATUSES"
     case nativeContactLifecycleStages = "NATIVE_CONTACT_LIFECYCLE_STAGES"
+    case nativeContactSourceLabels = "NATIVE_CONTACT_SOURCE_LABELS"
     case nativeCreatePermissionReason = "NATIVE_CREATE_PERMISSION_REASON"
     case nativeCreatePlanReason = "NATIVE_CREATE_PLAN_REASON"
     case nativeCreateSiteRoleReason = "NATIVE_CREATE_SITE_ROLE_REASON"

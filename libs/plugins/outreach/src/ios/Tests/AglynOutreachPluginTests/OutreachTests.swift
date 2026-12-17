@@ -90,4 +90,34 @@ final class OutreachTests: XCTestCase {
     }
     XCTAssertEqual(formatOutreachTime(nil, timeZone: nil), "—")
   }
+
+  /// One person's page reads the console's figures, step label, stop words and actions (`enrollment-detail.tsx`).
+  func testAnEnrollmentReadsAsTheConsolesPage() {
+    let person = EnrollmentDetailModel(id: "e1", data: [
+      "status": "paused", "stopReason": "gateway_blocked_here", "stepIndex": 1, "email": "a@b.test",
+      "stepRecords": [["kind": "email"], ["kind": "email"], ["kind": "manual_reply"]],
+      "engagement": ["clicks": 2, "loggedClicks": 1, "lastClickUrl": "https://x.test", "links": ["https://y.test"], "opens": 3, "machineOpens": 1],
+      "inboundMessages": [["kind": "reply"], ["kind": "auto_reply"]],
+    ])
+    let steps = [SequenceStep(["kind": "email"]), SequenceStep(["kind": "task", "taskKind": "call"])]
+    XCTAssertEqual(person.name, "a@b.test")
+    XCTAssertTrue(person.held)
+    XCTAssertEqual(person.currentStepLabel(steps), "Step 2 of 2 · Call")
+    XCTAssertEqual(person.stopLabel, "Held — gateway refused this sender twice")
+    let figures = person.figures
+    XCTAssertEqual(figures.emailsSent, 2)
+    XCTAssertEqual(figures.answers, 1)
+    XCTAssertEqual(figures.replies, 1)
+    XCTAssertEqual(figures.opens, 3)
+    XCTAssertEqual(figures.clicks, 2)
+    // One click of two unlogged: the links followed are a floor, not the count.
+    XCTAssertEqual(figures.linksFollowed, 2)
+    XCTAssertTrue(figures.linksAtLeast)
+    XCTAssertTrue(figures.anything)
+    XCTAssertEqual(enrollmentActions(status: "paused"), ["resume", "stop", "do_not_contact"])
+    XCTAssertEqual(enrollmentActions(status: "opted_out"), [])
+    XCTAssertEqual(enrollmentActionDone("do_not_contact", changed: true, stoppedOthers: 2), "Marked do-not-contact, and stopped in 2 other sequences.")
+    XCTAssertEqual(enrollmentActionDone("pause", changed: false, stoppedOthers: 0), "Nothing to change.")
+    XCTAssertEqual(EnrollmentDetailModel(id: "e2", data: ["status": "finished"]).currentStepLabel(steps), "All steps done")
+  }
 }

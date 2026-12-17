@@ -1796,6 +1796,10 @@
       "subtitle": "Upload a bundle and its manifest; a reviewer verifies it before it runs trusted",
       "icon": "puzzlepiece.extension|extension",
       "scope": "org",
+      "links": [
+        "/marketplace/publish/plugin",
+        "/marketplace/publish/plugin?listing=:listing"
+      ],
       "order": 53,
       "load": {
         "profile": {

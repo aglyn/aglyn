@@ -101,11 +101,18 @@ func emailDesignDocuments(screenID: String, versionID: String, displayName: Stri
 struct EmailActions {
   let context: NativePluginContext
   let orgID: String
+  /// The site the writes are made as; empty on the workspace's own Audiences and Topics, which no site owns.
   let hostID: String
+
+  /// The same writes made as one site: who a workspace audience's people are enrolled as.
+  func onSite(_ hostID: String) -> EmailActions {
+    EmailActions(context: context.onSite(hostID), orgID: orgID, hostID: hostID)
+  }
 
   private func post(_ route: String, _ fields: [String: Any?]) async throws -> JSONValue? {
     var all = fields
-    if all["hostId"] == nil { all["hostId"] = hostID }
+    // On the workspace's page there is no site (an empty `hostID`): a write names its own, never an empty one.
+    if all["hostId"] == nil, !hostID.isEmpty { all["hostId"] = hostID }
     return try await context.api.request(route, method: .post, body: jsonBody(all))
   }
 
@@ -257,6 +264,15 @@ struct EmailHubScreen: View {
         if context.hostID == nil && section == .consentGroups {
           // Consent groups are declared for the workspace, so its page edits them with no site.
           OrgConsentGroupsSection(context: context)
+        } else if context.hostID == nil && (section == .audiences || section == .topics), let orgID = context.orgID {
+          // Audiences and topics are the workspace's own, so its page lists them with no site, as the console's org page
+          // does; an audience's page asks which site its people are enrolled as.
+          let actions = EmailActions(context: context, orgID: orgID, hostID: "")
+          if section == .audiences {
+            AudiencesSection(context: context, actions: actions, initial: initial, editInitial: startEditing)
+          } else {
+            TopicsSection(context: context, actions: actions)
+          }
         } else if context.hostID == nil, let site {
           sections(context.onSite(site))
         } else if context.hostID == nil {
@@ -564,44 +580,56 @@ struct ListDetail: View {
   @State private var confirmDelete = false
   @State private var removing: ListMemberRow?
   @State private var notice: (String, AglynTone)?
+  /// On the workspace's page, the site the reader chose to work this audience as ("Enroll as").
+  @State private var chosenHostID = ""
+  /// The server's count of the list's members (`getCountFromServer`); nil while counting or when it could not.
+  @State private var subscribers: Int?
+  @State private var counted = 0
+
+  /// The console's order (`list-detail-card`): the page's site, the reader's choice, the site the list was made on
+  /// while the workspace still has it, else the only site. Empty until one is chosen.
+  private var enrollHostID: String {
+    audienceEnrollHostID(
+      pageHostID: context.hostID, chosen: chosenHostID, listHostID: doc.document?.string("hostId"), sites: context.sites.map(\.id))
+  }
+
+  /// Who people are added as: this page's site, or on the workspace's page the site they are enrolled as.
+  private var enrollActions: EmailActions? {
+    if !actions.hostID.isEmpty { return actions }
+    return enrollHostID.isEmpty ? nil : actions.onSite(enrollHostID)
+  }
 
   var body: some View {
     let row = doc.document.map(emailListRow)
     VStack(spacing: 0) {
       if let notice { AglynNotice(notice.0, tone: notice.1) { self.notice = nil }.aglynContentEdges() }
+      Text(subscriberCountText(subscribers))
+        .font(AglynFont.caption).foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .aglynContentEdges()
+        .padding(.top, AglynSpace.one)
+        .accessibilityIdentifier("list-subscribers")
       // How membership is decided, a live list's filters, and on a fixed list with filters, finding the people they select.
       if let document = doc.document {
-        AudienceRulePanel(context: context, actions: actions, listID: listID, document: document) { notice = ($0, .success) }
-          .aglynContentEdges()
-          .padding(.vertical, AglynSpace.one)
-      }
-      TextField("Search members", text: $searchText)
-        .textFieldStyle(.roundedBorder)
-        .onSubmit { search = searchText }
+        AudienceRulePanel(context: context, actions: actions, listID: listID, document: document, chosenHostID: $chosenHostID) {
+          notice = ($0, .success)
+          counted += 1
+        }
         .aglynContentEdges()
         .padding(.vertical, AglynSpace.one)
-      AglynLiveList(
-        rows: members.rows, ready: members.ready, failure: members.failure, hasMore: members.hasMore,
-        failedTitle: "Could not load members", emptyTitle: search.isEmpty ? "Nobody on this list yet" : "No members match",
-        emptyMessage: "Add people by address; each is checked against consent and suppressions first.", systemImage: "person",
-        onMore: { members.loadMore() }, onRetry: { members.retry() }
-      ) { member in
-        AglynRow(
-          member.name.flatMap { $0.isEmpty ? nil : $0 } ?? member.email,
-          subtitle: [member.name == nil ? nil : member.email, member.via == "rule" ? "Rule" : "Added", member.joinedAt.map { relativeTime($0) }]
-            .compactMap { $0 }.joined(separator: " · "),
-          systemImage: "person")
-          .swipeActions { Button("Remove", role: .destructive) { removing = member } }
-          .contextMenu { Button("Remove from this list", systemImage: "person.badge.minus", role: .destructive) { removing = member } }
       }
+      // The members are read for one site at a time, so the workspace's page draws them once a site is chosen.
+      if enrollActions != nil { members(row) }
     }
     .navigationTitle(row?.name ?? "List")
     .aglynScreenTitle(row?.name ?? "List")
     // Add people is the head's one primary action on the Mac and iPad; on a phone it stays first in the list's menu.
-    .aglynWidePrimaryAction(id: "list-add-people", "Add people", systemImage: "person.badge.plus") { adding = true }
+    .aglynWidePrimaryAction(id: "list-add-people", "Add people", systemImage: "person.badge.plus", enabled: enrollActions != nil) {
+      adding = true
+    }
     .aglynScreenToolbar(id: "email-list") {
       Menu {
-        if !wide { Button("Add people", systemImage: "person.badge.plus") { adding = true } }
+        if !wide { Button("Add people", systemImage: "person.badge.plus") { adding = true }.disabled(enrollActions == nil) }
         // The console's Import and Export on a list's page: the records wizard and export sheet, on this list.
         Button("Import and export", systemImage: "arrow.up.arrow.down") {
           context.navigate("email.list.transfer", ["list": listID, "name": row?.name ?? "this list", "resource": "email.list-members:\(listID)"])
@@ -616,6 +644,10 @@ struct ListDetail: View {
       }
       .accessibilityIdentifier("list-actions")
     }
+    .task(id: "\(listID)|\(counted)") {
+      subscribers = nil
+      subscribers = try? await context.firestore.count(FirestoreQuery(["orgs", actions.orgID, "lists", listID, "members"]))
+    }
     .task(id: "\(listID)|\(search)") {
       doc.start(context.firestore, ["orgs", actions.orgID, "lists", listID])
       let search = search, orgID = actions.orgID, listID = listID
@@ -626,7 +658,12 @@ struct ListDetail: View {
       members.stop()
     }
     .sheet(isPresented: $adding) {
-      AddPeopleSheet(actions: actions, listID: listID) { notice = ("Added \($0) to the list.", .success) }
+      if let enrollActions {
+        AddPeopleSheet(actions: enrollActions, listID: listID) {
+          notice = ("Added \($0) to the list.", .success)
+          counted += 1
+        }
+      }
     }
     .sheet(isPresented: $renaming) {
       NameSheet(title: "Rename list", label: "Name", initial: row?.name ?? "", confirm: "Save") { try await actions.renameList(listID, $0) }
@@ -657,11 +694,41 @@ struct ListDetail: View {
       Button("Remove", role: .destructive) {
         guard let member = removing else { return }
         Task {
-          do { try await actions.removeMember(listID: listID, memberID: member.id) } catch { notice = (problemText(error), .error) }
+          do {
+            try await actions.removeMember(listID: listID, memberID: member.id)
+            counted += 1
+          } catch {
+            notice = (problemText(error), .error)
+          }
         }
       }
     } message: {
       Text("\(removing?.email ?? "They") will no longer get emails sent to this list.")
+    }
+  }
+
+  /// The members: search, and each row with Remove.
+  private func members(_ row: EmailListRow?) -> some View {
+    VStack(spacing: 0) {
+        TextField("Search members", text: $searchText)
+          .textFieldStyle(.roundedBorder)
+          .onSubmit { search = searchText }
+          .aglynContentEdges()
+          .padding(.vertical, AglynSpace.one)
+        AglynLiveList(
+          rows: members.rows, ready: members.ready, failure: members.failure, hasMore: members.hasMore,
+          failedTitle: "Could not load members", emptyTitle: search.isEmpty ? "Nobody on this list yet" : "No members match",
+          emptyMessage: "Add people by address; each is checked against consent and suppressions first.", systemImage: "person",
+          onMore: { members.loadMore() }, onRetry: { members.retry() }
+        ) { member in
+          AglynRow(
+            member.name.flatMap { $0.isEmpty ? nil : $0 } ?? member.email,
+            subtitle: [member.name == nil ? nil : member.email, member.via == "rule" ? "Rule" : "Added", member.joinedAt.map { relativeTime($0) }]
+              .compactMap { $0 }.joined(separator: " · "),
+            systemImage: "person")
+            .swipeActions { Button("Remove", role: .destructive) { removing = member } }
+            .contextMenu { Button("Remove from this list", systemImage: "person.badge.minus", role: .destructive) { removing = member } }
+        }
     }
   }
 }

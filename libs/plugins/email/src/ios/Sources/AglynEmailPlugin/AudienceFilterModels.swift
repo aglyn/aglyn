@@ -45,15 +45,16 @@ let audienceCustomOpLabels: [String: String] = [
 /// The core's capture sources in `CONTACT_SOURCE_LABELS` order; their words come from the contract.
 let audienceCaptureSourceOrder = ["form", "member", "order", "booking", "newsletter", "api", "manual", "import", "account"]
 
-/// `labelContactSource`: a core source by its label, any other word as itself.
+/// `labelContactSource`: a core source by its label, then a plugin's declared door (`waiver` reads "Waiver signed"),
+/// any other word as itself.
 func audienceSourceLabel(_ source: String) -> String {
   let word = source.trimmingCharacters(in: .whitespacesAndNewlines)
-  return ContractValues.shared.contactSourceLabels[word] ?? word
+  return ContractValues.shared.nativeContactSourceLabels[word] ?? word
 }
 
 /// `listContactSourceOptions`: every source a filter can offer.
 func audienceCaptureSourceOptions() -> [(value: String, label: String)] {
-  let labels = ContractValues.shared.contactSourceLabels
+  let labels = ContractValues.shared.nativeContactSourceLabels
   let ordered = audienceCaptureSourceOrder.filter { labels[$0] != nil } + labels.keys.filter { !audienceCaptureSourceOrder.contains($0) }.sorted()
   return ordered.map { ($0, audienceSourceLabel($0)) }
 }
@@ -294,7 +295,7 @@ func audienceViewTranslation(_ filters: [AudienceViewClause]) -> (dimensions: [S
     case "tags":
       if let values, !values.isEmpty { extend("tags", values.map { $0.lowercased() }); carried = true }
     case "source":
-      if let values, !values.isEmpty, values.allSatisfy({ ContractValues.shared.contactSourceLabels[$0] != nil }) {
+      if let values, !values.isEmpty, values.allSatisfy({ ContractValues.shared.nativeContactSourceLabels[$0] != nil }) {
         extend("captureSources", values)
         carried = true
       }
@@ -747,4 +748,27 @@ func notAddedLines(_ answer: JSONValue?) -> [String] {
     guard result["enrolled"]?.boolValue != true else { return nil }
     return "\(result["input"]?.stringValue ?? "") — not added. \(result["error"]?.stringValue ?? "")"
   }
+}
+
+// MARK: An audience's page (AGL-4305)
+
+/// `list-detail-card`'s `enrollHostId`: who a workspace audience's people are worked as. The page's site; else the
+/// reader's choice; else the site the list was made on while the workspace still has it; else its only site. Empty
+/// until one is chosen.
+func audienceEnrollHostID(pageHostID: String?, chosen: String, listHostID: String?, sites: [String]) -> String {
+  if let pageHostID, !pageHostID.isEmpty { return pageHostID }
+  if !chosen.isEmpty { return chosen }
+  if let listHostID, sites.contains(listHostID) { return listHostID }
+  return sites.count == 1 ? sites[0] : ""
+}
+
+/// The audience card's count, in the console's words: "Counting subscribers…" until the server answers (or when it
+/// could not), "1 subscriber", else the grouped number ("1,234 subscribers").
+func subscriberCountText(_ count: Int?) -> String {
+  guard let count else { return "Counting subscribers…" }
+  if count == 1 { return "1 subscriber" }
+  let formatter = NumberFormatter()
+  formatter.numberStyle = .decimal
+  formatter.locale = Locale(identifier: "en_US")
+  return "\(formatter.string(from: NSNumber(value: count)) ?? String(count)) subscribers"
 }

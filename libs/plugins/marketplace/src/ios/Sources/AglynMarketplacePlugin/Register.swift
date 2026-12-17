@@ -20,6 +20,10 @@ public func registerMarketplaceNative(_ r: NativePluginRegistrar) {
       BrowseScreen(context: context)
     }
   }
+  // A publisher's page: who they are and what they have shared (`/marketplace/publisher/{handle}`, AGL-4305).
+  r.screen(marketplacePublisherScreen, title: "Publisher", icon: "person.crop.square") { context, params in
+    PublisherScreen(context: context, segment: params["publisher"] ?? "")
+  }
   r.screen(marketplaceInstalledScreen, title: "Installed", requiresSite: true, icon: "puzzlepiece.extension") { context, _ in
     InstalledScreen(context: context)
   }

@@ -134,6 +134,7 @@ const NOTIFICATION_LINKS = [
  */
 const DETAIL_PAGES = [
   `${SITE}/crm/leads/${HOST}/${ID}`,
+  `/${ORG}/crm/leads/${HOST}/${ID}`,
   `${SITE}/data/${ID}/records/${ID}`,
   `${SITE}/design-studio`,
   `${SITE}/emails/audiences/${ID}/edit`,
