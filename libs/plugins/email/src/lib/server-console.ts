@@ -75,6 +75,7 @@
 import { registerEmailDesignDraftWriter } from './server-email-drafts'
 import { registerEmailSuppressionsApi } from './server-suppressions'
 import { registerEmailListImportApi } from './server-list-import'
+import { registerEmailTemplatePreviewApi } from './server-template-preview'
 import {
   LIST_MEMBER_BATCH_MAX,
   readAddresses,
@@ -584,4 +585,7 @@ export function registerEmailConsoleApi(): void {
   // access, and one file holding both gates is one file for the wrong one to
   // be copied out of.
   registerEmailSuppressionsApi()
+  // One template drawn as its console page draws it, for the native apps,
+  // which cannot run the renderer themselves (AGL-4305).
+  registerEmailTemplatePreviewApi()
 }
