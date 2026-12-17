@@ -142,6 +142,8 @@ import {
 import {
   ADVERTISING_EVENTS_ATTRIBUTE,
   ADVERTISING_TAG_ATTRIBUTE,
+  PLATFORM_ADVERTISING_EVENT_VENDORS,
+  PLATFORM_ADVERTISING_EVENTS_ATTRIBUTE,
 } from './advertising-events'
 import {
   analyticsEnvironmentForcesInternal,
@@ -172,7 +174,11 @@ import {
  * Declared in `advertising-events.ts` (AGL-3694), which finds a mounted tag by
  * it without importing this module.
  */
-export { ADVERTISING_EVENTS_ATTRIBUTE, ADVERTISING_TAG_ATTRIBUTE }
+export {
+  ADVERTISING_EVENTS_ATTRIBUTE,
+  ADVERTISING_TAG_ATTRIBUTE,
+  PLATFORM_ADVERTISING_EVENTS_ATTRIBUTE,
+}
 
 /**
  * One advertising vendor, described completely enough to LOAD it and — the
@@ -658,6 +664,27 @@ export interface ResolvedAdvertisingTag {
    * events. Absent on our own surfaces' tags.
    */
   readonly siteOwned?: true
+  /**
+   * The tag is AGLYN'S OWN and takes Aglyn's own sign-ups and leads
+   * (AGL-4307): it is marked {@link PLATFORM_ADVERTISING_EVENTS_ATTRIBUTE}.
+   * Set only on our surfaces, and only for a vendor in
+   * `PLATFORM_ADVERTISING_EVENT_VENDORS`; never together with `siteOwned`.
+   */
+  readonly platformEvents?: true
+}
+
+/**
+ * One of OUR resolved tags, marked for Aglyn's own conversions where its
+ * vendor takes them (AGL-4307). Shared by this resolver and the console's, so
+ * the two surfaces cannot disagree about which of our tags hear a sign-up.
+ */
+export function platformAdvertisingTag(
+  vendor: AdvertisingVendor,
+  accountId: string,
+): ResolvedAdvertisingTag {
+  return PLATFORM_ADVERTISING_EVENT_VENDORS.includes(vendor.id)
+    ? { vendor, accountId, platformEvents: true }
+    : { vendor, accountId }
 }
 
 /**
@@ -712,7 +739,11 @@ export function resolveAdvertisingTags(
     if (vendor.sweepOnly || !vendor.accountIdPattern) continue
     const accountId = String(configured[vendor.id] ?? '')
     if (vendor.accountIdPattern.test(accountId)) {
-      tags.push(siteOwned ? { vendor, accountId, siteOwned: true } : { vendor, accountId })
+      tags.push(
+        siteOwned
+          ? { vendor, accountId, siteOwned: true }
+          : platformAdvertisingTag(vendor, accountId),
+      )
     }
   }
   return tags
