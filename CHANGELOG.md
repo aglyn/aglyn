@@ -9,6 +9,28 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.53.0 — 2026-12-17
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.52.0...v1.53.0)
+
+### Added
+
+- **design-studio:** every side at once, sample words and grouped picture cards ([AGL-4312](https://linear.app/aglyn/issue/AGL-4312))
+- **native:** one generated link table, scoped /admin, four route fixes ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** say a console link is not in the app on Android, as iOS does ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+
+### Fixed
+
+- **native:** let the inbox answer its own /inbox/campaigns link ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+
+<details>
+<summary>Also in this release: 2 test</summary>
+
+- **native:** plugin tests declare the new link ids, and record a stored spelling ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **console:** hold every console link to the native apps' table ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+
+</details>
+
 ## v1.52.0 — 2026-12-17
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.51.0...v1.52.0)
