@@ -691,6 +691,85 @@ describe('transferring a name in (AGL-4040)', () => {
     expect(failed?.merge['domain.failure']).toMatch(/declined to release it/)
   })
 
+  describe('a transfer whose order the registrar failed closes at once (AGL-4314)', () => {
+    it('refunds an incorrect-auth-code order the transfer endpoint no longer knows, and says what to do', async () => {
+      const driver = transferDriver()
+      const { effects, recorded } = effectsWith(driver)
+      await start(effects)
+      driver.transferStatus.mockResolvedValue(no('not_found'))
+      driver.order.mockResolvedValue(yes({ orderId: 'transfer-1', status: 'failed', failure: 'incorrect-auth-code' }))
+      await runDomainsSweep(effects, { nowMs: T0, deadlineMs: Date.now() + 60_000 })
+      expect(driver.order).toHaveBeenCalledWith('transfer-1')
+      expect(await readRegistration('testbakery.com')).toMatchObject({
+        status: 'refunded',
+        failure: 'transfer-order-incorrect-auth-code',
+      })
+      expect(recorded.refunds).toEqual(['in_1'])
+      expect(recorded.emails.map((email) => email.kind)).toEqual(['transferInFailed'])
+      expect(recorded.emails[0].merge['domain.failure']).toMatch(/fresh transfer code/)
+      expect(recorded.emails[0].merge['domain.refund']).toMatch(/We refunded/)
+      // The owner can start the same name again straight away.
+      driver.transferStatus.mockResolvedValue(yes({ status: 'pending', state: 'pending_transfer' }))
+      driver.order.mockResolvedValue(yes({ orderId: 'transfer-1', status: 'pending' }))
+      expect((await start(effects)).ok).toBe('transferring')
+    })
+
+    it('reads the order even while the transfer endpoint says pending', async () => {
+      const driver = transferDriver()
+      const { effects, recorded } = effectsWith(driver)
+      await start(effects)
+      driver.order.mockResolvedValue(
+        yes({ orderId: 'transfer-1', status: 'failed', failure: 'cannot-transfer-in-until', failureDays: 12 }),
+      )
+      await advanceTransferIn(effects, (await readRegistration('testbakery.com'))!)
+      expect(await readRegistration('testbakery.com')).toMatchObject({ status: 'refunded' })
+      expect(recorded.emails[0].merge['domain.failure']).toMatch(/in 12 days/)
+    })
+
+    it('keeps waiting on a pending order, with no refund and no email', async () => {
+      const driver = transferDriver()
+      const { effects, recorded } = effectsWith(driver)
+      await start(effects)
+      driver.transferStatus.mockResolvedValue(no('not_found'))
+      driver.order.mockResolvedValue(yes({ orderId: 'transfer-1', status: 'pending' }))
+      await advanceTransferIn(effects, (await readRegistration('testbakery.com'))!)
+      expect(await readRegistration('testbakery.com')).toMatchObject({ status: 'transferring-in' })
+      expect(recorded.refunds).toEqual([])
+      expect(recorded.emails).toEqual([])
+    })
+
+    it('leaves alone a registration someone already closed, never refunding it twice', async () => {
+      const driver = transferDriver()
+      const { effects, recorded } = effectsWith(driver)
+      await start(effects)
+      const stale = (await readRegistration('testbakery.com'))!
+      await registrationRef('testbakery.com').set({ status: 'refunded', failure: 'closed-by-staff' } as never, { merge: true })
+      driver.transferStatus.mockResolvedValue(no('not_found'))
+      driver.order.mockResolvedValue(yes({ orderId: 'transfer-1', status: 'failed', failure: 'incorrect-auth-code' }))
+      await advanceTransferIn(effects, stale)
+      expect(recorded.refunds).toEqual([])
+      expect(recorded.emails).toEqual([])
+      expect(await readRegistration('testbakery.com')).toMatchObject({ failure: 'closed-by-staff' })
+    })
+
+    it('still closes and emails when the charge was already refunded', async () => {
+      const driver = transferDriver()
+      const { effects, recorded } = effectsWith(driver)
+      // The Stripe layer answers an already-refunded charge as refunded,
+      // without a second refund (stripe.spec.ts proves that half).
+      effects.refund = async (invoiceId) => {
+        recorded.refunds.push(invoiceId)
+        return { ok: true, refundedCents: 1599 }
+      }
+      await start(effects)
+      driver.transferStatus.mockResolvedValue(no('not_found'))
+      driver.order.mockResolvedValue(yes({ orderId: 'transfer-1', status: 'failed', failure: 'client-transfer-prohibited' }))
+      await advanceTransferIn(effects, (await readRegistration('testbakery.com'))!)
+      expect(await readRegistration('testbakery.com')).toMatchObject({ status: 'refunded' })
+      expect(recorded.emails[0].merge['domain.failure']).toMatch(/still locked/)
+    })
+  })
+
   it('tells staff about a transfer pending two weeks', async () => {
     const driver = transferDriver()
     const { effects, recorded } = effectsWith(driver)

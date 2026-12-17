@@ -455,6 +455,11 @@ async function refundAndClose(
     failure: failureSentence(reason),
   },
 ): Promise<DomainRegistrationDoc> {
+  // Read again before the money moves: a registration someone already closed
+  // (staff by hand, or another pass) is left as it is, never refunded twice
+  // or emailed twice (AGL-4314).
+  const current = await readRegistration(registration.domain)
+  if (current && current.status !== registration.status) return current
   let refundedCents = 0
   if (registration.purchaseInvoiceId) {
     const refund = await effects.refund(registration.purchaseInvoiceId, reason)
@@ -1253,6 +1258,55 @@ export function transferFailureSentence(state: string): string {
 }
 
 /**
+ * Why the registrar failed a transfer's ORDER, by the error code its order
+ * names (AGL-4314), as the sentence the owner's email opens with. Each says
+ * what to do next. The codes are Vercel's own, read from its registrar API:
+ * the line codes first, then the order-level ones.
+ */
+export const TRANSFER_ORDER_FAILURE_COPY: Record<string, string> = {
+  'incorrect-auth-code':
+    'The transfer code didn’t match the one your current registrar holds. Get a fresh transfer code from your current registrar, copy it exactly, and start the transfer again.',
+  'client-transfer-prohibited':
+    'The domain is still locked at your current registrar. Unlock it there, then start the transfer again.',
+  'cannot-transfer-in-until':
+    'The domain can’t move yet. Domains registered or moved in the last 60 days stay put until that time has passed.',
+  'account-transfer-required':
+    'That domain is already in an account at our registrar, so it can’t be transferred in. Contact support with the domain name.',
+  'price-change':
+    'The registrar changed its price before the transfer went through. Check the new price and start the transfer again.',
+  'price-mismatch':
+    'The registrar changed its price before the transfer went through. Check the new price and start the transfer again.',
+  'unavailable-legal':
+    'The registry doesn’t allow this domain to move for legal reasons, so it stayed at your current registrar.',
+  'invalid-contact':
+    'The registrar didn’t accept the contact details on the transfer. Check your registrant details and start the transfer again.',
+  'claims-notice-required':
+    'This domain matches a registered trademark, and the registry asks for a trademark notice we can’t take here. Contact support with the domain name.',
+  'claims-required':
+    'This domain matches a registered trademark, and the registry asks for a trademark notice we can’t take here. Contact support with the domain name.',
+  'unsupported-language-code':
+    'The registry couldn’t accept the domain’s language setting. Contact support with the domain name.',
+  'incorrect-language-code':
+    'The registry couldn’t accept the domain’s language setting. Contact support with the domain name.',
+  'retry-later':
+    'The registrar couldn’t take the transfer just now, so the domain stayed at your current registrar. Start the transfer again in a little while.',
+  'tld-outage':
+    'The registry for that ending was down, so the domain stayed at your current registrar. Start the transfer again in a little while.',
+}
+
+export function transferOrderFailureSentence(code: string, days?: number): string {
+  const sentence = TRANSFER_ORDER_FAILURE_COPY[code]
+  if (!sentence) {
+    return `${transferFailureSentence('failed')} You can start the transfer again.`
+  }
+  if (code === 'cannot-transfer-in-until' && typeof days === 'number' && days > 0) {
+    const whole = Math.ceil(days)
+    return `${sentence} Start the transfer again in ${whole} day${whole === 1 ? '' : 's'}.`
+  }
+  return sentence
+}
+
+/**
  * The price to move `domain` here, in cents: the renewal formula on the
  * registrar's transfer price (AGL-4040). Never throws.
  */
@@ -1485,6 +1539,25 @@ export async function advanceTransferIn(
     startedAtMs: registration.createdAtMs,
   }
   const read = await effects.driver.transferStatus(registration.domain)
+  // The transfer's ORDER says at once when the registrar gave up on it — a
+  // wrong transfer code, a locked domain — while the transfer endpoint then
+  // knows of no transfer at all. So whenever that endpoint has no final
+  // answer, the order is read before anything waits (AGL-4314).
+  if (read.ok === 'no' || read.value.status === 'pending') {
+    const orderId = [transfer.orderId, registration.orderId].find(
+      (id): id is string => typeof id === 'string' && id !== '' && id !== 'unknown',
+    )
+    if (orderId) {
+      const order = await effects.driver.order(orderId)
+      if (order.ok === 'yes' && order.value.status === 'failed') {
+        const code = order.value.failure ?? 'failed'
+        return refundAndClose(effects, registration, `transfer-order-${code}`, {
+          kind: 'transferInFailed',
+          failure: transferOrderFailureSentence(code, order.value.failureDays),
+        })
+      }
+    }
+  }
   // The registrar will not say how the transfer stands (it knows of no
   // transfer, say): whether the name is now in our account answers it, and
   // past the deadline a transfer nobody can find is refunded.
