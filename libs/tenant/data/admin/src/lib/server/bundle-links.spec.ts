@@ -100,7 +100,6 @@ jest.mock('firebase-admin/firestore', () => ({
 const {
   BUNDLE_LINK_TTL_MS,
   BundleLinkError,
-  bundleLinkPreclearance,
   mintBundleLink,
   readBundleLinkDomain,
 } = require('./bundle-links') as typeof import('./bundle-links')
@@ -160,7 +159,6 @@ describe('minting a bundle link (AGL-3955)', () => {
         createdAt: NOW,
         expiresAt: NOW + BUNDLE_LINK_TTL_MS,
         usedAt: null,
-        preclearsDomainGate: true,
         intent: { plan: 'starter', addons: { aiAddon: 1, siteCare: 1 }, interval: 'year', coupon: 'BOOTH25' },
       }),
     ])
@@ -170,7 +168,7 @@ describe('minting a bundle link (AGL-3955)', () => {
         actorUid: 'staff-1',
         action: 'billing.bundle-link-minted',
         target: `orgs/${ORG}`,
-        after: expect.objectContaining({ bundleLinkId: minted.id, preclearsDomainGate: true }),
+        after: expect.objectContaining({ bundleLinkId: minted.id }),
       }),
     ])
   })
@@ -235,33 +233,6 @@ describe('minting a bundle link (AGL-3955)', () => {
     const minted = await mint({ domain })
     expect(minted.domain).toEqual({ name: 'acmeroofing.com', firstYearCents: 1599, renewalCents: 1599, hostId: 'host-1' })
     expect(minted.url).toContain(`&bundle=${minted.id}`)
-  })
-})
-
-describe('the link pre-clears one domain purchase (core.purchase-gate-preclearance)', () => {
-  const gate = { orgId: ORG, gate: 'domain-payment-history' as const }
-
-  it('finds the workspace’s live link and spends it exactly once', async () => {
-    const minted = await mint()
-    const waiver = bundleLinkPreclearance({ now: () => NOW + 1000 })
-    expect(await waiver.check({ ...gate, orgId: 'org-2' })).toBeNull()
-    expect(await waiver.check(gate)).toEqual({ preclearanceId: minted.id })
-    expect(await waiver.consume(minted.id)).toBe(true)
-    expect(store.get(`bundleLinks/${minted.id}`)).toMatchObject({
-      usedAt: NOW + 1000,
-      usedFor: 'domain-payment-history',
-    })
-    expect(await waiver.consume(minted.id)).toBe(false)
-    expect(await waiver.check(gate)).toBeNull()
-  })
-
-  it('stops pre-clearing after 24 hours, and never for an id it does not hold', async () => {
-    const minted = await mint()
-    const later = bundleLinkPreclearance({ now: () => NOW + BUNDLE_LINK_TTL_MS + 1 })
-    expect(await later.check(gate)).toBeNull()
-    expect(await later.consume(minted.id)).toBe(false)
-    expect(await later.consume('nope')).toBe(false)
-    expect(await later.consume('bundleLinks/../x')).toBe(false)
   })
 })
 
