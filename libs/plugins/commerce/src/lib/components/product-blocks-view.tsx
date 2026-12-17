@@ -516,6 +516,12 @@ export interface ProductChoicesProps {
   only?: string
   /** Number the steps and show the row of steps above them (cards); on unless false. */
   numbered?: boolean
+  /** Cards: fill each picture's frame (`cover`, the default) or show the whole picture (`contain`). */
+  pictureFit?: 'cover' | 'contain'
+  /** Cards: a price on each option's card; on unless false. */
+  showPrices?: boolean
+  /** Cards: a button per first word of the names ("Nova", "Strike"), each card named by the rest. */
+  groupByFirstWord?: boolean
 }
 
 /** Whether a step's name is the one asked for, ignoring case and spaces. */
@@ -525,7 +531,7 @@ function sameStep(name: string, wanted: string): boolean {
 }
 
 export const ProductChoices = forwardRef<HTMLDivElement, PieceProps<ProductChoicesProps>>((props, ref) => {
-  const { style, only, numbered, sx: _sx, children: _children, ...rest } = props
+  const { style, only, numbered, pictureFit, showPrices, groupByFirstWord, sx: _sx, children: _children, ...rest } = props
   const piece = usePiece(ref, props, rest, 'Choices', { width: '100%', height: 160 })
   const canvas = useOnCanvas()
   if ('early' in piece) return <>{piece.early}</>
@@ -613,6 +619,9 @@ export const ProductChoices = forwardRef<HTMLDivElement, PieceProps<ProductChoic
             unpricedLabel={PRICE_COMING_SOON_LABEL}
             disabled={disabled}
             steps={numbered !== false}
+            pictureFit={pictureFit === 'contain' ? 'contain' : 'cover'}
+            showPrices={showPrices !== false}
+            groupByFirstWord={groupByFirstWord === true}
           />
         )}
       </Suspense>

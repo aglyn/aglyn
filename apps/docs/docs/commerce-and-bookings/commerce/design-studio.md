@@ -121,14 +121,18 @@ logo must confirm before they can buy.
      side by side, its name, price, choices and Add to cart. Drop it on an
      empty product page.
    - **Design buttons: Undo, Start over, Save**: the three buttons in one row.
+   - **Every side, with All and side buttons**: side buttons with **All**
+     first, over the front and back side by side. Add a **Design Side** for
+     each other side, such as the sleeves.
 
    Layouts are built from the site's own Grid, Stack and Text elements, so
    your theme styles them and you can change any part.
 
 | piece | what it does |
 | -- | -- |
-| **Design View Switcher** | a button for each side the shopper can design (front and back, left and right, roof and walls) |
-| **Design Preview** | the design as the shopper builds it, on the side in front. Name a side under **Always show this side** to pin it there: put four previews side by side, named *Front*, *Back*, *Left sleeve* and *Right sleeve*, to show the whole kit at once |
+| **Design View Switcher** | a button for each side the shopper can design (front and back, left and right, roof and walls). Type a word under **All button**, such as *All*, to add a first button that shows every Design Side at once |
+| **Design Preview** | the design as the shopper builds it, on the side in front. Name a side under **Always show this side** to pin it there: put four previews side by side, named *Front*, *Back*, *Left sleeve* and *Right sleeve*, to show the whole kit at once. Turn on **Sample words at full strength?** to show the template's sample words (such as *YOURNAME* and *123*) in their own lettering before the shopper types, with no box where a logo can go |
+| **Design Side** | holds one side (its preview, its name, a note) so they show and hide together. Type the side under **Side**. A preview inside it shows that side. With **Follow the side buttons?** on, it shows only while the View Switcher is on *All* or on this side |
 | **Design Fields** | where the shopper types, picks colors and adds logos. Set **Show** to *Every side* to list every field at once, or name one field under **Just this field** to place it on its own |
 | **Logo Rights** | the box the shopper ticks to confirm they may use their logos. It appears once they add one |
 | **Design Checklist** | what's still missing before they can buy. It hides once the design is ready |
@@ -144,6 +148,20 @@ change its words in the settings panel: the button labels (Undo, Start over,
 Save), the Start Over question and its answers, the checklist and summary
 headings, and each button's style (filled, outlined or text) and size. The
 colors and fonts come from your theme.
+
+To show every side at once, the way many custom-kit shops do: add a **View
+Switcher** with **All button** set to *All*, then a **Design Side** for each
+side (*Front*, *Back*, *Right sleeve*, *Left sleeve*), each holding a Design
+Preview and a Text element with the side's name. *All* shows them all; a
+side's button shows just that one. In the template, type sample words in
+each name or number zone's **Shown until the shopper types** (*YOURNAME*,
+*123*), and turn on **Sample words at full strength?** on each preview, so
+every side looks finished from the start.
+
+To pick a design the same way, set the Product's **Choices** element to
+**Show the whole picture**, turn off **Show prices on cards**, and turn on
+**Group by first word** for designs named like *Nova Black Out* and *Strike
+Sapphire*. See [Picture cards](./catalog.md#picture-cards).
 
 Want your own buttons, say big arrows on each side of the preview? Add a
 button, open its **Interactions**, and pick *When clicked → Run an element's

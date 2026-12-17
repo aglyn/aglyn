@@ -52,7 +52,7 @@ import {
   DesignViewSwitcher,
   MyDesigns,
 } from './components/pieces'
-import { DesignPreview } from './components/preview'
+import { DesignPreview, DesignSide } from './components/preview'
 import { DesignStudio } from './components/studio'
 import { STUDIO_COMMANDS } from './components/studio-context'
 
@@ -62,6 +62,7 @@ const icon = (path: string) => ({ path, sx: { color: ICON_COLOR } })
 export const ROLES = {
   studio: elementId('studio'),
   preview: elementId('preview'),
+  side: elementId('side'),
   views: elementId('views'),
   fields: elementId('fields'),
   rights: elementId('rights'),
@@ -148,13 +149,44 @@ const ELEMENTS: Element[] = [
         label: 'Show empty spots?',
       },
       {
+        name: 'sampleWords',
+        description:
+          'Where nothing is typed yet, show the template’s sample words (such as YOURNAME and 123) at full strength in their own lettering, and no box where a logo can go: the side looks finished from the start.',
+        component: FieldComponentType.SWITCH,
+        label: 'Sample words at full strength?',
+      },
+      {
         name: 'viewName',
-        description: 'Always show one side, by its name on the template ("Back"), instead of the side in front. Put several previews side by side to show every side at once.',
+        description: 'Always show one side, by its name on the template ("Back"), instead of the side in front. Put several previews side by side to show every side at once. Inside a Design Side, leave it empty.',
         component: FieldComponentType.TEXT_FIELD,
         label: 'Always show this side (optional)',
       },
     ],
     props: { showEmptyZones: true },
+  },
+  {
+    role: 'side',
+    component: DesignSide,
+    displayName: 'Design Side',
+    description:
+      'Holds one side of the product (its preview, its name, a note) so they show and hide together. With the side buttons, it shows only while they are on All or on this side.',
+    iconPath: mdiViewSplitVertical.path,
+    container: true,
+    attributes: [
+      {
+        name: 'viewName',
+        description: 'The side, by its name on the template ("Front", "Left sleeve"). A Design Preview inside shows this side.',
+        component: FieldComponentType.TEXT_FIELD,
+        label: 'Side',
+      },
+      {
+        name: 'followViews',
+        description: 'Show this side only while the View Switcher is on All or on this side. Off, it always shows.',
+        component: FieldComponentType.SWITCH,
+        label: 'Follow the side buttons?',
+      } as Attribute,
+    ],
+    props: { viewName: 'Front', followViews: true },
   },
   {
     role: 'views',
@@ -173,6 +205,7 @@ const ELEMENTS: Element[] = [
         component: FieldComponentType.SWITCH,
         label: 'Fill the row?',
       } as Attribute,
+      text('allLabel', 'All button (optional)', 'The words on a first button that shows every Design Side at once, such as “All”. Empty, there is no such button.'),
     ],
     props: { selectedVariant: 'contained', otherVariant: 'outlined', size: 'small' },
   },
@@ -357,6 +390,13 @@ const actionsRow = () =>
     node('save', { variant: 'outlined' }),
   ])
 
+/** One side with its preview and its name under it (AGL-4312). */
+const sideWithName = (viewName: string, previewProps: Record<string, unknown> = { showEmptyZones: true }) =>
+  node('side', { viewName, followViews: true }, [
+    node('preview', previewProps),
+    mui('muiTypography', { variant: 'overline', component: 'p', align: 'center', children: viewName }),
+  ])
+
 /** The studio as it drops in: every piece inside, ready to rearrange. */
 const STUDIO_CHILDREN = [
   node('views'),
@@ -444,6 +484,23 @@ function layoutsFor(element: Element): Layout[] {
       },
     ]
   }
+  if (element.role === 'views') {
+    return [
+      {
+        key: 'all-sides',
+        displayName: 'Every side, with All and side buttons',
+        description: 'Side buttons with All first, over the front and back side by side; add a Design Side for each other side',
+        iconPath: mdiViewCarouselOutline.path,
+        data: mui('muiStack', { spacing: 2 }, [
+          node('views', { allLabel: 'All', size: 'small' }),
+          mui('muiGrid', { container: true, spacing: 3 }, [
+            mui('muiGrid', { size: 'xs:12 sm:6' }, [sideWithName('Front', { showEmptyZones: true, sampleWords: true })]),
+            mui('muiGrid', { size: 'xs:12 sm:6' }, [sideWithName('Back', { showEmptyZones: true, sampleWords: true })]),
+          ]),
+        ]),
+      },
+    ]
+  }
   if (element.role === 'startOver') {
     return [
       {
@@ -470,7 +527,12 @@ function presetsFor(element: Element): Aglyn.PresetSchema[] {
     category: ComponentCategory.INPUT,
     icon: icon(element.iconPath),
     tags: TAGS,
-    data: element.role === 'studio' ? node('studio', element.props ?? {}, STUDIO_CHILDREN) : node(element.role, element.props ?? {}),
+    data:
+      element.role === 'studio'
+        ? node('studio', element.props ?? {}, STUDIO_CHILDREN)
+        : element.role === 'side'
+          ? sideWithName('Front')
+          : node(element.role, element.props ?? {}),
   } as Aglyn.PresetSchema
   const layouts = layoutsFor(element).map(
     (layout) =>
