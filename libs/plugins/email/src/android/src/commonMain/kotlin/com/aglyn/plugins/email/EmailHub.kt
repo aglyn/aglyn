@@ -488,6 +488,13 @@ fun ListDetail(context: NativePluginContext, actions: EmailActions, listId: Stri
   var notice by remember { mutableStateOf<Pair<String, StatusTone>?>(null) }
   var gone by remember(listId) { mutableStateOf(false) }
   val busy = remember { Busy() }
+  // The server's count of the list's members (`getCountFromServer`), taken again after people are added or removed.
+  var counted by remember(listId) { mutableStateOf(0) }
+  var subscribers by remember(listId) { mutableStateOf<Long?>(null) }
+  LaunchedEffect(listId, counted) {
+    subscribers = null
+    subscribers = runCatching { context.firestore.count(FirestoreQuery("orgs/${actions.orgId}/lists/$listId/members")) }.getOrNull()
+  }
   LaunchedEffect(members, asked) { members.show { limit -> listMembersQuery(actions.orgId, listId, asked, limit) } }
   val row = (doc as? Live.Ready)?.value?.let(::emailListRowOf)
   // The console's `/emails/audiences/{id}/edit`: the list opens on its settings, once.
@@ -519,11 +526,18 @@ fun ListDetail(context: NativePluginContext, actions: EmailActions, listId: Stri
         ),
       )
     }
+    Text(
+      subscriberCountText(subscribers),
+      Modifier.padding(horizontal = space(2f)).testTag("list-subscribers"),
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     notice?.let { NoticeBanner(it.first, it.second, Modifier.padding(horizontal = space(2f))) }
     // How membership is decided, a live list's filters, and on a fixed list with filters, finding the people they select.
     (doc as? Live.Ready)?.value?.let { listDoc ->
       AudienceRulePanel(context, actions, listId, listDoc.data, Modifier.padding(horizontal = space(2f), vertical = space(1f))) {
         notice = it to StatusTone.SUCCESS
+        counted++
       }
     }
     SearchField(search, { search = it; if (it.isBlank()) asked = "" }, placeholder = "Search members", modifier = Modifier.padding(horizontal = space(2f), vertical = space(1f)), onSearch = { asked = search })
@@ -549,7 +563,10 @@ fun ListDetail(context: NativePluginContext, actions: EmailActions, listId: Stri
     if (enrollAs == null) {
       com.aglyn.pluginhost.WhichSiteDialog(context, "enrollment", onPick = { site = it.id }, onDismiss = { adding = false })
     } else {
-      AddPeopleSheet(if (enrollAs == actions.hostId) actions else actions.forSite(enrollAs), listId, { adding = false }) { notice = "Added $it to the list." to StatusTone.SUCCESS }
+      AddPeopleSheet(if (enrollAs == actions.hostId) actions else actions.forSite(enrollAs), listId, { adding = false }) {
+        notice = "Added $it to the list." to StatusTone.SUCCESS
+        counted++
+      }
     }
   }
   if (renaming) NameSheet("Rename list", row?.name.orEmpty(), "Save", { renaming = false }) { actions.renameList(listId, it) }
@@ -573,7 +590,7 @@ fun ListDetail(context: NativePluginContext, actions: EmailActions, listId: Stri
       busy = busy.busy,
       error = busy.error,
       onDismiss = { removing = null },
-      onConfirm = { busy.run(coroutines, onDone = { removing = null }) { actions.removeMember(listId, member.id) } },
+      onConfirm = { busy.run(coroutines, onDone = { removing = null }) { actions.removeMember(listId, member.id); counted++ } },
     )
   }
 }

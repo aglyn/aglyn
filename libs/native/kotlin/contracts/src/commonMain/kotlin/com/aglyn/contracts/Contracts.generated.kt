@@ -4418,13 +4418,14 @@ internal data class ContractValuesPart4(
     @SerialName("NAME_TOKEN_MAX_PREFIX") val nameTokenMaxPrefix: Long,
     @SerialName("NATIVE_CAMPAIGN_SEND_STATUSES") val nativeCampaignSendStatuses: List<NativeCampaignSendStatusesItem>,
     @SerialName("NATIVE_CONTACT_LIFECYCLE_STAGES") val nativeContactLifecycleStages: List<String>,
+    @SerialName("NATIVE_CONTACT_SOURCE_LABELS") val nativeContactSourceLabels: Map<String, String>,
     @SerialName("NATIVE_CREATE_PERMISSION_REASON") val nativeCreatePermissionReason: String,
     @SerialName("NATIVE_CREATE_PLAN_REASON") val nativeCreatePlanReason: String,
-    @SerialName("NATIVE_CREATE_SITE_ROLE_REASON") val nativeCreateSiteRoleReason: String,
 )
 
 @Serializable
 internal data class ContractValuesPart5(
+    @SerialName("NATIVE_CREATE_SITE_ROLE_REASON") val nativeCreateSiteRoleReason: String,
     @SerialName("NATIVE_CRM_ACTIVITY_DIRECTIONS") val nativeCrmActivityDirections: Map<String, List<String>>,
     @SerialName("NATIVE_CRM_ACTIVITY_ICON_PATHS") val nativeCrmActivityIconPaths: Map<String, String>,
     @SerialName("NATIVE_CRM_ACTIVITY_KINDS") val nativeCrmActivityKinds: List<String>,
@@ -4472,11 +4473,11 @@ internal data class ContractValuesPart5(
     @SerialName("ORDER_LIST_SELECT_FIELDS") val orderListSelectFields: List<String>,
     @SerialName("ORDER_LOCAL_DELIVERY_STATUS_LABELS") val orderLocalDeliveryStatusLabels: Map<String, String>,
     @SerialName("ORDER_PICKUP_STATUS_LABELS") val orderPickupStatusLabels: Map<String, String>,
-    @SerialName("ORDER_SHIPPING_PRESET_CHOICES") val orderShippingPresetChoices: List<ShippingPresetChoice>,
 )
 
 @Serializable
 internal data class ContractValuesPart6(
+    @SerialName("ORDER_SHIPPING_PRESET_CHOICES") val orderShippingPresetChoices: List<ShippingPresetChoice>,
     @SerialName("ORDER_STATUS_COLOR") val orderStatusColor: Map<String, OrderStatusColorValue>,
     @SerialName("ORDER_STATUS_LABELS") val orderStatusLabels: Map<String, String>,
     @SerialName("ORDER_STATUS_OPTIONS") val orderStatusOptions: List<ListFilterOption>,
@@ -4524,11 +4525,11 @@ internal data class ContractValuesPart6(
     @SerialName("POS_DISPLAY_PAIRING_TTL_MS") val posDisplayPairingTtlMs: Double,
     @SerialName("POS_DISPLAY_THANKS_MS") val posDisplayThanksMs: Long,
     @SerialName("POS_HARDWARE_ANCHOR") val posHardwareAnchor: String,
-    @SerialName("POS_HARDWARE_MAX_PER_LINE") val posHardwareMaxPerLine: Long,
 )
 
 @Serializable
 internal data class ContractValuesPart7(
+    @SerialName("POS_HARDWARE_MAX_PER_LINE") val posHardwareMaxPerLine: Long,
     @SerialName("POS_HARDWARE_RETURN_LABELS") val posHardwareReturnLabels: Map<String, String>,
     @SerialName("POS_HARDWARE_SHOP_TEXT") val posHardwareShopText: PosHardwareShopText,
     @SerialName("POS_HARDWARE_STATUS_LABELS") val posHardwareStatusLabels: Map<String, String>,
@@ -4576,11 +4577,11 @@ internal data class ContractValuesPart7(
     @SerialName("RAIL_RECENT_ORGS") val railRecentOrgs: Long,
     @SerialName("RECENT_ORGS_FIELD") val recentOrgsField: String,
     @SerialName("RECENT_ORGS_MAX") val recentOrgsMax: Long,
-    @SerialName("RECENTS_FIELD") val recentsField: String,
 )
 
 @Serializable
 internal data class ContractValuesPart8(
+    @SerialName("RECENTS_FIELD") val recentsField: String,
     @SerialName("RECENTS_MAX") val recentsMax: Long,
     @SerialName("REFUND_BLOCKED_BY_DISPUTE") val refundBlockedByDispute: String,
     @SerialName("REMINDER_WINDOW_END_HOURS") val reminderWindowEndHours: Long,
@@ -4628,11 +4629,11 @@ internal data class ContractValuesPart8(
     @SerialName("TEMPLATE_LIST_BASE") val templateListBase: List<ListQueryFilter>,
     @SerialName("TEMPLATE_LIST_QUERY") val templateListQuery: ListQueryDeclaration,
     @SerialName("TENANT_EMAIL_COLLECTION") val tenantEmailCollection: String,
-    @SerialName("TENANT_EMAILS") val tenantEmails: List<TenantEmailEntry>,
 )
 
 @Serializable
 internal data class ContractValuesPart9(
+    @SerialName("TENANT_EMAILS") val tenantEmails: List<TenantEmailEntry>,
     @SerialName("THEME_ACCENT_SWATCHES") val themeAccentSwatches: List<ThemeAccentSwatch>,
     @SerialName("THEME_ACCENTS") val themeAccents: List<ThemeNamedAccent>,
     @SerialName("THEME_CONSOLE_FIELDS") val themeConsoleFields: List<String>,
@@ -4860,9 +4861,10 @@ class ContractValues internal constructor(
     val nameTokenMaxPrefix: Long get() = part4.nameTokenMaxPrefix
     val nativeCampaignSendStatuses: List<NativeCampaignSendStatusesItem> get() = part4.nativeCampaignSendStatuses
     val nativeContactLifecycleStages: List<String> get() = part4.nativeContactLifecycleStages
+    val nativeContactSourceLabels: Map<String, String> get() = part4.nativeContactSourceLabels
     val nativeCreatePermissionReason: String get() = part4.nativeCreatePermissionReason
     val nativeCreatePlanReason: String get() = part4.nativeCreatePlanReason
-    val nativeCreateSiteRoleReason: String get() = part4.nativeCreateSiteRoleReason
+    val nativeCreateSiteRoleReason: String get() = part5.nativeCreateSiteRoleReason
     val nativeCrmActivityDirections: Map<String, List<String>> get() = part5.nativeCrmActivityDirections
     val nativeCrmActivityIconPaths: Map<String, String> get() = part5.nativeCrmActivityIconPaths
     val nativeCrmActivityKinds: List<String> get() = part5.nativeCrmActivityKinds
@@ -4910,7 +4912,7 @@ class ContractValues internal constructor(
     val orderListSelectFields: List<String> get() = part5.orderListSelectFields
     val orderLocalDeliveryStatusLabels: Map<String, String> get() = part5.orderLocalDeliveryStatusLabels
     val orderPickupStatusLabels: Map<String, String> get() = part5.orderPickupStatusLabels
-    val orderShippingPresetChoices: List<ShippingPresetChoice> get() = part5.orderShippingPresetChoices
+    val orderShippingPresetChoices: List<ShippingPresetChoice> get() = part6.orderShippingPresetChoices
     val orderStatusColor: Map<String, OrderStatusColorValue> get() = part6.orderStatusColor
     val orderStatusLabels: Map<String, String> get() = part6.orderStatusLabels
     val orderStatusOptions: List<ListFilterOption> get() = part6.orderStatusOptions
@@ -4958,7 +4960,7 @@ class ContractValues internal constructor(
     val posDisplayPairingTtlMs: Double get() = part6.posDisplayPairingTtlMs
     val posDisplayThanksMs: Long get() = part6.posDisplayThanksMs
     val posHardwareAnchor: String get() = part6.posHardwareAnchor
-    val posHardwareMaxPerLine: Long get() = part6.posHardwareMaxPerLine
+    val posHardwareMaxPerLine: Long get() = part7.posHardwareMaxPerLine
     val posHardwareReturnLabels: Map<String, String> get() = part7.posHardwareReturnLabels
     val posHardwareShopText: PosHardwareShopText get() = part7.posHardwareShopText
     val posHardwareStatusLabels: Map<String, String> get() = part7.posHardwareStatusLabels
@@ -5006,7 +5008,7 @@ class ContractValues internal constructor(
     val railRecentOrgs: Long get() = part7.railRecentOrgs
     val recentOrgsField: String get() = part7.recentOrgsField
     val recentOrgsMax: Long get() = part7.recentOrgsMax
-    val recentsField: String get() = part7.recentsField
+    val recentsField: String get() = part8.recentsField
     val recentsMax: Long get() = part8.recentsMax
     val refundBlockedByDispute: String get() = part8.refundBlockedByDispute
     val reminderWindowEndHours: Long get() = part8.reminderWindowEndHours
@@ -5054,7 +5056,7 @@ class ContractValues internal constructor(
     val templateListBase: List<ListQueryFilter> get() = part8.templateListBase
     val templateListQuery: ListQueryDeclaration get() = part8.templateListQuery
     val tenantEmailCollection: String get() = part8.tenantEmailCollection
-    val tenantEmails: List<TenantEmailEntry> get() = part8.tenantEmails
+    val tenantEmails: List<TenantEmailEntry> get() = part9.tenantEmails
     val themeAccentSwatches: List<ThemeAccentSwatch> get() = part9.themeAccentSwatches
     val themeAccents: List<ThemeNamedAccent> get() = part9.themeAccents
     val themeConsoleFields: List<String> get() = part9.themeConsoleFields

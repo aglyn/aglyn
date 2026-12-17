@@ -76,7 +76,17 @@ final class AudienceFilterTests: XCTestCase {
   func testCaptureSourcesAreTheContracts() {
     XCTAssertEqual(Set(audienceCaptureSourceOrder), Set(ContractValues.shared.contactSourceLabels.keys))
     XCTAssertEqual(audienceCaptureSourceOptions().first?.label, ContractValues.shared.contactSourceLabels["form"])
-    XCTAssertEqual(audienceSourceLabel("waiver"), "waiver")
+    XCTAssertEqual(audienceSourceLabel("somethingElse"), "somethingElse")
+  }
+
+  /// A plugin's capture door reads as the plugin declared it, is offered after the core's, and a saved view that
+  /// filters on it is offered as an audience, as the console's `labelContactSource` and `isKnownContactSource` do.
+  func testAPluginsCaptureSourceReadsByItsLabelAndItsViewsAreOffered() {
+    XCTAssertEqual(audienceSourceLabel("waiver"), "Waiver signed")
+    XCTAssertEqual(audienceCaptureSourceOptions().last?.value, "waiver")
+    XCTAssertEqual(audienceCaptureSourceOptions().last?.label, "Waiver signed")
+    XCTAssertTrue(audienceViewIsOffered([["field": "source", "op": "isAnyOf", "value": "waiver"]]))
+    XCTAssertFalse(audienceViewIsOffered([["field": "source", "op": "isAnyOf", "value": "nobody"]]))
   }
 
   private var filled: AudienceRuleDraft {
@@ -234,5 +244,25 @@ final class AudienceFilterTests: XCTestCase {
     XCTAssertEqual(
       notAddedLines(["results": [["input": "a@x.test", "enrolled": true], ["input": "b@x.test", "enrolled": false, "error": "Suppressed."]]]),
       ["b@x.test — not added. Suppressed."])
+  }
+
+  // MARK: An audience's page (AGL-4305)
+
+  /// A workspace audience's people are worked as the page's site, the reader's choice, the list's own site while the
+  /// workspace has it, else the only site; never an empty site when one can be named.
+  func testTheEnrollSiteFollowsTheConsolesOrder() {
+    XCTAssertEqual(audienceEnrollHostID(pageHostID: "a", chosen: "b", listHostID: "c", sites: ["a", "b", "c"]), "a")
+    XCTAssertEqual(audienceEnrollHostID(pageHostID: nil, chosen: "b", listHostID: "c", sites: ["a", "b", "c"]), "b")
+    XCTAssertEqual(audienceEnrollHostID(pageHostID: nil, chosen: "", listHostID: "c", sites: ["a", "b", "c"]), "c")
+    XCTAssertEqual(audienceEnrollHostID(pageHostID: nil, chosen: "", listHostID: "gone", sites: ["a", "b"]), "")
+    XCTAssertEqual(audienceEnrollHostID(pageHostID: nil, chosen: "", listHostID: nil, sites: ["only"]), "only")
+    XCTAssertEqual(audienceEnrollHostID(pageHostID: "", chosen: "", listHostID: nil, sites: ["a", "b"]), "")
+  }
+
+  func testTheSubscriberCountReadsAsTheConsolesCard() {
+    XCTAssertEqual(subscriberCountText(nil), "Counting subscribers…")
+    XCTAssertEqual(subscriberCountText(0), "0 subscribers")
+    XCTAssertEqual(subscriberCountText(1), "1 subscriber")
+    XCTAssertEqual(subscriberCountText(1234), "1,234 subscribers")
   }
 }

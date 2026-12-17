@@ -4694,6 +4694,18 @@
     "evangelist",
     "other"
   ],
+  "NATIVE_CONTACT_SOURCE_LABELS": {
+    "account": "Account",
+    "api": "API",
+    "booking": "Booking",
+    "form": "Form",
+    "import": "Import",
+    "manual": "Added by hand",
+    "member": "Member",
+    "newsletter": "Newsletter",
+    "order": "Customer",
+    "waiver": "Waiver signed"
+  },
   "NATIVE_CREATE_PERMISSION_REASON": "Your role does not include this permission — ask an organization admin.",
   "NATIVE_CREATE_PLAN_REASON": "Your plan doesn't include this. See the plans in Billing.",
   "NATIVE_CREATE_SITE_ROLE_REASON": "Your access to this site does not include this — ask an organization admin.",

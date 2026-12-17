@@ -493,9 +493,10 @@ struct AudienceRulePanel: View {
   let actions: EmailActions
   let listID: String
   let document: FirestoreDocument
+  /// On the workspace's page, the site the reader chose ("Enroll as"); the list's page holds it, as Add people reads it.
+  @Binding var chosenHostID: String
   /// Told when people were added, so the page can say so.
   let onAdded: (String) -> Void
-  @State private var chosenHostID = ""
   @State private var found: FoundPeople?
   @State private var attested = false
   @State private var busy = false
@@ -508,11 +509,8 @@ struct AudienceRulePanel: View {
   /// Under a site, that site; on the workspace's page, the reader's choice, else the site the filters draw from, else the
   /// only site.
   private var enrollHostID: String {
-    if let hostID = context.hostID { return hostID }
-    if !chosenHostID.isEmpty { return chosenHostID }
-    let listHostID = document.string("hostId") ?? ""
-    if context.sites.contains(where: { $0.id == listHostID }) { return listHostID }
-    return context.sites.count == 1 ? context.sites[0].id : ""
+    audienceEnrollHostID(
+      pageHostID: context.hostID, chosen: chosenHostID, listHostID: document.string("hostId"), sites: context.sites.map(\.id))
   }
   /// The routes ask the site's "Add people to marketing lists" and the workspace's "Manage data".
   private var refusal: String? {

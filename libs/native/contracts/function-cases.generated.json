@@ -15064,14 +15064,13 @@
             ]
           ],
           "result": {
-            "dimensions": {},
-            "unsupported": [
-              {
-                "field": "source",
-                "op": "isAnyOf",
-                "value": "form,waiver"
-              }
-            ]
+            "dimensions": {
+              "captureSources": [
+                "form",
+                "waiver"
+              ]
+            },
+            "unsupported": []
           }
         },
         {

@@ -403,7 +403,8 @@
     },
     "libs/aglyn/src/lib/app-utils/contacts.ts": {
       "values": [
-        "CONTACT_SOURCE_LABELS"
+        "CONTACT_SOURCE_LABELS",
+        "NATIVE_CONTACT_SOURCE_LABELS"
       ]
     },
     "libs/aglyn/src/lib/app-utils/dynamic-list-rule.ts": {
@@ -1180,6 +1181,16 @@
     }
   },
   "assembled": {
+    "NATIVE_CONTACT_SOURCE_LABELS": {
+      "$comment": "Every capture source's label: the core's CONTACT_SOURCE_LABELS, then each plugin's NATIVE_CONTACT_SOURCES (assembleContactSourceLabels, AGL-4305), as the console's labelContactSource reads them. apps/console/specs/native-contact-sources.spec.ts holds it to the sources the plugins register.",
+      "with": "assembleContactSourceLabels",
+      "collect": [
+        "NATIVE_CONTACT_SOURCES"
+      ],
+      "parts": [
+        "libs/plugins/waivers/src/lib/constants/bundle-common.ts"
+      ]
+    },
     "NATIVE_NAV_MANIFEST": {
       "$comment": "The core's lists and rows, with each plugin's NATIVE_NAV_ROWS placed and its NATIVE_NAV_ELSEWHERE added (assembleNativeNav). apps/console/specs/native-nav-manifest.spec.ts holds this list to every plugin that has a native-nav module.",
       "with": "assembleNativeNav",

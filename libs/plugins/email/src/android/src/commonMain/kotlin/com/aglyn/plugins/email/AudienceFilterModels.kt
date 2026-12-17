@@ -53,12 +53,12 @@ val AUDIENCE_CUSTOM_OP_LABELS = mapOf(
 /** The core's capture sources in `CONTACT_SOURCE_LABELS` order; their words come from the contract. */
 val AUDIENCE_CAPTURE_SOURCE_ORDER = listOf("form", "member", "order", "booking", "newsletter", "api", "manual", "import", "account")
 
-/** `labelContactSource`: a core source by its label, any other word as itself. */
-fun audienceSourceLabel(source: String): String = source.trim().let { Contracts.contactSourceLabels[it] ?: it }
+/** `labelContactSource`: a core source by its label, then a plugin's declared door (`waiver` reads "Waiver signed"), any other word as itself. */
+fun audienceSourceLabel(source: String): String = source.trim().let { Contracts.nativeContactSourceLabels[it] ?: it }
 
 /** `listContactSourceOptions`: every source a filter can offer. */
 fun audienceCaptureSourceOptions(): List<Pair<String, String>> {
-  val labels = Contracts.contactSourceLabels
+  val labels = Contracts.nativeContactSourceLabels
   val ordered = AUDIENCE_CAPTURE_SOURCE_ORDER.filter { it in labels } + labels.keys.filter { it !in AUDIENCE_CAPTURE_SOURCE_ORDER }.sorted()
   return ordered.map { it to audienceSourceLabel(it) }
 }
@@ -267,7 +267,7 @@ fun audienceViewTranslation(filters: List<AudienceViewClause>): Pair<Map<String,
     var carried = false
     when (clause.field) {
       "tags" -> if (!values.isNullOrEmpty()) { extend("tags", values.map { it.lowercase() }); carried = true }
-      "source" -> if (!values.isNullOrEmpty() && values.all { it in Contracts.contactSourceLabels }) { extend("captureSources", values); carried = true }
+      "source" -> if (!values.isNullOrEmpty() && values.all { it in Contracts.nativeContactSourceLabels }) { extend("captureSources", values); carried = true }
       "ownerUid" -> if (!values.isNullOrEmpty()) { extend("ownerUids", values); carried = true }
       "lifecycleStage" -> if (!values.isNullOrEmpty() && values.all { it in Contracts.nativeContactLifecycleStages }) {
         extend("lifecycleStages", values)
@@ -646,3 +646,15 @@ fun notAddedLines(answer: JsonElement?): List<String> =
     if ((entry["enrolled"] as? JsonPrimitive)?.booleanOrNull == true) return@mapNotNull null
     "${(entry["input"] as? JsonPrimitive)?.contentOrNull.orEmpty()} — not added. ${(entry["error"] as? JsonPrimitive)?.contentOrNull.orEmpty()}"
   }
+
+/*---------- An audience's page (AGL-4305) ----------*/
+
+/**
+ * The audience card's count, in the console's words (`list-detail-card`): "Counting subscribers…" until the server
+ * answers (or when it could not), "1 subscriber", else the grouped number ("1,234 subscribers").
+ */
+fun subscriberCountText(count: Long?): String = when (count) {
+  null -> "Counting subscribers…"
+  1L -> "1 subscriber"
+  else -> "${grouped(count)} subscribers"
+}
