@@ -913,7 +913,8 @@ fun PublisherScreen(context: NativePluginContext, segment: String) {
   // A handle that moved: its tombstone names the new one, and the page follows it.
   val movedTo = if (answered && profile == null) (tombstone as? Live.Ready)?.value?.string("movedTo").orEmpty() else ""
   LaunchedEffect(movedTo) { if (movedTo.isNotEmpty() && movedTo != current) current = movedTo }
-  val sites = (rememberWorkspaceSites(context) as? Live.Ready)?.value
+  // The console's acting site: the open one, else any of the workspace's.
+  val sites = if (context.hostId != null) null else (rememberWorkspaceSites(context) as? Live.Ready)?.value
   val shown = profile ?: PublisherProfile.from("", emptyMap())
   when {
     !answered && profile == null -> com.aglyn.ui.SkeletonList(rows = 6)

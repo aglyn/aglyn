@@ -1162,7 +1162,7 @@ struct PublisherScreen: View {
     Group {
       if !answered && profile == nil {
         List { SkeletonRows(count: 6) }.aglynListBackground()
-      } else if context.sites.isEmpty {
+      } else if context.hostID == nil && context.sites.isEmpty {
         VStack(spacing: 0) {
           PublisherCard(context: context, profile: profile ?? PublisherProfile(id: "", data: [:]))
             .aglynContentEdges().padding(.vertical, AglynSpace.one)
