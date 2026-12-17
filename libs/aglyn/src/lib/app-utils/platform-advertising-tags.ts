@@ -57,6 +57,7 @@
 
 import {
   ADVERTISING_VENDORS,
+  platformAdvertisingTag,
   type ResolvedAdvertisingTag,
 } from './advertising-tags'
 import {
@@ -152,8 +153,11 @@ export function resolvePlatformAdvertisingTags(
     // Strict format check, exactly as the tenant resolver applies: the id
     // lands inside an inline script (the AGL-138 concern), and a half-set
     // variable must read as absent rather than as an id.
+    // Our Meta pixel is marked for Aglyn's own sign-ups and leads
+    // (AGL-4307); the mark changes which events reach a MOUNTED tag, never
+    // whether it mounts.
     if (vendor.accountIdPattern.test(accountId)) {
-      tags.push({ vendor, accountId })
+      tags.push(platformAdvertisingTag(vendor, accountId))
     }
   }
   return tags
