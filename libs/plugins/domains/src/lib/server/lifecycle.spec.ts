@@ -708,6 +708,7 @@ describe('transferring a name in (AGL-4040)', () => {
       expect(recorded.emails.map((email) => email.kind)).toEqual(['transferInFailed'])
       expect(recorded.emails[0].merge['domain.failure']).toMatch(/fresh transfer code/)
       expect(recorded.emails[0].merge['domain.refund']).toMatch(/We refunded/)
+      expect(recorded.alerts).toEqual(['transferFailed'])
       // The owner can start the same name again straight away.
       driver.transferStatus.mockResolvedValue(yes({ status: 'pending', state: 'pending_transfer' }))
       driver.order.mockResolvedValue(yes({ orderId: 'transfer-1', status: 'pending' }))

@@ -81,6 +81,19 @@ export const DOMAINS_OPERATOR_ALERTS: readonly OperatorAlertDefinition[] = [
     defaultEnabled: true,
   },
   {
+    type: 'domains.transferFailed',
+    label: 'A domain transfer in failed and was refunded',
+    description:
+      'A workspace paid to move a domain here and the transfer failed: the registrar refused it (a wrong transfer code, a locked domain, too soon after its last move) or the losing registrar declined it (AGL-4314). The charge was refunded and the owner was emailed the reason and what to do. Read the reason; if the owner may need a hand starting it again, reach out.',
+    tier: 'should',
+    category: 'ops',
+    title: 'Transfer in failed: {{domain}}',
+    body: 'The transfer of {{domain}} (workspace {{orgId}}) failed and was refunded ({{reason}}).',
+    delivery: 'immediate',
+    dedupeWindowMinutes: HOUR,
+    defaultEnabled: true,
+  },
+  {
     type: 'domains.renewalFailedAtRegistrar',
     label: 'A paid domain renewal was refused by the registrar',
     description:

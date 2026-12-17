@@ -239,7 +239,18 @@ describe('transferring a name in (AGL-4040)', () => {
     for (const state of ['failed', 'rejected', 'canceled', 'canceled_pending_refund']) {
       expect(transferStatusOf(state)).toBe('failed')
     }
-    for (const state of ['created', 'pending_transfer', 'pending_new_auth_code', 'submitting_transfer']) {
+    // Every other state in Vercel's transfer status enum is still moving
+    // (AGL-4314: the whole enum, from its OpenAPI spec).
+    for (const state of [
+      'created',
+      'pending',
+      'pending_insert',
+      'pending_new_auth_code',
+      'pending_transfer',
+      'pending_unlock',
+      'pending_registry_unlock',
+      'submitting_transfer',
+    ]) {
       expect(transferStatusOf(state)).toBe('pending')
     }
   })
