@@ -8,6 +8,7 @@ import AglynAccountingPlugin
 import AglynAdConversionsPlugin
 import AglynAiPlugin
 import AglynBookingsPlugin
+import AglynBusinessPhonePlugin
 import AglynCommercePlugin
 import AglynCouriersPlugin
 import AglynCrmPlugin
@@ -63,6 +64,11 @@ public enum NativePluginManifest {
       id: "bookings",
       contributes: ["screens": ["bookings.booking", "bookings.calendar", "bookings.counter", "bookings.services"], "widgets": ["bookings.needs-you", "bookings.today"], "quickActions": ["bookings.open"], "deepLinks": ["bookings.page"]],
       register: AglynBookingsPlugin.registerBookingsNative
+    ),
+    NativePluginManifestEntry(
+      id: "business-phone",
+      contributes: ["screens": ["business-phone.calls", "business-phone.conversation", "business-phone.inbox", "business-phone.settings", "business-phone.setup"], "deepLinks": ["business-phone.calls-page", "business-phone.inbox-page", "business-phone.page", "business-phone.settings-page", "business-phone.setup-page"]],
+      register: AglynBusinessPhonePlugin.registerBusinessPhoneNative
     ),
     NativePluginManifestEntry(
       id: "commerce",

@@ -10,6 +10,7 @@ import com.aglyn.plugins.accounting.registerAccountingNative
 import com.aglyn.plugins.adconversions.registerAdConversionsNative
 import com.aglyn.plugins.ai.registerAINative
 import com.aglyn.plugins.bookings.registerBookingsNative
+import com.aglyn.plugins.businessphone.registerBusinessPhoneNative
 import com.aglyn.plugins.commerce.registerCommerceNative
 import com.aglyn.plugins.couriers.registerCouriersNative
 import com.aglyn.plugins.crm.registerCrmNative
@@ -65,6 +66,11 @@ object NativePluginManifest {
             id = "bookings",
             contributes = mapOf("screens" to listOf("bookings.booking", "bookings.calendar", "bookings.counter", "bookings.services"), "widgets" to listOf("bookings.needs-you", "bookings.today"), "quickActions" to listOf("bookings.open"), "deepLinks" to listOf("bookings.page")),
             register = ::registerBookingsNative,
+        ),
+        NativePluginManifestEntry(
+            id = "business-phone",
+            contributes = mapOf("screens" to listOf("business-phone.calls", "business-phone.conversation", "business-phone.inbox", "business-phone.settings", "business-phone.setup"), "deepLinks" to listOf("business-phone.calls-page", "business-phone.inbox-page", "business-phone.page", "business-phone.settings-page", "business-phone.setup-page")),
+            register = ::registerBusinessPhoneNative,
         ),
         NativePluginManifestEntry(
             id = "commerce",
