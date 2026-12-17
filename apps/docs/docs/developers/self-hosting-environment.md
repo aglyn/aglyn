@@ -1628,7 +1628,7 @@ Three separate mechanisms, and missing any of them is quiet rather than loud.
 | `AGLYN_JOB_RUNNER_URL` | Feature *(cloud functions)* | Runtime | The tenant origin the every-minute beat POSTs: `https://sites.example.com/api/plugins/run-jobs`. **No default, deliberately.** |
 | `AGLYN_CONSOLE_URL` | Feature *(cloud functions)* | Runtime | The origin that **serves** your console — never one that redirects to it, because a redirect drops the POST body and the `x-cron-secret` header. It drives the fifteen-minute console sweeps and the every-minute AI jobs beat. **No default, deliberately.** |
 | `AGLYN_ALLOW_UNCONFIGURED_FUNCTIONS` | Optional | Deploy | Set to `1` to let `firebase deploy --only functions` proceed when no dotenv in `cloud/functions` sets `AGLYN_CONSOLE_URL` and `AGLYN_JOB_RUNNER_URL`. Unset — the default — the predeploy check refuses, because a deploy without them replaces each function's env and its scheduled jobs then skip every run. Set it only for a deploy that intentionally carries no scheduled jobs. |
-| `CRM_DIGEST_TIME_ZONE` | Optional | Runtime | The zone `/api/crm/daily-digest` reads "today" in when it counts overdue and due-today tasks. Default `America/Chicago`, which is why the schedule below fires at 13:00 UTC; an IANA name (`Europe/London`). A value the runtime does not know falls back to the default with a warning. Schedule the route for 08:00 in whatever zone you set. |
+| `CRM_DIGEST_TIME_ZONE` | Optional | Runtime | The time zone for a person who has neither chosen one in **Send my daily emails and notifications at** nor had one recorded from their browser or device. Default `America/Chicago`; an IANA name (`Europe/London`). A value the runtime does not know falls back to the default with a warning. The CRM task reminders print a task's time in it. |
 
 What `CRON_SECRET` being unset silently switches off:
 
@@ -1668,7 +1668,9 @@ origin, except the last, which targets your tenant origin.
 | `0 7 * * *` | `/api/billing/report-usage?month=current` | Current-month usage |
 | `0 8 * * *` | `/api/billing/usage-alerts` | Budget warnings, auto-lock sweep |
 | `0 * 1-2 * *` | `/api/billing/usage-email` | Monthly usage summaries |
-| `0 13 * * *` | `/api/crm/daily-digest` | Daily CRM digest — 08:00 in `CRM_DIGEST_TIME_ZONE`; move the hour with the zone |
+| `5 * * * *` | `/api/crm/daily-digest` | Daily CRM digest — hourly; each member is sent theirs at the hour they chose, in their own time zone (6:00 AM until they choose), once per local day |
+| `10 * * * *` | `/api/admin/weekly-summary` | Weekly summary — hourly; each person is sent last week's on their own Monday at their chosen hour, once per week |
+| `0 * * * *` | `/api/admin/ai-insights-digest` | Weekly insights — hourly; made Monday from 06:00 UTC, delivered to each person at their chosen hour |
 | `0 * * * *` | `/api/crm/task-reminders` | CRM task reminders — each open task's reminder, within the hour after its time; the message reads the time in `CRM_DIGEST_TIME_ZONE` |
 | `0 5 * * 1` | `/api/admin/firestore-export` | Weekly export |
 | `30 5 * * 1` | `/api/admin/reap-plugin-artifacts` | Orphaned artifact reaping |

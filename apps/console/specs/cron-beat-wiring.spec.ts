@@ -160,6 +160,9 @@ describe('the beat a scheduled run leaves (AGL-1955)', () => {
         'apps/console/utils',
         'apps/tenant/app',
         'libs/plugins',
+        // The core's own scheduled routes, served from the server lib (the
+        // weekly summary, AGL-3867; watched since AGL-4308).
+        'libs/tenant/data/admin/src/lib/server',
       ],
       { cwd: repoRoot, encoding: 'utf8' },
     )

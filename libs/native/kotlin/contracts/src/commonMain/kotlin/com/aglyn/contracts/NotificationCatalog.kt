@@ -32,6 +32,22 @@ data class NotificationChannelDefaults(val console: Boolean = true, val email: B
 @Serializable
 data class NotificationDigest(val key: String, val label: String, val description: String = "")
 
+/**
+ * "Send my daily emails and notifications at" (AGL-4308): where the chosen hour
+ * and zone are stored, the profile zone's field, the default hour and the
+ * setting's words, as the console's `digest-schedule.ts` declares them.
+ */
+@Serializable
+data class NotificationDigestSchedule(
+  val field: String = "digestSchedule",
+  val profileTimeZoneField: String = "timeZone",
+  val defaultHour: Int = 6,
+  val label: String = "Send my daily emails and notifications at",
+  val description: String =
+    "Your digests and summaries, by email and as notifications, arrive at this time in your time zone. " +
+      "Weekly ones arrive on Monday at this time.",
+)
+
 @Serializable
 data class NotificationCatalogCategory(
   val id: String,
@@ -50,6 +66,7 @@ data class NotificationCatalog(
   val digests: List<NotificationDigest> = emptyList(),
   val digestPrefsField: String = "digestPrefs",
   val insightDigestsField: String = "insightDigests",
+  val digestSchedule: NotificationDigestSchedule = NotificationDigestSchedule(),
 ) {
   fun entry(type: String?): NotificationCatalogType? = type?.let { t -> categories.firstNotNullOfOrNull { c -> c.types.firstOrNull { it.type == t } } }
 
