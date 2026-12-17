@@ -57,7 +57,7 @@ public enum NativePluginManifest {
     ),
     NativePluginManifestEntry(
       id: "ai",
-      contributes: ["screens": ["ai.allotment", "ai.collaboratorCreditsColumn", "ai.create", "ai.credits", "ai.hostMember", "ai.import.productCopy", "ai.import.start", "ai.job", "ai.jobs", "ai.member", "ai.orgsSpendColumn", "ai.request", "ai.requests", "ai.signals", "ai.staffOrg", "ai.staffRequests", "ai.staffUser", "ai.usageAssistColumn", "ai.usageCreditsColumn", "ai.usageOverageColumn"], "widgets": ["ai.assist-panel", "ai.create-component", "ai.create-form", "ai.create-layout", "ai.create-page", "ai.create-template", "ai.crm-record", "ai.explain-funnel", "ai.insight-ask", "ai.needs-you", "ai.org-insight-ask", "ai.seo-audit", "ai.seo-start", "ai.site-memory"], "quickActions": ["ai.open"], "deepLinks": ["ai.job.link", "ai.jobs.link", "ai.signals.link"]],
+      contributes: ["screens": ["ai.allotment", "ai.collaboratorCreditsColumn", "ai.create", "ai.credits", "ai.hostMember", "ai.import.productCopy", "ai.import.start", "ai.job", "ai.jobs", "ai.member", "ai.orgsSpendColumn", "ai.request", "ai.requests", "ai.signals", "ai.staffOrg", "ai.staffRequests", "ai.staffUser", "ai.usageAssistColumn", "ai.usageCreditsColumn", "ai.usageOverageColumn"], "widgets": ["ai.assist-panel", "ai.create-component", "ai.create-form", "ai.create-layout", "ai.create-page", "ai.create-template", "ai.crm-record", "ai.explain-funnel", "ai.insight-ask", "ai.needs-you", "ai.org-insight-ask", "ai.seo-audit", "ai.seo-start", "ai.site-memory", "ai.site-start"], "quickActions": ["ai.open"], "deepLinks": ["ai.job.link", "ai.jobs.link", "ai.signals.link"]],
       register: AglynAiPlugin.registerAINative
     ),
     NativePluginManifestEntry(
@@ -167,7 +167,7 @@ public enum NativePluginManifest {
     ),
     NativePluginManifestEntry(
       id: "marketplace",
-      contributes: ["screens": ["marketplace.browse", "marketplace.installed", "marketplace.licenses", "marketplace.listing", "marketplace.plugin-settings", "marketplace.publish", "marketplace.publishComponent", "marketplace.publishDatasetSchema", "marketplace.publishEmailStarter", "marketplace.publishEmailTemplate", "marketplace.publishLayout", "marketplace.publishPlugin", "marketplace.publishStarter", "marketplace.publishTemplate", "marketplace.publishTheme", "marketplace.publisher", "marketplace.publisherAgreement", "marketplace.sell"], "widgets": ["marketplace.artifact-publish", "marketplace.org-installs", "marketplace.plugin-installation", "marketplace.site-connections", "marketplace.starter-picker", "marketplace.template-gallery", "marketplace.template-install-status"], "quickActions": ["marketplace.open"], "deepLinks": ["marketplace.browse-page", "marketplace.installed-page", "marketplace.licences-page", "marketplace.listing-page", "marketplace.page", "marketplace.publish.link", "marketplace.publishPlugin.link", "marketplace.publishPlugin.link2", "marketplace.publisher-page", "marketplace.sell-page"]],
+      contributes: ["screens": ["marketplace.browse", "marketplace.design-studio", "marketplace.installed", "marketplace.licenses", "marketplace.listing", "marketplace.plugin-settings", "marketplace.publish", "marketplace.publishComponent", "marketplace.publishDatasetSchema", "marketplace.publishEmailStarter", "marketplace.publishEmailTemplate", "marketplace.publishLayout", "marketplace.publishPlugin", "marketplace.publishStarter", "marketplace.publishTemplate", "marketplace.publishTheme", "marketplace.publisher", "marketplace.publisherAgreement", "marketplace.sell"], "widgets": ["marketplace.artifact-publish", "marketplace.design-order-line", "marketplace.org-installs", "marketplace.plugin-installation", "marketplace.site-connections", "marketplace.starter-picker", "marketplace.template-gallery", "marketplace.template-install-status"], "quickActions": ["marketplace.open"], "deepLinks": ["marketplace.browse-page", "marketplace.design-studio-page", "marketplace.installed-page", "marketplace.licences-page", "marketplace.listing-page", "marketplace.page", "marketplace.publish.link", "marketplace.publishPlugin.link", "marketplace.publishPlugin.link2", "marketplace.publisher-page", "marketplace.sell-page"]],
       register: AglynMarketplacePlugin.registerMarketplaceNative
     ),
     NativePluginManifestEntry(
@@ -177,7 +177,7 @@ public enum NativePluginManifest {
     ),
     NativePluginManifestEntry(
       id: "outreach",
-      contributes: ["screens": ["outreach.compliance", "outreach.enrollment", "outreach.mailboxes", "outreach.sequences"], "widgets": ["outreach.glance"], "deepLinks": ["outreach.compliance-page", "outreach.enrollment-page", "outreach.mailboxes-page", "outreach.page", "outreach.sequence-page", "outreach.sequences-page"]],
+      contributes: ["screens": ["outreach.compliance", "outreach.enrollment", "outreach.mailboxes", "outreach.sequences"], "widgets": ["outreach.glance", "outreach.record-reply"], "deepLinks": ["outreach.compliance-page", "outreach.enrollment-page", "outreach.mailboxes-page", "outreach.page", "outreach.sequence-page", "outreach.sequences-page"]],
       register: AglynOutreachPlugin.registerOutreachNative
     ),
     NativePluginManifestEntry(

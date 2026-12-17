@@ -534,19 +534,11 @@ let enrollmentStopReasonLabels: [String: String] = [
   "send_failed": "An email couldn't be sent",
 ]
 
-/// What a member may do to one person (`outreachEnrollmentActionsFor`), without Reply and Curate, which the apps do not
-/// offer: the reply is written in the mailbox and the curated step needs the console's editor.
-func enrollmentActions(status: String) -> [String] {
-  var actions: [String] = []
-  if status == "active" { actions += ["pause", "stop"] }
-  if status == "paused" { actions += ["resume", "stop"] }
-  if status != "opted_out" { actions.append("do_not_contact") }
-  return actions
-}
-
-/// The console's words for each action (`OUTREACH_ENROLLMENT_ACTION_LABELS`).
+/// The console's words for each action (`OUTREACH_ENROLLMENT_ACTION_LABELS`); what a member may do is
+/// `enrollmentActions(_:steps:)` in OutreachPerson.swift.
 let enrollmentActionLabels: [String: String] = [
-  "pause": "Pause", "resume": "Resume", "stop": "Stop", "do_not_contact": "Mark do-not-contact",
+  "reply": "Reply in thread", "curate": "Curate next step", "pause": "Pause", "resume": "Resume", "stop": "Stop",
+  "do_not_contact": "Mark do-not-contact",
 ]
 
 /// The two actions that ask first, with a Why (`CONFIRM`): title, body and the button.

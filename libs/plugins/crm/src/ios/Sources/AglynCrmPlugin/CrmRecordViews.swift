@@ -471,6 +471,18 @@ struct RecordDetail: View {
         // The verdict on the address first, then its mail gateway (`CrmEmailStateChip`, `CrmEmailGatewayChip`).
         if kind == .contact || kind == .lead { CrmEmailChips(state: crmReadEmailState(row.data), check: emailCheck) }
         if kind == .deal { DealStagePath(pipeline: pipeline, stageID: document.string("stageId"), status: document.string("status")) }
+        // What another plugin offers before Send email, such as answering in a sequence's thread (the console's
+        // `crmRecordEmailActions` zone, AGL-4020): a contact's or a lead's, only with an address.
+        if kind == .contact || kind == .lead, let email = (row.data["email"] as? String).flatMap({ $0.isEmpty ? nil : $0 }),
+          !context.slotWidgets(crmRecordEmailActionsZone).isEmpty
+        {
+          SlotWidgets(
+            context: context, slot: crmRecordEmailActionsZone,
+            props: [
+              "hostId": scope.hostID.isEmpty ? (context.hostID ?? "") : scope.hostID, "orgId": scope.orgID,
+              "kind": kind == .lead ? "lead" : "contact", "recordId": id, "name": row.title, "email": email,
+            ])
+        }
         // What another plugin does with the person, such as start a quote (the console's `crmRecordActions` zone).
         if kind == .contact, !context.slotWidgets(crmRecordActionsZone).isEmpty {
           // The person as the page shows them: the holder's facet over the shared fields (`contactRecordFromDoc`).
@@ -1504,3 +1516,5 @@ struct CreateRecordSheet: View {
 
 /// The console's zone of actions in a contact's head, which other plugins fill (`CRM_RECORD_ACTIONS_ZONE`).
 let crmRecordActionsZone = "crmRecordActions"
+/// The zone before Send email in a contact's and a lead's header (`CRM_RECORD_EMAIL_ACTIONS_ZONE`).
+let crmRecordEmailActionsZone = "crmRecordEmailActions"

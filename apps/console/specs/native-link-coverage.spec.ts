@@ -29,12 +29,13 @@
  * generated table both apps register from.
  *
  * A URL must open a native screen, the Besigner, or one of the shell's own
- * pages. Anything else, and any link two routes answer level with different
- * screens, must be in `native-link-coverage.allowlist.json`: `deliberate` for
- * what is not in the Aglyn app on purpose (the Besigner's own tools and the
- * site's register tab, which is the POS app), `gaps` for everything else, all
- * owed (Business phone and Design Studio included). The list only shrinks: an entry
- * that now resolves fails until it is removed, and `ceiling` is its size.
+ * pages, and no link may be answered level by two routes with different
+ * screens. The one exception is `native-link-coverage.allowlist.json`'s
+ * `deliberate` list, which is the site's register tab (the register is the
+ * Aglyn POS app) and nothing else: since lane 3b ported the last gaps (Business
+ * phone, Design Studio and client build), there are no gaps and none may be
+ * added. A new console page therefore fails here until it has a native screen
+ * and a link to it, and the failure says what to add.
  *
  * Every native nav row and section whose console target is a path also has to
  * resolve to the screen the sidebar opens for it, so a link and a tap land on
@@ -76,12 +77,30 @@ const contracts = JSON.parse(read('libs/native/contracts/contracts.generated.jso
 const ROUTES = contracts.NATIVE_DEEP_LINKS
 
 interface Allowlist {
-  ceiling: number
   deliberate: Record<string, string>
-  gaps: Record<string, string>
 }
 const ALLOWLIST_PATH = 'apps/console/specs/native-link-coverage.allowlist.json'
 const ALLOWLIST = JSON.parse(read(ALLOWLIST_PATH)) as Allowlist
+
+/**
+ * The only console URLs the Aglyn app leaves out on purpose. Changing this list is a product decision, made in this
+ * file where a reviewer sees it, never by adding to the JSON alone.
+ */
+const DELIBERATE = ['/o/hosts/h/pos']
+
+/** What a failure tells the author of a new console page to add. */
+const HOW_TO_ADD = [
+  'Each console URL above has no native screen. The apps hold everything in the web console except the Besigner',
+  '(AGL-4305), so a new page ships with its native screen and a link to it:',
+  '  - a plugin page: the screen in the plugin\'s src/ios and src/android (or a spec screen in its *.screens.json),',
+  '    its path in NATIVE_NAV_LINKS in libs/plugins/<plugin>/src/lib/native-nav.ts (a spec screen may name it in',
+  '    `links` instead), and the link id in the plugin\'s mobile.contributes.deepLinks in plugins.config.json;',
+  '  - a core or staff page: the screen in libs/native/apple/Sources/AglynSite and libs/native/kotlin/site, and its',
+  '    path in libs/aglyn/src/lib/app-utils/native-links.ts;',
+  '  - a link two routes answer with different screens: make one path more specific, or point both at one screen.',
+  'Then run `npm run generate:native-contracts` and `npm run generate:plugin-manifests`.',
+  `${ALLOWLIST_PATH} takes no gaps: a page cannot be parked there.`,
+].join('\n')
 
 /** The workspace, site and record ids every enumerated URL is spelled with. */
 const ORG = 'o'
@@ -251,26 +270,27 @@ describe('native link coverage', () => {
     expect(urls.size).toBeGreaterThan(250)
   })
 
-  it('every console URL opens in the apps, or is allowlisted with a reason', () => {
-    const allowed = { ...ALLOWLIST.deliberate, ...ALLOWLIST.gaps }
+  it('every console URL opens in the apps, but the site register', () => {
     const unexplained = [...urls]
       .map(([url, from]) => ({ url, from, why: miss(resolveNativeLink(url, ROUTES)) }))
-      .filter((entry) => entry.why !== null && !(entry.url in allowed))
-      .map((entry) => `${entry.url}  [${entry.from}] ${entry.why}`)
-    expect(unexplained).toEqual([])
+      .filter((entry) => entry.why !== null && !(entry.url in ALLOWLIST.deliberate))
+      .map((entry) => `  ${entry.url}  [${entry.from}] ${entry.why}`)
+    if (unexplained.length) throw new Error(`${unexplained.join('\n')}\n\n${HOW_TO_ADD}`)
   })
 
-  it('the allowlist only shrinks: every entry is still a miss, has a reason, and the ceiling is its size', () => {
-    const deliberate = Object.keys(ALLOWLIST.deliberate)
-    const gaps = Object.keys(ALLOWLIST.gaps)
-    expect(deliberate.filter((url) => gaps.includes(url))).toEqual([])
-    const entries = { ...ALLOWLIST.deliberate, ...ALLOWLIST.gaps }
-    expect(Object.entries(entries).filter(([, reason]) => reason.trim().length < 10)).toEqual([])
-    const stale = Object.keys(entries).filter(
-      (url) => !urls.has(url) || miss(resolveNativeLink(url, ROUTES)) === null,
-    )
+  it('the allowlist is the site register alone, still a miss, with its reason', () => {
+    expect(Object.keys(ALLOWLIST).sort()).toEqual(['about', 'deliberate'])
+    expect(Object.keys(ALLOWLIST.deliberate).sort()).toEqual(DELIBERATE)
+    expect(Object.values(ALLOWLIST.deliberate).filter((reason) => reason.trim().length < 10)).toEqual([])
+    const stale = DELIBERATE.filter((url) => !urls.has(url) || miss(resolveNativeLink(url, ROUTES)) === null)
     expect(stale).toEqual([])
-    expect(gaps.length).toBe(ALLOWLIST.ceiling)
+  })
+
+  it('a console page with no native screen fails with what to add', () => {
+    const page = `/${ORG}/a-page-the-apps-do-not-have`
+    expect(miss(resolveNativeLink(page, ROUTES))).toMatch(/^not in the app/)
+    expect(HOW_TO_ADD).toContain('NATIVE_NAV_LINKS')
+    expect(HOW_TO_ADD).toContain('takes no gaps')
   })
 
   it('every native nav row and section with a console path opens the screen the sidebar does', () => {

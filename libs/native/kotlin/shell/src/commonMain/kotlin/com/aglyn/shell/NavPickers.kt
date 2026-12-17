@@ -420,6 +420,10 @@ private fun AddWorkspaceRow(services: ShellServices) {
   var slug by remember { mutableStateOf<String?>(null) }
   var error by remember { mutableStateOf<String?>(null) }
   var busy by remember { mutableStateOf(false) }
+  var forClient by remember { mutableStateOf(false) }
+  var comp by remember { mutableStateOf(com.aglyn.core.ClientComp()) }
+  val staff = rememberIsStaff(services)
+  val compActive = staff && forClient
   val scope = rememberCoroutineScope()
   AlertDialog(
     onDismissRequest = { if (!busy) open = false },
@@ -441,19 +445,23 @@ private fun AddWorkspaceRow(services: ShellServices) {
           slug = com.aglyn.core.WorkspaceName.urlInput(it)
           error = null
         }
+        if (staff) ClientCompSection(forClient, { forClient = it }, comp, { comp = it }, busy)
       }
     },
     confirmButton = {
       Button(shape = com.aglyn.ui.controlShape(), 
-        enabled = name.isNotBlank() && !busy,
+        enabled = name.isNotBlank() && !busy && !(compActive && comp.incomplete),
         onClick = {
           busy = true
           scope.launch {
-            val outcome = services.signUp.createWorkspace(name, slug ?: com.aglyn.core.WorkspaceName.slug(name))
+            val clientComp = comp.takeIf { compActive }
+            val outcome = services.signUp.createWorkspace(name, slug ?: com.aglyn.core.WorkspaceName.slug(name), clientComp)
             busy = false
             val created = outcome.orgId
             if (created != null) {
               services.workspace.select(created, null)
+              // A build for a client goes on to its one-screen build (AGL-3958), once the new workspace is on screen.
+              if (clientComp != null) outcome.slug?.let { services.authFlow.landingLink = com.aglyn.core.ClientComp.destination(it) }
               open = false
             } else {
               error = outcome.error ?: "Could not create the workspace. Try again."
@@ -461,7 +469,7 @@ private fun AddWorkspaceRow(services: ShellServices) {
           }
         },
         modifier = Modifier.testTag("add-workspace-create"),
-      ) { Text("Create") }
+      ) { Text(if (compActive) "Create for the client" else "Create") }
     },
     dismissButton = { TextButton(onClick = { open = false }, enabled = !busy) { Text("Cancel") } },
   )

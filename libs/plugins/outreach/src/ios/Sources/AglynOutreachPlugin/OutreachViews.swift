@@ -963,8 +963,8 @@ struct OutreachEnrollmentScreen: View {
   }
 }
 
-/// One person in a sequence: where they are, what they did, and Pause, Resume, Stop or Mark do-not-contact (the last two
-/// asking first, with a Why), as the console's enrollment page. Reply in thread and Curate next step stay in the console.
+/// One person in a sequence: where they are, what they did (the Activity timeline), and Reply in thread, Curate next step,
+/// Pause, Resume, Stop or Mark do-not-contact (the last two asking first, with a Why), as the console's enrollment page.
 struct EnrollmentDetail: View {
   let context: NativePluginContext
   let api: OutreachAPI
@@ -979,6 +979,9 @@ struct EnrollmentDetail: View {
   @State private var busy = false
   @State private var notice: (String, AglynTone)?
   @State private var detailsOpen = false
+  @State private var history = EnrollmentHistory()
+  @State private var replying = false
+  @State private var curating = false
 
   var body: some View {
     Group {
@@ -995,6 +998,7 @@ struct EnrollmentDetail: View {
     .task(id: enrollmentID) {
       enrollment.start(context.firestore, ["orgs", orgID, "outreachEnrollments", enrollmentID])
       sequence.start(context.firestore, ["orgs", orgID, "outreachSequences", sequenceID])
+      history.start(context, api: api, enrollmentID: enrollmentID)
     }
     .task(id: enrollment.document?.string("mailboxId") ?? sequence.document?.string("mailboxId") ?? "") {
       let id = enrollment.document?.string("mailboxId").flatMap { $0.isEmpty ? nil : $0 } ?? sequence.document?.string("mailboxId")
@@ -1004,6 +1008,7 @@ struct EnrollmentDetail: View {
       enrollment.stop()
       sequence.stop()
       mailbox.stop()
+      history.stop()
     }
   }
 
@@ -1018,7 +1023,13 @@ struct EnrollmentDetail: View {
     let countOpens = settings?["countOpens"] as? Bool == true || stats?["openTracked"] as? Bool == true || figures.opens > 0 || figures.machineOpens > 0
     let notTracked: String? = !trackClicks && figures.clicks == 0 && figures.scannerClicks == 0 ? "Not tracked" : nil
     let dash = { (value: Int) in value > 0 ? enUSGrouped(value) : "—" }
-    let actions = enrollmentActions(status: person.status)
+    let actions = enrollmentActions(person.data, steps: seq.steps)
+    let primary = enrollmentPrimaryAction(actions)
+    let opensInGmail = mailbox.document?.string("provider") != "microsoft"
+    let thread = person.data["gmailThreadId"] as? String ?? (person.data["gmailThreadIds"] as? [String])?.last
+    let timeline = outreachEnrollmentTimeline(
+      enrollment: person.data, steps: seq.steps, history: history.rows, memberName: history.memberName, formatTime: { time($0) },
+      gateway: history.gateway?["intel"]?["gateway"]?.stringValue)
     Form {
       if let notice { AglynNotice(notice.0, tone: notice.1) { self.notice = nil } }
       Section {
@@ -1063,19 +1074,62 @@ struct EnrollmentDetail: View {
         }
         if !actions.isEmpty {
           HStack {
-            ForEach(actions, id: \.self) { action in actionButton(person, action) }
+            if let primary { actionButton(person, primary) }
+            let rest = actions.filter { $0 != primary }
+            if !rest.isEmpty {
+              Menu {
+                ForEach(rest, id: \.self) { action in
+                  Button(enrollmentActionLabels[action] ?? action, role: ["stop", "do_not_contact"].contains(action) ? .destructive : nil) {
+                    choose(action)
+                  }
+                  .accessibilityIdentifier("enrollment-\(action)")
+                }
+              } label: {
+                Label("More", systemImage: "ellipsis.circle")
+              }
+              .disabled(busy)
+              .accessibilityIdentifier("enrollment-more")
+            }
           }
         }
       } header: {
         Text("Enrollment")
       }
+      Section {
+        if history.rows == nil && history.problem == nil {
+          HStack(spacing: AglynSpace.two) {
+            ProgressView()
+            Text("Loading their history…").foregroundStyle(.secondary)
+          }
+        }
+        if let problem = history.problem { AglynNotice(problem, tone: .warning) }
+        ForEach(timeline) { entry in
+          TimelineRowView(entry: entry, timeZone: timeZone, mailboxEmail: mailbox.document?.string("email"), threadsOpenInGmail: opensInGmail)
+        }
+      } header: {
+        HStack {
+          VStack(alignment: .leading, spacing: 0) {
+            Text("Activity")
+            Text("Newest first").font(AglynFont.caption).textCase(nil)
+          }
+          Spacer()
+          if opensInGmail, let thread, let url = outreachGmailThreadURL(thread, mailboxEmail: mailbox.document?.string("email")) {
+            Link("Open thread in Gmail", destination: url).font(AglynFont.caption).textCase(nil)
+          }
+        }
+      }
+      .accessibilityIdentifier("enrollment-activity")
       Section("Details") {
         DisclosureGroup(detailsOpen ? "Hide" : "Show", isExpanded: $detailsOpen) {
           PropertyRow("Personal line", person.personalLine ?? "—")
           PropertyRow("Enrolled as", person.target == "lead" ? "Lead" : person.data["leadId"] as? String != nil ? "Contact, converted from a lead" : "Contact")
-          PropertyRow("Enrolled", time(person.createdAtMs))
+          PropertyRow(
+            "Enrolled",
+            "\(time(person.createdAtMs))\((person.data["enrolledByUid"] as? String).flatMap { $0.isEmpty ? nil : " by \(history.memberName($0))" } ?? "")")
           PropertyRow(
             "Cold contact", person.cold ? "Yes — no inbound capture behind them, so the member confirmed the address before enrolling" : "No")
+          let attested = outreachAttestationLines(person.data, memberName: history.memberName, formatTime: { time($0) })
+          PropertyRow("Attestations", attested.isEmpty ? "—" : attested.map { "• \($0)" }.joined(separator: "\n"))
           PropertyRow(
             "Mailbox",
             mailbox.document.map { doc in
@@ -1083,7 +1137,14 @@ struct EnrollmentDetail: View {
               let sendAs = doc.string("sendAs").flatMap { $0.isEmpty ? nil : $0 }
               return sendAs.map { $0 != email ? "\($0) (\(email))" : $0 } ?? email
             } ?? (person.mailboxID != nil ? "No longer connected" : "—"))
-          PropertyRow("Stop", person.stopReason != nil ? "\(person.stopLabel) · \(time(person.stoppedAtMs))" : "—")
+          PropertyRow("Campaigns", outreachCampaignsFact(person.data, names: history.campaignNames))
+            .onAppear { history.readCampaigns(context, orgID: orgID, ids: person.data["campaignIds"] as? [String] ?? []) }
+          PropertyRow("Mail gateway", history.gateway.map { outreachGatewaySentence($0, timeZone: timeZone) } ?? history.gatewayUnread)
+          PropertyRow(
+            "Stop",
+            person.stopReason != nil
+              ? "\(person.stopLabel) · \(time(person.stoppedAtMs))\((person.data["stoppedByUid"] as? String).flatMap { $0.isEmpty ? nil : " · by \(history.memberName($0))" } ?? "")"
+              : "—")
           PropertyRow("Created · updated", "\(time(person.createdAtMs)) · \(time(person.updatedAtMs))")
           PropertyRow("Enrollment id", person.id)
         }
@@ -1108,24 +1169,39 @@ struct EnrollmentDetail: View {
     } message: {
       Text(enrollmentActionConfirms[confirming ?? ""]?.body ?? "")
     }
+    .sheet(isPresented: $replying) {
+      OutreachReplySheet(api: api, enrollmentID: enrollmentID, name: person.name, timeZone: timeZone) { notice = ($0, .success) }
+    }
+    .sheet(isPresented: $curating) {
+      let stepIndex = outreachNextEmailStepIndex(status: person.status, stepIndex: person.stepIndex, steps: seq.steps)
+      OutreachCurateSheet(
+        api: api, enrollmentID: enrollmentID, name: person.name, steps: seq.steps, stepIndex: stepIndex,
+        existing: stepIndex.flatMap { index in curatedOverrides(person.data).first { $0.0 == index }?.1 }
+      ) { notice = ($0, .success) }
+    }
   }
 
   @ViewBuilder
   private func actionButton(_ person: EnrollmentDetailModel, _ action: String) -> some View {
     let label = person.held && action == "resume" ? "Resume and send" : enrollmentActionLabels[action] ?? action
-    let button = Button(label) {
-      if enrollmentActionConfirms[action] != nil {
-        why = ""
-        confirming = action
-      } else {
-        act(action, detail: nil)
-      }
+    Button(label) { choose(action) }
+      .buttonStyle(.aglynProminent)
+      .disabled(busy)
+      .accessibilityIdentifier("enrollment-\(action)")
+  }
+
+  /// Runs one action: the reply composer, the curate sheet, its confirmation, or straight away.
+  private func choose(_ action: String) {
+    if action == "reply" {
+      replying = true
+    } else if action == "curate" {
+      curating = true
+    } else if enrollmentActionConfirms[action] != nil {
+      why = ""
+      confirming = action
+    } else {
+      act(action, detail: nil)
     }
-    Group {
-      if action == "resume" { button.buttonStyle(.aglynProminent) } else { button.buttonStyle(.aglynSecondary) }
-    }
-    .disabled(busy)
-    .accessibilityIdentifier("enrollment-\(action)")
   }
 
   private func act(_ action: String, detail: String?) {

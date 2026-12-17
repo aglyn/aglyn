@@ -85,13 +85,13 @@ public enum SiteAreas: CaseIterable, Sendable {
 
 /// Every id this registration adds, by kind, the way a plugin's `mobile.contributes` declares them.
 public let sitePlatformContributes: [String: [String]] = [
-  "screens": [siteSitesScreen, siteSiteScreen, sitePagesScreen, siteMediaScreen, siteSetupScreen, siteThemeScreen, siteContentScreen]
-    + ArtifactKind.allCases.map(\.screen),
+  "screens": [siteSitesScreen, siteSiteScreen, sitePagesScreen, siteMediaScreen, siteSetupScreen, siteThemeScreen, siteContentScreen,
+    siteClientBuildScreen] + ArtifactKind.allCases.map(\.screen),
   "quickActions": ["site.sites-open", "site.pages-open", "site.media-open"],
   "widgets": [pluginRunsOnWidget],
   "deepLinks": ["site.sites-page", "site.pages-page", "site.page-view", "site.page-page", "site.page-besigner-list", "site.media-page",
     "site.setup-page", "site.setup-section-page", "site.theme-page",
-    "site.content-page", "site.collection-page", "site.entry-page", "site.layouts-list-page",
+    "site.content-page", "site.collection-page", "site.entry-page", "site.layouts-list-page", "site.client-build-page",
   ] + ArtifactKind.allCases.flatMap { ["site.\($0.collection)-page", "site.\($0.singular)-page"] },
 ]
 
@@ -135,6 +135,10 @@ public func registerSitePlatformNative(_ r: NativePluginRegistrar) {
     r.screen(kind.screen, title: kind.title, requiresSite: true, icon: kind.systemImage) { context, params in
       ArtifactsScreen(context: context, kind: kind, initialID: params["id"])
     }
+  }
+  // Build for a client (AGL-3958), staff only: the screen says so to anyone else, and its routes refuse them.
+  r.screen(siteClientBuildScreen, title: "Build for a client", icon: "hammer") { context, _ in
+    ClientBuildScreen(context: context)
   }
   r.quickAction("site.media-open", title: "Media", icon: SiteSymbols.media, order: 20, screen: siteMediaScreen)
   r.quickAction(

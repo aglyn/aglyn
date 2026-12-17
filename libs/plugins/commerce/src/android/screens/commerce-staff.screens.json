@@ -2596,6 +2596,24 @@
             }
           ],
           "empty": "The start-up screen could not be read"
+        },
+        {
+          "type": "image",
+          "id": "preview-0",
+          "title": "{data.splash.families.0.label}",
+          "when": "data.splash.families.0.image",
+          "auth": "console",
+          "src": "/api/commerce/admin/reader-splash?preview={data.splash.families.0.id}&v={data.splash.families.0.image.sha256}",
+          "caption": "{data.splash.families.0.label} start-up screen"
+        },
+        {
+          "type": "image",
+          "id": "preview-1",
+          "title": "{data.splash.families.1.label}",
+          "when": "data.splash.families.1.image",
+          "auth": "console",
+          "src": "/api/commerce/admin/reader-splash?preview={data.splash.families.1.id}&v={data.splash.families.1.image.sha256}",
+          "caption": "{data.splash.families.1.label} start-up screen"
         }
       ]
     }

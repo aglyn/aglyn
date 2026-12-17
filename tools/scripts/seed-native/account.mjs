@@ -136,5 +136,41 @@ export async function seedAccount({ put, uid, orgId, hostId, now, auth, project 
   await verifyEmail(auth, project, uid)
   const staff = await staffAccount(auth, project)
   await put(`users/${staff.uid}`, { email: STAFF_EMAIL, displayName: 'Riley Staff', createdAt: now })
+  // The workspace staff make for a client ("Build for a client" in Create a workspace), so the staff account has
+  // one to open Build for a client in (AGL-4305). Fake business, no site yet: the build starts from its details.
+  await put('orgs/mobile-client-build-org', {
+    name: 'Harbor Bike Co.',
+    slug: 'harbor-bike',
+    plan: 'starter',
+    memberRoles: { [staff.uid]: 'owner' },
+    createdAt: now,
+  })
+  await put(`orgs/mobile-client-build-org/members/${staff.uid}`, { uid: staff.uid, role: 'owner', allHosts: true, joinedAt: now })
+  await put(`users/${staff.uid}/orgs/mobile-client-build-org`, { orgName: 'Harbor Bike Co.', slug: 'harbor-bike', role: 'owner' })
+  // A build part way through: the details and the free address answered and an empty site made, so the screen opens
+  // where the site is built (the starter, or the guided AI start). Nothing is started: no job, no starter.
+  await put('hosts/mobile-client-build-site', {
+    orgId: 'mobile-client-build-org',
+    displayName: 'Harbor Bike Co.',
+    subdomain: 'harbor-bike',
+    memberRoles: { [staff.uid]: 'admin' },
+    createdAt: now,
+  })
+  await put('orgs/mobile-client-build-org/clientBuild/current', {
+    intake: {
+      businessName: 'Harbor Bike Co.',
+      whatTheyDo: 'Bike repair and rentals',
+      towns: 'Bayview and Northport',
+      phone: '+1 555 0100',
+      email: 'owner@example.test',
+      hours: 'Mon–Sat 9am–6pm',
+      ownerWords: 'A small family shop that fixes every kind of bike the same day.',
+    },
+    domain: { choice: 'free' },
+    hostId: 'mobile-client-build-site',
+    host: 'harbor-bike',
+    updatedAt: now.getTime(),
+    updatedBy: staff.uid,
+  })
   return staff
 }

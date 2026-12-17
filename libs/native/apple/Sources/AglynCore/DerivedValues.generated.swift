@@ -37,6 +37,19 @@ public enum BundleWords {
   public static let aiTierNames: [String: String] = [:]
   public static let planLabels: [String: String] = ["free": "Free", "starter": "Starter", "pro": "Pro", "enterprise": "Custom"]
   public static let planMax: [String: [String: Int]] = ["free": ["managers": 0, "members": 0, "datasets": 0, "hosts": 0, "posRegisters": 0, "eventCalendar": 1, "aiAddon": 0, "siteCare": 0, "phone": 0], "starter": ["managers": 3, "members": 8, "datasets": 8, "hosts": 100, "posRegisters": 0, "eventCalendar": 1, "aiAddon": 30, "siteCare": 1, "phone": 1], "pro": ["managers": 100, "members": 100, "datasets": 100, "hosts": 100, "posRegisters": 50, "eventCalendar": 1, "aiAddon": 30, "siteCare": 1, "phone": 1], "enterprise": ["managers": 0, "members": 0, "datasets": 0, "hosts": 0, "posRegisters": 50, "eventCalendar": 1, "aiAddon": 0, "siteCare": 0, "phone": 0]]
+  public static let unitUsd: [String: [String: Double]] = ["free": ["posRegisters": 89, "eventCalendar": 9, "siteCare": 49], "starter": ["managers": 5, "members": 3, "datasets": 2, "hosts": 25, "posRegisters": 89, "eventCalendar": 9, "aiAddon": 10, "siteCare": 49, "phone": 15], "pro": ["managers": 4, "members": 2, "datasets": 2, "hosts": 20, "posRegisters": 89, "eventCalendar": 9, "aiAddon": 10, "siteCare": 49, "phone": 15], "enterprise": ["posRegisters": 89, "eventCalendar": 9, "siteCare": 49]]
+  public static let creditsPerBlock: Int = 5000
+  public static let proposalPlans: [String] = ["starter", "pro"]
+}
+
+/// Create an organization's staff "Build for a client" switch (AGL-3952): the plans it comps, where it starts, and the reasons.
+public enum ClientCompWords {
+  public static let plans: [String] = ["starter", "pro"]
+  public static let defaultPlan = "starter"
+  public static let defaultReason = "trial"
+  public static let reasons: [String] = ["enterprise", "support", "beta", "correction", "trial", "other"]
+  public static let reasonLabels: [String: String] = ["enterprise": "Negotiated enterprise or custom contract", "support": "Support remediation or goodwill", "beta": "Early access to an unreleased feature", "correction": "Correcting an earlier mistake", "trial": "Sales trial or proof of concept", "other": "Other — say what, below"]
+  public static let noteMax: Int = 1000
 }
 
 /// One style a new site can start in (`site-styles.ts`): its id, its card's words, and its picture's path on the console's origin.

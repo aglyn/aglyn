@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import com.aglyn.contracts.Contracts
 import com.aglyn.core.FilterOp
 import com.aglyn.core.FirestoreFilter
@@ -631,8 +632,8 @@ fun OutreachEnrollmentScreen(context: NativePluginContext, sequenceId: String, e
 }
 
 /**
- * One person in a sequence: where they are, what they did, and Pause, Resume, Stop or Mark do-not-contact (the last two
- * asking first, with a Why), as the console's enrollment page. Reply in thread and Curate next step stay in the console.
+ * One person in a sequence: where they are, what they did (the Activity timeline), and Reply in thread, Curate next step,
+ * Pause, Resume, Stop or Mark do-not-contact (the last two asking first, with a Why), as the console's enrollment page.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -644,7 +645,22 @@ fun EnrollmentDetail(context: NativePluginContext, api: OutreachApi, sequenceId:
   var why by remember { mutableStateOf("") }
   var notice by remember { mutableStateOf<Pair<String, StatusTone>?>(null) }
   var detailsOpen by remember { mutableStateOf(false) }
+  var replying by remember { mutableStateOf(false) }
+  var curating by remember { mutableStateOf(false) }
   val busy = remember { Busy() }
+  val members = rememberMemberNames(context, api.orgId)
+  fun memberName(uid: String) = members[uid] ?: "a member"
+  // The mail gateway in front of their domain: the timeline's bounce line and the Mail gateway detail.
+  var gatewayUnread by remember(enrollmentId) { mutableStateOf("Looking it up…") }
+  val gateway by produceState<JsonObject?>(null, enrollmentId) {
+    value = try {
+      api.enrollmentGateway(enrollmentId)
+    } catch (failure: Exception) {
+      if (failure is kotlinx.coroutines.CancellationException) throw failure
+      gatewayUnread = if (problemMessage(failure).contains("permission", ignoreCase = true)) "Your role cannot look it up" else "Could not be looked up"
+      null
+    }
+  }
   if (enrollmentDoc is Live.Loading || sequenceDoc is Live.Loading) {
     SkeletonList(rows = 6, modifier = Modifier.padding(space(2f)))
     return
@@ -723,35 +739,47 @@ fun EnrollmentDetail(context: NativePluginContext, api: OutreachApi, sequenceId:
           style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
-      val actions = enrollmentActions(person.status)
-      if (actions.isNotEmpty()) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(space(1f))) {
-          for (action in actions) {
-            val label = if (person.held && action == "resume") "Resume and send" else ENROLLMENT_ACTION_LABELS[action] ?: action
-            val onClick = {
-              if (ENROLLMENT_ACTION_CONFIRMS[action] != null) {
-                why = ""
-                confirming = action
-              } else {
-                act(action, null)
-              }
-            }
-            if (action == "resume") {
-              Button(onClick = onClick, enabled = !busy.busy, modifier = Modifier.testTag("enrollment-$action")) { Text(label) }
-            } else {
-              OutlinedButton(onClick = onClick, enabled = !busy.busy, modifier = Modifier.testTag("enrollment-$action")) { Text(label) }
-            }
+      val actions = enrollmentActions(doc.data, seq.steps)
+      val primary = enrollmentPrimaryAction(actions)
+      fun choose(action: String) {
+        when {
+          action == "reply" -> replying = true
+          action == "curate" -> curating = true
+          ENROLLMENT_ACTION_CONFIRMS[action] != null -> {
+            why = ""
+            confirming = action
           }
+          else -> act(action, null)
+        }
+      }
+      if (actions.isNotEmpty()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(space(1f)), verticalAlignment = Alignment.CenterVertically) {
+          primary?.let { action ->
+            val label = if (person.held && action == "resume") "Resume and send" else ENROLLMENT_ACTION_LABELS[action] ?: action
+            Button(onClick = { choose(action) }, enabled = !busy.busy, modifier = Modifier.testTag("enrollment-$action")) { Text(label) }
+          }
+          OverflowMenu(
+            actions.filter { it != primary }.map { action ->
+              MenuAction(action, ENROLLMENT_ACTION_LABELS[action] ?: action, destructive = action == "stop" || action == "do_not_contact", enabled = !busy.busy) { choose(action) }
+            },
+            boxed = true, boxSize = 36.dp,
+          )
         }
       }
     }
+    EnrollmentActivity(
+      context, api, enrollmentId, doc.data, seq.steps, timeZone, mailbox?.data, ::memberName,
+      (gateway?.get("intel") as? JsonObject)?.get("gateway")?.let { (it as? JsonPrimitive)?.contentOrNull },
+    )
     SectionCard("Details") {
       TextButton(onClick = { detailsOpen = !detailsOpen }, modifier = Modifier.testTag("enrollment-details")) { Text(if (detailsOpen) "Hide" else "Show") }
       if (detailsOpen) {
         PropertyRow("Personal line", person.personalLine ?: "—")
         PropertyRow("Enrolled as", if (person.target == "lead") "Lead" else if (person.data["leadId"] is String) "Contact, converted from a lead" else "Contact")
-        PropertyRow("Enrolled", time(person.createdAtMs))
+        PropertyRow("Enrolled", time(person.createdAtMs) + ((person.data["enrolledByUid"] as? String)?.ifEmpty { null }?.let { " by ${memberName(it)}" } ?: ""))
         PropertyRow("Cold contact", if (person.cold) "Yes — no inbound capture behind them, so the member confirmed the address before enrolling" else "No")
+        val attested = outreachAttestationLines(person.data, ::memberName, ::time)
+        PropertyRow("Attestations", if (attested.isEmpty()) "—" else attested.joinToString("\n") { "• $it" })
         PropertyRow(
           "Mailbox",
           mailbox?.let { box ->
@@ -760,7 +788,26 @@ fun EnrollmentDetail(context: NativePluginContext, api: OutreachApi, sequenceId:
             sendAs?.let { if (it != email) "$it ($email)" else it } ?: email
           } ?: if (person.mailboxId != null) "No longer connected" else "—",
         )
-        PropertyRow("Stop", if (person.stopReason != null) "${person.stopLabel} · ${time(person.stoppedAtMs)}" else "—")
+        val campaignIds = (person.data["campaignIds"] as? List<*>).orEmpty().filterIsInstance<String>().filter { it.isNotEmpty() }
+        // Read once the Details open, as the console reads them; one retired or refused stays its id.
+        val campaignNames by produceState(emptyMap<String, String>(), campaignIds) {
+          value = campaignIds.mapNotNull { id ->
+            try {
+              outreachCampaignName(context.firestore.get("orgs/${api.orgId}/emailCampaigns/$id"))?.let { id to it }
+            } catch (failure: Exception) {
+              if (failure is kotlinx.coroutines.CancellationException) throw failure
+              null
+            }
+          }.toMap()
+        }
+        PropertyRow("Campaigns", outreachCampaignsFact(person.data, campaignNames))
+        PropertyRow("Mail gateway", gateway?.let { outreachGatewaySentence(it, timeZone) } ?: gatewayUnread)
+        PropertyRow(
+          "Stop",
+          if (person.stopReason != null) {
+            "${person.stopLabel} · ${time(person.stoppedAtMs)}" + ((person.data["stoppedByUid"] as? String)?.ifEmpty { null }?.let { " · by ${memberName(it)}" } ?: "")
+          } else "—",
+        )
         PropertyRow("Created · updated", "${time(person.createdAtMs)} · ${time(person.updatedAtMs)}")
         PropertyRow("Enrollment id", person.id)
       }
@@ -785,5 +832,15 @@ fun EnrollmentDetail(context: NativePluginContext, api: OutreachApi, sequenceId:
         modifier = Modifier.testTag("enrollment-why"),
       )
     }
+  }
+  if (replying) {
+    OutreachReplySheet(api, enrollmentId, person.name, timeZone, onDismiss = { replying = false }) { notice = it to StatusTone.SUCCESS }
+  }
+  if (curating) {
+    val stepIndex = outreachNextEmailStepIndex(person.status, person.stepIndex, seq.steps)
+    OutreachCurateSheet(
+      api, enrollmentId, person.name, seq.steps, stepIndex, stepIndex?.let { index -> curatedOverrides(doc.data).firstOrNull { it.first == index }?.second },
+      onDismiss = { curating = false },
+    ) { notice = it to StatusTone.SUCCESS }
   }
 }
