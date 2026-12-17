@@ -189,6 +189,28 @@ final class SignUpTests: XCTestCase {
     XCTAssertEqual(WorkspaceName.slug("Acme Inc."), "acme-inc")
   }
 
+  /// Staff "Build for a client" (AGL-3952): the comp rides the create, and the workspace opens on its one-screen build.
+  func testCreatesAWorkspaceForAClientWithItsComp() async {
+    let transport = RecordingTransport([(200, #"{"orgId":"o3","slug":"harbor"}"#)])
+    let signUp = service(transport)
+    var comp = ClientComp()
+    XCTAssertEqual(comp.plan, "starter")
+    XCTAssertEqual(comp.reason, "trial")
+    XCTAssertTrue(comp.incomplete)
+    comp.note = " Waco booth, Harbor Plumbing "
+    XCTAssertFalse(comp.incomplete)
+    _ = await signUp.createWorkspace(name: "Harbor", slug: "harbor", clientComp: comp)
+    XCTAssertEqual(
+      transport.json(0) as NSDictionary,
+      ["name": "Harbor", "slug": "harbor", "clientComp": ["plan": "starter", "reason": "trial", "note": "Waco booth, Harbor Plumbing"]])
+    XCTAssertEqual(ClientComp.destination(orgSlug: "harbor"), "/harbor/client-build")
+    XCTAssertEqual(
+      comp.caption,
+      "Capped at Starter's limits. The comp ends on its own when the client subscribes, and the Audit Log records it like any comp.")
+    XCTAssertEqual(ClientCompWords.plans, ["starter", "pro"])
+    XCTAssertEqual(ClientCompWords.reasonLabels["trial"], "Sales trial or proof of concept")
+  }
+
   func testSendsTheVerificationAndReadsEachAnswer() async {
     let transport = RecordingTransport([
       (200, #"{"ok":true}"#), (200, #"{"ok":true,"alreadyVerified":true}"#), (429, #"{"error":"x"}"#),

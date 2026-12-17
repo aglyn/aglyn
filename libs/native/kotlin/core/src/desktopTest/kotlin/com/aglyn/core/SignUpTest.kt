@@ -204,6 +204,26 @@ class SignUpTest {
     assertEquals("acme-co", WorkspaceName.urlInput("Acme-Co"))
   }
 
+  /** Staff "Build for a client" (AGL-3952): the comp rides the create, and the workspace opens on its one-screen build. */
+  @Test
+  fun aWorkspaceForAClientIsCreatedWithItsComp() = runTest {
+    val calls = mutableListOf<Call>()
+    val signUp = service(mutableListOf(HttpStatusCode.OK to """{"orgId":"o3","slug":"harbor"}"""), calls)
+    val comp = ClientComp()
+    assertEquals("starter", comp.plan)
+    assertEquals("trial", comp.reason)
+    assertTrue(comp.incomplete)
+    signUp.createWorkspace("Harbor", "harbor", comp.copy(note = " Waco booth, Harbor Plumbing "))
+    assertEquals(
+      Json.parseToJsonElement("""{"name":"Harbor","slug":"harbor","clientComp":{"plan":"starter","reason":"trial","note":"Waco booth, Harbor Plumbing"}}"""),
+      Json.parseToJsonElement(calls[0].body),
+    )
+    assertEquals("/harbor/client-build", ClientComp.destination("harbor"))
+    assertEquals("Capped at Starter's limits. The comp ends on its own when the client subscribes, and the Audit Log records it like any comp.", comp.caption)
+    assertEquals(listOf("starter", "pro"), ClientCompWords.plans)
+    assertEquals("Sales trial or proof of concept", ClientCompWords.reasonLabels["trial"])
+  }
+
   @Test
   fun theVerificationSendReadsEachAnswer() = runTest {
     val calls = mutableListOf<Call>()

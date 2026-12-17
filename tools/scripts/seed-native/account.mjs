@@ -136,5 +136,16 @@ export async function seedAccount({ put, uid, orgId, hostId, now, auth, project 
   await verifyEmail(auth, project, uid)
   const staff = await staffAccount(auth, project)
   await put(`users/${staff.uid}`, { email: STAFF_EMAIL, displayName: 'Riley Staff', createdAt: now })
+  // The workspace staff make for a client ("Build for a client" in Create a workspace), so the staff account has
+  // one to open Build for a client in (AGL-4305). Fake business, no site yet: the build starts from its details.
+  await put('orgs/mobile-client-build-org', {
+    name: 'Harbor Bike Co.',
+    slug: 'harbor-bike',
+    plan: 'starter',
+    memberRoles: { [staff.uid]: 'owner' },
+    createdAt: now,
+  })
+  await put(`orgs/mobile-client-build-org/members/${staff.uid}`, { uid: staff.uid, role: 'owner', allHosts: true, joinedAt: now })
+  await put(`users/${staff.uid}/orgs/mobile-client-build-org`, { orgName: 'Harbor Bike Co.', slug: 'harbor-bike', role: 'owner' })
   return staff
 }
