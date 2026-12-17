@@ -81,7 +81,7 @@ public enum NativePluginManifest {
     ),
     NativePluginManifestEntry(
       id: "data",
-      contributes: ["screens": ["data.datasets", "data.records", "data.schema"], "quickActions": ["data.open"], "deepLinks": ["data.page"]],
+      contributes: ["screens": ["data.datasets", "data.records", "data.schema"], "quickActions": ["data.open"], "deepLinks": ["data.dataset-page", "data.page", "data.record-page"]],
       register: AglynDataPlugin.registerDataNative
     ),
     NativePluginManifestEntry(
@@ -96,7 +96,7 @@ public enum NativePluginManifest {
     ),
     NativePluginManifestEntry(
       id: "email",
-      contributes: ["screens": ["email.audiences", "email.import.consent", "email.import.existing", "email.list.transfer", "email.messages", "email.sending", "email.suppressions", "email.templates", "email.topics"], "quickActions": ["email.open"], "deepLinks": ["email.audiences-page", "email.list-page", "email.message-page", "email.messages-page", "email.page", "email.sending-page", "email.suppressions-page", "email.templates-page", "email.topics-page"]],
+      contributes: ["screens": ["email.audiences", "email.consent-groups", "email.import.consent", "email.import.existing", "email.list.transfer", "email.messages", "email.sending", "email.sending-domain", "email.suppressions", "email.template", "email.templates", "email.topic", "email.topics"], "quickActions": ["email.open"], "deepLinks": ["email.audiences-page", "email.consent-groups-page", "email.list-edit-page", "email.list-page", "email.message-edit-page", "email.message-page", "email.messages-page", "email.page", "email.sending-domain-page", "email.sending-page", "email.site-suppressions-page", "email.suppressions-page", "email.template-page", "email.templates-page", "email.topic-page", "email.topics-page"]],
       register: AglynEmailPlugin.registerEmailNative
     ),
     NativePluginManifestEntry(
@@ -151,7 +151,7 @@ public enum NativePluginManifest {
     ),
     NativePluginManifestEntry(
       id: "marketing",
-      contributes: ["screens": ["marketing.campaigns", "marketing.conversions", "marketing.experiments", "marketing.overlays", "marketing.overview", "marketing.staffOrgEmail", "marketing.staffOrgEmailSend"], "widgets": ["marketing.last-campaign"], "quickActions": ["marketing.open"], "deepLinks": ["marketing.campaign-page", "marketing.campaigns-page", "marketing.conversions-page", "marketing.experiments-page", "marketing.overlays-page", "marketing.overview-page", "marketing.page"]],
+      contributes: ["screens": ["marketing.campaigns", "marketing.conversions", "marketing.experiments", "marketing.overlays", "marketing.overview", "marketing.staffOrgEmail", "marketing.staffOrgEmailSend"], "widgets": ["marketing.last-campaign"], "quickActions": ["marketing.open"], "deepLinks": ["marketing.campaign-conversions-page", "marketing.campaign-page", "marketing.campaigns-page", "marketing.conversions-page", "marketing.experiments-page", "marketing.overlays-page", "marketing.overview-page", "marketing.page"]],
       register: AglynMarketingPlugin.registerMarketingNative
     ),
     NativePluginManifestEntry(
@@ -216,7 +216,7 @@ public enum NativePluginManifest {
     ),
     NativePluginManifestEntry(
       id: "waivers",
-      contributes: ["screens": ["waivers.home", "waivers.paper", "waivers.share", "waivers.sign", "waivers.signature", "waivers.signatures", "waivers.signed", "waivers.waiver"], "widgets": ["waivers.check-in-status"], "deepLinks": ["waivers.home.link", "waivers.sign.link"]],
+      contributes: ["screens": ["waivers.home", "waivers.paper", "waivers.share", "waivers.sign", "waivers.signature", "waivers.signatures", "waivers.signed", "waivers.waiver"], "widgets": ["waivers.check-in-status"], "deepLinks": ["waivers.home.link", "waivers.sign.link", "waivers.waiver.link", "waivers.waiver.link2"]],
       register: AglynWaiversPlugin.registerWaiversNative
     ),
     NativePluginManifestEntry(

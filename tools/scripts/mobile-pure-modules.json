@@ -1208,6 +1208,14 @@
     {
       "path": "libs/plugins/fonts/src/lib/picker/site-sample-text.ts",
       "why": "The words a font preview is drawn in (the site's name, search title and description), replayed by the native font picker (AGL-3668); no imports."
+    },
+    {
+      "path": "libs/plugins/marketing/src/lib/model/email-record.ts",
+      "why": "Who an email went to and when (emailAudienceLabel, emailSendTimeMs), read by the template report the native template page replays (AGL-4305); no imports."
+    },
+    {
+      "path": "libs/plugins/marketing/src/lib/model/template-report.ts",
+      "why": "One email template's report over the emails sent from it (templateReport), replayed by the native template page (AGL-4305); imports send-report.ts and email-record.ts, both listed."
     }
   ]
 }

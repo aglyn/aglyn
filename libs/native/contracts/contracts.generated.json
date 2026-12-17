@@ -5333,6 +5333,18 @@
       "screen": "data.datasets"
     },
     {
+      "id": "data.dataset-page",
+      "path": "/data/:datasetId",
+      "plugin": "data",
+      "screen": "data.datasets"
+    },
+    {
+      "id": "data.record-page",
+      "path": "/data/:datasetId/records/:record",
+      "plugin": "data",
+      "screen": "data.records"
+    },
+    {
       "id": "email.page",
       "path": "/emails",
       "plugin": "email",
@@ -5385,6 +5397,49 @@
       "path": "/emails/audiences/:list",
       "plugin": "email",
       "screen": "email.audiences"
+    },
+    {
+      "id": "email.message-edit-page",
+      "path": "/emails/messages/:message/:edit(edit)",
+      "plugin": "email",
+      "screen": "email.messages"
+    },
+    {
+      "id": "email.list-edit-page",
+      "path": "/emails/audiences/:list/:edit(edit)",
+      "plugin": "email",
+      "screen": "email.audiences"
+    },
+    {
+      "id": "email.template-page",
+      "path": "/emails/templates/:id",
+      "plugin": "email",
+      "screen": "email.template"
+    },
+    {
+      "id": "email.topic-page",
+      "path": "/emails/topics/:id",
+      "plugin": "email",
+      "screen": "email.topic"
+    },
+    {
+      "id": "email.sending-domain-page",
+      "path": "/emails/sending/:domain",
+      "plugin": "email",
+      "screen": "email.sending-domain"
+    },
+    {
+      "id": "email.consent-groups-page",
+      "path": "/emails/consent-groups",
+      "plugin": "email",
+      "screen": "email.consent-groups"
+    },
+    {
+      "id": "email.site-suppressions-page",
+      "path": "/emails/suppressions/:hostId",
+      "plugin": "email",
+      "scope": "workspace",
+      "screen": "email.suppressions"
     },
     {
       "id": "events-calendar.page",
@@ -5481,6 +5536,12 @@
       "path": "/marketing/campaigns/:campaign",
       "plugin": "marketing",
       "screen": "marketing.campaigns"
+    },
+    {
+      "id": "marketing.campaign-conversions-page",
+      "path": "/marketing/conversions/:campaign",
+      "plugin": "marketing",
+      "screen": "marketing.conversions"
     },
     {
       "id": "marketplace.page",
@@ -6326,6 +6387,22 @@
       "spec": true
     },
     {
+      "id": "waivers.waiver.link",
+      "path": "/waivers/templates/:waiverId",
+      "plugin": "waivers",
+      "scope": "site",
+      "screen": "waivers.waiver",
+      "spec": true
+    },
+    {
+      "id": "waivers.waiver.link2",
+      "path": "/waivers/templates/new",
+      "plugin": "waivers",
+      "scope": "site",
+      "screen": "waivers.waiver",
+      "spec": true
+    },
+    {
       "id": "waivers.sign.link",
       "path": "/waivers/sign/:waiverId",
       "plugin": "waivers",
@@ -6887,6 +6964,16 @@
                     "id": "sending",
                     "label": "Sending",
                     "screen": "email.sending"
+                  },
+                  {
+                    "console": {
+                      "id": "/emails/consent-groups",
+                      "surface": "orgPluginSection"
+                    },
+                    "docs": "/marketing-and-automation/email-campaigns/overview",
+                    "id": "consent-groups",
+                    "label": "Consent groups",
+                    "screen": "email.consent-groups"
                   },
                   {
                     "console": {
@@ -7845,6 +7932,16 @@
                     "id": "sending",
                     "label": "Sending",
                     "screen": "email.sending"
+                  },
+                  {
+                    "console": {
+                      "id": "/emails/consent-groups",
+                      "surface": "hostPluginSection"
+                    },
+                    "docs": "/marketing-and-automation/email-campaigns/overview",
+                    "id": "consent-groups",
+                    "label": "Consent groups",
+                    "screen": "email.consent-groups"
                   },
                   {
                     "console": {

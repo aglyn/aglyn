@@ -71572,6 +71572,16 @@
                       },
                       {
                         "console": {
+                          "id": "/emails/consent-groups",
+                          "surface": "hostPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/email-campaigns/overview",
+                        "id": "consent-groups",
+                        "label": "Consent groups",
+                        "screen": "email.consent-groups"
+                      },
+                      {
+                        "console": {
                           "id": "/emails/suppressions",
                           "surface": "hostPluginSection"
                         },
@@ -72099,6 +72109,16 @@
                         "id": "sending",
                         "label": "Sending",
                         "screen": "email.sending"
+                      },
+                      {
+                        "console": {
+                          "id": "/emails/consent-groups",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/email-campaigns/overview",
+                        "id": "consent-groups",
+                        "label": "Consent groups",
+                        "screen": "email.consent-groups"
                       },
                       {
                         "console": {
@@ -73052,6 +73072,16 @@
                         "id": "sending",
                         "label": "Sending",
                         "screen": "email.sending"
+                      },
+                      {
+                        "console": {
+                          "id": "/emails/consent-groups",
+                          "surface": "hostPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/email-campaigns/overview",
+                        "id": "consent-groups",
+                        "label": "Consent groups",
+                        "screen": "email.consent-groups"
                       },
                       {
                         "console": {
@@ -74433,6 +74463,16 @@
                       },
                       {
                         "console": {
+                          "id": "/emails/consent-groups",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/email-campaigns/overview",
+                        "id": "consent-groups",
+                        "label": "Consent groups",
+                        "screen": "email.consent-groups"
+                      },
+                      {
+                        "console": {
                           "id": "/emails/suppressions",
                           "surface": "orgPluginSection"
                         },
@@ -75367,6 +75407,16 @@
                       },
                       {
                         "console": {
+                          "id": "/emails/consent-groups",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/email-campaigns/overview",
+                        "id": "consent-groups",
+                        "label": "Consent groups",
+                        "screen": "email.consent-groups"
+                      },
+                      {
+                        "console": {
                           "id": "/emails/suppressions",
                           "surface": "orgPluginSection"
                         },
@@ -76249,6 +76299,16 @@
                         "id": "sending",
                         "label": "Sending",
                         "screen": "email.sending"
+                      },
+                      {
+                        "console": {
+                          "id": "/emails/consent-groups",
+                          "surface": "orgPluginSection"
+                        },
+                        "docs": "/marketing-and-automation/email-campaigns/overview",
+                        "id": "consent-groups",
+                        "label": "Consent groups",
+                        "screen": "email.consent-groups"
                       },
                       {
                         "console": {
@@ -94413,6 +94473,379 @@
             "o1"
           ],
           "result": "org:o1"
+        }
+      ]
+    },
+    "templateReport": {
+      "module": "libs/plugins/marketing/src/lib/model/template-report.ts",
+      "cases": [
+        {
+          "args": [
+            []
+          ],
+          "result": {
+            "audiences": [],
+            "bounced": 0,
+            "caveats": [
+              {
+                "id": "no-campaigns",
+                "message": "This design has never been sent, so there is nothing to measure."
+              }
+            ],
+            "clicks": 0,
+            "complained": 0,
+            "delivered": null,
+            "lastSentAtMs": null,
+            "opens": 0,
+            "rates": {
+              "bounce": null,
+              "click": null,
+              "clickToOpen": null,
+              "complaint": null,
+              "delivery": null,
+              "open": null,
+              "unsubscribe": null
+            },
+            "recipients": 0,
+            "sent": 0,
+            "sentCampaigns": 0,
+            "totalCampaigns": 0,
+            "uniqueClicks": null,
+            "uniqueOpens": null,
+            "unsubscribes": 0
+          }
+        },
+        {
+          "args": [
+            [
+              {
+                "campaignId": "c1",
+                "subject": "S c1",
+                "sentAtMs": null,
+                "status": "scheduled",
+                "audience": "leads",
+                "stats": null
+              }
+            ]
+          ],
+          "result": {
+            "audiences": [],
+            "bounced": 0,
+            "caveats": [
+              {
+                "id": "no-campaigns",
+                "message": "No campaign using this design has been sent yet, so there is nothing to measure. The campaigns below are scheduled or were canceled before they went out."
+              }
+            ],
+            "clicks": 0,
+            "complained": 0,
+            "delivered": null,
+            "lastSentAtMs": null,
+            "opens": 0,
+            "rates": {
+              "bounce": null,
+              "click": null,
+              "clickToOpen": null,
+              "complaint": null,
+              "delivery": null,
+              "open": null,
+              "unsubscribe": null
+            },
+            "recipients": 0,
+            "sent": 0,
+            "sentCampaigns": 0,
+            "totalCampaigns": 1,
+            "uniqueClicks": null,
+            "uniqueOpens": null,
+            "unsubscribes": 0
+          }
+        },
+        {
+          "args": [
+            [
+              {
+                "campaignId": "c1",
+                "subject": "S c1",
+                "sentAtMs": 1700000000000,
+                "status": "sent",
+                "audience": "list",
+                "listId": "l1",
+                "listName": "Regulars",
+                "stats": {
+                  "sent": 1000,
+                  "recipients": 1100,
+                  "delivered": 980,
+                  "opens": 700,
+                  "uniqueOpens": 420,
+                  "clicks": 90,
+                  "uniqueClicks": 60,
+                  "bounced": 20,
+                  "complained": 1,
+                  "unsubscribes": 4,
+                  "clickTracked": true
+                }
+              },
+              {
+                "campaignId": "c2",
+                "subject": "S c2",
+                "sentAtMs": 1700000100000,
+                "status": "sent",
+                "audience": "list",
+                "listId": "l1",
+                "listName": "",
+                "stats": {
+                  "sent": 50,
+                  "recipients": 50,
+                  "opens": 3,
+                  "audienceSizeTruncated": true
+                }
+              },
+              {
+                "campaignId": "c3",
+                "subject": "S c3",
+                "sentAtMs": 1700000200000,
+                "status": "sent",
+                "audience": "leads",
+                "stats": {
+                  "sent": 200,
+                  "recipients": 210,
+                  "delivered": 190,
+                  "uniqueOpens": 40,
+                  "bounced": 10,
+                  "complained": 2,
+                  "unsubscribes": 1
+                }
+              },
+              {
+                "campaignId": "c4",
+                "subject": "S c4",
+                "sentAtMs": null,
+                "status": "canceled",
+                "audience": "members",
+                "stats": null
+              },
+              {
+                "campaignId": "c5",
+                "subject": "S c5",
+                "sentAtMs": 1700000300000,
+                "status": "sent",
+                "audience": "list",
+                "stats": {
+                  "sent": 5
+                }
+              }
+            ],
+            true
+          ],
+          "result": {
+            "audiences": [
+              {
+                "addressed": 1150,
+                "campaigns": 2,
+                "id": "list:l1",
+                "label": "Regulars"
+              },
+              {
+                "addressed": 210,
+                "campaigns": 1,
+                "id": "leads",
+                "label": "All leads"
+              }
+            ],
+            "bounced": 30,
+            "caveats": [
+              {
+                "id": "delivery-partial",
+                "message": "2 of 4 campaigns using this design recorded no delivery events, so they are left out of every rate taken over delivered — open, click, complaint and unsubscribe. Their counts are still included above."
+              },
+              {
+                "id": "click-tracking-partial",
+                "message": "1 of these campaigns did not record carrying an HTML part. Click tracking rewrites links in the HTML, so those sends report zero clicks whatever recipients did, and they are left out of the click rates rather than counted as sends nobody clicked."
+              },
+              {
+                "id": "campaigns-truncated",
+                "message": "This design has been used by more campaigns than one read returns, so every total here is a floor — the real figures are at least this large."
+              },
+              {
+                "id": "audience-truncated",
+                "message": "At least one of these sends stopped audience resolution at its read ceiling, so the audience figures it contributed are floors."
+              }
+            ],
+            "clicks": 90,
+            "complained": 3,
+            "delivered": 1170,
+            "lastSentAtMs": 1700000300000,
+            "opens": 703,
+            "rates": {
+              "bounce": {
+                "denominator": 1255,
+                "denominatorLabel": "sent across 4 campaigns",
+                "numerator": 30,
+                "value": 0.02390438247011952
+              },
+              "click": {
+                "denominator": 980,
+                "denominatorLabel": "delivered across 1 of 4 campaigns",
+                "numerator": 60,
+                "value": 0.061224489795918366
+              },
+              "clickToOpen": {
+                "denominator": 420,
+                "denominatorLabel": "unique openers across 1 of 4 campaigns",
+                "numerator": 60,
+                "value": 0.14285714285714285
+              },
+              "complaint": {
+                "denominator": 1170,
+                "denominatorLabel": "delivered across 2 of 4 campaigns",
+                "numerator": 3,
+                "value": 0.002564102564102564
+              },
+              "delivery": {
+                "denominator": 1200,
+                "denominatorLabel": "sent across 2 of 4 campaigns",
+                "numerator": 1170,
+                "value": 0.975
+              },
+              "open": {
+                "denominator": 1170,
+                "denominatorLabel": "delivered across 2 of 4 campaigns",
+                "numerator": 460,
+                "value": 0.39316239316239315
+              },
+              "unsubscribe": {
+                "denominator": 1170,
+                "denominatorLabel": "delivered across 2 of 4 campaigns",
+                "numerator": 5,
+                "value": 0.004273504273504274
+              }
+            },
+            "recipients": 1360,
+            "sent": 1255,
+            "sentCampaigns": 4,
+            "totalCampaigns": 5,
+            "uniqueClicks": 60,
+            "uniqueOpens": 460,
+            "unsubscribes": 5
+          }
+        },
+        {
+          "args": [
+            [
+              {
+                "campaignId": "c1",
+                "subject": "S c1",
+                "sentAtMs": 1700000000000,
+                "status": "sent",
+                "audience": "members",
+                "stats": {
+                  "sent": 1000,
+                  "recipients": 1100,
+                  "delivered": 980,
+                  "opens": 700,
+                  "uniqueOpens": 420,
+                  "clicks": 90,
+                  "uniqueClicks": 60,
+                  "bounced": 20,
+                  "complained": 1,
+                  "unsubscribes": 4,
+                  "clickTracked": true
+                }
+              },
+              {
+                "campaignId": "c2",
+                "subject": "S c2",
+                "sentAtMs": 1700000100000,
+                "status": "sent",
+                "audience": "list",
+                "listId": "l2",
+                "listName": "",
+                "stats": {
+                  "sent": 10,
+                  "recipients": 12,
+                  "delivered": 10,
+                  "uniqueOpens": 5,
+                  "uniqueClicks": 1,
+                  "clickTracked": true
+                }
+              }
+            ]
+          ],
+          "result": {
+            "audiences": [
+              {
+                "addressed": 1100,
+                "campaigns": 1,
+                "id": "members",
+                "label": "All site members"
+              },
+              {
+                "addressed": 12,
+                "campaigns": 1,
+                "id": "list:l2",
+                "label": "A list this send did not name",
+                "unnamed": true
+              }
+            ],
+            "bounced": 20,
+            "caveats": [],
+            "clicks": 90,
+            "complained": 1,
+            "delivered": 990,
+            "lastSentAtMs": 1700000100000,
+            "opens": 700,
+            "rates": {
+              "bounce": {
+                "denominator": 1010,
+                "denominatorLabel": "sent across 2 campaigns",
+                "numerator": 20,
+                "value": 0.019801980198019802
+              },
+              "click": {
+                "denominator": 990,
+                "denominatorLabel": "delivered across 2 campaigns",
+                "numerator": 61,
+                "value": 0.06161616161616162
+              },
+              "clickToOpen": {
+                "denominator": 425,
+                "denominatorLabel": "unique openers across 2 campaigns",
+                "numerator": 61,
+                "value": 0.14352941176470588
+              },
+              "complaint": {
+                "denominator": 990,
+                "denominatorLabel": "delivered across 2 campaigns",
+                "numerator": 1,
+                "value": 0.00101010101010101
+              },
+              "delivery": {
+                "denominator": 1010,
+                "denominatorLabel": "sent across 2 campaigns",
+                "numerator": 990,
+                "value": 0.9801980198019802
+              },
+              "open": {
+                "denominator": 990,
+                "denominatorLabel": "delivered across 2 campaigns",
+                "numerator": 425,
+                "value": 0.4292929292929293
+              },
+              "unsubscribe": {
+                "denominator": 990,
+                "denominatorLabel": "delivered across 2 campaigns",
+                "numerator": 4,
+                "value": 0.00404040404040404
+              }
+            },
+            "recipients": 1112,
+            "sent": 1010,
+            "sentCampaigns": 2,
+            "totalCampaigns": 2,
+            "uniqueClicks": 61,
+            "uniqueOpens": 425,
+            "unsubscribes": 4
+          }
         }
       ]
     },

@@ -43883,6 +43883,143 @@
           ]
         ]
       ]
+    },
+    "templateReport": {
+      "module": "libs/plugins/marketing/src/lib/model/template-report.ts",
+      "args": [
+        [
+          []
+        ],
+        [
+          [
+            {
+              "campaignId": "c1",
+              "subject": "S c1",
+              "sentAtMs": null,
+              "status": "scheduled",
+              "audience": "leads",
+              "stats": null
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "campaignId": "c1",
+              "subject": "S c1",
+              "sentAtMs": 1700000000000,
+              "status": "sent",
+              "audience": "list",
+              "listId": "l1",
+              "listName": "Regulars",
+              "stats": {
+                "sent": 1000,
+                "recipients": 1100,
+                "delivered": 980,
+                "opens": 700,
+                "uniqueOpens": 420,
+                "clicks": 90,
+                "uniqueClicks": 60,
+                "bounced": 20,
+                "complained": 1,
+                "unsubscribes": 4,
+                "clickTracked": true
+              }
+            },
+            {
+              "campaignId": "c2",
+              "subject": "S c2",
+              "sentAtMs": 1700000100000,
+              "status": "sent",
+              "audience": "list",
+              "listId": "l1",
+              "listName": "",
+              "stats": {
+                "sent": 50,
+                "recipients": 50,
+                "opens": 3,
+                "audienceSizeTruncated": true
+              }
+            },
+            {
+              "campaignId": "c3",
+              "subject": "S c3",
+              "sentAtMs": 1700000200000,
+              "status": "sent",
+              "audience": "leads",
+              "stats": {
+                "sent": 200,
+                "recipients": 210,
+                "delivered": 190,
+                "uniqueOpens": 40,
+                "bounced": 10,
+                "complained": 2,
+                "unsubscribes": 1
+              }
+            },
+            {
+              "campaignId": "c4",
+              "subject": "S c4",
+              "sentAtMs": null,
+              "status": "canceled",
+              "audience": "members",
+              "stats": null
+            },
+            {
+              "campaignId": "c5",
+              "subject": "S c5",
+              "sentAtMs": 1700000300000,
+              "status": "sent",
+              "audience": "list",
+              "stats": {
+                "sent": 5
+              }
+            }
+          ],
+          true
+        ],
+        [
+          [
+            {
+              "campaignId": "c1",
+              "subject": "S c1",
+              "sentAtMs": 1700000000000,
+              "status": "sent",
+              "audience": "members",
+              "stats": {
+                "sent": 1000,
+                "recipients": 1100,
+                "delivered": 980,
+                "opens": 700,
+                "uniqueOpens": 420,
+                "clicks": 90,
+                "uniqueClicks": 60,
+                "bounced": 20,
+                "complained": 1,
+                "unsubscribes": 4,
+                "clickTracked": true
+              }
+            },
+            {
+              "campaignId": "c2",
+              "subject": "S c2",
+              "sentAtMs": 1700000100000,
+              "status": "sent",
+              "audience": "list",
+              "listId": "l2",
+              "listName": "",
+              "stats": {
+                "sent": 10,
+                "recipients": 12,
+                "delivered": 10,
+                "uniqueOpens": 5,
+                "uniqueClicks": 1,
+                "clickTracked": true
+              }
+            }
+          ]
+        ]
+      ]
     }
   }
 }

@@ -83,7 +83,7 @@ object NativePluginManifest {
         ),
         NativePluginManifestEntry(
             id = "data",
-            contributes = mapOf("screens" to listOf("data.datasets", "data.records", "data.schema"), "quickActions" to listOf("data.open"), "deepLinks" to listOf("data.page")),
+            contributes = mapOf("screens" to listOf("data.datasets", "data.records", "data.schema"), "quickActions" to listOf("data.open"), "deepLinks" to listOf("data.dataset-page", "data.page", "data.record-page")),
             register = ::registerDataNative,
         ),
         NativePluginManifestEntry(
@@ -98,7 +98,7 @@ object NativePluginManifest {
         ),
         NativePluginManifestEntry(
             id = "email",
-            contributes = mapOf("screens" to listOf("email.audiences", "email.import.consent", "email.import.existing", "email.list.transfer", "email.messages", "email.sending", "email.suppressions", "email.templates", "email.topics"), "quickActions" to listOf("email.open"), "deepLinks" to listOf("email.audiences-page", "email.list-page", "email.message-page", "email.messages-page", "email.page", "email.sending-page", "email.suppressions-page", "email.templates-page", "email.topics-page")),
+            contributes = mapOf("screens" to listOf("email.audiences", "email.consent-groups", "email.import.consent", "email.import.existing", "email.list.transfer", "email.messages", "email.sending", "email.sending-domain", "email.suppressions", "email.template", "email.templates", "email.topic", "email.topics"), "quickActions" to listOf("email.open"), "deepLinks" to listOf("email.audiences-page", "email.consent-groups-page", "email.list-edit-page", "email.list-page", "email.message-edit-page", "email.message-page", "email.messages-page", "email.page", "email.sending-domain-page", "email.sending-page", "email.site-suppressions-page", "email.suppressions-page", "email.template-page", "email.templates-page", "email.topic-page", "email.topics-page")),
             register = ::registerEmailNative,
         ),
         NativePluginManifestEntry(
@@ -153,7 +153,7 @@ object NativePluginManifest {
         ),
         NativePluginManifestEntry(
             id = "marketing",
-            contributes = mapOf("screens" to listOf("marketing.campaigns", "marketing.conversions", "marketing.experiments", "marketing.overlays", "marketing.overview", "marketing.staffOrgEmail", "marketing.staffOrgEmailSend"), "widgets" to listOf("marketing.last-campaign"), "quickActions" to listOf("marketing.open"), "deepLinks" to listOf("marketing.campaign-page", "marketing.campaigns-page", "marketing.conversions-page", "marketing.experiments-page", "marketing.overlays-page", "marketing.overview-page", "marketing.page")),
+            contributes = mapOf("screens" to listOf("marketing.campaigns", "marketing.conversions", "marketing.experiments", "marketing.overlays", "marketing.overview", "marketing.staffOrgEmail", "marketing.staffOrgEmailSend"), "widgets" to listOf("marketing.last-campaign"), "quickActions" to listOf("marketing.open"), "deepLinks" to listOf("marketing.campaign-conversions-page", "marketing.campaign-page", "marketing.campaigns-page", "marketing.conversions-page", "marketing.experiments-page", "marketing.overlays-page", "marketing.overview-page", "marketing.page")),
             register = ::registerMarketingNative,
         ),
         NativePluginManifestEntry(
@@ -218,7 +218,7 @@ object NativePluginManifest {
         ),
         NativePluginManifestEntry(
             id = "waivers",
-            contributes = mapOf("screens" to listOf("waivers.home", "waivers.paper", "waivers.share", "waivers.sign", "waivers.signature", "waivers.signatures", "waivers.signed", "waivers.waiver"), "widgets" to listOf("waivers.check-in-status"), "deepLinks" to listOf("waivers.home.link", "waivers.sign.link")),
+            contributes = mapOf("screens" to listOf("waivers.home", "waivers.paper", "waivers.share", "waivers.sign", "waivers.signature", "waivers.signatures", "waivers.signed", "waivers.waiver"), "widgets" to listOf("waivers.check-in-status"), "deepLinks" to listOf("waivers.home.link", "waivers.sign.link", "waivers.waiver.link", "waivers.waiver.link2")),
             register = ::registerWaiversNative,
         ),
         NativePluginManifestEntry(

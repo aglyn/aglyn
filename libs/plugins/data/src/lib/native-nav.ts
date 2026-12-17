@@ -68,4 +68,17 @@ export const NATIVE_NAV_ROWS: readonly NativeNavContribution[] = [
  */
 export const NATIVE_NAV_LINKS: readonly NativeLinkRoute[] = [
   { plugin: 'data', id: 'data.page', path: '/data', screen: 'data.datasets' },
+  // One dataset's tab (`/data/{id}`) and one record's page beneath it (AGL-4047's routes), at either scope.
+  {
+    plugin: 'data',
+    id: 'data.dataset-page',
+    path: '/data/:datasetId',
+    screen: 'data.datasets',
+  },
+  {
+    plugin: 'data',
+    id: 'data.record-page',
+    path: '/data/:datasetId/records/:record',
+    screen: 'data.records',
+  },
 ]

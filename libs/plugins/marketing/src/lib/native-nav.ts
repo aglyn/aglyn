@@ -76,4 +76,6 @@ export const NATIVE_NAV_LINKS: readonly NativeLinkRoute[] = [
   { plugin: 'marketing', id: 'marketing.overlays-page', path: '/marketing/overlays', screen: 'marketing.overlays' },
   { plugin: 'marketing', id: 'marketing.experiments-page', path: '/marketing/experiments', screen: 'marketing.experiments' },
   { plugin: 'marketing', id: 'marketing.campaign-page', path: '/marketing/campaigns/:campaign', screen: 'marketing.campaigns' },
+  // One campaign's credited conversions (`/marketing/conversions/{campaignId}`), the drill-down from its report.
+  { plugin: 'marketing', id: 'marketing.campaign-conversions-page', path: '/marketing/conversions/:campaign', screen: 'marketing.conversions' },
 ]
