@@ -23,9 +23,14 @@ registrar.
 
 ## The list {#the-list}
 
-Each row shows the domain, the **site** using it (or **Not connected**), its **status**,
-when it **expires or renews**, whether **auto-renew** is on, and its **price at
-renewal**. Click any column heading to sort by it. Click a row to open that domain.
+Each row shows the domain with its **status** beside it, the **site** using it (or **Not
+connected**), when it **expires or renews**, whether **auto-renew** is on, and its **price
+at renewal**. Click any column heading to sort by it. Click a row to open that domain.
+
+While a domain is on its way, a note over the list says so: a domain moving here from
+another registrar shows **Moving here** with about when it should arrive, and a new
+domain shows **Registering**. A transfer that didn't complete shows **Not completed**,
+with no renewal price.
 
 The two buttons in the top corner of the list are **Buy a domain**, which buys a new
 domain into your workspace (see [Buy a domain](buy-a-domain.md)), and **Transfer a domain
@@ -77,8 +82,8 @@ Then:
 
 A transfer takes **up to about 5 to 7 days**. Your current registrar may email you to
 approve it. The domain keeps its current DNS the whole time, so its website and email
-keep working. The domain's row shows **Moving here** until it arrives, and we email you
-when it does. If the transfer doesn't complete, the charge is refunded and we email you
+keep working. Until it arrives, a note over the list says it's moving here, and its row
+shows **Moving here** with about when it should arrive. We email you when it does. If the transfer doesn't complete, the charge is refunded and we email you
 why.
 
 Once it arrives, its DNS is still wherever it was before. To use it for a site, open it

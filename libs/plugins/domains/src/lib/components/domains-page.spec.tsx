@@ -18,8 +18,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { DOMAINS_API_ROUTES } from '../constants/bundle-common'
 import type { DomainRegistrationView } from '../model/registration'
-import DomainsPage, { domainStatus, renewsLine } from './domains-page.component'
-import { DomainsRequestError, type WorkspaceAnswer, type WorkspaceDomainRow } from './domains-api'
+import DomainsPage, { domainStatus, pendingBanner, renewalPriceLine, renewsLine } from './domains-page.component'
+import { DomainsRequestError, formatDay, type WorkspaceAnswer, type WorkspaceDomainRow } from './domains-api'
 import { swapNotice, transferStateSentence } from './bought-domain-panel.component'
 import { contactTakesEffectSentence } from './registrant-contact-section.component'
 
@@ -166,6 +166,8 @@ describe('the Domains page list', () => {
     expect(screen.getAllByText('Not connected')).toHaveLength(2)
     expect(screen.getByText('Moving here')).toBeTruthy()
     expect(screen.getByText('$25.99 a year')).toBeTruthy()
+    // A transfer on its way is announced over the list, not only in a toast.
+    expect(screen.getByRole('status').textContent).toMatch(/^moving\.com is moving here\./)
     fireEvent.click(screen.getByText('spare.com'))
     expect(push).toHaveBeenCalledWith('/test-org/domains/spare.com')
   })
@@ -181,7 +183,8 @@ describe('the Domains page list', () => {
     answer()
     render(page())
     await screen.findByText('testbakery.com')
-    for (const header of ['Domain', 'Site', 'Status', 'Expires or renews', 'Auto-renew', 'Price at renewal']) {
+    // The status chip sits beside the name in the Domain column (AGL-4328).
+    for (const header of ['Domain', 'Site', 'Expires or renews', 'Auto-renew', 'Price at renewal']) {
       const cell = screen.getByRole('columnheader', { name: new RegExp(header) })
       expect(cell.getAttribute('aria-sort')).not.toBeNull()
     }
@@ -305,7 +308,35 @@ describe('sentences', () => {
     expect(domainStatus({ ...ROWS[0], status: 'registering', origin: 'transfer-in' }).label).toBe('Starting transfer')
     expect(renewsLine(ROWS[0])).toMatch(/^Renews /)
     expect(renewsLine({ ...ROWS[0], autoRenew: false })).toMatch(/^Expires /)
-    expect(renewsLine(ROWS[2])).toBe('—')
+    expect(renewsLine({ ...ROWS[1], expiresAtMs: null })).toBe('—')
+  })
+
+  it('says a name on its way is moving, and about when it arrives (AGL-4328)', () => {
+    const startedAtMs = (ROWS[2] as WorkspaceDomainRow).transferStartedAtMs as number
+    expect(renewsLine(ROWS[2] as WorkspaceDomainRow)).toBe(
+      `Moving here, by about ${formatDay(startedAtMs + 7 * 24 * 60 * 60 * 1000)}`,
+    )
+    expect(renewsLine({ ...(ROWS[2] as WorkspaceDomainRow), transferStartedAtMs: null })).toBe('Moving here')
+    expect(renewsLine({ ...(ROWS[0] as WorkspaceDomainRow), status: 'registering', origin: 'purchase' })).toBe('Registering')
+  })
+
+  it('leaves the renewal price blank on a name that never arrived (AGL-4328)', () => {
+    expect(renewalPriceLine({ ...(ROWS[1] as WorkspaceDomainRow), status: 'refunded' })).toBe('—')
+    expect(renewalPriceLine({ ...(ROWS[1] as WorkspaceDomainRow), status: 'declined' })).toBe('—')
+    expect(renewalPriceLine(ROWS[1] as WorkspaceDomainRow)).toBe('$25.99 a year')
+  })
+
+  it('writes the pending banner for names on their way, and none otherwise (AGL-4328)', () => {
+    expect(pendingBanner([ROWS[0] as WorkspaceDomainRow])).toBeNull()
+    expect(pendingBanner(ROWS)).toBe(
+      'moving.com is moving here. It can take up to 5 to 7 days; approve it at your old registrar to finish sooner. We’ll email you when it arrives.',
+    )
+    const two = pendingBanner([
+      ROWS[2] as WorkspaceDomainRow,
+      { ...(ROWS[2] as WorkspaceDomainRow), domain: 'second.com', status: 'registering' },
+      { ...(ROWS[1] as WorkspaceDomainRow), domain: 'fresh.com', status: 'registering', origin: 'purchase' },
+    ])
+    expect(two).toMatch(/^moving\.com and second\.com are moving here\. .*each arrives\. fresh\.com is being registered\./)
   })
 
   it('says what is left after a move onto a site did not finish', () => {
