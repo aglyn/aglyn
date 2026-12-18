@@ -848,7 +848,12 @@
           "items": "data.billing.invoices",
           "primary": "{item.number|item.id}",
           "secondary": "{item.periodStart:date}",
-          "tertiary": [{ "text": "Refunded −{item.refundedCents:cents/item.currency}", "when": "item.refundedCents > 0" }],
+          "tertiary": [
+            {
+              "text": "Refunded −{item.refundedCents:cents/item.currency}",
+              "when": "item.refundedCents > 0"
+            }
+          ],
           "trailing": "{item.amountDueCents:cents/item.currency}",
           "badges": [
             {
@@ -901,8 +906,16 @@
           "trailing": "−{item.amountCents:cents/item.currency}",
           "icon": "arrow.uturn.backward.circle|undo",
           "badges": [
-            { "text": "Refund", "tone": "info", "when": "item.status == succeeded" },
-            { "text": "Refund pending", "tone": "warning", "when": "item.status != succeeded" }
+            {
+              "text": "Refund",
+              "tone": "info",
+              "when": "item.status == succeeded"
+            },
+            {
+              "text": "Refund pending",
+              "tone": "warning",
+              "when": "item.status != succeeded"
+            }
           ],
           "actions": [
             {
@@ -9249,7 +9262,7 @@
           {
             "key": "domain-transfer-in-failed",
             "name": "Domain transfer in failed",
-            "description": "Sent when a domain the workspace paid to move here could not be transferred, and the charge was refunded.",
+            "description": "Sent when a domain the workspace paid to move here could not be transferred: the hold on its card was released, or the charge refunded.",
             "deliveredBy": "resend",
             "editable": true
           },
