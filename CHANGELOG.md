@@ -9,6 +9,18 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.55.0 — 2026-12-18
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/1b51f6dcd...v1.55.0)
+
+### Added
+
+- **domains:** staff are alerted on every failed transfer in ([AGL-4314](https://linear.app/aglyn/issue/AGL-4314))
+
+### Fixed
+
+- **domains:** a transfer in the registrar refuses is never charged ([AGL-4316](https://linear.app/aglyn/issue/AGL-4316))
+
 ## v1.54.0 — 2026-12-17
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.53.0...v1.54.0)
