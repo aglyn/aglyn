@@ -81,6 +81,32 @@ export const DOMAINS_OPERATOR_ALERTS: readonly OperatorAlertDefinition[] = [
     defaultEnabled: true,
   },
   {
+    type: 'domains.transferFailed',
+    label: 'A domain transfer in failed (hold released or refunded)',
+    description:
+      'A workspace paid to move a domain here and the transfer failed: the registrar refused it (a wrong transfer code, a locked domain, too soon after its last move) or the losing registrar declined it (AGL-4314). The card hold was released (or, for a transfer that failed after the registrar took it, the charge refunded) and the owner was emailed the reason and what to do. Read the reason; if the owner may need a hand starting it again, reach out.',
+    tier: 'should',
+    category: 'ops',
+    title: 'Transfer in failed: {{domain}}',
+    body: 'The transfer of {{domain}} (workspace {{orgId}}) failed; its hold was released or its charge refunded ({{reason}}).',
+    delivery: 'immediate',
+    dedupeWindowMinutes: HOUR,
+    defaultEnabled: true,
+  },
+  {
+    type: 'domains.holdCaptureFailed',
+    label: 'A domain transfer’s card hold could not be captured',
+    description:
+      'A transfer in holds the card until the registrar accepts it, then takes the money (AGL-4316). The registrar accepted this one and Stripe would not capture the hold, so we are paying for a transfer the customer has not paid for. The sweep tries again every pass; if the hold has expired, charge the workspace from the staff org page or ask the owner to.',
+    tier: 'must',
+    category: 'billing',
+    title: 'Transfer hold not captured: {{domain}}',
+    body: 'The card hold for the transfer of {{domain}} (workspace {{orgId}}) could not be captured ({{reason}}).',
+    delivery: 'immediate',
+    dedupeWindowMinutes: DAY,
+    defaultEnabled: true,
+  },
+  {
     type: 'domains.renewalFailedAtRegistrar',
     label: 'A paid domain renewal was refused by the registrar',
     description:

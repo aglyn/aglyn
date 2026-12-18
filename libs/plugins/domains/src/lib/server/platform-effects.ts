@@ -30,7 +30,14 @@ import { sendDomainEmail } from './domain-emails'
 import type { LifecycleEffects } from './lifecycle'
 import { registrar } from './registrar'
 import { VERCEL_REGISTRAR } from './registrar-vercel'
-import { chargeDomain, refundInvoice } from './stripe'
+import {
+  captureDomainHold,
+  chargeDomain,
+  holdDomain,
+  refundInvoice,
+  releaseDomainHold,
+} from './stripe'
+import { transferPreflight } from './transfer-preflight'
 
 /*
  * The lifecycle's effects as the platform performs them (AGL-3962): the
@@ -69,9 +76,17 @@ export function platformEffects(): LifecycleEffects {
       if (!stripeCustomerId) {
         return { ok: false, invoiceId: null, paidCents: 0, code: 'no-customer' }
       }
-      return chargeDomain({ ...request, stripeCustomerId })
+      const { hold, ...charge } = request
+      // A transfer in is held, then captured once the registrar takes it
+      // (AGL-4316); everything else is charged at once.
+      return hold
+        ? holdDomain({ ...charge, stripeCustomerId })
+        : chargeDomain({ ...charge, stripeCustomerId })
     },
     refund: (invoiceId, reason) => refundInvoice(invoiceId, reason),
+    capture: (hold) => captureDomainHold(hold),
+    release: (hold) => releaseDomainHold(hold),
+    transferCheck: (domain) => transferPreflight(domain),
     async connect({ hostId, domain, actor, twin }) {
       const connected = await connectHostCustomDomain({
         hostId,
