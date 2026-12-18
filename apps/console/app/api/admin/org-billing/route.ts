@@ -28,6 +28,11 @@ import {
   describeStripePaymentMethod,
   selectSubscriptionPaymentMethod,
 } from '../../_lib/stripe-payment-method'
+import {
+  BILLING_HISTORY_STRIPE_VERSION,
+  invoiceRefundFields,
+  resolveInvoiceCharges,
+} from '@aglyn/aglyn/app-utils/billing-refunds'
 
 /**
  * Staff org billing detail (AGL-245): the org's Stripe invoice history
@@ -90,12 +95,20 @@ async function handler(request: Request): Promise<Response> {
       )
     }
     const headers = { Authorization: `Bearer ${stripeKey}` }
+    // The invoice list is pinned and expands each paying charge's refunds
+    // (AGL-4330): Stripe leaves a refunded invoice `paid`, and this table was
+    // the one an operator read before refunding again. Pinned because a
+    // newer default version has no `invoice.charge` to expand.
+    const invoiceHeaders = {
+      ...headers,
+      'Stripe-Version': BILLING_HISTORY_STRIPE_VERSION,
+    }
     const [invoicesResponse, customerResponse] = await Promise.all([
       fetch(
         `https://api.stripe.com/v1/invoices?customer=${encodeURIComponent(
           String(customerId),
-        )}&limit=24`,
-        { headers },
+        )}&limit=24&expand[]=data.charge.refunds`,
+        { headers: invoiceHeaders },
       ),
       fetch(
         `https://api.stripe.com/v1/customers/${encodeURIComponent(
@@ -129,8 +142,15 @@ async function handler(request: Request): Promise<Response> {
       )
     }
 
-    const invoices = Array.isArray(invoicesPayload?.data)
-      ? invoicesPayload.data.map((invoice: any) => ({
+    const listed = Array.isArray(invoicesPayload?.data) ? invoicesPayload.data : []
+    const charges = await resolveInvoiceCharges(listed, async (path) => {
+      const answer = await fetch(`https://api.stripe.com/v1/${path}`, {
+        headers: invoiceHeaders,
+      })
+      return answer.ok ? await answer.json() : null
+    })
+    const invoices = listed.length
+      ? listed.map((invoice: any) => ({
           id: invoice.id,
           number: invoice.number ?? null,
           status: invoice.status ?? null,
@@ -143,7 +163,12 @@ async function handler(request: Request): Promise<Response> {
           periodEnd: invoice.period_end
             ? new Date(invoice.period_end * 1000).toISOString()
             : null,
+          created: invoice.created
+            ? new Date(invoice.created * 1000).toISOString()
+            : null,
           hostedInvoiceUrl: invoice.hosted_invoice_url ?? null,
+          invoicePdf: invoice.invoice_pdf ?? null,
+          ...invoiceRefundFields(charges.get(invoice.id)),
         }))
       : []
     // AGL-940, second pass. The first fix made the DESCRIPTION type-agnostic

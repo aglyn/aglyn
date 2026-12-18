@@ -52,6 +52,14 @@ import {
   planInvoiceQuery,
 } from '../../../../../../utils/billing-invoice-query'
 import { stripeOtherModeInvoiceNotice } from '../../../../../../utils/stripe-mode-notice'
+import {
+  billingHistoryRows,
+  formatBillingMoney,
+  invoiceStatusChip,
+  refundStatusChip,
+  type BillingRefund,
+  type BillingRefundRow,
+} from '@aglyn/aglyn/app-utils/billing-refunds'
 
 /** One invoice as `/api/billing/invoices` serializes it. */
 interface InvoiceRow {
@@ -67,7 +75,21 @@ interface InvoiceRow {
   hostedInvoiceUrl: string | null
   invoicePdf: string | null
   receiptUrl: string | null
+  /** What the paying charge took, and what of it went back (AGL-4330). */
+  paidCents?: number
+  refundedCents?: number
+  refunds?: BillingRefund[]
 }
+
+/**
+ * A row of the history: an invoice, or a refund of one in its own row
+ * (AGL-4330). Stripe leaves a refunded invoice `paid`, so the refund is
+ * written out where the customer reads their payments.
+ */
+type HistoryRow = (InvoiceRow & { kind: 'invoice' }) | BillingRefundRow
+
+const rowStatusChip = (row: HistoryRow) =>
+  row.kind === 'refund' ? refundStatusChip(row) : invoiceStatusChip(row)
 
 /*
  * The history grid's Filters panel and quick search are asked of STRIPE
@@ -94,10 +116,10 @@ const INVOICE_GRID_COLUMNS = (): GridColDef[] =>
  * sorts. Documents is a set of links, not a value, and does not sort.
  */
 const INVOICE_PAGE_SORTS = {
-  number: (invoice: InvoiceRow) => invoice.number ?? invoice.id,
-  created: (invoice: InvoiceRow) => (invoice.created ? new Date(invoice.created) : null),
-  status: (invoice: InvoiceRow) => invoice.status,
-  totalCents: (invoice: InvoiceRow) => invoice.totalCents,
+  number: (row: HistoryRow) => row.number ?? row.id,
+  created: (row: HistoryRow) => (row.created ? new Date(row.created) : null),
+  status: (row: HistoryRow) => rowStatusChip(row).label,
+  totalCents: (row: HistoryRow) => row.totalCents,
 }
 const INVOICE_SORT_HEADERS = {
   number: 'Invoice',
@@ -106,50 +128,48 @@ const INVOICE_SORT_HEADERS = {
   totalCents: 'Amount',
 }
 const NO_QUERY_SORTS = [] as const
-const NO_INVOICES: InvoiceRow[] = []
+const NO_ROWS: HistoryRow[] = []
 
-const INVOICE_COLUMNS: GridColDef<InvoiceRow>[] = [
+const INVOICE_COLUMNS: GridColDef<HistoryRow>[] = [
   {
     field: 'number',
     headerName: 'Invoice',
     flex: 1,
     minWidth: 150,
-    valueGetter: (_value, invoice) => invoice.number ?? invoice.id,
+    valueGetter: (_value, row) =>
+      row.kind === 'refund'
+        ? `${row.number ?? row.invoiceId} refund`
+        : (row.number ?? row.id),
   },
   {
     field: 'created',
     headerName: 'Date',
     type: 'date',
     width: 130,
-    valueGetter: (_value, invoice) =>
-      invoice.created ? new Date(invoice.created) : null,
+    valueGetter: (_value, row) => (row.created ? new Date(row.created) : null),
     valueFormatter: (value: Date | null) => value?.toLocaleDateString() ?? '—',
   },
   {
     field: 'status',
     headerName: 'Status',
-    width: 140,
-    renderCell: ({ row: invoice }) => (
-      <Chip
-        label={invoice.status ?? '—'}
-        size="small"
-        variant="outlined"
-        color={
-          invoice.status === 'paid'
-            ? 'success'
-            : invoice.status === 'open'
-              ? 'warning'
-              : 'default'
-        }
-      />
-    ),
+    width: 220,
+    renderCell: ({ row }) => {
+      const chip = rowStatusChip(row)
+      return (
+        <Chip
+          label={chip.label}
+          size="small"
+          variant="outlined"
+          color={chip.color}
+        />
+      )
+    },
   },
   {
     field: 'totalCents',
     headerName: 'Amount',
     width: 150,
-    valueFormatter: (_value, invoice) =>
-      `$${(invoice.totalCents / 100).toFixed(2)} ${invoice.currency.toUpperCase()}`,
+    valueFormatter: (_value, row) => formatBillingMoney(row.totalCents, row.currency),
   },
   {
     field: 'documents',
@@ -159,35 +179,49 @@ const INVOICE_COLUMNS: GridColDef<InvoiceRow>[] = [
     align: 'right',
     headerAlign: 'right',
     sortable: false,
-    renderCell: ({ row: invoice }) => (
-      <Stack direction="row" spacing={1.5} sx={{ justifyContent: 'flex-end' }}>
-        {invoice.hostedInvoiceUrl ? (
-          <Link
-            href={invoice.hostedInvoiceUrl}
-            target="_blank"
-            rel="noreferrer"
-            variant="body2"
-          >
-            {'View'}
-          </Link>
-        ) : null}
-        {invoice.invoicePdf ? (
-          <Link href={invoice.invoicePdf} variant="body2">
-            {'PDF'}
-          </Link>
-        ) : null}
-        {invoice.receiptUrl ? (
-          <Link
-            href={invoice.receiptUrl}
-            target="_blank"
-            rel="noreferrer"
-            variant="body2"
-          >
-            {'Receipt'}
-          </Link>
-        ) : null}
-      </Stack>
-    ),
+    renderCell: ({ row }) =>
+      row.kind === 'refund' ? (
+        <Stack direction="row" spacing={1.5} sx={{ justifyContent: 'flex-end' }}>
+          {row.receiptUrl ? (
+            <Link
+              href={row.receiptUrl}
+              target="_blank"
+              rel="noreferrer"
+              variant="body2"
+            >
+              {'Refund receipt'}
+            </Link>
+          ) : null}
+        </Stack>
+      ) : (
+        <Stack direction="row" spacing={1.5} sx={{ justifyContent: 'flex-end' }}>
+          {row.hostedInvoiceUrl ? (
+            <Link
+              href={row.hostedInvoiceUrl}
+              target="_blank"
+              rel="noreferrer"
+              variant="body2"
+            >
+              {'View'}
+            </Link>
+          ) : null}
+          {row.invoicePdf ? (
+            <Link href={row.invoicePdf} variant="body2">
+              {'PDF'}
+            </Link>
+          ) : null}
+          {row.receiptUrl ? (
+            <Link
+              href={row.receiptUrl}
+              target="_blank"
+              rel="noreferrer"
+              variant="body2"
+            >
+              {'Receipt'}
+            </Link>
+          ) : null}
+        </Stack>
+      ),
   },
 ]
 
@@ -310,9 +344,14 @@ const BillingInvoicesSection: NextPageWithLayout<Record<string, never>> = () => 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgId, user, permissionsLoaded, invoiceParams])
   const invoiceColumns = useMemo(INVOICE_GRID_COLUMNS, [])
-  const columnSort = useListColumnSort<InvoiceRow>({
+  // Each refund gets its own row beside its invoice (AGL-4330).
+  const historyRows = useMemo(
+    () => (invoices ? billingHistoryRows(invoices) : NO_ROWS),
+    [invoices],
+  )
+  const columnSort = useListColumnSort<HistoryRow>({
     sorts: NO_QUERY_SORTS,
-    rows: invoices ?? NO_INVOICES,
+    rows: historyRows,
     pageSorts: INVOICE_PAGE_SORTS,
     headers: INVOICE_SORT_HEADERS,
   })
@@ -401,9 +440,9 @@ const BillingInvoicesSection: NextPageWithLayout<Record<string, never>> = () => 
                               />
                               <ListTable
                                 aria-label="Invoices"
-                                rows={columnSort.rows as InvoiceRow[]}
+                                rows={columnSort.rows as HistoryRow[]}
                                 columns={invoiceColumns}
-                                getRowId={(invoice: InvoiceRow) => invoice.id}
+                                getRowId={(row: HistoryRow) => row.id}
                                 // Every loaded invoice is on screen, and the
                                 // button below loads older ones: the history
                                 // grows rather than pages.

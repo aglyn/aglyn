@@ -804,6 +804,11 @@ invoices** reaches further back, and the filters above the table narrow what is 
 Marketplace purchases paid from your card on file are listed here too, each named after
 what was bought.
 
+A refunded invoice says so. Its status reads **Refunded**, or **Partly refunded** with
+the amount returned, and each refund has its own row under the invoice: the refund date,
+the amount as a negative, and a **Refund receipt** link. The invoice row keeps its PDF and
+the payment's **Receipt**, so you can download both the payment and the refund.
+
 ### Billing email {#billing-email}
 
 **Invoices are sent to the billing email**, along with receipts and — the one that
