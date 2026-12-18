@@ -29,6 +29,7 @@ const TYPE: Record<DomainAlertKind, string> = {
   disputed: 'domains.disputed',
   transferStuck: 'domains.transferStuck',
   transferFailed: 'domains.transferFailed',
+  holdCaptureFailed: 'domains.holdCaptureFailed',
   swapRollbackFailed: 'domains.swapRollbackFailed',
 }
 

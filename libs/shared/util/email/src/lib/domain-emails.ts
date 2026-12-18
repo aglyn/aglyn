@@ -347,7 +347,7 @@ export function domainSystemEmailTemplates(
       name: 'Domain transfer in failed',
       description:
         'Sent when a domain the workspace paid to move here could not be ' +
-        'transferred, and the charge was refunded.',
+        'transferred: the hold on its card was released, or the charge refunded.',
       deliveredBy: 'resend',
       defaultSubject: '{{domain.name}} couldn’t be moved here',
       mergeTokens: [t.domain, t.org, t.failure, t.refund, t.manageUrl],
