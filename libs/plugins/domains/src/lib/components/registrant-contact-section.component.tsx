@@ -36,6 +36,7 @@ import {
   formatDay,
   useDomainsFetch,
   type ContactAnswer,
+  type PublicRecordView,
 } from './domains-api'
 import {
   badFieldsSentence,
@@ -52,6 +53,22 @@ import {
  * date — it never claims the registrar has the change before then. ICANN's
  * email check is shown as last read.
  */
+
+/**
+ * What a public lookup shows, in a sentence (AGL-4318). The registrar has no
+ * privacy setting to offer, so this reports what anyone can see instead of
+ * promising anything.
+ */
+export function publicRecordSentence(view: PublicRecordView): string {
+  if (view.state === 'hidden') {
+    return 'Public lookups (WHOIS) of this domain don’t show your name or email. The registrar decides what they show; there’s no setting for it.'
+  }
+  if (view.state === 'shown') {
+    const what = view.shows.length === 2 ? 'name and email' : (view.shows[0] ?? 'details')
+    return `Public lookups (WHOIS) of this domain show your ${what}. The registrar decides what they show, and there’s no setting to hide it. To show a business name and email instead, edit the contact; the change goes out with the next renewal.`
+  }
+  return 'We couldn’t read this domain’s public record just now, so we can’t say what public lookups (WHOIS) show. Check again later.'
+}
 
 /** When an edited contact reaches the registrar, in a sentence. */
 export function contactTakesEffectSentence(answer: Pick<ContactAnswer, 'takesEffectAtMs' | 'autoRenew' | 'expiresAtMs'>): string {
@@ -82,6 +99,20 @@ export function RegistrantContactSection(props: RegistrantContactSectionProps) {
   const [badFields, setBadFields] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [publicRecord, setPublicRecord] = useState<PublicRecordView | null>(null)
+
+  useEffect(() => {
+    if (!editable) return
+    let live = true
+    request<{ publicRecord: PublicRecordView }>(DOMAINS_API_ROUTES.contact, {
+      query: { orgId, domain, publicRecord: '1' },
+    })
+      .then((answer) => live && setPublicRecord(answer.publicRecord))
+      .catch(() => live && setPublicRecord(null))
+    return () => {
+      live = false
+    }
+  }, [request, orgId, domain, editable])
 
   const load = useCallback(async () => {
     try {
@@ -160,6 +191,11 @@ export function RegistrantContactSection(props: RegistrantContactSectionProps) {
       {answer.verification && !answer.verification.verified ? (
         <Alert severity="warning">
           {`ICANN requires the registrant email to be confirmed${answer.verification.verifyByMs ? ` by ${formatDay(answer.verification.verifyByMs)}` : ''}. Open the registrar’s email sent to ${answer.verification.email ?? contact.email ?? 'the registrant'} and follow its link.`}
+        </Alert>
+      ) : null}
+      {publicRecord ? (
+        <Alert severity={publicRecord.state === 'shown' ? 'warning' : 'info'} aria-label="Privacy">
+          {publicRecordSentence(publicRecord)}
         </Alert>
       ) : null}
       {answer.rejectedAtMs ? (

@@ -127,3 +127,67 @@ describe('Use our nameservers', () => {
     expect(moveButton()).toBeNull()
   })
 })
+
+describe('Set up email (AGL-4319)', () => {
+  const WITH_MAIL = {
+    ...OURS,
+    records: [
+      { id: 'mx1', type: 'MX', name: '', value: 'mx.oldmail.example', ttl: 60, priority: 10, managed: false, editable: true },
+    ],
+  }
+
+  it('lists what it adds and replaces before anything is written', async () => {
+    answers(WITH_MAIL)
+    render(<DnsRecordsSection orgId="org-1" domain="testbakery.com" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Set up email' }))
+    expect(await screen.findByText('Mail server for testbakery.com: smtp.google.com')).toBeTruthy()
+    expect(screen.getByText(/mx\.oldmail\.example\) will be removed/)).toBeTruthy()
+    expect(posts()).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Add records' }))
+    await waitFor(() => expect(posts()).toHaveLength(1))
+    expect(JSON.parse(String((posts()[0]?.[2] as RequestInit).body))).toMatchObject({
+      action: 'email-setup',
+      provider: 'google-workspace',
+    })
+  })
+
+  it('waits for Microsoft 365’s mail server before it can add anything', async () => {
+    answers(OURS)
+    render(<DnsRecordsSection orgId="org-1" domain="testbakery.com" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Set up email' }))
+    fireEvent.click(await screen.findByLabelText('Microsoft 365'))
+    const add = screen.getByRole('button', { name: 'Add records' }) as HTMLButtonElement
+    expect(add.disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('Mail server address'), {
+      target: { value: 'testbakery-com.mail.protection.outlook.com' },
+    })
+    expect(add.disabled).toBe(false)
+    expect(screen.getByText('autodiscover.testbakery.com points to autodiscover.outlook.com')).toBeTruthy()
+  })
+})
+
+describe('Use other nameservers (AGL-4320)', () => {
+  it('sends the list only after the owner fills it in and confirms', async () => {
+    answers(OURS, { body: { ok: true, nameservers: ['ns1.otherhost.example', 'ns2.otherhost.example'] } })
+    render(<DnsRecordsSection orgId="org-1" domain="testbakery.com" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Use other nameservers' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Use these nameservers' }))
+    expect(await screen.findByText(/Enter at least 2 nameservers/)).toBeTruthy()
+    expect(posts()).toHaveLength(0)
+    fireEvent.change(screen.getByLabelText('Nameserver 1'), { target: { value: 'ns1.otherhost.example' } })
+    fireEvent.change(screen.getByLabelText('Nameserver 2'), { target: { value: 'ns2.otherhost.example' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Use these nameservers' }))
+    await waitFor(() => expect(posts()).toHaveLength(1))
+    expect(JSON.parse(String((posts()[0]?.[2] as RequestInit).body))).toMatchObject({
+      action: 'use-other-nameservers',
+      nameservers: ['ns1.otherhost.example', 'ns2.otherhost.example'],
+    })
+    expect(await screen.findByText(/is moving to ns1\.otherhost\.example, ns2\.otherhost\.example/)).toBeTruthy()
+  })
+
+  it('is offered for a name on another provider’s nameservers too', async () => {
+    answers(ELSEWHERE)
+    render(<DnsRecordsSection orgId="org-1" domain="testbakery.com" />)
+    expect(await screen.findByRole('button', { name: 'Use other nameservers' })).toBeTruthy()
+  })
+})

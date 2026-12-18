@@ -51,6 +51,14 @@ export function domainsSubprocessors(): PluginSubprocessorsAnswer {
           'ICANN’s registrant benefits and responsibilities page, linked from the purchase dialog (`ICANN_REGISTRANT_RIGHTS_URL` in `libs/plugins/domains/src/lib/components/purchase-dialog.component.tsx`) because a registrar must point a buyer at it. The buyer’s own browser opens it; no server of ours requests it.',
         dataReceived: 'Nothing from our servers. It is a plain link with no parameters.',
       },
+      {
+        host: 'data.iana.org',
+        disposition: 'not-a-subprocessor',
+        reason:
+          'IANA’s public list of each domain ending’s registration-data (RDAP) server (`IANA_RDAP_BOOTSTRAP` in `libs/plugins/domains/src/lib/server/public-record.ts`), read so a domain’s page can say what public lookups show about who registered it (AGL-4318). The registry and registrar servers it names are then asked for that one domain’s public record; Aglyn’s code names none of them. Requests go through `readConfiguredPublicUrl`.',
+        dataReceived:
+          'Nothing: a GET of a public file with no parameters. The registry and registrar servers receive only the domain name, which is already public; never an account, a site, a person or the registrant’s details, which are compared on our side.',
+      },
     ],
     uses: [
       {
