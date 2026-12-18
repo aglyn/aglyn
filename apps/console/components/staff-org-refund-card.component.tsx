@@ -17,12 +17,14 @@
 'use client'
 
 import { PLATFORM_BRAND_NAME } from '@aglyn/aglyn/app-utils/platform-brand'
+import { invoiceStatusChip } from '@aglyn/aglyn/app-utils/billing-refunds'
 import { CardDisplay, useConfirmationContext } from '@aglyn/shared-ui-jsx'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import { useUser } from '@aglyn/tenant-feature-instance'
 import {
   Alert,
   Button,
+  Chip,
   MenuItem,
   Stack,
   TableBody,
@@ -436,6 +438,7 @@ export default function StaffOrgRefundCard({
                 <TableRow>
                   <TableCell>{'Charge'}</TableCell>
                   <TableCell>{'Captured'}</TableCell>
+                  <TableCell>{'Status'}</TableCell>
                   <TableCell>{'Refundable'}</TableCell>
                   <TableCell>{'Stripe fee (kept)'}</TableCell>
                 </TableRow>
@@ -443,6 +446,12 @@ export default function StaffOrgRefundCard({
               <TableBody>
                 {visibleCharges.map((charge) => {
                   const left = remainingRefundableCents(charge)
+                  const chip = invoiceStatusChip({
+                    status: charge.paid ? 'paid' : null,
+                    paidCents: charge.amountCents,
+                    refundedCents: charge.refundedCents,
+                    currency: charge.currency,
+                  })
                   return (
                     <TableRow
                       key={charge.id}
@@ -465,6 +474,18 @@ export default function StaffOrgRefundCard({
                       </TableCell>
                       <TableCell>
                         {money(charge.amountCents, charge.currency)}
+                      </TableCell>
+                      <TableCell>
+                        {/*
+                          Paid, Refunded or Partly refunded, in the same
+                          chip as the Billing history beside it (AGL-4330).
+                        */}
+                        <Chip
+                          size="small"
+                          variant="outlined"
+                          label={chip.label}
+                          color={chip.color}
+                        />
                       </TableCell>
                       <TableCell>
                         {charge.disputed

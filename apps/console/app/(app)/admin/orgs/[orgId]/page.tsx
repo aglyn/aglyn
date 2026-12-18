@@ -113,6 +113,13 @@ import { isLiveSubscriptionStatus } from '@aglyn/aglyn/app-utils/org-billing-doc
 import { countManagerSeats, isStaffSeat } from '@aglyn/aglyn/app-utils/organizations'
 import { StaffSiteRowActions } from '../../../../../components/staff-site-row-actions.component'
 import StaffOrgRefundCard from '../../../../../components/staff-org-refund-card.component'
+import {
+  billingHistoryRows,
+  formatBillingMoney,
+  invoiceStatusChip,
+  refundStatusChip,
+  type BillingRefund,
+} from '@aglyn/aglyn/app-utils/billing-refunds'
 import StaffOrgContractCard from '../../../../../components/staff-org-contract-card.component'
 import StaffSiteCareMonthCard from '../../../../../components/site-care/staff-site-care-month-card.component'
 import StaffSiteCareProjectsCard from '../../../../../components/site-care/staff-site-care-projects-card.component'
@@ -375,8 +382,15 @@ const AdminOrgDetail: NextPageWithLayout<Record<string, never>> = () => {
       status: string | null
       amountDueCents: number
       currency: string
+      created?: string | null
       periodEnd: string | null
       hostedInvoiceUrl: string | null
+      invoicePdf?: string | null
+      receiptUrl?: string | null
+      /** What the paying charge took and what went back (AGL-4330). */
+      paidCents?: number
+      refundedCents?: number
+      refunds?: BillingRefund[]
     }>
     paymentMethod: {
       type: string | null
@@ -1875,42 +1889,117 @@ const AdminOrgDetail: NextPageWithLayout<Record<string, never>> = () => {
                               <StaffTableHead>
                                 <TableRow>
                                   <TableCell>{'Invoice'}</TableCell>
+                                  <TableCell>{'Date'}</TableCell>
                                   <TableCell>{'Status'}</TableCell>
                                   <TableCell>{'Amount'}</TableCell>
                                   <TableCell>{'Period end'}</TableCell>
+                                  <TableCell>{'Documents'}</TableCell>
                                 </TableRow>
                               </StaffTableHead>
                               <TableBody>
-                                {billing.invoices.map((invoice) => (
-                                  <TableRow key={invoice.id}>
-                                    <TableCell>
-                                      {invoice.hostedInvoiceUrl ? (
-                                        <a
-                                          href={invoice.hostedInvoiceUrl}
-                                          target="_blank"
-                                          rel="noreferrer"
-                                        >
-                                          {invoice.number ?? invoice.id}
-                                        </a>
-                                      ) : (
-                                        (invoice.number ?? invoice.id)
-                                      )}
-                                    </TableCell>
-                                    <TableCell>
-                                      {invoice.status ?? '—'}
-                                    </TableCell>
-                                    <TableCell>
-                                      {`$${(invoice.amountDueCents / 100).toFixed(2)} ${invoice.currency.toUpperCase()}`}
-                                    </TableCell>
-                                    <TableCell>
-                                      {invoice.periodEnd
-                                        ? new Date(
-                                            invoice.periodEnd,
-                                          ).toLocaleDateString()
-                                        : '—'}
-                                    </TableCell>
-                                  </TableRow>
-                                ))}
+                                {/*
+                                  Each refund is its own row under the
+                                  invoice it returned (AGL-4330): Stripe
+                                  leaves a refunded invoice `paid`, and this
+                                  is the table read before refunding again.
+                                */}
+                                {billingHistoryRows(
+                                  billing.invoices.map((invoice) => ({
+                                    ...invoice,
+                                    created: invoice.created ?? null,
+                                  })),
+                                ).map((row) => {
+                                  const chip =
+                                    row.kind === 'refund'
+                                      ? refundStatusChip(row)
+                                      : invoiceStatusChip(row)
+                                  return (
+                                    <TableRow key={row.id}>
+                                      <TableCell>
+                                        {row.kind === 'refund' ? (
+                                          `${row.number ?? row.invoiceId} refund`
+                                        ) : row.hostedInvoiceUrl ? (
+                                          <MuiLink
+                                            href={row.hostedInvoiceUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                          >
+                                            {row.number ?? row.id}
+                                          </MuiLink>
+                                        ) : (
+                                          (row.number ?? row.id)
+                                        )}
+                                      </TableCell>
+                                      <TableCell>
+                                        {row.created
+                                          ? new Date(
+                                              row.created,
+                                            ).toLocaleDateString()
+                                          : '—'}
+                                      </TableCell>
+                                      <TableCell>
+                                        <Chip
+                                          size="small"
+                                          variant="outlined"
+                                          color={chip.color}
+                                          label={chip.label}
+                                        />
+                                      </TableCell>
+                                      <TableCell>
+                                        {formatBillingMoney(
+                                          row.kind === 'refund'
+                                            ? row.totalCents
+                                            : row.amountDueCents,
+                                          row.currency,
+                                        )}
+                                      </TableCell>
+                                      <TableCell>
+                                        {row.kind === 'invoice' && row.periodEnd
+                                          ? new Date(
+                                              row.periodEnd,
+                                            ).toLocaleDateString()
+                                          : '—'}
+                                      </TableCell>
+                                      <TableCell>
+                                        <Stack direction="row" spacing={1.5}>
+                                          {row.kind === 'refund' ? (
+                                            row.receiptUrl ? (
+                                              <MuiLink
+                                                href={row.receiptUrl}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                variant="body2"
+                                              >
+                                                {'Refund receipt'}
+                                              </MuiLink>
+                                            ) : null
+                                          ) : (
+                                            <>
+                                              {row.invoicePdf ? (
+                                                <MuiLink
+                                                  href={row.invoicePdf}
+                                                  variant="body2"
+                                                >
+                                                  {'PDF'}
+                                                </MuiLink>
+                                              ) : null}
+                                              {row.receiptUrl ? (
+                                                <MuiLink
+                                                  href={row.receiptUrl}
+                                                  target="_blank"
+                                                  rel="noreferrer"
+                                                  variant="body2"
+                                                >
+                                                  {'Receipt'}
+                                                </MuiLink>
+                                              ) : null}
+                                            </>
+                                          )}
+                                        </Stack>
+                                      </TableCell>
+                                    </TableRow>
+                                  )
+                                })}
                               </TableBody>
                             </ScrollTable>
                           )}
