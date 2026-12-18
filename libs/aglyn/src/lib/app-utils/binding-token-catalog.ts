@@ -172,6 +172,81 @@ export const ENTRY_TOKEN_CATALOG: readonly BindingTokenCatalogEntry[] = [
     label: 'SEO description',
     description: 'Meta description; falls back to Excerpt.',
   },
+  /*
+    Event fields (AGL-4292), filled on an entry of a collection that publishes
+    events and blank on every other entry. They let an event template lay out
+    the dates, the venue, the prices and the registration button itself, so
+    the entry's body is free text.
+  */
+  {
+    token: '{{entry.eventDates}}',
+    label: 'Event dates',
+    description:
+      'When the event runs, e.g. "Sat, Mar 14, 2026, 9:00 AM – 5:00 PM", or ' +
+      'a range of days.',
+  },
+  {
+    token: '{{entry.eventStartDate}}',
+    label: 'Event start date',
+    description: 'The first day, e.g. "Sat, Mar 14, 2026".',
+  },
+  {
+    token: '{{entry.eventStartTime}}',
+    label: 'Event start time',
+    description: 'e.g. "9:00 AM"; blank for an all-day event.',
+  },
+  {
+    token: '{{entry.eventEndDate}}',
+    label: 'Event end date',
+    description: 'The last day; the start date for a one-day event.',
+  },
+  {
+    token: '{{entry.eventEndTime}}',
+    label: 'Event end time',
+    description: 'e.g. "5:00 PM"; blank when the entry gives none.',
+  },
+  {
+    token: '{{entry.eventStartIso}}',
+    label: 'Event start (machine)',
+    description:
+      'The start as an ISO date-time with its offset, for a field a ' +
+      'parser reads rather than a person.',
+  },
+  {
+    token: '{{entry.eventEndIso}}',
+    label: 'Event end (machine)',
+    description: 'The end as an ISO date-time with its offset.',
+  },
+  {
+    token: '{{entry.eventVenue}}',
+    label: 'Event venue',
+    description: 'The venue’s name.',
+  },
+  {
+    token: '{{entry.eventAddress}}',
+    label: 'Event address',
+    description: 'The venue’s address on one line.',
+  },
+  {
+    token: '{{entry.eventPrice}}',
+    label: 'Event prices',
+    description: 'Every price with its label, e.g. "Adult $20 · Kids $10".',
+  },
+  {
+    token: '{{entry.eventPriceFrom}}',
+    label: 'Event lowest price',
+    description: 'The lowest price, e.g. "$10", for a "From $10" line.',
+  },
+  {
+    token: '{{entry.eventRegistrationUrl}}',
+    label: 'Event registration link',
+    description: 'Where to register or buy tickets, for a button’s link.',
+  },
+  {
+    token: '{{entry.eventStatus}}',
+    label: 'Event status',
+    description: 'Scheduled, Postponed or Canceled.',
+  },
 ]
 
 /**

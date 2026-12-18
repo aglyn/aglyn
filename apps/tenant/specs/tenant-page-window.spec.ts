@@ -103,7 +103,12 @@ const EXCEPTIONS: Record<string, string> = {
 }
 
 /** The only files allowed to hold a page on a short window on purpose. */
-const RENDER_WINDOW_CAPS = ['libs/tenant/runtime/src/lib/get-layout-version.ts']
+const RENDER_WINDOW_CAPS = [
+  'libs/tenant/runtime/src/lib/get-layout-version.ts',
+  // A date-driven Collection Entries list (AGL-4292): held only until the
+  // next event on it ends, when it moves from Upcoming to Past.
+  'libs/tenant/runtime/src/lib/collection-event-window.ts',
+]
 
 function repoPath(file: string): string {
   return relative(ROOT, file).split(sep).join('/')
@@ -308,7 +313,7 @@ describe('the tenant page window is the long one (AGL-4121)', () => {
     expect(inRender).toEqual([])
   })
 
-  it('holds a page on a short window only where a schedule is pending', () => {
+  it('holds a page on a short window only where a schedule or an event boundary is pending', () => {
     const capping = files
       .filter(({ source }) => /\bcapRenderWindow\(/.test(source))
       .map(({ path }) => path)

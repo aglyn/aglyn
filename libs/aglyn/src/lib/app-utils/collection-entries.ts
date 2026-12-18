@@ -29,6 +29,12 @@ import {
   contentAuthorPageUrl,
   normalizeContentAuthorLinks,
 } from './content-authors'
+import {
+  type CollectionEntryEvent,
+  collectionEventTokens,
+  normalizeCollectionEventShow,
+  selectEventEntries,
+} from './collection-event'
 import { resolveNamedTokens } from './resolve-named-tokens'
 
 export * from './collection-entry-date'
@@ -128,6 +134,14 @@ export const COLLECTION_ENTRIES_NODE_ID_PREFIX = 'centry__'
 
 /** Hard bound on entries a single block renders, before `entriesLimit`. */
 export const COLLECTION_ENTRIES_MAX = 100
+
+/**
+ * How many events an Upcoming or Past list shows when its Entries limit is
+ * blank (AGL-4292). Event lists sit in footers, menus and sidebars, where a
+ * season of 30 races must not become 30 rows; a full schedule page sets its
+ * own limit, pages, or turns on Load more.
+ */
+export const COLLECTION_EVENT_LIST_DEFAULT_LIMIT = 5
 
 /**
  * Hard bound on the entries one READ of a collection returns (AGL-1516) — the
@@ -433,6 +447,13 @@ export interface CollectionEntryRecord {
    * post belongs to. Stamped by the same reader, for the same reason.
    */
   collectionName?: string
+  /**
+   * The event this entry IS, on an event collection (AGL-4292): its dates,
+   * venue, prices and registration link. Read through
+   * `normalizeCollectionEntryEvent`, never trusted raw. Absent on every
+   * article.
+   */
+  event?: CollectionEntryEvent | null
 }
 
 /** A collection's published entries, keyed for expansion by its slug. */
@@ -693,6 +714,11 @@ export function collectionEntryTokens(
     'entry.tags': meta.tags,
     'entry.seoTitle': entry.seoTitle || entry.title || '',
     'entry.seoDescription': entry.seoDescription || entry.excerpt || '',
+    // The event fields (AGL-4292) — dates, times, venue, prices, the
+    // registration link — so an event template lays them out and the body is
+    // free text. Every key is present and blank on an entry that is not an
+    // event, so a shared template never prints literal braces.
+    ...collectionEventTokens(entry.event, timeZone),
   }
 }
 
@@ -1317,6 +1343,11 @@ export function expandCollectionEntries<
   defaultSlug?: string,
   /** The site's zone (AGL-3237); UTC when a site has not named one. */
   timeZone?: string,
+  /**
+   * The instant date-driven blocks cut Upcoming from Past at (AGL-4292). One
+   * value per render, so every block on the page agrees.
+   */
+  now: number = Date.now(),
 ): Record<NodeId, N> {
   const containers = Object.entries(nodes).filter(
     ([, node]) => node?.componentId === COLLECTION_ENTRIES_COMPONENT_ID,
@@ -1340,11 +1371,20 @@ export function expandCollectionEntries<
     // empty collection; a category filter makes it reachable from any pill
     // whose category has no posts yet. Zero entries now means zero rows.
     if (!source) continue
+    const show = normalizeCollectionEventShow((container.props as any)?.show)
     const limitRaw = Number((container.props as any)?.entriesLimit)
+    // A blank limit on an Upcoming or Past list is the compact default
+    // (AGL-4292); everywhere else it is every entry, as it always was.
     const limit =
       Number.isFinite(limitRaw) && limitRaw > 0
-        ? Math.min(limitRaw, COLLECTION_ENTRIES_MAX)
-        : COLLECTION_ENTRIES_MAX
+        ? Math.min(Math.floor(limitRaw), COLLECTION_ENTRIES_MAX)
+        : show === 'upcoming' || show === 'past'
+          ? COLLECTION_EVENT_LIST_DEFAULT_LIMIT
+          : COLLECTION_ENTRIES_MAX
+    // Load more (AGL-4292): the block holds every entry (to the hard cap) and
+    // shows `limit` of them, revealing `limit` more per press. Only without
+    // `perPage`, whose pages are addresses of their own.
+    const loadMore = Boolean((container.props as any)?.loadMore)
 
     // Pagination (AGL-620): when `perPage` is set the block renders one page
     // window `[(page-1)*perPage, page*perPage)`; without it, the legacy
@@ -1402,9 +1442,20 @@ export function expandCollectionEntries<
     const filterTag = String(
       (container.props as any)?.filterTag ?? '',
     ).trim()
+    /*
+      Date-driven lists (AGL-4292): Upcoming, Past, or the Next upcoming event
+      alone, cut at `now` by each event's END — so a race moves from one list
+      to the other on its own the night it is over. Applied before the
+      category/tag filter and the page window, which then narrow THIS list.
+      Unset leaves the collection's own order untouched.
+    */
+    const dated =
+      show !== 'all'
+        ? selectEventEntries(source.entries, show, now, timeZone)
+        : source.entries
     const filtered =
       filterCategory || filterTag
-        ? source.entries.filter((entry) =>
+        ? dated.filter((entry) =>
             entryMatchesFilter(
               entry,
               {
@@ -1414,7 +1465,7 @@ export function expandCollectionEntries<
               source.categories,
             ),
           )
-        : source.entries
+        : dated
     // Whether the READ behind `source.entries` reached its own bound
     // (AGL-1516). Taken off the raw set, never off `filtered`: a block-level
     // category filter legitimately narrows a complete read, and a narrowed
@@ -1437,7 +1488,20 @@ export function expandCollectionEntries<
       ? []
       : perPage
         ? filtered.slice(pageStart, pageStart + perPage)
-        : filtered.slice(0, limit)
+        : loadMore
+          ? filtered.slice(0, COLLECTION_ENTRIES_MAX)
+          : filtered.slice(0, limit)
+    // What the component needs to page in place and to link to the whole list
+    // (AGL-4292). Stamped only when the author turned each on, so an untouched
+    // block's node stays byte-identical.
+    const footerProps: Record<string, unknown> = {
+      ...(loadMore && !perPage && windowed.length > limit
+        ? { loadMoreShown: limit, loadMoreGroup: templateIds.length }
+        : {}),
+      ...((container.props as any)?.seeAll && source.slug
+        ? { seeAllHref: `/${source.slug}` }
+        : {}),
+    }
 
     const childIds: NodeId[] = []
     windowed.forEach((entry, index) => {
@@ -1566,6 +1630,12 @@ export function expandCollectionEntries<
           nodes: childIds,
         }
       : { ...container, nodes: childIds }
+    if (Object.keys(footerProps).length) {
+      next[containerId] = {
+        ...next[containerId],
+        props: { ...(next[containerId].props as any), ...footerProps },
+      } as N
+    }
   }
   return next
 }

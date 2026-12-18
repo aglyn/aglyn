@@ -23,6 +23,11 @@ import {
   type HostVariable,
   resolveBindings,
 } from '@aglyn/aglyn/app-utils/variables'
+import { NEXT_EVENT_TOKEN_PATTERN } from '@aglyn/aglyn/app-utils/next-event-tokens'
+
+/** Whether a token names the next event of a collection (AGL-4292). */
+const isNextEventToken = (token: string) =>
+  new RegExp(`^${NEXT_EVENT_TOKEN_PATTERN.source}$`).test(token)
 
 /**
  * The fields of a bar or popup that hold copy: a bar's `text`, a popup's
@@ -87,6 +92,8 @@ export function overlayCopyTokensShownAsTyped(
   if (typeof text !== 'string' || !text.includes('{{')) return []
   const shown = new Set<string>()
   for (const token of text.match(ANY_TOKEN_PATTERN) ?? []) {
+    // The page fills these from the collection's next event (AGL-4292).
+    if (isNextEventToken(token)) continue
     if (resolveOverlayCopy(token, variables, host) === token) shown.add(token)
   }
   return [...shown]

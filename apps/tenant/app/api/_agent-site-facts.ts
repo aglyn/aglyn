@@ -30,6 +30,13 @@ import {
   withRenderCache,
 } from '@aglyn/tenant-data-admin/render-cache'
 import { getTemplateScreenRouting } from '@aglyn/tenant-runtime/template-screens'
+import { getPublishedCollectionSource } from '@aglyn/tenant-runtime/get-collection-content'
+import {
+  collectionEventTokens,
+  isEventSchemaType,
+  selectEventEntries,
+} from '@aglyn/aglyn/app-utils/collection-event'
+import { resolveSiteTimeZone } from '@aglyn/aglyn/app-utils/collection-entry-date'
 import {
   listPluginSitemapReaders,
   pluginSitemapReader,
@@ -53,7 +60,13 @@ export interface AgentSiteFacts {
    * Public content collections, list-slug first — only those with a published
    * entry, since one with none has no listing or feed yet (AGL-3101).
    */
-  collections: Array<{ slug: string; name?: string; entryCount?: number }>
+  collections: Array<{
+    slug: string
+    name?: string
+    entryCount?: number
+    /** An event collection's upcoming events (AGL-4292). */
+    upcomingEvents?: Array<{ title: string; slug: string; dates: string }>
+  }>
   /**
    * Pages a plugin serves one per record, grouped by base (AGL-3475) — read
    * from the same readers that list them in the sitemap, so the two files
@@ -68,6 +81,38 @@ export interface AgentSiteFacts {
   pages: Array<{ path: string; title?: string }>
   /** Whether the site serves `/search`. */
   hasSearch: boolean
+}
+
+/** Most upcoming events listed per event collection (AGL-4292). */
+const UPCOMING_EVENTS_LIMIT = 20
+
+/**
+ * An event collection's upcoming events, soonest first, with their dates
+ * (AGL-4292) — through the same cached collection read the pages list it
+ * from, so the file and the schedule page agree. Fails open to none: the
+ * collection's own link still stands.
+ */
+async function readUpcomingEvents(
+  host: AglynHost,
+  collectionSlug: string,
+): Promise<Array<{ title: string; slug: string; dates: string }>> {
+  try {
+    const source = await getPublishedCollectionSource({
+      hostId: host.$id,
+      collectionSlug,
+    })
+    const timeZone = resolveSiteTimeZone(undefined, host as { timeZone?: string })
+    return selectEventEntries(source.entries, 'upcoming', Date.now(), timeZone)
+      .slice(0, UPCOMING_EVENTS_LIMIT)
+      .map((entry) => ({
+        title: entry.title,
+        slug: entry.slug,
+        dates: collectionEventTokens(entry.event, timeZone)['entry.eventDates'],
+      }))
+  } catch (error) {
+    console.error('llms.txt: the upcoming events read failed', error)
+    return []
+  }
 }
 
 /** How many collections a site can advertise; the sitemap's own scan limit. */
@@ -142,7 +187,7 @@ export async function readAgentSiteFacts(host: AglynHost): Promise<AgentSiteFact
       try {
         const docs = await hostRef
           .collection('collections')
-          .select('slug', 'displayName', 'kind')
+          .select('slug', 'displayName', 'kind', 'schemaType')
           .limit(COLLECTION_SCAN_LIMIT)
           .get()
         const content = docs.docs.filter(
@@ -169,7 +214,18 @@ export async function readAgentSiteFacts(host: AglynHost): Promise<AgentSiteFact
                 .where('status', '==', 'published')
                 .count()
                 .get()
-              return { slug, name, entryCount: total.data().count }
+              const entryCount = total.data().count
+              const upcomingEvents =
+                entryCount > 0 &&
+                isEventSchemaType(docSnapshot.get('schemaType'))
+                  ? await readUpcomingEvents(host, slug)
+                  : []
+              return {
+                slug,
+                name,
+                entryCount,
+                ...(upcomingEvents.length ? { upcomingEvents } : {}),
+              }
             } catch {
               // A count is a nicety; the link is the point.
               return { slug, name }

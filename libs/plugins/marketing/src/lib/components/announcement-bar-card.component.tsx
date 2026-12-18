@@ -22,6 +22,7 @@ import {
   type HostAnnouncementBar,
   pluginDocsHelp,
 } from '@aglyn/aglyn'
+import { resolvePaletteVars } from '@aglyn/aglyn/app-utils/palette-sx'
 import { CardDisplay, useLoading } from '@aglyn/shared-ui-jsx'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import {
@@ -30,7 +31,6 @@ import {
   Button,
   Stack,
   Switch,
-  TextField,
   Typography,
 } from '@mui/material'
 import { doc } from 'firebase/firestore'
@@ -49,12 +49,11 @@ import {
   useHeldSave,
   useSeedEdits,
 } from '@aglyn/tenant-feature-instance/hooks/use-seed-edits'
+import AnnouncementBarFields, {
+  sampleNextEventText,
+} from './announcement-bar-fields.component'
 import OverlayStatsRow from './overlay-stats-row.component'
-import {
-  OVERLAY_COPY_HELPER_TEXT,
-  shownAsTypedHelperText,
-  useOverlayCopyEditor,
-} from './use-overlay-copy-editor'
+import { useOverlayCopyEditor } from './use-overlay-copy-editor'
 
 export interface AnnouncementBarCardProps {
   hostId: string
@@ -129,7 +128,6 @@ export function AnnouncementBarCard(props: AnnouncementBarCardProps) {
   const dirty =
     JSON.stringify({ ...draft, text: copy.stored(draft.text) }) !== savedKey
   const patch = (partial: Partial<HostAnnouncementBar>) => form.edit(partial)
-  const textShownAsTyped = copy.shownAsTyped(draft.text)
 
   const handleSave = async () => {
     const written = form.edits
@@ -172,6 +170,11 @@ export function AnnouncementBarCard(props: AnnouncementBarCardProps) {
                   backgroundColor: (draft.backgroundColor ?? '').trim(),
                   textColor: (draft.textColor ?? '').trim(),
                   dismissible: draft.dismissible !== false,
+                  // The next event it follows (AGL-4292), and what it says
+                  // while nothing is coming up; empty hides it until then.
+                  nextEventCollection: (draft.nextEventCollection ?? '').trim(),
+                  noEventText: (draft.noEventText ?? '').trim().slice(0, 300),
+                  noEventHref: (draft.noEventHref ?? '').trim(),
                 },
               }),
           })
@@ -237,48 +240,13 @@ export function AnnouncementBarCard(props: AnnouncementBarCardProps) {
                 : 'Hidden'}
             </Typography>
           </Stack>
-          <TextField
-            label="Text"
-            size="small"
-            value={copy.editable(draft.text)}
-            onChange={(event) =>
-              patch({ text: copy.stored(event.target.value) })
-            }
-            error={textShownAsTyped.length > 0}
-            helperText={
-              shownAsTypedHelperText(textShownAsTyped) ?? OVERLAY_COPY_HELPER_TEXT
-            }
-            multiline
-            fullWidth
+          <AnnouncementBarFields
+            hostId={hostId}
+            host={host}
+            value={draft}
+            onChange={patch}
+            copy={copy}
           />
-          <Stack useFlexGap direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
-            <TextField
-              label="Link (optional)"
-              size="small"
-              placeholder="/sale or https://…"
-              value={draft.href ?? ''}
-              onChange={(event) => patch({ href: event.target.value })}
-              sx={{ flex: 1, minWidth: 200 }}
-            />
-            <TextField
-              label="Background"
-              size="small"
-              placeholder="#111827"
-              value={draft.backgroundColor ?? ''}
-              onChange={(event) =>
-                patch({ backgroundColor: event.target.value })
-              }
-              sx={{ width: 120 }}
-            />
-            <TextField
-              label="Text color"
-              size="small"
-              placeholder="#ffffff"
-              value={draft.textColor ?? ''}
-              onChange={(event) => patch({ textColor: event.target.value })}
-              sx={{ width: 120 }}
-            />
-          </Stack>
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             <Switch
               checked={draft.dismissible !== false}
@@ -298,11 +266,16 @@ export function AnnouncementBarCard(props: AnnouncementBarCardProps) {
                 borderRadius: 1,
                 textAlign: 'center',
                 fontSize: 14,
-                color: draft.textColor || '#fff',
-                backgroundColor: draft.backgroundColor || '#111827',
+                // A theme colour previews as the site's own colour (its stored
+                // fallback), never as the console's palette of the same name.
+                color: resolvePaletteVars(draft.textColor || '#fff', undefined),
+                backgroundColor: resolvePaletteVars(
+                  draft.backgroundColor || '#111827',
+                  undefined,
+                ),
               }}
             >
-              {copy.preview(draft.text)}
+              {copy.preview(sampleNextEventText(draft.text))}
             </Box>
           ) : null}
           <Button

@@ -115,6 +115,8 @@ describe('template subjects (AGL-2909)', () => {
       '{{entry.collectionUrl}}',
       '{{entry.coverImage}}',
       '{{entry.coverVideo}}',
+      // An event entry's registration link (AGL-4292).
+      '{{entry.eventRegistrationUrl}}',
       '{{pagination.prevUrl}}',
       '{{pagination.nextUrl}}',
     ])

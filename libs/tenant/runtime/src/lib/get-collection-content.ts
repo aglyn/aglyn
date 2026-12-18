@@ -18,6 +18,7 @@
 import {
   AUTHORS_MAX_PER_HOST,
   type CollectionCategory,
+  type CollectionEntryEvent,
   collectionCategorySlug,
   checkEntitlement,
   COLLECTION_SOURCE_MAX,
@@ -26,6 +27,7 @@ import {
   type ContentAuthorRecord,
   entryMatchesCategoryRoute,
   hostCollectionKind,
+  normalizeCollectionEntryEvent,
   normalizeContentAuthor,
   normalizeContentSchemaType,
   resolveCollectionCategoryBySlug,
@@ -113,6 +115,13 @@ export interface CollectionEntrySummary {
   /** `og:image:alt` for the cover (AGL-2417); travels WITH `coverImage`. */
   coverImageAlt?: string
   /**
+   * The share card's own picture (AGL-4292), ahead of the cover in the head;
+   * absent shares the cover.
+   */
+  shareImage?: string
+  /** `og:image:alt` for {@link shareImage}; travels WITH it. */
+  shareImageAlt?: string
+  /**
    * The featured video (AGL-2956): a media reference or a URL, a hosted
    * player's link included, in the shape `coverImage` is. See
    * `CollectionEntryRecord.coverVideo`.
@@ -154,6 +163,12 @@ export interface CollectionEntrySummary {
   collectionSlug?: string
   /** The display name of {@link collectionSlug}. */
   collectionName?: string
+  /**
+   * The event this entry is, on an event collection (AGL-4292), sanitized by
+   * `normalizeCollectionEntryEvent`. Absent when the entry names no start
+   * date — every article.
+   */
+  event?: CollectionEntryEvent
 }
 
 /** Entry-doc fields shared by the list and single-entry mappers (AGL-582). */
@@ -164,6 +179,8 @@ function mapEntryFields(
   | 'excerpt'
   | 'coverImage'
   | 'coverImageAlt'
+  | 'shareImage'
+  | 'shareImageAlt'
   | 'coverVideo'
   | 'coverVideoDuration'
   | 'seoTitle'
@@ -174,11 +191,17 @@ function mapEntryFields(
   | 'category'
   | 'tags'
   | 'updatedAt'
+  | 'event'
 > {
   const coverVideoDuration = collectionEntryVideoDurationSeconds(
     value['coverVideoDuration'],
   )
+  // Sanitized here, at the one hop every reader crosses (AGL-4292), so a
+  // malformed stored date can reach neither a list's Upcoming/Past cut nor
+  // the page's JSON-LD.
+  const event = normalizeCollectionEntryEvent(value['event'])
   return {
+    ...(event ? { event } : {}),
     excerpt: value['excerpt'] ?? '',
     // The byline was DECLARED on `CollectionEntrySummary` (AGL-686) and
     // mapped by nobody, so `entry.authorName` was `undefined` on every entry
@@ -192,6 +215,8 @@ function mapEntryFields(
     authorId: value['authorId'] ?? '',
     coverImage: value['coverImage'] ?? '',
     coverImageAlt: value['coverImageAlt'] ?? '',
+    shareImage: value['shareImage'] ?? '',
+    shareImageAlt: value['shareImageAlt'] ?? '',
     // Here, where both read paths pick it up, so a list card and the routed
     // entry page can each bind the featured video (AGL-2956).
     coverVideo: value['coverVideo'] ?? '',
@@ -817,6 +842,8 @@ const LIVE_ENTRY_FIELDS = [
   'authorId',
   'coverImage',
   'coverImageAlt',
+  'shareImage',
+  'shareImageAlt',
   'coverVideo',
   'coverVideoDuration',
   'seoTitle',
@@ -825,6 +852,9 @@ const LIVE_ENTRY_FIELDS = [
   'category',
   'tags',
   'updatedAt',
+  // The event map (AGL-4292): a date-driven list cuts Upcoming from Past on
+  // it, so a listing read without it would show every event as neither.
+  'event',
 ] as const
 
 /**

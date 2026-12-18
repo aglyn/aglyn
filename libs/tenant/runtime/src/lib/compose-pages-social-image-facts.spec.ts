@@ -66,6 +66,7 @@ const TEMPLATE_CARD = 'media:host-1/template-card'
 const HOST_CARD = 'media:host-1/host-card'
 const AUTHOR_CARD = 'media:host-1/author-card'
 const PORTRAIT = 'media:host-1/portrait'
+const SHARE = 'media:host-1/share-poster'
 
 /** What each asset's document records after a replace. */
 const DAM: Record<string, { width: number; height: number }> = {
@@ -74,6 +75,7 @@ const DAM: Record<string, { width: number; height: number }> = {
   [HOST_CARD]: { width: 1600, height: 900 },
   [AUTHOR_CARD]: { width: 1200, height: 628 },
   [PORTRAIT]: { width: 512, height: 512 },
+  [SHARE]: { width: 1200, height: 630 },
 }
 
 /**
@@ -163,6 +165,20 @@ describe('a collection page composed through its template (AGL-2850)', () => {
       [TEMPLATE_CARD]: DAM[TEMPLATE_CARD],
       [HOST_CARD]: DAM[HOST_CARD],
     })
+  })
+
+  it("hands over the entry's own share image ahead of its cover (AGL-4292)", async () => {
+    await composeCollectionTemplatePage({
+      hostId: 'host-1',
+      host: HOST,
+      content: collectionContent({ entry: { ...ENTRY, shareImage: SHARE } as never }),
+    })
+    expect(imagesHandedTo(composeScreenNodesMock)).toEqual([
+      SHARE,
+      COVER,
+      TEMPLATE_CARD,
+      HOST_CARD,
+    ])
   })
 
   it("hands over the template's image and the site default on a listing", async () => {
