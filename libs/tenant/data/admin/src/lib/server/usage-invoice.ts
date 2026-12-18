@@ -124,6 +124,12 @@ export interface OrgUsageInvoiceRequest {
    * provisioning route.
    */
   idempotencyKey: string
+  /**
+   * `false` stops at the finalized invoice and does not pay it: the caller
+   * collects it another way (a card hold captured later, AGL-4316) and the
+   * result is `ok` with nothing paid. Omitted, the invoice is paid here.
+   */
+  collect?: boolean
 }
 
 /** What became of the attempt. */
@@ -371,6 +377,16 @@ export async function chargeOrgUsageInvoice(
       error:
         `The usage invoice finalized at ${totalCents} cents for a ` +
         `${amountCents}-cent line, so the line did not reach it`,
+    }
+  }
+
+  if (request.collect === false) {
+    return {
+      ...empty,
+      ok: true,
+      invoiceId,
+      status: String(finalized.body?.['status'] ?? 'open'),
+      totalCents,
     }
   }
 
