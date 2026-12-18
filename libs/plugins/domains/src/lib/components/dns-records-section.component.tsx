@@ -50,6 +50,8 @@ import {
   type DnsRecordView,
 } from '../model/dns-records'
 import { DomainsRequestError, useDomainsFetch, type DnsAnswer } from './domains-api'
+import { EmailSetupDialog } from './email-setup-dialog.component'
+import { OtherNameserversDialog } from './other-nameservers-dialog.component'
 
 /*
  * DNS RECORDS (AGL-4040), for a name on our nameservers: the list, each
@@ -91,6 +93,8 @@ export function valueLabel(type: DnsEditableType): string {
       return 'Points to (host name)'
     case 'MX':
       return 'Mail server'
+    case 'NS':
+      return 'Nameserver (host name)'
     case 'SRV':
       return 'Target host'
     case 'CAA':
@@ -136,6 +140,10 @@ export function DnsRecordsSection(props: DnsRecordsSectionProps) {
   const [moveError, setMoveError] = useState<string | null>(null)
   /** Set once the registrar took the change; the new nameservers take a while to show. */
   const [moved, setMoved] = useState(false)
+  const [settingUpEmail, setSettingUpEmail] = useState(false)
+  const [choosingOther, setChoosingOther] = useState(false)
+  /** Set once the registrar took another provider's nameservers (AGL-4320). */
+  const [movedElsewhere, setMovedElsewhere] = useState<string[] | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -269,6 +277,28 @@ export function DnsRecordsSection(props: DnsRecordsSectionProps) {
   if (loadError) return <Alert severity="warning">{loadError}</Alert>
   if (!answer) return null
 
+  const otherNameservers = (
+    <OtherNameserversDialog
+      open={choosingOther}
+      orgId={orgId}
+      domain={domain}
+      siteConnected={answer.siteConnected}
+      ours={answer.ours}
+      onClose={() => setChoosingOther(false)}
+      onDone={(nameservers) => {
+        setChoosingOther(false)
+        setMovedElsewhere(nameservers)
+        setMoved(false)
+        void load()
+      }}
+    />
+  )
+  const movedElsewhereNote = movedElsewhere ? (
+    <Alert severity="success">
+      {`${domain} is moving to ${movedElsewhere.join(', ')}. It can take up to 48 hours to reach everyone. From then on its records are edited at that provider.`}
+    </Alert>
+  ) : null
+
   if (!answer.ours) {
     const current = answer.nameservers.length ? answer.nameservers.join(', ') : 'another provider’s nameservers'
     const moving = moved || Boolean(answer.moving)
@@ -279,18 +309,25 @@ export function DnsRecordsSection(props: DnsRecordsSectionProps) {
             {'DNS records'}
           </Typography>
           {moving ? null : (
-            <Button
-              size="small"
-              variant="outlined"
-              onClick={() => {
-                setMoveError(null)
-                setConfirmingMove(true)
-              }}
-            >
-              {`Use ${PLATFORM_BRAND_NAME}’s nameservers`}
-            </Button>
+            <Stack direction="row" spacing={1}>
+              <Button size="small" onClick={() => setChoosingOther(true)}>
+                {'Use other nameservers'}
+              </Button>
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => {
+                  setMoveError(null)
+                  setConfirmingMove(true)
+                }}
+              >
+                {`Use ${PLATFORM_BRAND_NAME}’s nameservers`}
+              </Button>
+            </Stack>
           )}
         </Stack>
+        {movedElsewhereNote}
+        {otherNameservers}
         {moving ? (
           <Alert severity="success">
             {`${domain} is moving to ${PLATFORM_BRAND_NAME}’s nameservers. It can take up to 48 hours to reach everyone. Its records can be edited here once it has.`}
@@ -350,10 +387,32 @@ export function DnsRecordsSection(props: DnsRecordsSectionProps) {
         <Typography variant="subtitle1" component="h3">
           {'DNS records'}
         </Typography>
-        <Button size="small" variant="outlined" onClick={() => open(null)}>
-          {'Add record'}
-        </Button>
+        <Stack direction="row" spacing={1}>
+          <Button size="small" onClick={() => setChoosingOther(true)}>
+            {'Use other nameservers'}
+          </Button>
+          <Button size="small" onClick={() => setSettingUpEmail(true)}>
+            {'Set up email'}
+          </Button>
+          <Button size="small" variant="outlined" onClick={() => open(null)}>
+            {'Add record'}
+          </Button>
+        </Stack>
       </Stack>
+      {movedElsewhereNote}
+      {otherNameservers}
+      <EmailSetupDialog
+        open={settingUpEmail}
+        orgId={orgId}
+        domain={domain}
+        records={answer.records}
+        onClose={() => setSettingUpEmail(false)}
+        onRecordsChanged={() => void load()}
+        onDone={() => {
+          setSettingUpEmail(false)
+          void load()
+        }}
+      />
       {answer.siteConnected ? (
         <Typography variant="body2" color="text.secondary">
           {`Records marked ${MANAGED_LABEL} are how visitors reach your site at this domain and keep its security certificate working, so they can’t be changed here.`}
@@ -401,7 +460,9 @@ export function DnsRecordsSection(props: DnsRecordsSectionProps) {
                 helperText={
                   record.type === 'CNAME'
                     ? 'The subdomain, like shop or blog.'
-                    : 'Leave empty for the domain itself, or enter a subdomain like shop.'
+                    : record.type === 'NS'
+                      ? 'The subdomain to hand over, like help. Add one record for each nameserver the other provider gives you.'
+                      : 'Leave empty for the domain itself, or enter a subdomain like shop.'
                 }
                 slotProps={{
                   input: { endAdornment: <InputAdornment position="end">{`.${domain}`}</InputAdornment> },

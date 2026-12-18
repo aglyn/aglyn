@@ -1,7 +1,7 @@
 ---
 sidebar_position: 1.6
 title: Manage your domains
-description: See every domain your workspace holds on its Domains page, connect any of them to any site, move a domain here from another registrar, and edit its contact and DNS records.
+description: See every domain your workspace holds on its Domains page, connect any of them to any site, move a domain here from another registrar, edit its contact and DNS records, set up email, and choose its nameservers.
 ---
 
 import { PdfGuideCard } from '@site/src/components/PdfGuides';
@@ -39,8 +39,8 @@ A domain's page has everything you can do with it:
   [Buy a domain](buy-a-domain.md#renewals).
 - **Connect to a site**, **Move to another site** and **Disconnect**.
 - **Move to another registrar**, which shows its transfer code.
-- Its **registrant contact**.
-- Its **DNS records**.
+- Its **registrant contact**, and what public lookups (WHOIS) show about it.
+- Its **DNS records**, **Set up email**, and its **nameservers**.
 
 ## Connect a domain to a site {#connect}
 
@@ -101,6 +101,22 @@ only when you renew the domain.
 The page also shows whether the registrant email has been **confirmed with ICANN**. If it
 hasn't, it shows the date it must be confirmed by.
 
+### What public lookups show {#privacy}
+
+Anyone can look up who a domain is registered to (a WHOIS or RDAP lookup). Under the
+contact, the page checks the domain's public record and tells you whether it shows your
+name or email:
+
+- **Don't show your name or email**: your details are hidden in public lookups.
+- **Show your name** (or email): anyone who looks the domain up can see it. The registrar
+  decides what public lookups show, and there's no setting to hide it here. To show a
+  business name and email instead, press **Edit contact**; the change goes out with the
+  next renewal.
+- **Couldn't read the public record**: the lookup didn't answer just then. Check again
+  later.
+
+Only the domain name is sent to make the check.
+
 ## DNS records {#dns}
 
 DNS records tell the internet where your domain's website, email and other services
@@ -111,10 +127,33 @@ bought here does.
   for the domain itself, or enter a subdomain like `shop`), the value, and any fields
   that type needs, such as **Priority** for a mail server.
 - Click a record to change or delete it.
+- To hand a subdomain to another DNS provider (for example `help` for a help-desk
+  service), add an **NS** record for that subdomain for each nameserver the provider
+  gives you. NS records can't be added for the domain itself; use
+  [Use other nameservers](#nameservers) for that.
 - Records marked **Managed by Aglyn** are how visitors reach your site at this domain
   and keep its security certificate working: the address records for the domain itself
   and `www`, and any CAA records. They can't be changed here, and a new one can't be
   added over them. Disconnect the domain from its site first if you need to.
+
+### Set up email {#email}
+
+To receive email at your domain with **Google Workspace** or **Microsoft 365**:
+
+1. In **DNS records**, press **Set up email**.
+2. Pick your provider. For Microsoft 365, copy the mail server address from the MX
+   record on Microsoft 365's domain setup page ("Points to address") into **Mail server
+   address**.
+3. The dialog lists every record it adds. If the domain already has mail servers, it
+   names them: they're removed, so mail goes to the new provider only. If the domain
+   already has a sender policy (SPF) record, it's kept, because a domain can have only
+   one; edit it to add your new provider.
+4. Press **Add records**.
+
+Your provider may also ask for a verification record that's unique to your account.
+Copy it from the provider's setup page and add it with **Add record**.
+
+### Nameservers {#nameservers}
 
 If a domain uses another provider's nameservers (common for a domain you just
 transferred in), the page names them and explains that its records are edited there.
@@ -122,6 +161,12 @@ To edit them here instead, a workspace owner or admin can press **Use Aglyn's
 nameservers** and confirm. Records kept at the old provider stop applying, such as
 email (MX) records, so note the ones you need first and add them again under **DNS
 records** afterwards. The change can take up to 48 hours to reach everyone.
+
+To keep the domain's DNS at another provider instead, press **Use other nameservers**,
+enter the nameservers that provider gives you (at least two), and confirm. Add the
+records you need at the new provider first: records kept here stop applying, and a site
+the domain serves keeps loading only if the new provider points the domain at it. You
+can come back to Aglyn's nameservers at any time.
 
 ## Move a domain to another registrar {#transfer-out}
 
