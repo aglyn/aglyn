@@ -9205,7 +9205,7 @@
           {
             "key": "domain-transfer-in-failed",
             "name": "Domain transfer in failed",
-            "description": "Sent when a domain the workspace paid to move here could not be transferred, and the charge was refunded.",
+            "description": "Sent when a domain the workspace paid to move here could not be transferred: the hold on its card was released, or the charge refunded.",
             "deliveredBy": "resend",
             "editable": true
           },
