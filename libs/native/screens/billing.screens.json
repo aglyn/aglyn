@@ -755,21 +755,58 @@
         },
         {
           "type": "list",
+          "title": "Refunds",
+          "when": "data.invoices.invoices.*.refundedCents > 0",
+          "items": "data.invoices.invoices",
+          "flatten": "refunds",
+          "primary": "Refund · {item.$parent.number|item.$parent.id}",
+          "secondary": "{item.created:date}",
+          "trailing": "−{item.amountCents:cents/item.currency}",
+          "icon": "arrow.uturn.backward.circle|undo",
+          "badges": [
+            { "text": "Refund", "tone": "info", "when": "item.status == succeeded" },
+            { "text": "Refund pending", "tone": "warning", "when": "item.status != succeeded" }
+          ],
+          "actions": [
+            {
+              "id": "refundReceipt",
+              "label": "Refund receipt",
+              "icon": "doc.plaintext|receipt",
+              "when": "item.receiptUrl",
+              "link": "{item.receiptUrl}"
+            }
+          ]
+        },
+        {
+          "type": "list",
           "load": "invoices",
           "items": "data.invoices.invoices",
           "primary": "{item.number|item.id}",
           "secondary": "{item.created:date}",
+          "tertiary": [{ "text": "Refunded −{item.refundedCents:cents/item.currency}", "when": "item.refundedCents > 0" }],
           "trailing": "{item.totalCents:cents/item.currency}",
           "columns": [
             { "id": "invoice", "label": "Invoice", "value": "{item.number|item.id}", "always": true, "sort": { "page": "item.number" } },
             { "id": "date", "label": "Date", "value": "{item.created:date}", "show": false, "sort": { "page": "item.created", "type": "number", "first": "desc" } },
             { "id": "total", "label": "Total", "value": "{item.totalCents:cents/item.currency}", "show": false, "sort": { "page": "item.totalCents", "type": "number", "first": "desc" } },
-            { "id": "status", "label": "Status", "value": "{item.status:title}", "show": false, "sort": { "page": "item.status" } }
+            { "id": "status", "label": "Status", "value": "{item.status:title}", "show": false, "sort": { "page": "item.status" } },
+            { "id": "refunded", "label": "Refunded", "value": "{item.refundedCents:cents/item.currency}", "show": false, "sort": { "page": "item.refundedCents", "type": "number", "first": "desc" } }
           ],
           "icon": "doc.text|receipt_long",
           "badges": [
             {
+              "text": "Refunded",
+              "tone": "error",
+              "when": "item.refundedCents > 0 && item.paidCents <= 0 || item.refundedCents > 0 && item.refundedCents >= @item.paidCents"
+            },
+            {
+              "text": "Partly refunded · {item.refundedCents:cents/item.currency}",
+              "tone": "warning",
+              "when": "item.refundedCents > 0 && item.paidCents > 0 && item.refundedCents < @item.paidCents"
+            },
+            {
               "text": "{item.status:title}",
+              "when": "!item.refundedCents",
               "tones": {
                 "Paid": "success",
                 "Open": "warning",
@@ -805,7 +842,14 @@
               "id": "receipt",
               "label": "Receipt",
               "icon": "doc.plaintext|receipt",
-              "when": "item.receiptUrl",
+              "when": "item.receiptUrl && !item.refundedCents",
+              "link": "{item.receiptUrl}"
+            },
+            {
+              "id": "refundReceipt",
+              "label": "Refund receipt",
+              "icon": "doc.plaintext|receipt",
+              "when": "item.receiptUrl && item.refundedCents > 0",
               "link": "{item.receiptUrl}"
             }
           ],

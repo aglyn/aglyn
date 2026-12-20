@@ -186,6 +186,24 @@ describe('charging a usage invoice', () => {
     }
   })
 
+  it('stops at the finalized invoice when the caller collects it itself (AGL-4316)', async () => {
+    const { calls, fetchImpl } = recorder(PAID)
+    const result = await chargeOrgUsageInvoice(
+      { ...REQUEST, collect: false },
+      { secretKey: 'sk_test_x', fetchImpl },
+    )
+    expect(calls.map((call) => call.url).some((url) => url.endsWith('/pay'))).toBe(false)
+    expect(result).toEqual({
+      ok: true,
+      invoiceId: 'in_1',
+      status: 'open',
+      totalCents: 2_700,
+      amountPaidCents: 0,
+      requiresAction: false,
+      error: null,
+    })
+  })
+
   it('reports a paid invoice with what Stripe actually collected', async () => {
     const { fetchImpl } = recorder(PAID)
     const result = await chargeOrgUsageInvoice(REQUEST, {

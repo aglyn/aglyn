@@ -9,6 +9,21 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.55.0 — 2026-12-18
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/1b51f6dcd...v1.55.0)
+
+### Added
+
+- **domains:** staff are alerted on every failed transfer in ([AGL-4314](https://linear.app/aglyn/issue/AGL-4314))
+- **billing:** billing history shows refunds, with refund rows and receipts ([AGL-4330](https://linear.app/aglyn/issue/AGL-4330))
+- **native:** billing history shows refunds: chips, refund rows, receipts ([AGL-4331](https://linear.app/aglyn/issue/AGL-4331))
+
+### Fixed
+
+- **domains:** a transfer in the registrar refuses is never charged ([AGL-4316](https://linear.app/aglyn/issue/AGL-4316))
+- **console:** the quota banner counts billable pages, so a site under its page limit is no longer told to upgrade ([AGL-4332](https://linear.app/aglyn/issue/AGL-4332))
+
 ## v1.54.0 — 2026-12-17
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.53.0...v1.54.0)

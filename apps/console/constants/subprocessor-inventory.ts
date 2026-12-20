@@ -317,6 +317,23 @@ const DECLARED_EGRESS_HOSTS: Record<string, EgressHost> = {
       "Nothing personal: a request for an already-published public page of a customer site, made by the platform itself — the site's host name, the page path, the probe header and the bypass secret. No visitor, member or customer record.",
   },
 
+  // MARK – Public DNS and registry lookups (domain transfer preflight)
+
+  'data.iana.org': {
+    disposition: 'not-a-subprocessor',
+    reason:
+      "IANA's public RDAP bootstrap file. The domain transfer preflight (`libs/plugins/domains/src/lib/server/transfer-preflight.ts`) reads it once per instance to learn which registry answers RDAP for a domain's ending, before a transfer is charged.",
+    dataReceived:
+      'Nothing personal: a plain GET for one static, public JSON file. No domain name, workspace, member or visitor record is sent.',
+  },
+  'cloudflare-dns.com': {
+    disposition: 'not-a-subprocessor',
+    reason:
+      "Cloudflare's public DNS-over-HTTPS resolver. The domain transfer preflight asks it whether the domain a workspace wants to move here is DNSSEC-signed (its DS records), so a transfer the registrar would refuse is stopped before the card is held.",
+    dataReceived:
+      'Nothing personal: the public domain name being transferred and the DNS record type asked for, the same query any resolver sees. No workspace, member, contact or visitor record.',
+  },
+
   // MARK – Apple Push Notification service
 
   'api.push.apple.com': {

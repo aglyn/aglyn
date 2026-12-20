@@ -66,8 +66,8 @@
     },
     "core.billing.invoices": {
       "data": { "invoices": { "invoices": [
-        { "id": "in_1", "number": "A1B2-0007", "status": "paid", "totalCents": 4900, "currency": "usd", "created": "2026-10-01T09:00:00Z", "hostedInvoiceUrl": "https://invoice.stripe.com/i/demo", "invoicePdf": "https://pay.stripe.com/invoice/demo/pdf" },
-        { "id": "in_2", "number": "A1B2-0006", "status": "paid", "totalCents": 4900, "currency": "usd", "created": "2026-09-01T09:00:00Z", "hostedInvoiceUrl": "https://invoice.stripe.com/i/demo2" },
+        { "id": "in_1", "number": "A1B2-0007", "status": "paid", "totalCents": 4900, "currency": "usd", "created": "2026-10-01T09:00:00Z", "hostedInvoiceUrl": "https://invoice.stripe.com/i/demo", "invoicePdf": "https://pay.stripe.com/invoice/demo/pdf", "paidCents": 4900, "refundedCents": 1000, "receiptUrl": "https://pay.stripe.com/receipts/demo1", "refunds": [ { "id": "re_1", "amountCents": 1000, "currency": "usd", "created": "2026-10-03T09:00:00Z", "status": "succeeded", "receiptUrl": "https://pay.stripe.com/receipts/demo1" } ] },
+        { "id": "in_2", "number": "A1B2-0006", "status": "paid", "totalCents": 4900, "currency": "usd", "created": "2026-09-01T09:00:00Z", "hostedInvoiceUrl": "https://invoice.stripe.com/i/demo2", "paidCents": 4900, "refundedCents": 4900, "receiptUrl": "https://pay.stripe.com/receipts/demo2", "refunds": [ { "id": "re_2", "amountCents": 4900, "currency": "usd", "created": "2026-09-04T09:00:00Z", "status": "succeeded", "receiptUrl": "https://pay.stripe.com/receipts/demo2" } ] },
         { "id": "in_3", "number": "A1B2-0005", "status": "open", "totalCents": 1250, "currency": "usd", "created": "2026-08-15T09:00:00Z", "hostedInvoiceUrl": "https://invoice.stripe.com/i/demo3" }
       ] } }
     },
@@ -147,7 +147,11 @@
         "detail": { "org": { "$id": "mobile-demo-org", "name": "Demo Workspace", "slug": "demo-workspace", "plan": "pro", "subscription": { "status": "active", "currentPeriodEnd": 1793145600000 }, "ownerEmail": "mobile-owner@example.test", "createdAt": 1788000000000 },
           "people": [ { "uid": "seed-owner", "displayName": "Mobile Owner", "email": "mobile-owner@example.test" } ], "audit": [ { "action": "plan changed", "actorEmail": "mobile-owner@example.test", "at": 1791200000000 } ] },
         "hosts": { "hosts": [ { "$id": "mobile-demo-site", "displayName": "Demo Site", "subdomain": "demo-site", "cname": "www.demo.example.test" } ] },
-        "notes": { "notes": [ { "text": "Asked about the Agency plan.", "actorEmail": "mobile-staff@example.test", "createdAt": 1791100000000 } ] }
+        "notes": { "notes": [ { "text": "Asked about the Agency plan.", "actorEmail": "mobile-staff@example.test", "createdAt": 1791100000000 } ] },
+        "billing": { "invoices": [
+          { "id": "in_1", "number": "A1B2-0007", "status": "paid", "amountDueCents": 4900, "currency": "usd", "periodStart": "2026-10-01T09:00:00Z", "hostedInvoiceUrl": "https://invoice.stripe.com/i/demo", "paidCents": 4900, "refundedCents": 1000, "receiptUrl": "https://pay.stripe.com/receipts/demo1", "refunds": [ { "id": "re_1", "amountCents": 1000, "currency": "usd", "created": "2026-10-03T09:00:00Z", "status": "succeeded", "receiptUrl": "https://pay.stripe.com/receipts/demo1" } ] },
+          { "id": "in_2", "number": "A1B2-0006", "status": "paid", "amountDueCents": 4900, "currency": "usd", "periodStart": "2026-09-01T09:00:00Z", "hostedInvoiceUrl": "https://invoice.stripe.com/i/demo2", "paidCents": 0, "refundedCents": 0, "refunds": [] }
+        ] }
       }
     },
     "core.staff.user": {

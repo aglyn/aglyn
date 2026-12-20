@@ -28,8 +28,14 @@ were just reading about, so you never have to copy a charge id from one page to
 another, and you never have to paste one from Stripe.
 
 The card lists the organization's most recent charges with, for each one, what it
-captured, what is still refundable, and the processing fee Stripe kept. Select a row to
+captured, its status (**Paid**, **Refunded**, or **Partly refunded** with the amount
+returned), what is still refundable, and the processing fee Stripe kept. Select a row to
 refund it.
+
+Once a refund settles, **Billing history & payment method** shows it too: the invoice's
+status changes to **Refunded** or **Partly refunded**, and the refund gets its own row
+with the date, the amount as a negative, and a **Refund receipt** link. The customer sees
+the same rows on their own **Billing → Invoices** tab.
 
 If the organization has never subscribed, the card says so. If Stripe could not be
 reached, the card says **that** — it never renders a lookup failure as "nothing to
