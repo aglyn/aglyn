@@ -147,6 +147,35 @@ import QuotaWarningsBanner from './quota-warnings-banner.component'
 
 const orgPaths = () => countedPaths.filter((p) => p.startsWith('orgs/'))
 
+/**
+ * Sites whose billable pages the banner asked `/api/hosts/usage` for
+ * (AGL-4332). The pages row no longer counts `hosts/{hostId}/screens` from the
+ * client; it reads the server's `countBillableScreens`.
+ */
+const usageFetches: string[] = []
+/**
+ * What `/api/hosts/usage` answers for a site's billable pages. Unset falls
+ * back to the raw count the case gave `mockCountFor`, so a case that only
+ * names one number reads the same through either; `null` is a refusal.
+ */
+const mockBillableFor: Record<string, number | null> = {}
+
+/** The usage route's answer, or undefined for any other URL. */
+function answerUsage(url: string): Response | undefined {
+  if (!url.startsWith('/api/hosts/usage')) return undefined
+  const hostId = new URL(url, 'http://x').searchParams.get('hostId') ?? ''
+  usageFetches.push(hostId)
+  const billable =
+    hostId in mockBillableFor
+      ? mockBillableFor[hostId]
+      : (mockCountFor[`hosts/${hostId}/screens`] ?? 3)
+  return {
+    ok: billable != null,
+    status: billable != null ? 200 : 500,
+    json: async () => (billable != null ? { screens: billable } : { error: 'x' }),
+  } as unknown as Response
+}
+
 /** Seat-count fetches made by the banner (AGL-1253). */
 const seatFetches: string[] = []
 /** Storage band fetches (AGL-3479), kept apart from the seat count's. */
@@ -156,6 +185,8 @@ let mockStorageBody: Record<string, unknown> | null = null
 
 beforeEach(() => {
   countedPaths.length = 0
+  usageFetches.length = 0
+  for (const key of Object.keys(mockBillableFor)) delete mockBillableFor[key]
   seatFetches.length = 0
   storageFetches.length = 0
   mockStorageBody = null
@@ -171,6 +202,8 @@ beforeEach(() => {
   // an unhandled rejection buried in the output.
   global.fetch = jest.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
+    const usage = answerUsage(url)
+    if (usage) return usage
     // The storage band is the site library's route, not an org total, and
     // is asked on its own terms (AGL-3479) — recorded apart so the seat
     // assertions below keep meaning "the seat count".
@@ -195,7 +228,7 @@ describe('QuotaWarningsBanner org-wide counts (AGL-1068)', () => {
     render(<QuotaWarningsBanner />)
     // The host-scoped screens count is fine and proves the effect ran at
     // all — without it an empty `orgPaths()` would pass vacuously.
-    await waitFor(() => expect(countedPaths).toContain('hosts/host-1/screens'))
+    await waitFor(() => expect(usageFetches).toContain('host-1'))
     expect(orgPaths()).toEqual([])
   })
 
@@ -203,7 +236,7 @@ describe('QuotaWarningsBanner org-wide counts (AGL-1068)', () => {
     scope.loaded = true
     scope.orgWide = false
     render(<QuotaWarningsBanner />)
-    await waitFor(() => expect(countedPaths).toContain('hosts/host-1/screens'))
+    await waitFor(() => expect(usageFetches).toContain('host-1'))
     expect(orgPaths()).toEqual([])
   })
 
@@ -239,7 +272,7 @@ describe('QuotaWarningsBanner org-wide counts (AGL-1068)', () => {
     // The AGL-1068 gate must still hold for the server call, or a scoped
     // collaborator gets a 403 per mount instead of a denied read.
     render(<QuotaWarningsBanner />)
-    await waitFor(() => expect(countedPaths).toContain('hosts/host-1/screens'))
+    await waitFor(() => expect(usageFetches).toContain('host-1'))
     expect(seatFetches).toEqual([])
   })
 
@@ -247,7 +280,7 @@ describe('QuotaWarningsBanner org-wide counts (AGL-1068)', () => {
     scope.loaded = true
     scope.orgWide = true
     render(<QuotaWarningsBanner />)
-    await waitFor(() => expect(countedPaths).toContain('hosts/host-1/screens'))
+    await waitFor(() => expect(usageFetches).toContain('host-1'))
     expect(countedPaths).not.toContain('hosts/host-1/datasets')
   })
 })
@@ -279,6 +312,58 @@ const billingLinks = () =>
  * The rows beside it read this file's stubbed entitlements; this row reads the
  * real plan table through `checkDatasetQuota`, which is the point.
  */
+/**
+ * The pages row counts BILLABLE pages (AGL-4332).
+ *
+ * A Starter site showed "15/25 pages" in the Pages header and, on the same
+ * screen, "You've reached your pages limit — upgrade to keep adding": the
+ * banner counted every document under `hosts/{hostId}/screens` (33, with
+ * soft-deleted, email, template and error screens) instead of the rule the
+ * create gate enforces. It now reads `/api/hosts/usage`, which answers with
+ * that rule.
+ */
+describe('QuotaWarningsBanner pages row (AGL-4332)', () => {
+  beforeEach(() => {
+    scope.loaded = true
+    scope.orgWide = true
+    // No org capacity breach, so the pages row is the only thing that could
+    // put a banner up.
+    mockCountFor['orgs/org-1/datasets'] = 0
+  })
+  afterEach(() => {
+    for (const key of Object.keys(mockCountFor)) delete mockCountFor[key]
+  })
+
+  it('shows no banner when the raw screens are over the limit but the billable pages are under it', async () => {
+    // Raw documents far past the mocked limit of 3; billable pages under it.
+    mockCountFor['hosts/host-1/screens'] = 33
+    mockBillableFor['host-1'] = 2
+    const { container } = render(<QuotaWarningsBanner />)
+    await waitFor(() => expect(usageFetches).toContain('host-1'))
+    await waitFor(() => expect(seatFetches.length).toBeGreaterThan(0))
+    expect(screen.queryByText(/pages limit/)).toBeNull()
+    expect(container.innerHTML).toBe('')
+    // And the raw count is never asked for at all.
+    expect(countedPaths).not.toContain('hosts/host-1/screens')
+  })
+
+  it('warns once the billable pages reach the limit', async () => {
+    mockBillableFor['host-1'] = 3
+    render(<QuotaWarningsBanner />)
+    await screen.findByText(/reached your pages limit/)
+  })
+
+  it('has no pages row when the usage route refuses, rather than a guessed number', async () => {
+    mockCountFor['hosts/host-1/screens'] = 33
+    mockBillableFor['host-1'] = null
+    const { container } = render(<QuotaWarningsBanner />)
+    await waitFor(() => expect(usageFetches).toContain('host-1'))
+    await waitFor(() => expect(seatFetches.length).toBeGreaterThan(0))
+    expect(screen.queryByText(/pages limit/)).toBeNull()
+    expect(container.innerHTML).toBe('')
+  })
+})
+
 describe('QuotaWarningsBanner datasets row (AGL-2773)', () => {
   beforeEach(() => {
     scope.loaded = true
@@ -475,7 +560,7 @@ describe('QuotaWarningsBanner off an org-scoped route (AGL-1916)', () => {
     scope.orgWide = true
     render(<QuotaWarningsBanner />)
     await screen.findByText(/reached your pages limit/)
-    expect(countedPaths).toContain('hosts/host-1/screens')
+    expect(usageFetches).toContain('host-1')
     await waitFor(() =>
       expect(seatFetches.join('\n')).toContain('/api/orgs/members?orgId=org-1'),
     )
@@ -759,6 +844,8 @@ describe('QuotaWarningsBanner AI credits row (AGL-2898)', () => {
     const wire = JSON.parse(JSON.stringify(credits))
     global.fetch = jest.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
+      const usage = answerUsage(url)
+      if (usage) return usage
       seatFetches.push(url)
       const body = url.includes('/api/ai/billing/credits')
         ? wire
@@ -884,13 +971,13 @@ describe('QuotaWarningsBanner AI credits row (AGL-2898)', () => {
     answerCredits({ used: 2_800, limit: 2_750 })
     scope.orgWide = false
     const { unmount } = render(<QuotaWarningsBanner />)
-    await waitFor(() => expect(countedPaths).toContain('hosts/host-1/screens'))
+    await waitFor(() => expect(usageFetches).toContain('host-1'))
     expect(assistFetches()).toEqual([])
     unmount()
     scope.orgWide = true
     scope.loaded = false
     render(<QuotaWarningsBanner />)
-    await waitFor(() => expect(countedPaths.length).toBeGreaterThan(1))
+    await waitFor(() => expect(usageFetches.length).toBeGreaterThan(1))
     expect(assistFetches()).toEqual([])
   })
 })
