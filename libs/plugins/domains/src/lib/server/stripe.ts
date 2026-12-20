@@ -19,6 +19,7 @@ import {
   chargeOrgUsageInvoice,
   USAGE_INVOICE_API_VERSION,
 } from '@aglyn/tenant-data-admin/server/usage-invoice'
+import { cardAuthenticationParams } from '@aglyn/tenant-data-admin/server/stripe-card-authentication'
 import { BUNDLE_ID } from '../constants/bundle-common'
 
 /*
@@ -175,6 +176,10 @@ export async function holdDomain(request: {
       capture_method: 'manual',
       confirm: 'true',
       off_session: 'true',
+      // One charge on the card already saved (and authenticated) on Billing:
+      // 3-D Secure only where the issuer or the rules require it. A card that
+      // asks for it reads as `requires-action` below.
+      ...cardAuthenticationParams('one-time'),
       description: request.description,
       ...Object.fromEntries(
         Object.entries({ ...metadata, invoiceId }).map(([key, value]) => [`metadata[${key}]`, value]),
