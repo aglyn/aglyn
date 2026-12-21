@@ -222,11 +222,11 @@ export function replySendFailureMessage(
     case 'network':
       return 'Our email provider could not be reached. Nothing was sent; try again in a minute.'
     case 'unconfigured':
-      return 'Email sending is not set up for this site yet, so nothing was sent. Contact Aglyn support.'
+      return 'Email sending is not set up for this site yet, so nothing was sent. Contact support.'
     case 'no-recipient':
       return 'There was no address to send the reply to.'
     default:
-      return 'The reply could not be sent. Try again in a minute, and contact Aglyn support if it keeps happening.'
+      return 'The reply could not be sent. Try again in a minute, and contact support if it keeps happening.'
   }
 }
 
