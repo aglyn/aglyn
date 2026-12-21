@@ -150,9 +150,11 @@ struct RootView<Shell: View>: View {
     case .shell:
       if let auth = model.auth {
         shell(navigation)
-          // A first site's workspace has arrived: Sites, with Create site open (the console's `?create=site`).
-          .onChange(of: model.workspace?.org?.id, initial: true) { _, org in
-            guard let wanted = model.createSiteOnArrival, let org, wanted.isEmpty || wanted == org else { return }
+          // A first site's workspace has arrived: Sites, with Create site open (the console's `?create=site`). Keyed on
+          // both: the workspace's own listener can open it before the create's answer sets what to wait for.
+          .onChange(of: FirstSiteArrival(wanted: model.createSiteOnArrival, org: model.workspace?.org?.id), initial: true) {
+            _, arrival in
+            guard let wanted = arrival.wanted, let org = arrival.org, wanted.isEmpty || wanted == org else { return }
             model.createSiteOnArrival = nil
             navigation.push(.screen(siteSitesScreen, ["new": "1"]))
           }
@@ -311,4 +313,10 @@ enum DebugLaunch {
       if defaults.bool(forKey: "AglynShowSwitcher") { navigation.showSwitcher = true }
     #endif
   }
+}
+
+/// What the first site's arrival waits on: the workspace it asked for, and the one open.
+private struct FirstSiteArrival: Equatable {
+  let wanted: String?
+  let org: String?
 }
