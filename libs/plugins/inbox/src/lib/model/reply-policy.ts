@@ -179,3 +179,62 @@ export function quoteSubmission(
   }
   return lines.join('\n')
 }
+
+/**
+ * Why a reply that reached the send step did not leave, as one sentence the
+ * merchant can act on (AGL-4334).
+ *
+ * The route used to answer every one of these with "The reply could not be
+ * sent.", which told a merchant replying to a sample submission nothing: its
+ * address is on example.com, a domain that publishes a null MX and takes no
+ * mail, and the send preflight refuses it as `undeliverable` before anything
+ * is attempted. Web and the native apps show the route's `error` as written,
+ * so this one table is what all three surfaces say.
+ *
+ * Keyed by string rather than by `SendEmailFailureReason` so this model file
+ * stays free of the email library; an unknown reason reads as the fallback.
+ */
+export function replySendFailureMessage(
+  reason: string | null | undefined,
+  recipient: string,
+): string {
+  const domain = recipient.slice(recipient.lastIndexOf('@') + 1)
+  switch (reason) {
+    case 'undeliverable':
+      return isSampleDomain(domain)
+        ? `${recipient} is a sample address, and ${domain} takes no mail, so a reply cannot reach it. Replies work on real submissions.`
+        : `${domain} does not accept email, so a reply to ${recipient} would bounce. Check the address with the person another way.`
+    case 'gateway-held':
+      return `The mail server for ${domain} has been refusing this site's email, so the reply was held. Try again later, or contact them another way.`
+    case 'suppressed':
+      return 'This address bounced or reported a message as spam, so it cannot be mailed.'
+    case 'unverified-domain':
+      return "This site's sending domain is not verified yet, so it cannot send email. Finish the domain's DNS setup under Email settings, then try again."
+    case 'suspended':
+      return 'This site or workspace is suspended, so it cannot send email right now.'
+    case 'held-for-review':
+      return 'The reply was held for a safety review before sending. Our team will look at it shortly; you do not need to send it again.'
+    case 'rate-limited':
+    case 'frequency-capped':
+      return 'Too many emails went out in a short time. Wait a few minutes, then send the reply again.'
+    case 'rejected':
+      return `Our email provider would not accept a message to ${recipient}. Check the address, then try again.`
+    case 'network':
+      return 'Our email provider could not be reached. Nothing was sent; try again in a minute.'
+    case 'unconfigured':
+      return 'Email sending is not set up for this site yet, so nothing was sent. Contact Aglyn support.'
+    case 'no-recipient':
+      return 'There was no address to send the reply to.'
+    default:
+      return 'The reply could not be sent. Try again in a minute, and contact Aglyn support if it keeps happening.'
+  }
+}
+
+/** The domains RFC 2606 and RFC 6761 reserve for examples, which sample data uses. */
+export function isSampleDomain(domain: string): boolean {
+  const value = domain.toLowerCase()
+  return (
+    /^example\.(com|net|org)$/.test(value) ||
+    /(^|\.)(example|test|invalid|localhost)$/.test(value)
+  )
+}
