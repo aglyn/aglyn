@@ -411,6 +411,41 @@ describe('what is recorded', () => {
   })
 })
 
+/**
+ * Every send failure says why (AGL-4334). A sample submission's address is on
+ * example.com, which takes no mail, and the reply used to fail with a
+ * sentence that named no cause.
+ */
+describe('a reply that does not leave says why', () => {
+  it('names a sample address that takes no mail', async () => {
+    docs.set('hosts/host1/formSubmissions/sub1', {
+      formName: 'Sponsors',
+      fields: { name: 'Sample: Lori Haynes', email: 'lori.haynes@example.com' },
+    })
+    sendEmail.mockResolvedValue({ sent: false, reason: 'undeliverable' })
+    const out = await reply(GOOD_BODY)
+    expect(out.code).toBe(502)
+    expect(out.body.reason).toBe('undeliverable')
+    expect(out.body.error).toBe(
+      'lori.haynes@example.com is a sample address, and example.com takes no mail, so a reply cannot reach it. Replies work on real submissions.',
+    )
+  })
+
+  it.each([
+    ['unverified-domain', /sending domain is not verified/],
+    ['rate-limited', /Wait a few minutes/],
+    ['network', /could not be reached/],
+    ['held-for-review', /safety review/],
+    ['something-new', /Try again in a minute/],
+  ])('gives %s its own sentence', async (reason, sentence) => {
+    sendEmail.mockResolvedValue({ sent: false, reason })
+    const out = await reply(GOOD_BODY)
+    expect(out.code).toBe(502)
+    expect(out.body.error).toMatch(sentence)
+    expect(out.body.error).not.toBe('The reply could not be sent.')
+  })
+})
+
 describe('what cannot be replied to', () => {
   it('refuses a submission whose form carried no email field', async () => {
     docs.set('hosts/host1/formSubmissions/sub1', {

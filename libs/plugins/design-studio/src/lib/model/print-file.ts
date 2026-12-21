@@ -15,7 +15,8 @@
  * limitations under the License.
  */
 
-import { liveZones, zoneLettering, type DesignData } from './design'
+import { liveZones, zoneLettering, zoneValue, type DesignData, type SavedLetterLayout } from './design'
+import { layoutLetters, printedText, restoreLayout, saveLayout, type MeasureLetters } from './lettering'
 import { recolorSvg } from './recolor'
 import type { DesignTemplateData, DesignView } from './template'
 
@@ -67,8 +68,10 @@ export function viewPrintSvg(input: {
   view: DesignView
   artwork: PrintAsset | null
   files: Readonly<Record<string, PrintAsset>>
+  /** Measures the fonts, so words fit and center as the preview shows them (AGL-4333). */
+  measure?: MeasureLetters
 }): string {
-  const { template, design, view, artwork, files } = input
+  const { template, design, view, artwork, files, measure } = input
   const bleed = view.bleedIn
   const pageWidth = round(view.widthIn + bleed * 2)
   const pageHeight = round(view.heightIn + bleed * 2)
@@ -84,7 +87,7 @@ export function viewPrintSvg(input: {
     parts.push(place(recolored, { x: 0, y: 0, width: pageWidth, height: pageHeight }, 'none'))
   }
   for (const zone of zones) {
-    const value = design.values[zone.id]
+    const value = zoneValue(design, zone)
     if (!value) continue
     const box = {
       x: round(bleed + zone.x * view.widthIn),
@@ -94,16 +97,24 @@ export function viewPrintSvg(input: {
     }
     const turn = zone.rotation ? ` transform="rotate(${zone.rotation} ${round(box.x + box.width / 2)} ${round(box.y + box.height / 2)})"` : ''
     if ((zone.kind === 'text' || zone.kind === 'number') && value.text) {
-      const fontSize = round(box.height * 0.8 * (zone.scale ?? 1))
-      const wide = value.text.length * fontSize * 0.6 > box.width
       const drawn = zoneLettering(zone, value)
+      // As the shopper's browser laid it out, with the fonts loaded; else measured or estimated here.
+      const saved = design.layouts?.[zone.id]
+      const laid = saved && saved.text === printedText(zone, value.text)
+        ? restoreLayout(saved, box.height)
+        : layoutLetters({ template, zone, text: value.text, font: drawn.font, box, measure })
+      const fontSize = round(laid.fontSize)
+      const middle = round(box.x + box.width / 2)
       const outline = drawn.outline
         ? ` stroke="${drawn.outline}" stroke-width="${round(fontSize * 0.14)}" stroke-linejoin="round" paint-order="stroke"`
         : ''
+      // The squeeze is a sideways scale about the zone's middle, so the letters stay live text.
+      const squeeze = laid.squeeze < 1 ? ` transform="matrix(${round(laid.squeeze)} 0 0 1 ${round(middle * (1 - laid.squeeze))} 0)"` : ''
       parts.push(
-        `<g${turn}><text x="${round(box.x + box.width / 2)}" y="${round(box.y + box.height / 2)}" text-anchor="middle" dominant-baseline="central"` +
+        `<g${turn}><text x="${round(middle + laid.dx)}" y="${round(box.y + box.height / 2 + laid.dy)}" text-anchor="middle"` +
+          `${laid.onBaseline ? '' : ' dominant-baseline="central"'}${squeeze}` +
           ` font-family="${escapeText(drawn.font ?? 'sans-serif')}" font-weight="${drawn.font ? 400 : 700}" font-size="${fontSize}" fill="${drawn.color}"${outline}` +
-          `${wide ? ` textLength="${box.width}" lengthAdjust="spacingAndGlyphs"` : ''}>${escapeText(value.text)}</text></g>`,
+          `>${escapeText(laid.text)}</text></g>`,
       )
     }
     if ((zone.kind === 'logo' || zone.kind === 'image') && value.fileIds?.length) {
@@ -132,7 +143,26 @@ export const safeFileName = (value: string) => value.replace(/[^A-Za-z0-9 ._-]+/
 /** The font families a design prints with, once each: the shopper's picks and the defaults. */
 export function designFonts(template: DesignTemplateData, design: DesignData): string[] {
   const fonts = liveZones(template, design.choices)
-    .filter((zone) => (zone.kind === 'text' || zone.kind === 'number') && design.values[zone.id]?.text)
-    .map((zone) => zoneLettering(zone, design.values[zone.id]).font)
+    .filter((zone) => (zone.kind === 'text' || zone.kind === 'number') && zoneValue(design, zone)?.text)
+    .map((zone) => zoneLettering(zone, zoneValue(design, zone)).font)
   return [...new Set(fonts.filter((font): font is string => !!font))]
+}
+
+/**
+ * How every zone's words sit, measured with the fonts the shopper's browser
+ * loaded, to keep with the design (AGL-4333).
+ */
+export function designLayouts(template: DesignTemplateData, design: DesignData, measure: MeasureLetters): Record<string, SavedLetterLayout> {
+  const layouts: Record<string, SavedLetterLayout> = {}
+  for (const zone of liveZones(template, design.choices)) {
+    if (zone.kind !== 'text' && zone.kind !== 'number') continue
+    const value = zoneValue(design, zone)
+    const view = template.views.find((entry) => entry.id === zone.viewId)
+    if (!value?.text || !view) continue
+    const box = { width: zone.width * view.widthIn, height: zone.height * view.heightIn }
+    if (!(box.height > 0)) continue
+    const laid = layoutLetters({ template, zone, text: value.text, font: zoneLettering(zone, value).font, box, measure })
+    if (laid.onBaseline) layouts[zone.id] = saveLayout(laid, box.height)
+  }
+  return layouts
 }
