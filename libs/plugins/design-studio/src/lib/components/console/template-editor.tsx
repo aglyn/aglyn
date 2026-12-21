@@ -36,8 +36,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { mdiDeleteOutline } from '../../constants/icons'
 import {
   cleanDesignTemplate,
+  DEFAULT_MIN_SQUEEZE,
   DESIGN_TEMPLATE_LIMITS,
   viewArtworkFileIds,
+  type DesignFontSetting,
   type DesignPalette,
   type DesignShowWhen,
   type DesignTemplateData,
@@ -71,15 +73,17 @@ function ShowWhenField(props: {
   value: DesignShowWhen | undefined
   choices: CatalogChoice[]
   onChange(next: DesignShowWhen | undefined): void
+  /** `and`: a second condition, both must hold (AGL-4333). */
+  and?: boolean
 }) {
-  const { value, choices, onChange } = props
+  const { value, choices, onChange, and = false } = props
   const choice = choices.find((entry) => entry.name === value?.option)
   return (
     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
       <TextField
         select
         size="small"
-        label="Show"
+        label={and ? 'And only' : 'Show'}
         value={value?.option ?? ''}
         onChange={(event) => {
           const option = event.target.value
@@ -89,7 +93,7 @@ function ShowWhenField(props: {
         sx={{ minWidth: 200 }}
         helperText={choices.length ? undefined : 'Pick the template’s products to choose by their options.'}
       >
-        <MenuItem value="">Always</MenuItem>
+        <MenuItem value="">{and ? 'No second condition' : 'Always'}</MenuItem>
         {choices.map((entry) => (
           <MenuItem key={entry.name} value={entry.name}>
             {`When ${entry.name} is…`}
@@ -136,12 +140,19 @@ function ColorDefault(props: {
 
 function ZoneFields(props: {
   zone: DesignZone
+  /** Every zone of the template, for one that repeats another's words. */
+  zones: DesignZone[]
   palettes: DesignPalette[]
   choices: CatalogChoice[]
+  /** The value the zone's spot is being placed for, when it is placed by a choice. */
+  placingFor: string | null
+  onPlacingFor(value: string | null): void
   onChange(next: DesignZone): void
   onRemove(): void
 }) {
-  const { zone, palettes, choices, onChange, onRemove } = props
+  const { zone, zones, palettes, choices, placingFor, onPlacingFor, onChange, onRemove } = props
+  const sources = zones.filter((entry) => entry.id !== zone.id && !entry.mirrorOf && (entry.kind === 'text' || entry.kind === 'number'))
+  const placeChoice = choices.find((entry) => entry.name === zone.placeByChoice?.option)
   const set = (patch: Partial<DesignZone>) => onChange({ ...zone, ...patch })
   return (
     <Stack spacing={1.5}>
@@ -243,11 +254,146 @@ function ZoneFields(props: {
           )}
         </Stack>
       )}
-      <FormControlLabel
-        control={<Switch checked={zone.required} onChange={(event) => set({ required: event.target.checked })} />}
-        label="The shopper must fill it in"
-      />
-      <ShowWhenField value={zone.showWhen} choices={choices} onChange={(showWhen) => set({ showWhen })} />
+      {(zone.kind === 'text' || zone.kind === 'number') && (
+        <>
+          <TextField
+            select
+            size="small"
+            label="Its words"
+            value={zone.mirrorOf ?? ''}
+            onChange={(event) => set({ mirrorOf: event.target.value || undefined })}
+            helperText={zone.mirrorOf ? 'It prints the same words, font and colors, with no field of its own: a number on the front that repeats the back’s.' : undefined}
+          >
+            <MenuItem value="">The shopper types them</MenuItem>
+            {sources.map((entry) => (
+              <MenuItem key={entry.id} value={entry.id}>
+                {`The same as “${entry.label}”`}
+              </MenuItem>
+            ))}
+          </TextField>
+          {!zone.mirrorOf && (
+            <FormControlLabel
+              control={<Switch checked={!!zone.capitals} onChange={(event) => set({ capitals: event.target.checked || undefined })} />}
+              label="Print in capitals"
+            />
+          )}
+          <TextField
+            size="small"
+            type="number"
+            label="Letter size (%)"
+            value={Math.round((zone.scale ?? 1) * 100)}
+            onChange={(event) => set({ scale: Number(event.target.value) / 100 || undefined })}
+            helperText="Of the zone’s height. Words too wide for the zone are narrowed, then made smaller."
+            slotProps={{ htmlInput: { min: 50, max: 200, step: 5 } }}
+          />
+        </>
+      )}
+      {zone.kind === 'logo' && (
+        <FormControlLabel
+          control={<Switch checked={!!zone.svgOnly} onChange={(event) => set({ svgOnly: event.target.checked || undefined })} />}
+          label="Take SVG files only"
+        />
+      )}
+      {!zone.mirrorOf && (
+        <FormControlLabel
+          control={<Switch checked={zone.required} onChange={(event) => set({ required: event.target.checked })} />}
+          label="The shopper must fill it in"
+        />
+      )}
+      <ShowWhenField value={zone.showWhen} choices={choices} onChange={(showWhen) => set({ showWhen, ...(showWhen ? {} : { andWhen: undefined }) })} />
+      {zone.showWhen && <ShowWhenField and value={zone.andWhen} choices={choices} onChange={(andWhen) => set({ andWhen })} />}
+      <Divider />
+      <TextField
+        select
+        size="small"
+        label="Its spot"
+        value={zone.placeByChoice?.option ?? ''}
+        onChange={(event) => {
+          const option = event.target.value
+          set({ placeByChoice: option ? { option, places: {} } : undefined })
+          onPlacingFor(null)
+        }}
+        helperText={zone.placeByChoice ? 'Pick a value, then drag the zone where it prints for that value. A value you don’t place uses the zone’s own spot.' : undefined}
+      >
+        <MenuItem value="">The same for every choice</MenuItem>
+        {choices.map((entry) => (
+          <MenuItem key={entry.name} value={entry.name}>
+            {`Moves with ${entry.name}`}
+          </MenuItem>
+        ))}
+      </TextField>
+      {zone.placeByChoice && (
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+          <TextField select size="small" label="Placing it for" value={placingFor ?? ''} onChange={(event) => onPlacingFor(event.target.value || null)} sx={{ flex: 1 }}>
+            <MenuItem value="">Its own spot</MenuItem>
+            {(placeChoice?.values ?? Object.keys(zone.placeByChoice.places)).map((value) => (
+              <MenuItem key={value} value={value}>
+                {zone.placeByChoice?.places[value] ? `${value} (placed)` : value}
+              </MenuItem>
+            ))}
+          </TextField>
+          {placingFor && zone.placeByChoice.places[placingFor] && (
+            <Button
+              size="small"
+              onClick={() => {
+                const places = { ...zone.placeByChoice!.places }
+                delete places[placingFor]
+                set({ placeByChoice: { option: zone.placeByChoice!.option, places } })
+              }}
+            >
+              Use its own spot
+            </Button>
+          )}
+        </Stack>
+      )}
+    </Stack>
+  )
+}
+
+/** The template's fonts: what shoppers read for each, and how large it draws (AGL-4333). */
+function FontSettings(props: { fonts: DesignFontSetting[]; onChange(next: DesignFontSetting[]): void }) {
+  const { fonts, onChange } = props
+  const set = (index: number, patch: Partial<DesignFontSetting>) => onChange(fonts.map((entry, at) => (at === index ? { ...entry, ...patch } : entry)))
+  return (
+    <Stack spacing={1.5}>
+      <Typography variant="subtitle2">Fonts</Typography>
+      <Typography variant="body2" color="text.secondary">
+        Name a font as your site’s theme names it. Some fonts draw smaller than others at the same size: raise their size here so every font fills the zone alike.
+      </Typography>
+      {fonts.map((font, index) => (
+        <Stack key={index} direction={{ xs: 'column', md: 'row' }} spacing={1} sx={{ alignItems: { md: 'center' } }}>
+          <TextField size="small" label="Font" value={font.family} onChange={(event) => set(index, { family: event.target.value })} sx={{ flex: 2, fontFamily: `"${font.family}"` }} />
+          <TextField size="small" label="Shoppers read" value={font.label ?? ''} onChange={(event) => set(index, { label: event.target.value || undefined })} sx={{ flex: 1 }} />
+          <TextField
+            size="small"
+            type="number"
+            label="Words size (%)"
+            value={Math.round((font.wordScale ?? 1) * 100)}
+            onChange={(event) => set(index, { wordScale: Number(event.target.value) / 100 || undefined })}
+            sx={{ width: 130 }}
+          />
+          <TextField
+            size="small"
+            type="number"
+            label="Numbers size (%)"
+            value={Math.round((font.numberScale ?? 1) * 100)}
+            onChange={(event) => set(index, { numberScale: Number(event.target.value) / 100 || undefined })}
+            sx={{ width: 140 }}
+          />
+          <FormControlLabel
+            control={<Switch checked={!!font.noSqueeze} onChange={(event) => set(index, { noSqueeze: event.target.checked || undefined })} />}
+            label="Never narrow it"
+          />
+          <IconButton aria-label="Remove font" onClick={() => onChange(fonts.filter((_, at) => at !== index))}>
+            <Icon path={mdiDeleteOutline.path} />
+          </IconButton>
+        </Stack>
+      ))}
+      <Box>
+        <Button onClick={() => onChange([...fonts, { family: '' }])} disabled={fonts.length >= 40}>
+          Add a font
+        </Button>
+      </Box>
     </Stack>
   )
 }
@@ -402,6 +548,8 @@ export function TemplateEditor(props: TemplateEditorProps) {
   const [tab, setTab] = useState<'views' | 'colors' | 'settings'>('views')
   const [viewId, setViewId] = useState<string | null>(template.views[0]?.id ?? null)
   const [zoneId, setZoneId] = useState<string | null>(null)
+  // The value a zone placed by a choice is being placed for (AGL-4333).
+  const [placingFor, setPlacingFor] = useState<string | null>(null)
   const [artwork, setArtwork] = useState<Record<string, string>>({})
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -441,6 +589,9 @@ export function TemplateEditor(props: TemplateEditorProps) {
   const view = template.views.find((entry) => entry.id === viewId) ?? template.views[0] ?? null
   const viewZones = view ? template.zones.filter((zone) => zone.viewId === view.id) : []
   const zone = viewZones.find((entry) => entry.id === zoneId) ?? null
+  // The picked zone drawn where it prints for the value being placed.
+  const placing = zone?.placeByChoice && placingFor ? zone.placeByChoice.places[placingFor] ?? null : null
+  const canvasZones = viewZones.map((entry) => (placing && entry.id === zone?.id ? { ...entry, ...placing } : entry))
 
   const setView = (next: DesignView) => update({ ...template, views: template.views.map((entry) => (entry.id === next.id ? next : entry)) })
   const setZone = (next: DesignZone) => update({ ...template, zones: template.zones.map((entry) => (entry.id === next.id ? next : entry)) })
@@ -563,17 +714,24 @@ export function TemplateEditor(props: TemplateEditorProps) {
             <Stack spacing={2} sx={{ flex: 1, minWidth: 0 }}>
               <ZoneCanvas
                 view={view}
-                zones={viewZones}
+                zones={canvasZones}
                 artworkUrl={(() => {
                   // The default artwork, or the first choice's when there is none.
                   const fileId = view.artworkFileId ?? viewArtworkFileIds(view)[0]
                   return fileId ? artwork[fileId] ?? null : null
                 })()}
                 selectedZoneId={zone?.id ?? null}
-                onSelect={setZoneId}
+                onSelect={(id) => {
+                  if (id !== zoneId) setPlacingFor(null)
+                  setZoneId(id)
+                }}
                 onChange={(id, box) => {
                   const current = template.zones.find((entry) => entry.id === id)
-                  if (current) setZone({ ...current, ...box })
+                  if (!current) return
+                  if (current.placeByChoice && placingFor && id === zone?.id) {
+                    const places = { ...current.placeByChoice.places, [placingFor]: { x: box.x, y: box.y, width: box.width, height: box.height } }
+                    setZone({ ...current, placeByChoice: { option: current.placeByChoice.option, places } })
+                  } else setZone({ ...current, ...box })
                 }}
               />
               <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
@@ -614,8 +772,11 @@ export function TemplateEditor(props: TemplateEditorProps) {
                     {zone ? (
                       <ZoneFields
                         zone={zone}
+                        zones={template.zones}
                         palettes={template.palettes}
                         choices={choices}
+                        placingFor={placingFor}
+                        onPlacingFor={setPlacingFor}
                         onChange={setZone}
                         onRemove={() => {
                           update({ ...template, zones: template.zones.filter((entry) => entry.id !== zone.id) })
@@ -673,6 +834,18 @@ export function TemplateEditor(props: TemplateEditorProps) {
             control={<Switch checked={template.requireLogoRights} onChange={(event) => update({ ...template, requireLogoRights: event.target.checked })} />}
             label="Ask shoppers to confirm they may use the logos they upload"
           />
+          <TextField
+            size="small"
+            type="number"
+            label="Narrow words to (%)"
+            value={Math.round((template.minSqueeze ?? DEFAULT_MIN_SQUEEZE) * 100)}
+            onChange={(event) => update({ ...template, minSqueeze: Number(event.target.value) / 100 || undefined })}
+            helperText="Words too wide for their zone are first narrowed down to this share of their width, then made smaller."
+            slotProps={{ htmlInput: { min: 50, max: 100, step: 1 } }}
+            sx={{ maxWidth: 360 }}
+          />
+          <Divider />
+          <FontSettings fonts={template.fonts ?? []} onChange={(fonts) => update({ ...template, fonts })} />
           <Divider />
           <Typography variant="body2" color="text.secondary">
             Prices never come from a template. A design is bought at the product’s price, with the options and add-ons the shopper chose.

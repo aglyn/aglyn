@@ -25,7 +25,7 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { forwardRef, useRef, useState } from 'react'
 import { liveZones } from '../model/design'
-import type { DesignPalette, DesignZone } from '../model/template'
+import { fontLabel, type DesignPalette, type DesignZone } from '../model/template'
 import { showsSample, useStudio } from './studio-context'
 
 function Swatches(props: { palette: DesignPalette | undefined; value: string | undefined; label: string; onPick(hex: string): void }) {
@@ -87,17 +87,20 @@ function TextZoneField(props: { zone: DesignZone }) {
         value={value.text ?? ''}
         placeholder={zone.placeholder}
         onChange={(event) => {
-          const typed = zone.kind === 'number' ? event.target.value.replace(/[^0-9]/g, '') : event.target.value
+          const raw = zone.kind === 'number' ? event.target.value.replace(/[^0-9]/g, '') : event.target.value
+          const typed = zone.capitals ? raw.toUpperCase() : raw
           studio.setZoneValue(zone.id, { text: typed.slice(0, zone.maxLength ?? 80) })
         }}
-        slotProps={{ htmlInput: { maxLength: zone.maxLength, inputMode: zone.kind === 'number' ? 'numeric' : 'text' } }}
+        slotProps={{
+          htmlInput: { maxLength: zone.maxLength, inputMode: zone.kind === 'number' ? 'numeric' : 'text', autoCapitalize: zone.capitals ? 'characters' : undefined },
+        }}
         helperText={zone.maxLength ? `Up to ${zone.maxLength} ${zone.kind === 'number' ? 'digits' : 'characters'}` : undefined}
       />
       {fonts.length > 1 && (
         <TextField select size="small" label="Font" value={value.font ?? fonts[0]} onChange={(event) => studio.setZoneValue(zone.id, { font: event.target.value || undefined })}>
           {fonts.map((font) => (
             <MenuItem key={font} value={font} sx={{ fontFamily: `"${font}", sans-serif` }}>
-              {font}
+              {fontLabel(studio.template, font)}
             </MenuItem>
           ))}
         </TextField>
@@ -161,7 +164,7 @@ function FileZoneField(props: { zone: DesignZone }) {
         ref={input}
         type="file"
         hidden
-        accept="image/svg+xml,image/png,image/jpeg,image/webp"
+        accept={zone.svgOnly ? 'image/svg+xml,.svg' : 'image/svg+xml,image/png,image/jpeg,image/webp'}
         onChange={async (event) => {
           const file = event.target.files?.[0]
           event.target.value = ''
@@ -217,8 +220,9 @@ export const DesignFields = forwardRef<HTMLDivElement, DesignFieldsProps>((props
       </Box>
     )
   }
+  // A zone that repeats another's words has no field of its own (AGL-4333).
   const zones = liveZones(studio.template, studio.design.choices).filter(
-    (zone) => (show === 'all' || zone.viewId === studio.view?.id) && (!field || zone.label.trim().toLowerCase() === field.trim().toLowerCase()),
+    (zone) => !zone.mirrorOf && (show === 'all' || zone.viewId === studio.view?.id) && (!field || zone.label.trim().toLowerCase() === field.trim().toLowerCase()),
   )
   return (
     <Box ref={ref} {...rest}>

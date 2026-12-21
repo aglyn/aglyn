@@ -27,7 +27,7 @@ import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import { useMemo, useState } from 'react'
 import { STORAGE_PLUGIN_ID } from '../../constants/bundle-common'
-import { cleanDesign, designSummary, type DesignData } from '../../model/design'
+import { cleanDesign, designSummary, liveZones, type DesignData } from '../../model/design'
 import { designFonts, safeFileName, viewPrintSvg, type PrintAsset } from '../../model/print-file'
 import { cleanDesignTemplate, viewArtworkFileId, visibleViews, type DesignTemplateData } from '../../model/template'
 import { zipStored, type ZipEntry } from '../../model/zip'
@@ -117,8 +117,8 @@ async function buildPack(storage: PluginStorage, loaded: Loaded, orderLabel: str
       const base = safeFileName(view.name)
       entries.push({ name: `print/${base}.svg`, bytes: encoder.encode(viewPrintSvg({ template, design, view, artwork, files: assets })) })
       const artworkUrl = artworkBlob ? URL.createObjectURL(artworkBlob) : null
-      const zones = template.zones.filter((zone) => zone.viewId === view.id)
-      const png = await paintView({ view, zones, design, artworkUrl, files: studioFiles, pixels: 2400 })
+      const zones = liveZones(template, design.choices).filter((zone) => zone.viewId === view.id)
+      const png = await paintView({ template, view, zones, design, artworkUrl, files: studioFiles, pixels: 2400 })
       if (artworkUrl) URL.revokeObjectURL(artworkUrl)
       if (png) entries.push({ name: `preview/${base}.png`, bytes: new Uint8Array(await png.arrayBuffer()) })
     }

@@ -28,12 +28,13 @@ Published by Aglyn and signed by Aglyn staff, so its elements run in the page it
 - **Mistakes are easy to fix.** Undo takes back the last change and Start over clears the design, so nobody gives up halfway.
 - **Fewer reprints.** Required fields are checked before checkout, logos that are too low resolution for the print size get a warning, and shoppers confirm they have the rights to every logo they add.
 - **Prices you control.** The studio never sets a price. Sizes, add-ons and extras come from your store, so a back print or a second logo is just another add-on.
+- **Lettering that prints the way it previews.** Names fit their spot the way a print shop sets them: narrowed first, then made smaller, centered on the letters themselves. Each font can be sized to match the others, and names can print in capitals.
 - **Print-ready from the first order.** Every view has its real size in inches and its bleed. Each order comes with a print pack: SVG artwork, the fonts it uses and a preview picture.
 
 ## How it works
 
 1. **Make a template** in the console under **Design Studio**. Add a view for each printed piece (a shirt's front and back, a canopy's valance and walls), upload its artwork, and draw zones where text, numbers, logos and colors go.
-2. **Link it to products.** One template can serve many products. Views and zones can follow a size or an add-on, so a 10x20 canopy shows its extra wall only when it's chosen.
+2. **Link it to products.** One template can serve many products. Views and zones can follow a size or an add-on, so a 10x20 canopy shows its extra wall only when it's chosen. A zone can also move with the design picked, or repeat another zone's words, like a front number that matches the back.
 3. **Add the studio to your product page** in the Besigner. Every piece (the preview, the side switcher, the fields, the checklist) is its own element, so you lay it out the way your store looks.
 4. **Fill the order.** The design shows on the order line in the console. Open it to see every side, and download the print pack.
 
