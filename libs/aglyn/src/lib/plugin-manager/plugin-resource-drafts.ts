@@ -73,6 +73,12 @@ export interface PluginDraftContext {
   hostId: string
   /** The member the draft is made for: the owner applies its rules to them and records them as the author. */
   uid: string
+  /**
+   * How the draft arrived when it was not the member's own console, as the
+   * content write stamp's `updatedVia` names it (`ai-job:<jobId>`,
+   * `api-key:<name>`, …). Absent or `null`: the member's own console.
+   */
+  via?: string | null
   /** The org document the caller already read, for the owner's entitlement and allowance reads. */
   org: Readonly<Record<string, unknown>> | null
   now: Date
@@ -98,6 +104,14 @@ export interface PluginDraftRefusal {
   status: 400 | 403 | 404 | 409
   /** Customer-safe: a caller shows it as it stands. */
   error: string
+  /**
+   * Which of the writer's refusals this is, in the vocabulary its writer
+   * documents, for a caller that treats them differently (AGL-4245): a site
+   * import keeps an owner's own redirect where a rule already exists, and
+   * leaves one out where the plan has no room. Absent where the writer names
+   * none; the `error` stands either way.
+   */
+  code?: string
 }
 
 /** A draft that exists. */

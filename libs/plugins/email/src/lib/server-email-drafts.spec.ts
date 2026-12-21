@@ -228,6 +228,8 @@ describe('the email design writer', () => {
       emailPreheaderVariants: CONTENT.preheaderVariants,
       createdAt: NOW,
       updatedAt: NOW,
+      updatedBy: 'uid-1',
+      updatedVia: null,
       createdBy: 'uid-1',
     })
     const stored = store.get('hosts/host-1/screens/job-1/versions/v-1') as Record<string, unknown>
@@ -236,6 +238,8 @@ describe('the email design writer', () => {
       hostId: 'host-1',
       createdAt: NOW,
       updatedAt: NOW,
+      updatedBy: 'uid-1',
+      updatedVia: null,
       createdBy: 'uid-1',
     })
     // The host document and its routing map are untouched: a design is routed nowhere.

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import type { SitePageResolver } from '@aglyn/aglyn/server'
+import type { SiteEditContextResolver, SitePageResolver } from '@aglyn/aglyn/server'
 import { hostCollectionKind } from '@aglyn/aglyn/server'
 import composeScreenNodes, {
   composeNodesWithChrome,
@@ -30,9 +30,14 @@ import getScreen from '@aglyn/tenant-runtime/get-screen'
 import { collectSocialImageFacts } from '@aglyn/tenant-runtime/social-image-facts'
 import { firebaseAdmin, getOrgForHost } from '@aglyn/tenant-data-admin'
 import * as CommerceModel from '../model'
-import { productAsksUseDateAnywhere, toPublicProductDetail } from './product'
+import {
+  productAsksUseDateAnywhere,
+  toPublicProductDetail,
+  withProductImageFacts,
+} from './product'
 import { readStoreDay } from './store-day'
 import { readProductReviews } from './reviews'
+import { productEditPath } from '../model/commerce-record-routes'
 
 /**
  * Commerce page resolver (AGL-292/298/418), relocated verbatim from the
@@ -113,7 +118,10 @@ export const commerceSitePageResolver: SitePageResolver = async ({
         // The head shares this page as the template's image, then the site
         // default, so their documents are read in the template's own batch
         // (AGL-2850).
+        const shareImage = productShareImage(product)
         const card = collectSocialImageFacts([
+          // Only when there is one: the list is the card's precedence.
+          ...(shareImage ? [shareImage] : []),
           (templateRes.screen as any).seo?.image,
           hostRes.host?.seo?.image,
         ])
@@ -128,7 +136,7 @@ export const commerceSitePageResolver: SitePageResolver = async ({
           tokens: {
             'product.name': product.name,
             'product.description': product.description ?? '',
-            'product.price': productPriceText(product, minPrice, maxPrice),
+            'product.price': CommerceModel.productPriceText(product, minPrice, maxPrice),
             'product.image':
               product.mediaUrls?.[0] ?? product.imageUrl ?? '',
             'product.slug': product.slug,
@@ -155,11 +163,18 @@ export const commerceSitePageResolver: SitePageResolver = async ({
                 // loaded here — hand it down so it renders server-side.
                 pageData: {
                   commerce: {
-                    product: toPublicProductDetail(
-                      productSnapshot.docs[0].id,
-                      product,
-                      // The store's calendar, for a pass that asks for a day.
-                      { timeZone: await passDayTimeZone(hostId, hostRes.host, product) },
+                    product: await withProductImageFacts(
+                      hostId,
+                      toPublicProductDetail(
+                        productSnapshot.docs[0].id,
+                        product,
+                        {
+                          // The store's calendar, for a pass that asks for a day.
+                          timeZone: await passDayTimeZone(hostId, hostRes.host, product),
+                          // Paused online orders: the page shows, nothing sells.
+                          onlineOrdersPaused: CommerceModel.onlineOrdersPaused(storeSettings.data?.() ?? null),
+                        },
+                      ),
                     ),
                     // Rating aggregate (AGL-686): needed HERE because
                     // `aggregateRating` belongs nested inside the Product
@@ -186,6 +201,7 @@ export const commerceSitePageResolver: SitePageResolver = async ({
                       displayName: product.name,
                       seo: {
                         ...((templateRes.screen as any).seo ?? {}),
+                        ...shareCard(shareImage, product.name),
                         // Only when the PRODUCT authored one: inheriting the
                         // template screen's title would give every product
                         // page in the store the same `<title>`.
@@ -199,6 +215,10 @@ export const commerceSitePageResolver: SitePageResolver = async ({
                   },
                 },
                 nodes: templateNodes,
+                // The page's own address (AGL-3475's seam): the template's
+                // routing-map entry serves nothing, so without this the head
+                // wrote no canonical and no `og:url` for any product.
+                routePath: productRoutePath(product.slug),
                 ...card.collected(),
               }),
             ),
@@ -219,6 +239,7 @@ export const commerceSitePageResolver: SitePageResolver = async ({
         productSnapshot.docs[0].id,
         CommerceModel.liftLegacyProduct(productRaw),
         storeSettings.get('returns'),
+        CommerceModel.onlineOrdersPaused(storeSettings.data?.() ?? null),
       )
     }
   }
@@ -252,7 +273,10 @@ export const commerceSitePageResolver: SitePageResolver = async ({
       if (templateRes.screen) {
         // As on the PDP above: the template's image, then the site default
         // (AGL-2850).
+        const shareImage = shopCollection.imageUrl || undefined
         const card = collectSocialImageFacts([
+          // Only when there is one: the list is the card's precedence.
+          ...(shareImage ? [shareImage] : []),
           (templateRes.screen as any).seo?.image,
           hostRes.host?.seo?.image,
         ])
@@ -297,6 +321,7 @@ export const commerceSitePageResolver: SitePageResolver = async ({
                       displayName: shopCollection.name,
                       seo: {
                         ...((templateRes.screen as any).seo ?? {}),
+                        ...shareCard(shareImage, shopCollection.name),
                         title: undefined,
                         description:
                           shopCollection.description ?? undefined,
@@ -305,6 +330,8 @@ export const commerceSitePageResolver: SitePageResolver = async ({
                   },
                 },
                 nodes: templateNodes,
+                // As on the PDP above: the collection's own address.
+                routePath: collectionRoutePath(shopCollection.slug),
                 ...card.collected(),
               }),
             ),
@@ -318,20 +345,84 @@ export const commerceSitePageResolver: SitePageResolver = async ({
 }
 
 /**
- * What `{{product.price}}` says: the price, "From" the lowest where variants
- * differ, or "Price coming soon" for a product listed before any variant has
- * one (AGL-3676) — never "$0".
+ * A routed store page's address in the routing map's form (no leading slash),
+ * which the tenant head turns into the canonical and `og:url` on the site's
+ * public origin, custom domain included, exactly as it does for a screen.
  */
-export function productPriceText(
-  product: Pick<CommerceModel.HostProduct, 'variants'>,
-  minPrice: number,
-  maxPrice: number,
-): string {
-  if (!(product.variants ?? []).some((variant) => CommerceModel.variantHasPrice(variant))) {
-    return 'Price coming soon'
-  }
-  return minPrice === maxPrice ? `$${minPrice}` : `From $${minPrice}`
+export function productRoutePath(slug: string): string {
+  return `products/${slug}`
 }
+
+/** As `productRoutePath`, for a catalog collection. */
+export function collectionRoutePath(slug: string): string {
+  return `collections/${slug}`
+}
+
+/**
+ * What the admin edit bar says on the pages the resolver above composes. They
+ * are in no routing map, so the bar called a product page "Unrouted page" with
+ * no edit link. It answers from the same reads the page is built from: the
+ * store's designated template (`pdpScreenId`, `collectionScreenId`), and for
+ * a product page the product itself, whose editor the bar links beside the
+ * template's Besigner, as it does for a blog post. A product the page would
+ * not render (not live, or not sold online) gets no answer, as it gets no
+ * page.
+ */
+export const commerceEditContextResolver: SiteEditContextResolver = async ({
+  hostId,
+  path,
+}) => {
+  const segments = path.split('/').filter(Boolean)
+  if (segments.length !== 2) return undefined
+  const [section, slug] = segments
+  if (section !== 'products' && section !== 'collections') return undefined
+  const hostDocRef = firebaseAdmin.app().firestore().collection('hosts').doc(hostId)
+  const storeSettings = await hostDocRef.collection('settings').doc('store').get()
+  const screenField = (name: string) => {
+    const value = storeSettings.get(name)
+    return typeof value === 'string' && value ? value : null
+  }
+  if (section === 'products') {
+    const productSnapshot = await hostDocRef
+      .collection('products')
+      .where('slug', '==', slug)
+      .limit(1)
+      .get()
+    const productDoc = productSnapshot.docs[0]
+    if (!productDoc || !CommerceModel.productListedOnline(productDoc.data() as any)) {
+      return undefined
+    }
+    return {
+      templateScreenId: screenField('pdpScreenId'),
+      collectionName: 'Products',
+      entry: true,
+      entryNoun: 'product',
+      recordEditPath: productEditPath(productDoc.id),
+    }
+  }
+  const collectionSnapshot = await hostDocRef
+    .collection('collections')
+    .where('slug', '==', slug)
+    .limit(5)
+    .get()
+  const shopCollection = collectionSnapshot.docs.find(
+    (docSnapshot) => hostCollectionKind(docSnapshot.data()) === 'catalog',
+  )
+  const templateScreenId = screenField('collectionScreenId')
+  // Without a template the page is not served (no built-in collection page).
+  if (!shopCollection || !templateScreenId) return undefined
+  return {
+    templateScreenId,
+    collectionName: 'Store collections',
+    entry: true,
+    entryNoun: 'collection',
+    recordEditPath: null,
+  }
+}
+
+// What `{{product.price}}` says (AGL-3676) lives with the model now, so the
+// site's search can caption a product the same way without loading this page.
+export { productPriceText } from '../model'
 
 const PRODUCT_PAGE_NODE = 'pdp__detail'
 const PRODUCT_PAGE_REVIEWS_NODE = 'pdp__reviews'
@@ -432,6 +523,7 @@ async function composeBuiltInProductPage(
   productId: string,
   product: ReturnType<typeof CommerceModel.liftLegacyProduct>,
   rawReturns?: unknown,
+  onlineOrdersPaused = false,
 ) {
   try {
     const [layoutId, productReviews, reviewsOn] = await Promise.all([
@@ -443,8 +535,9 @@ async function composeBuiltInProductPage(
       storeTakesReviews(hostId),
     ])
     const returns = productReturnWindow(product, rawReturns)
+    const shareImage = productShareImage(product)
     const card = collectSocialImageFacts([
-      product.mediaUrls?.[0] ?? product.imageUrl,
+      ...(shareImage ? [shareImage] : []),
       (host as { seo?: { image?: string } } | null)?.seo?.image,
     ])
     const nodes = await composeNodesWithChrome({
@@ -462,9 +555,13 @@ async function composeBuiltInProductPage(
           // its Product structured data, as on a template page (AGL-659).
           pageData: {
             commerce: {
-              product: toPublicProductDetail(productId, product, {
-                timeZone: await passDayTimeZone(hostId, host, product),
-              }),
+              product: await withProductImageFacts(
+                hostId,
+                toPublicProductDetail(productId, product, {
+                  timeZone: await passDayTimeZone(hostId, host, product),
+                  onlineOrdersPaused,
+                }),
+              ),
               ...(productReviews.aggregate.count ? { reviews: productReviews } : {}),
               // The Shipping & returns fold's return line, only when the
               // store takes returns of this product's kind.
@@ -477,6 +574,7 @@ async function composeBuiltInProductPage(
               data: {
                 displayName: product.name,
                 seo: {
+                  ...shareCard(shareImage, product.name),
                   title: product.seo?.title ?? undefined,
                   description: product.seo?.description ?? product.description ?? undefined,
                 },
@@ -484,6 +582,8 @@ async function composeBuiltInProductPage(
             },
           },
           nodes,
+          // As on the template page: the product's own canonical.
+          routePath: productRoutePath(product.slug),
           ...card.collected(),
         }),
       ),
@@ -520,6 +620,39 @@ export function buildOrderStatusNodes(): Record<string, Aglyn.AglynNodeSchema> {
       pluginId: 'commerce',
       props: {},
     } as Aglyn.AglynNodeSchema,
+  }
+}
+
+/**
+ * The image a product page shares: the one picked in the product editor's
+ * "OG image" field (`seo.imageUrl`), else the product's first photo.
+ *
+ * Both product pages used to share the template's image, then the site
+ * default, so every product in a store shared one card and the editor's
+ * OG image was saved and never read. A product's own photo is the most
+ * specific card there is; the template's image stays the fallback for a
+ * product with no photo.
+ */
+function productShareImage(product: CommerceModel.HostProduct): string | undefined {
+  return product.seo?.imageUrl || product.mediaUrls?.[0] || product.imageUrl || undefined
+}
+
+/**
+ * The page's own card fields for a routed product or collection image.
+ *
+ * The template's pixel pair and alt describe the template's image, not this
+ * one, so they are cleared beside it: a stale 1200x630 on a square product
+ * photo is a wrong claim, and no pair is an honest one. The alt names what
+ * the page is about. Nothing when there is no image, so the template's card
+ * stands.
+ */
+function shareCard(image: string | undefined, name: string | undefined) {
+  if (!image) return {}
+  return {
+    image,
+    imageWidth: undefined,
+    imageHeight: undefined,
+    imageAlt: name || undefined,
   }
 }
 

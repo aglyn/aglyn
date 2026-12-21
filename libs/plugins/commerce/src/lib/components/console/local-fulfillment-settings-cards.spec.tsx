@@ -58,7 +58,7 @@ jest.mock('@aglyn/tenant-feature-instance', () => ({
     fromCache: false,
   }),
   useFirestoreDoc: () => ({ data: mockStore, status: 'success', fromCache: mockStoreFromCache }),
-  useOrgPlan: () => ({ org: { $id: 'org-1', plan: 'business' }, ready: true }),
+  useOrgPlan: () => ({ org: { $id: 'org-1', plan: 'pro' }, ready: true }),
   useHostResourceApi: () => jest.fn(),
   useUser: () => ({ data: { uid: 'uid-owner', getIdToken: jest.fn(async () => 'tok') } }),
   writeGuardedBySeed: jest.requireActual('@aglyn/tenant-feature-instance').writeGuardedBySeed,
@@ -88,11 +88,17 @@ beforeEach(() => {
   ;(global as any).fetch = jest.fn(async () => ({ ok: true, json: async () => ({ radius: false }) }))
 })
 
+/** Pickup sits in the location row's ⋮ menu. */
+const openPickup = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'More actions for Main Street' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Pickup' }))
+}
+
 describe('pickup at a location', () => {
   it('replaces the location’s pickup whole, so a cleared field is cleared', async () => {
     render(<LocationsCard hostId="host-1" />)
     expect(screen.getByText('Pickup', { selector: '.MuiChip-label' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Pickup' }))
+    openPickup()
     const dialog = await screen.findByRole('dialog')
     fireEvent.change(within(dialog).getByLabelText('Arrival instructions'), { target: { value: '' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
@@ -105,7 +111,7 @@ describe('pickup at a location', () => {
 
   it('picks hours by clicking and stores them as the same lines', async () => {
     render(<LocationsCard hostId="host-1" />)
-    fireEvent.click(screen.getByRole('button', { name: 'Pickup' }))
+    openPickup()
     const dialog = await screen.findByRole('dialog')
     expect((within(dialog).getByLabelText('Open on Friday') as HTMLInputElement).checked).toBe(true)
     expect((within(dialog).getByLabelText('Open on Saturday') as HTMLInputElement).checked).toBe(false)
@@ -120,7 +126,7 @@ describe('pickup at a location', () => {
   it('will not save saved hours that do not read until they are set again', async () => {
     mockPickupHours = 'weekdays'
     render(<LocationsCard hostId="host-1" />)
-    fireEvent.click(screen.getByRole('button', { name: 'Pickup' }))
+    openPickup()
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(/could not be read \(line 1\)/)).toBeTruthy()
     expect((within(dialog).getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
@@ -205,5 +211,32 @@ describe('the Local delivery card', () => {
     render(<LocalDeliverySettingsCard hostId="host-1" />)
     fireEvent.click(screen.getByRole('button', { name: 'Add zone' }))
     expect(screen.queryByLabelText('Matched by')).toBeNull()
+  })
+
+  it('takes dollar amounts with cents key by key (AGL-4311)', async () => {
+    const typeKeys = (input: HTMLInputElement, keys: string) => {
+      fireEvent.change(input, { target: { value: '' } })
+      for (const key of keys) fireEvent.change(input, { target: { value: input.value + key } })
+    }
+    render(<LocalDeliverySettingsCard hostId="host-1" />)
+    fireEvent.click(screen.getByLabelText('Deliver orders yourself'))
+    fireEvent.click(screen.getByRole('button', { name: 'Add zone' }))
+    const fee = screen.getByLabelText('Fee ($)') as HTMLInputElement
+    const minimum = screen.getByLabelText('Minimum order ($)') as HTMLInputElement
+    const freeOver = screen.getByLabelText('Free over ($)') as HTMLInputElement
+    typeKeys(fee, '4.')
+    expect(fee.value).toBe('4.')
+    typeKeys(fee, '4.99')
+    typeKeys(minimum, '20.50')
+    typeKeys(freeOver, '0.5')
+    expect([fee.value, minimum.value, freeOver.value]).toEqual(['4.99', '20.50', '0.5'])
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(mockSetDoc).toHaveBeenCalledTimes(1))
+    const [, value] = mockSetDoc.mock.calls[0] as unknown as [string, any]
+    expect(value.localDelivery.zones[0]).toMatchObject({
+      feeCents: 499,
+      minimumCents: 2050,
+      freeOverCents: 50,
+    })
   })
 })

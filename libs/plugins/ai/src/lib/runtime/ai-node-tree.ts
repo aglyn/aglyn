@@ -139,6 +139,32 @@ export interface AiNodeTreeContext {
   /** DAM media ids a `media` prop may reference. Absent: any well-formed reference. */
   assetIds?: Iterable<string>
   /**
+   * The media library scopes a `media:{scope}/{mediaId}` reference may name
+   * (AGL-4235): a site's own library and its workspace's, as the caller holds
+   * them. Held in the same check as `assetIds`, so a reference must pass both
+   * when both are given. Absent: any well-formed scope.
+   */
+  mediaScopes?: Iterable<string>
+  /**
+   * Values are taken exactly as written (AGL-4235): a boolean must be a
+   * boolean, a number a number and text a string, where a model's answer
+   * would be coerced — `"true"` to `true`, `5` to `"5"`. A value that is not
+   * already the type is dropped and named in `repairs`, which a caller that
+   * refuses every repair reads as an error. Absent: coerced, as for a model.
+   */
+  exact?: boolean
+  /**
+   * Text is the caller's own copy, kept byte for byte (AGL-4303): a `text`
+   * prop is stored with the whitespace at its ends — a sentence built from
+   * inline fragments ("so your " + "first website") needs the space between
+   * them — and is held to the ceiling its role declares, never to the
+   * headline ceiling a model's heading copy gets from its variant, so a new
+   * element takes the same text an edit to a placed one does. Every other
+   * string (a link, a page, a picture, an id) is trimmed as before. Absent:
+   * trimmed and held to the headline ceiling, as for a model.
+   */
+  verbatimText?: boolean
+  /**
    * Reusable components an instance may place. Absent: no instance is
    * admitted, which is the palette's own rule for a tree nobody grounded.
    */
@@ -176,6 +202,15 @@ export interface AiNodeTreeContext {
    * the tree's. Absent: a model's tree, held to the surface's catalog.
    */
   codeBuilt?: boolean
+  /**
+   * Code-only elements of the surface (`codeOnly`) a caller that is not a
+   * model may place in a tree it wrote (AGL-4261): the public page-content
+   * API places a Link Container on any page, as an author can in the
+   * Besigner. Only ids the surface lists as code-only are read; the rest of
+   * the code-built allowances (an Icon's drawing, a hidden start) stay
+   * `codeBuilt`'s alone. Absent: none.
+   */
+  admitCodeOnly?: Iterable<string>
 }
 
 /**
@@ -338,6 +373,41 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+/** The media a `media:` reference may name, from the caller's context: its asset ids and scopes. */
+interface MediaAdmission {
+  ids: Set<string> | null
+  scopes: Set<string> | null
+}
+
+function mediaAdmissionOf(context: AiNodeTreeContext | undefined): MediaAdmission | null {
+  const ids = context?.assetIds ? new Set(context.assetIds) : null
+  const scopes = context?.mediaScopes ? new Set(context.mediaScopes) : null
+  return ids || scopes ? { ids, scopes } : null
+}
+
+/** Whether a parsed reference names media the caller admits; any, with nothing named. */
+function mediaAdmitted(ref: { scope: string; mediaId: string }, media: MediaAdmission | null): boolean {
+  if (!media) return true
+  if (media.ids && !media.ids.has(ref.mediaId)) return false
+  return !media.scopes || media.scopes.has(ref.scope)
+}
+
+/**
+ * One element's palette entry with the props every element carries (see
+ * {@link withNodeCapabilities}): what the validator holds an element's props
+ * to, for a reader that says which props an element takes. Null for an
+ * element the palette does not list.
+ */
+export function aiPaletteEntryWithCapabilities(componentId: string): AiPaletteEntry | null {
+  const entry = AI_PALETTE[componentId]
+  return entry ? withNodeCapabilities(entry) : null
+}
+
+/** The field an icon is picked with, which no caller but the site owner fills (see `sanitizeString`). */
+export function aiPropIsIconPick(entry: AiPaletteEntry, name: string): boolean {
+  return entry.propFields[name] === ICON_PICKER_FIELD
+}
+
 /** An `https:` address that parses as one. */
 export function isHttpsUrl(value: string): boolean {
   if (!/^https:\/\//i.test(value)) return false
@@ -469,12 +539,13 @@ function textLimitFor(
   entry: AiPaletteEntry,
   name: string,
   props: Record<string, unknown>,
+  headline = true,
 ): number {
   const declared = entry.textLimits[name]
   // A heading's copy is held to the headline ceiling, decided by the variant
   // the same node carries; anything else keeps the ceiling the palette
-  // assigned to the prop.
-  if (name === 'children' && isHeadlineVariant(props.variant)) {
+  // assigned to the prop. A caller writing its own copy is not held to it.
+  if (headline && name === 'children' && isHeadlineVariant(props.variant)) {
     return Math.min(declared ?? AI_TEXT_LIMITS.body, AI_TEXT_LIMITS.headline)
   }
   return declared ?? AI_TEXT_LIMITS.body
@@ -493,11 +564,15 @@ function sanitizeString(
   raw: string,
   props: Record<string, unknown>,
   screenIds: Set<string> | null,
-  assetIds: Set<string> | null,
+  media: MediaAdmission | null,
   repairs: string[],
   bindingTokens: ReadonlySet<string> | null = null,
+  verbatimText = false,
 ): string | undefined {
-  let value = raw.trim()
+  const role = entry.propRoles[name]
+  // Copy a caller wrote is kept as written, edge whitespace included (AGL-4303).
+  const verbatim = verbatimText && role === 'text'
+  let value = verbatim ? raw : raw.trim()
   if (HOSTILE_TEXT.test(value)) {
     repairs.push(`${nodeId}.${name} carried markup or script; dropped`)
     return undefined
@@ -509,10 +584,9 @@ function sanitizeString(
     repairs.push(`${nodeId}.${name} is an icon, which the site owner picks from the library; dropped`)
     return undefined
   }
-  const role = entry.propRoles[name]
   switch (role) {
     case 'text': {
-      const limit = textLimitFor(entry, name, props)
+      const limit = textLimitFor(entry, name, props, !verbatim)
       if (value.length > limit) {
         value = value.slice(0, limit).trimEnd()
         repairs.push(
@@ -544,7 +618,7 @@ function sanitizeString(
       if (bindingTokens?.has(value)) break
       if (isHttpsUrl(value)) break
       const ref = parseMediaRef(value)
-      if (!ref || (assetIds && !assetIds.has(ref.mediaId))) {
+      if (!ref || !mediaAdmitted(ref, media)) {
         repairs.push(
           `${nodeId}.${name} is neither a media reference this site holds nor an https: URL; dropped`,
         )
@@ -647,9 +721,11 @@ function sanitizeProps(
   paletteEntry: AiPaletteEntry,
   raw: unknown,
   screenIds: Set<string> | null,
-  assetIds: Set<string> | null,
+  media: MediaAdmission | null,
   repairs: string[],
   bindingTokens: ReadonlySet<string> | null = null,
+  exact = false,
+  verbatimText = false,
 ): { props: Record<string, unknown> } | { missing: string } {
   const entry = withNodeCapabilities(paletteEntry)
   const source = isRecord(raw) ? raw : {}
@@ -670,6 +746,16 @@ function sanitizeProps(
     // Offered in no field, so no palette entry declares it; kept as written.
     if (name === NODE_COLOR_SCHEME_PROP && value === ELEMENT_COLOR_SCHEME_VISITOR) {
       props[name] = value
+      continue
+    }
+    // A visibility directive bound to a whole admitted token (AGL-4261), as
+    // on a new element: `hideIf` / `hideUnless` on a record's field.
+    if (
+      AI_COMPONENT_VISIBILITY_PROPS.includes(name) &&
+      typeof value === 'string' &&
+      bindingTokens?.has(value.trim())
+    ) {
+      props[name] = value.trim()
       continue
     }
     const schema = declared[name]
@@ -697,7 +783,7 @@ function sanitizeProps(
     }
     switch (schema.type) {
       case 'boolean': {
-        const coerced = coerceBoolean(value)
+        const coerced = exact && typeof value !== 'boolean' ? undefined : coerceBoolean(value)
         if (coerced === undefined) {
           repairs.push(`${nodeId}.${name} is not a boolean; dropped`)
           continue
@@ -707,7 +793,7 @@ function sanitizeProps(
       }
       case 'number':
       case 'integer': {
-        const coerced = coerceNumber(schema, value)
+        const coerced = exact && typeof value !== 'number' ? undefined : coerceNumber(schema, value)
         if (coerced === undefined) {
           repairs.push(`${nodeId}.${name} is not a number in range; dropped`)
           continue
@@ -719,7 +805,7 @@ function sanitizeProps(
         const text =
           typeof value === 'string'
             ? value
-            : typeof value === 'number' || typeof value === 'boolean'
+            : !exact && (typeof value === 'number' || typeof value === 'boolean')
               ? String(value)
               : undefined
         if (text === undefined) {
@@ -734,9 +820,10 @@ function sanitizeProps(
           text,
           source,
           screenIds,
-          assetIds,
+          media,
           repairs,
           bindingTokens,
+          verbatimText,
         )
         if (cleaned === undefined) continue
         props[name] = cleaned
@@ -769,7 +856,7 @@ interface ReferenceSets {
   componentProps: Record<string, AiComponentPropTypes>
   formIds: Set<string> | null
   datasetIds: Set<string> | null
-  assetIds: Set<string> | null
+  media: MediaAdmission | null
   /** The tree defines a reusable component, which may hand its own property tokens on. */
   definesComponent: boolean
 }
@@ -784,7 +871,7 @@ function instancePropValue(
   name: string,
   type: string,
   raw: unknown,
-  assetIds: Set<string> | null,
+  media: MediaAdmission | null,
   repairs: string[],
 ): unknown {
   if (type === 'number') {
@@ -821,7 +908,7 @@ function instancePropValue(
   if (type === 'image') {
     if (isHttpsUrl(value)) return value
     const ref = parseMediaRef(value)
-    if (!ref || (assetIds && !assetIds.has(ref.mediaId))) {
+    if (!ref || !mediaAdmitted(ref, media)) {
       repairs.push(
         `${nodeId}.propValues.${name} is neither a media reference this site holds nor an https: URL; dropped`,
       )
@@ -911,7 +998,7 @@ function sanitizeReferenceProps(
         name,
         declared?.[name] ?? 'text',
         raw,
-        refs.assetIds,
+        refs.media,
         repairs,
       )
       if (value !== undefined) values[name] = value
@@ -1022,8 +1109,13 @@ export function validateAiNodePatch(
     { ...entry, propsSchema: { ...entry.propsSchema, required: [] } },
     patch.props,
     context?.screenIds ? new Set(context.screenIds) : null,
-    context?.assetIds ? new Set(context.assetIds) : null,
+    mediaAdmissionOf(context),
     repairs,
+    // A setting on an element already placed takes the same whole tokens a
+    // new one does (AGL-4261): `{{item.link}}` on a Button inside a repeat.
+    context?.bindingTokens ? new Set(context.bindingTokens) : null,
+    context?.exact === true,
+    context?.verbatimText === true,
   )
   const sx =
     patch.sx === undefined ? undefined : sanitizeSx(componentId, patch.sx, repairs)
@@ -1160,6 +1252,14 @@ function validate(
         delete props[key]
         continue
       }
+      // A record's field hides the element (AGL-4261): `hideUnless:
+      // '{{item.photo}}'` drops a card's picture where the record has none.
+      // Only a whole admitted token, kept as written.
+      if (AI_COMPONENT_VISIBILITY_PROPS.includes(key) && bindingTokens?.has(value.trim())) {
+        bound[key] = value.trim()
+        delete props[key]
+        continue
+      }
       if (
         (role === 'media' && parseMediaRef(value.trim())) ||
         ((role === 'media' || role === 'url') && bindingTokens?.has(value.trim()))
@@ -1178,12 +1278,15 @@ function validate(
     componentProps: context?.componentProps ?? {},
     formIds: context?.formIds ? new Set(context.formIds) : null,
     datasetIds: context?.datasetIds ? new Set(context.datasetIds) : null,
-    assetIds: context?.assetIds ? new Set(context.assetIds) : null,
+    media: mediaAdmissionOf(context),
     definesComponent,
   }
   // An instance is admitted only where the caller grounded it in the site's
   // components; the reference itself is checked on the node below.
-  const surfaceAllow = codeBuilt ? [...definition.allow, ...(definition.codeOnly ?? [])] : definition.allow
+  const admitted = new Set(context?.admitCodeOnly ?? [])
+  const surfaceAllow = codeBuilt
+    ? [...definition.allow, ...(definition.codeOnly ?? [])]
+    : [...definition.allow, ...(definition.codeOnly ?? []).filter((id) => admitted.has(id))]
   const allow =
     refs.componentIds && INSTANCE_SURFACES.has(surface)
       ? [...surfaceAllow, REUSABLE_INSTANCE_COMPONENT_ID]
@@ -1201,7 +1304,7 @@ function validate(
   }
 
   const screenIds = context?.screenIds ? new Set(context.screenIds) : null
-  const assetIds = refs.assetIds
+  const media = refs.media
   const repairs: string[] = []
   const output: NodesMap = {}
   const rootIsWrapper =
@@ -1359,9 +1462,11 @@ function validate(
         : entry,
       reference.props,
       screenIds,
-      assetIds,
+      media,
       repairs,
       bindingTokens,
+      context?.exact === true,
+      context?.verbatimText === true,
     )
     if ('missing' in propsResult) {
       return {

@@ -2,6 +2,7 @@ package com.aglyn.plugins.commerce.pos
 
 import com.aglyn.contracts.ModifierSelection
 import com.aglyn.contracts.ProductModifierGroup
+import com.aglyn.contracts.ProductModifierGroupCondition
 import com.aglyn.contracts.ProductModifierOption
 import com.aglyn.contracts.Contracts
 import com.aglyn.contracts.ListFilterRequest
@@ -91,12 +92,26 @@ fun modifierGroupsFrom(raw: Any?): List<ProductModifierGroup> {
       min = group["min"].asDouble() ?: return emptyList(),
       max = group["max"].asDouble() ?: return emptyList(),
       online = group["online"] as? Boolean,
+      // A write-in (write-ins) and a group that names itself on the order.
+      kind = group["kind"] as? String,
+      maxLength = group["maxLength"].asDouble(),
+      digitsOnly = group["digitsOnly"] as? Boolean,
+      nameOnOrder = group["nameOnOrder"] as? Boolean,
+      // Only when: offered once one of these choices in an earlier group is picked.
+      showWhen = group["showWhen"]?.let { stored ->
+        val condition = stored.asMap() ?: return emptyList()
+        ProductModifierGroupCondition(
+          groupId = condition["groupId"] as? String ?: return emptyList(),
+          optionIds = condition["optionIds"].asList().map { it as? String ?: return emptyList() },
+        )
+      },
       options = group["options"].asList().map { item ->
         val option = item.asMap() ?: return emptyList()
         ProductModifierOption(
           id = option["id"] as? String ?: "",
           name = option["name"] as? String ?: "",
           priceCents = option["priceCents"].asDouble() ?: return emptyList(),
+          note = option["note"] as? String,
           priceCentsByVariant = option["priceCentsByVariant"]?.let { stored ->
             val prices = stored.asMap() ?: return emptyList()
             prices.entries.associate { (id, cents) -> id.toString() to (cents.asDouble() ?: return emptyList()) }
@@ -163,8 +178,8 @@ fun pickOf(item: PosItem, variant: PosVariant, modifiers: List<ModifierSelection
         // server rings up when no `variantId` is sent.
         variantId = variant.id.takeIf { it != "default" },
         name = item.name,
-        variantLabel = lineLabelWithModifiers(variant.label, resolved.modifiers.map { it.name }).ifEmpty { null },
-        modifiers = resolved.modifiers.map { ModifierSelection(it.groupId, it.optionId) },
+        variantLabel = lineLabelWithModifiers(variant.label, resolved.modifiers).ifEmpty { null },
+        modifiers = modifierSelectionOf(resolved.modifiers),
         unitCents = unit + resolved.extraCents,
       ),
     )

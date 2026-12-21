@@ -30,6 +30,8 @@ import {
   registersWithinCap,
   renameProductOptions,
   resolveCheckoutBillingMode,
+  soldBySubscriptionOnly,
+  subscriptionNotInCartMessage,
   stockTrackingApplies,
   transferVariantInventory,
   validateCollection,
@@ -481,6 +483,24 @@ describe('registersWithinCap (AGL-482)', () => {
   it('treats a missing createdAt as oldest (0)', () => {
     const registers = [reg('new', 5), { $id: 'legacy' } as any]
     expect([...registersWithinCap(registers, 1)]).toEqual(['legacy'])
+  })
+})
+
+describe('soldBySubscriptionOnly (AGL-4280)', () => {
+  const monthly = { interval: 'month' as const }
+
+  it('is true only for recurring billing with no one-time choice', () => {
+    expect(soldBySubscriptionOnly({ subscription: monthly } as any)).toBe(true)
+    expect(soldBySubscriptionOnly({ subscription: monthly, subscriptionOptional: true } as any)).toBe(false)
+    expect(soldBySubscriptionOnly({})).toBe(false)
+    expect(soldBySubscriptionOnly(null)).toBe(false)
+  })
+
+  it('names the product in a plain refusal', () => {
+    expect(subscriptionNotInCartMessage('Monthly program')).toBe(
+      '"Monthly program" is a subscription. Subscribe from its page.',
+    )
+    expect(subscriptionNotInCartMessage('')).toBe('"This product" is a subscription. Subscribe from its page.')
   })
 })
 

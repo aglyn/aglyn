@@ -71,10 +71,6 @@ const STRIPE_MIN_CHARGE_CENTS = 50
 const PAID_PLANS: OrgPlan[] = [
   'starter',
   'pro',
-  'business',
-  'scale',
-  'advanced',
-  'agency',
   'enterprise',
 ]
 
@@ -177,13 +173,13 @@ describe('storefront processing recovery (AGL-2152)', () => {
     const goodsCents = 3000
     const chargeCents = 3000 + 300 + 1999
     const onGoods = resolveTransactionFeeCents(
-      orgOn('business'),
+      orgOn('pro'),
       'physical',
       goodsCents,
       goodsCents,
     )
     const onCharge = resolveTransactionFeeCents(
-      orgOn('business'),
+      orgOn('pro'),
       'physical',
       goodsCents,
       chargeCents,
@@ -203,10 +199,10 @@ describe('storefront processing recovery (AGL-2152)', () => {
    * order — asserted from 50¢ up.
    */
   it('never returns more than the charge, and never clamps an order of $1 or more', () => {
-    expect(resolveTransactionFeeCents(orgOn('business'), 'physical', 10, 10)).toBe(10)
+    expect(resolveTransactionFeeCents(orgOn('pro'), 'physical', 10, 10)).toBe(10)
     // Below about 57¢ the fee is the whole charge: Stripe's 50¢ minimum with
     // its 30¢ and the payout's 25¢ cannot be covered by any fee.
-    expect(resolveTransactionFeeCents(orgOn('business'), 'physical', 50, 50)).toBe(50)
+    expect(resolveTransactionFeeCents(orgOn('pro'), 'physical', 50, 50)).toBe(50)
     for (const cents of ORDER_SIZES_CENTS.filter((size) => size >= 100)) {
       const fee = resolveTransactionFeeCents(orgOn('starter'), 'physical', cents, cents)
       expect(fee).toBeLessThanOrEqual(cents)
@@ -225,13 +221,13 @@ describe('storefront processing recovery (AGL-2152)', () => {
   /** Degenerate inputs must not manufacture a fee on a charge that is not one. */
   it('answers zero for a charge that is not a charge', () => {
     for (const bad of [0, -1, NaN, Infinity]) {
-      expect(resolveTransactionFeeCents(orgOn('business'), 'physical', 1000, bad)).toBe(0)
+      expect(resolveTransactionFeeCents(orgOn('pro'), 'physical', 1000, bad)).toBe(0)
     }
     // `undefined` is NOT a degenerate input — it is the documented default,
     // for the paths where the goods and the charge are the same number.
     expect(
-      resolveTransactionFeeCents(orgOn('business'), 'physical', 1000, undefined),
-    ).toBe(resolveTransactionFeeCents(orgOn('business'), 'physical', 1000, 1000))
+      resolveTransactionFeeCents(orgOn('pro'), 'physical', 1000, undefined),
+    ).toBe(resolveTransactionFeeCents(orgOn('pro'), 'physical', 1000, 1000))
     expect(saleProcessingCostCents(0)).toBe(0)
     expect(saleProcessingCostCents(NaN)).toBe(0)
   })
@@ -274,12 +270,37 @@ describe('every site sale covers what the platform pays for it (AGL-4198)', () =
     expect(SALE_PROCESSING_PERCENT).toBe(CARD_PROCESSING_PERCENT)
     expect(SALE_PROCESSING_FIXED_CENTS).toBe(30)
     expect(SALE_PROCESSING_PERCENT).toBeLessThan(BNPL_PROCESSING_PERCENT)
+    const starter = orgOn('starter')
+    // Starter's 1% on physical goods covers the payout at $4,000: $40 + $116.30.
+    expect(resolveTransactionFeeCents(starter, 'physical', 400_000)).toBe(4_000 + 11_630)
+    expect(resolveTransactionFeeCents(starter, 'physical', 400_000, 400_000, { inPerson: true })).toBe(
+      4_000 + 11_630,
+    )
+    // Starter's 3% on services and digital (AGL-4245).
+    expect(resolveTransactionFeeCents(starter, 'service', 400_000)).toBe(12_000 + 11_630)
+    expect(resolveTransactionFeeCents(starter, 'physical', 50_000)).toBe(500 + 1_480)
+    // Pro's 1% on services and digital.
+    expect(resolveTransactionFeeCents(orgOn('pro'), 'service', 400_000)).toBe(4_000 + 11_630)
+  })
+
+  it('a 0% take on a destination sale still recovers what the platform pays (AGL-4245)', () => {
+    // Pro takes 0% on physical goods since 2026-11-24. On a destination
+    // charge the fee is what Stripe charges the platform: card 11,630 +
+    // payout 1,025 at $4,000, and the same floor in person and under Tax.
     const pro = orgOn('pro')
-    // Pro's 0.5% on physical goods covers the payout at $4,000: $20 + $116.30.
-    expect(resolveTransactionFeeCents(pro, 'physical', 400_000)).toBe(2_000 + 11_630)
-    expect(resolveTransactionFeeCents(pro, 'physical', 400_000, 400_000, { inPerson: true })).toBe(2_000 + 11_630)
-    expect(resolveTransactionFeeCents(pro, 'service', 400_000)).toBe(12_000 + 11_630)
-    expect(resolveTransactionFeeCents(pro, 'physical', 50_000)).toBe(250 + 1_480)
+    expect(resolveTransactionFeePct(pro, 'physical')).toBe(0)
+    for (const cents of [100, 999, 5_000, 50_000, 400_000]) {
+      for (const options of [{}, { stripeTax: true }, { inPerson: true }]) {
+        expect(resolveTransactionFeeCents(pro, 'physical', cents, cents, options)).toBe(
+          Math.min(cents, salePlatformCostCents(cents, options)),
+        )
+      }
+    }
+    expect(resolveTransactionFeeCents(pro, 'physical', 400_000)).toBe(11_630 + 1_025)
+    // On the store's own account (a direct charge) Stripe bills the store and
+    // the platform pays nothing, so a 0% take sends no fee at all.
+    expect(resolveTransactionFeeCents(pro, 'physical', 400_000, 400_000, { direct: true })).toBe(0)
+    expect(resolveTransactionFeeCents(pro, 'service', 400_000, 400_000, { direct: true })).toBe(4_000)
   })
 
   it('tops a take too small to cover the payout up to break even, never more', () => {
@@ -289,8 +310,8 @@ describe('every site sale covers what the platform pays for it (AGL-4198)', () =
     expect(saleApplicationFeeCents(0, 400_000)).toBe(salePlatformCostCents(400_000))
     // Pro at $50: 25¢ take < 38¢ payout, so the fee is the cost: 175 + 38.
     expect(resolveTransactionFeeCents(orgOn('pro'), 'physical', 5_000)).toBe(175 + 38)
-    // Stripe Tax's 0.5% comes out of the take first: Pro 0.5% at $4,000 is
-    // $20 against $10.25 + $20 of costs, so the fee becomes the cost.
+    // Stripe Tax's 0.5% comes out of the take first: Pro's 0% physical at
+    // $4,000 is nothing against $10.25 + $20 of costs, so the fee is the cost.
     expect(resolveTransactionFeeCents(orgOn('pro'), 'physical', 400_000, 400_000, { stripeTax: true })).toBe(
       11_630 + 1_025 + 2_000,
     )

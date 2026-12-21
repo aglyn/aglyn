@@ -42,7 +42,12 @@ import {
   negotiateProtocolVersion,
   type JsonRpcResponse,
 } from '../../../utils/mcp-protocol'
-import { buildMcpTools, buildToolRequest, missingPathArguments } from '../../../utils/mcp-tools'
+import {
+  buildMcpTools,
+  buildToolRequest,
+  missingPathArguments,
+  unrecognisedBodyProblem,
+} from '../../../utils/mcp-tools'
 
 /**
  * THE MCP ENDPOINT (AGL-3091).
@@ -217,6 +222,20 @@ async function answer(request: Request): Promise<Response> {
         return readOutcome(
           ApiErrors.badRequest({
             message: `Missing required argument${missing.length > 1 ? 's' : ''}: ${missing.join(', ')}`,
+            headers: context.headers,
+          }),
+        )
+      }
+      // An update that names only fields the tool does not take would change
+      // nothing; refuse it with the fields it does take rather than let a
+      // handler that ignores unknown fields answer 200.
+      const unrecognised = unrecognisedBodyProblem(tool, args)
+      if (unrecognised) {
+        return readOutcome(
+          ApiErrors.badRequest({
+            message: 'Request body failed validation',
+            code: 'validation_failed',
+            fields: { body: unrecognised },
             headers: context.headers,
           }),
         )

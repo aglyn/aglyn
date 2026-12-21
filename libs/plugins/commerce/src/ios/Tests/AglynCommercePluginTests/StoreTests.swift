@@ -10,6 +10,37 @@ import XCTest
 @testable import AglynCommercePlugin
 
 final class StoreOrdersTests: XCTestCase {
+  /// An order paid in New Zealand dollars shows NZ$, with the store's US-dollar total beside it on the detail (AGL-4248).
+  func testAnOrderPaidInNzdFormatsInNzdWithTheStoreTotalBeside() {
+    let doc = FirestoreDocument(
+      id: "o9",
+      data: [
+        "number": 1050, "status": "paid", "currency": "nzd", "baseCurrency": "usd", "fxRate": 1.7,
+        "totals": ["totalCents": 14100, "itemsCents": 14100],
+        "baseTotals": ["totalCents": 8294, "itemsCents": 8294],
+      ])
+    let row = OrderRow(id: doc.id, order: decodeOrder(doc), storeCurrency: "USD")
+    XCTAssertEqual(row.currency, "NZD")
+    XCTAssertEqual(row.total, "NZ$141.00")
+    XCTAssertEqual(row.money(500), "NZ$5.00")
+    XCTAssertEqual(row.totalWithBase, "NZ$141.00 (US$82.94)")
+  }
+
+  /// An order from before multi-currency carries none and is in the store's currency, with nothing beside its total.
+  func testAnOrderWithoutACurrencyIsInTheStoreCurrency() {
+    let order = HostOrder(totals: OrderTotals(totalCents: 4500))
+    XCTAssertEqual(OrderRow(id: "o1", order: order).total, "$45.00")
+    let row = OrderRow(id: "o1", order: order, storeCurrency: "AUD")
+    XCTAssertEqual(row.total, "A$45.00")
+    XCTAssertEqual(row.totalWithBase, "A$45.00")
+    // Paid in the store's own currency: no second figure.
+    let same = HostOrder(baseCurrency: "usd", baseTotals: OrderTotals(totalCents: 4500), currency: "usd", totals: OrderTotals(totalCents: 4500))
+    XCTAssertEqual(orderTotalText(same, storeCurrency: "USD"), "$45.00")
+    // A euro store's order paid in pounds: the euro total beside, no US prefix.
+    let gbp = HostOrder(baseCurrency: "eur", baseTotals: OrderTotals(totalCents: 1170), currency: "gbp", totals: OrderTotals(totalCents: 1000))
+    XCTAssertEqual(orderTotalText(gbp, storeCurrency: "EUR"), "£10.00 (€11.70)")
+  }
+
   /// The status chips take the console's colors (ORDER_STATUS_COLOR), as the Kotlin app does: refunded is the alarm.
   func testStatusTonesAreTheConsoles() {
     XCTAssertEqual(orderStatusTone(.paid), .success)
@@ -156,6 +187,8 @@ final class StoreOrdersTests: XCTestCase {
       salesAccess(["plan": "starter", "entitlements": ["features": ["commerceAnalytics": true]]]).carried,
       "a feature granted to the workspace itself counts, as it does in the console")
     XCTAssertTrue(salesLockedText(starter.plan).contains("included from Pro"))
+    XCTAssertTrue(salesLockedText(starter.plan, buying: true).hasSuffix("the moment you upgrade."))
+    XCTAssertFalse(salesLockedText(starter.plan, buying: false).contains("upgrade"))
   }
 }
 
@@ -213,7 +246,7 @@ final class CommerceRegistrationTests: XCTestCase {
     XCTAssertTrue(registry.quickActions(for: .aglyn).allSatisfy { registry.screen($0.screen) != nil })
     XCTAssertEqual(registry.tabs(for: .aglyn).map(\.id), ["commerce.orders-tab", "commerce.products-tab"])
     XCTAssertEqual(registry.resolve("/acme/hosts/shop/products/orders"), .screen("commerce.orders", ["orgSlug": "acme", "hostSlug": "shop"]))
-    XCTAssertEqual(registry.screens(for: .pos).map(\.id), ["commerce.card-readers", "commerce.display", "commerce.kiosk", "commerce.register"])
+    XCTAssertEqual(registry.screens(for: .pos).map(\.id), ["commerce.card-readers", "commerce.display", "commerce.hardware", "commerce.kiosk", "commerce.register"])
   }
 
   /// The store links the server writes open the page they name (AGL-4215): one order or quote from the console's own
@@ -229,12 +262,25 @@ final class CommerceRegistrationTests: XCTestCase {
       ("/acme/hosts/shop/products/orders?quote=q1", .screen("commerce.quote", with(["quote": "q1"])), #line),
       ("/acme/hosts/shop/products/returns?return=r1", .screen("commerce.return", with(["return": "r1", "returnId": "r1"])), #line),
       ("/acme/hosts/shop/products/returns", .screen("commerce.returns", site), #line),
+      // The Products page's own address and one product on it, as the sidebar and "Edit product" links write them.
+      ("/acme/hosts/shop/products/catalog", .screen("commerce.products", site), #line),
+      ("/acme/hosts/shop/products/catalog?product=p1", .screen("commerce.product", with(["product": "p1", "productId": "p1"])), #line),
       // The Products hub's Reservations section is the native Reservations screen (AGL-4059).
       ("/acme/hosts/shop/products/reservations", .screen("commerce.reservations", site), #line),
-      ("/acme/hosts/shop/products/shipping", .screen("commerce.shipping", site), #line),
-      ("/acme/hosts/shop/products/notifications", .screen("commerce.notifications", site), #line),
-      ("/acme/hosts/shop/products/subscriptions?subscription=s1", .unavailable("/acme/hosts/shop/products/subscriptions?subscription=s1"), #line),
-      ("/acme/hosts/shop/products/pos", .unavailable("/acme/hosts/shop/products/pos"), #line),
+      ("/acme/hosts/shop/products/shipping", .screen("commerce.settingsShipping", site), #line),
+      ("/acme/hosts/shop/products/notifications", .screen("commerce.settingsNotifications", site), #line),
+      ("/acme/hosts/shop/products/payments", .screen("commerce.settingsPayments", site), #line),
+      ("/acme/hosts/shop/products/checkout", .screen("commerce.settingsCheckout", site), #line),
+      ("/acme/hosts/shop/products/taxes", .screen("commerce.settingsTaxes", site), #line),
+      ("/acme/hosts/shop/products/channels", .screen("commerce.settingsChannels", site), #line),
+      ("/acme/hosts/shop/products/integrations", .screen("commerce.settings", site), #line),
+      // Subscriptions and one subscription, the renewal notification's link (AGL-4191).
+      ("/acme/hosts/shop/products/subscriptions", .screen("commerce.subscriptions", site), #line),
+      ("/acme/hosts/shop/products/subscriptions?subscription=s1", .screen("commerce.subscription", with(["subscription": "s1", "subscriptionId": "s1"])), #line),
+      // Point of sale: its hardware shop and the readers waiting to be set up (AGL-4038); the emails' `#pos-hardware`.
+      ("/acme/hosts/shop/products/pos", .screen("commerce.hardware", site), #line),
+      // The Tap to Pay on iPhone launch push and email (AGL-4061): Card readers, starting its setup.
+      ("/acme/hosts/shop/products/pos?setUp=tapToPay", .screen("commerce.card-readers", with(["setUp": "tapToPay"])), #line),
     ]
     for (link, expected, line) in cases { XCTAssertEqual(registry.resolve(link), expected, link, line: line) }
   }

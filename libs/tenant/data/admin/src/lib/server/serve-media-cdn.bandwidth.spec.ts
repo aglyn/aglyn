@@ -57,6 +57,18 @@ import {
 import { mintMediaSignature } from './media-signing'
 import { invalidateMediaCdnLockCache, serveMediaCdn } from './serve-media-cdn'
 
+/**
+ * Noon on the 10th of the REAL current month. The suites that fake Date pin it
+ * mid-month so the 72-hour grace never outlasts the month, and it has to be
+ * THIS month: month keys computed before the clock is faked (`MONTH`, the
+ * planted analytics documents) would otherwise name a different month than the
+ * code under test, which is what redded these on 2026-12-01.
+ */
+function midThisMonth(): number {
+  const now = new Date()
+  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 10, 12)
+}
+
 const FILM = Buffer.from('FILM-BYTES')
 const PICTURE = Buffer.from('PNG-BYTES')
 const GIB = 1024 * 1024 * 1024
@@ -203,7 +215,10 @@ jest.mock('./firebase-admin', () => {
 })
 
 jest.mock('./lockdown', () => ({ getPlatformLockdown: async () => null }))
-jest.mock('./media-quarantine', () => ({ getMediaQuarantine: async () => null }))
+jest.mock('./media-quarantine', () => ({
+  getMediaQuarantine: async () => null,
+  hasMediaQuarantines: async () => false,
+}))
 jest.mock('./media-cdn-rate-limit', () => ({ mediaCdnRateLimitRefusal: async () => null }))
 jest.mock('./notifications', () => ({
   notifyHostManagers: async (hostId: string, payload: Data) => {
@@ -582,6 +597,30 @@ describe('Free stops at its band (AGL-3474)', () => {
 })
 
 describe('video alone engages the Free cap (AGL-3474)', () => {
+  // The one-time grace is 72 hours (BANDWIDTH_CAP_GRACE_MS), so in a month's
+  // last three days it outlasts the month and the notice says the month ends
+  // first. Pinned to mid-month so these read the grace wording every day of
+  // the year; only Date is faked, so every timer and promise runs as before.
+  beforeAll(() => {
+    jest.useFakeTimers({
+      now: midThisMonth(),
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'clearImmediate',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'queueMicrotask',
+        'hrtime',
+        'performance',
+      ],
+    })
+  })
+  afterAll(() => {
+    jest.useRealTimers()
+  })
   /** A month of counted media, `overBand` bytes either side of the band. */
   const plantMonthOfMedia = (overBand: number) => {
     mockStore[`hosts/site-1/analytics/${MONTH}-01`] = {

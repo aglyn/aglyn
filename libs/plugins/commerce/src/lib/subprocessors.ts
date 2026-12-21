@@ -22,6 +22,7 @@ import type {
 import { SHIPPINGEASY_DEFAULT_BASE_URL } from './model/shippingeasy'
 import { TRACKING_CARRIERS } from './model/tracking-url'
 import { EPOS_PRINT_NAMESPACE } from './printing/render-epson'
+import { ECB_DAILY_URL } from './model/commerce-currency'
 
 /**
  * Hosts commerce's code names that are no recipient of anything (AGL-3610):
@@ -63,6 +64,16 @@ export function commerceSubprocessors(): PluginSubprocessorsAnswer {
       'For a connected site only: each shippable order’s number, date, totals, ship-to and billing name, ' +
       'address, email and phone, and its items (name, SKU, quantity, price, weight, options), signed with the ' +
       'merchant’s own API key. Nothing from any other site or account.',
+  })
+  hosts.push({
+    host: new URL(ECB_DAILY_URL).host,
+    disposition: 'not-a-subprocessor',
+    reason:
+      'The European Central Bank’s public daily reference rates file (`libs/plugins/commerce/src/lib/server/currency.ts`, ' +
+      'AGL-4248), fetched by the `fx-rates-refresh` job every six hours so stores selling in other currencies can price in them. ' +
+      'No personal data of a customer or their visitors reaches it: the request carries no parameter and no credential.',
+    dataReceived:
+      'Nothing from the platform beyond the request itself from a platform server. No customer, visitor, order or store data.',
   })
   return { hosts }
 }

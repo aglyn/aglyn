@@ -218,6 +218,10 @@ beforeEach(() => {
   mockReadOrgBilling.mockResolvedValue({ stripeCustomerId: 'cus_test_1' })
   global.fetch = jest.fn(async (url: unknown, init: any) => {
     const href = String(url)
+    // The leftover-subscription lookup a retry makes first: nothing left over.
+    if (/\/v1\/subscriptions\?/.test(href)) {
+      return { ok: true, json: async () => ({ data: [] }) }
+    }
     // The customer read that precedes the purchase. It carries no
     // idempotency key and must not be counted as a money call.
     if (/\/customers\//.test(href)) {

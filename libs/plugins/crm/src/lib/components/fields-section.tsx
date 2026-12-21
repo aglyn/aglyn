@@ -58,7 +58,6 @@ import {
 import {
   CardDisplay,
   MdiIcon,
-  SrOnly,
   useConfirmationContext,
 } from '@aglyn/shared-ui-jsx'
 import type { RowActionsMenuItem } from '@aglyn/shared-ui-jsx/components/row-actions-menu.component'
@@ -81,11 +80,9 @@ import {
 import {
   Button,
   Chip,
-  IconButton,
   Stack,
   Tab,
   Tabs,
-  Tooltip,
   Typography,
 } from '@mui/material'
 import type { GridColDef, GridSortModel } from '@mui/x-data-grid'
@@ -203,6 +200,8 @@ interface FieldsTableProps {
   orderChecking?: boolean
   onMove: (definition: ContactFieldDefinitionDoc, direction: -1 | 1) => void
   rowActions: (definition: ContactFieldDefinitionDoc) => RowActionsMenuItem[]
+  /** Row click → the field's drawer, as the menu's Edit field does. */
+  onOpen: (definition: ContactFieldDefinitionDoc) => void
 }
 
 /**
@@ -213,11 +212,11 @@ interface FieldsTableProps {
  * ## Order is data, not a sort
  *
  * The stored `order` is where each field appears on every record and form,
- * so the arrows that move it are kept, and are live only while the table
- * shows that order: no sort, no filter and no search. Under any of them the
- * row above a field on screen is not the field above it in the stored
- * order, and a move would land somewhere the reader cannot see; the arrows
- * say so rather than disappear.
+ * so Move up and Move down, in each row's ⋮ menu, are live only while the
+ * table shows that order: no sort, no filter and no search. Under any of them
+ * the row above a field on screen is not the field above it in the stored
+ * order, and a move would land somewhere the reader cannot see; the items
+ * say so rather than disappear. A row click opens the field's drawer.
  *
  * The panel and the search are asked of Firestore (AGL-3321): a clause or
  * a search word reads the tab's definitions that match it
@@ -226,7 +225,8 @@ interface FieldsTableProps {
  * grid sorts and pages it whole; a read that reaches the ceiling says so.
  */
 function FieldsTable(props: FieldsTableProps) {
-  const { orgId, object, definitions, busyId, orderChecking, onMove, rowActions } = props
+  const { orgId, object, definitions, busyId, orderChecking, onMove, rowActions, onOpen } =
+    props
   const firestore = useFirestore()
   const gridFilter = useListGridFilter({ selectFields: ['type', 'required'] })
   const [sortModel, setSortModel] = useState<GridSortModel>([])
@@ -304,6 +304,45 @@ function FieldsTable(props: FieldsTableProps) {
     [plan.refused],
   )
 
+  /**
+   * A row's ⋮ menu: Edit field, then Move up and Move down, then the rest.
+   * A move held by a sort, a filter, a search, a save or an unconfirmed
+   * order says why.
+   */
+  const menuOf = useCallback(
+    (row: FieldRow): RowActionsMenuItem[] => {
+      const held = reorderLocked
+        ? FIELD_REORDER_LOCKED_REASON
+        : orderChecking
+          ? 'Checking your field order with the server'
+          : busyId
+            ? 'Another field is being saved'
+            : undefined
+      const move = (direction: -1 | 1): RowActionsMenuItem => {
+        const edge =
+          direction === -1 ? row.position === 0 : row.position === definitions.length - 1
+        const reason = held ?? (edge ? (direction === -1 ? 'Already first' : 'Already last') : undefined)
+        return {
+          key: direction === -1 ? 'move-up' : 'move-down',
+          label: direction === -1 ? 'Move up' : 'Move down',
+          icon: <MdiIcon path={(direction === -1 ? mdiArrowUp : mdiArrowDown).path} size={0.8} />,
+          disabled: Boolean(reason),
+          disabledReason: reason,
+          onClick: () => onMove(row.definition, direction),
+        }
+      }
+      const items = rowActions(row.definition)
+      const edit = items.findIndex((item) => item.key === 'edit')
+      return [
+        ...items.slice(0, edit + 1),
+        move(-1),
+        move(1),
+        ...items.slice(edit + 1),
+      ]
+    },
+    [reorderLocked, orderChecking, busyId, definitions.length, onMove, rowActions],
+  )
+
   const columns = useMemo<GridColDef[]>(
     () =>
       listFilterGridColumns(
@@ -311,55 +350,16 @@ function FieldsTable(props: FieldsTableProps) {
           {
             field: 'position',
             headerName: 'Order',
-            width: 132,
+            width: 72,
             sortable: false,
             filterable: false,
             hideable: false,
             disableColumnMenu: true,
-            renderCell: ({ row }: { row: FieldRow }) => {
-              const arrows = (
-                <Stack direction="row" spacing={0} sx={{ alignItems: 'center' }}>
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{ minWidth: 24, textAlign: 'right', mr: 0.5 }}
-                  >
-                    {row.position + 1}
-                  </Typography>
-                  <IconButton
-                    size="small"
-                    disabled={
-                      reorderLocked || row.position === 0 || Boolean(busyId) || Boolean(orderChecking)
-                    }
-                    onClick={() => onMove(row.definition, -1)}
-                  >
-                    <MdiIcon path={mdiArrowUp.path} size={0.7} />
-                    <SrOnly>{`Move ${row.label} up`}</SrOnly>
-                  </IconButton>
-                  <IconButton
-                    size="small"
-                    disabled={
-                      reorderLocked ||
-                      row.position === definitions.length - 1 ||
-                      Boolean(busyId) ||
-                      Boolean(orderChecking)
-                    }
-                    onClick={() => onMove(row.definition, 1)}
-                  >
-                    <MdiIcon path={mdiArrowDown.path} size={0.7} />
-                    <SrOnly>{`Move ${row.label} down`}</SrOnly>
-                  </IconButton>
-                </Stack>
-              )
-              return reorderLocked ? (
-                <Tooltip title={FIELD_REORDER_LOCKED_REASON}>
-                  {/* A disabled button emits no events; the span carries the tooltip. */}
-                  <span>{arrows}</span>
-                </Tooltip>
-              ) : (
-                arrows
-              )
-            },
+            renderCell: ({ row }: { row: FieldRow }) => (
+              <Typography variant="body2" color="text.secondary">
+                {row.position + 1}
+              </Typography>
+            ),
           },
           {
             field: 'label',
@@ -426,16 +426,16 @@ function FieldsTable(props: FieldsTableProps) {
           },
           listActionsColumn(
             (row: FieldRow) => (
-              <ListRowActions label={row.label} items={rowActions(row.definition)} />
+              <ListRowActions label={row.label} items={menuOf(row)} />
             ),
-            { width: 72 },
+            { width: 64 },
           ),
         ],
         FIELD_FILTER_FIELDS,
         FIELD_FILTER_OPTIONS,
         FIELD_FILTER_HEADERS,
       ),
-    [reorderLocked, busyId, orderChecking, onMove, rowActions, definitions.length],
+    [menuOf],
   )
 
   return (
@@ -457,6 +457,7 @@ function FieldsTable(props: FieldsTableProps) {
       <ListTable
         aria-label="Fields"
         rows={rows}
+        onOpen={(_id, row: FieldRow) => onOpen(row.definition)}
         loading={narrowed && matched.status === 'loading'}
         columns={columns}
         sortModel={sortModel}
@@ -943,6 +944,7 @@ export function ContactsFieldsSection(props: ContactsFieldsSectionProps) {
             orderChecking={Boolean(checkingText)}
             onMove={onMove}
             rowActions={rowActions}
+            onOpen={openEdit}
           />
         )}
         {definitions.length && !tasksTab ? (

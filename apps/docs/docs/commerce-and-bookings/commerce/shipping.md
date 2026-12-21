@@ -16,9 +16,9 @@ link.
 The **Shipping** card, on **Products → Shipping & delivery**, prices every parcel: group the
 countries you ship to into zones, then give each zone one or more rates.
 
-1. Under **Zones**, select **Add zone**, enter a **Zone name** and its
-   **Countries** as two-letter codes, such as `US, CA`, or `*` for everywhere
-   else.
+1. Under **Zones**, select **Add zone**, enter a **Zone name**, and pick its
+   **Countries** by name (start typing "New Zealand"), or pick **Rest of
+   world** for everywhere else.
 2. Under **Rates**, select **Add rate**, choose its **Zone**, give it a
    **Name** buyers see (a rate without one is dropped at checkout), and choose
    its **Type** and price.
@@ -26,8 +26,12 @@ countries you ship to into zones, then give each zone one or more rates.
 4. Check the **Coverage** line, which names any destination no rate reaches,
    then select **Save shipping settings**.
 
-A **zone** owns countries; `*` is the rest of the world. A **rate** belongs to
-one zone and prices a parcel in one of four ways:
+A **zone** owns countries; **Rest of world** covers every country no other
+zone names. Checkout collects an address only in the countries your zones
+name, so to sell to New Zealand, the UK or the EU, add a zone for them (or a
+rest-of-world zone) with a rate. A **rate** belongs to
+one zone and prices a parcel in one of four ways, and can be limited to some
+orders with [conditions](#rate-conditions):
 
 | Rate type | What the shopper pays |
 | -- | -- |
@@ -41,6 +45,32 @@ widen where you ship: a destination no rate reaches is still refused.
 To let buyers choose which location to collect from, with pickup hours and a
 ready-for-pickup email, turn on pickup for the location instead: see
 [Pickup & local delivery](./pickup-and-local-delivery.md).
+
+If you [sell in other currencies](./currencies.md), a **Flat** or **Free over
+subtotal** rate can also carry its own price, and free-over subtotal, in each
+of them. Leave those blank to convert from your store currency.
+
+### Rate conditions {#rate-conditions}
+
+Any rate except a carrier rate can carry a condition, so it is offered only to
+some orders. Under the rate, select **Add conditions**, then choose:
+
+- **Based on order price**: a **Minimum order price** and/or a **Maximum
+  order price**. The order price is the items before discounts.
+- **Based on item weight**: a **Minimum weight** and/or a **Maximum weight**,
+  in grams.
+
+Leave either figure blank for no limit; both limits count as inside. If you
+sell in other currencies, an order-price condition can carry its own figures in
+each of them, and a blank one converts from your store currency.
+
+Checkout offers the shopper every rate of their zone whose condition the order
+meets, cheapest first. If the order meets none, checkout says shipping is not
+available for it. For example, to offer free shipping over $150 beside rates
+by weight, keep your **Weight tiers** rate and add a **Flat** rate at $0 named
+"Free shipping" with a minimum order price of $150: orders of $150 or more see
+it first, and smaller orders never see it. Select **Remove conditions** to
+offer a rate to every order again.
 
 Checkout charges only the rates of the zone the destination falls in, and
 narrows the address it collects to that destination, so a shopper cannot pick
@@ -69,8 +99,8 @@ plan** saves it.
 ## Where parcels ship from
 
 Each **inventory location** (the **Inventory locations** card in the store's
-settings) can carry a postal address: choose **Add address** on its row, or **Edit address**
-once it has one. The address is the street, an optional apartment or suite,
+settings) can carry a postal address: click its row, or open the ⋮ menu on the
+row and choose **Add address** (**Edit address** once it has one). The address is the street, an optional apartment or suite,
 city, state or region, postal code, the two-letter country code and a phone
 number, saved beside the location's name.
 

@@ -257,8 +257,11 @@ describe('RecordActivityCard (AGL-2600)', () => {
     expect(screen.getByText('Call act-1')).toBeTruthy()
     expect(screen.getByText('Call act-3')).toBeTruthy()
     // Three rows drawn; the membership was consulted fewer times than that.
-    // A row deciding for itself would ask once per row.
-    expect((useScopeTokens as jest.Mock).mock.calls.length).toBeLessThan(activityRows.length)
+    // A row deciding for itself would ask once per row. A call naming no org
+    // opens nothing (the timeline's participant reach, off on a company), so
+    // only the ones that read count.
+    const reads = (useScopeTokens as jest.Mock).mock.calls.filter(([orgId]) => orgId !== undefined)
+    expect(reads.length).toBeLessThan(activityRows.length)
     expect(screen.getAllByLabelText('Edit activity')).toHaveLength(1)
     expect(screen.getAllByLabelText('Delete activity')).toHaveLength(1)
   })

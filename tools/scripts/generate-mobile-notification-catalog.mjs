@@ -86,6 +86,16 @@ export function nativeCatalogFrom(notifications) {
     digests: notifications.NOTIFICATION_DIGESTS.map(({ key, label, description }) => ({ key, label, description })),
     digestPrefsField: notifications.DIGEST_PREFS_FIELD,
     insightDigestsField: notifications.INSIGHT_DIGESTS_FIELD,
+    // "Send my daily emails and notifications at" (AGL-4308): where the
+    // chosen hour and zone live, the profile zone, the default hour and the
+    // words, so every surface draws the same setting.
+    digestSchedule: {
+      field: notifications.DIGEST_SCHEDULE_FIELD,
+      profileTimeZoneField: notifications.PROFILE_TIME_ZONE_FIELD,
+      defaultHour: notifications.DIGEST_SCHEDULE_DEFAULT_HOUR,
+      label: notifications.DIGEST_SCHEDULE_LABEL,
+      description: notifications.DIGEST_SCHEDULE_DESCRIPTION,
+    },
   }
 }
 
@@ -170,7 +180,15 @@ export function catalogContent(catalog, reader) {
 
 async function main() {
   const { createJiti } = createRequire(join(ROOT, 'package.json'))('jiti')
-  const jiti = createJiti(join(ROOT, 'package.json'), { interopDefault: true, fsCache: false })
+  const jiti = createJiti(join(ROOT, 'package.json'), {
+    interopDefault: true,
+    fsCache: false,
+    // The send-time helpers (AGL-4308) read the zoned clock from a lib the
+    // workspace maps by tsconfig path, which jiti does not read.
+    alias: {
+      '@aglyn/shared-util-timestamp/zoned-time': join(ROOT, 'libs/shared/util/timestamp/src/lib/zoned-time.ts'),
+    },
+  })
   const notifications = await jiti.import(join(ROOT, SOURCE))
   const outputs = [
     {

@@ -52,7 +52,7 @@
  * these stand in front of the ordinary save.
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { setSeedConfirmWaitMs } from '@aglyn/tenant-feature-instance/hooks/helpers/listen-confirmation'
 import { deleteDoc, setDoc } from 'firebase/firestore'
 import type { ReactNode } from 'react'
@@ -595,17 +595,20 @@ describe('ReservationsCard (AGL-1358)', () => {
 })
 
 describe('CatalogOrganizationCard (AGL-1358)', () => {
-  /** Categories and collections both render Edit/Delete; the category tree
-   * comes first, so index 0 is the parent category's row. */
-  const clickCategoryAction = (name: 'Edit' | 'Delete') =>
-    fireEvent.click(screen.getAllByRole('button', { name })[0])
+  /** Opens a row's ⋮ menu and picks one of its actions. */
+  const rowAction = (row: string, name: 'Edit' | 'Delete') => {
+    fireEvent.click(screen.getByRole('button', { name: `More actions for ${row}` }))
+    fireEvent.click(screen.getByRole('menuitem', { name }))
+  }
+  /** The parent category, the first row of the tree. */
+  const clickCategoryAction = (name: 'Edit' | 'Delete') => rowAction('Outdoor', name)
 
   it('KEEPS a category Save pressed while the rows are unconfirmed, and saves onto the server’s row', async () => {
     listener.fromCache = true
     const { rerender } = render(<CatalogOrganizationCard hostId="host-1" />)
 
     // Tents, the child, so the server can move it under another parent.
-    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[1])
+    rowAction('Tents', 'Edit')
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Tents & tarps' },
     })
@@ -665,12 +668,13 @@ describe('CatalogOrganizationCard (AGL-1358)', () => {
     listener.fromCache = true
     render(<CatalogOrganizationCard hostId="host-1" />)
 
-    const remove = screen.getAllByRole('button', { name: 'Delete' })[0] as HTMLButtonElement
-    expect(remove.disabled).toBe(true)
     expect(screen.getByRole('status').textContent).toBe(
       'Checking your categories with the server…',
     )
-    clickCategoryAction('Delete')
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Outdoor' }))
+    const remove = screen.getByRole('menuitem', { name: 'Delete' })
+    expect(remove.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(remove)
     await settle()
 
     // Neither half of the sequence ran, and nothing was refused.
@@ -696,8 +700,7 @@ describe('CatalogOrganizationCard (AGL-1358)', () => {
     listener.fromCache = true
     const { rerender } = render(<CatalogOrganizationCard hostId="host-1" />)
 
-    // The collection list renders after the category tree.
-    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' }).at(-1)!)
+    rowAction('Summer picks', 'Edit')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await settle()
 
@@ -743,7 +746,7 @@ describe('CatalogOrganizationCard (AGL-1358)', () => {
     mockTokenBehavior = 'signed-out'
     render(<CatalogOrganizationCard hostId="host-1" />)
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' }).at(-1)!)
+    rowAction('Summer picks', 'Edit')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(enqueueSnackbar).toHaveBeenCalled())
@@ -754,7 +757,7 @@ describe('CatalogOrganizationCard (AGL-1358)', () => {
   it('POSTS the collection update once the server has confirmed the seed', async () => {
     render(<CatalogOrganizationCard hostId="host-1" />)
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' }).at(-1)!)
+    rowAction('Summer picks', 'Edit')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
@@ -773,5 +776,50 @@ describe('CatalogOrganizationCard (AGL-1358)', () => {
       hostId: 'host-1',
       collectionId: body.id,
     })
+  })
+})
+
+/**
+ * The Categories and Collections lists' rows (2026-12-01): a row opens its
+ * editor, and Edit and Delete sit in one ⋮ menu per row instead of two
+ * inline buttons.
+ */
+describe('CatalogOrganizationCard rows', () => {
+  const menuOf = (name: string) =>
+    screen.getByRole('button', { name: `More actions for ${name}` })
+
+  it('gives every category and collection one ⋮ menu and no inline action buttons', () => {
+    render(<CatalogOrganizationCard hostId="host-1" />)
+    for (const name of ['Outdoor', 'Tents', 'Summer picks']) {
+      expect(menuOf(name)).toBeTruthy()
+    }
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+  })
+
+  it('holds Edit then Delete in each menu', () => {
+    render(<CatalogOrganizationCard hostId="host-1" />)
+    for (const name of ['Tents', 'Summer picks']) {
+      fireEvent.click(menuOf(name))
+      const menu = screen.getByRole('menu')
+      expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual([
+        'Edit',
+        'Delete',
+      ])
+      fireEvent.keyDown(menu, { key: 'Escape' })
+    }
+  })
+
+  it('opens a category’s editor from a click on its row', async () => {
+    render(<CatalogOrganizationCard hostId="host-1" />)
+    fireEvent.click(screen.getByText('Tents'))
+    expect(await screen.findByText('Edit category')).toBeTruthy()
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Tents')
+  })
+
+  it('opens a collection’s editor from a click on its row', async () => {
+    render(<CatalogOrganizationCard hostId="host-1" />)
+    fireEvent.click(screen.getByText('Summer picks'))
+    expect(await screen.findByText('Edit collection')).toBeTruthy()
   })
 })

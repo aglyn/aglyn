@@ -18,6 +18,8 @@
 
 import { CardDisplay } from '@aglyn/shared-ui-jsx'
 import { ListPagination } from '@aglyn/shared-ui-jsx/components/list-pagination.component'
+import { OpenableListRow } from '@aglyn/shared-ui-jsx/components/openable-list-row.component'
+import { mdiDeleteOutline } from '@aglyn/shared-data-mdi'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import {
   Button,
@@ -175,11 +177,23 @@ export function MemberPostsCard(props: MemberPostsCardProps) {
           </Typography>
         ) : (
           posts.map((post: any) => (
-            <Stack
+            // A post has no editor here, so the row opens nothing and its
+            // one action sits in the ⋮ menu.
+            <OpenableListRow
               key={post.$id}
-              direction="row"
-              spacing={1}
-              sx={{ alignItems: 'center' }}
+              label={post.title || 'Update'}
+              items={[
+                {
+                  key: 'delete',
+                  label: 'Delete',
+                  icon: { path: mdiDeleteOutline.path },
+                  destructive: true,
+                  onClick: () =>
+                    void deleteDoc(
+                      doc(firestore, 'hosts', hostId, 'memberPosts', post.$id),
+                    ),
+                },
+              ]}
             >
               <Stack sx={{ flex: 1, minWidth: 0 }}>
                 <Typography variant="body2" noWrap>
@@ -189,18 +203,7 @@ export function MemberPostsCard(props: MemberPostsCardProps) {
                   {new Date(post.createdAtMs ?? 0).toLocaleDateString()}
                 </Typography>
               </Stack>
-              <Button
-                size="small"
-                color="error"
-                onClick={() =>
-                  deleteDoc(
-                    doc(firestore, 'hosts', hostId, 'memberPosts', post.$id),
-                  )
-                }
-              >
-                {'Delete'}
-              </Button>
-            </Stack>
+            </OpenableListRow>
           ))
         )}
         <ListPagination

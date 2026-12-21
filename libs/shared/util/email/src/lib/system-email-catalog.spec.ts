@@ -144,9 +144,11 @@ describe('SYSTEM_EMAIL_TEMPLATES', () => {
       // hardware shop (AGL-4038, `pos-hardware-emails.ts`), and the two
       // notices of an unpaid month's 4G charge, the warning the day it is
       // left open and the notice that 4G was turned off (AGL-4038,
-      // `pos-cellular-emails.ts`).
+      // `pos-cellular-emails.ts`), and Apple's Tap to Pay on iPhone launch
+      // email (AGL-4061, `tap-to-pay-launch-emails.ts`).
       expect(editable.length).toBe(
         36 +
+          1 +
           5 +
           7 +
           4 +

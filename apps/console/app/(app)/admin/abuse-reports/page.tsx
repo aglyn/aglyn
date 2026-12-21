@@ -1918,7 +1918,7 @@ function AdminAbuseReports() {
 
                     <Stack spacing={0.5}>
                       <Typography variant="caption" color="text.secondary">
-                        {report.source === 'outbound-screen'
+                        {report.source === 'outbound-screen' || report.source === 'account-screen'
                           ? 'What the screen recorded'
                           : report.source === 'marketplace-sale-risk'
                             ? 'What the marketplace recorded'
@@ -1958,6 +1958,10 @@ function AdminAbuseReports() {
                       ) : report.source === 'outbound-screen' ? (
                         <Typography variant="body2">
                           {'Filed by the outbound phishing screen, not a person. There is no reporter to reply to; the workspace that composed the email is the subject.'}
+                        </Typography>
+                      ) : report.source === 'account-screen' ? (
+                        <Typography variant="body2">
+                          {'Filed by the account screen from a new workspace’s names and its owner’s account, not by a person. There is no reporter to reply to; the workspace and its owner are the subject.'}
                         </Typography>
                       ) : report.source === 'payment-velocity' ? (
                         <Typography variant="body2">

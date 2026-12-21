@@ -51,7 +51,9 @@ public struct TerminalError: Error, Equatable, Sendable {
     self.intent = intent
   }
 
-  public var canceled: Bool { code.uppercased() == "CANCELED" }
+  /// Stopped before anything was charged: by the app (`CANCELED`), or on the reader, which on Tap to Pay on iPhone is
+  /// the person closing Apple's payment sheet (`CANCELED_BY_READER`, SDK 6.0.0). Back to the checkout, never a decline.
+  public var canceled: Bool { terminalCancelCodes.contains(code.uppercased()) }
 }
 
 /// The three SDK calls a collection makes, one adapter per SDK.
@@ -71,10 +73,13 @@ private let authorized: Set<String> = ["requires_capture", "succeeded"]
 /// AUTHORIZES; the server captures after reading Stripe. An intent that is
 /// already authorized (a retry after a lost answer) is reported again rather
 /// than charged twice, and an intent for another amount than the register
-/// shows is refused before the card is asked for.
+/// shows is refused before the card is asked for. `onRead` fires once the card
+/// was read and before the payment is confirmed: from then until the outcome
+/// the register shows the payment processing (Apple 5.8).
 @MainActor
 public func collectCardPayment(
-  _ port: TerminalPaymentPort, _ request: CardCollectRequest, readerDeviceType: String?
+  _ port: TerminalPaymentPort, _ request: CardCollectRequest, readerDeviceType: String?,
+  onRead: @MainActor () -> Void = {}
 ) async -> CardCollectOutcome {
   let id = request.paymentIntentID
   if let problem = request.problem { return .failed(paymentIntentID: id, message: problem, code: nil) }
@@ -102,6 +107,7 @@ public func collectCardPayment(
     if error.canceled { return .canceled(paymentIntentID: id) }
     return failed(id, error, "The card could not be read. Try again.")
   }
+  onRead()
   switch await port.confirm(intentID: id) {
   case .success(let intent): return collected(intent)
   case .failure(let error):
@@ -124,6 +130,34 @@ private func nonBlank(_ text: String?) -> String? {
   return text
 }
 
+/// The SDK errors that mean the payment was stopped before anything was charged (`TerminalError.canceled`). The Kotlin
+/// kit's `TERMINAL_CANCEL_CODES` holds the same list.
+public let terminalCancelCodes: Set<String> = ["CANCELED", "CANCELED_BY_READER"]
+
+/// The Stripe Terminal iOS SDK's numbers for every cancel and time-out a collection can end in (`SCPError`, SDK 6.0.0),
+/// by the names `terminalCancelCodes` and `cardCollectTimeoutCodes` read, so none of them reaches the checkout as an
+/// unnamed `ERROR_<n>`, which it tells as a decline. Apple's "Reader Timeout" sheet closed with its X answers 2021.
+public let terminalCancelAndTimeoutErrorNames: [Int: String] = [
+  2020: "CANCELED", 2021: "CANCELED_BY_READER",
+  2830: "CARD_READ_TIMED_OUT", 2971: "COLLECT_INPUTS_TIMED_OUT", 9000: "NOT_CONNECTED_TO_INTERNET",
+  9010: "REQUEST_TIMED_OUT", 9040: "NETWORK_ERROR", 9041: "TAP_TO_PAY_INTERNAL_NETWORK_ERROR",
+  9052: "CONNECTION_TOKEN_PROVIDER_TIMED_OUT",
+]
+
+/// The SDK errors that mean no answer came in time: the reader waited for a card that never came, or the network did
+/// not answer (the SDK's names; Apple's and Android's SDKs name the same ones). A payment that ends in one is told as
+/// timed out, apart from a decline (Apple 5.9). The Kotlin kit's `cardCollectTimedOut` holds the same list.
+public let cardCollectTimeoutCodes: Set<String> = [
+  "CARD_READ_TIMED_OUT", "REQUEST_TIMED_OUT", "STRIPE_API_CONNECTION_ERROR", "NETWORK_ERROR", "NOT_CONNECTED_TO_INTERNET",
+  "TAP_TO_PAY_INTERNAL_NETWORK_ERROR", "COLLECT_INPUTS_TIMED_OUT", "CONNECTION_TOKEN_PROVIDER_TIMED_OUT",
+]
+
+/// Whether a failed collection timed out (`cardCollectTimeoutCodes`), rather than being declined or refused.
+public func cardCollectTimedOut(code: String?) -> Bool {
+  guard let code else { return false }
+  return cardCollectTimeoutCodes.contains(code.uppercased())
+}
+
 // MARK: - Words
 
 /// An SDK payment error, as the cashier reads it.
@@ -132,6 +166,7 @@ public func collectErrorMessage(_ error: TerminalError, fallback: String) -> Str
   if let api = nonBlank(error.apiMessage) { return api }
   let code = error.code.uppercased()
   if code.hasPrefix("DECLINED") { return "The card was declined. Ask for another card." }
+  if cardCollectTimedOut(code: code) { return "The payment timed out." }
   switch code {
   case "NOT_CONNECTED_TO_READER": return "The card reader disconnected. Reconnect it and try again."
   case "READER_BUSY": return "The card reader is busy. Finish or cancel the other payment first."
@@ -311,9 +346,21 @@ public protocol DeviceReaderControls: AnyObject {
   /// True once Apple's terms were accepted on this device, until the screen showing Apple's education clears it.
   var tapToPayTermsJustAccepted: Bool { get }
   func clearTapToPayTermsJustAccepted()
+  /// The store's card reader setup changed (its reader address was just added): a failure that asked for it goes, and
+  /// the store is read again, silently, so this device's reader is ready to set up without another Find or Set up press.
+  func storeSetupChanged(hostID: String, sessions: CardReaderSessionSource) async
+  /// The signed-in person and the store this device sells for, whenever either changes. A change after the first
+  /// (`readerScopeResets`: sign-out, Switch store, another account) lets the reader go (`letGo`).
+  func follow(_ scope: ReaderScope) async
+  /// Lets the reader go: disconnects it, clears the SDK's cached connection token, and forgets every per-store state
+  /// (the store, its Location, Tap to Pay's last notice and terms accepted), so the next store starts from the truth.
+  func letGo() async
 }
 
 extension DeviceReaderControls {
+  public func storeSetupChanged(hostID: String, sessions: CardReaderSessionSource) async {}
+  public func follow(_ scope: ReaderScope) async {}
+  public func letGo() async {}
   public func warmUp(hostID: String, sessions: CardReaderSessionSource) async {
     await reconnectRemembered(hostID: hostID, sessions: sessions)
   }

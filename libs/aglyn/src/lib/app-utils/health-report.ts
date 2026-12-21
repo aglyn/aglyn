@@ -2627,9 +2627,8 @@ export interface ScheduledJob {
 /**
  * THE INVENTORY.
  *
- * Six GitHub Actions schedules (`.github/workflows/scheduled-crons.yml`) —
- * the weekly jobs and the daily Site Care reconciliation, for which hours of
- * drift cost nothing — and the rows
+ * Five GitHub Actions schedules (`.github/workflows/scheduled-crons.yml`) —
+ * the weekly jobs, for which hours of drift cost nothing — and the rows
  * driven by Cloud Scheduler out of
  * `cloud/functions/src/index.ts`: `pluginJobsBeat` and `consoleAiJobsBeat`
  * (every minute), the routes the `consoleFastCrons` job carries every
@@ -2741,15 +2740,43 @@ export const SCHEDULED_JOBS: readonly ScheduledJob[] = [
   {
     id: 'ai-insights-digest',
     label: 'Weekly insights',
-    // 06:00 and 14:00 every day (AGL-2915): Monday's first run makes the
-    // week's digests and every run after it delivers the ones the AI jobs beat
-    // has written. Served by the AI plugin.
-    cron: '0 6,14 * * *',
+    // Hourly since AGL-4308 (06:00 and 14:00 before it, AGL-2915): Monday
+    // from 06:00 UTC makes the week's digests, and every run delivers the
+    // written ones to the people whose own hour has come. Served by the AI
+    // plugin. The dailies' ninety-minute grace.
+    cron: '0 * * * *',
     runner: 'cloud-scheduler',
     target: '/api/admin/ai-insights-digest',
     graceMinutes: 90,
     drives:
       'Each Monday, makes the weekly insights people asked for, and delivers them once they are written. If it stops, nobody who asked is sent their insights, and a digest parked for credits is never given up.',
+  },
+  {
+    id: 'crm-daily-digest',
+    label: 'Daily CRM digest',
+    // Hourly at five past (AGL-4308): each member is told at the hour they
+    // chose for their daily emails and notifications, in their own zone. On
+    // GitHub Actions at 13:00 UTC until then (AGL-2619), whose drift put it
+    // near midnight. The route beats on every POST. The dailies' grace.
+    cron: '5 * * * *',
+    runner: 'cloud-scheduler',
+    target: '/api/crm/daily-digest',
+    graceMinutes: 90,
+    drives:
+      'Tells each CRM member, once a day at their own hour, about their overdue and due-today tasks and the leads nobody has worked — a console notification, a push and an email (AGL-2619, AGL-4308). If it stops, late work and waiting leads go unmentioned.',
+  },
+  {
+    id: 'weekly-summary',
+    label: 'Weekly summary',
+    // Hourly at ten past (AGL-4308): each person is sent last week's summary
+    // on their own Monday at their own hour. On GitHub Actions Mondays at
+    // 13:00 UTC until then (AGL-3867). The route beats on every POST.
+    cron: '10 * * * *',
+    runner: 'cloud-scheduler',
+    target: '/api/admin/weekly-summary',
+    graceMinutes: 90,
+    drives:
+      'Sends each workspace’s owners, admins and site admins last week’s figures on their own Monday morning (AGL-3867, AGL-4308). If it stops, nobody hears how their sites did.',
   },
   {
     id: 'usage-email',
@@ -2886,19 +2913,16 @@ export const SCHEDULED_JOBS: readonly ScheduledJob[] = [
     id: 'site-care-reconcile',
     label: 'Site Care reconciliation',
     cron: '15 14 * * *',
-    runner: 'github-actions',
+    runner: 'cloud-scheduler',
     target: '/api/admin/site-care/reconcile',
-    // TWELVE HOURS, measured rather than borrowed (AGL-4030). The route
-    // stamps its beat at the start of the POST, so the only lateness this
-    // row has to absorb is GitHub's dispatch. From 2026-10-20 it fired every
-    // day, three to four and a half hours late (17:25Z to 18:36Z for 14:15Z),
-    // and this workflow's own history is worse on Mondays: the 13:00 daily
-    // digest landed 8h32m late on 2026-10-12 and a 07:30 weekly 9h22m late
-    // the same morning. The old six-hour daily grace would have gone red on
-    // those days with nothing wrong. Twelve hours clears the worst dispatch
-    // seen by more than two and a half hours, and a dropped day still reads
-    // `job-silent` from 02:15Z the next morning until the next run lands.
-    graceMinutes: 720,
+    // On Cloud Scheduler since 2026-12-01, so it carries the ninety minutes
+    // every other daily Cloud Scheduler row does. It sat on GitHub Actions
+    // with a twelve-hour grace (AGL-4030), and GitHub outgrew it: from
+    // 2026-11-16 the 14:15Z entry fired seven to eleven hours late every
+    // day (01:39Z the next day on 2026-11-24), and on 2026-11-30 it did not
+    // fire at all, which read `job-silent` from 02:15Z. A wider grace would
+    // only have postponed the same red.
+    graceMinutes: 90,
     drives:
       'Compares each Site Care month total and each pending extra-time charge against Stripe every day (AGL-3959). If it stops, a difference between what was billed and what Stripe holds is never found, and staff are never told about the drift.',
   },

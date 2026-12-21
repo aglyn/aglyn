@@ -376,7 +376,16 @@ private fun KioskItemSheet(model: PosKioskModel, product: PosKioskProduct, close
             )
           }
         }
-        for (group in item.modifierGroups) {
+        // Only when: a group waits for the choice it goes with.
+        for (group in shownModifierGroups(item.modifierGroups, picks)) {
+          if (group.isWriteIn()) {
+            // A write-in (write-ins): the customer types the answer.
+            WriteInField(group, item.modifierGroups, variantId, picks, { model.money(it) }, "kiosk-writein-${group.id}") {
+              picks = it
+              problem = null
+            }
+            continue
+          }
           val chosen = picks.filter { it.groupId == group.id }.map { it.optionId }
           Section(group.name + if (group.required()) " · Required" else if (!group.single()) " · Up to ${group.max.toInt()}" else " · Optional") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(space(1f)), verticalArrangement = Arrangement.spacedBy(space(0.5f))) {
@@ -392,10 +401,11 @@ private fun KioskItemSheet(model: PosKioskModel, product: PosKioskProduct, close
                       on -> chosen - option.id
                       else -> chosen + option.id
                     }
-                    picks = others + mine.map { ModifierSelection(group.id, it) }
+                    // Un-picking a choice takes the picks of the groups that went with it.
+                    picks = withoutHiddenPicks(item.modifierGroups, others + mine.map { ModifierSelection(group.id, it) })
                     problem = null
                   },
-                  label = { Text(if (modifierOptionPriceCents(option, variantId) > 0) "${option.name} +${model.money(modifierOptionPriceCents(option, variantId))}" else option.name) },
+                  label = { Text(if (option.isQuoted()) "${option.name} (priced in a quote)" else if (modifierOptionPriceCents(option, variantId) > 0) "${option.name} +${model.money(modifierOptionPriceCents(option, variantId))}" else option.name) },
                   leadingIcon = if (on) ({ Icon(AglynIcons.named("check"), null, Modifier.size(18.dp)) }) else null,
                   modifier = Modifier.heightIn(min = 48.dp).testTag("kiosk-option-${group.id}-${option.id}"),
                 )
@@ -422,6 +432,8 @@ private fun KioskItemSheet(model: PosKioskModel, product: PosKioskProduct, close
                 }
               }
             },
+            // Off until every required choice and write-in is answered, as the console's kiosk keeps it.
+            enabled = item.variants.firstOrNull { it.id == variantId }?.let { pickOf(item, it, picks) is PickResult.Ok } == true,
             modifier = Modifier.weight(2f).heightIn(min = 56.dp).testTag("kiosk-item-add"),
           ) { Text("Add") }
         }

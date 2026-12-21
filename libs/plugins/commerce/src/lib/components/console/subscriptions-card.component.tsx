@@ -98,6 +98,10 @@ export async function loadSubscriptionsSummary(
         subscriptions: count(),
         totalCents: sum('totals.totalCents'),
         taxCents: sum('totals.taxCents'),
+        // A subscription sold in another currency carries the difference to
+        // the store currency (AGL-4257); every other one lacks the field.
+        baseDeltaTotalCents: sum('baseTotalsDelta.totalCents'),
+        baseDeltaTaxCents: sum('baseTotalsDelta.taxCents'),
       },
     )
   const counted = (status: string) =>
@@ -114,16 +118,20 @@ export async function loadSubscriptionsSummary(
     counted('past_due'),
   ])
   const figure = (value: unknown) => Number(value) || 0
+  // In the store currency: the charged sums plus what turns the foreign ones
+  // into the store's.
+  const storeSum = (data: Record<string, unknown>, key: 'Total' | 'Tax') =>
+    figure(data[`${key.toLowerCase()}Cents`]) + figure(data[`baseDelta${key}Cents`])
   return {
     monthlyRecurringCents:
       CommerceModel.monthlyRecurringCents(
-        monthly.data().totalCents,
-        monthly.data().taxCents,
+        storeSum(monthly.data(), 'Total'),
+        storeSum(monthly.data(), 'Tax'),
         'month',
       ) +
       CommerceModel.monthlyRecurringCents(
-        yearly.data().totalCents,
-        yearly.data().taxCents,
+        storeSum(yearly.data(), 'Total'),
+        storeSum(yearly.data(), 'Tax'),
         'year',
       ),
     payingCount: figure(monthly.data().subscriptions) + figure(yearly.data().subscriptions),
@@ -159,7 +167,8 @@ export function SubscriptionsCard(props: SubscriptionsCardProps) {
     [firestore, hostId],
   )
   const currency = String(store?.currency ?? 'USD').toUpperCase()
-  const money = (cents: number) => CommerceModel.formatOrderMoney(cents, currency)
+  // A subscription is billed in its own currency (AGL-4257); the store's otherwise.
+  const money = (cents: number, code?: string) => CommerceModel.formatOrderMoney(cents, code || currency)
 
   useEffect(() => {
     let live = true
@@ -288,13 +297,13 @@ export function SubscriptionsCard(props: SubscriptionsCardProps) {
               )
               const price =
                 row.totals?.totalCents != null
-                  ? `${money(Number(row.totals.totalCents) || 0)}${CommerceModel.subscriptionIntervalSuffix(row.interval)}`
+                  ? `${money(Number(row.totals.totalCents) || 0, row.currency)}${CommerceModel.subscriptionIntervalSuffix(row.interval)}`
                   : ''
               // A trial's opening invoice is $0: nothing has been paid yet,
               // so the row says nothing rather than "$0.00 paid so far".
               const paid =
                 Number(row.paidCents ?? 0) > 0
-                  ? `${money(Number(row.paidCents) || 0)} paid so far`
+                  ? `${money(Number(row.paidCents) || 0, row.currency)} paid so far`
                   : ''
               return (
                 <ListItemButton key={row.$id} onClick={() => setSelectedId(row.$id)} divider>

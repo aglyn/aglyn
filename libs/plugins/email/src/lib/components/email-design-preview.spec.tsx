@@ -54,6 +54,7 @@ jest.mock('@aglyn/tenant-feature-instance', () => {
   return { __esModule: true, useFirestore: () => firestore }
 })
 
+import { PLATFORM_EMAIL_ACCENT } from '@aglyn/shared-util-email'
 import { EmailDesignPreview } from './email-design-preview'
 
 const ROOT = '_@_'
@@ -136,7 +137,11 @@ describe('a design placing the site’s header', () => {
     mockComponents.set('hosts/host-1/components/header-1', HEADER)
     preview(PLACED)
     await waitFor(() => expect(frame()).not.toBeNull())
-    expect(mockGets).toEqual(['hosts/host-1/components/header-1'])
+    // The component it places, and the site itself for its theme: nothing else.
+    expect([...mockGets].sort()).toEqual([
+      'hosts/host-1',
+      'hosts/host-1/components/header-1',
+    ])
   })
 
   it('says it is loading rather than drawing the email without its header', async () => {
@@ -167,7 +172,7 @@ describe('a design placing the site’s header', () => {
 })
 
 describe('a design placing nothing', () => {
-  it('costs no read and draws at once', () => {
+  it('reads only the site, for its theme', async () => {
     preview({
       [ROOT]: { $id: ROOT, componentId: 'div', nodes: ['body'] },
       body: {
@@ -177,7 +182,79 @@ describe('a design placing nothing', () => {
         props: { children: 'Just the copy.' },
       },
     })
-    expect(frame()?.getAttribute('srcdoc')).toContain('Just the copy.')
-    expect(mockGets).toEqual([])
+    await waitFor(() =>
+      expect(frame()?.getAttribute('srcdoc')).toContain('Just the copy.'),
+    )
+    expect(mockGets).toEqual(['hosts/host-1'])
+  })
+})
+
+describe('the site’s brand', () => {
+  /** A design with a heading, an eyebrow and a button, none of them colored or set in a font. */
+  const BRANDED = {
+    [ROOT]: { $id: ROOT, componentId: 'div', nodes: ['eyebrow', 'heading', 'cta'] },
+    eyebrow: {
+      $id: 'eyebrow',
+      componentId: 'emailText',
+      parentId: ROOT,
+      props: { variant: 'eyebrow', children: 'Race season' },
+    },
+    heading: {
+      $id: 'heading',
+      componentId: 'emailText',
+      parentId: ROOT,
+      props: { variant: 'heading', children: 'New colors are in' },
+    },
+    cta: {
+      $id: 'cta',
+      componentId: 'emailButton',
+      parentId: ROOT,
+      props: { children: 'Build yours', href: 'https://example.com' },
+    },
+  }
+
+  it('draws in the site’s colors and fonts, its edits over the theme it picked, as the send does', async () => {
+    mockComponents.set('hosts/host-1', {
+      subdomain: 'acme',
+      theme: {
+        colorSchemes: { light: { primary: { main: '#0f62fe' } } },
+        typography: { fontFamily: '"IBM Plex Sans", sans-serif' },
+      },
+      themeOverride: {
+        patch: {
+          colorSchemes: { light: { primary: { main: '#0b5ed7' } } },
+          typography: {
+            fontFamily: '"Barlow", sans-serif',
+            variants: { h1: { fontFamily: '"Barlow Condensed", sans-serif' } },
+          },
+        },
+      },
+    })
+    preview(BRANDED)
+    await waitFor(() =>
+      expect(frame()?.getAttribute('srcdoc')).toContain('Build yours'),
+    )
+    const html = String(frame()?.getAttribute('srcdoc'))
+    // The button takes the site's own primary, not the console's.
+    expect(html).toContain('background-color:#0b5ed7')
+    expect(html).not.toContain(PLATFORM_EMAIL_ACCENT.fill)
+    // Headings in the site's heading face, the rest in its body face, each
+    // with web-safe faces behind it for inboxes that load no web font.
+    expect(html).toContain("font-family:'Barlow Condensed', 'Arial Narrow', Helvetica, Arial, sans-serif")
+    expect(html).toContain("font-family:'Barlow', Helvetica, Arial, sans-serif")
+    expect(html).not.toContain('IBM Plex Sans')
+  })
+
+  it('draws unthemed, as the send does, when the site cannot be read', async () => {
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      mockFailing.add('hosts/host-1')
+      preview(BRANDED)
+      await waitFor(() =>
+        expect(frame()?.getAttribute('srcdoc')).toContain('Build yours'),
+      )
+    } finally {
+      spy.mockRestore()
+    }
   })
 })

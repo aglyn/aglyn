@@ -104,6 +104,7 @@ import {
   Menu,
   MenuItem,
   Stack,
+  Switch,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
@@ -159,6 +160,14 @@ import {
   mediaSharingPreview,
 } from './media-sharing'
 import useOrgPermissions from '../../hooks/use-org-permissions'
+import {
+  compressesImagesOnUpload,
+  MEDIA_UPLOAD_UNCOMPRESSED_PERMISSION,
+} from '@aglyn/aglyn/app-utils/media-upload-compression'
+import {
+  MEDIA_COMPRESSION_OFF_TEXT,
+  MEDIA_COMPRESSION_ON_TEXT,
+} from './org-media-compression-card.component'
 import firestoreOneShotRetry from '../../utils/firestore-one-shot-retry'
 import {
   getDocBounded,
@@ -259,6 +268,9 @@ import {
   removeMediaTag,
 } from './media-detail-copy'
 import { mediaUndoAction } from './media-undo-action'
+import type { MediaLibraryDirection } from '@aglyn/aglyn/app-utils/media-library-move'
+import { MediaLibraryMoveDialog } from './media-library-move-dialog.component'
+import { moveToOtherLibraryLabel } from './media-library-move-copy'
 import { useMediaPages } from './use-media-pages'
 import {
   coverageOf,
@@ -301,6 +313,14 @@ export interface MediaLibraryComponentProps {
    * it.
    */
   kind?: Aglyn.MediaPickerKind
+  /**
+   * The site and workspace a file here can move between (the site's Media
+   * page passes both tabs the same pair). Set, the drawer and a selection
+   * offer "Move to this site's library" from the organization library, or
+   * "Move to organization library" from the site's. Absent (the workspace
+   * Media page, a picker), there is no other library to name.
+   */
+  libraryMove?: { orgId: string; hostId: string }
 }
 
 /**
@@ -554,7 +574,10 @@ function uploadRefusalOptions(payload: { code?: unknown } | null | undefined) {
 }
 
 export function MediaLibraryComponent(props: MediaLibraryComponentProps) {
-  const { hostId, orgId, onSelect, pickedId, forHostId, kind } = props
+  const { hostId, orgId, onSelect, pickedId, forHostId, kind, libraryMove } = props
+  /** Where a file in THIS library goes when it moves to the other one. */
+  const libraryMoveDirection: MediaLibraryDirection = orgId ? 'to-site' : 'to-org'
+  const [libraryMoveIds, setLibraryMoveIds] = useState<string[] | null>(null)
   // Scope plumbing: one library serves both a site's media and the org
   // DAM — only the Firestore base path and the API identity differ.
   const scopeCollection = orgId ? 'orgs' : 'hosts'
@@ -1108,6 +1131,23 @@ export function MediaLibraryComponent(props: MediaLibraryComponentProps) {
   const mediaWriteReason = orgId ? ORG_MEDIA_REFUSAL : SITE_MEDIA_REFUSAL
   /** Off for either reason: a field or a drag that has no reason of its own. */
   const mediaWriteOff = mediaWriteHeld || mediaWriteRefused
+  /**
+   * Compress images on upload, for this batch (AGL-4259). Starts from the
+   * workspace setting; the switch beside Upload media is shown only to a
+   * member holding "Upload images without compression"
+   * (`org.uploadUncompressedMedia`) — the permission, not a role — and only
+   * then is `optimize` sent. The server decides again from the same
+   * permission, so a request from anyone else is compressed regardless.
+   */
+  const canUploadUncompressed =
+    orgPermissions.loaded && orgPermissions.can(MEDIA_UPLOAD_UNCOMPRESSED_PERMISSION)
+  const workspaceCompresses = compressesImagesOnUpload(org as never)
+  const [compressChoice, setCompressChoice] = useState<boolean | null>(null)
+  const compressUploads = compressChoice ?? workspaceCompresses
+  const compressBody = useMemo(
+    () => (canUploadUncompressed ? { optimize: compressUploads } : {}),
+    [canUploadUncompressed, compressUploads],
+  )
   const assetOrigin = useMemo(() => {
     if (hostId && hostDoc) {
       // hostDisplayDomain covers both branches and reads the configured apex
@@ -2364,12 +2404,13 @@ export function MediaLibraryComponent(props: MediaLibraryComponentProps) {
           contentType,
           data: base64,
           ...replacePrecondition(media),
+          ...compressBody,
           ...(extra ?? {}),
         }),
       })
       return finishReplace(media, response)
     },
-    [user, scopeId, finishReplace],
+    [user, scopeId, finishReplace, compressBody],
   )
   const replaceBytes = useCallback(
     (base64: string, contentType: string) =>
@@ -2497,6 +2538,7 @@ export function MediaLibraryComponent(props: MediaLibraryComponentProps) {
             ...replacePrecondition(media),
             ...videoBody,
             ...rightsBody,
+            ...compressBody,
           }),
         })
         await finishReplace(media, finalize)
@@ -2519,6 +2561,7 @@ export function MediaLibraryComponent(props: MediaLibraryComponentProps) {
       videoUploadsOpen,
       uploadTypesCopy,
       askAudioRights,
+      compressBody,
     ],
   )
   /**
@@ -3523,6 +3566,8 @@ export function MediaLibraryComponent(props: MediaLibraryComponentProps) {
                 // an order of magnitude below.
                 ...videoBody,
                 ...rightsBody,
+                // Read at the finalize, the request that decides what is stored.
+                ...compressBody,
               }),
             },
           )
@@ -3555,6 +3600,7 @@ export function MediaLibraryComponent(props: MediaLibraryComponentProps) {
             // rounding error beside the file itself.
             ...videoBody,
             ...rightsBody,
+            ...compressBody,
             data: await fileToBase64(file),
           }),
         })
@@ -3596,6 +3642,7 @@ export function MediaLibraryComponent(props: MediaLibraryComponentProps) {
       videoUploadsOpen,
       uploadTypesCopy,
       kind,
+      compressBody,
     ],
   )
 
@@ -4387,6 +4434,23 @@ export function MediaLibraryComponent(props: MediaLibraryComponentProps) {
             {'Upload media'}
           </Button>
         </BlockedControl>
+        {canUploadUncompressed ? (
+          <Tooltip title={compressUploads ? MEDIA_COMPRESSION_ON_TEXT : MEDIA_COMPRESSION_OFF_TEXT}>
+            <FormControlLabel
+              control={
+                <Switch
+                  size="small"
+                  checked={compressUploads}
+                  disabled={mediaWriteOff}
+                  onChange={(event) => setCompressChoice(event.target.checked)}
+                />
+              }
+              label="Compress images"
+              slotProps={{ typography: { variant: 'body2' } }}
+              sx={{ mr: 0, whiteSpace: 'nowrap' }}
+            />
+          </Tooltip>
+        ) : null}
         {onSelect ? null : (
           <BlockedControl blocked={mediaWriteRefused} reason={mediaWriteReason}>
             <Button
@@ -4651,6 +4715,17 @@ export function MediaLibraryComponent(props: MediaLibraryComponentProps) {
               {'Move to folder…'}
             </Button>
           </BlockedControl>
+          {libraryMove ? (
+            <BlockedControl blocked={mediaWriteRefused} reason={mediaWriteReason}>
+              <Button
+                size="small"
+                disabled={mediaWriteHeld}
+                onClick={() => setLibraryMoveIds([...selected])}
+              >
+                {moveToOtherLibraryLabel(libraryMoveDirection)}
+              </Button>
+            </BlockedControl>
+          ) : null}
           <BlockedControl blocked={mediaWriteRefused} reason={mediaWriteReason}>
             <Button
               size="small"
@@ -4858,7 +4933,11 @@ export function MediaLibraryComponent(props: MediaLibraryComponentProps) {
             <Box key={`folder-${folder.$id}`} sx={{ minWidth: 0 }}>
               <MediaFolderCard
                 folder={folder}
-                count={folderCounts[folder.$id] ?? 0}
+                count={
+                  (folderCounts[folder.$id] ?? 0) +
+                  folderList.filter((child) => child.parentId === folder.$id)
+                    .length
+                }
                 onOpen={() => setCurrentFolder(folder.$id)}
                 readOnly={Boolean(onSelect)}
                 onNewSubfolder={() =>
@@ -4975,6 +5054,31 @@ export function MediaLibraryComponent(props: MediaLibraryComponentProps) {
           {'Load more'}
         </Button>
       ) : null}
+      {libraryMove && libraryMoveIds && user ? (
+        <MediaLibraryMoveDialog
+          open
+          user={user}
+          orgId={libraryMove.orgId}
+          hostId={libraryMove.hostId}
+          direction={libraryMoveDirection}
+          mediaIds={libraryMoveIds}
+          nameOf={(mediaId) =>
+            String((items as any[]).find((item) => item.$id === mediaId)?.fileName ?? mediaId)
+          }
+          onClose={() => setLibraryMoveIds(null)}
+          onFinished={({ movedIds, message, variant }) => {
+            setLibraryMoveIds(null)
+            // Only what moved leaves the selection; the rest is the retry.
+            forgetSelected(movedIds)
+            if (editor && movedIds.includes(editor.id)) setEditor(null)
+            if (movedIds.length) refresh()
+            enqueueSnackbar(message, {
+              variant,
+              ...(variant === 'success' ? { persist: false } : { persist: true }),
+            })
+          }}
+        />
+      ) : null}
       <Drawer
         anchor="right"
         open={Boolean(editor)}
@@ -5085,6 +5189,17 @@ export function MediaLibraryComponent(props: MediaLibraryComponentProps) {
                   }}
                 >
                   {'Replace file'}
+                </Button>
+              </BlockedControl>
+            ) : null}
+            {editor?.media && libraryMove ? (
+              <BlockedControl blocked={mediaWriteRefused} reason={mediaWriteReason}>
+                <Button
+                  size="small"
+                  disabled={mediaWriteHeld}
+                  onClick={() => setLibraryMoveIds([editor.id])}
+                >
+                  {moveToOtherLibraryLabel(libraryMoveDirection)}
                 </Button>
               </BlockedControl>
             ) : null}

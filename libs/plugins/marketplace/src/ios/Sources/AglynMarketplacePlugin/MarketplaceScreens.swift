@@ -39,6 +39,8 @@ struct SectionTabs: View {
 struct BrowseScreen: View {
   let context: NativePluginContext
   var initialListingID: String?
+  /// A publisher's page (AGL-4305): their card in place of the sections, and only what they have shared.
+  var publisher: PublisherProfile? = nil
 
   @State private var list = LiveQueryList(pageSize: browsePageSize) { ListingRow($0) }
   /// The marketplace home's two shelves (AGL-3945): the newest and the most installed.
@@ -66,10 +68,14 @@ struct BrowseScreen: View {
       if wide {
         // The sections span the window over both columns, so the browse list keeps its column to itself.
         VStack(spacing: 0) {
-          SectionTabs(context: context, current: marketplaceBrowseScreen)
-            .frame(maxWidth: 640, alignment: .leading)
-            .aglynContentEdges().padding(.vertical, AglynSpace.one)
-            .frame(maxWidth: .infinity, alignment: .leading)
+          if let publisher {
+            PublisherCard(context: context, profile: publisher).aglynContentEdges().padding(.vertical, AglynSpace.one)
+          } else {
+            SectionTabs(context: context, current: marketplaceBrowseScreen)
+              .frame(maxWidth: 640, alignment: .leading)
+              .aglynContentEdges().padding(.vertical, AglynSpace.one)
+              .frame(maxWidth: .infinity, alignment: .leading)
+          }
           Divider()
           AglynListDetailColumns(listWidth: 400, showsDetail: !(list.ready && list.rows.isEmpty)) {
             shelf(selectable: true)
@@ -86,17 +92,19 @@ struct BrowseScreen: View {
         shelf(selectable: false)
       }
     }
-    .navigationTitle("Marketplace")
-    .aglynScreenTitle("Marketplace")
+    .navigationTitle(publisher?.title ?? "Marketplace")
+    .aglynScreenTitle(publisher?.title ?? "Marketplace")
     .aglynPushDestination(item: $pushed) { id in ListingDetail(context: context, listingID: id).navigationTitle("Listing") }
     .aglynSearchable(text: $search, prompt: "Search the marketplace")
-    .task(id: "\(search)|\(category ?? "")|\(sort.rawValue)|\(context.orgID ?? "")") {
+    .task(id: "\(search)|\(category ?? "")|\(sort.rawValue)|\(context.orgID ?? "")|\(publisher?.id ?? "-")") {
       // The search waits for a pause in the typing, as the console's does.
       if !search.isEmpty { try? await Task.sleep(nanoseconds: 300_000_000) }
       if Task.isCancelled { return }
       let orgID = context.orgID
-      let (category, search, sort) = (category, search, sort)
-      list.show(context.firestore) { limit in browseQuery(viewerOrgID: orgID, category: category, search: search, sort: sort, limit: limit) }
+      let (category, search, sort, publisherID) = (category, search, sort, publisher?.id)
+      list.show(context.firestore) { limit in
+        browseQuery(viewerOrgID: orgID, category: category, search: search, sort: sort, publisherID: publisherID, limit: limit)
+      }
     }
     .task {
       if let initialListingID {
@@ -105,6 +113,8 @@ struct BrowseScreen: View {
       }
     }
     .task(id: context.orgID) {
+      // A publisher's page is their grid alone, with no home shelves.
+      if publisher != nil { return }
       let orgID = context.orgID
       newest.show(context.firestore) { browseQuery(viewerOrgID: orgID, category: nil, search: "", sort: .newest, limit: $0) }
       popular.show(context.firestore) { browseQuery(viewerOrgID: orgID, category: nil, search: "", sort: .installed, limit: $0) }
@@ -120,8 +130,12 @@ struct BrowseScreen: View {
   private func shelf(selectable: Bool) -> some View {
     VStack(spacing: 0) {
       if !selectable {
-        SectionTabs(context: context, current: marketplaceBrowseScreen)
-          .aglynContentEdges().padding(.vertical, AglynSpace.one)
+        if let publisher {
+          PublisherCard(context: context, profile: publisher).aglynContentEdges().padding(.vertical, AglynSpace.one)
+        } else {
+          SectionTabs(context: context, current: marketplaceBrowseScreen)
+            .aglynContentEdges().padding(.vertical, AglynSpace.one)
+        }
       }
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: AglynSpace.one) {
@@ -144,7 +158,7 @@ struct BrowseScreen: View {
         .padding(.vertical, AglynSpace.one)
       }
       // The home: New and Popular as preview cards, while nothing is searched or picked.
-      if search.isEmpty && category == nil && (!newest.rows.isEmpty || !popular.rows.isEmpty) {
+      if publisher == nil && search.isEmpty && category == nil && (!newest.rows.isEmpty || !popular.rows.isEmpty) {
         VStack(alignment: .leading, spacing: AglynSpace.one) {
           shelfRow("New", newest.rows)
           shelfRow("Popular", popular.rows)
@@ -238,7 +252,9 @@ private struct ListingCard: View {
         HStack {
           StatusChip(priceLabel(row.priceUSD), tone: row.paid ? .info : .success)
           Spacer()
-          Text(row.paid ? "Buy" : "Get").font(AglynFont.button).foregroundStyle(AglynColor.tint)
+          if let action = listingCardAction(paid: row.paid) {
+            Text(action).font(AglynFont.button).foregroundStyle(AglynColor.tint)
+          }
         }
       }
       .frame(width: 180, alignment: .leading)
@@ -281,6 +297,8 @@ private enum ListingSheet: Identifiable {
   case report
   /// Reporting someone else's review: its reviewer's uid and name.
   case reportReview(uid: String, name: String)
+  /// The update review of a copied listing (AGL-1018), before anything is written.
+  case updateReview
 
   var id: String {
     switch self {
@@ -289,6 +307,7 @@ private enum ListingSheet: Identifiable {
     case .review: "review"
     case .report: "report"
     case .reportReview(let uid, _): "report-review-\(uid)"
+    case .updateReview: "update-review"
     }
   }
 }
@@ -299,6 +318,10 @@ private struct ListingDetail: View {
   @State private var listing = ObservedDocument()
   @State private var hostPin = ObservedDocument()
   @State private var orgPin = ObservedDocument()
+  /// This site's copy of a component or layout listing (`hosts/{h}/components` stamped with the listing), and the site itself
+  /// for a theme, whose copy is the site's own theme (AGL-1020).
+  @State private var copies = LiveQuery()
+  @State private var site = ObservedDocument()
   @State private var runner = PluginActionRunner()
   @State private var sheet: ListingSheet?
   @State private var editing: SellerListing?
@@ -318,7 +341,8 @@ private struct ListingDetail: View {
         AglynEmptyState("Could not load this listing", systemImage: "exclamationmark.triangle", message: "Check the connection and try again.")
       } else if let doc = listing.document.map(ListingRow.init), !doc.deleted, !doc.workspaceLocked {
         ListingBody(
-          context: context, listing: doc, hostPin: hostPin.document, orgPin: orgPin.document, pinsPhase: pinsPhase(doc), runner: runner
+          context: context, listing: doc, document: listing.document?.data, hostPin: hostPin.document, orgPin: orgPin.document,
+          pinsPhase: pinsPhase(doc), copy: copyState(doc), runner: runner
         ) { sheet = $0 }
       } else {
         AglynEmptyState("This listing does not exist", systemImage: "storefront", message: "It may have been removed.")
@@ -326,7 +350,9 @@ private struct ListingDetail: View {
     }
     .sheet(item: $sheet) { sheet in
       if let doc = listing.document.map(ListingRow.init) {
-        ListingSheets(context: context, listing: doc, sheet: sheet, state: installState(doc), runner: runner) { self.sheet = nil }
+        ListingSheets(
+          context: context, listing: doc, sheet: sheet, state: installState(doc), runner: runner, reopen: { self.sheet = $0 }
+        ) { self.sheet = nil }
       }
     }
     .sheet(item: $editing) { listing in
@@ -360,11 +386,18 @@ private struct ListingDetail: View {
     }
     .task(id: "\(listingID)-\(context.hostID ?? "")-\(context.orgID ?? "")") {
       listing.start(context.firestore, [listingsCollection, listingID])
-      if let hostID = context.hostID { hostPin.start(context.firestore, ["hosts", hostID, "installs", listingID]) }
+      if let hostID = context.hostID {
+        hostPin.start(context.firestore, ["hosts", hostID, "installs", listingID])
+        site.start(context.firestore, ["hosts", hostID])
+        await copies.bind(
+          context.firestore,
+          FirestoreQuery(["hosts", hostID, "components"], equals: [("marketplace.listingId", listingID)], limit: 10))
+      }
       if let orgID = context.orgID { orgPin.start(context.firestore, ["orgs", orgID, "installs", listingID]) }
     }
     .onDisappear {
       listing.stop()
+      site.stop()
       hostPin.stop()
       orgPin.stop()
     }
@@ -385,6 +418,24 @@ private struct ListingDetail: View {
     return installPictureReadPhase(orgPinPending: false, orgPin: context.orgID == nil ? nil : InstallPinRead(orgPin), sitePins: sitePins)
   }
 
+  /// A copied listing's install on this site, as the console's listing page reads it: the component or layout copy stamped
+  /// with the listing, or the site's theme when the site runs this listing's theme. Nil for anything else, or none.
+  private func copyState(_ listing: ListingRow) -> (state: String, installed: String?)? {
+    let installed: [String: Any]?
+    switch listing.artifactType {
+    case "component", "layout":
+      guard case .ready(let docs) = copies.state else { return nil }
+      installed = docs.first { $0.data["deletedAt"] == nil || $0.data["deletedAt"] is NSNull }?.data
+    case "theme":
+      let stamp = site.document?.data["themeInstalledFrom"] as? [String: Any]
+      installed = stamp?["listingId"] as? String == listing.id ? ["installedFrom": stamp ?? [:]] : nil
+    default:
+      return nil
+    }
+    guard let installed else { return nil }
+    return copyUpdateState(installed: installed, latestVersion: listing.latestVersion, artifactType: listing.artifactType)
+  }
+
   private func installState(_ listing: ListingRow) -> PluginInstallState {
     func version(_ doc: FirestoreDocument?) -> String? {
       guard let value = doc?.data["version"] else { return nil }
@@ -400,10 +451,14 @@ private struct ListingDetail: View {
 private struct ListingBody: View {
   let context: NativePluginContext
   let listing: ListingRow
+  /// The listing document's fields, which the publisher's Verified card reads.
+  let document: [String: Any]?
   let hostPin: FirestoreDocument?
   let orgPin: FirestoreDocument?
   /// "loading", "error" or "ready": whether the pins have answered (AGL-4047).
   let pinsPhase: String
+  /// This site's copy of a component, layout or theme listing, and how it stands against the listing (AGL-1018).
+  var copy: (state: String, installed: String?)? = nil
   let runner: PluginActionRunner
   let open: (ListingSheet) -> Void
   @State private var versions: [ListingVersion]?
@@ -516,8 +571,24 @@ private struct ListingBody: View {
           AglynFigureTile("Installs", value: "\(listing.activeInstalls ?? listing.installCount)", caption: "\(listing.installCount) all time")
         }
       }
+      if mine, plugin, let document {
+        ListingVerificationSection(context: context, listingID: listing.id, listing: document)
+      }
       if mine, plugin {
         ListingConnectionCredentialsSections(context: context, model: credentials, api: credentialsAPI)
+      }
+      // The listing's Publisher card: their name, linked to their page (AGL-869), and their handle.
+      if let profileID = listing.profileID {
+        let profile = publisher.document.map { PublisherProfile(id: $0.id, data: $0.data) }
+        Section("Publisher") {
+          Button {
+            context.navigate(marketplacePublisherScreen, ["publisher": profile?.handle ?? profileID])
+          } label: {
+            AglynRow(profile?.displayName ?? profile?.handle.map { "@\($0)" } ?? "…", subtitle: profile?.handle.map { "@\($0)" }, systemImage: "person.crop.square")
+          }
+          .buttonStyle(.aglynRow)
+          .accessibilityIdentifier("listing-publisher")
+        }
       }
       if !listing.description.isEmpty { Section("About") { Text(listing.description) } }
       if let readme = listing.readme { Section("Read me") { Text(String(readme.prefix(4000))).font(AglynFont.body) } }
@@ -621,6 +692,10 @@ private struct ListingBody: View {
       }
       Button(state.scope == .org ? "Remove from the workspace" : "Remove from this site", role: .destructive) { open(.uninstall(state.scope ?? .host)) }
         .disabled(!installable || runner.busy).accessibilityIdentifier("listing-uninstall")
+    } else if buying(state), !StoreBilling.buying {
+      // A store build takes no payment to Aglyn (the owner's decision of 2026-11-19): a paid listing says it is paid (its
+      // chip) and shows the store line where Buy would be.
+      AglynStoreBillingLine()
     } else if buying(state) {
       Button {
         startBuying()
@@ -637,6 +712,12 @@ private struct ListingBody: View {
         AglynNotice(context.orgID == nil ? "Open one of your workspaces to buy this." : context.refusal(buyPermissionKey(listing.artifactType)), tone: .neutral)
       }
       if let pay { MarketplacePayPanel(context: context, pay: pay) }
+    } else if let copy {
+      // A copy the site may have edited is never re-installed over: pressing this reviews the update and writes nothing.
+      Button(copyInstallLabel(state: copy.state, installedVersion: copy.installed, offeredVersion: offered)) { open(.updateReview) }
+        .buttonStyle(.aglynProminent)
+        .disabled(!installable || runner.busy || copy.state == "current")
+        .accessibilityIdentifier("listing-update-review")
     } else {
       Button {
         open(.install(targets.contains(.host) ? .host : targets.first))
@@ -698,6 +779,8 @@ private struct ListingSheets: View {
   let sheet: ListingSheet
   let state: PluginInstallState
   let runner: PluginActionRunner
+  /// Opens another sheet in this one's place: the update review, when the install route refuses an edited copy.
+  var reopen: (ListingSheet) -> Void = { _ in }
   let close: () -> Void
   @State private var rating = 0
   @State private var comment = ""
@@ -730,9 +813,15 @@ private struct ListingSheets: View {
         onConfirm: {
           guard let hostID = context.hostID else { return }
           let except = choosing(scope) ? exceptHostIDs : []
-          runner.run(onDone: close) {
-            let outcome = try await api.install(listing, hostID: hostID, scope: scope, exceptHostIDs: except)
-            runner.notice = outcome.message + (outcome.warning.map { " \($0)" } ?? "")
+          runner.run {
+            do {
+              let outcome = try await api.install(listing, hostID: hostID, scope: scope, exceptHostIDs: except)
+              runner.notice = outcome.message + (outcome.warning.map { " \($0)" } ?? "")
+              close()
+            } catch let error as ConsoleAPIError where error.body?["diverged"]?.boolValue == true {
+              // The site's copy was edited: hand it to the review rather than re-installing over it (AGL-1034).
+              reopen(.updateReview)
+            }
           }
         }
       ) {
@@ -765,6 +854,8 @@ private struct ListingSheets: View {
           runner.run(success: "Removed \"\(listing.name)\".", onDone: close) { try await api.uninstall(listingID: listing.id, hostID: hostID, scope: scope) }
         }
       ) { EmptyView() }
+    case .updateReview:
+      ArtifactUpdateSheet(context: context, listing: listing, runner: runner, installCopy: { reopen(.install(.host)) }, close: close)
     case .review:
       AglynActionSheet(
         "Review \(listing.name)", message: "A rating needs an installed copy; a comment alone does not.", confirmLabel: "Post",
@@ -1041,5 +1132,124 @@ struct LicencesScreen: View {
       held.stop()
       mine.stop()
     }
+  }
+}
+
+// MARK: A publisher's page (AGL-4305)
+
+/// `/marketplace/publisher/{handle}`, the console's `PublisherProfilePage`: the publisher found by handle (or, for an
+/// old link, by profile id), a renamed handle followed to its new one, then their card over the browse grid filtered to
+/// what they have shared. A workspace with no site is told to add one, as the console does.
+struct PublisherScreen: View {
+  let context: NativePluginContext
+  let segment: String
+  @State private var current = ""
+  @State private var byHandle = LiveQuery()
+  @State private var byID = ObservedDocument()
+  @State private var tombstone = ObservedDocument()
+
+  private var profile: PublisherProfile? {
+    if case .ready(let docs) = byHandle.state, let doc = docs.first { return PublisherProfile(id: doc.id, data: doc.data) }
+    return byID.document.map { PublisherProfile(id: $0.id, data: $0.data) }
+  }
+
+  private var answered: Bool {
+    if case .loading = byHandle.state { return false }
+    return byID.ready && tombstone.ready
+  }
+
+  var body: some View {
+    Group {
+      if !answered && profile == nil {
+        List { SkeletonRows(count: 6) }.aglynListBackground()
+      } else if context.hostID == nil && context.sites.isEmpty {
+        VStack(spacing: 0) {
+          PublisherCard(context: context, profile: profile ?? PublisherProfile(id: "", data: [:]))
+            .aglynContentEdges().padding(.vertical, AglynSpace.one)
+          AglynNotice("Add a site to your organization to browse and install marketplace items.", tone: .info)
+            .aglynContentEdges()
+          Spacer()
+        }
+      } else {
+        BrowseScreen(context: context, publisher: profile ?? PublisherProfile(id: "", data: [:])).id(profile?.id ?? "")
+      }
+    }
+    .task(id: current.isEmpty ? segment : current) {
+      let key = current.isEmpty ? segment : current
+      let wanted = key.isEmpty ? "-missing-" : key
+      byHandle.start(context.firestore, FirestoreQuery(["publisherProfiles"], equals: [("handle", wanted)], limit: 1))
+      byID.start(context.firestore, ["publisherProfiles", wanted])
+      tombstone.start(context.firestore, ["publisherHandles", wanted])
+    }
+    .onChange(of: answered) { _, done in
+      // A handle that moved: its tombstone names the new one, and the page follows it.
+      guard done, profile == nil, let moved = tombstone.document?.string("movedTo"), !moved.isEmpty else { return }
+      if moved != (current.isEmpty ? segment : current) { current = moved }
+    }
+    .onDisappear {
+      byHandle.stop()
+      byID.stop()
+      tombstone.stop()
+    }
+  }
+}
+
+/// The publisher's card: logo (or initial), `@handle`, bio (or the console's line), and their contact links.
+struct PublisherCard: View {
+  let context: NativePluginContext
+  let profile: PublisherProfile
+  @Environment(\.openURL) private var openURL
+
+  var body: some View {
+    HStack(alignment: .top, spacing: AglynSpace.two) {
+      AglynRemoteImage(mediaPreviewURL(profile.avatarURL, origin: context.api.origin, hostID: nil, width: 128), systemImage: "person.crop.square")
+        .overlay {
+          if profile.avatarURL == nil {
+            Text(String(profile.title.prefix(1)).uppercased()).font(AglynFont.title).foregroundStyle(.secondary)
+          }
+        }
+        .frame(width: 64, height: 64)
+        .clipShape(RoundedRectangle(cornerRadius: AglynRadius.control, style: .continuous))
+        .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 4) {
+        Text(profile.title).font(AglynFont.headline).accessibilityAddTraits(.isHeader)
+        if let handle = profile.handle { Text("@\(handle)").font(AglynFont.body).foregroundStyle(.secondary) }
+        if let bio = profile.bio {
+          Text(bio).font(AglynFont.body)
+        } else {
+          Text("Everything this publisher has shared to the marketplace.").font(AglynFont.body).foregroundStyle(.secondary)
+        }
+        if profile.supportEmail != nil || !profile.links.isEmpty {
+          HStack(spacing: AglynSpace.one) {
+            if let email = profile.supportEmail, let url = URL(string: "mailto:\(email)") {
+              Button { openURL(url) } label: { Image(systemName: "envelope") }
+                .buttonStyle(.borderless)
+                .help("Support: \(email)")
+                .accessibilityLabel("Email support at \(email)")
+            }
+            ForEach(profile.links) { link in
+              Button { if let url = URL(string: link.url) { openURL(url) } } label: { Image(systemName: publisherLinkSymbol(link.key)) }
+                .buttonStyle(.borderless)
+                .help(link.label)
+                .accessibilityLabel(link.label)
+                .accessibilityIdentifier("publisher-link-\(link.key)")
+            }
+          }
+          .padding(.top, 2)
+        }
+      }
+      Spacer(minLength: 0)
+    }
+    .accessibilityIdentifier("publisher-card")
+  }
+}
+
+private func publisherLinkSymbol(_ key: String) -> String {
+  switch key {
+  case "website": "globe"
+  case "supportUrl": "lifepreserver"
+  case "githubUrl": "chevron.left.forwardslash.chevron.right"
+  case "xUrl": "at"
+  default: "link"
   }
 }

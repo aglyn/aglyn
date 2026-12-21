@@ -65,10 +65,10 @@ export type { OrgUid } from './platform.types'
 
 /** Hosted in master catalog */
 /**
- * SaaS subscription tiers (Tenant Billing & SaaS Plans, AGL-38..41).
- * Pricing v3 (2026-07) inserted `scale` between business and advanced to
- * fill the $139→$399 gap, and added `agency` above advanced for
- * high-volume multi-site orgs — see the Pricing Decision Log.
+ * SaaS subscription tiers (Tenant Billing & SaaS Plans, AGL-38..41): Free,
+ * Starter, Pro and Custom (`enterprise`). The plans pricing v4 retired
+ * (Business, Scale, Advanced, Agency) were removed outright on 2026-11-24
+ * (AGL-4245); an old id read from storage goes through `normalizeStoredPlan`.
  *
  * `enterprise` (AGL-1118) is a REAL plan, not a display label: it tops the
  * ladder with unlimited capacity plus white-label and SSO, and it is the ONE
@@ -81,10 +81,6 @@ export type OrgPlan =
   | 'free'
   | 'starter'
   | 'pro'
-  | 'business'
-  | 'scale'
-  | 'advanced'
-  | 'agency'
   | 'enterprise'
 
 /**
@@ -644,6 +640,12 @@ export interface CoreOrgEntitlements {
    * it. Read through `readOrgPlanComp`, never directly.
    */
   planComp?: OrgPlanComp
+  /**
+   * A Custom deal's CONTRACT TERMS (AGL-4233) — see `OrgContractTerms`. Not a
+   * quota: the resolver's numeric loop skips it. Read through
+   * `readOrgContract`, never directly.
+   */
+  contract?: OrgContractTerms
 }
 
 /**
@@ -717,6 +719,109 @@ export interface OrgEntitlements
  * an `OrgOverrideReasonCode` (`app-utils/org-override-reason`), narrowed by
  * `readOrgPlanComp`.
  */
+/**
+ * The rates a Custom deal sells its additions and its usage past the
+ * contracted amounts at (AGL-4233). Every key is optional: an absent key is
+ * the public Pro rate read from code (`defaultContractRates`), so a deal
+ * stores only what it negotiated. `null` means "not sold on this deal".
+ */
+export interface OrgContractRates {
+  /** Monthly USD per extra site. */
+  extraHostMonthlyUsd?: number | null
+  /** Monthly USD per extra team (manager) seat. */
+  extraSeatMonthlyUsd?: number | null
+  /** Monthly USD per extra site collaborator seat. */
+  extraCollaboratorMonthlyUsd?: number | null
+  /** Monthly USD per extra dataset. */
+  extraDatasetMonthlyUsd?: number | null
+  /** Monthly USD per extra POS register. */
+  posRegisterMonthlyUsd?: number | null
+  /** Monthly USD per AI credit block (`AI_CREDITS_PER_BLOCK` credits). */
+  aiCreditBlockMonthlyUsd?: number | null
+  /** USD per GB-month of stored data past the contract. */
+  extraDataGbMonthlyUsd?: number | null
+  /** USD per 1,000 API requests past the contract. */
+  extraApiRequestsUsdPer1k?: number | null
+  /** USD per 1,000 AI credits past the contract. */
+  extraAssistCreditsUsdPer1k?: number | null
+  /** USD per 1,000 CRM records past the contract. */
+  extraContactsUsdPer1k?: number | null
+  /** USD per 1,000 marketing emails past the contract. */
+  extraEmailSendsUsdPer1k?: number | null
+  /** USD per 1,000 workflow and action runs past the contract. */
+  extraRunsUsdPer1k?: number | null
+  /**
+   * USD per GB-month of media storage past the contract. Absent or `null`
+   * is the published pass-through rate (cost + 30%). Billed only while
+   * `meteredInfraPassThrough` is on.
+   */
+  mediaStorageGbMonthlyUsd?: number | null
+  /** USD per 1,000 page views past the contract; absent or `null` is cost + 30%. */
+  pageViewsUsdPer1k?: number | null
+  /** USD per 1,000 form submissions past the contract; absent or `null` is cost + 30%. */
+  extraFormSubmissionsUsdPer1k?: number | null
+  /**
+   * Page views, media storage and form submissions past the contract,
+   * billed at cost + 30% (the same meter Pro carries) unless the three rates
+   * above name a negotiated figure. Off, they are hard caps.
+   */
+  meteredInfraPassThrough?: boolean
+}
+
+/**
+ * A rate card staff saved under the cost + 30% floor on purpose
+ * (AGL-4233): who accepted it, when, and each rate below its floor as it
+ * stood then. A customer addition is not held for review over a rate listed
+ * here; it is rated as though that rate sat at its floor.
+ */
+export interface OrgContractBelowFloorAcknowledgement {
+  /** The staff uid that accepted the rates. */
+  byUid: string
+  /** When, in epoch milliseconds. */
+  atMs: number
+  /** Each rate under its floor, keyed by `OrgContractRates` key. */
+  rates: Partial<
+    Record<
+      keyof OrgContractRates,
+      { rateUsd: number; floorUsd: number; unitCostUsd: number }
+    >
+  >
+}
+
+/**
+ * A Custom deal's contract terms (AGL-4233), stored at
+ * `orgs/{orgId}.entitlements.contract` and written only by the staff
+ * enterprise doors. Its presence is what makes a Custom workspace sell
+ * add-ons and (with `usageBilling`) bill usage past its contracted amounts;
+ * without it a Custom workspace sells nothing and refuses past its bands,
+ * exactly as before.
+ */
+export interface OrgContractTerms {
+  /** Per-deal rates; absent keys are the public Pro rates. */
+  rates?: OrgContractRates
+  /** Whether usage past the contracted amounts bills automatically. */
+  usageBilling?: boolean
+  /**
+   * The most usage billing one calendar month may add, in USD. At it, usage
+   * stops billing and the hard caps return until the month turns. Absent or
+   * `null` is NO ceiling, the default: usage bills uncapped.
+   */
+  usageCeilingMonthlyUsd?: number | null
+  /** First month (`YYYY-MM`, UTC) usage billing applies to. */
+  usageBillingFrom?: string
+  /** The month (`YYYY-MM`, UTC) usage reached the ceiling, written by the rollup. */
+  ceilingReachedMonth?: string | null
+  /**
+   * Present when staff saved rates under the cost + 30% floor on purpose;
+   * absent when every rate clears it. Rewritten on every save.
+   */
+  belowFloorAcknowledged?: OrgContractBelowFloorAcknowledgement
+  /** The staff uid that last set the terms. */
+  setBy?: string
+  /** When the terms were last set, in epoch milliseconds. */
+  setAtMs?: number
+}
+
 export interface OrgPlanComp {
   /** The plan granted. A paid plan; a comp of `free` is not a comp. */
   plan: OrgPlan
@@ -787,6 +892,13 @@ export interface OrgSeatAddons {
    * `features.siteCare` on; it raises no quota.
    */
   siteCare?: number
+  /**
+   * Aglyn Phone org-wide toggle, 0/1 (AGL-4251): a business number with texts
+   * and calls, flat at `PHONE_ADDON_MONTHLY_USD` on Starter and Pro. The
+   * phone plugin declares what a unit switches on (`features.phone`) and
+   * the minutes and texts it includes.
+   */
+  phone?: number
   /**
    * Aglyn AI credit blocks, 0 to 30 (AGL-2896, AGL-4144). Org-wide: one
    * pool covers every host. `resolveOrgEntitlements` adds 5,000 credits a
@@ -1042,6 +1154,59 @@ export interface OrgSubscription {
    * switches keep it unless the toggle says otherwise.
    */
   interval?: 'month' | 'year'
+  /**
+   * How the plan is paid for (AGL-4286): `month`, `year`, or `yearMonthly`,
+   * the yearly rate charged monthly on a 12-month commitment. `interval`
+   * above stays what Stripe charges on (`month` for `yearMonthly`), so a
+   * reader asking "which rate" reads this and a reader asking "how often"
+   * reads `interval`. Webhook-mirrored from the plan item's price. Absent on
+   * a subscription mirrored before 2026-12; `subscriptionBillingTerm()`
+   * falls back to `interval` for those.
+   */
+  billingTerm?: 'month' | 'year' | 'yearMonthly'
+  /**
+   * The 12-month commitment of a `yearMonthly` subscription (AGL-4286).
+   * `startedAt` is when the first term began (ISO); the current term's end
+   * is derived from it (`commitmentEndMs`), so a renewal rewrites nothing.
+   * `acceptedAt`/`acceptedByUid`/`termsVersion` record the checkbox the
+   * customer ticked on the confirm step. `null` (not absent) once the
+   * subscription leaves the commitment, so a merge clears it.
+   */
+  commitment?: {
+    startedAt: string
+    /** The end of the 12-month term it is in now (ISO); refreshed on every mirror write. */
+    termEndsAt?: string | null
+    acceptedAt?: string | null
+    acceptedByUid?: string | null
+    termsVersion?: string | null
+  } | null
+  /**
+   * A commitment that ended early because the payments stopped (AGL-4286):
+   * Stripe gave up on a failed installment, or the payment was disputed,
+   * before the 12-month term ran out. `termEndsAt` is the end of the term
+   * that was cut short, `paymentsLeft` the installments it still had. Written
+   * by the webhook on the deleted event and never cleared by a later
+   * subscription: it stops mattering by itself once `termEndsAt` has passed
+   * (`commitmentDefaultOutstanding`).
+   */
+  commitmentDefault?: {
+    termEndsAt: string
+    endedAt: string
+    reason: string
+    paymentsLeft: number
+  } | null
+  /**
+   * The renewal is cancelled: the plan ends at the period end (AGL-532).
+   * Written by `/api/billing/subscription` and by the webhook.
+   */
+  cancelAtPeriodEnd?: boolean
+  /**
+   * When Stripe will end the subscription (ISO), if a date is set. For a
+   * `yearMonthly` subscription a cancel sets this to the end of the
+   * 12-month term, so the plan keeps billing monthly until then
+   * (AGL-4286). `null` when no end is scheduled.
+   */
+  cancelAt?: string | null
   currentPeriodEnd?: ITimestamp
   /**
    * A downgrade scheduled for the current period end (AGL-1862). Set by
@@ -1054,6 +1219,8 @@ export interface OrgSubscription {
   pendingDowngrade?: {
     plan: string
     interval: 'month' | 'year'
+    /** The target's term when it is not just `interval` (AGL-4286). */
+    billingTerm?: 'month' | 'year' | 'yearMonthly'
     /** ISO timestamp of the period end the schedule flips at. */
     effectiveAt: string | null
     scheduleId: string
@@ -1383,7 +1550,7 @@ export interface OrgUpgradeProposal {
    */
   addons?: Partial<Record<keyof Required<OrgSeatAddons>, number>>
   /** The cadence proposed, when staff chose one; absent leaves Billing's toggle alone. */
-  interval?: 'month' | 'year'
+  interval?: 'month' | 'year' | 'yearMonthly'
   /** A promotion code minted on the staff Coupons page, applied at checkout. */
   coupon?: string
   /**
@@ -1394,6 +1561,41 @@ export interface OrgUpgradeProposal {
    * a proposal made before the workspace bought anything.
    */
   forSubscriber?: boolean
+  /**
+   * A one-time website build fee charged with the plan (AGL-4244), on the
+   * first invoice of the subscription the proposal starts. Never on a
+   * proposal made to a workspace that already subscribes.
+   */
+  buildFee?: OrgBuildFee
+  /**
+   * Epoch millis staff last changed the proposal in place (AGL-4278), with
+   * no email to the owner. A changed proposal is newer than every link
+   * already sent for it, so Billing prices it over the plan, cadence,
+   * add-ons and code such a link names.
+   */
+  revisedAt?: number
+  /** The staff member who last changed it. */
+  revisedBy?: string
+}
+
+/**
+ * A ONE-TIME WEBSITE BUILD FEE (AGL-4244): what staff charge a client for the
+ * site they built, added to the first invoice of the subscription a proposal
+ * or a staff bundle link starts, taxed like every Aglyn service. Only staff
+ * set it, through the Admin SDK; Stripe's webhook records it paid.
+ */
+export interface OrgBuildFee {
+  /** Before tax, in cents: $1 to $50,000. */
+  amountCents: number
+  /** The line the owner sees, "Website build" unless staff named it. */
+  label: string
+  /** The first invoice that carried it, stamped when the subscription was made. */
+  invoiceId?: string
+  subscriptionId?: string
+  /** The paid invoice, once Stripe reports it paid: the fee is then no longer due. */
+  paidInvoiceId?: string
+  /** Epoch millis it was recorded paid. */
+  paidAt?: number
 }
 
 /**

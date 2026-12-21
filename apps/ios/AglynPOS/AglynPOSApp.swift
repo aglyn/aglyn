@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import AglynHardware
+import AglynScreens
 import AglynUI
 import SwiftUI
 
@@ -30,7 +31,11 @@ struct AglynPOSApp: App {
   var body: some Scene {
     WindowGroup {
       RootView { navigation in POSShell(navigation: navigation) }
+        #if os(iOS) && canImport(StripeTerminal)
+          .modifier(ReaderFollowsScope())
+        #endif
         .environment(model)
+        .environment(\.aglynStoreBilling, model.storeBilling)
     }
     .defaultSize(width: 1180, height: 780)
     .commands {
@@ -45,8 +50,27 @@ struct AglynPOSApp: App {
         NavigationStack { SettingsView() }
           .frame(width: 460, height: 420)
           .environment(model)
+          .environment(\.aglynStoreBilling, model.storeBilling)
+          // The account's screens open inside this window (Close account among them), and read who is signed in.
+          .environment(\.aglynScreenSession, model.screenSession)
           .tint(AglynColorTint.value)
       }
     #endif
   }
 }
+
+#if os(iOS) && canImport(StripeTerminal)
+  /// The device reader belongs to the signed-in person and the store they sell for (AGL-4061). Reported from the root,
+  /// which stays on screen through a sign-out, so signing out, Switch store and another account each let the reader
+  /// go at once, rather than leave the previous store's connection (and its Tap to Pay "Ready") to the next one.
+  private struct ReaderFollowsScope: ViewModifier {
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+      content.task(id: ReaderScope(uid: model.auth?.user?.uid, hostID: model.workspace?.site?.id)) {
+        await StripeTerminalCollector.shared.follow(
+          ReaderScope(uid: model.auth?.user?.uid, hostID: model.workspace?.site?.id))
+      }
+    }
+  }
+#endif

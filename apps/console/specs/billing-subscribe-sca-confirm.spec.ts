@@ -161,6 +161,10 @@ function subscribe(post: (request: Request) => Promise<Response>) {
 function stripeWhereConfirmYields(confirmedStatus: string) {
   global.fetch = jest.fn(async (url: unknown) => {
     const href = String(url)
+    // The leftover-subscription lookup a retry makes first: nothing left over.
+    if (/\/v1\/subscriptions\?/.test(href)) {
+      return { ok: true, json: async () => ({ data: [] }) }
+    }
     if (/\/customers\//.test(href)) {
       return {
         ok: true,
@@ -270,6 +274,10 @@ describe('the first invoice is confirmed server-side', () => {
   it('a confirm Stripe REFUSES is reported as a decline, not a server fault', async () => {
     global.fetch = jest.fn(async (url: unknown) => {
       const href = String(url)
+      // The leftover-subscription lookup a retry makes first: nothing left over.
+      if (/\/v1\/subscriptions\?/.test(href)) {
+        return { ok: true, json: async () => ({ data: [] }) }
+      }
       if (/\/customers\//.test(href)) {
         return {
           ok: true,

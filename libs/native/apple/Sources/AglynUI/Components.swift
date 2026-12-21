@@ -52,16 +52,18 @@ public struct AglynRow<Trailing: View>: View {
   let tint: Color?
   let imageURL: URL?
   let darkImageURL: URL?
+  let subtitleLines: Int?
   let trailing: Trailing
 
   /// With `imageURL` (a workspace's logo, a site's favicon) the picture takes the symbol's place, and the symbol shows
   /// while there is none.
   public init(
     _ title: String, subtitle: String? = nil, systemImage: String? = nil, tint: Color? = nil, imageURL: URL? = nil,
-    darkImageURL: URL? = nil, @ViewBuilder trailing: () -> Trailing = { EmptyView() }
+    darkImageURL: URL? = nil, subtitleLines: Int? = 2, @ViewBuilder trailing: () -> Trailing = { EmptyView() }
   ) {
     self.title = title
     self.subtitle = subtitle
+    self.subtitleLines = subtitleLines
     self.systemImage = systemImage
     self.tint = tint
     self.imageURL = imageURL
@@ -85,7 +87,7 @@ public struct AglynRow<Trailing: View>: View {
         Text(title).font(AglynFont.body).lineLimit(typeSize.isAccessibilitySize ? nil : 1).truncationMode(.tail)
         if let subtitle, !subtitle.isEmpty {
           Text(subtitle).font(AglynFont.subheadline).foregroundStyle(.secondary)
-            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : subtitleLines)
         }
       }
       Spacer(minLength: 8)

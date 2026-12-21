@@ -495,3 +495,74 @@ describe('the payment-methods button and the portal are different jobs', () => {
     expect(outstanding).toContain('Open the Stripe billing portal')
   })
 })
+
+/**
+ * REFUNDS ARE VISIBLE (AGL-4330). Stripe leaves a refunded invoice `paid`;
+ * the customer's history says "Refunded" and writes the refund out as its
+ * own negative row with its receipt, and the staff panel builds its rows
+ * through the same helper.
+ */
+describe('a refunded invoice in the billing history (AGL-4330)', () => {
+  const invoice = (id: string, number: string, refundedCents: number) => ({
+    id,
+    number,
+    status: 'paid',
+    amountDueCents: 1918,
+    totalCents: 1918,
+    currency: 'usd',
+    created: '2026-12-17T00:00:00.000Z',
+    paidAt: '2026-12-17T00:00:00.000Z',
+    periodEnd: null,
+    hostedInvoiceUrl: `https://invoice.stripe.com/i/${id}`,
+    invoicePdf: `https://pay.stripe.com/invoice/${id}/pdf`,
+    receiptUrl: `https://pay.stripe.com/receipts/${id}`,
+    paidCents: 1918,
+    refundedCents,
+    refunds: refundedCents
+      ? [
+          {
+            id: `re_${id}`,
+            amountCents: refundedCents,
+            currency: 'usd',
+            created: '2026-12-17T00:05:00.000Z',
+            status: 'succeeded',
+            receiptUrl: `https://pay.stripe.com/receipts/${id}`,
+          },
+        ]
+      : [],
+  })
+
+  it('shows Refunded, Partly refunded and a negative refund row with its receipt', async () => {
+    mockInvoicePayload = {
+      invoices: [
+        invoice('in_full', 'LL-0002', 1918),
+        invoice('in_part', 'LL-0001', 500),
+      ],
+      hasMore: false,
+    }
+    await renderBilling()
+    await waitFor(() => {
+      expect(screen.getByText('Refunded')).toBeTruthy()
+    })
+    expect(screen.getByText('Partly refunded · $5.00 USD')).toBeTruthy()
+    // Two invoices and two refunds: four rows.
+    expect(screen.getByText('LL-0002 refund')).toBeTruthy()
+    expect(screen.getByText('LL-0001 refund')).toBeTruthy()
+    expect(screen.getByText('−$19.18 USD')).toBeTruthy()
+    expect(screen.getByText('−$5.00 USD')).toBeTruthy()
+    expect(screen.getAllByRole('link', { name: 'Refund receipt' })).toHaveLength(2)
+    // The payment's own documents stay on the invoice row.
+    expect(screen.getAllByRole('link', { name: 'PDF' })).toHaveLength(2)
+    expect(screen.getAllByRole('link', { name: 'Receipt' })).toHaveLength(2)
+  })
+
+  it('the staff panel builds its rows and chips through the same helpers', () => {
+    const source = readFileSync(
+      join(__dirname, '..', 'app/(app)/admin/orgs/[orgId]/page.tsx'),
+      'utf8',
+    )
+    expect(source).toContain('billingHistoryRows(')
+    expect(source).toContain('invoiceStatusChip(row)')
+    expect(source).toContain("{'Refund receipt'}")
+  })
+})

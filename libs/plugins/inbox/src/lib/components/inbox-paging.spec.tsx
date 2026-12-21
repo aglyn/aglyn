@@ -172,6 +172,16 @@ let mockPlans: Array<{ name: string; plan: any }> = []
 const FIRESTORE = {}
 
 const mockRecountFormStats = jest.fn(async (_path: string, _body: unknown) => true)
+// Every list row opens on click now, so the contacts card holds the router;
+// this spec pages the lists and never follows a row.
+jest.mock('next/navigation', () => ({
+  __esModule: true,
+  useParams: () => ({ orgSlug: 'acme', hostId: 'shop' }),
+  usePathname: () => '/acme/hosts/shop/inbox/members',
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), prefetch: jest.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}))
+
 jest.mock('@aglyn/tenant-feature-instance', () => ({
   // The form counters' recount (AGL-3330); `form-stats.spec.ts` owns what it writes.
   usePluginApiPost: () => mockRecountFormStats,

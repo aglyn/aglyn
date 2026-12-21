@@ -332,8 +332,8 @@ describe('the built-in listing has a vertical rhythm (AGL-2567)', () => {
 })
 
 /**
- * An entry with a featured video plays it where its cover would sit
- * (AGL-2956).
+ * An entry with a featured video plays it in place of its cover (AGL-2956),
+ * at the top of the page, above the title, and loads the player with the page.
  *
  * The built-in entry page is the one entry page no designer builds, so it has
  * to be a watch page on its own: a Video node carrying the entry's source, its
@@ -360,7 +360,7 @@ describe('the built-in entry page plays a featured video (AGL-2956)', () => {
       any
     >
 
-  it("renders a Video node in the cover's place, carrying the entry", () => {
+  it('leads the page with a Video node carrying the entry, above the title', () => {
     const nodes = article(film)
     expect(nodes[VIDEO_ID]).toEqual({
       $id: VIDEO_ID,
@@ -374,13 +374,15 @@ describe('the built-in entry page plays a featured video (AGL-2956)', () => {
         description: 'What the product does.',
         uploadDate: '2026-07-15T12:00:00.000Z',
         width: '100%',
+        loadPlayer: true,
       },
     })
-    // The cover's slot: below the title and dateline, above the body.
+    // A watch page: the player first, above the title and dateline, so
+    // search engines read the film as the page's main content.
     expect(nodes[STACK_ID].nodes).toEqual([
+      VIDEO_ID,
       'cfb__title',
       'cfb__meta',
-      VIDEO_ID,
       'cfb__body',
       'cfb__related',
       'cfb__share',

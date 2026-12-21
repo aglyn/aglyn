@@ -140,9 +140,13 @@ const isApp = (value: unknown): value is MobileDeviceApp => value === 'aglyn' ||
  * The notification types the Aglyn POS app is pushed. The register is not a
  * second inbox: a person who has both apps would otherwise get every
  * workspace notification twice on the same Mac or iPad, so the Aglyn app
- * carries them all and the POS app only what a register needs. None yet.
+ * carries them all and the POS app only what a register needs: Apple's Tap
+ * to Pay on iPhone launch push (AGL-4061, the commerce plugin's
+ * `TAP_TO_PAY_LAUNCH_PUSH_TYPE`), which the launch sends to Aglyn POS on
+ * iPhone and iPad only, never through this fan-out. The apps' tests read this
+ * line: Aglyn POS registers for push because it is not empty.
  */
-export const POS_PUSH_TYPES: ReadonlySet<string> = new Set<string>()
+export const POS_PUSH_TYPES: ReadonlySet<string> = new Set<string>(['commerce.tapToPayLaunch'])
 
 /** Whether `app` is sent a notification of `type`. */
 export function appReceivesPush(app: MobileDeviceApp, type: string | undefined): boolean {

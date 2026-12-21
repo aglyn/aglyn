@@ -14,13 +14,15 @@ final class AIPluginTests: XCTestCase {
     let registry = NativePluginRegistry()
     let declared = NativeContributionDeclaration(
       screens: [
-        "ai.allotment", "ai.create", "ai.credits", "ai.hostMember", "ai.import.productCopy", "ai.import.start", "ai.job",
+        "ai.allotment", "ai.collaboratorCreditsColumn", "ai.create", "ai.credits", "ai.hostMember", "ai.import.productCopy", "ai.import.start", "ai.job",
         "ai.jobs", "ai.member", "ai.orgsSpendColumn", "ai.request", "ai.requests", "ai.signals", "ai.staffOrg",
         "ai.staffRequests", "ai.staffUser", "ai.usageAssistColumn", "ai.usageCreditsColumn", "ai.usageOverageColumn",
       ],
       widgets: [
         "ai.seo-audit", "ai.seo-start", "ai.site-memory", "ai.create-page", "ai.create-template", "ai.create-layout",
         "ai.create-form", "ai.create-component", "ai.needs-you", "ai.assist-panel", "ai.insight-ask", "ai.org-insight-ask",
+        "ai.explain-funnel",
+        "ai.crm-record", "ai.site-start",
       ],
       quickActions: ["ai.open"],
       deepLinks: ["ai.job.link", "ai.jobs.link", "ai.signals.link"])
@@ -30,12 +32,21 @@ final class AIPluginTests: XCTestCase {
     // What it adds to Setup → SEO and Business profile is in those pages' slots, and never on Home.
     XCTAssertEqual(registry.widgets(for: .aglyn, slot: "hostSeo").map(\.id), ["ai.seo-audit", "ai.seo-start"])
     XCTAssertEqual(registry.widgets(for: .aglyn, slot: "hostBusinessProfile").map(\.id), ["ai.site-memory"])
+    // The guided start is Build for a client's `hostFirstRun` zone (AGL-4305), and never on Home.
+    XCTAssertEqual(registry.widgets(for: .aglyn, slot: HostFirstRunZone.slot).map(\.id), ["ai.site-start"])
     // "Ask AI about these numbers" is Home's and Analytics' glance on a site, and the workspace Home's card.
     XCTAssertEqual(registry.widgets(for: .aglyn).map(\.id), ["ai.insight-ask"])
     XCTAssertEqual(registry.widgets(for: .aglyn, slot: "orgDashboard").map(\.id), ["ai.org-insight-ask"])
     // Home's "Needs you" lines and the shell's AI panel are slots of their own (AGL-3945).
     XCTAssertEqual(registry.widgets(for: .aglyn, slot: "homeNeedsYou").map(\.id), ["ai.needs-you"])
     XCTAssertEqual(registry.widgets(for: .aglyn, slot: assistPanelSlot).map(\.id), ["ai.assist-panel"])
+    // "Ask AI about this funnel" is under a saved funnel's results, the funnels plugin's `funnelInsight` zone (AGL-3605).
+    XCTAssertEqual(registry.widgets(for: .aglyn, slot: FunnelInsightZone.name).map(\.id), ["ai.explain-funnel"])
+    XCTAssertEqual(
+      aiFunnelQuestion("Pricing to contact", days: 30),
+      "In my funnel \"Pricing to contact\" over the last 30 days, where do visitors drop off most, and what might explain it?")
+    // The AI summary is in a CRM record page's `recordInsights` zone (AGL-2917).
+    XCTAssertEqual(registry.widgets(for: .aglyn, slot: recordInsightsZoneName).map(\.id), ["ai.crm-record"])
     // Create with AI is in each list's create zone, under the console's zone names.
     XCTAssertEqual(registry.widgets(for: .aglyn, slot: "hostScreens").map(\.id), ["ai.create-page"])
     XCTAssertEqual(registry.widgets(for: .aglyn, slot: "hostTemplates").map(\.id), ["ai.create-template"])

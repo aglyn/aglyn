@@ -4,6 +4,8 @@ title: POS & reservations
 description: Sell in person from the console register and take date-range reservations with deposits.
 ---
 
+import { PdfGuideCard } from '@site/src/components/PdfGuides';
+
 # POS & reservations
 
 :::info Plan availability
@@ -17,6 +19,8 @@ through a register you've created.
 :::
 
 ![The point-of-sale page](/img/commerce/pos-page.png)
+
+<PdfGuideCard guide="point-of-sale" />
 
 ## Registers
 
@@ -74,7 +78,14 @@ See [Who can buy hardware](pos-hardware.md#who-can-buy-hardware).
 
 Open **`/{site}/pos`** in the console for a touch-first register. Pick which
 register you're on at the top of the panel (skipped automatically when you
-have only one):
+have only one).
+
+A store that hasn't decided how it handles sales tax can't take a sale. Until it
+does, the register says so above **Charge**, before anything is rung up, with
+**Decide sales tax** for a person who may change it (see
+[Tax settings](./overview.md#tax-settings)).
+
+What the register shows:
 
 - **Product grid** — photo tiles with the price, a stock note when only a
   few are left or none, and a count of how many are already in the basket.

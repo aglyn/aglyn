@@ -39,7 +39,7 @@
  *     with the route's own matcher over every entry.
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 // One user object for the whole run, as the real hook holds it in state: the
 // table re-reads whenever the signed-in user changes.
@@ -222,8 +222,25 @@ async function open() {
   await waitFor(() => screen.getByText(SHA_KEY))
 }
 
-const releaseButtons = () =>
-  screen.getAllByRole('button', { name: 'Release' }) as HTMLButtonElement[]
+/** Each row's ⋮ button, in row order. */
+const rowMenus = () =>
+  screen.getAllByRole('button', { name: /^More actions for /, hidden: true })
+
+/** Opens row `index`'s ⋮ menu and hands back its Release item. */
+const releaseItem = (index: number) => {
+  fireEvent.click(rowMenus()[index])
+  const menus = screen.getAllByRole('menu')
+  return within(menus[menus.length - 1]).getByRole('menuitem', { name: 'Release' })
+}
+
+/** Whether each row's Release is off, read one ⋮ menu at a time. */
+const releasesOff = () =>
+  rowMenus().map((_button, index) => {
+    const item = releaseItem(index)
+    const off = item.getAttribute('aria-disabled') === 'true'
+    fireEvent.keyDown(item, { key: 'Escape' })
+    return off
+  })
 
 describe('AGL-1700 · the list enumerates itself', () => {
   it('reads the deny list on arrival — its facts and its first page, no media read', async () => {
@@ -294,7 +311,7 @@ describe('AGL-1700 · a row is a key, not a file', () => {
     await open()
     // Row order is oldest-first, so the first button is the undated per-asset
     // entry — released on its own terms, not as "everything covering m1".
-    fireEvent.click(releaseButtons()[0])
+    fireEvent.click(releaseItem(0))
     await waitFor(() => expect(posted).toHaveLength(1))
     expect(posted[0]).toEqual({
       action: 'release',
@@ -308,7 +325,7 @@ describe('AGL-1700 · a row is a key, not a file', () => {
   it('re-reads the list after a release rather than mutating it locally', async () => {
     await open()
     const before = views()
-    fireEvent.click(releaseButtons()[0])
+    fireEvent.click(releaseItem(0))
     await waitFor(() => expect(views().length).toBeGreaterThanOrEqual(before.length + 2))
     expect(views().slice(before.length).sort()).toEqual(['list', 'summary'])
   })
@@ -316,7 +333,7 @@ describe('AGL-1700 · a row is a key, not a file', () => {
   it('shouts when the server read-back still shows the entry set', async () => {
     postReply = { ok: true, action: 'release', key: ASSET_KEY, confirmed: false }
     await open()
-    fireEvent.click(releaseButtons()[0])
+    fireEvent.click(releaseItem(0))
     await waitFor(() => screen.getByText(/NOT CONFIRMED/))
     expect(mockEnqueueSnackbar).toHaveBeenCalledWith(
       expect.stringContaining('still shows it SET'),
@@ -362,7 +379,17 @@ describe('AGL-1700 · what is dead weight, and what a full list costs', () => {
     expect(document.body.textContent).toContain('2000 of 2000 entries in use')
     expect(document.body.textContent).toContain('refused with a 409')
     // Release stays live: clearing is the only way out of a full list.
-    expect(releaseButtons().every((button) => !button.disabled)).toBe(true)
+    expect(releasesOff().some(Boolean)).toBe(false)
+  })
+})
+
+describe('the deny list rows', () => {
+  it('give every entry one ⋮ menu holding Release, and no inline button', async () => {
+    await open()
+    expect(rowMenus()).toHaveLength(3)
+    expect(screen.queryByRole('button', { name: 'Release' })).toBeNull()
+    fireEvent.click(rowMenus()[0])
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Release'])
   })
 })
 
@@ -371,7 +398,7 @@ describe('AGL-1700 · reading is open, releasing is not', () => {
     mockRole = 'support'
     await open()
     expect(screen.getByText(SHA_KEY)).toBeTruthy()
-    expect(releaseButtons().every((button) => button.disabled)).toBe(true)
+    expect(releasesOff().every(Boolean)).toBe(true)
     expect(document.body.textContent).toContain(
       'Releasing requires the super staff role',
     )

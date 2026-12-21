@@ -35,7 +35,7 @@ jest.mock('./membership', () => ({
     member: { get: (field: string) => (field === 'email' ? 'sam@example.com' : undefined) },
   }),
 }))
-jest.mock('./download', () => ({ mintDownloadToken: () => 'token' }))
+jest.mock('./download', () => ({ digitalDownloadLinks: () => [] }))
 
 jest.mock('@aglyn/tenant-data-admin', () => {
   const snapshot = (doc: { id: string; fields: Fields } | null, id = doc?.id ?? 'x') => ({

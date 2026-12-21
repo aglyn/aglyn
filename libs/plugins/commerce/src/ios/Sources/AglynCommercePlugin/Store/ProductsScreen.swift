@@ -45,7 +45,7 @@ struct ProductsScreen: View {
     // buttons on a phone.
     .aglynPrimaryAction(
       id: "new-product", "New product", systemImage: "plus", enabled: quota.hasRoom,
-      help: quota.hasRoom ? "Add a product to this site" : "Your plan includes \(Int(quota.limit ?? 0)) products — upgrade for more"
+      help: quota.hasRoom ? "Add a product to this site" : "Your plan includes \(Int(quota.limit ?? 0)) products" + (StoreBilling.buying ? " — upgrade for more" : "")
     ) {
       creating = .creating()
     }
@@ -336,7 +336,13 @@ struct ProductDetailView: View {
       if !row.item.modifierGroups.isEmpty {
         Section("Options") {
           ForEach(row.item.modifierGroups, id: \.id) { group in
-            LabeledContent(group.name, value: group.options.map(\.name).joined(separator: ", "))
+            // A write-in (write-ins) is a field, not a list of choices.
+            LabeledContent(
+              group.name,
+              value: group.isWriteIn
+                ? (["Write-in, up to \(group.writeInLimit) characters"] + (group.digitsOnly == true ? ["numbers only"] : []))
+                  .joined(separator: ", ")
+                : group.options.map(\.name).joined(separator: ", "))
           }
         }
       }

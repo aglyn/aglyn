@@ -99,6 +99,8 @@ export function WaiversConsolePage(props: ConsolePluginPageProps) {
         canCollect={canCollect}
         onOpen={(waiverId) => go(`/templates/${waiverId}`)}
         onSignAtWindow={(waiverId) => go(`/sign/${waiverId}`)}
+        editorHref={props.basePath ? (waiverId) => `${base}/templates/${waiverId}` : undefined}
+        signHref={props.basePath ? (waiverId) => `${base}/sign/${waiverId}` : undefined}
       />
     </Stack>
   )

@@ -79,6 +79,8 @@ class ShellServices(
   val consoleAppCheck: com.aglyn.core.ConsoleMintedAppCheck? = null,
   /** The home-screen icon picker (Theme ▸ App icon): Android's launcher aliases in the Aglyn app; null where there is none. */
   val appIcons: AppIconSwitcher? = null,
+  /** Whether the device has a network connection, for the title bar's Offline indicator (AGL-1056); desktop reads as online. */
+  val connectivity: com.aglyn.core.Connectivity = com.aglyn.core.AlwaysOnline,
 ) {
   /** The signed-out screens and what a sign-up carries across them. */
   val authFlow = AuthFlow()
@@ -120,6 +122,11 @@ sealed interface Route {
   data class Besigner(val path: String) : Route
   /** The site's Analytics page. */
   data object Analytics : Route
+  /**
+   * A console page the app has no native screen for yet (AGL-4305): it says so over the nearest page that is, as the
+   * Apple apps' `NotInAppView` does, never silently landing somewhere else and never opening the console page.
+   */
+  data class NotInApp(val path: String) : Route
   data object Switcher : Route
   data object NotificationSettings : Route
   /** Account ▸ Theme: appearance, theme, accent, density and the rest. */
@@ -139,6 +146,7 @@ val Route.telemetryKey: String
     is Route.Screen -> screenId
     is Route.Besigner -> "besigner"
     Route.Analytics -> "analytics"
+    is Route.NotInApp -> "not_in_app"
     Route.Switcher -> "switcher"
     Route.NotificationSettings -> "notification_settings"
     Route.ThemeSettings -> "theme_settings"
@@ -491,7 +499,7 @@ internal class ShellPluginContext(
   /**
    * Puts a resolved path on screen: the sidebar's mode, the area as the destination, then each level pushed over it. A
    * phone opens an area as its Home tile does (the area as the destination, a setting's under its mode's Menu), so the
-   * same holds there; a page with no native screen yet opens its area.
+   * same holds there; a page with no native screen yet says so over its area (AGL-4305).
    */
   private fun go(path: NavPath, chrome: NavChromeState) {
     chrome.settingsMode = when (path.mode) {
@@ -515,7 +523,7 @@ internal class ShellPluginContext(
       when (step) {
         is NavStep.Screen -> navigator.push(if (step.screen == NavKeys.ANALYTICS_SCREEN) Route.Analytics else Route.Screen(step.screen, step.params))
         is NavStep.Besigner -> navigator.push(Route.Besigner(step.path))
-        is NavStep.Unavailable -> Unit
+        is NavStep.Unavailable -> navigator.push(Route.NotInApp(step.path))
       }
     }
   }

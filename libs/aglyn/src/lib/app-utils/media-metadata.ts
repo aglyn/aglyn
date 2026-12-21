@@ -149,25 +149,57 @@ export interface MediaFilterSource {
   embeddedMetadata?: unknown
   /** The bytes' digest, which says whether `embeddedMetadata` describes them. */
   contentSha256?: unknown
+  /** The file's own key/value fields (AGL-822), searched after its name. */
+  customMetadata?: unknown
+}
+
+/**
+ * The searchable text of a file's custom fields: every value, then every
+ * key, in key order so the same map always yields the same tokens (a
+ * re-stamp or the backfill then writes nothing when nothing changed).
+ * Values come first because they are what a person types into the search:
+ * a field "Rider #" = "247" is found by 247, and by "rider" after it.
+ * Anything that is not text adds nothing.
+ */
+export function mediaCustomMetadataSearchText(customMetadata: unknown): string {
+  if (!customMetadata || typeof customMetadata !== 'object' || Array.isArray(customMetadata)) return ''
+  const entries = Object.entries(customMetadata as Record<string, unknown>)
+    .filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  return [...entries.map(([, value]) => value), ...entries.map(([key]) => key)]
+    .map((text) => text.trim())
+    .filter(Boolean)
+    .join(' ')
 }
 
 /**
  * What a library search finds a file by (AGL-3339): every word prefix of its
- * name, then of the details read from inside it — a title, keywords, who
- * made it, where — inside the one `NAME_TOKEN_LIMIT` a document keeps, so a
- * long caption never crowds out the name. Details that describe other bytes
- * than the file's (`embeddedMetadataIsCurrent`) add nothing.
+ * name, then of its custom fields' values and keys (what the owner typed
+ * into the Details drawer, so a rider number finds the photo), then of the
+ * details read from inside it — a title, keywords, who made it, where — all
+ * inside the one `NAME_TOKEN_LIMIT` a document keeps, so a long caption
+ * never crowds out the name. Details that describe other bytes than the
+ * file's (`embeddedMetadataIsCurrent`) add nothing.
+ *
+ * Console-only: `nameTokens` is read by the library's search and by nothing
+ * a site visitor reaches.
  */
 export function mediaNameTokens(
   fileName: unknown,
   embeddedMetadata?: unknown,
   contentSha256?: unknown,
+  customMetadata?: unknown,
 ): string[] {
   const tokens = new Set(nameSearchTokens(mediaNameWords(fileName)))
-  if (!embeddedMetadataIsCurrent(embeddedMetadata, contentSha256)) return [...tokens]
-  for (const token of nameSearchTokens(mediaNameWords(mediaEmbeddedSearchText(embeddedMetadata)))) {
-    if (tokens.size >= NAME_TOKEN_LIMIT) break
-    tokens.add(token)
+  const add = (text: string) => {
+    for (const token of nameSearchTokens(mediaNameWords(text))) {
+      if (tokens.size >= NAME_TOKEN_LIMIT) return
+      tokens.add(token)
+    }
+  }
+  add(mediaCustomMetadataSearchText(customMetadata))
+  if (embeddedMetadataIsCurrent(embeddedMetadata, contentSha256)) {
+    add(mediaEmbeddedSearchText(embeddedMetadata))
   }
   return [...tokens]
 }
@@ -187,7 +219,12 @@ export function mediaFilterKeys(media: MediaFilterSource): MediaFilterKeys {
   return {
     kind: mediaKindOf(media.contentType),
     nameLower: nameSearchKey(fileName),
-    nameTokens: mediaNameTokens(fileName, media.embeddedMetadata, media.contentSha256),
+    nameTokens: mediaNameTokens(
+      fileName,
+      media.embeddedMetadata,
+      media.contentSha256,
+      media.customMetadata,
+    ),
     hasAlt: String(media.alt ?? '').trim().length > 0,
     orientation: mediaOrientationOf(media),
   }

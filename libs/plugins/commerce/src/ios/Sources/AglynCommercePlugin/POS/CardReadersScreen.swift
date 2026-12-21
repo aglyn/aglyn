@@ -13,6 +13,13 @@ import SwiftUI
 
 let posReadersRoute = "/api/commerce/pos-readers"
 
+/// One run of Card readers' payments re-checks, and whether the app is in the foreground: the run starts again when the
+/// app comes back, and ends when it leaves.
+private struct PaymentsRecheckRun: Equatable {
+  let run: Int
+  let foreground: Bool
+}
+
 /// A smart reader as the readers route lists it.
 struct PosReaderRow: Equatable, Identifiable {
   let id: String
@@ -52,20 +59,37 @@ struct ReaderAddress: Equatable {
   }
 }
 
+/// Why an address cannot be sent yet, or nil. The route checks again.
+func checkReaderAddress(_ address: ReaderAddress) -> String? {
+  if [address.line1, address.city, address.postalCode].contains(where: { $0.trimmingCharacters(in: .whitespaces).isEmpty }) {
+    return "Enter the street, city and postal code."
+  }
+  if address.country.trimmingCharacters(in: .whitespaces).range(of: "^[A-Za-z]{2}$", options: .regularExpression) == nil {
+    return "Enter the two-letter country code, such as US."
+  }
+  return nil
+}
+
 /// Why a pairing cannot be sent yet, or nil. The route checks again.
 func checkReaderPairing(code: String, address: ReaderAddress?) -> String? {
   if code.trimmingCharacters(in: .whitespaces).range(of: "^[A-Za-z0-9-]{3,64}$", options: .regularExpression) == nil {
     return "Enter the code the reader shows on its screen."
   }
-  if let address {
-    if [address.line1, address.city, address.postalCode].contains(where: { $0.trimmingCharacters(in: .whitespaces).isEmpty }) {
-      return "Enter the street, city and postal code."
-    }
-    if address.country.trimmingCharacters(in: .whitespaces).range(of: "^[A-Za-z]{2}$", options: .regularExpression) == nil {
-      return "Enter the two-letter country code, such as US."
-    }
-  }
+  if let address { return checkReaderAddress(address) }
   return nil
+}
+
+/// The permission the console asks to give the store its reader address (with a smart reader's pairing): setting up POS devices.
+let readerAddressPermission = posHardwareDevicesKey
+
+/// Whether the "Store address for card readers" row offers its address form: only while the store has none, and only
+/// to someone who may set up the store's POS devices. Everyone else reads the row's sentence.
+func offersReaderAddress(locationReady: Bool, maySetUpDevices: Bool) -> Bool { !locationReady && maySetUpDevices }
+
+/// What a failed setup step says: the route's own words for a refusal, else to check the connection.
+func setupFailureMessage(_ error: Error) -> String {
+  (error as? ConsoleAPIError).flatMap { $0.status == 0 ? nil : $0.message }
+    ?? "That did not go through. Check the connection and try again."
 }
 
 /// The site's smart readers, through the route the console's POS devices card calls, under the same staff gate.
@@ -114,10 +138,13 @@ struct SmartReadersAPI {
 /// devices card (`commerce/pos-readers`).
 struct CardReadersScreen: View {
   let context: NativePluginContext
+  /// Opened by the Tap to Pay on iPhone announcement's "Enable now": Set up Tap to Pay on iPhone starts on arrival.
+  var startTapToPaySetUp = false
   @State private var readiness: Load<TerminalReadiness> = .loading
   @State private var list: PosReadersList?
   @State private var registers: [PosRegister] = []
   @State private var refresh = 0
+  @State private var splashState = ReaderSplashState()
   @State private var pairing = false
   @State private var renaming: PosReaderRow?
   @State private var removing: PosReaderRow?
@@ -127,7 +154,20 @@ struct CardReadersScreen: View {
   @State private var settingUpPayments = false
   @State private var paymentsSetupError: String?
   @State private var offerTapToPay = false
+  @State private var addingAddress = false
+  /// Back from Stripe (AGL-4061): what Stripe said last, whether it is being asked again now, and the run that asks.
+  @State private var paymentsStatus: PaymentsSetupStatus?
+  @State private var checkingPayments = false
+  @State private var paymentsRecheck = 0
+  /// A run of re-checks is going (it may be waiting between asks), and whether the last one ran out while Stripe was
+  /// still checking.
+  @State private var paymentsRechecking = false
+  @State private var paymentsWaitedOut = false
+  @State private var offerTapToPayWhenReady = false
+  /// The Taxes screen was opened from the "Sales tax" row: read the store again on the way back (AGL-4061).
+  @State private var decidingTax = false
   @Environment(\.webAuthenticationSession) private var webAuthentication
+  @Environment(\.scenePhase) private var scenePhase
 
   private var hostID: String { context.hostID ?? "" }
   private var smart: SmartReadersAPI { SmartReadersAPI(api: context.api, hostID: hostID) }
@@ -143,10 +183,27 @@ struct CardReadersScreen: View {
           Button("Try again") { refresh += 1 }
         case .ready(let value):
           check("Card payments offered here", value.available, value.testMode ? "Test mode: no real cards are charged." : nil)
-          check(
-            "Payments set up", value.merchantReady,
-            value.merchantReady ? nil : "Finish payments setup to take cards.")
-          if !value.merchantReady {
+          let payments = PaymentsSetupLine(
+            merchantReady: value.merchantReady, status: paymentsStatus, checking: checkingPayments,
+            waitedOut: paymentsWaitedOut)
+          AglynRow(
+            "Payments set up", subtitle: payments.detail,
+            systemImage: value.merchantReady ? "checkmark.circle" : "exclamationmark.triangle"
+          ) {
+            StatusChip(payments.chip, tone: payments.tone)
+          }
+          .accessibilityIdentifier("payments-status")
+          if payments.offersCheckAgain {
+            Button {
+              paymentsRecheck += 1
+            } label: {
+              AglynRow("Check again", systemImage: "arrow.clockwise")
+            }
+            .buttonStyle(.aglynRow)
+            .disabled(paymentsRechecking)
+            .accessibilityIdentifier("payments-check-again")
+          }
+          if payments.offersSetUp {
             Button {
               Task { await setUpPayments() }
             } label: {
@@ -159,16 +216,51 @@ struct CardReadersScreen: View {
             .accessibilityIdentifier("payments-set-up")
             if let paymentsSetupError { AglynNotice(paymentsSetupError, tone: .error) }
           }
-          check(
-            "Store address for card readers", value.locationReady,
-            value.locationReady ? nil : "Pair a smart reader below with the store's address, or add it in the console's register settings.")
+          if offersReaderAddress(locationReady: value.locationReady, maySetUpDevices: context.can(readerAddressPermission)) {
+            check("Store address for card readers", false, "Add the address card readers are used at.")
+            // Its own row, as Set up payments above: a phone has no room for a button beside the sentence.
+            Button {
+              addingAddress = true
+            } label: {
+              AglynRow("Add address", systemImage: "mappin.and.ellipse")
+            }
+            .buttonStyle(.aglynRow)
+            .accessibilityIdentifier("reader-address-add")
+          } else {
+            check(
+              "Store address for card readers", value.locationReady,
+              value.locationReady ? nil : "Pair a smart reader below with the store's address, or add it in the console's register settings.")
+          }
+          // Whether the store has decided sales tax (AGL-4061): beside the payments rows, read from the same answer,
+          // and never part of card readiness.
+          if let tax = SalesTaxRow(value.tax) {
+            // The whole sentence: a refusal says what the owner has to change, and two lines cut it before it does.
+            AglynRow(
+              "Sales tax", subtitle: tax.detail, systemImage: tax.ready ? "checkmark.circle" : "exclamationmark.triangle",
+              subtitleLines: nil
+            ) {
+              StatusChip(tax.chip, tone: tax.tone)
+            }
+            .accessibilityIdentifier("sales-tax-status")
+            if tax.decides {
+              Button {
+                decidingTax = true
+                context.navigate(commerceTaxScreen)
+              } label: {
+                AglynRow(decideSalesTaxLabel, systemImage: "percent")
+              }
+              .buttonStyle(.aglynRow)
+              .accessibilityIdentifier("sales-tax-decide")
+            }
+          }
         }
       }
       if let collector, let controls = collector.deviceReaders {
         if collector.kinds.contains(.tapToPay) {
           TapToPaySection(
             collector: collector, controls: controls, hostID: hostID,
-            sessions: CommerceTerminalConnection(api: context.api), ready: readiness.value?.ready == true)
+            sessions: CommerceTerminalConnection(api: context.api), ready: readiness.value?.ready == true,
+            paymentsReady: readiness.value?.merchantReady, startSetUp: startTapToPaySetUp)
         }
         DeviceReaderSection(
           collector: collector, controls: controls, hostID: hostID,
@@ -182,11 +274,16 @@ struct CardReadersScreen: View {
         }
       }
       smartSection
+      // What the smart readers show while idle (the console card's `PosReaderSplashSetting`); nothing where readers are
+      // not offered.
+      ReaderSplashSection(context: context, hostID: hostID, state: splashState)
     }
     .formStyle(.grouped)
     .navigationTitle("Card readers")
     .refreshable { refresh += 1 }
-    .task { collector?.deviceReaders?.permitTapToPayTerms(tapToPayTermsPermitted(isStaff: context.staff != nil)) }
+    .task(id: context.mayAcceptTapToPayTerms) {
+      collector?.deviceReaders?.permitTapToPayTerms(context.mayAcceptTapToPayTerms)
+    }
     .tapToPayEducationAfterTerms(collector)
     .sheet(isPresented: $offerTapToPay) {
       TapToPayEnableSheet {
@@ -199,13 +296,53 @@ struct CardReadersScreen: View {
         offerTapToPay = false
       }
     }
-    .task(id: refresh) { await load(fresh: refresh > 0) }
+    .task(id: refresh) {
+      async let splash: Void = splashState.load(context.api, hostID: hostID)
+      await load(fresh: refresh > 0)
+      await splash
+    }
+    // A reader still connected while this store's payments are not ready is let go (AGL-4061): nothing can be charged
+    // on it, and the Stripe account it was connected under no longer stands.
+    .task(id: readiness.value?.merchantReady) {
+      if deviceReaderLetGoForPayments(
+        connected: collector?.state.isConnected == true, paymentsReady: readiness.value?.merchantReady)
+      {
+        await collector?.deviceReaders?.letGo()
+      }
+    }
+    // Stripe's answer, asked again whenever the owner may have just finished its form, and for as long as Stripe is
+    // still checking while the screen is on view in the foreground: leaving the screen or the app ends it, and coming
+    // back to the app starts it again.
+    .task(id: PaymentsRecheckRun(run: paymentsRecheck, foreground: scenePhase == .active)) {
+      if paymentsRecheck > 0, scenePhase == .active { await recheckPayments() }
+    }
+    .onChange(of: scenePhase) { _, phase in
+      if phase == .active, !settingUpPayments, readiness.value?.merchantReady == false { paymentsRecheck += 1 }
+      // Sales tax may have been decided elsewhere meanwhile.
+      if phase == .active, readiness.value?.tax.needsDeciding == true { refresh += 1 }
+    }
+    .onAppear {
+      guard decidingTax else { return }
+      decidingTax = false
+      refresh += 1
+    }
     .task { await loadRegisters() }
     .sheet(isPresented: $pairing) {
       PairReaderSheet(
         api: smart, registers: registers, needsAddress: readiness.value?.locationReady == false
       ) {
         pairing = false
+        refresh += 1
+      }
+    }
+    .sheet(isPresented: $addingAddress) {
+      ReaderAddressSheet { address in
+        let connection = CommerceTerminalConnection(api: context.api)
+        try await saveReaderAddress(
+          address, save: { _ = try await connection.registerLocation(hostID: hostID, address: $0) },
+          controls: collector?.deviceReaders, hostID: hostID, sessions: connection)
+      } done: {
+        addingAddress = false
         refresh += 1
       }
     }
@@ -303,15 +440,21 @@ struct CardReadersScreen: View {
   }
 
   /// Payments setup from this device (Apple 2.1 to 2.3): Stripe's hosted onboarding through the console's own route,
-  /// in the secure browser; back here, the store is checked again and Tap to Pay on iPhone is offered (Apple 3.4).
+  /// in the secure browser, which closes by itself when Stripe is done (AGL-4061). An expired link continues with a
+  /// fresh one. Back here, however the browser closed, the store is checked again with Stripe, and once it is ready
+  /// Tap to Pay on iPhone is offered (Apple 3.4).
   private func setUpPayments() async {
     guard !settingUpPayments else { return }
     settingUpPayments = true
     paymentsSetupError = nil
     defer { settingUpPayments = false }
+    let setup = PaymentsSetupAPI(api: context.api, hostID: hostID)
     do {
-      if let page = try await PaymentsSetupAPI(api: context.api, hostID: hostID).setupPage() {
-        await webAuthentication.openHostedPage(page)
+      var fresh = 0
+      while let page = try await setup.appSetupPage() {
+        let back = await webAuthentication.openHostedPage(page)
+        guard paymentsSetupReturn(back) == .refresh, fresh < paymentsSetupRefreshLimit else { break }
+        fresh += 1
       }
     } catch {
       paymentsSetupError =
@@ -319,18 +462,50 @@ struct CardReadersScreen: View {
         ?? "Payments setup could not start. Check the connection and try again."
       return
     }
-    await load(fresh: true)
-    if readiness.value?.merchantReady == true, collector?.kinds.contains(.tapToPay) == true,
-      collector?.state.isConnected != true
-    {
-      offerTapToPay = true
+    offerTapToPayWhenReady = true
+    paymentsRecheck += 1
+  }
+
+  /// Asks Stripe for the store's account now (so readiness never waits on Stripe's webhook), then reads readiness
+  /// again; while Stripe is still checking details already sent, keeps asking (`recheckPayments`) until it answers or
+  /// the waits run out, when the row says Stripe is still checking and offers Check again.
+  private func recheckPayments() async {
+    let setup = PaymentsSetupAPI(api: context.api, hostID: hostID)
+    let connection = CommerceTerminalConnection(api: context.api)
+    paymentsRechecking = true
+    paymentsWaitedOut = false
+    defer { paymentsRechecking = false }
+    let end = await AglynCommercePlugin.recheckPayments(
+      // The owner's check; anyone else is refused, and readiness is still read.
+      sync: { try await setup.sync() },
+      readiness: { try await connection.readiness(hostID: hostID) },
+      onChecking: { checkingPayments = $0 },
+      onStatus: { paymentsStatus = $0 },
+      onReadiness: { readiness = .ready($0) })
+    switch end {
+    case .ready: offerTapToPayIfReady()
+    case .waitedOut: paymentsWaitedOut = true
+    case .answered, .cancelled: break
     }
+  }
+
+  private func offerTapToPayIfReady() {
+    guard offerTapToPayWhenReady else { return }
+    offerTapToPayWhenReady = false
+    if collector?.kinds.contains(.tapToPay) == true, collector?.state.isConnected != true { offerTapToPay = true }
   }
 
   private func load(fresh: Bool) async {
     if readiness.value == nil { readiness = .loading }
     do {
-      readiness = .ready(try await CommerceTerminalConnection(api: context.api).readiness(hostID: hostID))
+      let value = try await CommerceTerminalConnection(api: context.api).readiness(hostID: hostID)
+      // Not ready, with a Stripe account: what was stored may be older than what Stripe says now, so Stripe is asked
+      // once (the row says Checking… meanwhile, never a stale Needed), and kept asking while it is still checking.
+      if value.asksStripeOnOpen, !paymentsRechecking, !settingUpPayments, scenePhase == .active {
+        checkingPayments = true
+        paymentsRecheck += 1
+      }
+      readiness = .ready(value)
     } catch {
       let message =
         (error as? CardReaderSetupError)?.message
@@ -566,19 +741,7 @@ struct PairReaderSheet: View {
         } footer: {
           Text("On the reader, open Settings and choose Generate pairing code, then type the code it shows.")
         }
-        if needsAddress {
-          Section {
-            TextField("Street", text: $address.line1).accessibilityIdentifier("reader-street")
-            TextField("City", text: $address.city).accessibilityIdentifier("reader-city")
-            TextField("State", text: $address.state).accessibilityIdentifier("reader-state")
-            TextField("Postal code", text: $address.postalCode).accessibilityIdentifier("reader-postal")
-            TextField("Country", text: $address.country).accessibilityIdentifier("reader-country")
-          } header: {
-            Text("Where the reader is used")
-          } footer: {
-            Text("Stripe sets card readers up for this address's country.")
-          }
-        }
+        if needsAddress { ReaderAddressFields(address: $address) }
         if let error { Section { AglynNotice(error, tone: .error) } }
       }
       .formStyle(.grouped)
@@ -602,6 +765,81 @@ struct PairReaderSheet: View {
       done()
     } catch {
       self.error = (error as? ConsoleAPIError)?.message ?? "The reader could not be paired. Try again."
+    }
+    busy = false
+  }
+}
+
+/// The address fields the pairing and the store's address share.
+struct ReaderAddressFields: View {
+  @Binding var address: ReaderAddress
+
+  var body: some View {
+    Section {
+      TextField("Street", text: $address.line1).accessibilityIdentifier("reader-street")
+      TextField("City", text: $address.city).accessibilityIdentifier("reader-city")
+      TextField("State", text: $address.state).accessibilityIdentifier("reader-state")
+      TextField("Postal code", text: $address.postalCode).accessibilityIdentifier("reader-postal")
+      TextField("Country", text: $address.country).accessibilityIdentifier("reader-country")
+    } header: {
+      Text("Where the reader is used")
+    } footer: {
+      Text("Stripe sets card readers up for this address's country.")
+    }
+  }
+}
+
+/// The store's reader address on its own, for a store that takes cards on Tap to Pay or a Bluetooth reader and pairs
+/// no smart reader: the same fields and checks as the pairing's address, saved as the store's Terminal Location.
+/// Saves the store's reader address, then has this device's reader read the store again, so its notice that asked for
+/// the address goes at once rather than at the next Find or Set up press.
+@MainActor
+func saveReaderAddress(
+  _ address: ReaderAddress, save: (ReaderAddress) async throws -> Void, controls: DeviceReaderControls?, hostID: String,
+  sessions: CardReaderSessionSource
+) async throws {
+  try await save(address)
+  await controls?.storeSetupChanged(hostID: hostID, sessions: sessions)
+}
+
+struct ReaderAddressSheet: View {
+  let save: (ReaderAddress) async throws -> Void
+  let done: () -> Void
+  @Environment(\.dismiss) private var dismiss
+  @State private var address = ReaderAddress()
+  @State private var busy = false
+  @State private var error: String?
+
+  var body: some View {
+    NavigationStack {
+      Form {
+        ReaderAddressFields(address: $address)
+        if let error { Section { AglynNotice(error, tone: .error) } }
+      }
+      .formStyle(.grouped)
+      .navigationTitle("Add address")
+      #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+      #endif
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+        ToolbarItem(placement: .confirmationAction) {
+          Button("Save") { Task { await submit() } }
+            .accessibilityIdentifier("reader-address-save")
+            .disabled(checkReaderAddress(address) != nil || busy)
+        }
+      }
+    }
+  }
+
+  private func submit() async {
+    busy = true
+    error = nil
+    do {
+      try await save(address)
+      done()
+    } catch {
+      self.error = setupFailureMessage(error)
     }
     busy = false
   }
@@ -656,7 +894,13 @@ private struct TapToPaySection: View {
   let hostID: String
   let sessions: CardReaderSessionSource
   let ready: Bool
+  /// The store's payments (its Stripe account) are ready; nil while they load. Tap to Pay never reads Ready without.
+  let paymentsReady: Bool?
+  /// Start the setup as soon as the store is ready, as a press of Set up Tap to Pay on iPhone does (the announcement's
+  /// "Enable now").
+  var startSetUp = false
   @State private var busy = false
+  @State private var startedSetUp = false
   @State private var guideError: String?
 
   private var connected: Bool {
@@ -669,9 +913,15 @@ private struct TapToPaySection: View {
     return controls.update?.progress ?? 0
   }
 
+  /// What the row shows: never Ready while this store's payments are not ready (`tapToPayRow`).
+  private var row: TapToPayRow {
+    tapToPayRow(connected: connected, progress: progress, paymentsReady: paymentsReady, storeReady: ready)
+  }
+
   var body: some View {
     Section {
-      if connected {
+      switch row {
+      case .ready:
         AglynRow(
           TapToPayIPhone.title, subtitle: "Customers tap a card or phone on this iPhone.",
           systemImage: TapToPayIPhone.symbol
@@ -679,7 +929,7 @@ private struct TapToPaySection: View {
           StatusChip("Ready", tone: .success)
         }
         .accessibilityIdentifier("tap-to-pay-ready")
-      } else if let progress {
+      case .preparing(let progress):
         AglynRow(
           TapToPayIPhone.title, subtitle: "Setting up this iPhone to take cards…", systemImage: TapToPayIPhone.symbol
         ) {
@@ -687,7 +937,16 @@ private struct TapToPaySection: View {
         }
         ProgressView(value: progress)
           .accessibilityIdentifier("tap-to-pay-preparing")
-      } else {
+      case .checking:
+        AglynRow(TapToPayIPhone.title, subtitle: DeviceCardCollector.detail(.tapToPay), systemImage: TapToPayIPhone.symbol) {
+          StatusChip("Checking…", tone: .info)
+        }
+        .accessibilityIdentifier("tap-to-pay-checking")
+      case .needsPayments:
+        AglynRow(
+          TapToPayIPhone.title, subtitle: "Not available until payments are set up.", systemImage: TapToPayIPhone.symbol)
+          .accessibilityIdentifier("tap-to-pay-needs-payments")
+      case .setUp(let enabled):
         if let notice = controls.tapToPayNotice {
           AglynNotice(notice.message, tone: .warning)
         }
@@ -699,7 +958,7 @@ private struct TapToPaySection: View {
             systemImage: TapToPayIPhone.symbol)
         }
         .buttonStyle(.aglynRow)
-        .disabled(busy || !ready)
+        .disabled(busy || !enabled)
         .accessibilityIdentifier("device-reader-tap-to-pay")
       }
       #if os(iOS) && canImport(ProximityReader)
@@ -716,9 +975,14 @@ private struct TapToPaySection: View {
       Text(TapToPayIPhone.title)
     } footer: {
       Text(
-        connected
+        row == .ready
           ? "Apple’s own guide opens from How to accept payments. \(TapToPayIPhone.title) needs iOS \(TapToPayIPhone.minimumOSMajor) or later."
           : "\(TapToPayIPhone.title) is ready to take cards as soon as setup finishes. Keep the app open.")
+    }
+    .task(id: ready) {
+      guard startSetUp, ready, !startedSetUp, !connected, progress == nil else { return }
+      startedSetUp = true
+      setUp()
     }
   }
 

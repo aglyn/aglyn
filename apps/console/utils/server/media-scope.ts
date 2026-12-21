@@ -17,7 +17,6 @@
 
 import { holdsSiteKey, siteKeyRefusal } from '@aglyn/aglyn/app-utils/host-permissions'
 import {
-  checkEntitlement,
   hostScopeToken,
   isOrgWideMember,
   memberScopeTokens,
@@ -37,6 +36,15 @@ import {
   resolveOrgMembership,
 } from '@aglyn/tenant-data-admin'
 import { permissionRefusalText, type LockdownFeatureKey } from '@aglyn/aglyn/server'
+
+// The paths and fields a new asset is written with live in the data layer
+// (AGL-4265), where code outside the console adds a file to a library too.
+export {
+  folderStoragePath,
+  mediaCdnPathCreateField,
+  mediaCdnPathUpdate,
+  sanitizeFolderSegment,
+} from '@aglyn/tenant-data-admin/server/media-scope'
 
 export interface MediaScope {
   /** Storage prefix + Firestore parent: `hosts/{id}` or `orgs/{id}`. */
@@ -66,6 +74,13 @@ export interface MediaScope {
   viewerTokens: string[]
   /** Whether the caller's reach is the whole org rather than named sites. */
   viewerOrgWide: boolean
+  /**
+   * Whether the caller holds "Upload images without compression"
+   * (`org.uploadUncompressedMedia`, AGL-4259) in the owning workspace. Asked
+   * lazily — only an upload that requests `optimize: false` spends the read —
+   * and answered by the permission, never the role. Absent reads as no.
+   */
+  mayUploadUncompressed?: () => Promise<boolean>
 }
 
 /** Whether the caller behind a resolved scope may see one asset/folder. */
@@ -209,6 +224,9 @@ export async function resolveMediaScope(
         // `hostAccess` being rewritten. One rule, one helper.
         viewerTokens: memberScopeTokens(membership?.member),
         viewerOrgWide: isOrgWideMember(membership?.member),
+        mayUploadUncompressed: async () =>
+          options?.staff === true ||
+          memberHasOrgPermission(orgId, membership.member, 'org.uploadUncompressedMedia'),
       },
     }
   }
@@ -256,6 +274,15 @@ export async function resolveMediaScope(
       // no `visibleTo`; the memberRoles check above is the whole gate.
       viewerTokens: [ORG_SCOPE_TOKEN, hostScopeToken(hostId)],
       viewerOrgWide: true,
+      // The WORKSPACE permission, read for the caller's workspace membership:
+      // a site collaborator who is not a member of the workspace holds none.
+      mayUploadUncompressed: async () => {
+        if (options?.staff === true) return true
+        const owner = resolvedOrg?.orgId
+        if (!owner) return false
+        const member = (await resolveOrgMembership(uid, owner))?.member
+        return memberHasOrgPermission(owner, member, 'org.uploadUncompressedMedia')
+      },
     },
   }
 }
@@ -322,48 +349,13 @@ export function customMetadataStorageMap(options: {
   }
 }
 
-/** Folder names become real Storage path segments — keep them tame. */
-export function sanitizeFolderSegment(name: unknown): string {
-  return (
-    String(name ?? '')
-      .toLowerCase()
-      .trim()
-      .replace(/[^a-z0-9-_]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 50) || 'folder'
-  )
-}
-
-/**
- * Materialized Storage path for a folder (AGL: real folders): walks the
- * mediaFolders parent chain and joins sanitized names. Empty string for
- * root/unknown folders — a stale id files the asset at the root.
- */
-export async function folderStoragePath(
-  scopeRef: FirebaseFirestore.DocumentReference,
-  folderId: string | null,
-): Promise<string> {
-  const segments: string[] = []
-  let current: string | null = folderId
-  for (let depth = 0; depth < 6 && current; depth += 1) {
-    const snapshot = await scopeRef
-      .collection('mediaFolders')
-      .doc(current)
-      .get()
-    if (!snapshot.exists) break
-    segments.unshift(sanitizeFolderSegment(snapshot.get('name')))
-    current = (snapshot.get('parentId') as string | null) ?? null
-  }
-  return segments.join('/')
-}
-
 /**
  * The object path recorded on the media doc, with the legacy flat layout
  * as fallback for assets uploaded before real folders existed.
  *
  * `storagePath` is client data and this value is handed to `bucket.file()` on
  * the ADMIN SDK, which is not subject to the Storage rules — so the recorded
- * key is honoured only when it is genuinely inside this scope's media prefix
+ * key is honored only when it is genuinely inside this scope's media prefix
  * (AGL-1881). Six routes read through here, including the folder DELETE and
  * `media/replace`, so an unchecked key was cross-tenant destroy and overwrite,
  * not merely a cross-tenant read. See `media-storage-path.ts` for the full
@@ -470,19 +462,4 @@ export function scopeCascadeSlice(options: {
   const size = Math.max(0, Math.min(requested, total - start))
   const next = start + size
   return { start, size, next, done: next >= total }
-}
-
-export function mediaCdnPathUpdate(options: {
-  /** Org billing doc — `MediaScope.billing`. */
-  billing: Record<string, unknown> | undefined
-  /** `MediaScope.cdnScope` — `{hostId}` or `org:{orgId}`. */
-  cdnScope: string
-  mediaId: string
-  isPrivate: boolean
-}): string | FirebaseFirestore.FieldValue {
-  const allowed =
-    checkEntitlement(options.billing as never, 'mediaCdn') && !options.isPrivate
-  return allowed
-    ? `/api/media/cdn/${options.cdnScope}/${options.mediaId}`
-    : firebaseAdmin.firestore.FieldValue.delete()
 }

@@ -10,9 +10,26 @@ public enum AglynAppID: String, Sendable, CaseIterable {
 
   /// Whether the server sends this app any push. Aglyn carries every
   /// workspace notification; the register is pushed only the types in the
-  /// server's `POS_PUSH_TYPES` (`push-delivery.ts`), which lists none, so
-  /// Aglyn POS neither asks for notification permission nor registers a device.
-  public var receivesPushes: Bool { self == .aglyn }
+  /// server's `POS_PUSH_TYPES` (`push-delivery.ts`): the Tap to Pay on iPhone
+  /// launch push (AGL-4061), and nothing else.
+  public var receivesPushes: Bool { true }
+
+  /// Whether this install registers its device for push: Aglyn everywhere; Aglyn POS on iPhone and iPad only, since
+  /// its one push is about Tap to Pay on iPhone (AGL-4061). Aglyn POS on the Mac registers nothing.
+  public func registersForPush(onMac: Bool) -> Bool {
+    receivesPushes && (self == .aglyn || !onMac)
+  }
+
+  /// Whether the app asks for notification permission itself once someone signs in. Aglyn does; Aglyn POS does not:
+  /// its one ask stays where it was, when Tap to Pay on iPhone is set up (`PosCardNotifier.askPermission`).
+  public var asksPushPermissionAtSignIn: Bool { self == .aglyn }
+
+  /// Whether the app takes Apple's provisional (quiet) authorization once someone signs in, with no sheet: Aglyn POS on
+  /// iPhone and iPad, so the Tap to Pay on iPhone launch push reaches Notification Center for a merchant who has not
+  /// set up Tap to Pay on iPhone and so was never asked (AGL-4061). Aglyn asks with the sheet instead.
+  public func asksQuietlyAtSignIn(onMac: Bool) -> Bool {
+    registersForPush(onMac: onMac) && !asksPushPermissionAtSignIn
+  }
 }
 
 /// The public Firebase web config the console builds with. None of it is a secret.
@@ -104,6 +121,12 @@ public struct AglynConfig: Equatable, Sendable {
   /// build pointed at production, off by default whenever an emulator or a local console is configured, so a debug build
   /// on the emulator stack never reports. `AglynFirebase.configure` also keeps it off in any DEBUG build.
   public var telemetry: Bool = true
+  /// Whether this build may take or start a payment to Aglyn (`AGLYN_IN_APP_BILLING`): a plan, an add-on, credits, a paid
+  /// listing, an invoice or a card. Off in the Release configuration (TestFlight and the App Store), by the owner's decision
+  /// of 2026-11-19: the stores take payment for digital things only through their own billing, so store builds hide buying.
+  /// On in Debug. A build-time value only: nothing remote (Remote Config, Firestore, a route's answer) may turn it on.
+  /// Read it through `StoreBilling`, which also applies the debug override.
+  public var inAppBilling: Bool = false
 
   public static let keys = [
     "AGLYN_CONSOLE_URL", "AGLYN_FIREBASE_API_KEY", "AGLYN_FIREBASE_AUTH_DOMAIN",
@@ -111,12 +134,39 @@ public struct AglynConfig: Equatable, Sendable {
     "AGLYN_FIREBASE_MESSAGING_SENDER_ID", "AGLYN_AUTH_EMULATOR_HOST",
     "AGLYN_FIRESTORE_EMULATOR_HOST", "AGLYN_GOOGLE_IOS_CLIENT_ID", "AGLYN_GOOGLE_WEB_CLIENT_ID",
     "AGLYN_BRAND_NAME", "AGLYN_PASSKEY_RP_ID", "AGLYN_APP_CHECK", "AGLYN_LEGAL_ORIGIN", "AGLYN_APPLE_SIGN_IN",
-    "AGLYN_DOCS_ORIGIN", "AGLYN_TELEMETRY",
+    "AGLYN_DOCS_ORIGIN", "AGLYN_TELEMETRY", "AGLYN_IN_APP_BILLING",
   ]
 
-  /// True for the hosts a local development stack runs on.
+  /// True for the hosts a local development stack runs on. A DEBUG build also takes a private-network host
+  /// (`acceptsPrivateNetworkHosts`), so a development build on a physical iPhone can reach the Mac's local stack over
+  /// Wi-Fi (apps/ios/README.md, "A physical iPhone"); a Release build never does.
   public static func isLocalHost(_ host: String) -> Bool {
-    host == "localhost" || host == "127.0.0.1" || host == "10.0.2.2" || host.hasSuffix(".localhost")
+    if host == "localhost" || host == "127.0.0.1" || host == "10.0.2.2" || host.hasSuffix(".localhost") { return true }
+    return acceptsPrivateNetworkHosts && isPrivateNetworkHost(host)
+  }
+
+  /// Whether this build takes a private-network host as a local stack: a DEBUG build only. Decided when the build is
+  /// compiled, so nothing at run time (a setting, a launch argument, a server's answer) can turn it on in a Release build.
+  public static var acceptsPrivateNetworkHosts: Bool {
+    #if DEBUG
+      true
+    #else
+      false
+    #endif
+  }
+
+  /// A host on a private network: an IPv4 address in 10/8, 172.16/12 or 192.168/16 (RFC 1918), or a Mac's own Bonjour
+  /// name (`<name>.local`). Never a public name or address, so a debug build still cannot be pointed at production over
+  /// plain http.
+  static func isPrivateNetworkHost(_ host: String) -> Bool {
+    let host = host.lowercased()
+    if host.range(of: "^[a-z0-9]([a-z0-9-]*[a-z0-9])?\\.local$", options: .regularExpression) != nil { return true }
+    let parts = host.split(separator: ".", omittingEmptySubsequences: false).map { Int($0) }
+    guard parts.count == 4, parts.allSatisfy({ ($0 ?? -1) >= 0 && ($0 ?? 256) <= 255 }),
+      host.range(of: "^[0-9.]+$", options: .regularExpression) != nil
+    else { return false }
+    let (first, second) = (parts[0] ?? 0, parts[1] ?? 0)
+    return first == 10 || (first == 172 && (16...31).contains(second)) || (first == 192 && second == 168)
   }
 
   private static func clean(_ value: String?) -> String {
@@ -150,6 +200,12 @@ public struct AglynConfig: Equatable, Sendable {
     case "on", "true", "yes", "1": return !localStack
     default: return false
     }
+  }
+
+  /// `AGLYN_IN_APP_BILLING`: on only when the build says so; unset or anything else is off, so a typo or a missing key
+  /// never turns buying on.
+  static func inAppBillingSetting(_ value: String?) -> Bool {
+    ["on", "true", "yes", "1"].contains(clean(value).lowercased())
   }
 
   /// `host:port`, or nil for anything else.
@@ -207,7 +263,8 @@ public struct AglynConfig: Equatable, Sendable {
       legalOrigin: legalOriginSetting(env["AGLYN_LEGAL_ORIGIN"]),
       docsOrigin: originSetting(env["AGLYN_DOCS_ORIGIN"], default: defaultDocsOrigin),
       appleSignIn: ["yes", "on", "true", "1"].contains(clean(env["AGLYN_APPLE_SIGN_IN"]).lowercased()),
-      telemetry: telemetrySetting(env["AGLYN_TELEMETRY"], localStack: localStack)
+      telemetry: telemetrySetting(env["AGLYN_TELEMETRY"], localStack: localStack),
+      inAppBilling: inAppBillingSetting(env["AGLYN_IN_APP_BILLING"])
     )
   }
 

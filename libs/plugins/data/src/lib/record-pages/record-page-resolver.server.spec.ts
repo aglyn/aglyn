@@ -41,14 +41,36 @@ jest.mock('@aglyn/tenant-runtime/get-screen', () => ({
   __esModule: true,
   default: (...args: unknown[]) => mockGetScreen(...args),
 }))
-jest.mock('@aglyn/tenant-data-admin', () => ({ firebaseAdmin: {} }))
+// The org document the edit bar's answer reads for the plugin switch.
+let mockOrgData: Record<string, unknown> | null = null
+const mockOrgReads = jest.fn()
+jest.mock('@aglyn/tenant-data-admin', () => ({
+  firebaseAdmin: {
+    app: () => ({
+      firestore: () => ({
+        collection: (name: string) => ({
+          doc: (id: string) => ({
+            get: async () => {
+              mockOrgReads(name, id)
+              return { exists: mockOrgData !== null, data: () => mockOrgData ?? undefined }
+            },
+          }),
+        }),
+      }),
+    }),
+  },
+}))
 jest.mock('./record-page-read.server', () => ({
   readSiteRecordPageBindings: (...args: unknown[]) => mockBindings(...args),
   readRecordPageRecord: (...args: unknown[]) => mockRecord(...args),
 }))
 
 import type { DatasetModel } from '../model/dataset-models'
-import { recordPageResolver } from './record-page-resolver.server'
+import {
+  datasetRecordEditPath,
+  recordPageEditContextResolver,
+  recordPageResolver,
+} from './record-page-resolver.server'
 
 const MODEL: DatasetModel = {
   order: ['name', 'slug', 'summary', 'photo', 'lead'],
@@ -99,6 +121,7 @@ const ROOFING = {
 
 beforeEach(() => {
   jest.clearAllMocks()
+  mockOrgData = { slug: 'acme' }
   mockBindings.mockResolvedValue([SERVICES, RESIDENTIAL])
   mockRecord.mockImplementation(async (_host: string, binding: { base: string }, address: string) =>
     binding.base === 'services' && address === 'roofing' ? ROOFING : null,
@@ -221,5 +244,58 @@ describe('what the page says about itself', () => {
   it('answers at its own address, not the template’s', async () => {
     const page = await resolve('/services/roofing')
     expect(page.props.routePath).toBe('services/roofing')
+  })
+})
+
+describe('what the admin edit bar says on a record page (AGL-4264)', () => {
+  const editContext = (path: string, host: Record<string, unknown> = { ...HOST, orgId: 'org-1' }) =>
+    recordPageEditContextResolver({ hostId: 'host-1', host, path })
+
+  it('names the dataset and links the template and the record’s editor', async () => {
+    expect(await editContext('/services/roofing')).toEqual({
+      templateScreenId: 'svc-tmpl',
+      collectionName: 'Services',
+      entry: true,
+      recordEditPath: '/data/services/records/r1',
+    })
+    // The page's own reads, nothing composed.
+    expect(mockRecord).toHaveBeenCalledWith('host-1', SERVICES, 'roofing')
+    expect(mockOrgReads).toHaveBeenCalledWith('orgs', 'org-1')
+    expect(mockCompose).not.toHaveBeenCalled()
+  })
+
+  it('opens the record on its own page beneath its dataset’s tab', () => {
+    expect(datasetRecordEditPath('2d_aw3NWuI', 'a b/c')).toBe(
+      '/data/2d_aw3NWuI/records/a%20b%2Fc',
+    )
+  })
+
+  it('answers nothing for a path no template’s base matches', async () => {
+    expect(await editContext('/about/team')).toBeUndefined()
+    expect(mockRecord).not.toHaveBeenCalled()
+  })
+
+  it('answers nothing for an address no record holds, as the page 404s', async () => {
+    expect(await editContext('/services/nothing-here')).toBeUndefined()
+  })
+
+  it('answers nothing for a template that has been made a page again', async () => {
+    mockGetScreen.mockResolvedValue({ screen: { $id: 'svc-tmpl', kind: 'page' } })
+    expect(await editContext('/services/roofing')).toBeUndefined()
+  })
+
+  it('answers nothing where the site or the workspace switched Data off', async () => {
+    expect(
+      await editContext('/services/roofing', { ...HOST, orgId: 'org-1', disabledPlugins: ['data'] }),
+    ).toBeUndefined()
+    mockOrgData = { slug: 'acme', enabledPlugins: ['commerce'] }
+    expect(await editContext('/services/roofing')).toBeUndefined()
+  })
+
+  it('reads nothing more on a site with no record templates', async () => {
+    mockBindings.mockResolvedValue([])
+    expect(await editContext('/services/roofing')).toBeUndefined()
+    expect(mockGetScreen).not.toHaveBeenCalled()
+    expect(mockOrgReads).not.toHaveBeenCalled()
   })
 })

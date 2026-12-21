@@ -51,6 +51,18 @@ import {
 } from '@aglyn/aglyn/plugin-manager/plugin-site-beacons'
 import { resetPluginServicesForTests } from '@aglyn/aglyn/plugin-manager/plugin-services'
 
+/**
+ * Noon on the 10th of the REAL current month. The suites that fake Date pin it
+ * mid-month so the 72-hour grace never outlasts the month, and it has to be
+ * THIS month: month keys computed before the clock is faked (`MONTH`, the
+ * planted analytics documents) would otherwise name a different month than the
+ * code under test, which is what redded these on 2026-12-01.
+ */
+function midThisMonth(): number {
+  const now = new Date()
+  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 10, 12)
+}
+
 const HOST_ID = 'host-1'
 const DAY = new Date().toISOString().slice(0, 10)
 
@@ -332,7 +344,10 @@ const beacon = (
     },
   })
 
-const dayDoc = () => mockStore[`hosts/${HOST_ID}/analytics/${DAY}`]
+// Read at call time, so a describe that pins the clock (the bandwidth grace
+// ones below) finds the day the handler wrote under, not the file's load day.
+const dayDoc = () =>
+  mockStore[`hosts/${HOST_ID}/analytics/${new Date().toISOString().slice(0, 10)}`]
 
 beforeEach(() => {
   mockStore = {
@@ -678,6 +693,30 @@ describe('dwell time (AGL-2182)', () => {
  * rather than two runs of the same arithmetic.
  */
 describe('bandwidth abuse ceiling (AGL-2155)', () => {
+  // The one-time grace is 72 hours (BANDWIDTH_CAP_GRACE_MS), so in a month's
+  // last three days it outlasts the month and the notice says the month ends
+  // first. Pinned to mid-month so these read the grace wording every day of
+  // the year; only Date is faked, so every timer and promise runs as before.
+  beforeAll(() => {
+    jest.useFakeTimers({
+      now: midThisMonth(),
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'clearImmediate',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'queueMicrotask',
+        'hrtime',
+        'performance',
+      ],
+    })
+  })
+  afterAll(() => {
+    jest.useRealTimers()
+  })
   const MONTH = new Date().toISOString().slice(0, 7)
   const flag = () => mockStore[`hosts/${HOST_ID}`]?.['bandwidthCeiling']
 
@@ -795,9 +834,10 @@ describe('bandwidth abuse ceiling (AGL-2155)', () => {
 
   it('THE NEGATIVE CONTROL: a PAID host at the SAME count is not flagged at all', async () => {
     // Same traffic, same route, same month — only the plan differs.
-    // Business's ceiling is 139,769 — 45 GB of views times three — so 105,000
+    // A 45 GB band (Business's, as an override since that plan was removed,
+    // AGL-4245) makes the ceiling 139,769 — 45 GB of views times three — so 105,000
     // is still ordinary growth and nothing happens.
-    mockOrgForHost = { $id: 'org-1', plan: 'business' }
+    mockOrgForHost = { $id: 'org-1', plan: 'pro', entitlements: { bandwidthGb: 45 } }
     plantMonthViews(105_000)
     await loadRoute().POST(beacon({ hostId: HOST_ID, path: '/' }))
     expect(flag()).toBeUndefined()
@@ -809,7 +849,7 @@ describe('bandwidth abuse ceiling (AGL-2155)', () => {
     // plan, but only an UNCOMPENSATED overage changes what a visitor sees.
     // A metered plan's traffic bills, so taking the site down would trade a
     // bill the customer agreed to for an outage they did not.
-    mockOrgForHost = { $id: 'org-1', plan: 'business' }
+    mockOrgForHost = { $id: 'org-1', plan: 'pro', entitlements: { bandwidthGb: 45 } }
     plantMonthViews(1_000_000)
     await loadRoute().POST(beacon({ hostId: HOST_ID, path: '/' }))
     expect(flag()).toMatchObject({ ceiling: 139_769, degraded: false })
@@ -918,6 +958,30 @@ describe('bandwidth abuse ceiling (AGL-2155)', () => {
  * neither can be made to agree with a mock instead of with the other.
  */
 describe('the free-plan bandwidth cap engages at the beacon (AGL-2413)', () => {
+  // The one-time grace is 72 hours (BANDWIDTH_CAP_GRACE_MS), so in a month's
+  // last three days it outlasts the month and the notice says the month ends
+  // first. Pinned to mid-month so these read the grace wording every day of
+  // the year; only Date is faked, so every timer and promise runs as before.
+  beforeAll(() => {
+    jest.useFakeTimers({
+      now: midThisMonth(),
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'clearImmediate',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'queueMicrotask',
+        'hrtime',
+        'performance',
+      ],
+    })
+  })
+  afterAll(() => {
+    jest.useRealTimers()
+  })
   const MONTH = new Date().toISOString().slice(0, 7)
   const PLANTED_DAY = DAY.endsWith('-01') ? '02' : '01'
 

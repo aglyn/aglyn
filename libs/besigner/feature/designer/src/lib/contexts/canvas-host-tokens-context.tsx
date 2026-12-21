@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { type HostTokenSource, hostTokenMerge } from '@aglyn/aglyn'
+import { type HostTokenSource, hostTokenMerge, SiteContext } from '@aglyn/aglyn'
 import { createContext, type ReactNode, useContext, useMemo } from 'react'
 import useAglynBesignerFlag from '../hooks/use-aglyn-besigner-flag'
 import BindingPickerContext from './binding-picker-context'
@@ -54,20 +54,30 @@ export interface CanvasHostTokensProviderProps {
 export function CanvasHostTokensProvider(props: CanvasHostTokensProviderProps) {
   const { children } = props
   const [resolveFlag] = useAglynBesignerFlag('resolveBindings')
-  const { host } = useContext(BindingPickerContext)
-  const site = resolveFlag === false ? undefined : (host ?? undefined)
-  const resolvedTokens = site ? JSON.stringify(hostTokenMerge(site)) : ''
+  const { host, hostId } = useContext(BindingPickerContext)
+  const site = useContext(SiteContext)
+  const tokenSite = resolveFlag === false ? undefined : (host ?? undefined)
+  const resolvedTokens = tokenSite ? JSON.stringify(hostTokenMerge(tokenSite)) : ''
   const value = useMemo(
-    () => site,
+    () => tokenSite,
     // What every token resolves to keys the value, not the document's
     // identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [resolvedTokens],
   )
+  // The site's id for reading its public data on the canvas (a Product
+  // element's real product), never a `hostId`: that stays absent, which is
+  // how every element knows the canvas cannot write.
+  const siteValue = useMemo(
+    () => (hostId && !site.hostId ? { ...site, readHostId: hostId } : site),
+    [hostId, site],
+  )
   return (
-    <CanvasHostTokensContext.Provider value={value}>
-      {children}
-    </CanvasHostTokensContext.Provider>
+    <SiteContext.Provider value={siteValue}>
+      <CanvasHostTokensContext.Provider value={value}>
+        {children}
+      </CanvasHostTokensContext.Provider>
+    </SiteContext.Provider>
   )
 }
 CanvasHostTokensProvider.displayName = 'CanvasHostTokensProvider'

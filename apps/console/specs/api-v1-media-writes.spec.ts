@@ -51,12 +51,16 @@ import { uploadFixtureBase64 } from './upload-fixture-bytes'
  */
 
 const mockDocs = new Map<string, Record<string, unknown>>()
-let mockOrg: Record<string, unknown> = { plan: 'business', hosts: { 'host-1': true } }
+let mockOrg: Record<string, unknown> = { plan: 'pro', hosts: { 'host-1': true } }
 let mockScopes: string[] = ['media:read', 'media:write']
 let mockUidSeq = 0
 /** Objects written to the storage bucket, by path. */
 let mockObjects = new Map<string, { bytes: number; contentType: string }>()
 let mockQuarantined = false
+/** Each `enabled` the v1 create handed the optimizer (AGL-4259). */
+let mockOptimizeEnabled: unknown[] = []
+/** The member who created the API key, as the workspace holds them now. */
+let mockKeyMaker: Record<string, unknown> | null = null
 
 class MockIncrement {
   mockBy = 0
@@ -192,7 +196,33 @@ jest.mock('@aglyn/tenant-data-admin', () => {
   return {
     __esModule: true,
     ...apiHttp,
-    verifyApiKey: async () => ({ orgId: 'org-1', keyId: 'key-1', scopes: mockScopes }),
+    // The original optimizer as a pass-through: these cases are about other
+    // gates. `media-original-at-upload.spec.ts` covers its wiring.
+    optimizeMediaOriginal: async ({ buffer, enabled }: { buffer: Buffer; enabled?: boolean }) => {
+      mockOptimizeEnabled.push(enabled)
+      return { buffer }
+    },
+    optimizeStoredMediaOriginal: async () => null,
+    mediaOriginalWantsDisplayCopy: (from: unknown) => !from,
+    uploadedOriginalQuarantineKeys: () => null,
+    quarantinedUploadedOriginalRefusal: async () => null,
+    verifyApiKey: async () => ({
+      orgId: 'org-1',
+      keyId: 'key-1',
+      scopes: mockScopes,
+      createdBy: 'key-maker',
+    }),
+    // The key's creator, and the REAL permission catalog (AGL-4259): the
+    // preset, a custom role's map and their own permissions decide, never a
+    // role compared by name.
+    resolveOrgMembership: async (uid: string, orgId: string) =>
+      mockKeyMaker && uid === 'key-maker'
+        ? { orgId, member: { $id: uid, ...mockKeyMaker } }
+        : null,
+    memberHasOrgPermission: async (_orgId: string, member: unknown, key: string) =>
+      jest
+        .requireActual('../../../libs/aglyn/src/lib/app-utils/org-permissions')
+        .resolveOrgPermissions(member)[key] === true,
     // The REAL document fields (AGL-3486): a pure helper the route spreads
     // into the media document.
     mediaVariantDocFields: jest.requireActual(
@@ -249,6 +279,46 @@ jest.mock('@aglyn/tenant-data-admin', () => {
   }
 })
 
+// The media create's core lives in the data layer (AGL-4265), whose modules
+// reach each other directly rather than through the barrel above, so each one
+// the create reaches is routed to the same double.
+jest.mock('../../../libs/tenant/data/admin/src/lib/server/firebase-admin', () => {
+  const barrel = jest.requireMock('@aglyn/tenant-data-admin')
+  return { __esModule: true, firebaseAdmin: barrel.firebaseAdmin, default: barrel.firebaseAdmin }
+})
+jest.mock('../../../libs/tenant/data/admin/src/lib/server/media-original', () => {
+  const barrel = jest.requireMock('@aglyn/tenant-data-admin')
+  return {
+    __esModule: true,
+    optimizeMediaOriginal: barrel.optimizeMediaOriginal,
+    mediaOriginalWantsDisplayCopy: barrel.mediaOriginalWantsDisplayCopy,
+    uploadedOriginalQuarantineKeys: barrel.uploadedOriginalQuarantineKeys,
+  }
+})
+jest.mock('../../../libs/tenant/data/admin/src/lib/server/media-quarantine', () => ({
+  __esModule: true,
+  getMediaQuarantine: jest.requireMock('@aglyn/tenant-data-admin').getMediaQuarantine,
+}))
+jest.mock('../../../libs/tenant/data/admin/src/lib/server/media-variants', () => {
+  const barrel = jest.requireMock('@aglyn/tenant-data-admin')
+  return {
+    __esModule: true,
+    generateMediaVariants: barrel.generateMediaVariants,
+    mediaVariantDocFields: barrel.mediaVariantDocFields,
+  }
+})
+jest.mock('../../../libs/tenant/data/admin/src/lib/server/release-flags', () => ({
+  __esModule: true,
+  isServerReleaseFlagOnForOrg: jest.requireMock('@aglyn/tenant-data-admin')
+    .isServerReleaseFlagOnForOrg,
+}))
+
+// The site router's own lock verdict (AGL-4235) reads the lock module
+// directly; no site here is locked, as the pipeline's double above says.
+jest.mock('../../../libs/tenant/data/admin/src/lib/server/lockdown', () => ({
+  lockdownRefusal: async () => null,
+}))
+
 jest.mock('@aglyn/aglyn/server', () => ({
   __esModule: true,
   // The real structural inspector (AGL-1475), not a stub. This mock replaces
@@ -281,7 +351,7 @@ jest.mock('../../../libs/plugins/data/src/lib/model/dataset-models', () => ({
   validateDocument: () => ({}),
 }))
 
-jest.mock('../utils/server/media-scope', () => ({
+jest.mock('../../../libs/tenant/data/admin/src/lib/server/media-scope', () => ({
   __esModule: true,
   folderStoragePath: async () => '',
   // The real helper takes ONE options object and decides the path itself from
@@ -295,6 +365,10 @@ jest.mock('../utils/server/media-scope', () => ({
     options.isPrivate
       ? 'DELETE'
       : `/api/media/cdn/${options.cdnScope}/${options.mediaId}`,
+  // The create-time form: no field at all for a private asset, since a
+  // delete sentinel inside `create()` is refused by Firestore.
+  mediaCdnPathCreateField: (options: { cdnScope: string; mediaId: string; isPrivate: boolean }) =>
+    options.isPrivate ? {} : { cdnPath: `/api/media/cdn/${options.cdnScope}/${options.mediaId}` },
 }))
 
 jest.mock('firebase-admin/firestore', () => {
@@ -378,11 +452,15 @@ const png = (sizeBytes = 1024) => ({
 
 beforeEach(() => {
   mockDocs.clear()
+  // The site the requests name, which the site router reads first (AGL-4235).
+  mockDocs.set('hosts/host-1', { displayName: 'Demo', subdomain: 'demo' })
   mockObjects = new Map()
-  mockOrg = { plan: 'business', hosts: { 'host-1': true } }
+  mockOrg = { plan: 'pro', hosts: { 'host-1': true } }
   mockScopes = ['media:read', 'media:write']
   mockUidSeq = 0
   mockQuarantined = false
+  mockOptimizeEnabled = []
+  mockKeyMaker = null
   process.env['NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET'] = 'test-bucket'
 })
 
@@ -735,5 +813,40 @@ describe('POST /v1/media refuses a video while uploads are paused (AGL-2830)', (
 
     expect(retried.status).toBe(201)
     expect(originals()).toHaveLength(1)
+  })
+})
+
+describe('POST /v1/media `optimize` (AGL-4259)', () => {
+  it('follows the workspace setting when left out: compressed by default', async () => {
+    expect((await upload(png())).status).toBe(201)
+    expect(mockOptimizeEnabled).toEqual([true])
+  })
+
+  it('follows a workspace that turned compression off', async () => {
+    mockOrg = { ...mockOrg, compressImagesOnUpload: false }
+    expect((await upload(png())).status).toBe(201)
+    expect(mockOptimizeEnabled).toEqual([false])
+  })
+
+  it('honors false when the key was created by a member holding the permission', async () => {
+    mockKeyMaker = { role: 'admin' }
+    expect((await upload({ ...png(), optimize: false })).status).toBe(201)
+    expect(mockOptimizeEnabled).toEqual([false])
+  })
+
+  it('honors false for a custom grant to an editor', async () => {
+    mockKeyMaker = { role: 'editor', permissions: { 'org.uploadUncompressedMedia': true } }
+    expect((await upload({ ...png(), optimize: false })).status).toBe(201)
+    expect(mockOptimizeEnabled).toEqual([false])
+  })
+
+  it('ignores false — compresses, never refuses — for a default member, a removed grant or a departed creator', async () => {
+    mockKeyMaker = { role: 'editor' }
+    expect((await upload({ ...png(), optimize: false })).status).toBe(201)
+    mockKeyMaker = { role: 'admin', permissions: { 'org.uploadUncompressedMedia': false } }
+    expect((await upload({ ...png(), optimize: false })).status).toBe(201)
+    mockKeyMaker = null
+    expect((await upload({ ...png(), optimize: false })).status).toBe(201)
+    expect(mockOptimizeEnabled).toEqual([true, true, true])
   })
 })

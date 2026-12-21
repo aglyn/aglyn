@@ -43,8 +43,18 @@ public func registerCommerceNative(_ r: NativePluginRegistrar) {
   r.screen(
     commerceCardReadersScreen, title: "Card readers", requiresSite: true, apps: [.pos], icon: "creditcard",
     placement: .menu
+  ) { context, params in
+    CardReadersScreen(context: context, startTapToPaySetUp: TapToPaySetUpScreen.startsSetUp(params))
+  }
+  // Where the Tap to Pay on iPhone announcement's "Enable now" goes, from the register or Settings › Help.
+  TapToPaySetUpScreen.id = commerceCardReadersScreen
+  // The console's Hardware card and Card readers to set up (AGL-4038): buying card readers for this store, in both
+  // apps (the POS menu; the Aglyn app's Store › Settings). Physical goods paid on Stripe's page, never in-app purchase.
+  r.screen(
+    commerceHardwareScreen, title: "Hardware", requiresSite: true, apps: [.aglyn, .pos], icon: "shippingbox",
+    placement: .menu
   ) { context, _ in
-    CardReadersScreen(context: context)
+    PosHardwareScreen(context: context)
   }
 
   // A tablet set up as the screen facing the customer: no one signs in; a register's code pairs it.
@@ -102,16 +112,8 @@ public func registerCommerceNative(_ r: NativePluginRegistrar) {
   r.screen(commerceSalesScreen, title: "Sales", requiresSite: true, icon: "chart.bar") { context, _ in
     SalesScreen(context: context)
   }
-  r.deepLink("commerce.orders-page", path: "/products/orders", screen: commerceOrdersScreen)
-  r.deepLink("commerce.products-page", path: "/products", screen: commerceProductsScreen)
-  // The console's own addresses for one order or quote (`?order=`, the Orders card and order notices; `?quote=`) and for
-  // the store pages the app has a screen for: returns, one return, shipping and customer notifications (AGL-4215).
-  r.deepLink("commerce.order-link", path: "/products/orders?order=:orderId", screen: commerceOrderScreen)
-  r.deepLink("commerce.quote-link", path: "/products/orders?quote=:quote", screen: commerceQuoteScreen)
-  r.deepLink("commerce.returns-page", path: "/products/returns", screen: "commerce.returns")
-  r.deepLink("commerce.return-link", path: "/products/returns?return=:returnId", screen: "commerce.return")
-  r.deepLink("commerce.shipping-page", path: "/products/shipping", screen: "commerce.shipping")
-  r.deepLink("commerce.notifications-page", path: "/products/notifications", screen: "commerce.notifications")
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 
   r.tab("commerce.orders-tab", title: "Orders", icon: "bag", screen: commerceOrdersScreen, order: 100)
   r.tab("commerce.products-tab", title: "Products", icon: "shippingbox", screen: commerceProductsScreen, order: 110)
@@ -124,6 +126,10 @@ public func registerCommerceNative(_ r: NativePluginRegistrar) {
   }
   r.widget("commerce.quote-from-contact", title: "Start a quote", order: 10, slot: crmRecordActionsZone) { context in
     QuoteStartFromContactWidget(context: context)
+  }
+  // "Do you charge sales tax?" in Create site (AGL-4061), as the console's `hostCreateQuestions` zone asks it.
+  r.widget("commerce.new-store-tax", title: "Sales tax", order: 10, slot: CreateQuestionsZone.slot) { _ in
+    NewStoreTaxQuestionWidget()
   }
   r.widget("commerce.to-ship", title: "To ship", order: 90, size: .half, requiresSite: true) { context in
     OrdersToShipWidget(context: context)

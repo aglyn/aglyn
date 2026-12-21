@@ -22,7 +22,8 @@ import { CardDisplay } from '@aglyn/shared-ui-jsx'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import { Alert, Button, Chip, Stack, Typography } from '@mui/material'
 import { doc } from 'firebase/firestore'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { useFirestore, useUser } from '@aglyn/tenant-feature-instance'
 import { useFirestoreDoc } from '@aglyn/tenant-feature-instance'
 import { useOrgPlan } from '@aglyn/tenant-feature-instance'
@@ -34,6 +35,68 @@ import { pluginDocsHelp } from '@aglyn/aglyn'
 import { authorizedFetch } from '@aglyn/shared-util-http/authorized-token'
 import { PrerequisiteNotice } from '@aglyn/shared-ui-jsx/components/prerequisite-notice.component'
 import { useCommerceEntitlement } from './entitlement-gate.component'
+import CheckoutTaxBlockedNotice from './checkout-tax-blocked-notice.component'
+import {
+  CONNECT_REFRESH_GUARD_MS,
+  CONNECT_RETURN_PARAM,
+  paymentsRequirementsNotice,
+  paymentsReturnResult,
+  recheckPayments,
+  stripeStillChecking,
+  type PaymentsSyncAnswer,
+} from '../../model/payments-setup-status'
+
+/** Where the card remembers it already continued an expired Stripe link, so it never loops. */
+const REFRESH_GUARD_KEY = 'aglyn.commerce.connectRefreshAt'
+
+/** The connect return this page was opened with, read once and taken off the address. */
+function useConnectReturn(): 'done' | 'refresh' | null {
+  const searchParams = useSearchParams()
+  const [value] = useState<'done' | 'refresh' | null>(() => {
+    const raw = searchParams?.get(CONNECT_RETURN_PARAM)
+    return raw === 'done' || raw === 'refresh' ? raw : null
+  })
+  useEffect(() => {
+    // Off the address once read, so a reload or a copied link does not show
+    // the result again or mint another link.
+    if (!value || typeof window === 'undefined') return
+    try {
+      const url = new URL(window.location.href)
+      url.searchParams.delete(CONNECT_RETURN_PARAM)
+      window.history.replaceState(window.history.state, '', url.toString())
+    } catch {
+      // The result still shows; only the address keeps the parameter.
+    }
+  }, [value])
+  return value
+}
+
+/** Whether the page is in view: a hidden tab asks Stripe nothing, and asks again when it comes back. */
+function usePageVisible(): boolean {
+  const [visible, setVisible] = useState(
+    () => typeof document === 'undefined' || document.visibilityState !== 'hidden',
+  )
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+    const update = () => setVisible(document.visibilityState !== 'hidden')
+    document.addEventListener('visibilitychange', update)
+    return () => document.removeEventListener('visibilitychange', update)
+  }, [])
+  return visible
+}
+
+/** Whether an expired link was already continued a moment ago (then the owner presses the button). */
+function refreshAlreadyContinued(now: number): boolean {
+  try {
+    const at = Number(window.sessionStorage.getItem(REFRESH_GUARD_KEY))
+    if (Number.isFinite(at) && at > 0 && now - at < CONNECT_REFRESH_GUARD_MS) return true
+    window.sessionStorage.setItem(REFRESH_GUARD_KEY, String(now))
+    return false
+  } catch {
+    // No storage: the in-page guard still stops a repeat in this page.
+    return false
+  }
+}
 
 export interface PaymentsSettingsCardProps {
   hostId: string
@@ -43,8 +106,8 @@ export interface PaymentsSettingsCardProps {
 export const PAYMENTS_SETTINGS_ANCHOR = 'store-payments'
 
 /**
- * Merchant payments card (AGL-284): Stripe Connect Express onboarding
- * status for the org owner + the plan's transaction-fee ladder so the
+ * Merchant payments card (AGL-284): Stripe setup status for the org
+ * owner (the store's own Stripe account for every new setup) + the plan's transaction-fee ladder so the
  * "upgrade to kill fees" motion (AGL-278) is visible where it matters.
  */
 export function PaymentsSettingsCard(props: PaymentsSettingsCardProps) {
@@ -59,6 +122,10 @@ export function PaymentsSettingsCard(props: PaymentsSettingsCardProps) {
    * stored one would be a button that fails the second time it is pressed.
    */
   const [dashboardUrl, setDashboardUrl] = useState<string | null>(null)
+  /** Back from Stripe (AGL-4245): `done` shows the result, `refresh` continues once. */
+  const connectReturn = useConnectReturn()
+  const [returnDismissed, setReturnDismissed] = useState(false)
+  const refreshHandled = useRef(false)
   const { org, ready: planReady } = useOrgPlan(hostId)
   /** Bumped by Retry to re-subscribe the profile listen (AGL-1380). */
   const [retryNonce, setRetryNonce] = useState(0)
@@ -128,7 +195,13 @@ export function PaymentsSettingsCard(props: PaymentsSettingsCardProps) {
   const digitalPct = Aglyn.resolveTransactionFeePct(org, 'digital')
   const commerceEnabled = Aglyn.checkEntitlement(org, 'commerce')
 
-  const handleConnect = useCallback(async () => {
+  /**
+   * `continue`: the owner asked to go on with Stripe setup, so a link the
+   * route answers with is followed even for an account that can already
+   * take payments (Stripe asking for more before a deadline, AGL-4245).
+   * Without it this is the status check the button has always been.
+   */
+  const handleConnect = useCallback(async (intent?: 'continue') => {
     setBusy(true)
     try {
       const response = await authorizedFetch(user, '/api/commerce/connect', {
@@ -169,6 +242,9 @@ export function PaymentsSettingsCard(props: PaymentsSettingsCardProps) {
         // them. Read three-valued, so only a literal `false` from Stripe
         // downgrades the claim; an absent flag means unasked, not off.
         const payoutsBlocked = payload.payoutsEnabled === false
+        if (intent === 'continue' && typeof payload.url === 'string' && payload.url) {
+          return void window.location.assign(payload.url)
+        }
         // A WARNING THAT NAMES A PROBLEM MUST OFFER THE FIX.
         //
         // Stripe is the only place payouts can be released — an Express
@@ -208,6 +284,163 @@ export function PaymentsSettingsCard(props: PaymentsSettingsCardProps) {
     }
   }, [user, hostId, chargesEnabled, enqueueSnackbar])
 
+  /**
+   * AN EXPIRED STRIPE LINK CONTINUES BY ITSELF, ONCE (AGL-4245). Stripe sends
+   * the owner to `?connect=refresh` when the onboarding link had expired or
+   * was already opened; the fix is a new link. Once per page and once per
+   * two minutes in this tab, so a link that keeps failing leaves the owner
+   * here with the button rather than bouncing between the two forever.
+   */
+  const ready = planReady && stripeState === 'loaded'
+  useEffect(() => {
+    if (connectReturn !== 'refresh' || !ready || !isOwner || refreshHandled.current) return
+    refreshHandled.current = true
+    if (refreshAlreadyContinued(Date.now())) return
+    void handleConnect('continue')
+  }, [connectReturn, ready, isOwner, handleConnect])
+
+  /**
+   * THE RESULT IS READ FROM STRIPE, AND READ AGAIN WHILE STRIPE CHECKS
+   * (AGL-4061). The card follows the live profile, which the
+   * `account.updated` webhook keeps; a webhook that is late, or missing on a
+   * local stack, left it saying Stripe still needed details the owner had
+   * just given, or "Not set up" for an account Stripe had enabled. So the
+   * owner's card asks Stripe (`sync`, which records what Stripe says now and
+   * mints nothing) back from Stripe's form (`?connect=done`) and on opening
+   * for a store with an account that is not ready; while Stripe is still
+   * checking it asks again (quick at first, then every 30 seconds, for up to
+   * 15 minutes) while the page is in view, and after that says Stripe is
+   * still checking, with Check again. The profile listen redraws the rest.
+   */
+  const pageVisible = usePageVisible()
+  const [recheckRun, setRecheckRun] = useState(0)
+  const [syncing, setSyncing] = useState(false)
+  const [syncAnswer, setSyncAnswer] = useState<PaymentsSyncAnswer | null>(null)
+  const [recheckWaitedOut, setRecheckWaitedOut] = useState(false)
+  const [rechecking, setRechecking] = useState(false)
+  /** The store has a Stripe account that is not ready: worth asking Stripe about. */
+  const accountNotReady = paymentsState === 'charges-disabled'
+  const openSynced = useRef(false)
+  useEffect(() => {
+    if (!ready || !isOwner || openSynced.current || connectReturn === 'refresh') return
+    if (connectReturn !== 'done' && !accountNotReady) return
+    openSynced.current = true
+    setRecheckRun((run) => run + 1)
+  }, [connectReturn, ready, isOwner, accountNotReady])
+  // Back in view with the account still not ready: Stripe may have answered meanwhile.
+  const wasVisible = useRef(pageVisible)
+  useEffect(() => {
+    const cameBack = pageVisible && !wasVisible.current
+    wasVisible.current = pageVisible
+    if (cameBack && ready && isOwner && accountNotReady && openSynced.current) {
+      setRecheckRun((run) => run + 1)
+    }
+  }, [pageVisible, ready, isOwner, accountNotReady])
+  // The signed-in person, read when a check is sent: a fresh user object must not restart a run.
+  const userRef = useRef(user)
+  userRef.current = user
+  useEffect(() => {
+    if (recheckRun === 0 || !pageVisible) return
+    let cancelled = false
+    const timers = new Set<ReturnType<typeof setTimeout>>()
+    const wakers = new Set<() => void>()
+    setRechecking(true)
+    setRecheckWaitedOut(false)
+    void recheckPayments({
+      sync: async () => {
+        const response = await authorizedFetch(userRef.current, '/api/commerce/connect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ hostId, sync: true }),
+        })
+        if (!response.ok) throw new Error(`Payments status check answered ${response.status}`)
+        return (await response.json()) as PaymentsSyncAnswer
+      },
+      onChecking: (checking) => {
+        if (!cancelled) setSyncing(checking)
+      },
+      onStatus: (answer) => {
+        if (!cancelled) setSyncAnswer(answer)
+      },
+      cancelled: () => cancelled,
+      // Leaving ends the wait at once rather than after it.
+      sleep: (ms) =>
+        new Promise<void>((done) => {
+          const timer = setTimeout(() => {
+            timers.delete(timer)
+            wakers.delete(done)
+            done()
+          }, ms)
+          timers.add(timer)
+          wakers.add(done)
+        }),
+    })
+      .then((end) => {
+        if (!cancelled && end === 'waited-out') setRecheckWaitedOut(true)
+      })
+      .catch((error) => console.warn('Payments status check with Stripe failed', error))
+      .finally(() => {
+        if (!cancelled) setRechecking(false)
+      })
+    return () => {
+      cancelled = true
+      timers.forEach(clearTimeout)
+      wakers.forEach((wake) => wake())
+      setSyncing(false)
+      setRechecking(false)
+    }
+  }, [recheckRun, pageVisible, hostId])
+  /** What Stripe last said, while the profile still says not ready: it is checking the owner's details. */
+  const stripeVerifying =
+    stripeState === 'loaded' &&
+    !chargesEnabled &&
+    !modeMismatch &&
+    !modeUnverified &&
+    stripeStillChecking(syncAnswer)
+  /** The re-checks ran out while Stripe was still checking, and nothing is asking now. */
+  const stripePending = stripeVerifying && recheckWaitedOut && !rechecking
+  /** Asking Stripe now, or Stripe still checking within the run: never a stale "Not set up". */
+  const checkingStripe =
+    stripeState === 'loaded' &&
+    !chargesEnabled &&
+    !modeMismatch &&
+    !modeUnverified &&
+    ((syncing && !syncAnswer) || (stripeVerifying && !stripePending))
+
+  /** What Stripe still needs, as a standing notice (AGL-4245). */
+  const requirementsNotice =
+    stripeState === 'loaded' && !modeMismatch && !modeUnverified
+      ? paymentsRequirementsNotice(profile)
+      : null
+  /** The result of coming back from Stripe, from the live profile; Stripe's own word on checking wins over it. */
+  const returnResult =
+    !returnDismissed &&
+    !stripeVerifying &&
+    stripeState === 'loaded' &&
+    !modeMismatch &&
+    !modeUnverified &&
+    !requirementsNotice
+      ? connectReturn === 'done'
+        ? paymentsReturnResult(profile, chargesEnabled)
+        : connectReturn === 'refresh' && !chargesEnabled
+          ? {
+              severity: 'info' as const,
+              text: 'The Stripe page had expired. Continue setup to pick up where you left off.',
+              continueSetup: true,
+            }
+          : null
+      : null
+  const continueButton = isOwner ? (
+    <Button
+      color="inherit"
+      size="small"
+      disabled={busy}
+      onClick={() => void handleConnect('continue')}
+    >
+      {busy ? 'Opening Stripe…' : 'Continue setup'}
+    </Button>
+  ) : undefined
+
   return (
     <CardDisplay
       id={PAYMENTS_SETTINGS_ANCHOR}
@@ -232,7 +465,7 @@ export function PaymentsSettingsCard(props: PaymentsSettingsCardProps) {
             <Chip
               size="small"
               label={
-                stripeState === 'pending'
+                stripeState === 'pending' || checkingStripe
                   ? 'Checking…'
                   : chargesEnabled
                     ? 'Charges enabled'
@@ -242,16 +475,20 @@ export function PaymentsSettingsCard(props: PaymentsSettingsCardProps) {
                         : 'Live account'
                       : modeUnverified
                         ? 'Not verified'
-                        : 'Not set up'
+                        : stripePending
+                          ? 'Pending'
+                          : 'Not set up'
               }
               color={
                 stripeState === 'pending'
                   ? 'default'
-                  : chargesEnabled
-                    ? 'success'
-                    : modeMismatch || modeUnverified
-                      ? 'error'
-                      : 'warning'
+                  : checkingStripe || stripePending
+                    ? 'info'
+                    : chargesEnabled
+                      ? 'success'
+                      : modeMismatch || modeUnverified
+                        ? 'error'
+                        : 'warning'
               }
               variant="outlined"
             />
@@ -442,6 +679,49 @@ export function PaymentsSettingsCard(props: PaymentsSettingsCardProps) {
           "Payments are enabled" the whole time — the storefront looked healthy
           from every angle available to them.
         */}
+        {/*
+          BACK FROM STRIPE, AND WHAT IT STILL NEEDS (AGL-4245). The return
+          used to land on Catalog with nothing reading it, so finishing (or
+          leaving) Stripe's form showed nothing. Both read the live profile,
+          so the words change by themselves when Stripe's update lands. The
+          standing notice wins over the return result: one message, one
+          button.
+        */}
+        {requirementsNotice ? (
+          <Alert
+            severity={requirementsNotice.severity}
+            variant="outlined"
+            action={requirementsNotice.continueSetup ? continueButton : undefined}
+          >
+            {requirementsNotice.text}
+          </Alert>
+        ) : null}
+        {stripeVerifying && !requirementsNotice ? (
+          <Alert
+            severity="info"
+            action={
+              stripePending ? (
+                <Button color="inherit" size="small" onClick={() => setRecheckRun((run) => run + 1)}>
+                  {'Check again'}
+                </Button>
+              ) : undefined
+            }
+          >
+            {stripePending
+              ? 'Stripe is still checking your details. Check again in a few minutes.'
+              : 'Stripe is checking your details. This usually takes a minute.'}
+          </Alert>
+        ) : null}
+        {returnResult ? (
+          <Alert
+            severity={returnResult.severity}
+            onClose={returnResult.continueSetup ? undefined : () => setReturnDismissed(true)}
+            action={returnResult.continueSetup ? continueButton : undefined}
+          >
+            {returnResult.text}
+          </Alert>
+        ) : null}
+        <CheckoutTaxBlockedNotice hostId={hostId} />
         {stripeState === 'loaded' && profile?.lastPayoutFailureAtMs ? (
           <Alert severity="warning" variant="outlined">
             {`A payout of $${(
@@ -455,20 +735,23 @@ export function PaymentsSettingsCard(props: PaymentsSettingsCardProps) {
         ) : null}
         {!planReady || stripeState !== 'loaded' ? null : isOwner ? (
           <>
-            <Button
-              size="small"
-              variant={chargesEnabled ? 'text' : 'contained'}
-              color="primary"
-              disabled={busy}
-              onClick={handleConnect}
-              sx={{ alignSelf: 'flex-start' }}
-            >
-              {chargesEnabled
-                ? 'Refresh status'
-                : busy
-                  ? 'Opening Stripe…'
-                  : 'Set up payments'}
-            </Button>
+            {/* While Stripe checks what the owner already sent there is nothing to set up: Check again is the action. */}
+            {stripeVerifying ? null : (
+              <Button
+                size="small"
+                variant={chargesEnabled ? 'text' : 'contained'}
+                color="primary"
+                disabled={busy}
+                onClick={() => void handleConnect()}
+                sx={{ alignSelf: 'flex-start' }}
+              >
+                {chargesEnabled
+                  ? 'Refresh status'
+                  : busy
+                    ? 'Opening Stripe…'
+                    : 'Set up payments'}
+              </Button>
+            )}
             {/*
             Where the money actually is. Aglyn records none of it —
             no balance, no payout schedule, and no `payout.failed` handling

@@ -1,0 +1,25 @@
+{
+  "products": [
+    {
+      "name": "Wax seal kit",
+      "description": "A brass wax seal, two sticks of sealing wax and a small melting spoon, packed in a linen pouch. Enough for about forty seals on letters, invitations and gift tags.",
+      "seoDescription": "Brass wax seal, two sticks of sealing wax and a melting spoon in a linen pouch.",
+      "priceUsd": 34,
+      "photo": "/_static/starter/gallery-craft.jpg"
+    },
+    {
+      "name": "Sealing wax, dusty blue",
+      "description": "A pouch of dusty blue sealing wax, enough for about thirty seals. Melt a few pieces in a spoon over a tea light, pour, and press with any seal.",
+      "seoDescription": "Dusty blue sealing wax, enough for about thirty seals. Melt in a spoon and press with any seal.",
+      "priceUsd": 14,
+      "photo": "/_static/starter/styles/photos/craft-1150-150-450-560.jpg"
+    },
+    {
+      "name": "Hanging planter",
+      "description": "A glazed ceramic planter on a cotton rope hanger, sized for a small fern or a trailing pothos. It has a drainage hole and a matching saucer.",
+      "seoDescription": "Glazed ceramic planter on a cotton rope hanger, with a drainage hole and saucer.",
+      "priceUsd": 42,
+      "photo": "/_static/starter/gallery-plants.jpg"
+    }
+  ]
+}

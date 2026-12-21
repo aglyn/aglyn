@@ -17,6 +17,7 @@
 
 import {
   monthlyRecurringCents,
+  subscriptionBaseTotalsDelta,
   subscriptionDateLine,
   subscriptionDateText,
   subscriptionIntervalSuffix,
@@ -133,5 +134,23 @@ describe('labels (AGL-4191)', () => {
     expect(subscriptionIntervalSuffix('month')).toBe('/month')
     expect(subscriptionIntervalSuffix('year')).toBe('/year')
     expect(subscriptionIntervalSuffix(undefined)).toBe('')
+  })
+})
+
+describe('subscriptionBaseTotalsDelta (AGL-4257)', () => {
+  it('is the store-currency figure less the charged one', () => {
+    expect(
+      subscriptionBaseTotalsDelta({ totalCents: 1700, taxCents: 170 }, { totalCents: 1000, taxCents: 100 }),
+    ).toEqual({ totalCents: -700, taxCents: -70 })
+  })
+
+  it('is nothing for a subscription in the store currency', () => {
+    expect(subscriptionBaseTotalsDelta({ totalCents: 1000 }, undefined)).toBeUndefined()
+  })
+
+  it('makes the summed recurring figure the store-currency one', () => {
+    // One USD subscription at $10 and one NZD at NZ$17 ($10): $20 a month.
+    const delta = subscriptionBaseTotalsDelta({ totalCents: 1700 }, { totalCents: 1000 })?.totalCents ?? 0
+    expect(monthlyRecurringCents(1000 + 1700 + delta, 0, 'month')).toBe(2000)
   })
 })

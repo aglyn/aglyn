@@ -36,7 +36,9 @@ import {
   ADVERTISING_TAG_ATTRIBUTE,
   ADVERTISING_VENDORS,
   GOOGLE_ADS_VENDOR,
+  LINKEDIN_INSIGHT_VENDOR,
   META_PIXEL_VENDOR,
+  PLATFORM_ADVERTISING_EVENTS_ATTRIBUTE,
   resolveAdvertisingTags,
   revokeAdvertisingTags,
 } from '@aglyn/aglyn/app-utils/advertising-tags'
@@ -427,6 +429,49 @@ describe('the advertising-tag gate', () => {
       for (const element of vendorScripts()) {
         expect(element.hasAttribute(ADVERTISING_EVENTS_ATTRIBUTE)).toBe(false)
       }
+    })
+
+    it('our own Meta pixel carries the third mark, so it hears Aglyn’s own sign-ups and leads (AGL-4307)', async () => {
+      storeVisitorConsent(HOST_ID, { status: 'accepted', country: 'US', advertising: true })
+      await renderGate(OUR_HOST)
+      expect(vendorScripts().length).toBeGreaterThan(0)
+      for (const element of vendorScripts()) {
+        expect(element.hasAttribute(PLATFORM_ADVERTISING_EVENTS_ATTRIBUTE)).toBe(true)
+      }
+    })
+
+    it('a site owner’s tag never carries the third mark (AGL-4307)', async () => {
+      storeVisitorConsent('customer-host', { status: 'accepted', country: 'US', advertising: true })
+      await renderGate(CUSTOMER_HOST, 'customer-host')
+      expect(vendorScripts().length).toBeGreaterThan(0)
+      for (const element of vendorScripts()) {
+        expect(element.hasAttribute(PLATFORM_ADVERTISING_EVENTS_ATTRIBUTE)).toBe(false)
+      }
+    })
+
+    it('the third mark does not mount a tag: no grant, no tag, nothing to mark (AGL-4307)', async () => {
+      storeVisitorConsent(HOST_ID, { status: 'accepted', country: 'US', advertising: false })
+      await renderGate(OUR_HOST)
+      expect(vendorScripts()).toHaveLength(0)
+      expect(
+        document.querySelectorAll(`script[${PLATFORM_ADVERTISING_EVENTS_ATTRIBUTE}]`),
+      ).toHaveLength(0)
+    })
+
+    it('the console resolver marks our Meta pixel and nothing else (AGL-4307)', () => {
+      const production = { nodeEnv: 'production', deployEnv: 'production' } as const
+      const ids = {
+        [META_PIXEL_VENDOR.id]: PIXEL_ID,
+        [GOOGLE_ADS_VENDOR.id]: 'AW-18401436785',
+        [LINKEDIN_INSIGHT_VENDOR.id]: '1234567',
+      }
+      const tags = resolvePlatformAdvertisingTags(true, ids, production, false)
+      expect(tags.map((tag) => [tag.vendor.id, tag.platformEvents === true, tag.siteOwned === true])).toEqual(
+        tags.map((tag) => [tag.vendor.id, tag.vendor.id === META_PIXEL_VENDOR.id, false]),
+      )
+      expect(tags.some((tag) => tag.vendor.id === META_PIXEL_VENDOR.id)).toBe(true)
+      // And the grant still decides whether there is a tag to mark at all.
+      expect(resolvePlatformAdvertisingTags(false, ids, production, false)).toEqual([])
     })
 
     it("a customer's site mounts nothing for a visitor who did not grant advertising", async () => {

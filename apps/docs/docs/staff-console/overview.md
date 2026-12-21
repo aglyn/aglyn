@@ -480,6 +480,18 @@ at any step: staff take none of a workspace's seats.
    For a workspace made with **Build for a client**, the dialog opens on what the
    build recorded: its plan, Site Care, monthly billing, and the domain from its
    Domain step. Change any of it before you send.
+   **Website build fee** is optional: the amount you agreed with the client for the
+   build, from $1 to $50,000, and the line they see (**Website build** unless you name
+   it, for example "E-commerce website build"). It starts empty, including for a
+   workspace made with **Build for a client**. **What the owner sees** under it shows the
+   bundle and the fee as the owner will read them. The client pays the fee once, with
+   their first payment for the plan: it is added to that first invoice, taxed under
+   the same tax code as Site Care and Charge for work, with sales tax from their
+   billing address, and the plan renews without it. When it is paid, the proposal and
+   every bundle link for the workspace record it as paid, and it is never charged
+   again. If the workspace already has an open **Charge for work** quote (quoted or
+   accepted, not invoiced), the dialog warns you and names it. If it is the same build,
+   withdraw that quote so the client is not billed twice.
    **Hand off and propose** sends one invitation and records the proposal together,
    so a refused invitation leaves no proposal behind. The client's email carries a
    link to Billing with the bundle chosen. When they sign in, or sign up, with that
@@ -490,17 +502,32 @@ at any step: staff take none of a workspace's seats.
    bundle link** and **QR**: show the QR on your screen and the owner scans it with
    their phone. See [Bundle checkout link](#bundle-link).
 5. **Ask to upgrade** is for an owner who already has the workspace: pick the same
-   bundle and add a note if you like. The owner gets an email, and the workspace's
+   bundle, a **Website build fee** if one is owed, and a note if you like. The owner gets an email, and the workspace's
    billing managers see a card on the workspace's home and on Billing with the
-   bundle preselected. **Withdraw proposal** takes it back. A workspace that already
+   bundle preselected. **Change proposal** opens the same dialog on what is stored and
+   saves it with no email: the owner sees the changed bundle on Billing the next time it
+   loads, and the button in the email they already have opens it too. It works before the
+   invited owner accepts and after they have taken the workspace over, until they
+   subscribe; after that the plan is changed from Billing. Turn on **Email the current
+   owner about the change** only if you want an email to go out. Use it to correct a
+   proposal rather than withdrawing and proposing again, which emails the owner a second
+   time.
+   **Withdraw proposal** takes it back. A workspace that already
    subscribes can be asked to **change**: another plan, or another billing cadence,
    usually with a coupon for the switch. Its email and card say to switch rather than
    to subscribe, the card stands until the subscription is on the proposed plan and
    cadence, and the coupon replaces the workspace's current discount when they switch.
    Proposing the plan and cadence it already has is refused. See [Changing plans with
    a promotion code](../workspace-and-billing/billing-and-plans/overview.md#switch-with-a-code).
+   A build fee is never added to a workspace that already pays, because there is no
+   first invoice left to carry it: the dialog says *This workspace already pays; bill the
+   build with Charge for work*, and the server refuses one from the hand-off, the
+   proposal and the bundle link alike. Bill that build from the organization's
+   [Charge for work](support-triage.md#site-care-projects) card instead. Withdrawing
+   a proposal withdraws its build fee too.
 6. **The owner subscribes from Billing.** The **What you will pay** card comes first,
-   with the bundle and its total; its **Pay** button pays with the card on file and
+   with the bundle, the build fee as its own **one time** line, and the total due today
+   with tax; its **Pay** button pays with the card on file and
    asks for a card and billing address first if there are none. The comped tier's
    card in the plan grid still offers **Start your *plan* subscription**.
 7. **It cleans up after itself.** When the subscription goes live, the proposal and
@@ -589,13 +616,23 @@ site's **Custom Domain** page, since the link carries no domain to buy.
   on the Custom Domain page themselves, with their own contact details and their own
   acceptance of the registration terms. The price is checked again at purchase. Where
   buying domains is not available yet, the domain fields are disabled with the reason.
-- **One purchase without the waiting period.** Buying a domain normally waits for a
-  paid invoice at least 72 hours old. A link you make stands in for that wait for one
-  domain purchase in that workspace within its 24 hours, because you met the owner and
-  your name is on the audit row. The brand-lookalike check and the per-workspace limits
-  still apply.
+- **No waiting period to buy it.** Once the owner has paid, the workspace can buy the
+  domain straight away. The brand-lookalike check and the per-workspace limits still
+  apply.
+- **A website build fee (optional).** The same **Website build fee** field as the
+  **Hand off** dialog, with **What the owner sees** under it. The link, the QR and the
+  QR's summary carry the fee, and the owner's Billing page adds it to the total due
+  today as a one-time line. The fee does not lapse with the link's 24 hours: it is owed
+  until it is paid, and paying it from any link marks the fee on every link for that
+  workspace, and on its proposal, as paid. The same warning about an open **Charge for
+  work** quote appears here.
 - A workspace that already has a live subscription gets no link: it changes plans
   from Billing.
+
+The warning works the other way too. On the organization's **Charge for work** card,
+**Send invoice** on a Charge for work project warns you when the proposal or a bundle
+link already carries a build fee, paid or not, so the same build is not invoiced twice.
+It is a warning, not a refusal, because the project may be for other work.
 
 ### Site management {#sites-admin}
 
@@ -1108,6 +1145,40 @@ its full-use floor, and provisioning is refused below the floor; see [Applying a
 coupon and quoting a custom price](#discount-floors). An organization already on a
 custom price shows it at the top of the card.
 
+#### Contract rates {#contract-rates}
+
+The rates a Custom contract sells its additions and its usage past the contract at.
+Without a rate card, a Custom organization buys no add-ons and is refused past its
+contracted amounts. With one, its owner can add sites, team seats, collaborators,
+datasets, POS registers and AI credit blocks from **Billing**, and usage past the
+contract can bill automatically.
+
+- **Contracted amounts** shows what the deal includes. Change those with the
+  entitlement overrides.
+- **Additions** and **Usage past the contract**: leave a field empty for the public
+  Pro rate, or enter the rate the deal negotiated.
+- **Bill usage past the contract automatically** turns usage billing on from the next
+  calendar month. Usage is invoiced monthly. On a yearly contract it comes on its own
+  monthly invoice, not at renewal.
+- **Monthly ceiling**: leave it empty for no ceiling, which is the default. With a
+  figure, usage stops billing at it, the contracted amounts become hard limits until
+  the month turns, and staff get an alert.
+- **Bill page views, media storage and form submissions past the contract** is on by
+  default. Leave each rate empty to bill at cost + 30%, or enter the rate the deal
+  negotiated. Turned off, those three are hard limits.
+- A card-paid contract is charged for an addition when it is made. A contract paid by
+  invoice gets the addition on its next invoice.
+
+Saving checks every rate against cost + 30% at full use on this organization's own
+amounts. A rate under it shows a warning with the figures; choose **Save below floor**
+to keep it. The card then shows when the rates were accepted below the floor, and the
+audit log records who accepted them.
+
+A customer's addition is also checked against the whole contract's floor. When it
+would fall under, it is held, nothing is charged, and staff get an alert. A rate saved
+below the floor does not cause a hold by itself. **Remove rate card** returns the
+organization to selling nothing past its contract.
+
 #### Recent admin actions on this organization {#org-recent-admin-actions}
 
 The staff audit entries that reference this organization, from the latest 200 in the
@@ -1334,8 +1405,8 @@ after and the reason typed into the **Why** box.
 
 Also on the System emails page: every address that bounced permanently or
 reported spam on any send from any site. Nothing in the product mails one
-until it is released with **Release**, which asks for a reason in its **Why**
-box and writes an audit row. A released entry stays on the list, marked
+until it is released with **Release**, in the ⋮ menu at the end of its row,
+which asks for a reason in its **Why** box and writes an audit row. A released entry stays on the list, marked
 **Released** with its date, as the record that the suppression was honored
 while it stood. A **Banned account** entry can't be released here: it belongs to
 a banned account, and lifting the ban on [Lockdown](lockdown.md#ban-mail)
@@ -1606,7 +1677,8 @@ set and stays empty in that case. A filter the list cannot apply — a field it 
 filter by, or an operator that field does not offer — shows a notice above the table,
 "*Filter* is not applied: *why*", and is left out rather than applied to some rows.
 
-Each promotion code carries **Activate** / **Deactivate**. Checkout only resolves a code
+The ⋮ menu at the end of a coupon's row holds **Activate** or **Deactivate** for each of
+its promotion codes, named by the code. Checkout only resolves a code
 that is active, so a deactivated code is reported to the customer as one we do not
 recognize — deactivating is how a code is pulled mid-campaign, and activating is how a
 code that was turned off is put back. Both directions ask for confirmation first and are

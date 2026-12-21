@@ -233,14 +233,7 @@ export default function BuyDomainCard(props: BuyDomainCardProps) {
             : 'Search for a name for your site. We register it to you and connect it for you, so there are no DNS records to add.'}
         </Typography>
         {state.refusal ? (
-          <PrerequisiteNotice
-            href={
-              state.refusal.code === 'no-payment-history' && billingHref ? billingHref : undefined
-            }
-            actionLabel="Open billing"
-          >
-            {state.refusal.message}
-          </PrerequisiteNotice>
+          <PrerequisiteNotice>{state.refusal.message}</PrerequisiteNotice>
         ) : null}
 
         {state.unassigned.length ? (

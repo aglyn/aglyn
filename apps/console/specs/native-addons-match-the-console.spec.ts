@@ -72,11 +72,20 @@ const screen = (JSON.parse(readFileSync(SPEC, 'utf8')).screens as any[]).find(
   (s) => s.id === 'core.billing.addons',
 )
 
+/**
+ * Add-ons the console shows only to workspaces with their release flag on
+ * (AGL-4251: Phone, behind `release_phone`). The native list reads a static
+ * row set and cannot yet hide a row per workspace, so a row here would offer
+ * Phone to every workspace before it is released to them. Each joins the
+ * native list in the change that teaches the list to gate a row by its flag.
+ */
+const RELEASE_GATED_ADDON_KINDS = new Set(['phone'])
+
 describe('native plan add-ons', () => {
   it('lists every add-on kind the route sells, in the console order', () => {
-    expect(screen.constants.addons.map((row: { kind: string }) => row.kind)).toEqual([
-      ...ADDON_KINDS,
-    ])
+    expect(screen.constants.addons.map((row: { kind: string }) => row.kind)).toEqual(
+      ADDON_KINDS.filter((kind) => !RELEASE_GATED_ADDON_KINDS.has(kind)),
+    )
   })
 
   it('describes the AI row in the console\'s words, and reads a block\'s credits off the route', () => {

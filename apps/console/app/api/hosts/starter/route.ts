@@ -166,26 +166,51 @@ async function handler(request: Request): Promise<Response> {
       pagesAllowed: checkQuota((org ?? {}) as never, 'screensPerHost', 0).limit,
     })
 
-    // The chosen style's look, from the plugin that designed the looks; no
-    // plugin, and the starter keeps the site's theme with the style recorded.
-    // An AI starter brings its own look, so none is read for it.
+    // The chosen style's look, from the plugin that designed the looks, and
+    // the site it starts (2026-12-01): the page its card pictures. No plugin,
+    // and the starter keeps the site's theme with the style recorded. An AI
+    // starter brings its own pages and look, so neither is read for it.
     let theme = null
+    let styleStarter = null
     if (styleId !== null && !starter) {
       await registerPluginServerDeclarations().catch((error: unknown) => {
         console.error('[hosts/starter] plugin declarations failed', error)
       })
-      theme = await (resolveSiteStyleLooks()?.look(styleId) ?? Promise.resolve(null)).catch(
-        (error: unknown) => {
+      const looks = resolveSiteStyleLooks()
+      ;[theme, styleStarter] = await Promise.all([
+        (looks?.look(styleId) ?? Promise.resolve(null)).catch((error: unknown) => {
           console.error('[hosts/starter] style look failed', error)
           return null
-        },
-      )
+        }),
+        (looks?.starter?.(styleId) ?? Promise.resolve(null)).catch((error: unknown) => {
+          console.error('[hosts/starter] style starter failed', error)
+          return null
+        }),
+      ])
     }
     const result = await provisionStarterSite(firestore, hostId, {
-      ...(styleId === null ? {} : { style: { id: styleId, theme } }),
+      ...(styleId === null ? {} : { style: { id: styleId, theme, ...(styleStarter ? { starter: styleStarter } : {}) } }),
       ...(starter ? { starter } : {}),
+      actor: { uid: decoded.uid, via: 'system:starter' },
     })
     if (result.missing) return Response.json({ error: 'Unknown site' }, { status: 404 })
+    // The products or posts the style's Home page lists (2026-12-01), written
+    // before the cache is dropped so the first visit shows them. Never fails
+    // the starter: what is not written, the listing shows empty.
+    if (result.provisioned && styleStarter && styleId !== null) {
+      await resolveSiteStyleLooks()
+        ?.records?.(styleId, {
+          orgId: String(hostSnapshot.get('orgId') ?? ''),
+          hostId,
+          uid: decoded.uid,
+          siteName: String(hostSnapshot.get('displayName') ?? ''),
+          org: (org ?? null) as Readonly<Record<string, unknown>> | null,
+          now: new Date(),
+        })
+        .catch((error: unknown) => {
+          console.error('[hosts/starter] style records failed', error)
+        })
+    }
     if (result.provisioned) {
       // The holding page `/` answered until now is cached; the Home page is
       // live the moment it is written.

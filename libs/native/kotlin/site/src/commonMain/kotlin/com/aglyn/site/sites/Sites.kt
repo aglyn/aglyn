@@ -29,6 +29,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -308,20 +309,38 @@ fun canCreateSiteFromStarter(name: String, subdomain: String, pick: SiteStarterS
  * land on, which would leave an empty site. `style` is the one the person
  * chose: the site starts in its look, and the route records it on the site.
  */
-fun createSiteBody(orgId: String, name: String, subdomain: String, style: String, preview: Boolean = false): JsonObject =
-  jsonBody(
-    "displayName" to name.trim(), "subdomain" to subdomain.trim().lowercase(), "orgId" to orgId, "start" to "starter", "style" to style,
-    "preview" to preview,
+fun createSiteBody(
+  orgId: String, name: String, subdomain: String, style: String, preview: Boolean = false, answers: Map<String, JsonElement> = emptyMap(),
+): JsonObject =
+  withSiteCreateAnswers(
+    jsonBody(
+      "displayName" to name.trim(), "subdomain" to subdomain.trim().lowercase(), "orgId" to orgId, "start" to "starter", "style" to style,
+      "preview" to preview,
+    ),
+    answers,
   )
+
+/**
+ * The plugins' questions the person answered in Create site (AGL-4061), as the console sends them: `answers`, by plugin
+ * id, only when there is at least one.
+ */
+fun withSiteCreateAnswers(body: JsonObject, answers: Map<String, JsonElement>): JsonObject =
+  if (answers.isEmpty()) body else JsonObject(body + ("answers" to JsonObject(answers)))
 
 /**
  * What Create site sends for a starter from the marketplace, as the console's own "Choose your starter" does: the listing,
  * with no style, since the starter brings its own look.
  */
-fun createSiteBody(orgId: String, name: String, subdomain: String, starter: SiteStart.Starter, preview: Boolean = false): JsonObject =
-  jsonBody(
-    "displayName" to name.trim(), "subdomain" to subdomain.trim().lowercase(), "orgId" to orgId, "start" to "starter",
-    "starter" to mapOf("listingId" to starter.listingId), "preview" to preview,
+fun createSiteBody(
+  orgId: String, name: String, subdomain: String, starter: SiteStart.Starter, preview: Boolean = false,
+  answers: Map<String, JsonElement> = emptyMap(),
+): JsonObject =
+  withSiteCreateAnswers(
+    jsonBody(
+      "displayName" to name.trim(), "subdomain" to subdomain.trim().lowercase(), "orgId" to orgId, "start" to "starter",
+      "starter" to mapOf("listingId" to starter.listingId), "preview" to preview,
+    ),
+    answers,
   )
 
 /**
@@ -368,10 +387,13 @@ data class SiteAllowancePlan(val planLabel: String, val hostLimit: Double?) {
 }
 
 /** `POST /api/hosts/create`, the console's own Create site. */
-suspend fun createSite(api: ConsoleApiClient, orgId: String, name: String, subdomain: String, start: SiteStart, preview: Boolean = false): CreateSiteResult = try {
+suspend fun createSite(
+  api: ConsoleApiClient, orgId: String, name: String, subdomain: String, start: SiteStart, preview: Boolean = false,
+  answers: Map<String, JsonElement> = emptyMap(),
+): CreateSiteResult = try {
   val body = when (start) {
-    is SiteStart.Style -> createSiteBody(orgId, name, subdomain, start.id, preview)
-    is SiteStart.Starter -> createSiteBody(orgId, name, subdomain, start, preview)
+    is SiteStart.Style -> createSiteBody(orgId, name, subdomain, start.id, preview, answers)
+    is SiteStart.Starter -> createSiteBody(orgId, name, subdomain, start, preview, answers)
   }
   val answer = api.request("/api/hosts/create", ApiMethod.POST, body)
   CreateSiteResult.Created(answer.field("hostId").orEmpty(), answer.field("subdomain") ?: subdomain)

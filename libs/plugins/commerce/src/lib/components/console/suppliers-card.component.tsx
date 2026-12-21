@@ -39,6 +39,8 @@ import {
   writeGuardedBySeed,
 } from '@aglyn/tenant-feature-instance'
 import { ListPagination } from '@aglyn/shared-ui-jsx/components/list-pagination.component'
+import { OpenableListRow } from '@aglyn/shared-ui-jsx/components/openable-list-row.component'
+import { mdiDeleteOutline, mdiPencilOutline } from '@aglyn/shared-data-mdi'
 import { EntitlementGatedCard } from './entitlement-gate.component'
 import { pluginDocsHelp } from '@aglyn/aglyn'
 import {
@@ -269,11 +271,27 @@ export function SuppliersCard(props: SuppliersCardProps) {
           </Typography>
         ) : (
           suppliers.map((supplier: any) => (
-            <Stack
+            // A row click opens the supplier's editor; every action sits in
+            // the row's one ⋮ menu.
+            <OpenableListRow
               key={supplier.$id}
-              direction="row"
-              spacing={1}
-              sx={{ alignItems: 'center' }}
+              label={supplier.name || 'Supplier'}
+              onOpen={() => setDraft(supplierDraftOf(supplier))}
+              items={[
+                {
+                  key: 'edit',
+                  label: 'Edit',
+                  icon: { path: mdiPencilOutline.path },
+                  onClick: () => setDraft(supplierDraftOf(supplier)),
+                },
+                {
+                  key: 'remove',
+                  label: 'Remove',
+                  icon: { path: mdiDeleteOutline.path },
+                  destructive: true,
+                  onClick: () => void handleDelete(supplier)(),
+                },
+              ]}
             >
               <Stack sx={{ flex: 1, minWidth: 0 }}>
                 <Typography variant="body2" noWrap>
@@ -285,16 +303,7 @@ export function SuppliersCard(props: SuppliersCardProps) {
                     .join(' · ') || 'No delivery method set'}
                 </Typography>
               </Stack>
-              <Button
-                size="small"
-                onClick={() => setDraft(supplierDraftOf(supplier))}
-              >
-                {'Edit'}
-              </Button>
-              <Button size="small" color="error" onClick={handleDelete(supplier)}>
-                {'Remove'}
-              </Button>
-            </Stack>
+            </OpenableListRow>
           ))
         )}
         {suppliers.length === 0 && page === 0 ? null : (

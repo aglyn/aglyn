@@ -16,6 +16,7 @@
  */
 'use client'
 
+import { billingTermForPlan } from '@aglyn/aglyn/app-utils/billing-term'
 import {
   type AglynOrgBilling,
   AI_CREDIT_BLOCK_MONTHLY_USD,
@@ -25,6 +26,7 @@ import {
   isCustomPricedPlan,
   isUnlimitedQuota,
   PLAN_ENTITLEMENTS,
+  pooledStorageMb,
   PLAN_LABELS,
   PLAN_PRICING,
   PLATFORM_BRAND_NAME,
@@ -63,9 +65,7 @@ import { DocsHelpTip } from '../docs-help-tip.component'
  * gets its own contact-sales card below the grid instead of an Upgrade button.
  *
  * Since pricing v4 (AGL-4126) that is Free, Starter and Pro, with the custom
- * plan (labelled `PLAN_LABELS.enterprise`, "Custom") above them. A workspace
- * still on a retired plan finds no card of its own here and is shown the
- * ladder as a prospect is.
+ * plan (labelled `PLAN_LABELS.enterprise`, "Custom") above them.
  */
 export const PLAN_ORDER: OrgPlan[] = SELF_SERVE_PLANS
 
@@ -75,10 +75,6 @@ const planTaglines = (brand: string): Record<OrgPlan, string> => ({
   free: `Try ${brand} and publish your first site.`,
   starter: 'Everything a single production site needs.',
   pro: 'The full platform for growing businesses, priced by what you use.',
-  business: 'Subscriptions, scheduling, and priority limits.',
-  scale: 'Room to grow — 15 sites and a 1% platform fee.',
-  advanced: 'High-volume commerce with zero platform fees.',
-  agency: 'Run many sites under one org at agency scale.',
   enterprise: 'More sites and capacity by agreement, white-label, SSO, and a dedicated contract.',
 })
 
@@ -148,20 +144,20 @@ export const ENTERPRISE_HIGHLIGHTS: Array<{
   holds: (org: Partial<AglynOrgBilling> | null | undefined) => boolean
 }> = [
   {
-    // The plan row is a FINITE fallback since 2026-09-07 — twice Agency's
-    // band on every axis Agency bounds — and an agreement raises it through
+    // The plan row is a FINITE fallback since 2026-09-07 — set at twice the
+    // old top self-serve tier's bands — and an agreement raises it through
     // the per-org override. So the claim is "at least the fallback": an
     // Enterprise org holds it from the plan alone, a comped marker on a
     // lower base plan does not, and an agreement written BELOW the default
     // reads as one that does not enable everything Enterprise can.
     //
     // Named in the row's own figures since pricing v4 (AGL-4126): it read
-    // "Twice Agency's", and Agency is a retired plan no reader can compare
-    // against. The figures are the same — the fallback is Agency's × 2.
+    // "Twice Agency's", a plan since removed (AGL-4245) that no reader can
+    // compare against.
     label:
       `Up to ${PLAN_ENTITLEMENTS.enterprise.hostLimit} sites, ` +
       `${PLAN_ENTITLEMENTS.enterprise.managersPerOrg} team seats and ` +
-      `${PLAN_ENTITLEMENTS.enterprise.storagePerHostMb / 1024} GB a site, ` +
+      `${mbLabel(pooledStorageMb(PLAN_ENTITLEMENTS.enterprise))} of shared storage, ` +
       'unlimited pages, and more by agreement',
     holds: (org) => {
       const entitlements = resolveOrgEntitlements(org)
@@ -230,8 +226,27 @@ const quotaLabel = (value: number, unit?: string) =>
 const quotaCount = (value: number) =>
   value === UNLIMITED ? 'Unlimited' : value.toLocaleString()
 
-const mbLabel = (mb: number) =>
-  mb === UNLIMITED ? 'Unlimited' : mb >= 1024 ? `${mb / 1024} GB` : `${mb} MB`
+// A declaration, so the module-level claim list above can call it.
+function mbLabel(mb: number): string {
+  if (mb === UNLIMITED) return 'Unlimited'
+  return mb >= 1024 ? `${(mb / 1024).toLocaleString('en-US')} GB` : `${mb} MB`
+}
+
+/**
+ * A card's storage line: the workspace's one allowance, never the per-site
+ * figure it is sized from (`pooledStorageMb`). A plan with more than one site
+ * says the total is shared, because "15 GB storage" beside "3 sites" would
+ * otherwise read as 15 GB for each of them.
+ */
+export function planStorageLine(entitlements: {
+  hostLimit: number
+  storagePerHostMb: number
+}): string {
+  const total = pooledStorageMb(entitlements)
+  return total !== UNLIMITED && entitlements.hostLimit > 1
+    ? `${mbLabel(total)} storage, shared across sites`
+    : `${mbLabel(total)} storage`
+}
 
 type FeatureKey = keyof (typeof PLAN_ENTITLEMENTS)['free']['features']
 
@@ -293,6 +308,10 @@ export const FEATURE_ROW_EXCLUSIONS: Partial<Record<FeatureKey, string>> = {
   siteCare:
     'Sold as a paid add-on on every paid plan, not carried by any tier — ' +
     'priced separately.',
+  // False on every tier for the same reason (AGL-4251): Aglyn Phone is a
+  // $15/mo add-on, sold on its own line on Starter and Pro.
+  phone:
+    'Sold as a paid add-on, not carried by any tier — priced separately.',
   // True from Pro up, so a row would tick — and would promise something the
   // platform cannot guarantee. A dedicated subdomain is capacity-managed:
   // claimed only when a merchant asks, bounded by the provider's account-wide
@@ -446,7 +465,16 @@ export interface BillingPlanCardsProps {
    * Billing interval from the page's monthly/annual toggle (AGL-532):
    * 'year' shows the discounted annual headline price on every card.
    */
-  interval?: 'month' | 'year'
+  interval?: 'month' | 'year' | 'yearMonthly'
+  /**
+   * The current plan's card offers a different way to PAY for the same plan
+   * (AGL-4286): the label of that control, or null when there is none. Set by
+   * the page only while the toggle above sits on a term the subscription can
+   * move to, so the card stays "Your plan" the rest of the time. It goes
+   * through `onSelect` like every other change, and so through the same
+   * confirm.
+   */
+  changeTermLabel?: string | null
   /**
    * True when the org reads as Enterprise (`isEnterpriseOrg`) — either on the
    * real `enterprise` plan or on a legacy custom-priced/comped arrangement
@@ -622,7 +650,7 @@ function headlineLimits(
     }${per(pricing.extraHostMonthlyUsd, '/extra')}`,
     `${quotaLabel(entitlements.screensPerHost)} pages per host`,
     `${quotaLabel(entitlements.sharedLayoutsPerHost)} shared layouts`,
-    `${mbLabel(entitlements.storagePerHostMb)} storage`,
+    planStorageLine(entitlements),
     `${
       entitlements.bandwidthGb === UNLIMITED
         ? 'Unlimited'
@@ -941,7 +969,7 @@ function FocusedTierView(props: {
   currentTier: OrgPlan
   enterpriseOrg: boolean
   rungs: FocusedRung[]
-  interval: 'month' | 'year'
+  interval: 'month' | 'year' | 'yearMonthly'
   taglines: Record<OrgPlan, string>
   brand: string
   totalCount: number
@@ -955,6 +983,8 @@ function FocusedTierView(props: {
   subscribeToCurrent: boolean
   /** …and that offer is the page's one contained control. */
   subscribeToCurrentHighlighted: boolean
+  /** A different way to pay for the current plan; see `changeTermLabel`. */
+  changeTermLabel: string | null
   onSelect: (plan: OrgPlan) => void
   onCompare: () => void
 }) {
@@ -970,6 +1000,7 @@ function FocusedTierView(props: {
     planWithoutSubscription,
     subscribeToCurrent,
     subscribeToCurrentHighlighted,
+    changeTermLabel,
     onSelect,
     onCompare,
   } = props
@@ -980,12 +1011,22 @@ function FocusedTierView(props: {
     videoUploads: useReleaseFlag('release_video_uploads').released,
   }
   const current = PLAN_ENTITLEMENTS[currentTier]
+  // `yearMonthly` (AGL-4286) pays the yearly rate, month by month.
+  // A plan not sold that way shows its yearly price instead.
   const price = (tier: OrgPlan) =>
-    interval === 'year'
+    interval === 'year' || interval === 'yearMonthly'
       ? PLAN_PRICING[tier].basePriceAnnualMonthlyUsd
       : PLAN_PRICING[tier].basePriceMonthlyUsd
-  const perMonth = (tier: OrgPlan) =>
-    interval === 'year' && tier !== 'free' ? '/month, billed yearly' : '/month'
+  const perMonth = (tier: OrgPlan) => {
+    const term = billingTermForPlan(tier, interval)
+    return tier === 'free'
+      ? '/month'
+      : term === 'year'
+        ? '/month, billed yearly'
+        : term === 'yearMonthly'
+          ? '/month for 12 months'
+          : '/month'
+  }
   const span = rungs.length ? Math.floor(12 / rungs.length) : 12
 
   return (
@@ -1107,6 +1148,16 @@ function FocusedTierView(props: {
                     onClick={() => onSelect(rung as OrgPlan)}
                   >
                     {`Start your ${label} subscription`}
+                  </Button>
+                ) : role === 'current' && changeTermLabel && rung !== 'enterprise' ? (
+                  // The same plan, paid for another way (AGL-4286). Quiet, as
+                  // every control that is not an upgrade is here.
+                  <Button
+                    fullWidth
+                    variant="outlined"
+                    onClick={() => onSelect(rung as OrgPlan)}
+                  >
+                    {changeTermLabel}
                   </Button>
                 ) : role === 'higher' ? (
                   <Button
@@ -1491,7 +1542,7 @@ function PlanCardBody({
           do not back. The entitlement stays as an internal
           signal. */}
       <Typography variant="body2">
-        {`${mbLabel(entitlements.storagePerHostMb)} storage`}
+        {planStorageLine(entitlements)}
       </Typography>
       <Typography variant="body2">
         {`${
@@ -1710,6 +1761,7 @@ export function BillingPlanCardsComponent(props: BillingPlanCardsProps) {
     subscriptionActive = false,
     planWithoutSubscription = false,
     subscribeCollectsNotice = null,
+    changeTermLabel = null,
     highlight,
     onSelect,
   } = props
@@ -1852,6 +1904,7 @@ export function BillingPlanCardsComponent(props: BillingPlanCardsProps) {
           planWithoutSubscription={noSelfServeRouteDown}
           subscribeToCurrent={subscribeToCurrent}
           subscribeToCurrentHighlighted={subscribeToCurrentHighlighted}
+          changeTermLabel={changeTermLabel}
           onSelect={onSelect}
           onCompare={() => setCompareAll(true)}
         />
@@ -1967,15 +2020,19 @@ export function BillingPlanCardsComponent(props: BillingPlanCardsProps) {
                 >
                   <Typography variant="h4" component="span">
                     {`$${
-                      interval === 'year'
+                      interval === 'year' || interval === 'yearMonthly'
                         ? pricing.basePriceAnnualMonthlyUsd
                         : pricing.basePriceMonthlyUsd
                     }`}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    {interval === 'year' && tier !== 'free'
-                      ? '/month, billed yearly'
-                      : '/month'}
+                    {tier === 'free'
+                      ? '/month'
+                      : billingTermForPlan(tier, interval) === 'year'
+                        ? '/month, billed yearly'
+                        : billingTermForPlan(tier, interval) === 'yearMonthly'
+                          ? '/month for 12 months'
+                          : '/month'}
                   </Typography>
                 </Stack>
                 <Typography
@@ -2093,6 +2150,17 @@ export function BillingPlanCardsComponent(props: BillingPlanCardsProps) {
                       sx={{ mb: 1.5 }}
                     >
                       {`Start your ${PLAN_LABELS[tier]} subscription`}
+                    </Button>
+                  ) : changeTermLabel ? (
+                    // The same plan, paid for another way (AGL-4286).
+                    <Button
+                      fullWidth
+                      size="small"
+                      variant="outlined"
+                      onClick={() => onSelect(tier)}
+                      sx={{ mb: 1.5 }}
+                    >
+                      {changeTermLabel}
                     </Button>
                   ) : (
                     <Button fullWidth size="small" disabled sx={{ mb: 1.5 }}>

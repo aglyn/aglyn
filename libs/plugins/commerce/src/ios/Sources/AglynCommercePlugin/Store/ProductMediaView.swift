@@ -251,7 +251,7 @@ struct ProductMediaScreen: View {
     } header: {
       Text("Digital delivery")
     } footer: {
-      Text("Attempts per order. Buyers always download the current files — uploading a new version re-delivers to everyone.")
+      Text("Attempts per file, per order. Buyers always download the current files — uploading a new version re-delivers to everyone.")
     }
     Section {
       ForEach(draft.videos) { video in

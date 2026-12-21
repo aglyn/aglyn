@@ -75,8 +75,8 @@ internal fun ProductUpdatesAsk(context: NativePluginContext) {
       }
       due = false
       said = when (decision) {
-        "granted" -> "You will hear about product updates from $brand." to StatusTone.SUCCESS
-        "declined" -> "Noted — no product updates." to StatusTone.INFO
+        "granted" -> "You will hear about product updates and marketing offers from $brand." to StatusTone.SUCCESS
+        "declined" -> "Noted — no product updates or marketing offers." to StatusTone.INFO
         else -> null
       }
     }
@@ -91,7 +91,7 @@ internal fun ProductUpdatesAsk(context: NativePluginContext) {
   ) {
     Column(Modifier.padding(space(1.5f)), verticalArrangement = Arrangement.spacedBy(space(1f))) {
       Row(verticalAlignment = Alignment.Top) {
-        Text("Want product updates from $brand?", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        Text("Want product updates and marketing offers from $brand?", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
         IconButton(onClick = { answer("dismissed") }, enabled = busy == null, modifier = Modifier.testTag("product-updates-not-now")) {
           Icon(AglynIcons.named("close"), contentDescription = "Not now")
         }

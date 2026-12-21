@@ -25,25 +25,31 @@
  * marketing CTAs and the upgrade proposal already speak — so it works without
  * any record at all.
  *
- * The RECORD is for two things the URL cannot carry honestly:
+ * The RECORD is for what the URL cannot carry honestly: the chosen domain
+ * and its price, which the Billing page shows as a line of its own and the
+ * owner then buys on the site's Custom Domain page, and a build fee
+ * (AGL-4244). Read from the record, never from the URL, so an edited link
+ * cannot show a name or a price nobody quoted. The staff member who minted it
+ * is named on the `billing.bundle-link-minted` audit row; the link is for one
+ * workspace and its domain line lives 24 hours.
  *
- * - the chosen domain and its price, which the Billing page shows as a line
- *   of its own and the owner then buys on the site's Custom Domain page. Read
- *   from the record, never from the URL, so an edited link cannot show a name
- *   or a price nobody quoted.
- * - the staff accountability that lets the link stand in for the domains
- *   plugin's 72-hour paid-invoice gate, once (Zach, 2026-10-19). A staff
- *   member met the owner and is named on the `billing.bundle-link-minted`
- *   audit row; the link is for one workspace, lives 24 hours and is spent by
- *   the first purchase it pre-clears. The plugin asks through
- *   `core.purchase-gate-preclearance` and never reads this collection.
+ * Links minted before AGL-4313 also stood in for the domains plugin's
+ * 72-hour paid-invoice gate, once (`preclearsDomainGate`, `usedAt`). That
+ * gate is gone, so nothing reads or spends them that way any more; a link a
+ * purchase spent back then (`usedAt` set) still reads as no longer live.
  *
  * Documents live in the top-level `bundleLinks` collection, keyed by an
  * unguessable id and carrying the workspace. Only the Admin SDK reads or
  * writes them; the rules deny every client, staff included.
  */
 
-import type { OrgPlan } from '@aglyn/aglyn/server'
+import type { OrgBuildFee, OrgPlan } from '@aglyn/aglyn/server'
+import {
+  BUILD_FEE_PAYING_WORKSPACE_REFUSAL,
+  buildFeeIsDue,
+  normalizeBuildFee,
+  readBuildFee,
+} from '@aglyn/aglyn/app-utils/build-fee'
 import {
   fitBundleAddonsToPlan,
   normalizeBundleDomain,
@@ -63,17 +69,13 @@ import {
   ORG_BILLING_DOC_ID,
   ORG_BILLING_SUBCOLLECTION,
 } from '@aglyn/aglyn/app-utils/org-billing-doc'
-import type {
-  PurchaseGatePreclearance,
-  PurchaseGatePreclearanceInput,
-} from '@aglyn/aglyn/plugin-manager/purchase-gate-preclearance'
 import { FieldValue } from 'firebase-admin/firestore'
 import { setAdminAudit } from './admin-audit-write'
 import firebaseAdmin from './firebase-admin'
 
 export const BUNDLE_LINKS_COLLECTION = 'bundleLinks'
 
-/** How long a link pre-clears, from its minting. */
+/** How long a link's domain line lives, from its minting. */
 export const BUNDLE_LINK_TTL_MS = 24 * 60 * 60 * 1000
 
 /** The query param that names the record, on a link that carries a domain. */
@@ -109,19 +111,27 @@ export interface BundleLinkDoc {
   workspaceId: string
   createdAt: number
   expiresAt: number
-  /** When a purchase spent the link's preclearance; null until then. */
+  /**
+   * When a purchase spent the link's payment-gate preclearance, on a link
+   * minted before AGL-4313; null on every link minted since.
+   */
   usedAt: number | null
-  /** Which gate the purchase that spent it waived. */
+  /** Which gate the purchase that spent it waived (pre-AGL-4313 links). */
   usedFor?: string
-  /** A staff-minted link stands in for the domains plugin's invoice-age gate, once. */
-  preclearsDomainGate: true
   intent: {
     plan: OrgPlan
     addons?: BundleAddons
-    interval?: 'month' | 'year'
+    interval?: 'month' | 'year' | 'yearMonthly'
     coupon?: string
   }
   domain?: BundleLinkDomain
+  /**
+   * A one-time website build fee (AGL-4244), charged on the first invoice of
+   * the subscription the link starts. Unlike the domain gate, it does not
+   * lapse with the link's 24 hours: the owner owes it until it is paid, and
+   * paying it marks every fee the workspace's links carry as paid.
+   */
+  buildFee?: OrgBuildFee
 }
 
 /** A mint refused before anything was written. */
@@ -149,6 +159,8 @@ export interface MintBundleLinkOptions {
    * AGL-4144 (`ai:<blocks>` in `addons`), so a link naming a tier is refused.
    */
   aiTier?: unknown
+  /** A one-time website build fee, `{ amountCents, label }`; optional (AGL-4244). */
+  buildFee?: unknown
   /** The chosen domain, quoted from the registrar's search; optional. */
   domain?: {
     name?: unknown
@@ -166,6 +178,7 @@ export interface MintedBundleLink {
   expiresAt: number
   intent: BundleLinkDoc['intent']
   domain: BundleLinkDomain | null
+  buildFee: OrgBuildFee | null
   /** Add-ons asked for that the plan does not sell, left off the link. */
   droppedAddons: Array<AddonKind | string>
 }
@@ -207,6 +220,9 @@ export async function mintBundleLink(options: MintBundleLinkOptions): Promise<Mi
     coupon: options.coupon,
   })
   const intent: BundleLinkDoc['intent'] = { plan, ...bundle }
+  const checkedFee = normalizeBuildFee(options.buildFee as never)
+  if ('error' in checkedFee) throw new BundleLinkError(checkedFee.error)
+  const buildFee = checkedFee.fee
 
   const db = firestore()
   const orgRef = db.collection('orgs').doc(orgId)
@@ -224,7 +240,9 @@ export async function mintBundleLink(options: MintBundleLinkOptions): Promise<Mi
     orgSnapshot.get('billingStatus')
   if (isLiveSubscriptionStatus(status)) {
     throw new BundleLinkError(
-      'This workspace already has a live subscription; change its plan from Billing instead',
+      buildFee
+        ? BUILD_FEE_PAYING_WORKSPACE_REFUSAL
+        : 'This workspace already has a live subscription; change its plan from Billing instead',
       409,
     )
   }
@@ -257,9 +275,9 @@ export async function mintBundleLink(options: MintBundleLinkOptions): Promise<Mi
     createdAt: now,
     expiresAt: now + BUNDLE_LINK_TTL_MS,
     usedAt: null,
-    preclearsDomainGate: true,
     intent,
     ...(domain ? { domain } : {}),
+    ...(buildFee ? { buildFee } : {}),
   }
   const batch = db.batch()
   batch.set(ref, doc)
@@ -272,84 +290,42 @@ export async function mintBundleLink(options: MintBundleLinkOptions): Promise<Mi
       bundleLinkId: ref.id,
       intent,
       domain,
+      buildFee,
       expiresAt: doc.expiresAt,
-      preclearsDomainGate: true,
     },
     at: FieldValue.serverTimestamp(),
   })
   await batch.commit()
 
   const path = onboardingDestination(slug, upgradeProposalIntent(intent))
-  const url = `${origin}${path}${domain ? `&${BUNDLE_LINK_PARAM}=${ref.id}` : ''}`
+  // The record's id rides the link whenever the record holds something the
+  // URL cannot carry honestly: a domain, or a build fee (AGL-4244).
+  const url = `${origin}${path}${domain || buildFee ? `&${BUNDLE_LINK_PARAM}=${ref.id}` : ''}`
   return {
     id: ref.id,
     url,
     expiresAt: doc.expiresAt,
     intent,
     domain,
+    buildFee,
     droppedAddons: [...parsed.dropped, ...fitted.notSold],
   }
 }
 
-/** Whether a stored link still pre-clears: unused, unexpired, and flagged. */
+/** Whether a stored link's domain line still shows: unspent and unexpired. */
 export function bundleLinkIsLive(doc: Partial<BundleLinkDoc> | undefined, now: number): boolean {
   return (
     !!doc &&
-    doc.preclearsDomainGate === true &&
     (doc.usedAt === null || doc.usedAt === undefined) &&
     typeof doc.expiresAt === 'number' &&
     doc.expiresAt > now
   )
 }
 
-/**
- * The workspace's live link, or null. Read by the workspace alone (a
- * single-field equality, no composite index) and narrowed here: a workspace
- * holds a handful of links at most, each gone in a day.
- */
-async function liveLinkFor(orgId: string, now: number): Promise<{ id: string } | null> {
-  const snapshot = await firestore()
-    .collection(BUNDLE_LINKS_COLLECTION)
-    .where('workspaceId', '==', orgId)
-    .limit(50)
-    .get()
-  const live = snapshot.docs
-    .filter((doc) => bundleLinkIsLive(doc.data() as Partial<BundleLinkDoc>, now))
-    .sort((a, b) => Number(b.get('createdAt') ?? 0) - Number(a.get('createdAt') ?? 0))
-  return live[0] ? { id: live[0].id } : null
-}
-
-/**
- * The bundle links' answer to `core.purchase-gate-preclearance`.
- *
- * `check` reads only. `consume` marks the link used in a transaction that
- * writes only when nothing has, so two purchases racing on one link spend it
- * once: the second reads `usedAt` set and answers false.
- */
-export function bundleLinkPreclearance(options: { now?: () => number } = {}): PurchaseGatePreclearance {
-  const clock = options.now ?? (() => Date.now())
-  return {
-    async check(input: PurchaseGatePreclearanceInput) {
-      const orgId = String(input?.orgId ?? '').trim()
-      if (!orgId || input?.gate !== 'domain-payment-history') return null
-      const live = await liveLinkFor(orgId, clock())
-      return live ? { preclearanceId: live.id } : null
-    },
-    async consume(preclearanceId: string) {
-      const id = String(preclearanceId ?? '').trim()
-      if (!id || id.includes('/')) return false
-      const db = firestore()
-      const ref = db.collection(BUNDLE_LINKS_COLLECTION).doc(id)
-      return db.runTransaction(async (tx) => {
-        const snapshot = await tx.get(ref)
-        if (!snapshot.exists) return false
-        const now = clock()
-        if (!bundleLinkIsLive(snapshot.data() as Partial<BundleLinkDoc>, now)) return false
-        tx.update(ref, { usedAt: now, usedFor: 'domain-payment-history' })
-        return true
-      })
-    },
-  }
+/** A link's build fee as Billing shows it, while it is still due (AGL-4244). */
+export interface BundleLinkBuildFeeLine {
+  amountCents: number
+  label: string
 }
 
 export interface BundleLinkDomainLine {
@@ -371,21 +347,33 @@ export async function readBundleLinkDomain(
   orgId: string,
   linkId: string,
   now: number = Date.now(),
-): Promise<{ domain: BundleLinkDomainLine | null; available: boolean }> {
+): Promise<{
+  domain: BundleLinkDomainLine | null
+  available: boolean
+  /** Present only while the link's build fee is due (AGL-4244). */
+  buildFee?: BundleLinkBuildFeeLine
+}> {
   const available = domainsRegistrarConfigured()
   const id = String(linkId ?? '').trim()
   if (!orgId || !id || id.includes('/')) return { domain: null, available }
   const db = firestore()
   const snapshot = await db.collection(BUNDLE_LINKS_COLLECTION).doc(id).get()
   const doc = snapshot.data() as Partial<BundleLinkDoc> | undefined
-  if (!snapshot.exists || doc?.workspaceId !== orgId || !doc?.domain) {
+  if (!snapshot.exists || doc?.workspaceId !== orgId) {
     return { domain: null, available }
   }
-  if (!bundleLinkIsLive(doc, now)) return { domain: null, available }
+  // The fee is owed until it is paid, whether or not the link's 24 hours
+  // have run (AGL-4244); a paid one is no longer shown as due.
+  const fee = readBuildFee(doc.buildFee)
+  const feePart = buildFeeIsDue(fee)
+    ? { buildFee: { amountCents: fee.amountCents, label: fee.label } }
+    : {}
+  if (!doc.domain || !bundleLinkIsLive(doc, now)) return { domain: null, available, ...feePart }
   const host = await db.collection('hosts').doc(doc.domain.hostId).get()
-  if (!host.exists || host.get('orgId') !== orgId) return { domain: null, available }
+  if (!host.exists || host.get('orgId') !== orgId) return { domain: null, available, ...feePart }
   return {
     available,
+    ...feePart,
     domain: {
       name: doc.domain.name,
       firstYearCents: doc.domain.firstYearCents,

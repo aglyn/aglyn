@@ -38,7 +38,7 @@
  * never installs the store must still send.
  *=========================================*/
 
-import { linkReputationSignals } from './link-reputation'
+import { linkReputationSignals, resolveShortLinks } from './link-reputation'
 import {
   linkUrlsIn,
   type PhishingScreenSignal,
@@ -163,6 +163,11 @@ export async function screenTenantMessage(
 ): Promise<TenantMessageScreenRefusal | null> {
   const { workspace } = input
   if (!workspace?.hostId) return null
+  const links = linkUrlsIn([input.subject, ...input.bodies].filter(Boolean).join('\n'))
+  // Where each public-shortener link lands (AGL-4270), so the screen and
+  // the lookup read the host the reader really reaches. Nothing installed,
+  // no shortened link or no answer: nothing resolved.
+  const resolvedLinks = await resolveShortLinks(links)
   const verdict = screenOutboundEmail({
     subject: input.subject,
     fromName: input.fromName ?? null,
@@ -171,15 +176,15 @@ export async function screenTenantMessage(
     bodies: input.bodies,
     ownNames: workspace.ownNames,
     ownDomains: workspace.ownDomains,
+    resolvedLinks,
   })
   // Every foreign link the message carries, against the reputation list
   // (AGL-3451): its host, and in 'url' mode its address (AGL-3459). A
   // listing is a strong signal; a lookup that fails is none. Nothing
   // installed looks nothing up.
-  const reputation = await linkReputationSignals(
-    linkUrlsIn([input.subject, ...input.bodies].filter(Boolean).join('\n')),
-    { ownDomains: workspace.ownDomains },
-  )
+  const reputation = await linkReputationSignals([...links, ...Object.values(resolvedLinks)], {
+    ownDomains: workspace.ownDomains,
+  })
   const holding = signalsThatHold([...verdict.signals, ...reputation], {
     ageDays: workspace.ageDays,
     owed: input.owed === true,

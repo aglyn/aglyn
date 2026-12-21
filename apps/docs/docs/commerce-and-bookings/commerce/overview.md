@@ -4,6 +4,8 @@ title: Commerce
 description: Sell physical, digital, and service products with a full catalog, orders pipeline, shipping, taxes, and your own Stripe account.
 ---
 
+import { PdfGuideCard } from '@site/src/components/PdfGuides';
+
 # Commerce
 
 Aglyn commerce sells from **your own Stripe account**: buyers pay you
@@ -27,8 +29,8 @@ sequenceDiagram
 ```
 
 :::info Plan availability
-**Paid**. Starter sells up to 100 products (2% physical / 5% digital fee).
-Pro has no product limit and a lower fee: 0.5% on physical goods and 3% on digital
+**Paid**. Starter sells up to 100 products (1% physical / 3% digital and service fee).
+Pro has no product limit and a lower fee: no fee on physical goods and 1% on digital
 and service products. Custom carries no platform fee.
 :::
 
@@ -67,7 +69,12 @@ and **View payouts in Stripe** opens the Express dashboard. The kind of account
 can't be changed once it is created.
 :::
 
+Moving a store from Shopify, Wix or Squarespace? See
+[Switching to Aglyn](../../guides/switching-to-aglyn/before-you-switch.md).
+
 ![The products hub](/img/commerce/products-page.png)
+
+<PdfGuideCard guide="payments-and-sales-tax" />
 
 ## Products hub
 
@@ -150,18 +157,21 @@ Without locations, every variant has a single stock count. How many locations
 you can add depends on your plan; the card says when you reach the limit.
 
 1. Type a name under **New location** and select **Add**. The first location
-   you add becomes the **Default**; **Make default** on another row moves it.
-2. Select **Add address** on a row to give the location its postal address.
+   you add becomes the **Default**; **Make default** in another row's ⋮ menu
+   moves it.
+2. Click a location's row, or choose **Add address** in its ⋮ menu, to give
+   the location its postal address.
    Shipping labels use it as the address parcels ship from (see
    [Where parcels ship from](./shipping.md#where-parcels-ship-from)), and
    buyers who pick up are sent there.
-3. Optionally select **Pickup** on a row to let buyers collect orders there,
+3. Optionally choose **Pickup** in a row's ⋮ menu to let buyers collect orders there,
    with pickup hours and arrival instructions — see
    [Set up pickup](./pickup-and-local-delivery.md#set-up-pickup).
 4. In the products hub, enter each variant's stock for each location.
 
 POS registers sell from the location you give them, so a sale at the till takes
-stock from that location. **Remove** deletes a location after you confirm.
+stock from that location. **Remove**, in the row's ⋮ menu, deletes a location
+after you confirm.
 
 ### Reserved stock {#reserved-stock}
 
@@ -601,6 +611,26 @@ The **Taxes** card, on **Products → Taxes**, decides how your store charges
 sales tax: rates you enter, Stripe Tax, or none at all. Checkout stays off until you choose an option and save, so no order
 is taken that cannot be taxed correctly.
 
+You can answer it before your first sale in three places:
+
+- **Create site** asks **Do you charge sales tax?** when you make a site. **No** saves
+  **Don't collect sales tax**, **A fixed rate** saves **Manual rates** with your rate for
+  your country (and state), and **Stripe Tax** saves **Stripe Tax (automatic)**. Leave it,
+  and you decide here later.
+- The register, in the console and in the Aglyn POS app, shows **This store has not set up
+  sales tax yet, so the register can’t take a sale.** above **Charge** until you decide.
+  A person who may change the store's settings (the **Edit the site** permission) gets
+  **Decide sales tax**, which opens this card; everyone else is asked to fetch the store
+  owner. It goes away once you save.
+- **Card readers** in the Aglyn POS app lists **Sales tax** under **This store**:
+  **Ready** once the register can sell under your choice, **Needed** before, with the
+  same **Decide sales tax**.
+
+The register can't calculate **Stripe Tax (automatic)** for an in-person sale, and
+**Manual rates** need the origin country. With either of those unfinished, the register
+and **Card readers** show the register's own reason in place of the first sentence, so
+you know before a sale is refused.
+
 1. Choose the **Calculation**:
    - **Manual rates** — you enter the rates.
    - **Stripe Tax (automatic)** — Stripe works out the tax for each buyer's
@@ -723,10 +753,13 @@ Two things the figures do not yet include, both stated on the card itself:
 
 ### Destination coverage
 
-Checkout collects a shipping address for six countries — **United States,
-Canada, United Kingdom, Australia, Germany and France** — and charges the
-rate that destination resolves to. It will not charge a rate belonging to
-another zone, so the zones you save decide what checkout can do:
+Checkout collects a shipping address in **the countries your zones name**.
+A rest-of-world zone opens it to every country Stripe can ship to, New
+Zealand and Ireland included. A store that has set up no shipping collects an
+address for the United States, Canada, United Kingdom, Australia, Germany and
+France, as before. Checkout charges the rate that destination resolves to and
+never a rate belonging to another zone, so the zones you save decide what
+checkout can do:
 
 - **A destination no rate reaches is refused.** The shopper is told the store
   does not ship there, rather than being posted a parcel you priced nothing
@@ -780,7 +813,9 @@ link and the receipt footer.
    [The product page template](../../guides/commerce-end-to-end.md#the-product-page-template).
 2. Choose the **Collection page template**, a page with a **Product grid**,
    rendered at `/collections/{slug}`.
-3. Leave **Currency** at USD; charges settle in USD.
+3. Leave **Currency** at USD; charges settle in USD. To show and charge
+   prices in other currencies too, use the **Currencies** card beside it: see
+   [Sell in other currencies](./currencies.md).
 4. Turn on **Allow guest checkout** to let buyers pay without an account.
 5. Optionally enter a **Terms URL**, linked from checkout, and a **Receipt
    footer**.
@@ -788,6 +823,27 @@ link and the receipt footer.
 
 Taxes and shipping have their own pages, **Taxes** and **Shipping & delivery**. Store password and maintenance mode
 live under Site Protection.
+
+### Pause online orders {#pause-online-orders}
+
+Need a break from online sales, for a holiday, a busy season or while you
+restock? Turn on **Pause online orders** in the **Online orders** card, on
+**Products → Checkout**.
+
+While orders are paused:
+
+- Your products, prices and choices stay on your site, and your product grids,
+  collections and search still show them.
+- **Add to cart**, **Buy now** and **Subscribe** are turned off, and each product
+  page says online orders are paused. When a product offers a free mockup, the
+  mockup button becomes the main way to reach you; otherwise the page asks
+  customers to contact you.
+- Customers can't check out a cart or book a stay online.
+- In-person sales on your registers, the kiosk and the point-of-sale apps,
+  invoices, quotes and their pay links, and orders you create yourself all keep
+  working.
+
+Turn the switch off to take online orders again. Your site updates right away.
 
 ## Discounts and coupons {#discounts-and-coupons}
 
@@ -830,9 +886,19 @@ Storefront events such as `view_item`
 and `add_to_cart` also go to your site's Google Analytics when it is connected.
 The [Storefront sales tax](#storefront-sales-tax) card sits beside it.
 
+## Step-by-step setup guides
+
+Start to finish, each with a free PDF to print or send to whoever sets it up:
+
+- [Set up payments and sales tax](turn-on-payments-and-sales-tax.md)
+- [Send quotes and proofs customers pay online](send-quotes-and-proofs.md)
+- [Set up your POS and card readers](point-of-sale-and-card-readers.md)
+- [Send your sales to QuickBooks Online](send-your-sales-to-quickbooks.md)
+
 ## Related
 
 - [Product catalog](catalog.md)
+- [Sell in other currencies](currencies.md)
 - [Use ShipStation with Aglyn](use-shipstation.md)
 - [Use ShippingEasy with Aglyn](use-shippingeasy.md)
 - [Use Pirate Ship with Aglyn](use-pirate-ship.md)

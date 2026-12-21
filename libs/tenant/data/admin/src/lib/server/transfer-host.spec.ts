@@ -124,6 +124,7 @@ function collectionRef(path: string, filters: Array<[string, string, any]> = [])
 const db = {
   collection: (name: string) => collectionRef(name),
   doc: (path: string) => docRef(path),
+  getAll: async (...refs: any[]) => Promise.all(refs.map((ref) => ref.get())),
   batch: () => {
     const ops: Array<() => Promise<void>> = []
     return {
@@ -202,8 +203,64 @@ jest.mock('@aglyn/aglyn/app-utils/dedicated-sending-domain', () => ({
   __esModule: true,
   holdsDedicatedSendingDomain: (org: any) => org?.dedicatedForSpec === true,
 }))
+/** The site's published trees, as the usage read hands them back. */
+let usage: { screens: unknown[]; layouts: unknown[]; components: unknown[] } = {
+  screens: [],
+  layouts: [],
+  components: [],
+}
+jest.mock('./live-page-usage', () => ({
+  __esModule: true,
+  readUsageSources: async () => ({ candidates: usage, truncated: false }),
+}))
+jest.mock('@aglyn/aglyn/app-utils/media-ref', () => ({ __esModule: true, MEDIA_CDN_ROUTE: '/api/media/cdn' }))
+jest.mock('./api-keys', () => ({ __esModule: true, API_KEYS_COLLECTION: 'apiKeys' }))
+jest.mock('./connector-oauth', () => ({ __esModule: true, CONNECTOR_GRANTS_COLLECTION: 'oauthGrants' }))
 
-import { HostTransferRefusedError, planHostTransfer, transferHost } from './transfer-host'
+/*
+ * A plugin's site-resource mover, standing in for the data plugin's (its own
+ * spec, `dataset-site-move.spec.ts`, holds the rules): what it was asked, in
+ * order, and what its preview answers.
+ */
+const moverCalls: string[] = []
+let movePreview: any = null
+let copyFails = false
+let noMovers = false
+jest.mock('@aglyn/aglyn/plugin-manager/plugin-site-resources', () => ({
+  __esModule: true,
+  previewPluginSiteResourceMoves: async (request: { orgId: string; hostId: string; toOrgId: string }) => {
+    moverCalls.push(`preview ${request.orgId}->${request.toOrgId} ${request.hostId}`)
+    if (noMovers) return []
+    return [{ pluginId: 'data', preview: movePreview }]
+  },
+  copyPluginSiteResources: async (request: { orgId: string; toOrgId: string }) => {
+    moverCalls.push(`copy ${request.orgId}->${request.toOrgId} hostOrg=${store.get('hosts/h1')?.['orgId']}`)
+    if (copyFails) throw new Error('copy failed')
+    return { data: 1 }
+  },
+  finishPluginSiteResourceMoves: async (request: { orgId: string; toOrgId: string }) => {
+    moverCalls.push(`finish ${request.orgId}->${request.toOrgId} hostOrg=${store.get('hosts/h1')?.['orgId']}`)
+  },
+  undoPluginSiteResourceMoves: async (request: { orgId: string; toOrgId: string }) => {
+    moverCalls.push(`undo ${request.orgId}->${request.toOrgId}`)
+  },
+}))
+
+import {
+  HostTransferRefusedError,
+  planHostTransfer,
+  transferHost,
+  workspaceMediaIdsNamed,
+} from './transfer-host'
+
+const emptyPreview = () => ({
+  noun: ['dataset', 'datasets'],
+  itemNoun: ['record', 'records'],
+  moving: [],
+  staying: [],
+  refusals: [],
+  notes: [],
+})
 
 const seed = (entries: Record<string, Doc>) => {
   for (const [path, data] of Object.entries(entries)) store.set(path, data)
@@ -213,6 +270,11 @@ beforeEach(() => {
   store.clear()
   calls.length = 0
   sweeps.length = 0
+  moverCalls.length = 0
+  movePreview = emptyPreview()
+  copyFails = false
+  noMovers = false
+  usage = { screens: [], layouts: [], components: [] }
   seed({
     'hosts/h1': { displayName: 'Harbor', subdomain: 'harbor', orgId: 'from', screens: { s1: '/' } },
     'hostIndex/h1': { orgId: 'from', subdomain: 'harbor' },
@@ -387,5 +449,125 @@ describe('transferring a site', () => {
     expect(store.get('orgs/to')?.['hosts']).toEqual({ h9: true, h1: true })
     expect(store.get('orgs/from')?.['hosts']).toEqual({ h1: true, h2: true })
     expect(calls).toEqual(['syncOrgAuthProjections to h1', 'syncHostProjectionForMembers to h1'])
+  })
+})
+
+describe('what moves with the site and what stays (AGL-4260)', () => {
+  it('says the site library moves, counted, ids and addresses intact', async () => {
+    seed({
+      'hosts/h1/media/a1': { fileName: 'hero.jpg' },
+      'hosts/h1/media/a2': { fileName: 'logo.png' },
+    })
+    const plan = await planHostTransfer({ hostId: 'h1', toOrgId: 'to' })
+    expect(plan.facts.siteMediaMoving).toBe(2)
+    expect(plan.moves.join(' ')).toMatch(/own media library: 2 file\(s\), same ids/)
+  })
+
+  it('names the workspace files the pages use, in every address form, and only the old organization’s', async () => {
+    usage = {
+      screens: [
+        { id: 's1', nodes: { a: { props: { src: 'media:org:from/w1@abc' } } } },
+        { id: 's2', nodes: { a: { props: { src: '/api/media/cdn/org:from:h1/w2?w=640' } } } },
+        { id: 's3', nodes: { a: { props: { src: 'media:org:elsewhere/w9' } } } },
+        { id: 's4', nodes: { a: { props: { src: 'media:h1/a1' } } } },
+      ],
+      layouts: [],
+      components: [],
+    }
+    seed({
+      'orgs/from/media/w1': { fileName: 'team.jpg', visibleTo: ['org'] },
+      'orgs/from/media/w2': { fileName: 'badge.svg', visibleTo: ['host:h1'] },
+    })
+    const plan = await planHostTransfer({ hostId: 'h1', toOrgId: 'to' })
+    expect(plan.facts.workspaceMediaUsed).toEqual([
+      { id: 'w2', name: 'badge.svg' },
+      { id: 'w1', name: 'team.jpg' },
+    ])
+    expect(plan.warnings.join(' ')).toMatch(/use 2 file\(s\) from the old organization’s workspace library, which stay there: badge\.svg, team\.jpg/)
+  })
+
+  it('reads a reference on the site document itself, its icon or share card', () => {
+    expect(
+      workspaceMediaIdsNamed('from', [{ seo: { image: 'https://app.aglyn.com/api/media/cdn/org:from/og1?w=1200' } }]),
+    ).toEqual(['og1'])
+    expect(workspaceMediaIdsNamed('from', [{ src: 'media:org:fromage/x1' }])).toEqual([])
+  })
+
+  it('lists the site-only datasets that move, with their records, and names what stays and the pages it empties', async () => {
+    movePreview = {
+      ...emptyPreview(),
+      moving: [{ id: 'ds1', name: 'Portfolio projects', items: 53 }],
+      staying: [
+        { id: 'ds2', name: 'Team', sharedWith: 'sites', pages: ['/about'] },
+        { id: 'ds3', name: 'Offices', sharedWith: 'sites', pages: [] },
+      ],
+    }
+    const plan = await planHostTransfer({ hostId: 'h1', toOrgId: 'to' })
+    expect(moverCalls).toEqual(['preview from->to h1'])
+    expect(plan.holds).toEqual([])
+    expect(plan.facts.siteResources).toEqual([
+      expect.objectContaining({ pluginId: 'data', moving: movePreview.moving, staying: movePreview.staying }),
+    ])
+    expect(plan.moves.join(' ')).toMatch(/1 dataset shared with this site alone, same ids and every record: Portfolio projects \(53 records\)/)
+    expect(plan.warnings).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/"Team" is shared with other sites too, so it stays .* 1 page on this site that use it render empty after the move: \/about/),
+        expect.stringMatching(/"Offices" .* No page on this site uses it\./),
+      ]),
+    )
+  })
+
+  it('holds the move on a plugin refusal, and when no plugin could answer', async () => {
+    movePreview = { ...emptyPreview(), refusals: ['The destination already has a dataset with that id.'] }
+    const refused = await planHostTransfer({ hostId: 'h1', toOrgId: 'to' })
+    expect(refused.holds.map((hold) => hold.code)).toEqual(['resource-conflict'])
+    movePreview = null
+    const unread = await planHostTransfer({ hostId: 'h1', toOrgId: 'to' })
+    expect(unread.holds.map((hold) => hold.code)).toEqual(['resource-unknown'])
+    movePreview = emptyPreview()
+    noMovers = true
+    const unloaded = await planHostTransfer({ hostId: 'h1', toOrgId: 'to' })
+    expect(unloaded.holds.map((hold) => hold.code)).toEqual(['resource-unknown'])
+  })
+
+  it('says the site’s import jobs and the old organization’s keys and connections stay', async () => {
+    seed({
+      'orgs/from/transferJobs/j1': { hostId: 'h1' },
+      'orgs/from/transferJobs/j2': { hostId: 'h2' },
+      'apiKeys/k1': { orgId: 'from', revokedAt: null },
+      'apiKeys/k2': { orgId: 'from', revokedAt: 'gone' },
+      'oauthGrants/g1': { orgId: 'from' },
+      'oauthGrants/g2': { orgId: 'other' },
+    })
+    const plan = await planHostTransfer({ hostId: 'h1', toOrgId: 'to' })
+    expect(plan.facts.importJobsStaying).toBe(1)
+    expect(plan.facts.connectionsStaying).toBe(2)
+  })
+
+  it('copies before the flip and finishes after it', async () => {
+    await transferHost({ hostId: 'h1', toOrgId: 'to' })
+    expect(moverCalls.slice(-2)).toEqual(['copy from->to hostOrg=from', 'finish from->to hostOrg=to'])
+  })
+
+  it('a failed copy leaves the site where it was', async () => {
+    copyFails = true
+    await expect(transferHost({ hostId: 'h1', toOrgId: 'to' })).rejects.toThrow('copy failed')
+    expect(store.get('hosts/h1')?.['orgId']).toBe('from')
+    expect(store.get('orgs/to')?.['hosts']).toEqual({ h9: true })
+    expect(moverCalls.some((call) => call.startsWith('finish'))).toBe(false)
+  })
+
+  it('a flip that does not land undoes the copies', async () => {
+    const original = db.runTransaction
+    db.runTransaction = async () => {
+      throw new Error('contention')
+    }
+    try {
+      await expect(transferHost({ hostId: 'h1', toOrgId: 'to' })).rejects.toThrow('contention')
+    } finally {
+      db.runTransaction = original
+    }
+    expect(moverCalls.slice(-2)).toEqual(['copy from->to hostOrg=from', 'undo from->to'])
+    expect(store.get('hosts/h1')?.['orgId']).toBe('from')
   })
 })

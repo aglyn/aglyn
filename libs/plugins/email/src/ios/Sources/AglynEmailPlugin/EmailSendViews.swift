@@ -52,12 +52,15 @@ struct EmailsScreen: View {
   let context: NativePluginContext
   var initial: String?
   var composeCampaign: String?
+  /// Opened from one email's edit address (`/emails/messages/{id}/edit`): that email opens on its composer.
+  var editInitial = false
   @State private var list = LiveQueryList(pageSize: emailsPageSize, map: emailSend)
   @State private var role = SiteRoleModel()
   @State private var status = "all"
   @State private var searchText = ""
   @State private var search = ""
   @State private var selection: String?
+  @State private var pushed: String?
   @State private var composing = false
 
   var body: some View {
@@ -67,13 +70,23 @@ struct EmailsScreen: View {
           listPane(selectable: true)
         } detail: {
           if let selection, let orgID = context.orgID, let hostID = context.hostID {
-            EmailDetail(context: context, orgID: orgID, hostID: hostID, sendID: selection, canSend: role.canSend).id(selection)
+            EmailDetail(
+              context: context, orgID: orgID, hostID: hostID, sendID: selection, canSend: role.canSend,
+              startEditing: editInitial && selection == initial
+            ).id(selection)
           } else {
             AglynSelectionPlaceholder("No email selected", systemImage: "envelope")
           }
         }
       } else {
         listPane(selectable: false)
+          // One email's address on a phone opens that email over the list, as a tap on its row does.
+          .aglynPushDestination(item: $pushed) { id in
+            if let orgID = context.orgID, let hostID = context.hostID {
+              EmailDetail(context: context, orgID: orgID, hostID: hostID, sendID: id, canSend: role.canSend, startEditing: editInitial && id == initial)
+            }
+          }
+          .task(id: initial) { if pushed == nil, let initial { pushed = initial } }
       }
     }
     .navigationTitle("Emails")
@@ -173,6 +186,9 @@ struct EmailDetail: View {
   let hostID: String
   let sendID: String
   let canSend: Bool
+  /// Opened on its composer (the console's `/emails/messages/{id}/edit`), once the email is known to be one that can still change.
+  var startEditing = false
+  @State private var startedEditing = false
   @State private var doc = ObservedDocument()
   @State private var links = ObservedDocument()
   @State private var sheet: SendSheet?
@@ -286,6 +302,11 @@ struct EmailDetail: View {
     .navigationTitle(send.subject)
     .aglynScreenTitle(send.subject)
     .sheet(item: $sheet) { kind in sendSheet(kind, send) }
+    .task(id: send.canCompose) {
+      guard startEditing, !startedEditing, canSend else { return }
+      startedEditing = true
+      if send.canCompose { sheet = .edit }
+    }
   }
 
   private func upgrade() { context.navigate("core.billing.plans") }

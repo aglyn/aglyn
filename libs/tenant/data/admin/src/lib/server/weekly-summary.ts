@@ -24,6 +24,11 @@ import {
   INSIGHT_DIGESTS_FIELD,
   insightDigestSubscribed,
 } from '@aglyn/aglyn/app-utils/notifications'
+import {
+  digestLocalMonday,
+  resolveDigestSchedule,
+  weeklyDigestDue,
+} from '@aglyn/aglyn/app-utils/digest-schedule'
 import { liveCustomDomain, TENANT_APEX } from '@aglyn/aglyn/app-utils/host-naming'
 import { hostRoleFor } from '@aglyn/aglyn/app-utils/organizations'
 import {
@@ -209,6 +214,10 @@ export interface WeeklySummaryDeps {
 
 export interface WeeklySummaryOrgReport {
   skipped?: string
+  /** The weeks reported on in this call, each person's own (AGL-4308). */
+  weeks?: string[]
+  /** People whose Monday hour has not come yet. */
+  waiting?: number
   sites: number
   recipients: number
   sent: number
@@ -321,23 +330,32 @@ function emailsFor(
   ]
 }
 
+type WeeklySummaryPeriod = ReturnType<typeof weeklySummaryPeriod>
+
+/**
+ * One workspace in one call (AGL-4308): each person is told on THEIR Monday,
+ * once the hour they chose for their daily emails and notifications has come
+ * in their zone (6:00 AM until they choose), or any later day of their week
+ * if a run missed it. "Last week" is each person's own: the period is
+ * anchored on their local Monday, so the people due in one call are grouped
+ * by the week they are owed, and each group's figures are read once.
+ *
+ * The route runs hourly, so a person already told this week is stamped
+ * `done` on the week's marker and skipped before any figure is read: on most
+ * runs a workspace costs its roster and its people's documents, nothing more.
+ */
 async function summarizeOrg(
   deps: WeeklySummaryDeps,
   orgDoc: Snapshot,
-  period: ReturnType<typeof weeklySummaryPeriod>,
   overBudget: () => boolean,
 ): Promise<WeeklySummaryOrgReport> {
   const { firestore } = deps
-  const orgId = orgDoc.id
-  const org = (orgDoc.data() ?? {}) as Record<string, unknown>
+  const nowMs = deps.runAt.getTime()
   const report: WeeklySummaryOrgReport = { sites: 0, recipients: 0, sent: 0 }
-
-  const markerRef = orgDoc.ref.collection(WEEKLY_SUMMARY_MARKERS).doc(period.week)
-  const sentAlready = ((await markerRef.get()).get('sent') ?? {}) as Record<string, Record<string, unknown>>
 
   // Who could be told: owners and admins, and each site's own admins. Not
   // suspended, an account that may be mailed, the switch kept on.
-  const members = (await deps.orgMembers(orgId)).filter((member) => member.orgSuspended !== true)
+  const members = (await deps.orgMembers(orgDoc.id)).filter((member) => member.orgSuspended !== true)
   const isManager = (member: AglynOrgMember) => member.role === 'owner' || member.role === 'admin'
   const candidates = members.filter(
     (member) => isManager(member) || Object.values(member.hostAccess ?? {}).includes('admin'),
@@ -352,6 +370,74 @@ async function summarizeOrg(
   )
   report.recipients = recipients.length
   if (!recipients.length) return { ...report, skipped: 'summary-off' }
+
+  // Each person's own week, once their Monday hour has come.
+  const groups = new Map<string, { period: WeeklySummaryPeriod; members: AglynOrgMember[] }>()
+  let waiting = 0
+  for (const member of recipients) {
+    const schedule = resolveDigestSchedule(users.get(member.$id)?.data())
+    if (!weeklyDigestDue(nowMs, schedule)) {
+      waiting += 1
+      continue
+    }
+    const period = weeklySummaryPeriod(digestLocalMonday(nowMs, schedule))
+    const group = groups.get(period.week) ?? { period, members: [] }
+    group.members.push(member)
+    groups.set(period.week, group)
+  }
+  if (waiting) report.waiting = waiting
+  if (!groups.size) return { ...report, skipped: 'nobody-due' }
+
+  for (const week of [...groups.keys()].sort()) {
+    const { period, members: due } = groups.get(week) as {
+      period: WeeklySummaryPeriod
+      members: AglynOrgMember[]
+    }
+    const answer = await summarizeOrgWeek(deps, orgDoc, period, due, users, isManager, overBudget, report)
+    if (answer) return answer
+  }
+  if (!report.weeks?.length && !report.sent) return { ...report, skipped: report.skipped ?? 'already-sent' }
+  return report
+}
+
+/**
+ * One workspace's figures for one week, sent to the people `due` for it who
+ * have not been told yet. Answers a report to return early with (deferred),
+ * or `null` to carry on with the next week.
+ */
+async function summarizeOrgWeek(
+  deps: WeeklySummaryDeps,
+  orgDoc: Snapshot,
+  period: WeeklySummaryPeriod,
+  due: AglynOrgMember[],
+  users: Map<string, FirebaseFirestore.DocumentSnapshot>,
+  isManager: (member: AglynOrgMember) => boolean,
+  overBudget: () => boolean,
+  report: WeeklySummaryOrgReport,
+): Promise<WeeklySummaryOrgReport | null> {
+  const { firestore } = deps
+  const orgId = orgDoc.id
+  const org = (orgDoc.data() ?? {}) as Record<string, unknown>
+  const markerRef = orgDoc.ref.collection(WEEKLY_SUMMARY_MARKERS).doc(period.week)
+  const marker = await markerRef.get()
+  const sentAlready = (marker.get('sent') ?? {}) as Record<string, Record<string, unknown>>
+  const done = (marker.get('done') ?? {}) as Record<string, unknown>
+  const recipients = due.filter((member) => done[member.$id] !== true)
+  if (!recipients.length) return null
+  // A person is `done` once everything they are owed this week was sent (or
+  // there was nothing), so a later hourly run reads no figures for them.
+  const stampDone = async (people: AglynOrgMember[]) => {
+    if (deps.dryRun || !people.length) return
+    await markerRef.set(
+      {
+        week: period.week,
+        done: Object.fromEntries(people.map((member) => [member.$id, true])),
+        updatedAt: firebaseAdmin.firestore.FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    )
+  }
+  report.weeks = [...(report.weeks ?? []), period.week]
 
   // The busiest sites by last week's page views, ties by id.
   const hostPage = await firestore
@@ -401,7 +487,11 @@ async function summarizeOrg(
     { origin: deps.origin, orgSlug, host: null },
   )
   report.sites = sites.filter(({ site }) => weeklySummaryHasNews(site)).length
-  if (!report.sites && !workspace.length) return { ...report, skipped: 'nothing-to-report' }
+  if (!report.sites && !workspace.length) {
+    report.skipped = 'nothing-to-report'
+    await stampDone(recipients)
+    return null
+  }
 
   const branding = resolveBrandingProfile(org as never)
   const workspaceName = str(org['name']) || orgSlug || 'your workspace'
@@ -428,10 +518,18 @@ async function summarizeOrg(
     const owed = emailsFor(member, isManager(member), sites, workspace).filter(
       ({ key }) => !sentAlready[member.$id]?.[key],
     )
-    if (!owed.length) continue
+    if (!owed.length) {
+      await stampDone([member])
+      continue
+    }
+    let failedOne = false
     const subscribed = insightDigestSubscribed(users.get(member.$id)?.get(INSIGHT_DIGESTS_FIELD), orgId)
     const to = deps.dryRun ? '' : await deps.address(member, lookups)
-    if (!deps.dryRun && !to) continue
+    if (!deps.dryRun && !to) {
+      // No deliverable address: nothing later this week would change that.
+      await stampDone([member])
+      continue
+    }
     for (const { key, hostId, withWorkspace } of owed) {
       if (overBudget()) return { ...report, deferred: 'time' }
       const entry = hostId ? sites.find((site) => site.hostId === hostId) : null
@@ -486,10 +584,13 @@ async function summarizeOrg(
         return { ...report, deferred: 'rate' }
       } else {
         report.failed = (report.failed ?? 0) + 1
+        failedOne = true
       }
     }
+    // A failed send is asked again next hour; everything else is settled.
+    if (!failedOne) await stampDone([member])
   }
-  return report
+  return null
 }
 
 /** One chunk of the sweep: workspaces in id order after `cursor`. */
@@ -501,6 +602,8 @@ export async function runWeeklySummarySweep(
   const startedAt = Date.now()
   const budget = deps.budgetMs ?? WEEKLY_SUMMARY_RUN_BUDGET_MS
   const overBudget = () => Date.now() - startedAt > budget
+  // The week a Monday run in UTC reports on, for the response; each person's
+  // own week is decided per workspace (AGL-4308).
   const period = weeklySummaryPeriod(deps.runAt)
   const pageSize = Math.max(1, Math.min(Math.floor(options.limit ?? WEEKLY_SUMMARY_ORG_CHUNK), WEEKLY_SUMMARY_ORG_CHUNK))
   let query = firestore
@@ -529,7 +632,7 @@ export async function runWeeklySummarySweep(
       break
     }
     try {
-      const orgReport = await summarizeOrg(deps, orgDoc, period, overBudget)
+      const orgReport = await summarizeOrg(deps, orgDoc, overBudget)
       report.orgs[orgDoc.id] = orgReport
       report.sent += orgReport.sent
       if (orgReport.deferred) {

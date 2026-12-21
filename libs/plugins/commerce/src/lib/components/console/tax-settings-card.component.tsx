@@ -47,9 +47,41 @@ import {
   useHeldSave,
   useSeedEdits,
 } from '@aglyn/tenant-feature-instance/hooks/use-seed-edits'
+import {
+  refusedOnText,
+  StripeTaxReadinessPanel,
+  useStoreTaxReadiness,
+} from './stripe-tax-readiness.component'
+import { useTypedNumberText } from './use-typed-number-text'
 
 export interface TaxSettingsCardProps {
   hostId: string
+}
+
+/**
+ * The number a typed rate box holds (AGL-4311). Blank is `undefined`, and
+ * anything that is not plain digits with at most one dot is `NaN`, so a
+ * minus sign or a second dot is shown as a problem rather than read as
+ * something else.
+ */
+function parseRateText(text: string): number | undefined {
+  const trimmed = text.trim()
+  if (trimmed === '') return undefined
+  return /^\d*\.?\d*$/.test(trimmed) ? Number(trimmed) : NaN
+}
+
+/**
+ * Shown under a rate box whose number this card will not save (AGL-4311).
+ * Blank is fine: it is how a lodging or service rate is turned off. Above 100
+ * is a decimal-point typo (`825` for `8.25`), and Stripe refuses it, which
+ * stopped draft orders and checkout.
+ */
+function ratePctProblem(pct: unknown): string | null {
+  if (pct === undefined || pct === null) return null
+  const value = Number(pct)
+  return Number.isFinite(value) && value >= 0 && value <= CommerceModel.FLAT_TAX_MAX_PCT
+    ? null
+    : `Enter a rate between 0 and ${CommerceModel.FLAT_TAX_MAX_PCT}.`
 }
 
 /**
@@ -98,6 +130,17 @@ export function TaxSettingsCard(props: TaxSettingsCardProps) {
     storeStatus !== 'loading' && typeof store?.tax?.mode === 'string'
   const update = (patch: Partial<CommerceModel.TaxSettings>) =>
     form.edit(patch)
+  /**
+   * Whether the tax choice lets shoppers check out (AGL-4245): the store's own
+   * Stripe Tax, read live, and when a shopper was last turned away. Re-read
+   * when the saved mode changes, which also clears the owner's alert once the
+   * store is no longer blocked.
+   */
+  const savedMode = decided ? (store?.tax?.mode as string) : null
+  const readiness = useStoreTaxReadiness(hostId, savedMode)
+  const stripeTaxOff = Boolean(
+    readiness.data?.direct && readiness.data.stripeTax && !readiness.data.stripeTax.active,
+  )
   const updateRate = (
     index: number,
     patch: Partial<CommerceModel.TaxRate> | null,
@@ -113,32 +156,46 @@ export function TaxSettingsCard(props: TaxSettingsCardProps) {
    * A blank field clears the rate rather than storing `NaN`: clearing is how a
    * merchant turns the regime back off, and `Number('')` is 0 while
    * `Number(' ')` is also 0 — neither of which should ever reach the document
-   * as a "rate".
+   * as a "rate". Text that is not a number is held as `NaN` while on screen,
+   * and Save stays off until it is fixed (AGL-4311).
    */
   const updateFlat = (
     key: 'lodging' | 'service',
     patch: Partial<CommerceModel.FlatTaxRate>,
   ) => update({ [key]: { ...current[key], ...patch } })
-  const flatPctText = (key: 'lodging' | 'service') => {
-    const pct = current[key]?.pct
-    return pct === undefined || pct === null ? '' : String(pct)
-  }
   /**
-   * Shown under a typed rate this will NOT apply. Silence here would be the
-   * failure: `resolveFlatTaxCents` treats an out-of-range percentage as off,
-   * so a decimal-point typo would otherwise save cleanly and collect nothing.
+   * What was typed in each rate box, keyed `rate-<index>`, `lodging` or
+   * `service` (AGL-4311). The saved `pct` stays a number, so a box bound to
+   * it alone turned `8.` back into `8` on the next render, the dot vanished,
+   * and `8.25` arrived as `825`. The typed text is shown for as long as it
+   * still reads as the stored number; once the number changes some other
+   * way (a newer save, a removed row), the stored number shows instead.
    */
-  const flatPctProblem = (key: 'lodging' | 'service'): string | null => {
-    const raw = current[key]?.pct
-    if (raw === undefined || raw === null || String(raw) === '') return null
-    if (Number(raw) === 0) return null
-    return CommerceModel.isUsableFlatTaxPct(raw)
-      ? null
-      : `Enter a percentage between 0 and ${CommerceModel.FLAT_TAX_MAX_PCT}. ` +
-          'This rate is not being applied.'
+  const typedRates = useTypedNumberText()
+  const manualPct = (text: string) => parseRateText(text) ?? 0
+  const typeFlat = (key: 'lodging' | 'service', text: string) => {
+    typedRates.type(key, text)
+    // Blank clears the rate, which is how the regime is turned back off.
+    updateFlat(key, { pct: parseRateText(text) })
   }
+  // Only the manual rows on screen count: in the other modes they are hidden
+  // and could not be corrected.
+  const manualShown = current.mode !== 'none' && current.mode !== 'stripe'
+  const ratesInvalid =
+    (manualShown && (current.rates ?? []).some((rate) => ratePctProblem(rate.pct))) ||
+    Boolean(ratePctProblem(current.lodging?.pct)) ||
+    Boolean(ratePctProblem(current.service?.pct))
 
   const handleSave = useCallback(async () => {
+    // A rate Stripe would refuse never reaches the document (AGL-4311). Also
+    // here, not only on the button: a press held while checking saves later.
+    if (ratesInvalid) {
+      return void enqueueSnackbar(
+        `A tax rate is not between 0 and ${CommerceModel.FLAT_TAX_MAX_PCT}. ` +
+          'Fix it, then save again.',
+        { variant: 'warning', persist: false },
+      )
+    }
     /**
      * Refuse a save whose seed the server never confirmed (AGL-1358).
      *
@@ -175,7 +232,7 @@ export function TaxSettingsCard(props: TaxSettingsCardProps) {
     }
     form.settle(written)
     enqueueSnackbar('Tax settings saved', { variant: 'success', persist: false })
-  }, [current, form, firestore, hostId, enqueueSnackbar, storeStatus, storeFromCache, storeListen])
+  }, [current, form, firestore, hostId, enqueueSnackbar, storeStatus, storeFromCache, storeListen, ratesInvalid])
 
   // A press while Save is held is kept, and saves once confirmed (AGL-4047).
   const held = useHeldSave(handleSave, {
@@ -202,6 +259,9 @@ export function TaxSettingsCard(props: TaxSettingsCardProps) {
             {'Choose how this store handles sales tax and save. Until you ' +
               'do, checkout is turned off — we won’t take an order we can’t ' +
               'tax correctly.'}
+            {readiness.data?.blocked === 'tax-undecided' && refusedOnText(readiness.data.refusedAtMs)
+              ? ` ${refusedOnText(readiness.data.refusedAtMs)}`
+              : null}
           </Alert>
         )}
         <TextField
@@ -217,7 +277,11 @@ export function TaxSettingsCard(props: TaxSettingsCardProps) {
           sx={{ maxWidth: 280 }}
         >
           <MenuItem value="manual">{'Manual rates (below)'}</MenuItem>
-          <MenuItem value="stripe">{'Stripe Tax (automatic)'}</MenuItem>
+          <MenuItem value="stripe">
+            {stripeTaxOff
+              ? 'Stripe Tax (automatic): not on in Stripe yet'
+              : 'Stripe Tax (automatic)'}
+          </MenuItem>
           {/* An explicit decision, not an omission (AGL-1999) — the option a
               merchant under a nexus threshold, or selling non-taxable goods,
               needs in order to sell at all. */}
@@ -229,10 +293,11 @@ export function TaxSettingsCard(props: TaxSettingsCardProps) {
               'through — the decision is recorded, not the tax.'}
           </Typography>
         ) : current.mode === 'stripe' ? (
-          <Typography variant="body2" color="text.secondary">
-            {'Stripe Tax calculates per buyer location at checkout. ' +
-              'Activate Stripe Tax in your Stripe dashboard first.'}
-          </Typography>
+          <StripeTaxReadinessPanel
+            readiness={readiness}
+            savedMode={savedMode}
+            onChooseMode={(mode) => update({ mode })}
+          />
         ) : (
           <>
             <FormControlLabel
@@ -319,12 +384,15 @@ export function TaxSettingsCard(props: TaxSettingsCardProps) {
                 />
                 <TextField
                   label="%"
-                  value={rate.pct}
-                  onChange={(event) =>
-                    updateRate(index, { pct: Number(event.target.value) || 0 })
-                  }
+                  value={typedRates.show(`rate-${index}`, rate.pct, manualPct)}
+                  onChange={(event) => {
+                    typedRates.type(`rate-${index}`, event.target.value)
+                    updateRate(index, { pct: manualPct(event.target.value) })
+                  }}
                   size="small"
                   sx={{ width: 80 }}
+                  error={Boolean(ratePctProblem(rate.pct))}
+                  helperText={ratePctProblem(rate.pct)}
                   slotProps={{ htmlInput: { inputMode: 'decimal' } }}
                 />
                 <TextField
@@ -383,20 +451,13 @@ export function TaxSettingsCard(props: TaxSettingsCardProps) {
           <Stack direction="row" spacing={1}>
             <TextField
               label="Rate %"
-              value={flatPctText('lodging')}
-              onChange={(event) =>
-                updateFlat('lodging', {
-                  pct:
-                    event.target.value === ''
-                      ? undefined
-                      : Number(event.target.value),
-                })
-              }
+              value={typedRates.show('lodging', current.lodging?.pct, parseRateText)}
+              onChange={(event) => typeFlat('lodging', event.target.value)}
               size="small"
               sx={{ width: 110 }}
               placeholder="0"
-              error={Boolean(flatPctProblem('lodging'))}
-              helperText={flatPctProblem('lodging') ?? ' '}
+              error={Boolean(ratePctProblem(current.lodging?.pct))}
+              helperText={ratePctProblem(current.lodging?.pct) ?? ' '}
               slotProps={{ htmlInput: { inputMode: 'decimal' } }}
             />
             <TextField
@@ -460,20 +521,13 @@ export function TaxSettingsCard(props: TaxSettingsCardProps) {
           <Stack direction="row" spacing={1}>
             <TextField
               label="Rate %"
-              value={flatPctText('service')}
-              onChange={(event) =>
-                updateFlat('service', {
-                  pct:
-                    event.target.value === ''
-                      ? undefined
-                      : Number(event.target.value),
-                })
-              }
+              value={typedRates.show('service', current.service?.pct, parseRateText)}
+              onChange={(event) => typeFlat('service', event.target.value)}
               size="small"
               sx={{ width: 110 }}
               placeholder="0"
-              error={Boolean(flatPctProblem('service'))}
-              helperText={flatPctProblem('service') ?? ' '}
+              error={Boolean(ratePctProblem(current.service?.pct))}
+              helperText={ratePctProblem(current.service?.pct) ?? ' '}
               slotProps={{ htmlInput: { inputMode: 'decimal' } }}
             />
             <TextField
@@ -504,7 +558,12 @@ export function TaxSettingsCard(props: TaxSettingsCardProps) {
           // An undecided store saves the choice on screen as it stands. The
           // select fires no change for the option already shown, so waiting
           // for an edit left "Manual rates" unsaveable and checkout off.
-          disabled={storeStatus === 'loading' || (decided && !form.dirty) || held.saving}
+          disabled={
+            storeStatus === 'loading' ||
+            (decided && !form.dirty) ||
+            held.saving ||
+            ratesInvalid
+          }
           onClick={held.press}
           sx={{ alignSelf: 'flex-start' }}
         >

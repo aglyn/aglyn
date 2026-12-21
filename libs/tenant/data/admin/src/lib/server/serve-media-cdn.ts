@@ -54,6 +54,7 @@ import {
   parseMediaCdnScope,
 } from '@aglyn/aglyn/app-utils/media-cdn-scope'
 import { scheduleAfterResponse } from '@aglyn/aglyn/app-utils/after-response'
+import { movedMediaCdnPath } from '@aglyn/aglyn/app-utils/media-library-move'
 import { mediaDeliveryProvider } from '@aglyn/aglyn/plugin-manager/media-delivery-provider'
 import {
   parseSiteIconSpec,
@@ -76,7 +77,7 @@ import {
   mediaDeliveryCopiesStale,
   regenerateMediaDeliveryCopies,
 } from './media-delivery-regeneration'
-import { getMediaQuarantine } from './media-quarantine'
+import { getMediaQuarantine, hasMediaQuarantines } from './media-quarantine'
 import { verifyMediaAccess } from './media-signing'
 import { mediaStoragePathInScope } from './media-storage-path'
 import { serveMediaCdnIcon } from './media-cdn-icon'
@@ -1252,6 +1253,18 @@ export async function serveMediaCdn(
     return
   }
 
+  // Started NOW, beside the media document read rather than after it. Neither
+  // needs anything that document says: the scope verdict (platform lock, the
+  // site's and the org's documents) is keyed by the scope alone, and the
+  // quarantine deny list is one document for every asset. On a cold instance
+  // they were two to three Firestore round trips queued behind the media read
+  // on every edge miss, which is most image requests on a quiet site (an
+  // image miss measured 0.5–2.5 s, 2026-12-07). Both are deduped, TTL-cached
+  // and fail open without rejecting, so a request that never reaches the
+  // serve block simply leaves them warm for the next one, and the block below
+  // still awaits the same verdict before any byte is served.
+  void mediaCdnScopeVerdict(scope)
+  void hasMediaQuarantines()
   try {
     const firestore = firebaseAdmin.app().firestore()
     const snapshot = await firestore
@@ -1261,6 +1274,29 @@ export async function serveMediaCdn(
       .doc(mediaId)
       .get()
     const currentHash = String(snapshot.get('contentHash') ?? '')
+    if (!snapshot.exists) {
+      // A file moved to the other library (site ↔ organization) answers at
+      // its new address. The old one is in pages cached before the move, in
+      // emails already sent and in links people copied; the record the move
+      // left behind says where the file went, and only a missing file pays
+      // for the read.
+      const moved = await firestore
+        .collection(isOrg ? 'orgs' : 'hosts')
+        .doc(scopeId)
+        .collection('mediaMoves')
+        .doc(mediaId)
+        .get()
+      const toScope = String(moved.get('toScope') ?? '')
+      if (moved.exists && parseMediaCdnScope(toScope)) {
+        res.setHeader('Cache-Control', 'public, max-age=300')
+        res.setHeader(
+          'Location',
+          movedMediaCdnPath(toScope, mediaId) + mediaCdnForwardedQuery(req.query),
+        )
+        res.status(308).end()
+        return
+      }
+    }
     if (!snapshot.exists || snapshot.get('deletedAt')) {
       res.setHeader('Cache-Control', 'public, max-age=60')
       res.status(404).json({ error: 'Not found' })
@@ -2060,6 +2096,13 @@ export async function serveMediaCdn(
         { download: download || !servesInline(servedType) },
       ),
     )
+    // A `?download=1` address is a second URL for bytes that already have
+    // one, and a "Save file" link is not a page. Google crawled the press
+    // kit's download links and filed them as Soft 404 and "Crawled -
+    // currently not indexed" (98 URLs on aglyn.com, 2026-12). `noindex`
+    // tells it what they are; the inline URL, the one an <img> uses, stays
+    // indexable for image search.
+    if (download) res.setHeader('X-Robots-Tag', 'noindex')
     // `immutable` for a year is the strongest possible caching, and on a
     // private asset it would be a permanent public copy of a file whose
     // whole point is that it expires (AGL-1051) — `setCacheControl` holds

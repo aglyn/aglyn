@@ -13,8 +13,10 @@ import UserNotifications
   import AppKit
 #endif
 
-/// Push straight from APNs, for an app the server pushes (`AglynAppID.receivesPushes`;
-/// Aglyn POS is pushed nothing, so it never asks): asks once after sign-in, registers with APNs,
+/// Push straight from APNs, for an install that registers (`AglynAppID.registersForPush`; Aglyn POS on iPhone and
+/// iPad, for the Tap to Pay on iPhone launch push, AGL-4061): asks once after sign-in (Aglyn with the system's sheet;
+/// Aglyn POS quietly, with Apple's provisional authorization and no sheet, and with the sheet at Tap to Pay on iPhone
+/// set-up), registers with APNs,
 /// keeps this install's row in `users/{uid}/devices` current, drops it on
 /// sign-out, and turns a tapped push into a link the shell opens.
 ///
@@ -38,26 +40,48 @@ final class PushCenter: NSObject {
   @ObservationIgnored private var uid: String?
   @ObservationIgnored private var reader: FirestoreReader?
   @ObservationIgnored private var token: Data?
-  @ObservationIgnored private let receivesPushes: Bool
+  @ObservationIgnored private let registers: Bool
+  @ObservationIgnored private let asksAtSignIn: Bool
+  @ObservationIgnored private let asksQuietlyAtSignIn: Bool
   #if os(macOS)
     @ObservationIgnored private let soundPlayer = AglynNotificationSoundPlayer()
   #endif
 
   init(app: AglynAppID) {
     registration = PushDeviceRegistration(app: app)
-    receivesPushes = app.receivesPushes
+    #if os(macOS)
+      registers = app.registersForPush(onMac: true)
+      asksQuietlyAtSignIn = app.asksQuietlyAtSignIn(onMac: true)
+    #else
+      registers = app.registersForPush(onMac: false)
+      asksQuietlyAtSignIn = app.asksQuietlyAtSignIn(onMac: false)
+    #endif
+    asksAtSignIn = app.asksPushPermissionAtSignIn
     super.init()
     UNUserNotificationCenter.current().delegate = self
   }
 
-  /// Follows the signed-in person. Nothing is asked here: a launch can restore a session that the sign-in screen then
+  /// Follows the signed-in person. No sheet is shown here (Aglyn POS's quiet ask shows none): a launch can restore a session that the sign-in screen then
   /// replaces, so the system's permission sheet waits for `askPermission`, once the signed-in shell is on screen. A
   /// device that already allows notifications registers with APNs at once, and a token APNs already handed out is
   /// written for the new person.
   func signedIn(uid: String?, reader: FirestoreReader?) {
     self.uid = uid
     self.reader = reader
-    guard uid != nil, receivesPushes else { return }
+    guard uid != nil, registers else { return }
+    // Aglyn POS takes quiet (provisional) permission from someone never asked, with no sheet, so the Tap to Pay on
+    // iPhone launch push reaches Notification Center before Tap to Pay on iPhone is set up (where the sheet still
+    // asks for full permission); someone who already answered is left as they are. It registers whatever the answer:
+    // a token needs no permission.
+    if asksQuietlyAtSignIn {
+      Task {
+        await PushPermissionMoment.quietAtSignIn.ask()
+        authorization = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        registerWithAPNs()
+        if let token { await write(token) }
+      }
+      return
+    }
     Task {
       let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
       authorization = status
@@ -71,7 +95,7 @@ final class PushCenter: NSObject {
   /// from the signed-out screens.
   func askPermission(for uid: String?) {
     // The person's own id, not `self.uid`: the shell can appear before `signedIn` has run for them.
-    guard uid != nil, receivesPushes else { return }
+    guard uid != nil, registers, asksAtSignIn else { return }
     #if DEBUG
       // Screenshot and UI-test runs keep the system's permission sheet away.
       if UserDefaults.standard.bool(forKey: "AglynNoPushPrompt") { return }
@@ -101,7 +125,7 @@ final class PushCenter: NSObject {
   }
 
   func didRegister(token: Data) {
-    guard receivesPushes else { return }
+    guard registers else { return }
     self.token = token
     Task { await write(token) }
   }
@@ -121,32 +145,53 @@ final class PushCenter: NSObject {
 }
 
 extension PushCenter: UNUserNotificationCenterDelegate {
+  // The completion-handler forms, each answered on the main queue. The `async` forms ran their body off the main actor,
+  // so the system's completion handler was called from a background thread, and UIKit's snapshot after a tap asserts
+  // on that: tapping a notification with the app in the background crashed it (SIGABRT in
+  // `_updateSnapshotAndStateRestorationWithAction`).
+
   /// A push that arrives while the app is open still shows as a banner.
   nonisolated func userNotificationCenter(
-    _ center: UNUserNotificationCenter, willPresent notification: UNNotification
-  ) async -> UNNotificationPresentationOptions {
+    _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
     #if os(macOS)
       // macOS 26.6 refuses an app's own notification sound and plays its default chime instead (the tone check says the
       // file is not a system tone). While the app is in front it plays the picked sound itself, under a silent banner.
-      if let sound = AglynNotificationSounds.sound(inPayload: notification.request.content.userInfo) {
-        await MainActor.run { soundPlayer.play(sound) }
-        return [.banner, .list]
-      }
+      let sound = AglynNotificationSounds.sound(inPayload: notification.request.content.userInfo)
     #endif
-    return [.banner, .sound, .list]
+    DispatchQueue.main.async {
+      #if os(macOS)
+        if let sound {
+          MainActor.assumeIsolated { self.soundPlayer.play(sound) }
+          completionHandler([.banner, .list])
+          return
+        }
+      #endif
+      completionHandler([.banner, .sound, .list])
+    }
   }
 
+  /// A tapped push's link waits for the window to open it; a notification without one (Card not approved, posted by
+  /// the register itself) just brings the app back where it was.
   nonisolated func userNotificationCenter(
-    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
-  ) async {
+    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
     let data = MobilePushData(userInfo: response.notification.request.content.userInfo)
-    await MainActor.run {
-      guard let data, let link = data.link else { return }
-      self.pendingOrgID = data.orgID
-      self.pendingUID = data.uid
-      self.pendingHostID = data.hostID
-      self.pendingLink = link
+    DispatchQueue.main.async {
+      MainActor.assumeIsolated { self.open(data) }
+      completionHandler()
     }
+  }
+
+  /// Keeps a tapped push's link and what it is about for the window (the delegate's tap, on the main actor).
+  func open(_ data: MobilePushData?) {
+    guard let data, let link = data.link else { return }
+    pendingOrgID = data.orgID
+    pendingUID = data.uid
+    pendingHostID = data.hostID
+    pendingLink = link
   }
 }
 

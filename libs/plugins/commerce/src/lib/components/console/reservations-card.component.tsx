@@ -63,6 +63,7 @@ import {
   useHeldSave,
 } from '@aglyn/tenant-feature-instance/hooks/use-seed-edits'
 import { useSeedDraft } from '@aglyn/tenant-feature-instance/hooks/use-seed-draft'
+import { useTypedNumberText } from './use-typed-number-text'
 
 export interface ReservationsCardProps {
   hostId: string
@@ -145,6 +146,10 @@ function fewLeftAtProblem(fewLeftAt: number | undefined): string | null {
   return null
 }
 
+/** The nightly rate and weekend multiplier as their boxes store them. */
+const nightlyRate = (raw: string) => Number(raw) || 0
+const weekendMultiplier = (raw: string) => Number(raw) || undefined
+
 /**
  * Reservations console (AGL-311): resources CRUD (nightly pricing,
  * seasons via multipliers, deposits) plus the reservations list with
@@ -166,6 +171,8 @@ export function ReservationsCard(props: ReservationsCardProps) {
   const { data: user } = useUser()
   const { enqueueSnackbar } = useSnackbar()
   const { confirm } = useConfirmationContext()
+  // What was typed in the decimal boxes, so `89.` keeps its dot (AGL-4311).
+  const typedNumbers = useTypedNumberText()
   const {
     data: resourceDocs,
     status: resourcesStatus,
@@ -334,6 +341,17 @@ export function ReservationsCard(props: ReservationsCardProps) {
       ...('units' in seeded ? { units: CommerceModel.resourceUnits({ units }) } : {}),
       ...('fewLeftAt' in seeded
         ? { fewLeftAt: CommerceModel.resourceFewLeftAt({ fewLeftAt }) }
+        : {}),
+      // A path as typed (`cabins/lakeside `), stored as the site path it
+      // names; cleared, an empty string, which search reads as no page.
+      ...('pagePath' in seeded
+        ? {
+            pagePath: (() => {
+              const text = String(fields.pagePath ?? '').trim().split(/[?#]/)[0]
+              if (!text || text.startsWith('//')) return ''
+              return text.startsWith('/') ? text : `/${text}`
+            })(),
+          }
         : {}),
     }
     /**
@@ -832,6 +850,19 @@ export function ReservationsCard(props: ReservationsCardProps) {
             sx={{ mt: 1 }}
             placeholder="Lakeside cabin"
           />
+          {/* Where a site search result for the stay opens (AGL-4252). */}
+          <TextField
+            label="Page on your site"
+            value={resourceDraft?.pagePath ?? ''}
+            onChange={(event) =>
+              setResourceDraft((prev) =>
+                prev ? { ...prev, pagePath: event.target.value.slice(0, 300) } : prev,
+              )
+            }
+            size="small"
+            placeholder="/cabins/lakeside"
+            helperText="The page that holds this stay's booking widget. Site search links there."
+          />
           <Stack direction="row" spacing={1}>
             <TextField
               label="Spots or units available"
@@ -926,35 +957,36 @@ export function ReservationsCard(props: ReservationsCardProps) {
           <Stack direction="row" spacing={1}>
             <TextField
               label="Nightly rate ($)"
-              value={resourceDraft?.nightlyRateUsd ?? ''}
-              onChange={(event) =>
+              value={typedNumbers.show('nightly', resourceDraft?.nightlyRateUsd, nightlyRate)}
+              onChange={(event) => {
+                typedNumbers.type('nightly', event.target.value)
                 setResourceDraft((prev) =>
                   prev
                     ? {
                         ...prev,
-                        nightlyRateUsd: Number(event.target.value) || 0,
+                        nightlyRateUsd: nightlyRate(event.target.value),
                       }
                     : prev,
                 )
-              }
+              }}
               size="small"
               slotProps={{ htmlInput: { inputMode: 'decimal' } }}
             />
             <TextField
               label="Weekend ×"
               placeholder="1"
-              value={resourceDraft?.weekendMultiplier ?? ''}
-              onChange={(event) =>
+              value={typedNumbers.show('weekend', resourceDraft?.weekendMultiplier, weekendMultiplier)}
+              onChange={(event) => {
+                typedNumbers.type('weekend', event.target.value)
                 setResourceDraft((prev) =>
                   prev
                     ? {
                         ...prev,
-                        weekendMultiplier:
-                          Number(event.target.value) || undefined,
+                        weekendMultiplier: weekendMultiplier(event.target.value),
                       }
                     : prev,
                 )
-              }
+              }}
               size="small"
               slotProps={{ htmlInput: { inputMode: 'decimal' } }}
             />

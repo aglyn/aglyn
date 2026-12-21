@@ -227,9 +227,11 @@ const CONNECTED_ACCOUNT_READS = new Map([
   [
     'libs/plugins/accounting/src/lib/server/payouts.ts',
     'Lists the payouts that reached a merchant\'s bank (`GET /v1/payouts`) so ' +
-      'the accounting plugin can post each as a transfer (AGL-3614). Stripe ' +
-      'keeps payouts on the connected account, and this read is the only way ' +
-      'a platform sees them.',
+      'the accounting plugin can post each as a transfer (AGL-3614), and the ' +
+      'balance transactions in each (`GET /v1/balance_transactions`) to post ' +
+      'the fees Stripe took. Stripe keeps payouts and balance transactions on ' +
+      'the connected account, and this read is the only way a platform sees ' +
+      'them.',
   ],
 ])
 
@@ -250,8 +252,10 @@ const DIRECT_CHARGE_SITES = new Map([
   [
     'libs/plugins/commerce/src/lib/server/seller-stripe-account.ts',
     'Reads a site sale back (status, expiry, portal) on the seller\'s account ' +
-      'first, then the platform; and asks whether the seller\'s own Stripe Tax ' +
-      'is set up before a direct sale turns `automatic_tax` on.',
+      'first, then the platform; asks whether the seller\'s own Stripe Tax ' +
+      'is set up before a direct sale turns `automatic_tax` on; and reads ' +
+      'its tax registrations for the console\'s Taxes card (AGL-4245, GET ' +
+      'only).',
   ],
   [
     'libs/plugins/commerce/src/lib/server/manual-tax-rate.ts',
@@ -315,10 +319,16 @@ const DIRECT_CHARGE_SITES = new Map([
   ],
 ])
 
-/** Whether a file's code is only reads: no write method and no money parameter. */
+/**
+ * Whether a file's code is only reads: no write method and no money parameter.
+ * The bare string `'application_fee'` is a value Stripe answers with (a fee
+ * detail's or a transaction's `type`), which a read compares against; the
+ * parameters that set a fee (`application_fee_amount`, `[application_fee…]`)
+ * still count.
+ */
 export function readsOnly(code) {
   return !/['"](POST|PUT|PATCH|DELETE)['"]/.test(code) &&
-    !/transfer_data|application_fee|on_behalf_of|amount\]/.test(code)
+    !/transfer_data|application_fee(?!['"])|on_behalf_of|amount\]/.test(code)
 }
 
 /**
@@ -524,7 +534,12 @@ export function inspect(path, code) {
   // 5. A Stripe Tax path stays in USD, because the platform account infers
   // tax behaviour FROM the currency and the transfer arithmetic assumes the
   // tax sits on top. See the module note.
-  if (enablesStripeTax) {
+  // A path that pins `price_data][tax_behavior]` itself (AGL-4248: a sale
+  // charged in the shopper's currency pins `exclusive`, or `inclusive` where
+  // the merchant set that currency tax-inclusive) no longer leans on the
+  // account's inferred default, which is the defect this invariant guards.
+  const pinsTaxBehavior = code.includes('price_data][tax_behavior]')
+  if (enablesStripeTax && !pinsTaxBehavior) {
     for (const hit of hits(code, 'price_data][currency]')) {
       // `hits` returns the whole source line, and every emission of this key
       // in the repo states its value on that same line — both the object-
@@ -639,6 +654,24 @@ function runSelfTest() {
     'a listed file that POSTs with Stripe-Account IS a violation',
     only("await post(url, { method: 'POST', headers: { 'Stripe-Account': acct } })\n", 1, READS)
       .length === 1,
+  )
+  ok(
+    'a listed read that compares a fee detail\'s type to \'application_fee\' is not a violation',
+    only(
+      "const r = await get(url, { method: 'GET', headers: { 'Stripe-Account': acct } })\n" +
+        "if (detail.type === 'application_fee') skip()\n",
+      1,
+      READS,
+    ).length === 0,
+  )
+  ok(
+    'a listed file that sets application_fee_amount with Stripe-Account IS a violation',
+    only(
+      "await get(url, { method: 'GET', headers: { 'Stripe-Account': acct } })\n" +
+        "params.set('application_fee_amount', '10')\n",
+      1,
+      READS,
+    ).length === 1,
   )
   ok(
     'an unlisted file reading with Stripe-Account IS a violation',

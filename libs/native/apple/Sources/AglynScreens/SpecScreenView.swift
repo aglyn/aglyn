@@ -49,7 +49,13 @@ public struct SpecScreenView: View {
 
   public var body: some View {
     Group {
-      if !ScreenValues.condition(spec.requires, in: baseContext) {
+      // A screen that is only buying (`requires` holds `app.billing`) in a store build (the owner's decision of 2026-11-19):
+      // reached by a link, a search, Starred or Recent, it shows the store line, never "your role".
+      if !StoreBilling.buying, spec.requires?.contains("app.billing") == true {
+        AglynEmptyState(spec.label, systemImage: "creditcard", message: StoreBilling.webBillingLink ? nil : StoreBilling.noBillingNote) {
+          if StoreBilling.webBillingLink { AglynStoreBillingLine() }
+        }
+      } else if !ScreenValues.condition(spec.requires, in: baseContext) {
         AglynEmptyState(
           spec.scope == "staff" ? "Staff only" : "Not available to your role", systemImage: "lock",
           message: spec.scope == "staff"
@@ -148,6 +154,8 @@ struct PendingAction: Identifiable {
   let action: ActionSpec
   let scope: JSONValue
   var reauthMessage: String?
+  /// The ways "Confirm it is you" offers instead of the account's own (Close account's Apple revoke).
+  var reconfirmWays: [ReconfirmMethod]?
 }
 
 /// An action whose route refused for something another screen settles: that screen, drawn over this one.
@@ -178,6 +186,10 @@ struct SpecScreenBody: View {
   @State private var confirming: PendingAction?
   @State private var prompting: PendingAction?
   @State private var reauthing: PendingAction?
+  /// Close account's Apple revoke (`Reconfirm.AppleRevokeFlow`), one per press of the action.
+  @State private var appleRevoke = Reconfirm.AppleRevokeFlow()
+  /// The revoke's "Confirm it is you" on show: closed without confirming, the close goes on anyway.
+  @State private var revokeAsked: PendingAction?
   @State private var gating: GatedAction?
   @State private var gatedAgain: GatedAction?
   @State private var gateResolved = false
@@ -196,6 +208,12 @@ struct SpecScreenBody: View {
   /// screen that is always on screen, never by the row: a row that draws nothing until its read is in has no view for
   /// the read to run on, so it never appeared (GroupTaskTests).
   @State private var zoneReads: [String: ScreenModel] = [:]
+  /// The screen's `recheck` (AGL-4061): a run starts when the app comes back to the foreground or an `appReturn` page
+  /// closes; the newest replaces the last, and leaving the screen ends it.
+  @Environment(\.scenePhase) private var scenePhase
+  @State private var recheckRun = 0
+  @State private var returning = false
+  @State private var openRechecked = false
 
   private var context: JSONValue { model.context }
 
@@ -267,6 +285,21 @@ struct SpecScreenBody: View {
       .safeAreaInset(edge: .top, spacing: 0) { if wide && embedded && hasOwnActions { embeddedHead } }
       // The zones' conditional screens are read here, where the screen always is (`zoneReads`).
       .task(id: conditionalZoneScreens.map(\.key)) { await loadZoneReads() }
+      // Asked again whenever the person may have just finished something on a page someone else hosts (AGL-4061), only
+      // while the app is in the foreground: leaving it ends the run, and coming back starts one.
+      .task(id: RecheckRun(run: recheckRun, foreground: scenePhase == .active)) {
+        if recheckRun > 0, scenePhase == .active, !returning { await model.recheck() }
+      }
+      .onChange(of: scenePhase) { _, phase in
+        if phase == .active, model.spec.recheck != nil, !returning, isReady { recheckRun += 1 }
+      }
+      // And once as it opens, when its `recheck.open` holds over what it read: what was stored may be older than what
+      // the other side says now (a Stripe account not ready yet).
+      .task(id: isReady) {
+        guard isReady, !openRechecked else { return }
+        openRechecked = true
+        if model.recheckOnOpen { recheckRun += 1 }
+      }
       // A screen that names a `start` action runs it once, as soon as its data is in: the action's own `when` decides
       // whether there is anything to do (a link's `?notice=` that names a notice that cannot be reviewed does nothing).
       .task(id: isReady) {
@@ -312,10 +345,23 @@ struct SpecScreenBody: View {
             .environment(\.aglynGateResolve, { gateResolved = true })
         }
       }
-      .sheet(item: $reauthing) { pending in
-        ReauthSheet(email: session.email, message: pending.reauthMessage) { password in
-          try await session.reauthenticate(password)
+      .sheet(
+        item: $reauthing,
+        onDismiss: {
+          // Close account's revoke step closed without confirming: closing is the person's right, so it goes on and
+          // the missing revoke is recorded. A sheet that follows at once (the Apple step) is left alone.
+          guard reauthing == nil, let asked = revokeAsked else { return }
+          revokeAsked = nil
+          Task { await execute(asked.action, scope: asked.scope) }
+        }
+      ) { pending in
+        ReauthSheet(
+          session: session, message: pending.reauthMessage, api: plugin.api, ways: pending.reconfirmWays,
+          appleAuthorized: { code in appleRevoke.authorized(code: code) }
+        ) {
+          revokeAsked = nil
           reauthing = nil
+          appleRevoke.confirmed()
           await session.refreshClaims()
           await execute(pending.action, scope: pending.scope)
         }
@@ -361,7 +407,7 @@ struct SpecScreenBody: View {
       .background(AglynGround())
     case .planRefused(let message):
       AglynUpsellState(
-        "Add this to your plan", message: message, systemImage: "sparkles", actionTitle: "See add-ons"
+        StoreBilling.buying ? "Add this to your plan" : "Not on this plan", message: message, systemImage: "sparkles", actionTitle: "See add-ons"
       ) {
         plugin.navigate("core.billing.addons", [:])
       }
@@ -523,7 +569,9 @@ struct SpecScreenBody: View {
   @ViewBuilder
   private func blockView(_ block: BlockSpec) -> some View {
     let title = block.title.map { ScreenValues.render($0, in: context) }
-    let footer = block.footer.map { ScreenValues.render($0, in: context) }
+    let footer = block.footer.flatMap {
+      ScreenValues.condition(block.footerWhen, in: context) ? ScreenValues.render($0, in: context) : nil
+    }
     switch block.type {
     case "fields":
       section(title, footer) { FieldsBlock(block: block, context: context, copy: copyToClipboard) }
@@ -618,12 +666,38 @@ struct SpecScreenBody: View {
       }
     case "image":
       // `{ "type": "image", "src": "{item.url}", "caption": "…" }`: a picture the route hands over (a staff media preview).
+      // `"auth": "console"`: `src` is a console route that is not public, fetched with the person's token (`ConsoleImage`).
       let source = ScreenValues.render(block["src"]?.stringValue ?? "", in: context)
+      let caption = block["caption"]?.stringValue.map { ScreenValues.render($0, in: context) }
       if !source.isEmpty {
         Section {
-          AglynRemoteImage(URL(string: source), contentMode: .fit, label: block["caption"]?.stringValue.map { ScreenValues.render($0, in: context) })
+          Group {
+            if block["auth"]?.stringValue == "console" {
+              ConsoleImage(src: source, api: plugin.api, label: caption)
+            } else {
+              AglynRemoteImage(URL(string: source), contentMode: .fit, label: caption)
+            }
+          }
             .frame(maxWidth: .infinity, minHeight: 160, maxHeight: 320)
             .listRowInsets(EdgeInsets())
+            .accessibilityIdentifier("image-\(block.id)")
+        } header: {
+          if let title { Text(title) }
+        } footer: {
+          if let footer, !footer.isEmpty { Text(footer) }
+        }
+      }
+    case "qr":
+      // `{ "type": "qr", "value": "{…}", "caption": "…" }`: a QR code of a link the screen shows (a waiver's share link), drawn by
+      // the kit's own encoder, never fetched.
+      let value = ScreenValues.render(block["value"]?.stringValue ?? "", in: context)
+      if !value.isEmpty {
+        Section {
+          AglynQRCode(value, size: 192)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, AglynSpace.two)
+            .accessibilityLabel(block["caption"]?.stringValue.map { ScreenValues.render($0, in: context) } ?? "QR code")
+            .accessibilityIdentifier("qr-\(block.id)")
         } header: {
           if let title { Text(title) }
         } footer: {
@@ -643,12 +717,36 @@ struct SpecScreenBody: View {
             .textSelection(.enabled)
         }
       }
+    case "text":
+      // `{ "type": "text", "source": "{…}" }`: words a person reads through, as written (a waiver's own text): line breaks
+      // kept, **strong**, *emphasis* and links drawn, inline only (the Kotlin kit's `InlineMarkdown`); nothing shows while
+      // the source is empty.
+      let source = ScreenValues.render(block["source"]?.stringValue ?? "", in: context)
+      if !source.isEmpty {
+        section(title, footer) {
+          Text(
+            (try? AttributedString(markdown: source, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+              ?? AttributedString(source)
+          )
+          .font(AglynFont.body)
+          .textSelection(.enabled)
+          .accessibilityIdentifier("text-\(block.id)")
+        }
+      }
     case "notice":
       Section {
         AglynNotice(ScreenValues.render(block["text"]?.stringValue ?? "", in: context), tone: tone(block["tone"]?.stringValue))
           .aglynFormBare()
       } header: {
         if let title { Text(title) }
+      }
+    case "billingOnWeb":
+      // `{ "type": "billingOnWeb", "when": "!app.billing" }`: the one line a store build shows where it leaves buying out
+      // (the owner's decision of 2026-11-19), once per screen; nothing in a build that may buy.
+      if !StoreBilling.buying {
+        section(title, footer) {
+          AglynStoreBillingLine()
+        }
       }
     default:
       EmptyView()
@@ -676,6 +774,7 @@ struct SpecScreenBody: View {
   }
 
   private func trigger(_ action: ActionSpec, scope: JSONValue) {
+    if Reconfirm.signsOut(url: action.url) { appleRevoke = Reconfirm.AppleRevokeFlow() }
     if action.asksInputs(in: scope) {
       prompting = PendingAction(action: action, scope: scope)
     } else if action.check == nil, action.asksConfirmation, ScreenValues.condition(action.confirmWhen, in: scope) {
@@ -687,7 +786,19 @@ struct SpecScreenBody: View {
     }
   }
 
-  private func execute(_ action: ActionSpec, scope: JSONValue, afterGate: Bool = false) async {
+  /// Opens a page that hands back to the app (`appReturn`) and answers where it handed back to, or nil when the person
+  /// closed it.
+  private func openReturning(_ url: URL) async -> URL? {
+    returning = true
+    defer { returning = false }
+    return await webAuthentication.openHostedPage(url)
+  }
+
+  private func execute(_ action: ActionSpec, scope: JSONValue, afterGate: Bool = false, refreshes: Int = 0) async {
+    if action.recheck {
+      recheckRun += 1
+      return
+    }
     if let request = action.exportRequest(in: scope) {
       exportSheet = request
       return
@@ -733,9 +844,26 @@ struct SpecScreenBody: View {
       }
       return
     }
+    // Close account revokes the account's Apple token first, when it signs in with Apple (`Reconfirm.AppleRevokeFlow`).
+    var revoking: (owed: Bool, code: String?) = (false, nil)
+    if Reconfirm.signsOut(url: action.url) {
+      let providers = await session.providerIDs()
+      let methods = AppleRevocation.owed(providers: providers) ? await session.reconfirmMethods() : []
+      switch appleRevoke.next(providers: providers, methods: methods) {
+      case .ask(let ways):
+        let ask = PendingAction(action: action, scope: scope, reconfirmWays: ways)
+        revokeAsked = ask
+        reauthing = ask
+        return
+      case .close(let owed, let code):
+        revoking = (owed, code)
+      }
+    }
     notice = nil
     running = action.id
-    let outcome = await model.run(action, in: scope)
+    let outcome = await AppleRevocation.close(
+      owed: revoking.owed, code: revoking.code, revoke: { [session] code in try await session.revokeAppleToken(code) }
+    ) { await model.run(action, in: scope) }
     running = nil
     switch outcome {
     case .needsReauth(let message):
@@ -762,7 +890,14 @@ struct SpecScreenBody: View {
       #if os(iOS)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
       #endif
+      // Close account succeeded: the account is gone, so the app signs out at once, as the console does.
+      if Reconfirm.signsOut(url: action.url) {
+        await session.account.signOut()
+        return
+      }
       let after = ScreenContext.with(scope, "response", response ?? .null)
+      // A page that hands back to the app (`appReturn`) is opened and waited for below, once the rest is shown.
+      var returningPage: URL?
       if let instead = action.insteadEntry(in: after) {
         revealed = (
           instead["title"]?.stringValue.map { ScreenValues.render($0, in: after) } ?? ScreenValues.render(action.label, in: after),
@@ -772,7 +907,7 @@ struct SpecScreenBody: View {
         if let key = instead["open"]?.stringValue, let link = ScreenValues.lookup(key, in: response ?? .null)?.stringValue,
           let url = URL(string: link)
         {
-          await webAuthentication.openHostedPage(url)
+          if action.appReturn { returningPage = url } else { await webAuthentication.openHostedPage(url) }
         }
       } else if let message, !message.isEmpty {
         show(message, .success)
@@ -787,7 +922,17 @@ struct SpecScreenBody: View {
       if let openPath = action.openURL, let link = ScreenValues.lookup(openPath, in: response ?? .null)?.stringValue,
         let url = URL(string: link)
       {
-        await webAuthentication.openHostedPage(url)
+        if action.appReturn { returningPage = url } else { await webAuthentication.openHostedPage(url) }
+      }
+      // Back from the page: a `refresh` return (its link had expired) opens a fresh one, a few times at most; then the
+      // screen asks again (`recheck`) rather than reading what it read before the page opened.
+      let handedBack = returningPage != nil
+      if let page = returningPage {
+        let back = await openReturning(page)
+        if hostedPageAsksRefresh(back), refreshes < appReturnRefreshes {
+          await execute(action, scope: scope, afterGate: afterGate, refreshes: refreshes + 1)
+          return
+        }
       }
       if let impersonate = action.impersonate {
         // The route minted a custom token for the customer; the app signs in with it. The token goes to the session
@@ -815,7 +960,11 @@ struct SpecScreenBody: View {
         model.followUp = nil
         prompting = PendingAction(action: follow.action, scope: follow.scope)
       }
-      if action.reload { await model.load() }
+      if handedBack {
+        recheckRun += 1
+      } else if action.reload {
+        await model.load()
+      }
     }
   }
 
@@ -864,9 +1013,11 @@ struct SearchModifier: ViewModifier {
 
   func body(content: Content) -> some View {
     if enabled {
+      // The kit's search takes the submit itself: on the Mac, the iPad and in a phone area's title row it is
+      // `AglynListToolbar`'s text field, whose Return an outer `.onSubmit(of: .search)` never hears, so the route was
+      // never asked; the system search bar elsewhere hands it on the same way.
       content
-        .aglynSearchable(text: $text, prompt: "Search")
-        .onSubmit(of: .search, submit)
+        .aglynSearchable(text: $text, prompt: "Search", onSubmit: submit)
         .onChange(of: text) { _, now in if now.isEmpty { submit() } }
     } else {
       content
@@ -914,4 +1065,10 @@ struct ZoneRow: View {
     .buttonStyle(.aglynRow)
     .accessibilityIdentifier("zone-\(spec.id)")
   }
+}
+
+/// One run of a screen's `recheck`, and whether the app is in the foreground: leaving it ends the run (AGL-4061).
+private struct RecheckRun: Equatable {
+  let run: Int
+  let foreground: Bool
 }

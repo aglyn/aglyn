@@ -36,8 +36,14 @@ import {
 import { useEffect, useMemo, useState } from 'react'
 import { splitOrderReversal } from '../../model/commerce-dispute'
 import { computeLifetimePurchaseCents } from '../../model/site-member-purchases'
+import { saleMoneyText } from '../../model/commerce-currency'
 
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`
+/** An amount in the currency it was charged in (AGL-4257); USD when unrecorded. */
+const charged = (cents: number, currency: unknown) =>
+  typeof currency === 'string' && currency && currency.toLowerCase() !== 'usd'
+    ? saleMoneyText(cents, currency)
+    : usd(cents)
 
 /**
  * How many order documents this reads for one member.
@@ -264,9 +270,10 @@ export function SiteMemberPurchases(props: ConsoleSiteMemberZoneProps) {
           <Stack key={order.$id} spacing={0}>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
               <Typography variant="body2" sx={{ flex: 1 }} noWrap>
-                {`${orderNumber(order)} · ${usd(
+                {`${orderNumber(order)} · ${charged(
                   Number(order.totals?.totalCents ?? order.amountCents ?? 0) ||
                     0,
+                  order.currency,
                 )}`}
               </Typography>
               <Chip
@@ -333,7 +340,7 @@ export function SiteMemberPurchases(props: ConsoleSiteMemberZoneProps) {
                     subscription.productId ??
                     'Subscription'}
                   {subscription.totals?.totalCents != null
-                    ? ` · ${usd(Number(subscription.totals.totalCents) || 0)}${
+                    ? ` · ${charged(Number(subscription.totals.totalCents) || 0, subscription.currency)}${
                         subscription.interval ? `/${subscription.interval}` : ''
                       }`
                     : ''}
@@ -352,7 +359,7 @@ export function SiteMemberPurchases(props: ConsoleSiteMemberZoneProps) {
                    * Stripe.
                    */}
                   {Number(subscription.invoicesCount ?? 0) > 0
-                    ? ` · ${usd(Number(subscription.paidCents) || 0)} paid over ${
+                    ? ` · ${charged(Number(subscription.paidCents) || 0, subscription.currency)} paid over ${
                         Number(subscription.invoicesCount) === 1
                           ? '1 invoice'
                           : `${Number(subscription.invoicesCount)} invoices`

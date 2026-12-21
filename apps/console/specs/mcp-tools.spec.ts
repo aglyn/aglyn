@@ -27,6 +27,8 @@ import {
   buildToolRequest,
   MCP_BODY_ARGUMENT,
   missingPathArguments,
+  unrecognisedBodyProblem,
+  unwrapStringBody,
 } from '../utils/mcp-tools'
 
 /**
@@ -137,8 +139,35 @@ describe('what a client is told about each tool (AGL-4225)', () => {
     const idempotentPosts = ['convertLead', 'createLead', 'mergeContact', 'publishSite']
     // What reaches past the workspace's own records, each for the reason the
     // operation states beside its flag: a public website or address, the
-    // buyer's inbox, a DNS lookup of a new address's mail domain.
-    const openWorld = ['convertLead', 'createContact', 'createLead', 'createSite', 'publishSite', 'updateOrder']
+    // buyer's inbox, a DNS lookup of a new address's mail domain, a public
+    // link to an uploaded file, a public store's catalog, a site's search
+    // listings and business details, which are live on save, and a published
+    // page's name, address, place in the menu or removal, which visitors see
+    // at once (AGL-4235).
+    const openWorld = [
+      'convertLead',
+      'createContact',
+      'createLead',
+      'createProduct',
+      'createSite',
+      'deletePage',
+      'deleteProduct',
+      'publishSite',
+      'updateBusinessDetails',
+      'updateOrder',
+      'updatePage',
+      'updatePageSeo',
+      'updateProduct',
+      'updateProductVariant',
+      'updateSiteSeo',
+      'uploadOrgMedia',
+      'uploadSiteMedia',
+    ]
+    // POSTs that can overwrite: a merge removes a contact, adding a lead
+    // whose address the site already holds updates that lead, a publish given
+    // `pages` replaces what each live page shows with its draft, and a content
+    // edit can overwrite and remove elements of a page's draft (AGL-4235).
+    const destructivePosts = ['createLead', 'editPageContent', 'mergeContact', 'publishSite']
     const counts: Record<string, number> = {}
     for (const tool of tools) {
       counts[tool.method] = (counts[tool.method] ?? 0) + 1
@@ -146,7 +175,7 @@ describe('what a client is told about each tool (AGL-4225)', () => {
         title: tool.title,
         readOnlyHint: tool.method === 'GET',
         destructiveHint:
-          tool.method === 'PATCH' || tool.method === 'DELETE' || tool.name === 'mergeContact',
+          tool.method === 'PATCH' || tool.method === 'DELETE' || destructivePosts.includes(tool.name),
         idempotentHint: tool.method !== 'POST' || idempotentPosts.includes(tool.name),
         openWorldHint: openWorld.includes(tool.name),
       }
@@ -240,5 +269,62 @@ describe('turning a tool call back into a v1 request (AGL-3091)', () => {
     expect(missingPathArguments(tool, {})).toEqual(['siteId', 'productId'])
     expect(missingPathArguments(tool, { siteId: 's', productId: '' })).toEqual(['productId'])
     expect(missingPathArguments(tool, { siteId: 's', productId: 'p' })).toEqual([])
+  })
+})
+
+describe('a stringified body never becomes a silent 200', () => {
+  const tool = (name: string) => tools.find((candidate) => candidate.name === name) as (typeof tools)[number]
+
+  it('parses a `body` sent as a JSON string holding an object, once', async () => {
+    const { request } = buildToolRequest(
+      tool('updateDeal'),
+      { dealId: 'd1', [MCP_BODY_ARGUMENT]: JSON.stringify({ stageId: 'lost' }) },
+      'https://app.example.com/api/v1',
+    )
+    expect(await request.json()).toEqual({ stageId: 'lost' })
+  })
+
+  it('sends any other string on as it came, for the API to refuse', () => {
+    expect(unwrapStringBody('lost')).toBe('lost')
+    expect(unwrapStringBody('["lost"]')).toBe('["lost"]')
+    // Only once: a string inside a string goes on as it came.
+    const twice = JSON.stringify(JSON.stringify({ stageId: 'lost' }))
+    expect(unwrapStringBody(twice)).toBe(twice)
+    expect(unwrapStringBody({ stageId: 'lost' })).toEqual({ stageId: 'lost' })
+  })
+
+  it('refuses an update whose body names no field the tool takes, naming the ones it does', () => {
+    for (const name of ['updateDeal', 'createActivity', 'updateContact', 'updateCompany']) {
+      expect(tool(name)).toBeDefined()
+    }
+    const problem = unrecognisedBodyProblem(tool('updateDeal'), {
+      dealId: 'd1',
+      [MCP_BODY_ARGUMENT]: { stage: 'lost' },
+    })
+    expect(problem).toMatch(/^Names no field updateDeal changes \(stage\)/)
+    expect(problem).toMatch(/stageId/)
+    // The same through a string body.
+    expect(
+      unrecognisedBodyProblem(tool('updateContact'), {
+        contactId: 'c1',
+        [MCP_BODY_ARGUMENT]: JSON.stringify({ nickname: 'x' }),
+      }),
+    ).toMatch(/^Names no field updateContact changes/)
+  })
+
+  it('lets through an update that names a field it takes, a create, and a schema open to other fields', () => {
+    expect(
+      unrecognisedBodyProblem(tool('updateDeal'), { dealId: 'd1', [MCP_BODY_ARGUMENT]: { stageId: 'lost' } }),
+    ).toBeNull()
+    expect(
+      unrecognisedBodyProblem(tool('createActivity'), { [MCP_BODY_ARGUMENT]: { nonsense: 1 } }),
+    ).toBeNull()
+    expect(
+      unrecognisedBodyProblem(tool('updateDatasetRecord'), {
+        datasetId: 'ds',
+        recordId: 'r',
+        [MCP_BODY_ARGUMENT]: { anyColumn: 1 },
+      }),
+    ).toBeNull()
   })
 })

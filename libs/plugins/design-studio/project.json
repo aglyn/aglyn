@@ -1,0 +1,37 @@
+{
+  "name": "plugins-design-studio",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/plugins/design-studio/src",
+  "projectType": "library",
+  "tags": ["aglyn:addons", "scope:plugin", "type:feature"],
+  "targets": {
+    "build": {
+      "executor": "@nx/js:swc",
+      "outputs": ["{options.outputPath}"],
+      "options": {
+        "outputPath": "dist/libs/plugins/design-studio",
+        "main": "libs/plugins/design-studio/src/index.ts",
+        "tsConfig": "libs/plugins/design-studio/tsconfig.lib.json",
+        "assets": ["libs/plugins/design-studio/*.md"]
+      }
+    },
+    "test": {
+      "inputs": [
+        "default",
+        "^default",
+        "{workspaceRoot}/jest.preset.js",
+        {
+          "externalDependencies": ["jest", "@nx/jest", "ts-jest", "@swc/jest"]
+        }
+      ]
+    },
+    "bundle": {
+      "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/dist/marketplace/design-studio"],
+      "options": {
+        "command": "rollup -c libs/plugins/design-studio/rollup.config.mjs && cp libs/plugins/design-studio/manifest.json dist/marketplace/design-studio/manifest.json",
+        "cwd": "{workspaceRoot}"
+      }
+    }
+  }
+}

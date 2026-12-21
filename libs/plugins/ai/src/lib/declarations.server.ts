@@ -35,6 +35,7 @@ import { registerPluginUsageMeter } from '@aglyn/aglyn/plugin-manager/plugin-usa
 import { registerOperatorAlerts } from '@aglyn/aglyn/plugin-manager/operator-alerts'
 import { registerStockPhotoPicker } from '@aglyn/aglyn/plugin-manager/stock-photo-provider'
 import { registerPluginSiteStyleLooks } from '@aglyn/aglyn/plugin-manager/plugin-site-style-looks'
+import { registerPluginPageContent } from '@aglyn/aglyn/plugin-manager/plugin-page-content'
 import { listServerThemePresets } from '@aglyn/aglyn/plugin-manager/plugin-theme-presets'
 import { AI_PLUGIN_ID, AI_USAGE_METER_ID } from './constants'
 import { AI_BUILD_PARTLY_FAILED, AI_JOB_FAILED, AI_PROVIDER_UNAVAILABLE } from './operator-alerts'
@@ -194,9 +195,9 @@ export function registerAiServerDeclarations(): void {
     },
     { pluginId: AI_PLUGIN_ID },
   )
-  // The look each style starts a new site in (AGL-4049): Create site asks a
-  // style before it creates anything, and the 21 styles are this plugin's
-  // kinds of site. Asked on the create, so the look module loads then; the
+  // The look each style starts a new site in (AGL-4049), and the site it
+  // starts: Create site asks a style before it creates anything, and the 21
+  // styles are this plugin's kinds of site. Asked on the create, so the look module loads then; the
   // built-in themes this deployment has are read at that moment too.
   registerPluginSiteStyleLooks(
     {
@@ -209,6 +210,34 @@ export function registerAiServerDeclarations(): void {
         if (!kind) return null
         const presetIds = new Set(listServerThemePresets().map((preset) => preset.id))
         return aiSiteKindDefaultLook(kind, { presetIds }).theme
+      },
+      // The site the style's card pictures (2026-12-01), built from the same
+      // page the picture is drawn from (`site-style-starters/`).
+      starter: async (styleId) => {
+        const { siteStyleStarter } = await import('./site-style-starters')
+        return siteStyleStarter(styleId)
+      },
+      // The products and posts a store's or a blog's starter lists.
+      records: async (styleId, site) => {
+        const { writeSiteStyleStarterRecords } = await import('./site-style-starters/records.server')
+        return writeSiteStyleStarterRecords(styleId, site)
+      },
+    },
+    { pluginId: AI_PLUGIN_ID },
+  )
+  // Reading and draft-editing a page's elements for the public API
+  // (AGL-4235): the platform's `/v1` door asks the core contract, and the only
+  // server page editor is this plugin's edit rung. Asked on the request, so
+  // the editor loads then; registering again replaces it.
+  registerPluginPageContent(
+    {
+      read: async (input) => {
+        const { aiPageContentService } = await import('./server/ai-page-content')
+        return aiPageContentService.read(input)
+      },
+      editDraft: async (input) => {
+        const { aiPageContentService } = await import('./server/ai-page-content')
+        return aiPageContentService.editDraft(input)
       },
     },
     { pluginId: AI_PLUGIN_ID },

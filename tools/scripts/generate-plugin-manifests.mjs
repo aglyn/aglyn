@@ -975,7 +975,10 @@ async function pluginUsageAxes() {
       costAxes.push({ pluginId: plugin.id, ...axis })
     }
     for (const band of declaredBands) {
-      const { id, label, order, fields, fallbackFields, entitlement, perHost, unitCostUsd, hostCounter, orgCounter, alert, metered, consoleWarning } = band ?? {}
+      const { id, label, order, fields, fallbackFields, entitlement, perHost, unitCostUsd, hostCounter, orgCounter, alert, metered, consoleWarning, feature } = band ?? {}
+      if (feature !== undefined && (typeof feature !== 'string' || !PLAIN_NAME.test(feature))) {
+        throw new Error(`${what}: "feature" is the plain name of the entitlement feature the band needs`)
+      }
       const what = `${where} band "${id ?? ''}"`
       if (typeof id !== 'string' || !PLAIN_NAME.test(id)) throw new Error(`${where}: a band needs a plain "id"`)
       if (bandOwners.has(id)) throw new Error(`${what} is already measured by ${bandOwners.get(id)}`)
@@ -2487,7 +2490,7 @@ function orgCollectionRows() {
     }
     const routes = (plugin.contributes?.console?.routes ?? []).map((route) => route.replace(/^\//, ''))
     for (const declaration of declared) {
-      const { name, label, mediaScan, mediaScanReason, routeSlug, siteField, holdsTransferWhile } = declaration
+      const { name, label, mediaScan, mediaScanReason, routeSlug, siteField, holdsTransferWhile, mediaIdsField } = declaration
       const what = `${where} "${name ?? ''}"`
       if (typeof name !== 'string' || !name.trim()) throw new Error(`${where}: a collection needs a "name"`)
       const held = owners.get(name)
@@ -2510,6 +2513,9 @@ function orgCollectionRows() {
       }
       if (siteField !== undefined && (typeof siteField !== 'string' || !/^[A-Za-z][A-Za-z0-9]*$/.test(siteField))) {
         throw new Error(`${what}: "siteField" is the plain name of the field naming a document's site`)
+      }
+      if (mediaIdsField !== undefined && (typeof mediaIdsField !== 'string' || !/^[A-Za-z][A-Za-z0-9]*$/.test(mediaIdsField))) {
+        throw new Error(`${what}: "mediaIdsField" is the plain name of the array field holding library files by id`)
       }
       if (holdsTransferWhile !== undefined) {
         const { field, values } = holdsTransferWhile ?? {}

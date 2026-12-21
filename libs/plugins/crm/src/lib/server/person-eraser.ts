@@ -16,6 +16,7 @@
  */
 
 import { CRM_COLLECTIONS } from '@aglyn/aglyn/app-utils/crm'
+import { FieldValue } from 'firebase-admin/firestore'
 import { runPluginEventHandlers } from '@aglyn/aglyn/plugin-manager/plugin-events'
 import type {
   PluginPersonErasureReport,
@@ -26,6 +27,8 @@ import type {
 import { companyContactsCountFields } from '@aglyn/tenant-data-admin/server/contact-company-link'
 import { deleteWhereEquals } from '@aglyn/tenant-data-admin/server/paged-sweeps'
 import { firebaseAdmin } from '@aglyn/tenant-data-admin/server/firebase-admin'
+import { mediaStoragePathInScope } from '@aglyn/tenant-data-admin/server/media-storage-path'
+import { mediaDerivedObjectPaths } from '@aglyn/tenant-data-admin/server/media-variants'
 import { contactFacetHolders, repointContactReportsTo } from './contact-reports-to'
 import { sweepDealContactRoles } from './deal-contact-roles'
 
@@ -60,8 +63,168 @@ import { sweepDealContactRoles } from './deal-contact-roles'
 
 type Firestore = FirebaseFirestore.Firestore
 
+/** The part of a Storage bucket the eraser uses: deleting an object by path. */
+export interface CrmEraserBucket {
+  file(path: string): { delete(): Promise<unknown> }
+}
+
 export interface CrmPersonEraserDeps {
   firestore(): Firestore
+  /** The media bucket, where a call recording's bytes are. */
+  bucket?(): CrmEraserBucket
+}
+
+/**
+ * Takes `contactId` off every activity that names them among the others on
+ * it (`participantIds`), in pages (AGL-4258). The entry is the other people's
+ * and stays. Its recording stays too while the call is still filed on
+ * someone or something else: its own **Name**, another participant, or a
+ * company. A call left on none of them was the erased person's alone to
+ * hear, so its recordings and its transcript are destroyed the way their
+ * own calls' are, and the entry keeps its summary without them.
+ *
+ * A failure is logged and stops the sweep, as every step here is best-effort.
+ */
+export async function leaveParticipantLists(input: {
+  db: Firestore
+  orgRef: FirebaseFirestore.DocumentReference
+  contactId: string
+  label: string
+  bucket: CrmEraserBucket | null
+}): Promise<{ activities: number; recordings: number }> {
+  const { db, orgRef, contactId, label, bucket } = input
+  const activities = orgRef.collection(CRM_COLLECTIONS.activities)
+  const unheard: FirebaseFirestore.QueryDocumentSnapshot[] = []
+  let changed = 0
+  try {
+    for (;;) {
+      const page = await activities
+        .where('participantIds', 'array-contains', contactId)
+        .limit(200)
+        .get()
+      if (page.empty) break
+      const batch = db.batch()
+      for (const entry of page.docs) {
+        const others = callOthersAfterErasure(entry.data() ?? {}, contactId)
+        const recorded = Array.isArray(entry.get('mediaIds')) && entry.get('mediaIds').length > 0
+        const transcribed = typeof entry.get('transcript') === 'string' && entry.get('transcript') !== ''
+        if (!others && recorded) unheard.push(entry)
+        batch.update(entry.ref, {
+          participantIds: FieldValue.arrayRemove(contactId),
+          ...(!others && recorded ? { mediaIds: FieldValue.delete() } : {}),
+          ...(!others && transcribed ? { transcript: FieldValue.delete() } : {}),
+          updatedAt: FieldValue.serverTimestamp(),
+        })
+      }
+      await batch.commit()
+      changed += page.size
+      if (page.size < 200) break
+    }
+  } catch (error) {
+    console.error(`${label}: participant lists could not be cleared for ${contactId}`, error)
+  }
+  let recordings = 0
+  if (unheard.length) {
+    try {
+      recordings = await eraseCallRecordings({ db, orgRef, activities: unheard, bucket })
+    } catch (error) {
+      console.error(`${label}: recordings on calls left to nobody could not be erased`, error)
+    }
+  }
+  return { activities: changed, recordings }
+}
+
+/**
+ * Whether a call a person is erased from is still filed on someone or
+ * something else: a **Name** that is not them, another participant, or a
+ * company.
+ */
+export function callOthersAfterErasure(
+  activity: Record<string, unknown>,
+  erasedContactId: string,
+): boolean {
+  const named = typeof activity['contactId'] === 'string' ? activity['contactId'].trim() : ''
+  if (named && named !== erasedContactId) return true
+  const listed = activity['participantIds']
+  if (Array.isArray(listed) && listed.some((id) => typeof id === 'string' && id && id !== erasedContactId)) {
+    return true
+  }
+  return typeof activity['companyId'] === 'string' && activity['companyId'].trim() !== ''
+}
+
+/**
+ * Whether a media document is a CALL RECORDING: uploaded from a CRM activity
+ * with the call-recording confirmation, as against a brochure or a logo that
+ * happens to be attached to a record too and belongs to the business. The
+ * upload routes mark it `mediaPurpose: 'callRecording'`.
+ */
+export function isCallRecordingMedia(data: Record<string, unknown> | undefined): boolean {
+  if (data?.['mediaPurpose'] === 'callRecording') return true
+  const confirmation = data?.['rightsConfirmation'] as Record<string, unknown> | undefined
+  return confirmation?.['purpose'] === 'callRecording'
+}
+
+/**
+ * The call recordings filed on a person's activities, destroyed with them:
+ * the bytes (and anything derived from them), the media document, and the
+ * library's counter. A recording is the person's voice, so it is personal
+ * data in a way the sentence about the call is — and unlike a media delete in
+ * the library, nothing is kept for a restore. Only files uploaded as call
+ * recordings are touched; any other file a record names is the business's
+ * and stays. Returns how many were destroyed.
+ */
+export async function eraseCallRecordings(input: {
+  db: Firestore
+  orgRef: FirebaseFirestore.DocumentReference
+  activities: readonly FirebaseFirestore.QueryDocumentSnapshot[]
+  bucket: CrmEraserBucket | null
+}): Promise<number> {
+  const { orgRef, activities, bucket } = input
+  const ids = new Set<string>()
+  for (const activity of activities) {
+    const named: unknown = activity.get('mediaIds')
+    if (!Array.isArray(named)) continue
+    for (const id of named) if (typeof id === 'string' && id) ids.add(id)
+  }
+  let erased = 0
+  const base = `orgs/${orgRef.id}`
+  for (const mediaId of ids) {
+    try {
+      const mediaRef = orgRef.collection('media').doc(mediaId)
+      const snapshot = await mediaRef.get()
+      if (!snapshot.exists) continue
+      const data = (snapshot.data() ?? {}) as Record<string, unknown>
+      if (!isCallRecordingMedia(data)) continue
+      const objectPath = mediaStoragePathInScope({
+        storagePath: data['storagePath'],
+        base,
+        mediaId,
+      })
+      if (bucket) {
+        for (const path of [objectPath, ...mediaDerivedObjectPaths(objectPath, data)]) {
+          await bucket.file(path).delete().catch(() => undefined)
+        }
+      }
+      const sizeBytes = Number(data['sizeBytes'] ?? 0) || 0
+      // The document and the counter in one commit, so the library's total
+      // never counts a file that is gone.
+      const batch = input.db.batch()
+      batch.delete(mediaRef)
+      batch.set(
+        orgRef.collection('counters').doc('media'),
+        {
+          bytes: FieldValue.increment(-sizeBytes),
+          count: FieldValue.increment(-1),
+        },
+        { merge: true },
+      )
+      await batch.commit()
+      erased += 1
+    } catch (error) {
+      console.error(`${LABEL}: call recording could not be erased`, error)
+    }
+  }
+  return erased
 }
 
 /** The label every log line of this eraser carries — never the address. */
@@ -89,6 +252,7 @@ export function createCrmPersonEraser(deps: CrmPersonEraserDeps): PluginPersonRe
       deals: 0,
       tasks: 0,
       activities: 0,
+      recordings: 0,
       leads: 0,
     }
     const wanted = new Set(request.contactIds)
@@ -134,6 +298,22 @@ export function createCrmPersonEraser(deps: CrmPersonEraserDeps): PluginPersonRe
         LABEL,
       )
       report.tasks += await deleteWhereEquals(db, orgRef.collection(CRM_COLLECTIONS.tasks), 'contactId', contactId, LABEL)
+      // The recordings BEFORE the activities that name them: once the
+      // activities are gone, nothing says which files were this person's.
+      try {
+        const filed = await orgRef
+          .collection(CRM_COLLECTIONS.activities)
+          .where('contactId', '==', contactId)
+          .get()
+        report.recordings += await eraseCallRecordings({
+          db,
+          orgRef,
+          activities: filed.docs,
+          bucket: deps.bucket?.() ?? null,
+        })
+      } catch (error) {
+        console.error(`${LABEL}: call recordings could not be read`, error)
+      }
       report.activities += await deleteWhereEquals(
         db,
         orgRef.collection(CRM_COLLECTIONS.activities),
@@ -141,6 +321,18 @@ export function createCrmPersonEraser(deps: CrmPersonEraserDeps): PluginPersonRe
         contactId,
         LABEL,
       )
+      // Somebody else's call the person was one of the others on: the entry
+      // stays and this person leaves its list; its recording and transcript
+      // go only when the call is left filed on nobody else and no company.
+      const left = await leaveParticipantLists({
+        db,
+        orgRef,
+        contactId,
+        label: LABEL,
+        bucket: deps.bucket?.() ?? null,
+      })
+      report.activities += left.activities
+      report.recordings += left.recordings
       // A pointer at an erased person is a trace of them: cleared in every
       // holder's facet that could hold one — the holders of this contact.
       await repointContactReportsTo(
@@ -209,5 +401,9 @@ export function createCrmPersonEraser(deps: CrmPersonEraserDeps): PluginPersonRe
 
 /** The records eraser over the platform's own Firestore, as the declarations register it. */
 export function crmPersonEraser(): PluginPersonRecordsEraser {
-  return createCrmPersonEraser({ firestore: () => firebaseAdmin.app().firestore() })
+  return createCrmPersonEraser({
+    firestore: () => firebaseAdmin.app().firestore(),
+    bucket: () =>
+      firebaseAdmin.app().storage().bucket(process.env['NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET']),
+  })
 }

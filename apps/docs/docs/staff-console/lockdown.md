@@ -83,6 +83,16 @@ actor `system:page-screen`. Confirm it by re-placing the workspace and account l
 as `abuse` here, or lift all three if it is a false positive. See
 [the automatic security hold](./abuse-reports.md#security-hold).
 
+### The account-screen hold {#account-screen-hold}
+
+The third lock the platform places by itself is the **account screen's** hold. A new
+workspace whose name is a brand or a typosquat of one, with a second signal, is held.
+So is one whose owner signed in from a known-bad network or a banned account's network.
+It locks the workspace, every site (as a `takedown`) and the owner account as
+`security`, with **Email the owners** off. Its audit rows name the actor
+`system:account-screen`. Confirm it by re-placing it as `abuse` here, or lift it if it
+is a false positive. See [the account screen](./abuse-reports.md#account-screen).
+
 ### The payment-fraud hold {#payment-fraud-hold}
 
 The other lock the platform places by itself is for **payment fraud on a
@@ -914,8 +924,8 @@ The second half of **Staff → Disabled files** renders the deny list as a
 table. Reading it is open to every staff role; releasing from it needs
 `super`, like every other write here. Three things to know before using it:
 
-- **A row is a key, not a file.** Release from the table clears exactly that
-  one entry. The file-mode release above — "clear every key that could refuse
+- **A row is a key, not a file.** **Release**, in the ⋮ menu at the end of a
+  row, clears exactly that one entry. The file-mode release above — "clear every key that could refuse
   this file" — is correct there and wrong here: the entry may cover a document
   that has since been deleted, and a hash key covers files in workspaces the
   row knows nothing about.

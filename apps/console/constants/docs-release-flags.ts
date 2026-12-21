@@ -422,6 +422,45 @@ export const FLAG_DOC_PAGES: Partial<
   // AGL-4140. The flag shows YouTube's own thumbnail as the poster of a
   // YouTube film with none. The Video page covers every way the element
   // plays a film, so it discloses beside the one section about it.
+  // The AI chat on a published site (AGL-4250): its own page, which opens
+  // with the rolling-out admonition before the plan admonition.
+  release_phone: [
+    {
+      path: 'docs/content-and-data/crm/phone.md',
+      disclosure: 'admonition',
+      checkNoPriceClaim: false,
+      priceClaimNote:
+        'The page states the Phone add-on price and what it includes, which hold for any workspace the add-on is sold to whether or not the flag is on for it yet.',
+    },
+  ],
+  // AGL-4286. Both pages are aggregate billing pages, so the rollout is said
+  // beside each mention. Neither states a price: the yearly price it charges
+  // is the one already on the pricing page.
+  release_yearly_paid_monthly: [
+    {
+      path: 'docs/workspace-and-billing/billing-and-plans/overview.md',
+      disclosure: [/\*\*Yearly, paid monthly is rolling out\*\*,[\s\S]{0,40}may not have it yet\./],
+      checkNoPriceClaim: false,
+      priceClaimNote:
+        'An aggregate billing page that prices the rest of the product. The section names the plans the option is on and states no price of its own.',
+    },
+    {
+      path: 'docs/workspace-and-billing/billing-and-plans/downgrading-and-canceling.md',
+      disclosure: [/\*\*Yearly, paid monthly is rolling out\*\*,[\s\S]{0,40}may not have it yet\./],
+      checkNoPriceClaim: false,
+      priceClaimNote:
+        'An aggregate page about leaving any plan. The section says when a cancel takes effect and states no price.',
+    },
+  ],
+  release_ai_site_chat: [
+    {
+      path: 'docs/ai/site-chat.md',
+      disclosure: 'admonition',
+      checkNoPriceClaim: false,
+      priceClaimNote:
+        'The page names the plans the chat is included on and the site-chat credit allotments, which hold whether or not the flag is on; it states no price.',
+    },
+  ],
   release_video_embed_posters: [
     {
       path: 'docs/building-sites/besigner/video.md',
@@ -429,6 +468,24 @@ export const FLAG_DOC_PAGES: Partial<
         /### A YouTube video without a poster[\s\S]{0,80}\*\*YouTube thumbnails as posters are rolling out\*\*,[\s\S]{0,40}may not have them\s+yet\./,
       ],
       checkNoPriceClaim: true,
+    },
+  ],
+  // AGL-4252. The Calendar and Event details elements, categories, repeats,
+  // tickets, the feed and the new search sources. The calendar page is ABOUT
+  // them, so it opens with the admonition; the add-on's own page mentions them
+  // beside the qualification. Neither prices them: the add-on page does.
+  release_events_calendar_v2: [
+    {
+      path: 'docs/content-and-data/events/calendar.md',
+      disclosure: 'admonition',
+      checkNoPriceClaim: true,
+    },
+    {
+      path: 'docs/content-and-data/events/overview.md',
+      disclosure: [/\*\*The new events calendar is rolling out\*\*,[\s\S]{0,40}may\s+not have it yet/],
+      checkNoPriceClaim: false,
+      priceClaimNote:
+        'The add-on page prices the Event Calendar add-on itself, which is released; the new calendar adds no price of its own.',
     },
   ],
   release_site_starters: [
@@ -533,6 +590,19 @@ export const PUBLISHED_ON_IN_PRODUCTION: Partial<
   // release_assist and release_ai_generative left this list on 2026-10-09,
   // when their defaults turned ON, so nothing here overrides an OFF default
   // for them any more.
+
+  // AGL-4286. Published ON for every workspace on 2026-12-15, the day after
+  // the Terms of Service that describe the commitment went live.
+  release_yearly_paid_monthly: {
+    templateVersion: 19,
+    publishedAt: '2026-12-15',
+    publishedValue:
+      '{"enabled":true,"rolloutPercent":0,"note":"AGL-4286 on for everyone"}',
+    defaultStaysOff:
+      'Entering a 12-month commitment is a billing promise. The default stays OFF so an unreachable Remote Config can only hide the option, never offer it.',
+    precondition:
+      'Terms of Service 4.33, which describe a yearly plan paid monthly, were published (Legal v28).',
+  },
 }
 
 /** Every flag whose in-repo default (and seeded Remote Config value) is OFF. */

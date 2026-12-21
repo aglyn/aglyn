@@ -145,6 +145,12 @@ export async function GET(request: Request): Promise<Response> {
       // come from the tagged data cache above, not from here — the header
       // states the intent for any front that honors it.
       'Cache-Control': 's-maxage=300, stale-while-revalidate=3600',
+      // A feed is not a page: Google crawled `/blog/rss.xml`,
+      // `/changelog/rss.xml` and `/videos/rss.xml` and parked them under
+      // "Crawled - currently not indexed". `noindex` says so; readers and
+      // feed discovery ignore the header, and the entries are indexed at
+      // their own URLs.
+      'X-Robots-Tag': 'noindex',
     },
   })
 }

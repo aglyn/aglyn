@@ -23,8 +23,15 @@ import { holdsDedicatedSendingDomain } from '@aglyn/aglyn/app-utils/dedicated-se
 import type { HostTransferHold, HostTransferPlan } from '@aglyn/aglyn/app-utils/host-transfer'
 import { checkQuota } from '@aglyn/aglyn/app-utils/plan-entitlements'
 import { hostScopeToken, SCOPE_MODE_ALL_EXCEPT } from '@aglyn/aglyn/app-utils/scope-tokens'
+import { MEDIA_CDN_ROUTE } from '@aglyn/aglyn/app-utils/media-ref'
 import { resolveHostEnabledPlugins } from '@aglyn/aglyn/plugin-manager/enabled-plugins'
 import { listPluginOrgCollections } from '@aglyn/aglyn/plugin-manager/plugin-host-collections'
+import {
+  copyPluginSiteResources,
+  finishPluginSiteResourceMoves,
+  previewPluginSiteResourceMoves,
+  undoPluginSiteResourceMoves,
+} from '@aglyn/aglyn/plugin-manager/plugin-site-resources'
 import { normalizeSendingDomain } from '@aglyn/shared-util-email'
 import { FieldValue } from 'firebase-admin/firestore'
 import firebaseAdmin from './firebase-admin'
@@ -32,11 +39,14 @@ import {
   deleteHostProjectionForAllMembers,
   syncHostProjectionForMembers,
 } from './host-memberships'
+import { readUsageSources } from './live-page-usage'
 import { syncOrgAuthProjections } from './organizations'
 import { sweepScopeSharingAfterSiteChange } from './scope-sharing-sweep'
 import { SENDING_LABELS_COLLECTION } from './host-sending-domain'
 import { SENDING_DOMAINS_COLLECTION } from './sending-domains'
 import { TRACKING_HOSTS_COLLECTION } from './tracking-hosts'
+import { API_KEYS_COLLECTION } from './api-keys'
+import { CONNECTOR_GRANTS_COLLECTION } from './connector-oauth'
 
 /*
  * MOVING A SITE TO ANOTHER ORGANIZATION (AGL-3381).
@@ -64,15 +74,40 @@ import { TRACKING_HOSTS_COLLECTION } from './tracking-hosts'
  * move from `orgs/{from}` to `orgs/{to}`, and the label claim names the new
  * organization. It moves only to an organization whose plan may hold one.
  *
+ * The site's own media library is `hosts/{hostId}/media`, its objects under
+ * `hosts/{hostId}/` and its addresses `media:{hostId}/{id}` and
+ * `/api/media/cdn/{hostId}/{id}`: none of it names an organization, so it is
+ * already the site's and goes with it untouched — ids, references and CDN
+ * links intact, and the new owner replaces files in place from the site's
+ * library. The CDN reads the owner off `hostIndex` only for the lock and
+ * bandwidth verdicts, which then follow the new organization.
+ *
+ * What a plugin shares with this site ALONE goes too (AGL-4260): a dataset
+ * shared with the site alone is the site's own, by the rule a site delete
+ * uses (AGL-4003), and its pages, record pages and search read it from the
+ * organization the site belongs to now — so it moves under the same id, with
+ * every record. Through the plugin's site-resource mover: copied before the
+ * flip (a failure refuses the move with nothing changed), the originals
+ * removed after it.
+ *
  * ## What stays with the old organization, and why
  *
- *   Media        `orgs/{from}/media`, stored under that organization's own
- *                object prefix. Published pages reference it by address, so
- *                the site keeps showing it; moving it would mean copying
- *                objects and rewriting every page version that names them.
- *                The plan counts it so staff can say so.
- *   Records the site filed for its organization — CRM, datasets, lists —
- *                are that organization's customer data.
+ *   Workspace media  `orgs/{from}/media`, stored under that organization's
+ *                own object prefix. Published pages reference it by address
+ *                (`media:org:{from}/…`), so the site keeps showing it; moving
+ *                it would mean copying objects and rewriting every page
+ *                version that names them. The plan counts the files shared
+ *                with the site and NAMES the ones its pages use.
+ *   Plugin resources shared with other sites or every site — a dataset the
+ *                site shares — are the old organization's. The plan names
+ *                each, and every page on the site that draws on one, since
+ *                that page renders empty after the move.
+ *   Records the site filed for its organization — CRM contacts, lists — are
+ *                that organization's customer data, and so are the site's
+ *                import jobs (`orgs/{from}/transferJobs`), its history.
+ *   API keys and app connections (Claude, ChatGPT) belong to the
+ *                organization, not the site: the old one's stop reaching it,
+ *                and the new owner connects its own.
  *   Plugin documents a site OWNS on the organization (a declared
  *                `siteField`, e.g. sends made as the site) stay as the old
  *                organization's history: they name its lists, its
@@ -88,10 +123,15 @@ import { TRACKING_HOSTS_COLLECTION } from './tracking-hosts'
  *   the destination is at its site limit, unless staff override it;
  *   the site holds a dedicated sending domain the destination's plan
  *     cannot hold (release it first);
- *   a plugin reports work in flight on documents the site owns.
+ *   a plugin reports work in flight on documents the site owns;
+ *   a plugin's resource cannot move (its id is taken in the destination), or
+ *     a plugin could not say what moves.
  */
 
 const firestore = () => firebaseAdmin.app().firestore()
+
+/** How many screens, layouts and components the workspace-media scan reads per collection. */
+const USAGE_SCAN_LIMIT = 2000
 
 export type { HostTransferHold, HostTransferPlan } from '@aglyn/aglyn/app-utils/host-transfer'
 
@@ -125,6 +165,44 @@ async function sitesHeld(
   return Math.max(mapped, queried)
 }
 
+/** At most this many names are spelled out in one sentence of the plan. */
+const NAMES_SHOWN = 12
+
+/** `a, b, c and 4 more` — a list a sentence can carry. */
+function namedList(names: string[]): string {
+  const shown = names.slice(0, NAMES_SHOWN)
+  const rest = names.length - shown.length
+  return rest > 0 ? `${shown.join(', ')} and ${rest} more` : shown.join(', ')
+}
+
+const plural = (count: number, [one, many]: readonly [string, string]) =>
+  `${count} ${count === 1 ? one : many}`
+
+/** One CDN segment, the grammar `media-ref.ts` mints. */
+const SEGMENT = '[A-Za-z0-9_-]{1,64}'
+
+/**
+ * The ids of the old organization's library files a site names — as a
+ * reference (`media:org:{orgId}[:{hostId}]/{id}`) or a CDN path — anywhere in
+ * the published trees of its screens, layouts and components and on its own
+ * document (its icon, its share card). Read off the serialized documents so a
+ * field nobody listed is still seen, the way the where-used scan reads them.
+ */
+export function workspaceMediaIdsNamed(orgId: string, documents: unknown[]): string[] {
+  const escaped = orgId.replace(/[^A-Za-z0-9_-]/g, '')
+  if (!escaped) return []
+  const pattern = new RegExp(
+    `(?:media:|${MEDIA_CDN_ROUTE}/)org:${escaped}(?::${SEGMENT})?/(${SEGMENT})`,
+    'g',
+  )
+  const ids = new Set<string>()
+  for (const document of documents) {
+    const text = JSON.stringify(document ?? null)
+    for (const match of text.matchAll(pattern)) ids.add(match[1])
+  }
+  return [...ids]
+}
+
 /**
  * The transfer, worked out and not performed. Read only: safe to call for a
  * confirmation dialog, and called again by {@link transferHost} so what runs
@@ -154,8 +232,14 @@ export async function planHostTransfer(input: PlanHostTransferInput): Promise<Ho
     toOrgId,
     toOrgName: (toData?.['name'] as string | undefined) ?? null,
     holds,
+    moves: [],
     warnings,
     facts: {
+      siteMediaMoving: 0,
+      workspaceMediaUsed: [],
+      siteResources: [],
+      importJobsStaying: 0,
+      connectionsStaying: 0,
       mediaStaying: 0,
       ownedDocumentsStaying: [],
       collaboratorsLosingAccess: 0,
@@ -294,6 +378,124 @@ export async function planHostTransfer(input: PlanHostTransferInput): Promise<Ho
       }
     }
 
+    // The old organization's library files the site's pages name. They stay
+    // and keep rendering; named, so staff can say which (AGL-4260).
+    const hostRef = db.collection('hosts').doc(hostId)
+    const named = await readUsageSources(hostRef, USAGE_SCAN_LIMIT)
+      .then(({ candidates }) =>
+        workspaceMediaIdsNamed(fromOrgId, [
+          hostData,
+          ...candidates.screens,
+          ...candidates.layouts,
+          ...candidates.components,
+        ]),
+      )
+      .catch((error: unknown) => {
+        console.error(`[transfer-host] could not read the pages of ${hostId}`, error)
+        warnings.push('The site’s pages could not be read, so the workspace files they use are not listed.')
+        return [] as string[]
+      })
+    if (named.length) {
+      const media = db.collection('orgs').doc(fromOrgId).collection('media')
+      const files = await db.getAll(...named.map((id) => media.doc(id)))
+      plan.facts.workspaceMediaUsed = files
+        .filter((file) => file.exists)
+        .map((file) => ({
+          id: file.id,
+          name: String(file.get('fileName') ?? file.get('name') ?? '') || file.id,
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name))
+      if (plan.facts.workspaceMediaUsed.length) {
+        warnings.push(
+          `The site’s pages use ${plan.facts.workspaceMediaUsed.length} file(s) from the old organization’s ` +
+            `workspace library, which stay there: ${namedList(plan.facts.workspaceMediaUsed.map((file) => file.name))}. ` +
+            'They keep showing, but only the old organization can replace or delete them. To hand one to ' +
+            'the new owner, upload it to the site’s library and swap it on the page.',
+        )
+      }
+    }
+
+    // What plugins share with this site: what moves with it, what stays and
+    // which of its pages go empty (AGL-4260). A plugin that cannot say holds
+    // the move — it must not run on a list nobody could read.
+    const resourceRows = await previewPluginSiteResourceMoves({ orgId: fromOrgId, hostId, toOrgId })
+    if (!resourceRows.length) {
+      holds.push({
+        code: 'resource-unknown',
+        message:
+          'No plugin answered what moves with the site (its declarations did not load here), so a dataset ' +
+          'shared with it alone could be left behind. Try again in a moment; nothing was changed.',
+      })
+    }
+    for (const row of resourceRows) {
+      const preview = row.preview
+      if (!preview) {
+        holds.push({
+          code: 'resource-unknown',
+          message: `The ${row.pluginId} plugin could not say what moves with the site. Try again; nothing was changed.`,
+        })
+        continue
+      }
+      for (const refusal of preview.refusals) holds.push({ code: 'resource-conflict', message: refusal })
+      warnings.push(...preview.notes)
+      if (!preview.moving.length && !preview.staying.length) continue
+      plan.facts.siteResources.push({
+        pluginId: row.pluginId,
+        noun: preview.noun,
+        itemNoun: preview.itemNoun,
+        moving: preview.moving,
+        staying: preview.staying,
+      })
+      if (preview.moving.length) {
+        plan.moves.push(
+          `${plural(preview.moving.length, preview.noun)} shared with this site alone, same ids and every ` +
+            `${preview.itemNoun[0]}: ` +
+            preview.moving
+              .map((one) => `${one.name} (${one.items === null ? '?' : plural(one.items, preview.itemNoun)})`)
+              .join(', ') +
+            '. Pages, record pages and search that use them keep working.',
+        )
+      }
+      for (const one of preview.staying) {
+        const sharing = one.sharedWith === 'all' ? 'every site' : 'other sites too'
+        warnings.push(
+          one.pages.length
+            ? `The ${preview.noun[0]} "${one.name}" is shared with ${sharing}, so it stays with the old ` +
+                `organization — and ${plural(one.pages.length, ['page', 'pages'])} on this site that use it ` +
+                `render empty after the move: ${namedList(one.pages)}.`
+            : `The ${preview.noun[0]} "${one.name}" is shared with ${sharing}, so it stays with the old ` +
+                'organization. No page on this site uses it.',
+        )
+      }
+    }
+
+    // The site's import jobs are the old organization's history.
+    plan.facts.importJobsStaying = await count(
+      db.collection('orgs').doc(fromOrgId).collection('transferJobs').where('hostId', '==', hostId),
+    ).catch(() => 0)
+    if (plan.facts.importJobsStaying) {
+      warnings.push(
+        `${plan.facts.importJobsStaying} import job(s) run on this site stay in the old organization’s history; ` +
+          'their undo is no longer available.',
+      )
+    }
+
+    // API keys and app connections are the organization's: the old one's stop
+    // reaching the site.
+    const live = async (collection: string) =>
+      (await db.collection(collection).where('orgId', '==', fromOrgId).select('revokedAt').get()).docs.filter(
+        (doc) => !doc.get('revokedAt'),
+      ).length
+    plan.facts.connectionsStaying = (
+      await Promise.all([live(API_KEYS_COLLECTION), live(CONNECTOR_GRANTS_COLLECTION)].map((read) => read.catch(() => 0)))
+    ).reduce((sum, value) => sum + value, 0)
+    if (plan.facts.connectionsStaying) {
+      warnings.push(
+        `The old organization’s ${plan.facts.connectionsStaying} API key(s) and app connection(s) (Claude, ChatGPT) ` +
+          'stop reaching this site. The new owner creates its own from its workspace.',
+      )
+    }
+
     // Collaborators: old members who reached this site only through a grant.
     const members = await db.collection('orgs').doc(fromOrgId).collection('members').get()
     plan.facts.collaboratorsLosingAccess = members.docs.filter(
@@ -317,6 +519,20 @@ export async function planHostTransfer(input: PlanHostTransferInput): Promise<Ho
       )
     }
   }
+
+  // The site's own library goes with it: nothing in it names an organization.
+  plan.facts.siteMediaMoving = await count(
+    db.collection('hosts').doc(hostId).collection('media'),
+  ).catch(() => 0)
+  plan.moves.unshift(
+    'Its pages, layouts, forms and submissions, members, orders and activity.',
+    ...(plan.facts.siteMediaMoving
+      ? [
+          `The site’s own media library: ${plan.facts.siteMediaMoving} file(s), same ids. Every page reference ` +
+            'and CDN link keeps resolving, and the new owner replaces files in place from the site library.',
+        ]
+      : []),
+  )
 
   if (toData['suspendedAt']) {
     warnings.push('The destination organization is suspended, so the site goes offline with it.')
@@ -371,8 +587,15 @@ export async function transferHost(input: PlanHostTransferInput): Promise<HostTr
   const hostRef = db.collection('hosts').doc(hostId)
   const fromRef = fromOrgId ? db.collection('orgs').doc(fromOrgId) : null
   const toRef = db.collection('orgs').doc(toOrgId)
+  const resources = fromOrgId ? { orgId: fromOrgId, hostId, toOrgId } : null
 
-  await db.runTransaction(async (tx) => {
+  // What plugins share with this site alone is copied into the destination
+  // FIRST (AGL-4260). A copy that fails throws here, its partial copies
+  // removed, and the site never moved. The flip below undoes them if it does
+  // not land.
+  if (resources) await copyPluginSiteResources(resources)
+
+  const flip = db.runTransaction(async (tx) => {
     const current = await tx.get(hostRef)
     if ((current.get('orgId') ?? null) !== fromOrgId) {
       throw new HostTransferRefusedError({
@@ -399,6 +622,12 @@ export async function transferHost(input: PlanHostTransferInput): Promise<HostTr
     )
     tx.update(hostRef, { orgId: toOrgId, updatedAt: FieldValue.serverTimestamp() })
   })
+  try {
+    await flip
+  } catch (error) {
+    if (resources) await undoPluginSiteResourceMoves(resources)
+    throw error
+  }
 
   // FIRST after the flip: the site's access list, rebuilt whole from the new
   // roster. Until this lands the old organization's people still hold the
@@ -435,6 +664,11 @@ export async function transferHost(input: PlanHostTransferInput): Promise<HostTr
     await syncOrgAuthProjections(fromOrgId)
   }
   await syncHostProjectionForMembers(toOrgId, hostId)
+
+  // The originals of what moved, now the site reads from its new owner, and
+  // the site off the sharing of what stays. Never throws: a failure leaves a
+  // duplicate behind, never a loss.
+  if (resources) await finishPluginSiteResourceMoves(resources)
 
   // The dedicated sending domain and its click-tracking host.
   const current = await hostRef.get()

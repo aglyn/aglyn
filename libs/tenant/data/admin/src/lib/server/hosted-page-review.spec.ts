@@ -250,14 +250,32 @@ describe('a published page', () => {
   it('holds the same soft-rule page from a workspace in its first fortnight', async () => {
     mockOrg = { name: 'Harbor View', createdAt: NOW - 2 * DAY }
     await expect(review(LURE_PAGE)).resolves.toMatchObject({ outcome: 'held' })
-    // The brand beside the action in one element, and its one button
-    // leaving the site beside "a document was shared with you" (AGL-3447).
+    // Held on its one button leaving the site beside "a document was shared
+    // with you" (AGL-3447). The brand beside the action is found, but a
+    // brand's name never holds a page.
     expect(pageRow()?.['heldSend']).toMatchObject({
-      signals: [
-        expect.objectContaining({ code: 'brand-action-page', brand: 'docusign' }),
-        expect.objectContaining({ code: 'offsite-action-page', host: 'files-share.example.top' }),
-      ],
+      signals: [expect.objectContaining({ code: 'offsite-action-page', host: 'files-share.example.top' })],
     })
+  })
+
+  it('serves a moved site’s privacy policy that names the platform, a lure phrase and a regulator, at any age', async () => {
+    const PRIVACY_POLICY = {
+      a: node('muiTypography', { variant: 'h1', children: 'Privacy Policy' }),
+      b: node('muiTypography', {
+        children:
+          'Our store is hosted by Aglyn, which processes order details for us. To act on a request about ' +
+          'your data we may need to verify your identity. You can also contact your local data protection authority:',
+      }),
+      c: node('muiLink', { children: 'European Data Protection Board', href: 'https://www.edpb.europa.eu/about-edpb/about-edpb/members_en' }),
+      d: node('muiButton', { children: 'Shop the collection', href: '/shop' }),
+    }
+    for (const days of [0, 6, 13, 400]) {
+      mockOrg = { name: 'Harbor View', createdAt: NOW - days * DAY }
+      resetHostedPageReviewMemoForTests()
+      await expect(review(PRIVACY_POLICY)).resolves.toEqual({ outcome: 'serve' })
+    }
+    expect(store.size).toBe(0)
+    expect(mockNotifyRisk).not.toHaveBeenCalled()
   })
 
   it('serves once staff release it, and stays unserved once they reject it', async () => {
@@ -331,10 +349,9 @@ describe('the document-share page (AGL-3447)', () => {
       heldSend: { kind: 'page', state: 'held', ageDays: 0 },
     })
     expect(pageRow()?.['heldSend']).toMatchObject({
-      signals: expect.arrayContaining([
-        expect.objectContaining({ code: 'brand-lure-page', brand: 'proofpoint', host: 'temps-juenes.com' }),
-        expect.objectContaining({ code: 'offsite-action-page', action: 'Continue to Document' }),
-      ]),
+      // Held on the button that leaves beside the lure; Proofpoint's name on
+      // the page is found but never holds on its own.
+      signals: [expect.objectContaining({ code: 'offsite-action-page', action: 'Continue to Document' })],
     })
     expect(mockNotifyRisk).toHaveBeenCalledWith(expect.objectContaining({ kind: 'page-held' }))
   })
@@ -542,7 +559,7 @@ describe('naming the held page', () => {
     expect(notified()).toMatchObject({
       kind: 'page-held',
       item: {
-        label: 'the "Review file" page (/reviewfile)',
+        label: 'the "Review file" page',
         path: '/host-1/screens/screen-1/versions/v2/view',
       },
       page: { kind: 'screen', visitorView: 'not-found' },
@@ -564,14 +581,14 @@ describe('naming the held page', () => {
     })
     const row = pageRow() as Record<string, any>
     expect(notified().item).toEqual({
-      label: 'the "Video detail" template (/videos/:slug)',
+      label: 'the "Video detail" template',
       path: '/host-1/screens/IhmjX3ymSg/versions/v2/view',
     })
     expect(notified().page).toMatchObject({ kind: 'entry-template', visitorView: 'built-in-design' })
     expect(row['url']).toMatch(/^https:\/\/harborview\.[^/]+\/videos\/intro$/)
     expect(row['url']).not.toMatch(/\/$/)
-    expect(row['heldSend']['subject']).toBe('the "Video detail" template (/videos/:slug)')
-    expect(row['details']).toContain('the "Video detail" template (/videos/:slug) of "Harbor View Hotel".')
+    expect(row['heldSend']['subject']).toBe('the "Video detail" template')
+    expect(row['details']).toContain('the "Video detail" template of "Harbor View Hotel".')
     expect(row['details']).toMatch(/Found while showing https:\/\/harborview\.[^/]+\/videos\/intro\./)
     expect(row['heldPage']['subject']).toMatchObject({ kind: 'entry-template', route: '/videos/:slug' })
   })
@@ -580,7 +597,7 @@ describe('naming the held page', () => {
     young()
     store.set('hosts/host-1/collections/c1', { slug: 'blog', displayName: 'Blog', listScreenId: 'list-1' })
     await reviewAs('list-1', { screen: { displayName: 'Blog list' } })
-    expect(notified().item.label).toBe('the "Blog list" list template (/blog)')
+    expect(notified().item.label).toBe('the "Blog list" list template')
     expect(notified().page).toMatchObject({ kind: 'list-template', visitorView: 'built-in-design' })
   })
 
@@ -594,7 +611,7 @@ describe('naming the held page', () => {
       ],
     })
     expect(notified().item).toEqual({
-      label: 'the "About" page (/reviewfile)',
+      label: 'the "About" page',
       path: '/host-1/layouts/main',
     })
     expect(notified().page.source).toMatchObject({ type: 'layout', id: 'main', name: 'Main' })
@@ -635,7 +652,7 @@ describe('naming the held page', () => {
       screen: { displayName: 'Pricing' },
       variant: { experimentId: 'exp-1', variantId: 'b', name: 'B' },
     })
-    expect(notified().item.label).toBe('variant "B" of the "Pricing" page (/reviewfile)')
+    expect(notified().item.label).toBe('variant "B" of the "Pricing" page')
     expect(notified().page).toMatchObject({ kind: 'variant', visitorView: 'published-version' })
   })
 
@@ -646,7 +663,7 @@ describe('naming the held page', () => {
     })
     expect(notified()).toMatchObject({
       kind: 'page-flagged',
-      item: { label: 'the "Video detail" template (/videos/:slug)' },
+      item: { label: 'the "Video detail" template' },
       page: { kind: 'entry-template', visitorView: 'live' },
     })
     expect(String(pageRow()?.['details'])).toMatch(/^LIVE: the "Video detail" template/)

@@ -56,7 +56,7 @@
 import { createHash } from 'crypto'
 import { ABUSE_REPORT_COLLECTION } from '@aglyn/aglyn/app-utils/abuse-report'
 import { TENANT_APEX } from '@aglyn/aglyn/app-utils/host-naming'
-import { linkReputationSignals } from '@aglyn/shared-util-email/link-reputation'
+import { linkReputationSignals, resolveShortLinks } from '@aglyn/shared-util-email/link-reputation'
 import {
   describePhishingScreenSignals,
   isYoungWorkspaceAge,
@@ -473,6 +473,10 @@ export async function screenOutboundSend(
     nowMs,
   )
   const identity = workspaceScreenIdentity({ org: request.org, host: request.host })
+  const links = linkUrlsIn([request.subject, request.preheader, ...request.bodies].filter(Boolean).join('\n'))
+  // Where each public-shortener link lands (AGL-4270), so the screen and
+  // the lookup read the host the reader really reaches.
+  const resolvedLinks = await resolveShortLinks(links)
   const verdict = screenOutboundEmail({
     subject: request.subject,
     fromName: request.fromName ?? null,
@@ -481,14 +485,14 @@ export async function screenOutboundSend(
     preheader: request.preheader ?? null,
     bodies: request.bodies,
     ...identity,
+    resolvedLinks,
   })
   // Every foreign link it carries, against the reputation list (AGL-3451):
   // its host, and in 'url' mode its address (AGL-3459). A listing holds for
   // every workspace, a failed lookup holds nothing.
-  const reputation = await linkReputationSignals(
-    linkUrlsIn([request.subject, request.preheader, ...request.bodies].filter(Boolean).join('\n')),
-    { ownDomains: identity.ownDomains },
-  )
+  const reputation = await linkReputationSignals([...links, ...Object.values(resolvedLinks)], {
+    ownDomains: identity.ownDomains,
+  })
   const signals = signalsThatHold([...verdict.signals, ...reputation], { ageDays })
   if (!signals.length) return { outcome: 'send' }
 

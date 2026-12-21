@@ -132,7 +132,7 @@ sealed interface ProductMediaEdit {
   data class AddVideo(val url: String, val title: String) : ProductMediaEdit
   data class RemoveVideo(val index: Int) : ProductMediaEdit
 
-  /** Attempts per order; null is unlimited. */
+  /** Attempts per file, per order; null is unlimited. */
   data class SetDownloadLimit(val limit: Int?) : ProductMediaEdit
 }
 
@@ -447,7 +447,7 @@ private fun ProductMediaContent(context: NativePluginContext, hostId: String, pr
           onValueChange = { limitText = it },
           label = { Text("Download limit") },
           placeholder = { Text("Unlimited") },
-          supportingText = { Text("Attempts per order") },
+          supportingText = { Text("Attempts per file, per order") },
           singleLine = true,
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
           modifier = Modifier.fillMaxWidth().testTag("product-download-limit"),

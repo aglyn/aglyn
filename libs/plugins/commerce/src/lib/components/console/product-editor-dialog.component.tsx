@@ -65,6 +65,7 @@ import {
 } from '@aglyn/tenant-feature-instance/hooks/use-seed-edits'
 import { seedEditsBetween } from '@aglyn/tenant-feature-instance/hooks/use-seed-draft'
 import { type PickedMedia, useMediaPicker } from '@aglyn/aglyn'
+import { resolveMediaSrc } from '@aglyn/aglyn/app-utils/media-ref'
 import {
   type ConsoleWidgetSlotRenderer,
   useConsoleWidgetSlot,
@@ -86,6 +87,7 @@ import {
   type ConsoleProductCopyValues,
   type ConsoleProductEditorZoneProps,
 } from './product-zones'
+import ProductTrafficCard from './product-traffic-card.component'
 import {
   type MembersVideo,
   MembersVideosField,
@@ -95,6 +97,9 @@ import {
 import { ProductCheckInFields } from './product-check-in-fields.component'
 import { ProductRegisterFields, ProductSellOnlineField } from './product-register-fields.component'
 import { ProductAddOnsFields } from './product-add-ons-fields.component'
+import { ProductFixedPricesFields } from './product-fixed-prices-fields.component'
+import { useCurrencySetup } from './use-currency-setup'
+import { numberOrBlank, useTypedNumberText } from './use-typed-number-text'
 import { ProductBuilderFields } from './product-builder-fields.component'
 import { ProductKioskOfferField } from './product-kiosk-offer-field.component'
 
@@ -148,31 +153,9 @@ const PRODUCT_SEO_LISTING_FIELDS: readonly Extract<SeoListingFieldKey, 'title' |
   'description',
 ]
 
-/**
- * A product nobody has saved yet, as the editor starts one: at the default
- * price (AGL-3676), for the owner to change or clear.
- */
-function blankProduct(): CommerceModel.HostProduct {
-  return {
-    name: '',
-    slug: '',
-    type: 'physical',
-    status: 'draft',
-    variants: [{ id: 'default', priceUsd: CommerceModel.COMMERCE_DEFAULT_PRICE_USD }],
-  }
-}
-
 /** What the editor says while a variant has no price (AGL-3676): savable, not sellable. */
 export const PRODUCT_PRICE_EMPTY_NOTICE =
   'Visitors will see “Price coming soon” and can’t buy this yet. Set a price to start selling it.'
-
-/** Stable key for matching variants across matrix regenerations. */
-function comboKey(options: Record<string, string> | undefined): string {
-  return Object.entries(options ?? {})
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([name, value]) => `${name}:${value}`)
-    .join('|')
-}
 
 function comboLabel(options: Record<string, string> | undefined): string {
   const values = Object.values(options ?? {})
@@ -469,20 +452,28 @@ const ProductBasicsFields = memo(function ProductBasicsFields(
   )
 })
 
-/** The product's images, each removable, and the button that adds one. */
+/**
+ * The product's images, each removable, and the button that adds one.
+ *
+ * What is stored is a library reference (`media:org:<orgId>/<mediaId>`), and
+ * a browser cannot load that, so each thumbnail is drawn through the shared
+ * `resolveMediaSrc` with the product's host, as the POS grid and the site
+ * draw the same value (AGL-4246). The stored list is never rewritten.
+ */
 const ProductMediaFields = memo(function ProductMediaFields(props: {
+  hostId: string
   mediaUrls: readonly string[]
   update: ProductUpdate
   pick: MediaPick
 }) {
-  const { mediaUrls, update, pick } = props
+  const { hostId, mediaUrls, update, pick } = props
   return (
     <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
       {mediaUrls.map((url, index) => (
         <Box key={`${url}-${index}`} sx={{ position: 'relative' }}>
           <Box
             component="img"
-            src={url}
+            src={resolveMediaSrc(url, { hostId })}
             alt=""
             sx={{
               width: 72,
@@ -615,20 +606,29 @@ const ProductVariantRow = memo(function ProductVariantRow(props: {
 }) {
   const { index, variant, stockApplies, onField } = props
   const label = comboLabel(variant.options)
+  // What was typed in the decimal cells, so `38.` keeps its dot (AGL-4311).
+  const typed = useTypedNumberText()
+  const typeNumber = typed.type
   // One handler per cell, each keeping its identity while the row's does.
   const set = useMemo(() => {
     const cell =
       (field: keyof CommerceModel.ProductVariant) => (event: FieldChange) =>
         onField(index, field, event.target.value)
+    const decimalCell =
+      (field: 'priceUsd' | 'compareAtPriceUsd' | 'weightGrams') =>
+      (event: FieldChange) => {
+        typeNumber(field, event.target.value)
+        onField(index, field, event.target.value)
+      }
     return {
-      priceUsd: cell('priceUsd'),
-      compareAtPriceUsd: cell('compareAtPriceUsd'),
+      priceUsd: decimalCell('priceUsd'),
+      compareAtPriceUsd: decimalCell('compareAtPriceUsd'),
       sku: cell('sku'),
       barcode: cell('barcode'),
       inventory: cell('inventory'),
-      weightGrams: cell('weightGrams'),
+      weightGrams: decimalCell('weightGrams'),
     }
-  }, [index, onField])
+  }, [index, onField, typeNumber])
   const stockInput = useMemo(
     () => ({
       htmlInput: {
@@ -658,7 +658,7 @@ const ProductVariantRow = memo(function ProductVariantRow(props: {
       <TableCell sx={{ whiteSpace: 'nowrap' }}>{label}</TableCell>
       <TableCell>
         <MemoTextField
-          value={variant.priceUsd ?? ''}
+          value={typed.show('priceUsd', variant.priceUsd, numberOrBlank)}
           onChange={set.priceUsd}
           size="small"
           sx={PRICE_CELL}
@@ -673,7 +673,7 @@ const ProductVariantRow = memo(function ProductVariantRow(props: {
       </TableCell>
       <TableCell>
         <MemoTextField
-          value={variant.compareAtPriceUsd ?? ''}
+          value={typed.show('compareAtPriceUsd', variant.compareAtPriceUsd, numberOrBlank)}
           onChange={set.compareAtPriceUsd}
           size="small"
           sx={PRICE_CELL}
@@ -710,7 +710,7 @@ const ProductVariantRow = memo(function ProductVariantRow(props: {
       </TableCell>
       <TableCell>
         <MemoTextField
-          value={variant.weightGrams ?? ''}
+          value={typed.show('weightGrams', variant.weightGrams, numberOrBlank)}
           onChange={set.weightGrams}
           size="small"
           sx={PRICE_CELL}
@@ -1127,7 +1127,7 @@ const ProductDigitalFields = memo(function ProductDigitalFields(props: {
           size="small"
           sx={COUNT_FIELD}
           slotProps={NUMERIC_INPUT}
-          helperText="Attempts per order"
+          helperText="Attempts per file, per order"
         />
       </Stack>
       <Typography variant="caption" color="text.secondary">
@@ -1327,7 +1327,7 @@ export function ProductEditorDialog(props: ProductEditorDialogProps) {
    * touched, and Save is held until it has (`checking`). Lazy-init per open;
    * the parent remounts via `key` on product change.
    */
-  const seed = useMemo(() => lifted ?? blankProduct(), [lifted])
+  const seed = useMemo(() => lifted ?? CommerceModel.blankProductDraft(), [lifted])
   const form = useSeedEdits<CommerceModel.HostProduct>(seed)
   const current = form.values
   const { edit } = form
@@ -1608,33 +1608,9 @@ export function ProductEditorDialog(props: ProductEditorDialogProps) {
         // removed — when the matrix is rebuilt from them as below.
         if (CommerceModel.variantMatrixProblem(options)) return { options }
         // Regenerate the matrix, carrying data over by option-combo key so
-        // edits to prices/SKUs survive option tweaks.
-        const previous = new Map(
-          at.variants.map((variant) => [comboKey(variant.options), variant]),
-        )
-        const fallback = at.variants[0]
-        const variants = CommerceModel.expandVariantMatrix(options).map(
-          (combo, comboIndex) => {
-            const existing = previous.get(comboKey(combo))
-            return (
-              existing ??
-              // An unpriced variant is stored with no `priceUsd` (AGL-3676),
-              // as a proposed product's are; the type names the priced shape.
-              ({
-                id: `v${Date.now().toString(36)}${comboIndex}`,
-                options: combo,
-                // The first variant's price, or none where it has none;
-                // the default only on a product with no variant yet.
-                ...(fallback
-                  ? CommerceModel.variantHasPrice(fallback)
-                    ? { priceUsd: fallback.priceUsd }
-                    : {}
-                  : { priceUsd: CommerceModel.COMMERCE_DEFAULT_PRICE_USD }),
-                inventory: fallback?.inventory ?? null,
-              } as CommerceModel.ProductVariant)
-            )
-          },
-        )
+        // edits to prices/SKUs survive option tweaks. The same rebuild the
+        // public API's product writes make (AGL-4235).
+        const variants = CommerceModel.variantsForOptions(at, options, Date.now())
         return { options, variants }
       }),
     [update],
@@ -1678,6 +1654,33 @@ export function ProductEditorDialog(props: ProductEditorDialogProps) {
     [update],
   )
 
+
+  /*
+   * The store's other currencies (AGL-4248), read once the dialog is open:
+   * a closed editor costs nothing (see the pickers above).
+   */
+  const currencySetup = useCurrencySetup(hostId, open)
+  const handleFixedPrice = useCallback(
+    (index: number, code: string, raw: string) =>
+      update((at) => {
+        const variants = [...at.variants]
+        const major = CommerceModel.parseMajorInput(raw)
+        if (major === null || !variants[index]) return {}
+        const fixedPrices = CommerceModel.withCurrencyAmount(
+          variants[index].fixedPrices,
+          code,
+          major,
+        )
+        const next = { ...variants[index] }
+        // A cleared price converts again; an emptied map is dropped, never
+        // stored as `undefined` (the client-direct `setDoc` refuses one).
+        if (fixedPrices) next.fixedPrices = fixedPrices
+        else delete next.fixedPrices
+        variants[index] = next
+        return { variants }
+      }),
+    [update],
+  )
 
   const handleSave = useCallback(async () => {
     if (!current.name.trim() || error) return
@@ -1891,6 +1894,7 @@ export function ProductEditorDialog(props: ProductEditorDialogProps) {
 
         <Divider textAlign="left">{'Media'}</Divider>
         <ProductMediaFields
+          hostId={hostId}
           mediaUrls={current.mediaUrls ?? NO_ITEMS}
           update={update}
           pick={pick}
@@ -1910,6 +1914,18 @@ export function ProductEditorDialog(props: ProductEditorDialogProps) {
         />
         {CommerceModel.productPriceMissing(current) ? (
           <Alert severity="warning">{PRODUCT_PRICE_EMPTY_NOTICE}</Alert>
+        ) : null}
+        {currencySetup.others.length ? (
+          <>
+            <Divider textAlign="left">{'Prices in other currencies'}</Divider>
+            <ProductFixedPricesFields
+              variants={current.variants}
+              base={currencySetup.base}
+              currencies={currencySetup.others}
+              rates={currencySetup.rates}
+              onPrice={handleFixedPrice}
+            />
+          </>
         ) : null}
         <Typography variant="caption" color="text.secondary">
           {stockApplies
@@ -1994,6 +2010,7 @@ export function ProductEditorDialog(props: ProductEditorDialogProps) {
           variants={current.variants}
           update={update}
           pick={pick}
+          currencies={currencySetup}
         />
         {/*
           The product builder (AGL-4205): each option's picture card, and
@@ -2096,6 +2113,12 @@ export function ProductEditorDialog(props: ProductEditorDialogProps) {
             proposeValues={proposeSeoValues}
           />
         ) : null}
+
+        {/*
+          This product's own page views (AGL-4253), from its stored address:
+          the Pages table's row for it, where it is edited.
+        */}
+        {product?.$id ? <ProductTrafficCard hostId={hostId} slug={product.slug} /> : null}
 
         {/* The ceiling's own warning sits beside the options (AGL-4100). */}
         {error && error !== matrixProblem ? <Alert severity="warning">{error}</Alert> : null}

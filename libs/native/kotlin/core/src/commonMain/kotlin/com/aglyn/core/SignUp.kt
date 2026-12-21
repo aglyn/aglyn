@@ -226,8 +226,8 @@ object WorkspaceName {
 
 /** The marketing opt-in the sign-up form offers beside the terms (`PLATFORM_MARKETING_CONSENT_TEXT`). */
 object MarketingConsent {
-  const val TEXT_VERSION = "2026-09-20"
-  fun text(brand: String) = "Send me product updates from $brand. You can opt out any time."
+  const val TEXT_VERSION = "2026-12-05"
+  fun text(brand: String) = "Send me product updates and marketing offers from $brand. You can opt out any time."
 }
 
 /** A sign-up's door, the `context` its acceptance is recorded under (`LegalAcceptanceContext`). */
@@ -238,6 +238,35 @@ enum class SignUpDoor(val context: String, val acquisitionDoor: String?) {
 
 /** The name a sign-up asked its workspace to have, held on the account until the address is confirmed. */
 data class PendingSignUpWorkspace(val name: String, val nameWasTyped: Boolean)
+
+/**
+ * Create an organization's staff "Build for a client" switch (AGL-3952): the plan staff comp the workspace on, why, and the
+ * note that traces a booth build to its event and owner. The created workspace goes on to its one-screen build.
+ */
+data class ClientComp(
+  val plan: String = ClientCompWords.defaultPlan,
+  val reason: String = ClientCompWords.defaultReason,
+  val note: String = "",
+) {
+  /** The note is required on a birth comp: the server refuses it without one. */
+  val incomplete: Boolean get() = note.isBlank()
+
+  /** What the switch sends. */
+  fun body(): JsonObject = buildJsonObject {
+    put("plan", plan)
+    put("reason", reason)
+    put("note", note.trim())
+  }
+
+  /** "Capped at Starter's limits. The comp ends on its own when the client subscribes, and the Audit Log records it like any comp." */
+  val caption: String
+    get() = "Capped at ${BundleWords.planLabels[plan] ?: plan}'s limits. The comp ends on its own when the client subscribes, and the Audit Log records it like any comp."
+
+  companion object {
+    /** Where the created workspace goes on to: its one-screen build (`ORG_CLIENT_BUILD`). */
+    fun destination(orgSlug: String): String = "/$orgSlug/client-build"
+  }
+}
 
 /** What `/api/orgs/create` answered. */
 data class SignUpWorkspaceOutcome(val slug: String?, val orgId: String?, val error: String?)
@@ -360,10 +389,12 @@ class SignUpService(
    * Creates the workspace (`createSignUpWorkspace`). A 409 means the address was taken and nothing was created. [slug] is the
    * Workspace URL the person typed (the console's Create an organization sends it); none lets the route make one.
    */
-  suspend fun createWorkspace(name: String, slug: String? = null): SignUpWorkspaceOutcome = try {
+  suspend fun createWorkspace(name: String, slug: String? = null, clientComp: ClientComp? = null): SignUpWorkspaceOutcome = try {
     val body = buildJsonObject {
       put("name", name.trim())
       slug?.let { put("slug", it.trim()) }
+      // The staff "Build for a client" switch (AGL-3952), only with it on; the route reads it off the staff claim.
+      clientComp?.let { put("clientComp", it.body()) }
     }
     val answer = api.request("/api/orgs/create", ApiMethod.POST, body) as? JsonObject
     SignUpWorkspaceOutcome(answer.string("slug"), answer.string("orgId"), null)

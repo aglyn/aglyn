@@ -24,14 +24,32 @@ import kotlinx.serialization.json.put
 
 const val TERMINAL_TOKEN_ROUTE = "/api/commerce/pos-terminal-connection-token"
 
+/** What a failed setup step says: the route's own words for a refusal, else to check the connection. */
+fun setupFailureMessage(error: Throwable): String =
+  (error as? ConsoleApiError)?.takeIf { it.status != 0 }?.message ?: "That did not go through. Check the connection and try again."
+
+/** The console's payments onboarding route (Stripe Connect), the one the Apple app's Set up payments row calls. */
+const val COMMERCE_CONNECT_ROUTE = "/api/commerce/connect"
+
 /** What the readers panel draws: may this site take cards on a device reader yet. */
 data class TerminalReadiness(
   val available: Boolean,
   val testMode: Boolean,
   val merchantReady: Boolean,
   val locationReady: Boolean,
+  /** The store has a Stripe account, ready or not (AGL-4061): one not ready yet is worth asking Stripe about. */
+  val merchantAccount: Boolean = false,
+  /** Whether the store has decided sales tax, and whether this person may (AGL-4061): the "Sales tax" row only. */
+  val tax: SalesTaxStanding = SalesTaxStanding(),
 ) {
+  /** Card readiness: sales tax is never part of it. */
   val ready: Boolean get() = available && merchantReady && locationReady
+
+  /**
+   * Opening Card readers on a store that is not ready but has a Stripe account asks Stripe once (AGL-4061): the stored
+   * answer may be older than Stripe's.
+   */
+  val asksStripeOnOpen: Boolean get() = !merchantReady && merchantAccount
 }
 
 /**
@@ -72,13 +90,38 @@ class CommerceTerminalConnection(private val api: ConsoleApiClient) : CardReader
     return readReaderSession(body)
   }
 
-  suspend fun readiness(hostId: String): TerminalReadiness {
-    val body = api.request(TERMINAL_TOKEN_ROUTE, ApiMethod.POST, buildJsonObject { put("hostId", hostId); put("action", "status") }).obj()
-    return TerminalReadiness(
-      available = body["available"].bool(),
-      testMode = body["testMode"].bool(),
-      merchantReady = body["merchantReady"].bool(),
-      locationReady = body["locationReady"].bool(),
+  /**
+   * Gives the site its Terminal Location from [address] (the route's `location` action), so Tap to Pay and Bluetooth
+   * readers can connect. Answers the Location's id; a refusal throws the route's own words ([ConsoleApiError]).
+   */
+  suspend fun registerLocation(hostId: String, address: ReaderAddress): String {
+    val body = api.request(
+      TERMINAL_TOKEN_ROUTE,
+      ApiMethod.POST,
+      buildJsonObject {
+        put("hostId", hostId)
+        put("action", "location")
+        put("address", address.json())
+      },
     )
+    return body.obj()["locationId"].str().orEmpty()
   }
+
+  suspend fun readiness(hostId: String): TerminalReadiness {
+    val body = api.request(TERMINAL_TOKEN_ROUTE, ApiMethod.POST, buildJsonObject { put("hostId", hostId); put("action", "status") })
+    return readTerminalReadiness(body)
+  }
+}
+
+/** The readers route's `status` answer. `taxDecided` absent (an older console) reads as not saying. */
+fun readTerminalReadiness(element: JsonElement?): TerminalReadiness {
+  val body = element.obj()
+  return TerminalReadiness(
+    available = body["available"].bool(),
+    testMode = body["testMode"].bool(),
+    merchantReady = body["merchantReady"].bool(),
+    locationReady = body["locationReady"].bool(),
+    merchantAccount = body["merchantAccount"].bool(),
+    tax = readSalesTaxStanding(body),
+  )
 }

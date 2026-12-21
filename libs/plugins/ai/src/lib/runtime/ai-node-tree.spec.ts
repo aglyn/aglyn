@@ -1545,3 +1545,38 @@ describe('a patch on an element the palette does not list (AGL-4116)', () => {
     expect(validateAiNodePatch('acmeCountdown', { props: { label: 'Soon' }, sx: { mt: 4 } })).toMatchObject({ ok: false })
   })
 })
+
+describe('text a caller writes as its own copy (AGL-4303)', () => {
+  const heading = (children: string, context?: { verbatimText?: boolean }) =>
+    validateAiNodeTree(
+      tree({ componentId: 'div', children: [{ componentId: 'muiTypography', props: { variant: 'h2', children } }] }),
+      'screen',
+      context,
+    )
+  const childrenOf = (result: AiNodeTreeResult) =>
+    result.ok ? Object.values(result.nodes).find((node) => node['componentId'] === 'muiTypography')?.['props']?.['children'] : undefined
+  const patchText = (props: Record<string, unknown>, context?: { verbatimText?: boolean }) => {
+    const result = validateAiNodePatch('muiTypography', { props }, context)
+    return result.ok ? result.props['children'] : undefined
+  }
+
+  it('trims a model’s copy and holds its heading to the headline ceiling, as before', () => {
+    expect(childrenOf(heading('  so your '))).toBe('so your')
+    const long = heading('x'.repeat(500))
+    expect(long.ok && long.repairs).toEqual([expect.stringContaining(`over ${AI_TEXT_LIMITS.headline} characters`)])
+    expect(patchText({ children: ' so your ' })).toBe('so your')
+  })
+
+  it('keeps a caller’s copy byte for byte, held to the setting’s own ceiling', () => {
+    expect(childrenOf(heading('  so your ', { verbatimText: true }))).toBe('  so your ')
+    const long = heading('x'.repeat(500), { verbatimText: true })
+    expect(long.ok && long.repairs).toEqual([])
+    expect(childrenOf(long)).toHaveLength(500)
+    expect(patchText({ variant: 'h2', children: ' so your ' }, { verbatimText: true })).toBe(' so your ')
+  })
+
+  it('still trims every string that is not text', () => {
+    const result = validateAiNodePatch('muiButton', { props: { children: ' Go ', href: ' https://example.com/a ' } }, { verbatimText: true })
+    expect(result).toMatchObject({ ok: true, props: { children: ' Go ', href: 'https://example.com/a' } })
+  })
+})

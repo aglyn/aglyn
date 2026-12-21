@@ -19,3 +19,9 @@ fun ShellServices.handleConsoleHandoffReturn(link: String?, scope: CoroutineScop
   }
   return true
 }
+
+/**
+ * Takes [link] when it is a hosted page (Stripe's payments set-up) handing back to this app (AGL-4061): true when it was,
+ * and the activity then has nothing else to open; the screen that opened the page hears it ([com.aglyn.core.HostedPageReturn]).
+ */
+fun ShellServices.handleHostedPageReturn(link: String?): Boolean = com.aglyn.core.HostedPageReturn.deliver(link, config.app)

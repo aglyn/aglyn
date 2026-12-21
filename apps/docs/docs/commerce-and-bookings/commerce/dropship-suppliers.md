@@ -30,9 +30,9 @@ hears about orders, and select **Save**.
 5. Select **Save**.
 
 Each supplier's row shows its email and webhook address, or **No delivery
-method set**. **Edit** changes a supplier. **Remove** deletes it after you
-confirm: its products stop being sent, and orders already sent are not
-affected.
+method set**. Click a row to edit that supplier. **Remove**, in the ⋮ menu
+on the row, deletes it after you confirm: its products stop being sent, and
+orders already sent are not affected.
 
 ## Assign products to a supplier {#assign-products}
 

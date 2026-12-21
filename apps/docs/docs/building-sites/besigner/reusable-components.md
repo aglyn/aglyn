@@ -61,7 +61,10 @@ On the canvas an instance **renders its actual content**, not a placeholder — 
 is what the page will render, with properties already resolved. The rendered elements are
 not canvas elements, though: clicking anywhere on an instance selects **the instance**,
 which is the only thing there you can select, move or delete. To change what is inside it,
-open the component.
+open the component: the click that selects an instance also opens a menu with **Edit
+component in a new tab**, **Restyle on this page** and **Detach from component**, and the
+same Edit component and Detach from component buttons sit at the top of the instance's
+**Attributes** tab.
 
 ![An instance rendering its content on the besigner canvas](/img/besigner/component-instance-on-canvas.png)
 

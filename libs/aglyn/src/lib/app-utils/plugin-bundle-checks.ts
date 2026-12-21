@@ -2031,7 +2031,23 @@ function analyseBundle(
       }
       continue
     }
-    const missing = read.filter((name) => !holds.has(name))
+    let missing = read.filter((name) => !holds.has(name))
+    // The console's host also holds what a console page or widget is built
+    // from (AGL-4288). A bundle that contributes to the console may read
+    // those; a site element reading one would find nothing on a site.
+    const console_ = options?.declaredContributions?.console
+    if (key === 'mui' && console_ && missing.length) {
+      const consoleOnly = missing.filter((name) => REALM_HOST_SURFACE_NAMES.muiConsole.has(name))
+      if (consoleOnly.length) {
+        add(
+          'warning',
+          'host-abi',
+          `reads ${consoleOnly.join(', ')} from the host's mui, which only the console holds — ` +
+            'use them in console pages and widgets, never in a site element',
+        )
+        missing = missing.filter((name) => !consoleOnly.includes(name))
+      }
+    }
     if (missing.length) {
       add(
         'error',

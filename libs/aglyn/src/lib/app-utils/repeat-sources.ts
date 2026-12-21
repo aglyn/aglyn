@@ -21,6 +21,7 @@ import {
   REPEAT_CONNECTION_KEY_PREFIX,
   REPEAT_CONNECTION_PROP,
   repeatKey,
+  repeatReadKey,
   type RepeatableDataset,
 } from './expand-repeatables'
 
@@ -195,14 +196,19 @@ export function getRepeatSourcesVersion(): number {
  * A node carrying two sources' keys repeats over the one the published page
  * expands it by (`repeatKey`, AGL-4212), so the canvas never previews rows
  * the page does not render.
+ *
+ * `readKey` is what the rows are asked for and filed under: `key`, plus the
+ * node's filter when the page reads its rows with it (`repeatReadKey`), so a
+ * preview filters before the window exactly as the page does. `key` stays the
+ * stored key, which is what pickers and sentences name.
  */
 export function repeatSourceOf(
   node: unknown,
-): { source: RepeatSource; key: string } | undefined {
+): { source: RepeatSource; key: string; readKey: string } | undefined {
   const props = (node as { props?: Record<string, unknown> } | undefined)?.props
   if (!props) return undefined
   const expandedBy = repeatKey(node)
-  let first: { source: RepeatSource; key: string } | undefined
+  let first: { source: RepeatSource; key: string; readKey: string } | undefined
   for (const source of sources.values()) {
     const value = props[source.keyProp]
     const key = typeof value === 'string' ? value.trim() : ''
@@ -211,8 +217,14 @@ export function repeatSourceOf(
       source.keyProp === REPEAT_CONNECTION_PROP
         ? `${REPEAT_CONNECTION_KEY_PREFIX}${key}`
         : key
-    if (asExpanded === expandedBy) return { source, key }
-    first ??= { source, key }
+    if (asExpanded === expandedBy) {
+      return {
+        source,
+        key,
+        readKey: asExpanded === key ? repeatReadKey(node) : key,
+      }
+    }
+    first ??= { source, key, readKey: key }
   }
   return first
 }

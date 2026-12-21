@@ -18,6 +18,7 @@
 import {
   applyRepeatQuery,
   parseRepeatFilter,
+  parseRepeatFilters,
   parseRepeatSort,
 } from './repeat-query'
 
@@ -40,6 +41,26 @@ describe('parseRepeatFilter / parseRepeatSort', () => {
       value: 'red',
     })
     expect(parseRepeatFilter('nonsense')).toBeNull()
+  })
+
+  it('parses clauses joined by && and keeps the first for readers', () => {
+    const filter = 'live == true && title != Alpha'
+    expect(parseRepeatFilters(filter)).toEqual([
+      { fieldId: 'live', op: '==', value: 'true' },
+      { fieldId: 'title', op: '!=', value: 'Alpha' },
+    ])
+    expect(parseRepeatFilter(filter)).toEqual({
+      fieldId: 'live',
+      op: '==',
+      value: 'true',
+    })
+    expect(
+      applyRepeatQuery(rows, { where: parseRepeatFilters(filter) ?? [] }).map(
+        (row) => row.$id,
+      ),
+    ).toEqual(['c'])
+    expect(parseRepeatFilters('live == true && nonsense')).toBeNull()
+    expect(parseRepeatFilters('')).toBeNull()
   })
 
   it('parses sort with optional direction', () => {

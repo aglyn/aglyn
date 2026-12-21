@@ -109,6 +109,37 @@ fun OptionCardList(
 }
 
 /**
+ * The same grid as [OptionCardList], drawn in place rather than as a list of its own, for a screen that already scrolls
+ * (the guided AI start's Style step). Every picture loads with the grid, so keep it to a few dozen cards.
+ */
+@Composable
+fun OptionCardGrid(
+  label: String,
+  options: List<OptionCardItem>,
+  selected: String?,
+  onSelect: (String) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  BoxWithConstraints(modifier.fillMaxWidth()) {
+    val columns = optionCardColumns(maxWidth)
+    val rows = remember(options, columns) { options.chunked(columns) }
+    Column(Modifier.fillMaxWidth().testTag("option-card-grid"), verticalArrangement = Arrangement.spacedBy(OptionCardGap)) {
+      rows.forEach { row ->
+        Row(
+          Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup().semantics { contentDescription = label },
+          horizontalArrangement = Arrangement.spacedBy(OptionCardGap),
+        ) {
+          row.forEach { option ->
+            OptionCard(option, option.id == selected, { onSelect(option.id) }, Modifier.weight(1f).fillMaxHeight())
+          }
+          repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+      }
+    }
+  }
+}
+
+/**
  * One card of an [OptionCardList]: a surface outlined as strongly as a field, its picture square so the grid never shifts
  * while it loads. Once picked it is outlined 2 dp in the primary color and carries a check on a disc at its top corner.
  */

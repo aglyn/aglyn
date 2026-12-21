@@ -195,6 +195,22 @@ describe('AGL-4154 · Billing prices a standing proposal without its link', () =
     expect(quote.dataset.coupon).toBe('')
   })
 
+  it('prices a proposal staff changed over the link in the email already sent (AGL-4278)', async () => {
+    // The first email's button named Starter monthly; staff then changed the
+    // proposal in place, which sends no second email.
+    mockOrg = {
+      $id: 'org-1',
+      plan: 'starter',
+      upgradeProposal: { ...PROPOSAL, revisedAt: 1_700_000_100_000, revisedBy: 'staff-2' },
+    }
+    mockParams = new URLSearchParams('plan=starter&interval=month')
+    render(<BillingPage />)
+    const quote = await screen.findByTestId('quote')
+    expect(quote.dataset.plan).toBe('pro')
+    expect(quote.dataset.interval).toBe('year')
+    expect(quote.dataset.coupon).toBe('ELITE40')
+  })
+
   it('quotes nothing on an ordinary visit with no proposal', async () => {
     mockOrg = { $id: 'org-1', plan: 'starter' }
     render(<BillingPage />)

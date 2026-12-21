@@ -50,56 +50,61 @@ let asked: unknown[][] = []
 /**
  * The events query, answered the way Firestore would: its `where`s, its one
  * `orderBy` and its `limit` applied to `eventDocs` in that order, so a
- * condition left off the query shows up as rows the limit let through.
+ * condition left off the query shows up as rows the limit let through. Each
+ * step returns a NEW query, as Firestore's do, so two reads built off one
+ * base do not share conditions.
  */
-const query = () => {
-  const wheres: Array<[string, string, unknown]> = []
-  let order: [string, 'asc' | 'desc'] | null = null
-  let cap = Number.POSITIVE_INFINITY
-  asked = []
-  const chain: any = {
-    where: (path: string, op: string, value: unknown) => {
-      asked.push(['where', path, op, value])
-      wheres.push([path, op, value])
-      return chain
-    },
-    orderBy: (path: string, direction: 'asc' | 'desc') => {
-      asked.push(['orderBy', path, direction])
-      order = [path, direction]
-      return chain
-    },
-    limit: (count: number) => {
-      asked.push(['limit', count])
-      cap = count
-      return chain
-    },
+type Step =
+  | ['where', string, string, unknown]
+  | ['orderBy', string, 'asc' | 'desc']
+  | ['limit', number]
+const query = (steps: Step[] = []): any => {
+  if (!steps.length) asked = []
+  const then = (step: Step) => {
+    asked.push(step)
+    return query([...steps, step])
+  }
+  return {
+    where: (path: string, op: string, value: unknown) =>
+      then(['where', path, op, value]),
+    orderBy: (path: string, direction: 'asc' | 'desc') =>
+      then(['orderBy', path, direction]),
+    limit: (count: number) => then(['limit', count]),
     get: async () => {
       const passes = (data: Record<string, unknown>) =>
-        wheres.every(([path, op, value]) => {
+        steps.every((step) => {
+          if (step[0] !== 'where') return true
+          const [, path, op, value] = step
           const field = data[path] as any
+          if (field === undefined) return false
           if (op === '==') return field === value
           if (op === '<') return field < (value as any)
           if (op === '>=') return field >= (value as any)
           throw new Error(`the fake does not answer ${op}`)
         })
       const rows = eventDocs.filter((row) => passes(row.data))
+      const order = steps.find((step) => step[0] === 'orderBy') as
+        | ['orderBy', string, 'asc' | 'desc']
+        | undefined
       if (order) {
-        const [path, direction] = order
+        const [, path, direction] = order
         rows.sort(
           (a, b) =>
             ((a.data[path] as number) - (b.data[path] as number)) *
             (direction === 'asc' ? 1 : -1),
         )
       }
+      const cap = steps.find((step) => step[0] === 'limit') as
+        | ['limit', number]
+        | undefined
       return {
-        docs: rows.slice(0, cap).map((row) => ({
+        docs: rows.slice(0, cap ? cap[1] : undefined).map((row) => ({
           id: row.id,
           get: (field: string) => row.data[field],
         })),
       }
     },
   }
-  return chain
 }
 
 jest.mock('@aglyn/tenant-data-admin', () => ({
@@ -287,5 +292,78 @@ describe('the listing asks for published events on its query', () => {
         'status:ASCENDING,startsAtMs:DESCENDING',
       ]),
     )
+  })
+})
+
+describe('a repeating event in the listing (AGL-4252)', () => {
+  const DAY = 24 * 60 * 60 * 1000
+  const WEEK = 7 * DAY
+  // A weekly practice that began three weeks ago and runs a year more.
+  const firstStart = Date.UTC(2020, 0, 2, 18)
+
+  const givenSeries = () => {
+    const now = Date.now()
+    const weeksAgo = Math.ceil((now - firstStart) / WEEK) - 3
+    const startsAtMs = firstStart + weeksAgo * WEEK
+    eventDocs = [
+      {
+        id: 'practice',
+        data: {
+          title: 'Thursday practice',
+          status: 'published',
+          startsAtMs,
+          endsAtMs: startsAtMs + 3 * 60 * 60 * 1000,
+          timeZone: 'UTC',
+          recurrence: { freq: 'weekly', count: 60 },
+          seriesEndsAtMs: startsAtMs + 60 * WEEK,
+        },
+      },
+    ]
+    return { now, startsAtMs }
+  }
+
+  it('lists a series that began weeks ago on its next date', async () => {
+    const { now, startsAtMs } = givenSeries()
+
+    const [row] = (await listEvents()).events
+
+    expect(row.$id).toBe('practice')
+    expect(row.startsAtMs).toBeGreaterThan(startsAtMs)
+    expect(row.endsAtMs).toBeGreaterThan(now)
+    expect(row.startsAtMs - now).toBeLessThan(WEEK)
+    expect((row.startsAtMs - startsAtMs) % WEEK).toBe(0)
+  })
+
+  it('lists it in the past events on the last date it finished', async () => {
+    const { now } = givenSeries()
+    const handler = resolvePluginApiRoute('events/list')
+    let body: any
+    const res: any = {
+      setHeader: () => res,
+      status: () => res,
+      json: (value: unknown) => {
+        body = value
+        return res
+      },
+    }
+    await handler?.(
+      { method: 'GET', query: { hostId: 'host-1', mode: 'past' } } as never,
+      res,
+    )
+
+    const [row] = body.events
+    expect(row.endsAtMs).toBeLessThanOrEqual(now)
+    expect(now - row.startsAtMs).toBeLessThan(WEEK + DAY)
+  })
+
+  it('has the composite the running read needs', () => {
+    const { indexes } = JSON.parse(
+      readFileSync(join(__dirname, '../../../../../cloud/firebase-firestore.indexes.json'), 'utf8'),
+    ) as { indexes: Array<{ collectionGroup: string; queryScope: string; fields: Array<{ fieldPath: string; order?: string }> }> }
+    expect(
+      indexes
+        .filter((index) => index.collectionGroup === 'events' && index.queryScope === 'COLLECTION')
+        .map((index) => index.fields.map((field) => `${field.fieldPath}:${field.order}`).join(',')),
+    ).toContain('status:ASCENDING,seriesEndsAtMs:ASCENDING')
   })
 })

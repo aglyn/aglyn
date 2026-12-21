@@ -44,6 +44,13 @@ export const CONNECTOR_RESOURCE_PATH = '/api/mcp'
 /** The consent page a person is sent to. A console page, behind sign-in. */
 export const CONNECTOR_AUTHORIZE_PATH = '/oauth/authorize'
 
+/**
+ * The consent page a store app linking through its WooCommerce connector is
+ * sent to (AGL-4265), from the store's own `/wc-auth/v1/authorize`. The one
+ * other console page under the `oauth` segment.
+ */
+export const WOO_CONSENT_PATH = '/oauth/woocommerce'
+
 /** Dynamic client registration (RFC 7591). */
 export const CONNECTOR_REGISTER_PATH = '/api/oauth/register'
 

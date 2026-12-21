@@ -215,6 +215,11 @@ class NativeDeepLink(
   /** A console path pattern, e.g. `/redirects/:redirectId`, after the org/site prefix. */
   val path: String,
   val screen: String,
+  /**
+   * The console scope (`site`, `workspace` or `staff`) it is preferred in when another link answers the same path
+   * (AGL-4305): a site's `/admin` is Site admin, the staff console's `/admin` is Staff › Overview. Null: any scope.
+   */
+  val scope: String? = null,
 ) : Contribution {
   override val apps: Set<NativeApp> = NativeApp.entries.toSet()
 }

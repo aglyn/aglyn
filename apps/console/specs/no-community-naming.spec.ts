@@ -120,6 +120,19 @@ const ALLOWED = new Map<string, string>([
     'libs/native/contracts/derived-values.generated.json',
     'Generated from site-styles.ts: the "Nonprofit & community" style for the native Create site — AGL-4049.',
   ],
+  // The AI site kinds the native guided AI start reads (AGL-4305): the kind's label, its hints, and the brief cases.
+  [
+    'libs/native/contracts/contracts.generated.json',
+    'Generated from ai-site-kinds.ts for the native guided AI start: the "Nonprofit & community" kind and its hints — AGL-4305.',
+  ],
+  [
+    'libs/native/apple/Sources/AglynContracts/Resources/contracts.generated.json',
+    'The Apple kit\'s copy of contracts.generated.json: the "Nonprofit & community" kind and its hints — AGL-4305.',
+  ],
+  [
+    'libs/native/contracts/function-cases.generated.json',
+    'Generated cases for the guided AI start\'s brief: "a nonprofit & community site" — AGL-4305.',
+  ],
   [
     'libs/native/apple/Sources/AglynCore/DerivedValues.generated.swift',
     'Generated from site-styles.ts: the "Nonprofit & community" style for the native Create site — AGL-4049.',
@@ -199,6 +212,19 @@ const ALLOWED = new Map<string, string>([
       'Forum meaning throughout; verified no occurrence is marketplace-sense.',
   ],
   [
+    'libs/shared/util/email/src/lib/outbound-phishing-screen.ts',
+    'The outbound phishing screen (AGL-4270) matches a PHISHER’S words, not ' +
+      'ours: a brandless lure says "our marketplace community" to pose as a ' +
+      'platform. The word is a pattern the screen must catch in tenant mail, ' +
+      'never Aglyn naming anything, and renaming it would blind the screen.',
+  ],
+  [
+    'libs/shared/util/email/src/lib/outbound-phishing-screen.spec.ts',
+    'The screen’s tests (AGL-4270): the verbatim lure the rule exists for ' +
+      '("our marketplace community") and a merchant newsletter that must pass. ' +
+      'Quoted tenant mail, not Aglyn naming.',
+  ],
+  [
     'apps/docs/docs/workspace-and-billing/support-and-community.md',
     'The forum’s own documentation page.',
   ],
@@ -233,6 +259,13 @@ const ALLOWED = new Map<string, string>([
       '(AGL-1513). Same shape as report-an-issue.md above and unfixable in ' +
       'place for the same reason: the string is that page’s own exempted ' +
       'filename.',
+  ],
+  [
+    'apps/docs/docs/guides/switching-to-aglyn/before-you-switch.md',
+    'One occurrence, and it is the LINK target support-and-community.md — ' +
+      'where a business switching from another platform asks for help ' +
+      '(AGL-4245). Same shape as report-an-issue.md above and unfixable in ' +
+      'place: the string is that page’s own exempted filename.',
   ],
   [
     'apps/docs/docs/workspace-and-billing/teams-and-roles/invite-teammates.md',

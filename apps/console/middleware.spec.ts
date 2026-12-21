@@ -976,6 +976,18 @@ describe('connector sign-in discovery (AGL-4225)', () => {
     expect(workspace.headers.get('x-middleware-rewrite')).toBeNull()
   })
 
+  // A store app linking through its WooCommerce connector is sent here from
+  // the store's own `/wc-auth/v1/authorize` (AGL-4265). Refused as an unknown
+  // `oauth` path, every link ended on "Page not found".
+  it('serves the WooCommerce consent page on the console, unframeable', async () => {
+    const consent = await middleware(request('app.aglyn.com', '/oauth/woocommerce'))
+    expect(consent.status).toBe(200)
+    expect(consent.headers.get('x-middleware-rewrite')).toBeNull()
+    expect(String(consent.headers.get('content-security-policy'))).toContain("frame-ancestors 'none'")
+    expect((await middleware(request('auth.aglyn.com', '/oauth/woocommerce'))).status).toBe(404)
+    expect((await middleware(request('app.aglyn.com', '/oauth/woocommerce/x'))).status).toBe(404)
+  })
+
   it('lets nothing frame the consent page, first-party hosts included', async () => {
     const consent = await middleware(request('app.aglyn.com', '/oauth/authorize'))
     const policy = String(consent.headers.get('content-security-policy'))

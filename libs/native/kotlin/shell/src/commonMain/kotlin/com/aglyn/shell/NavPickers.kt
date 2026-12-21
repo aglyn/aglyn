@@ -75,6 +75,8 @@ internal fun ScopePicker(
   twoStep: Boolean,
   onPinFull: (String) -> Unit,
   onOpenWorkspace: () -> Unit,
+  /** The staff list, offered on a phone's switcher to staff only (the rail's shield on wide windows); null hides it. */
+  onStaffConsole: (() -> Unit)? = null,
   onOpenScreen: (String) -> Unit,
 ) {
   val step = chrome.picker ?: return
@@ -103,7 +105,7 @@ internal fun ScopePicker(
           TextButton(onClick = close, modifier = Modifier.testTag("picker-done")) { Text("Done") }
         }
         when (step) {
-          PickerStep.WORKSPACE -> WorkspaceStep(services, workspace, onPinFull, { screen -> close(); onOpenScreen(screen) }) { org ->
+          PickerStep.WORKSPACE -> WorkspaceStep(services, workspace, onPinFull, { screen -> close(); onOpenScreen(screen) }, onStaffConsole) { org ->
             services.workspace.selectOrg(org.id)
             if (twoStep) chrome.picker = PickerStep.SITE else { close(); onOpenWorkspace() }
           }
@@ -136,10 +138,19 @@ private fun PickerHeading(text: String) {
 }
 
 @Composable
-private fun WorkspaceStep(services: ShellServices, workspace: WorkspaceState, onPinFull: (String) -> Unit, onOpenScreen: (String) -> Unit, onPick: (WorkspaceOrg) -> Unit) {
+private fun WorkspaceStep(
+  services: ShellServices,
+  workspace: WorkspaceState,
+  onPinFull: (String) -> Unit,
+  onOpenScreen: (String) -> Unit,
+  onStaffConsole: (() -> Unit)?,
+  onPick: (WorkspaceOrg) -> Unit,
+) {
   val prefs by services.accountPrefs.state.collectAsState()
   var query by remember { mutableStateOf("") }
   var shown by remember { mutableIntStateOf(PICKER_PAGE) }
+  // The console's Plan, Your role and Pinned filters, over the workspaces loaded.
+  var filter by remember { mutableStateOf(com.aglyn.core.WorkspacePickerFilter()) }
   LaunchedEffect(workspace.orgs.size) { services.workspace.loadLogos(workspace.orgs.map { it.id }) }
   val byId = workspace.orgs.associateBy { it.id }
   val pinned = prefs.pinned.mapNotNull { byId[it] }
@@ -151,9 +162,29 @@ private fun WorkspaceStep(services: ShellServices, workspace: WorkspaceState, on
   } else {
     emptyList()
   }
+  val narrowed = if (filter.isOn) {
+    workspace.orgs.filter { org -> filter.admits(org, workspace.orgLogos[org.id]?.plan, org.id in prefs.pinned) }
+  } else {
+    null
+  }
   SearchField(query, "Find a workspace", "picker-workspace-search") { query = it }
+  WorkspaceFilterRow(filter) { filter = it }
   LazyColumn(Modifier.fillMaxWidth()) {
-    if (searching) {
+    // A phone's switcher is on every tab's top bar: for staff it also leads to the staff list, opened over the screen
+    // you were on.
+    if (onStaffConsole != null && !searching && narrowed == null) {
+      item {
+        PickerRow(STAFF_CONSOLE_TITLE, null, false, "picker-staff-console", leading = { Icon(AglynIcons.named("shield"), null, Modifier.size(24.dp)) }) {
+          onStaffConsole()
+        }
+        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+      }
+    }
+    if (narrowed != null && !searching) {
+      item { PickerHeading(if (narrowed.isEmpty()) "No workspace matches these filters" else "Workspaces · ${narrowed.size}") }
+      items(narrowed, key = { "f-${it.id}" }) { org -> WorkspaceRow(services, workspace, org, prefs.pinned, onPinFull, onPick) }
+      if (workspace.hasMoreOrgs) item { PickerHeading("Filtering the ${workspace.orgs.size} workspaces loaded so far.") }
+    } else if (searching) {
       if (matches.isEmpty()) item { PickerHeading(if (workspace.hasMoreOrgs) "No match in the workspaces loaded. Show more to look further." else "No workspace matches") }
       items(matches, key = { "m-${it.id}" }) { org -> WorkspaceRow(services, workspace, org, prefs.pinned, onPinFull, onPick) }
     } else {
@@ -185,6 +216,50 @@ private fun WorkspaceStep(services: ShellServices, workspace: WorkspaceState, on
         onOpenScreen("core.invites.mine")
       }
     }
+  }
+}
+
+/** One Filter for the picker (Plan, Your role, Pinned), its choices in a menu, the filters on as chips with ×. */
+@Composable
+private fun WorkspaceFilterRow(filter: com.aglyn.core.WorkspacePickerFilter, onChange: (com.aglyn.core.WorkspacePickerFilter) -> Unit) {
+  val headers = com.aglyn.core.WorkspacePickerFilter.HEADERS
+  var open by remember { mutableStateOf(false) }
+  androidx.compose.foundation.layout.FlowRow(
+    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    androidx.compose.foundation.layout.Box {
+      com.aglyn.ui.OutlinedButton(onClick = { open = true }, shape = com.aglyn.ui.controlShape(), modifier = Modifier.testTag("picker-workspace-filter")) {
+        Icon(AglynIcons.named("filter_list"), null, Modifier.size(18.dp))
+        Text(if (filter.isOn) " Filter · ${filter.count}" else " Filter")
+      }
+      androidx.compose.material3.DropdownMenu(open, onDismissRequest = { open = false }) {
+        Text(headers.getValue("plan"), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        for ((value, label) in listOf(null to "Any") + com.aglyn.core.WorkspacePickerFilter.PLANS) {
+          androidx.compose.material3.DropdownMenuItem(
+            text = { Text(label) }, trailingIcon = { if (filter.plan == value) Icon(AglynIcons.named("check"), null) },
+            onClick = { open = false; onChange(filter.copy(plan = value)) },
+          )
+        }
+        HorizontalDivider()
+        Text(headers.getValue("role"), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        for ((value, label) in listOf(null to "Any") + com.aglyn.core.WorkspacePickerFilter.ROLES) {
+          androidx.compose.material3.DropdownMenuItem(
+            text = { Text(label) }, trailingIcon = { if (filter.role == value) Icon(AglynIcons.named("check"), null) },
+            onClick = { open = false; onChange(filter.copy(role = value)) },
+          )
+        }
+        HorizontalDivider()
+        Text(headers.getValue("pinned"), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        for ((value, label) in listOf(null to "Any", true to "Pinned", false to "Not pinned")) {
+          androidx.compose.material3.DropdownMenuItem(
+            text = { Text(label) }, trailingIcon = { if (filter.pinned == value) Icon(AglynIcons.named("check"), null) },
+            onClick = { open = false; onChange(filter.copy(pinned = value)) },
+          )
+        }
+      }
+    }
+    if (filter.isOn) TextButton(onClick = { onChange(com.aglyn.core.WorkspacePickerFilter()) }, modifier = Modifier.testTag("picker-workspace-filter-clear")) { Text("Clear filters") }
   }
 }
 
@@ -345,6 +420,10 @@ private fun AddWorkspaceRow(services: ShellServices) {
   var slug by remember { mutableStateOf<String?>(null) }
   var error by remember { mutableStateOf<String?>(null) }
   var busy by remember { mutableStateOf(false) }
+  var forClient by remember { mutableStateOf(false) }
+  var comp by remember { mutableStateOf(com.aglyn.core.ClientComp()) }
+  val staff = rememberIsStaff(services)
+  val compActive = staff && forClient
   val scope = rememberCoroutineScope()
   AlertDialog(
     onDismissRequest = { if (!busy) open = false },
@@ -366,19 +445,23 @@ private fun AddWorkspaceRow(services: ShellServices) {
           slug = com.aglyn.core.WorkspaceName.urlInput(it)
           error = null
         }
+        if (staff) ClientCompSection(forClient, { forClient = it }, comp, { comp = it }, busy)
       }
     },
     confirmButton = {
       Button(shape = com.aglyn.ui.controlShape(), 
-        enabled = name.isNotBlank() && !busy,
+        enabled = name.isNotBlank() && !busy && !(compActive && comp.incomplete),
         onClick = {
           busy = true
           scope.launch {
-            val outcome = services.signUp.createWorkspace(name, slug ?: com.aglyn.core.WorkspaceName.slug(name))
+            val clientComp = comp.takeIf { compActive }
+            val outcome = services.signUp.createWorkspace(name, slug ?: com.aglyn.core.WorkspaceName.slug(name), clientComp)
             busy = false
             val created = outcome.orgId
             if (created != null) {
               services.workspace.select(created, null)
+              // A build for a client goes on to its one-screen build (AGL-3958), once the new workspace is on screen.
+              if (clientComp != null) outcome.slug?.let { services.authFlow.landingLink = com.aglyn.core.ClientComp.destination(it) }
               open = false
             } else {
               error = outcome.error ?: "Could not create the workspace. Try again."
@@ -386,7 +469,7 @@ private fun AddWorkspaceRow(services: ShellServices) {
           }
         },
         modifier = Modifier.testTag("add-workspace-create"),
-      ) { Text("Create") }
+      ) { Text(if (compActive) "Create for the client" else "Create") }
     },
     dismissButton = { TextButton(onClick = { open = false }, enabled = !busy) { Text("Cancel") } },
   )

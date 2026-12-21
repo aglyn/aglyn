@@ -76,7 +76,7 @@ const CHECK = process.argv.includes('--check')
 export const NATIVE_PLAN_FEATURES = [
   'marketingOverlays', 'abTesting', 'screenAnalytics', 'outreach', 'giftCards', 'storefrontSubscriptions', 'commerceAnalytics',
   'abandonedCart', 'productReviews', 'dropshipRouting', 'contentGating', 'crm', 'commerce', 'bookings', 'eventCalendar',
-  'dataStore', 'redirects', 'workflows',
+  'dataStore', 'redirects', 'workflows', 'scheduledPublishing',
 ]
 
 const JSON_OUT = 'libs/native/contracts/derived-values.generated.json'
@@ -101,14 +101,14 @@ const CASE_ORGS = [
   { plan: 'free' },
   { plan: 'starter' },
   { plan: 'pro' },
-  { plan: 'business' },
+  { plan: 'pro' },
   { plan: 'enterprise' },
   { plan: 'nonsense' },
-  { plan: 'business', billingStatus: 'canceled' },
-  { plan: 'business', billingStatus: 'past_due' },
+  { plan: 'pro', billingStatus: 'canceled' },
+  { plan: 'pro', billingStatus: 'past_due' },
   { plan: 'pro', subscription: { status: 'unpaid' } },
-  { plan: 'free', entitlements: { planComp: { plan: 'business' } } },
-  { plan: 'starter', billingStatus: 'active', entitlements: { planComp: { plan: 'business' } } },
+  { plan: 'free', entitlements: { planComp: { plan: 'pro' } } },
+  { plan: 'starter', billingStatus: 'active', entitlements: { planComp: { plan: 'pro' } } },
   { plan: 'starter', billingStatus: 'canceled', entitlements: { planComp: { plan: 'pro' } } },
   { plan: 'free', entitlements: { features: { abTesting: true, outreach: true } } },
   { plan: 'enterprise', entitlements: { features: { marketingOverlays: false } } },
@@ -124,9 +124,9 @@ const FEE_CASE_ORGS = [
   { plan: 'pro', entitlements: { marketplaceFeePct: 12 } },
   { plan: 'pro', entitlements: { marketplaceFeePct: 0 } },
   { plan: 'free', entitlements: { marketplaceFeePct: 150 } },
-  { plan: 'business', entitlements: { marketplaceFeePct: -1 } },
-  { plan: 'business', entitlements: { marketplaceFeePct: '15' } },
-  { plan: 'free', entitlements: { planComp: { plan: 'business', uncapped: true } } },
+  { plan: 'pro', entitlements: { marketplaceFeePct: -1 } },
+  { plan: 'pro', entitlements: { marketplaceFeePct: '15' } },
+  { plan: 'free', entitlements: { planComp: { plan: 'pro', uncapped: true } } },
 ]
 
 /** The stored proposals whose summary each platform replays (`upgradeProposal` on the org document). */
@@ -135,9 +135,9 @@ const PROPOSAL_CASE_ORGS = [
   { upgradeProposal: { plan: 'pro' } },
   { upgradeProposal: { plan: 'free' } },
   { upgradeProposal: { plan: 'enterprise' } },
-  { upgradeProposal: { plan: 'business', interval: 'year' } },
-  { upgradeProposal: { plan: 'business', interval: 'month', coupon: 'BOOTH25' } },
-  { upgradeProposal: { plan: 'business', coupon: 'not a code!' } },
+  { upgradeProposal: { plan: 'pro', interval: 'year' } },
+  { upgradeProposal: { plan: 'pro', interval: 'month', coupon: 'BOOTH25' } },
+  { upgradeProposal: { plan: 'pro', coupon: 'not a code!' } },
   { upgradeProposal: { plan: 'starter', addons: { siteCare: 1 } } },
   { upgradeProposal: { plan: 'pro', addons: { managers: 2, hosts: 1, aiAddon: 1 }, aiTier: 'boost', interval: 'year' } },
   { upgradeProposal: { plan: 'pro', addons: { aiAddon: 1 } } },
@@ -147,10 +147,10 @@ const PROPOSAL_CASE_ORGS = [
   // A retired tier name is no number of blocks: left off.
   { upgradeProposal: { plan: 'pro', addons: { aiAddon: 'boost' } } },
   { upgradeProposal: { plan: 'starter', addons: { posRegisters: 3, eventCalendar: 4, datasets: 2000 } } },
-  { upgradeProposal: { plan: 'business', addons: { extraSeat: 2, extraSite: 1, members: 0, datasets: false } } },
-  { upgradeProposal: { plan: 'scale', addons: { managers: 1, members: 1, siteCare: true } } },
-  { billingStatus: 'active', upgradeProposal: { plan: 'business' } },
-  { billingStatus: 'canceled', upgradeProposal: { plan: 'business', interval: 'year' } },
+  { upgradeProposal: { plan: 'pro', addons: { extraSeat: 2, extraSite: 1, members: 0, datasets: false } } },
+  { upgradeProposal: { plan: 'pro', addons: { managers: 1, members: 1, siteCare: true } } },
+  { billingStatus: 'active', upgradeProposal: { plan: 'pro' } },
+  { billingStatus: 'canceled', upgradeProposal: { plan: 'pro', interval: 'year' } },
 ]
 
 /** A number as a Kotlin Double literal (`20.0`, `12.5`). */
@@ -193,12 +193,12 @@ async function build() {
     { enabled: false },
     { enabled: false, rolloutPercent: 50 },
     { enabled: false, rolloutPercent: 100 },
-    { enabled: true, plans: ['business', 'enterprise'] },
+    { enabled: true, plans: ['pro', 'enterprise'] },
   ]
   const flagCases = []
   for (const value of flagValues) {
     for (const orgId of ['org-a', 'org-b', 'org-c', 'mobile-demo-org', null]) {
-      for (const plan of ['free', 'business', null]) {
+      for (const plan of ['free', 'pro', null]) {
         for (const overrides of [null, { release_outreach: true }, { release_outreach: false }]) {
           flagCases.push({
             flag: 'release_outreach', value, orgId, plan, overrides,
@@ -231,6 +231,27 @@ async function build() {
     planMax: Object.fromEntries(
       plans.map((plan) => [plan, Object.fromEntries(bundle.ADDON_KINDS.map((kind) => [kind, bundle.fitBundleAddonsToPlan({ [kind]: 999 }, plan).addons[kind] ?? 0]))]),
     ),
+    // Each add-on's monthly price on each plan, where the plan prices it (`addonUnitUsd`): the bundle picker's labels.
+    unitUsd: Object.fromEntries(
+      plans.map((plan) => [plan, Object.fromEntries(bundle.ADDON_KINDS.flatMap((kind) => {
+        const unit = bundle.addonUnitUsd(kind, plan)
+        return unit == null ? [] : [[kind, unit]]
+      }))]),
+    ),
+    // What one Aglyn AI credit block buys (`AI_CREDITS_PER_BLOCK`), and the plans staff can propose (`UPGRADE_PROPOSAL_PLANS`).
+    creditsPerBlock: (await jiti.import(join(ROOT, 'libs/aglyn/src/lib/app-utils/ai-credit-blocks.ts'))).AI_CREDITS_PER_BLOCK,
+    proposalPlans: [...proposal.UPGRADE_PROPOSAL_PLANS],
+  }
+  // Create an organization's staff "Build for a client" switch (AGL-3952): the plans it comps (every self-serve plan
+  // but Free), the dialog's starting plan and reason, and the override reasons with their labels.
+  const overrideReasons = await jiti.import(join(ROOT, 'libs/aglyn/src/lib/app-utils/org-override-reason.ts'))
+  const clientComp = {
+    plans: [...proposal.UPGRADE_PROPOSAL_PLANS],
+    defaultPlan: 'starter',
+    defaultReason: 'trial',
+    reasons: [...overrideReasons.ORG_OVERRIDE_REASON_CODES],
+    reasonLabels: { ...overrideReasons.ORG_OVERRIDE_REASON_LABELS },
+    noteMax: overrideReasons.ORG_OVERRIDE_NOTE_MAX,
   }
   // The styles a new site can start in (AGL-4049): Create site asks one before
   // it creates anything, on every door the native apps included.
@@ -241,7 +262,7 @@ async function build() {
   // and what the console says of a file that did not make it, which the apps' tests are held to.
   const brandFiles = await jiti.import(join(ROOT, 'libs/aglyn/src/lib/app-utils/site-brand-files.ts'))
   const sizeHints = await jiti.import(join(ROOT, 'apps/console/constants/media-size-hints.ts'))
-  const uploadLimits = await jiti.import(join(ROOT, 'apps/console/utils/media-upload-limits.ts'))
+  const uploadLimits = await jiti.import(join(ROOT, 'libs/aglyn/src/lib/app-utils/media-upload-limits.ts'))
   const siteBrand = {
     slots: brandFiles.SITE_BRAND_SLOTS.map(({ slot, label, noun }) => ({ slot, label, noun })),
     hint: sizeHints.LOGO_SPACING_HINT,
@@ -320,7 +341,7 @@ async function build() {
     const summary = standing ? proposal.upgradeProposalSummary(standing) : null
     return { org, plan: standing?.plan ?? null, summary, bundled: standing ? summary !== m.PLAN_LABELS[standing.plan] : false }
   })
-  const json = `${JSON.stringify({ '//': 'GENERATED by tools/scripts/generate-native-derived-values.mjs', plans, defaults, grantedFrom, addOnNotices, cases, goalEvents, releaseFlags, flagCases, marketplaceFee, bundleWords, proposalCases, siteStyles, siteBrand, siteStarters }, null, 2)}\n`
+  const json = `${JSON.stringify({ '//': 'GENERATED by tools/scripts/generate-native-derived-values.mjs', plans, defaults, grantedFrom, addOnNotices, cases, goalEvents, releaseFlags, flagCases, marketplaceFee, bundleWords, clientComp, proposalCases, siteStyles, siteBrand, siteStarters }, null, 2)}\n`
   // Swift spells an empty dictionary `[:]`; `[]` is an empty array.
   const swiftMap = (o, v = (x) => JSON.stringify(x)) =>
     Object.keys(o).length ? `[${Object.entries(o).map(([k, x]) => `"${k}": ${v(x)}`).join(', ')}]` : '[:]'
@@ -366,6 +387,19 @@ public enum BundleWords {
   public static let aiTierNames: [String: String] = ${swiftMap(bundleWords.aiTierNames)}
   public static let planLabels: [String: String] = ${swiftMap(bundleWords.planLabels)}
   public static let planMax: [String: [String: Int]] = ${swiftMap(bundleWords.planMax, (o) => swiftMap(o, String))}
+  public static let unitUsd: [String: [String: Double]] = ${swiftMap(bundleWords.unitUsd, (o) => swiftMap(o, String))}
+  public static let creditsPerBlock: Int = ${bundleWords.creditsPerBlock}
+  public static let proposalPlans: [String] = [${list(bundleWords.proposalPlans)}]
+}
+
+/// Create an organization's staff "Build for a client" switch (AGL-3952): the plans it comps, where it starts, and the reasons.
+public enum ClientCompWords {
+  public static let plans: [String] = [${list(clientComp.plans)}]
+  public static let defaultPlan = "${clientComp.defaultPlan}"
+  public static let defaultReason = "${clientComp.defaultReason}"
+  public static let reasons: [String] = [${list(clientComp.reasons)}]
+  public static let reasonLabels: [String: String] = ${swiftMap(clientComp.reasonLabels)}
+  public static let noteMax: Int = ${clientComp.noteMax}
 }
 
 /// One style a new site can start in (\`site-styles.ts\`): its id, its card's words, and its picture's path on the console's origin.
@@ -456,6 +490,19 @@ object BundleWords {
   val aiTierNames: Map<String, String> = ${kotlinMap(bundleWords.aiTierNames)}
   val planLabels: Map<String, String> = ${kotlinMap(bundleWords.planLabels)}
   val planMax: Map<String, Map<String, Int>> = ${kotlinMap(bundleWords.planMax, (o) => kotlinMap(o, String))}
+  val unitUsd: Map<String, Map<String, Double>> = ${kotlinMap(bundleWords.unitUsd, (o) => kotlinMap(o, kotlinDouble))}
+  const val creditsPerBlock: Int = ${bundleWords.creditsPerBlock}
+  val proposalPlans: List<String> = listOf(${list(bundleWords.proposalPlans)})
+}
+
+/** Create an organization's staff "Build for a client" switch (AGL-3952): the plans it comps, where it starts, and the reasons. */
+object ClientCompWords {
+  val plans: List<String> = listOf(${list(clientComp.plans)})
+  const val defaultPlan = "${clientComp.defaultPlan}"
+  const val defaultReason = "${clientComp.defaultReason}"
+  val reasons: List<String> = listOf(${list(clientComp.reasons)})
+  val reasonLabels: Map<String, String> = ${kotlinMap(clientComp.reasonLabels)}
+  const val noteMax: Int = ${clientComp.noteMax}
 }
 
 /** One style a new site can start in (\`site-styles.ts\`): its id, its card's words, and its picture's path on the console's origin. */

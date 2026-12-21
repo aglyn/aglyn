@@ -222,6 +222,11 @@ interface DeclaredSinkFile {
  * set — JSON-LD, the merchant feed, the page tokens — not the storefront.
  */
 const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
+  'apps/tenant/app/[host]/[scheme]/search/search-results.component.tsx': {
+    markers: 1,
+    guard: 'projection',
+    why: 'A product result\'s photo on the site search page. The URL is resolved by resolveMediaSrc in libs/tenant/runtime/src/lib/site-search.ts (with the host id) from the product card\'s imageUrl or first mediaUrls entry, which the merchant set in the product editor.',
+  },
   'apps/tenant/app/[host]/[scheme]/[[...slug]]/catch-all-client.tsx': {
     markers: 2,
     guard: 'media-ref',
@@ -297,10 +302,55 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     guard: 'platform',
     why: "The starter site's SEO (AGL-3497): the `image:` marker is `defaultSiteSeo`'s sharing image, `DEFAULT_SITE_IMAGES.hero.src` — a same-origin `/_static/starter/` path to a photo shipped in the tenant app's own public folder. provision-host.ts stores it as a new site's `seo.image`; from then on it is the owner's stored value, rendered through resolveSocialImage like any other. No author string reaches this file and no third-party host is named.",
   },
+  'libs/plugins/commerce/src/lib/server/tap-to-pay-launch.ts': {
+    markers: 2,
+    guard: 'off-tenant',
+    why: "Never on a tenant render: the planner behind the Tap to Pay on iPhone launch announcement (AGL-4061), run by staff from a console route. The `image` markers are the report's `image` flag (whether the email carries Apple's hero image) and its computation from `tapToPayLaunchMergeValues`; the image itself is a platform-configured hosted address that goes only into the EMAIL's HTML, which no site visitor's browser renders.",
+  },
+  'libs/plugins/commerce/src/lib/server/tap-to-pay-launch-admin.ts': {
+    markers: 1,
+    guard: 'off-tenant',
+    why: "Never on a tenant render: the console staff route that runs the Tap to Pay launch announcement (AGL-4061). The `image` marker is the run's audit row recording whether the email carried Apple's image; the email goes to workspace owners and admins, and no site page or visitor sees it.",
+  },
+  'libs/aglyn/src/lib/app-utils/screen-seo-update.ts': {
+    markers: 1,
+    guard: 'off-tenant',
+    why: "Not a sink, and never on a tenant render: `buildScreenSeoUpdate`, the pure rebuild of a page's stored `seo` map from an edit (AGL-1437), moved here from apps/console/constants/screen-seo.ts (which now only re-exports it, and is outside this sweep's roots) so the public API can save a page's search listing on the server (AGL-4235). Its callers are the besigner's Screen Properties SEO panel, the SEO card on the console's page view and the API's page-seo-write.ts. The marker is the `image: string` member of `ScreenSocialImageDraft`, the media reference a member picked in the console, carried into the map as stored. Nothing here renders or fetches it: the tenant head reads the stored `seo.image` through resolveSocialImage, which calls absoluteMediaSrc.",
+  },
+  'libs/tenant/data/admin/src/lib/server/api-v1-site-settings.ts': {
+    markers: 1,
+    guard: 'off-tenant',
+    why: "Not a sink, and never on a tenant render: `pageView`, a page as the public REST API returns it (AGL-4235), served only by the console app's /api/v1 route (and its /api/mcp tools) to an authenticated API caller with `pages:read` or `seo:write`. The marker is the page's `seo.image` returned as JSON exactly as stored; the API fetches nothing and no visitor's browser receives this response. On a published page that same stored value is resolved by resolveSocialImage (absoluteMediaSrc) in the tenant's page head before any browser requests it.",
+  },
+  'libs/tenant/data/admin/src/lib/server/api-v1-site-settings-description.ts': {
+    markers: 2,
+    guard: 'platform',
+    why: "Not a sink: both `image:` markers are OpenAPI SCHEMA entries in `/openapi.json` (AGL-4235), the `image` member of the SiteSeo schema and of a Page's `seo` object, each a `nullableField(stringField(…))` whose only output is our own description text. Like agent-openapi.ts, no author string is read here and no URL is produced here.",
+  },
+  'libs/tenant/data/admin/src/lib/server/site-seo-write.ts': {
+    markers: 1,
+    guard: 'off-tenant',
+    why: "Not a sink, and never on a tenant render: `siteSeoView`, a site's search listing as the public REST API returns it (AGL-4235), served only by the console app's /api/v1 route (and its /api/mcp tools) to an authenticated API caller with `seo:read` or `seo:write`. The marker is the site's `seo.image` returned as JSON exactly as stored and read-only here (the write never touches it); no visitor's browser receives this response. On a published page the stored value is resolved by resolveSocialImage (absoluteMediaSrc) in the tenant's page head before any browser requests it.",
+  },
   'libs/plugins/domains/src/lib/server/domain-connect/return-page.ts': {
     markers: 1,
     guard: 'off-tenant',
     why: "Not a sink, and never on a tenant render: the page a DNS provider sends the owner back to after one-click DNS (AGL-3963), served only by the domains plugin's console API route (`consoleApi` in plugins.config.json; the plugin registers no tenant surface). The marker is its inline <style>, a constant written in this file with no url() in it; no author or visitor string reaches it.",
+  },
+  'libs/plugins/design-studio/src/lib/components/preview.tsx': {
+    markers: 3,
+    guard: 'platform',
+    why: "Design Studio's live preview (AGL-4288). Every image it shows comes from the site's own plugin storage: the template's artwork is read through `storage.readFile` and shown as a `blob:` URL made in the page (after recoloring an SVG), and a shopper's logos use `storage.fileUrl`, which is `pluginRecordFileUrl`'s same-origin `/api/plugin-storage/file?…` path. The `new Image()` src is one of those same URLs, drawn to a canvas for the cart picture. No stored author string is ever used as an image address, so no third-party host is reached.",
+  },
+  'libs/plugins/design-studio/src/lib/components/console/order-line.tsx': {
+    markers: 1,
+    guard: 'off-tenant',
+    why: "Never on a tenant render: the Design Studio widget on an order line in the console (AGL-4288). The img is the design's stored preview, through `storage.fileUrl` (the console's own `/api/plugin-storage/file` path), seen only by the site's team.",
+  },
+  'libs/plugins/design-studio/src/lib/components/console/zone-canvas.tsx': {
+    markers: 1,
+    guard: 'off-tenant',
+    why: "Never on a tenant render: the console's Design Studio template editor (AGL-4288). The background image is the template's artwork as a `blob:` URL read from the site's plugin storage, shown to the team member drawing the zones.",
   },
   'libs/plugins/ai/src/lib/providers/vertex-image.ts': {
     markers: 3,
@@ -482,6 +532,11 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     guard: 'scheme-guard',
     why: "A FOURTH raw-CSS surface, never in the issue's inventory: a marketplace plugin's own stylesheet, rendered unlayered into the published document. registerPluginStyles and capturePluginStyles both run sanitizeAuthorCss, so it carries the same scheme rule — but the actor pair is AGL-1701 case #4 (a publisher's host in front of another org's visitors), not this issue's.",
   },
+  'libs/plugins/ai/src/lib/components/site-chat-panel.tsx': {
+    markers: 1,
+    guard: 'projection',
+    why: 'A card photo in the AI chat panel (AGL-4250): a product, stay or listing image the server resolved with resolveMediaSrc for the site the chat answers on (commerce site-chat-tools.ts, ai site-chat-platform.ts candidates), from the photo the merchant set on that product or stay. The model never writes a card: cards come only from the site\'s own tools and search sources.',
+  },
   'libs/plugins/commerce/src/lib/components/cart.tsx': {
     markers: 1,
     guard: 'media-ref',
@@ -511,6 +566,11 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     markers: 1,
     guard: 'off-tenant',
     why: "Email catalog copy, never a tenant render (AGL-4097): the marker is the `quote.proofImages` merge token's SAMPLE, an `<img>` on the reserved example host shop.example.com that the console's Emails page shows as what the token holds. It is a documentation string compiled into the tenant email catalog; nothing renders it on a site page, and the real value comes from utils/quote-email-content.ts.",
+  },
+  'libs/plugins/commerce/src/lib/components/console/order-detail-dialog.component.tsx': {
+    markers: 1,
+    guard: 'off-tenant',
+    why: "Console order dialog (AGL-4289): a line's design preview, as the line extension's resolver answered it and `cleanLineExtensionView` kept it (https or a same-site path only), shown to the merchant's staff. Never drawn on a tenant page; the IP at risk is the merchant's own.",
   },
   'libs/plugins/commerce/src/lib/components/console/product-editor-dialog.component.tsx': {
     markers: 1,
@@ -592,6 +652,11 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     guard: 'off-tenant',
     why: "The printable product and shelf labels (AGL-3619), opened from the console's product labels dialog for the store's label printer. The marker is the page's `<style>`: literal CSS whose only interpolations are the width and height of a size from the LABEL_SIZES table in this file. The labels carry text and an inline SVG barcode, no image URL.",
   },
+  'libs/plugins/commerce/src/lib/server/woo/woo-products.ts': {
+    markers: 2,
+    guard: 'off-tenant',
+    why: "The WooCommerce-compatible products API (AGL-4265): JSON answered to a store app a workspace admin linked (Tapstitch and the like) at the store's /wp-json, never a page a visitor's browser loads. The image src is the picture URL that same app sent when it saved the variation, echoed back to it; the category image is the literal null.",
+  },
   'libs/plugins/sales-channels/src/lib/model/feed-columns.ts': {
     markers: 9,
     guard: 'projection',
@@ -613,9 +678,19 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     why: "The packing slips and the label sheet a batch prints (AGL-3612), opened in a tab of their own from the console's orders list batch widget. Both markers are a `<style>` holding PAGE_STYLE, a literal in this file. Neither page has an image: each label is an `Open label` link written only when the carrier's URL is https, and every typed value is escaped.",
   },
   'libs/plugins/commerce/src/lib/components/product-detail.tsx': {
-    markers: 3,
+    markers: 2,
+    guard: 'projection',
+    why: 'The gallery and its thumbnail strip render galleryImage and photoSrc from useProductPageState (product-page-state.ts), which resolve through siteRelativeMediaSrc with the site id. The Product JSON-LD moved there too.',
+  },
+  'libs/plugins/commerce/src/lib/components/product-blocks-view.tsx': {
+    markers: 2,
+    guard: 'projection',
+    why: "The Product gallery element (the product page built from separate Besigner elements): the hero and thumbnails render galleryImage and photoSrc from useProductPageState (product-page-state.ts), resolved through siteRelativeMediaSrc with the site id, the same as Product detail.",
+  },
+  'libs/plugins/commerce/src/lib/components/product-page-state.ts': {
+    markers: 1,
     guard: 'raw',
-    why: 'The gallery and its thumbnail strip take siteRelativeMediaSrc, but the Product JSON-LD emits resolved.mediaUrls wholesale with no resolver, deliberately — and that is the copy a crawler fetches.',
+    why: 'The Product JSON-LD shared by Product detail and the Product element emits view.mediaUrls wholesale with no resolver, deliberately — and that is the copy a crawler fetches.',
   },
   'libs/plugins/commerce/src/lib/components/product-choice-cards.tsx': {
     markers: 1,
@@ -638,9 +713,9 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     why: 'Wishlist tile through siteRelativeMediaSrc (9a517e5ec). Resolution only; no scheme refusal.',
   },
   'libs/plugins/commerce/src/lib/server/site-page-resolver.ts': {
-    markers: 2,
+    markers: 3,
     guard: 'raw',
-    why: 'The product.image and collection.image page tokens substitute the stored string straight into a merchant\'s own page copy, with no resolver between the store and the render.',
+    why: 'The product.image and collection.image page tokens substitute the stored string straight into a merchant\'s own page copy, with no resolver between the store and the render. The third, `shareCard`, is a projection: it puts the product or collection image into the composed screen SEO, which page.tsx hands to resolveSocialImage like any screen image.',
   },
   'libs/plugins/crm/src/lib/components/record-files-card.tsx': {
     markers: 1,
@@ -661,6 +736,21 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     markers: 1,
     guard: 'scheme-guard',
     why: "The sending site's logo on the unsubscribe and preference pages. NOT off-tenant: the reader is an email recipient, so the IP at risk is a visitor's, exactly this issue's actor pair. `safeLogoUrl` resolves the stored `logo` token through absoluteMediaSrc and then keeps the result only if it matches https:, so http: and every unknown scheme are dropped to the wordmark; the host stays open, as everywhere else under AGL-1725. The page additionally carries `<meta name=\"referrer\" content=\"no-referrer\">` and the img carries referrerpolicy=\"no-referrer\", because THIS URL names the recipient and carries the HMAC that authorizes acting on it — so the image host learns an IP and not the link.",
+  },
+  'libs/plugins/events-calendar/src/lib/components/calendar-parts.tsx': {
+    markers: 1,
+    guard: 'scheme-guard',
+    why: "The events calendar v2 event detail's cover (AGL-4252): rendered only when isRefusedAuthorImageSrc lets occurrence.coverImage through, so http: and unknown schemes render no image; the host stays open, as everywhere else under AGL-1725. The occurrence comes from the calendar door, which resolved the stored reference (event-calendar.server.ts).",
+  },
+  'libs/plugins/events-calendar/src/lib/model/event-calendar-feed.ts': {
+    markers: 1,
+    guard: 'projection',
+    why: "The Event JSON-LD the calendar v2 builds (AGL-4252) carries the `image` it is handed, which is the occurrence's cover as event-calendar.server.ts's coverOf resolved it through resolveSocialImage. Nothing here resolves or fetches; a crawler reads the result, so no browser policy applies.",
+  },
+  'libs/plugins/events-calendar/src/lib/server/event-calendar.server.ts': {
+    markers: 1,
+    guard: 'media-ref',
+    why: "The calendar v2 door's coverOf (AGL-4252) hands the stored coverImage to resolveSocialImage, which absolutizes a media: reference against the site and passes any other string through, the same as the Event List's door in server.ts.",
   },
   'libs/plugins/events-calendar/src/lib/components/event-list.tsx': {
     markers: 3,
@@ -876,7 +966,7 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
 const RAW_SINK_FILES = [
   'apps/tenant/app/[host]/[scheme]/[[...slug]]/page.tsx',
   'libs/aglyn/src/lib/app-utils/content-authors.ts',
-  'libs/plugins/commerce/src/lib/components/product-detail.tsx',
+  'libs/plugins/commerce/src/lib/components/product-page-state.ts',
   'libs/plugins/commerce/src/lib/server/site-page-resolver.ts',
 ]
 

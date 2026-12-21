@@ -40,6 +40,12 @@ import {
 } from './carrier-shipping'
 import { readActiveMemberSession } from './membership'
 import { readStoreDay } from './store-day'
+import {
+  LINE_EXTENSION_REFUSED_MESSAGE,
+  lockLineExtensions,
+  resolveLineExtensions,
+} from './line-extensions'
+import { storeOnlineOrdersPaused } from './online-orders-paused'
 import { readClientIp } from '@aglyn/aglyn/app-utils/request-ip'
 import { POS_HARDWARE_TAX_CODE } from '../model/pos-hardware'
 import { posHardwareTermsMetadata } from '../model/pos-hardware-terms'
@@ -67,11 +73,21 @@ import {
   readCheckoutSessionPayload,
   resolveNativeCheckoutMode,
 } from './native-checkout'
+import {
+  type CheckoutCurrency,
+  checkoutAmountMinor,
+  checkoutLineMinor,
+  loadFxRates,
+  resolveCheckoutCurrency,
+  storeCurrencyContextFrom,
+  stripeCurrency,
+} from './currency'
 import { ensureCheckoutDomain } from './payment-method-domains'
 import {
   SELLER_STRIPE_TAX_NOT_SET_UP_MESSAGE,
   sellerStripeTaxActive,
 } from './seller-stripe-account'
+import { tellCheckoutTaxRefusal } from './checkout-tax-refusal'
 
 /**
  * Commerce Starter checkout (AGL-90): a site visitor buys a product. The
@@ -85,7 +101,8 @@ import {
  *
  *  - The fee is NOT "2%". It is `resolveTransactionFeePct(org, productType)`
  *    — a per-plan, per-product-type ladder with per-org staff overrides,
- *    resolved per request. 2% is one cell of sixteen (Starter, physical).
+ *    resolved per request. 2% was one cell of sixteen (Starter, physical)
+ *    when this was written, and the ladder has moved since.
  *  - Selling is gated on `commerce`, not on `marketplaceSelling` (AGL-470).
  *    They are different entitlements on different plans: `marketplaceSelling`
  *    gates the marketplace, and reading this comment as current would gate a
@@ -131,6 +148,12 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
   // The add-ons chosen on the product's page (AGL-4100), ids only: priced
   // below from the product, never from the request.
   const requestedModifiers = CommerceModel.modifierSelectionFrom(body.modifiers)
+  // Records other plugins keep about the line (AGL-4289): a shopper's design.
+  // Asked of their owners below; a request naming one we cannot keep is refused.
+  const requestedExtensions = CommerceModel.lineExtensionsFrom(body.extensions)
+  if (CommerceModel.requestNamesLineExtensions(body.extensions) && requestedExtensions.length === 0) {
+    return res.status(400).json({ error: LINE_EXTENSION_REFUSED_MESSAGE })
+  }
   const couponCode = String(body.couponCode ?? '')
     .trim()
     .toUpperCase()
@@ -204,6 +227,11 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
     // cart asks it, so a legacy document with no status still sells.
     if (!CommerceModel.productListedOnline(lifted)) {
       return res.status(404).json({ error: 'Unknown product' })
+    }
+    // The store has paused online orders: the page still shows the product,
+    // but Buy now takes nothing. Asked before anything is held.
+    if (await storeOnlineOrdersPaused(hostRef)) {
+      return res.status(409).json(CommerceModel.ONLINE_ORDERS_PAUSED_BODY)
     }
     const variant = variantId
       ? lifted.variants.find((item) => item.id === variantId)
@@ -290,6 +318,20 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
     const isSubscription =
       CommerceModel.resolveCheckoutBillingMode(lifted, billing) ===
       'subscription'
+    // The line's records answer for this product on this site (AGL-4289), and
+    // a subscription — billed again without the shopper — carries none.
+    if (requestedExtensions.length) {
+      if (isSubscription) {
+        return res.status(400).json({ error: 'Add this item to your cart to buy it with your design.' })
+      }
+      const details = await resolveLineExtensions(hostId, {
+        productId,
+        ...(variantId ? { variantId } : {}),
+        extensions: requestedExtensions,
+      })
+      if (!details) return res.status(400).json({ error: LINE_EXTENSION_REFUSED_MESSAGE })
+    }
+    const extensionsMetadata = CommerceModel.encodeLineExtensions(requestedExtensions)
     // Tiered product types (AGL-470): recurring subscriptions and gift
     // cards are plan entitlements (Pro and up since pricing v4, AGL-4126),
     // checked per sale — the product doc
@@ -445,6 +487,36 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
     // metadata so the webhook never has to re-price from the product doc.
     // The add-ons are part of it (AGL-4100): what one configured unit costs.
     const listUnitAmountCents = Math.round(priceUsd * 100) + chosenModifiers.extraCents
+    /**
+     * The currency the shopper is charged in (AGL-4248). Buy-now prices and
+     * checks everything below in the store currency as before; the amounts
+     * handed to Stripe are scaled by the one ratio between the line's price
+     * there and here, so a fixed price, a discount and the tax line all keep
+     * their proportions. A direct sale only; a gift card's balance stays in
+     * the store currency.
+     *
+     * A subscription is sold in the shopper's currency too, the way Shopify
+     * does it (AGL-4257): its Stripe price is minted in that currency at the
+     * day's rate, so every renewal charges the same amount at the rate of the
+     * first order. The rate rides the subscription's own metadata, where the
+     * renewal webhook reads it to record each cycle's store-currency figures.
+     */
+    let checkoutCurrency: CheckoutCurrency | undefined
+    if (body.currency && direct && !product.giftCard) {
+      const currencyStore = await hostRef.collection('settings').doc('store').get()
+      const resolved = resolveCheckoutCurrency(
+        storeCurrencyContextFrom(currencyStore.data(), await loadFxRates()),
+        body.currency,
+      )
+      if (resolved.foreign) checkoutCurrency = resolved
+    }
+    const chargeCurrency = checkoutCurrency ? stripeCurrency(checkoutCurrency) : 'usd'
+    const chargeListUnit = checkoutCurrency
+      ? checkoutLineMinor(checkoutCurrency, lifted, variant, chosenModifiers.modifiers)
+      : listUnitAmountCents
+    /** A store-currency amount of this sale in the charge currency. */
+    const inCharge = (cents: number): number =>
+      checkoutCurrency ? Math.round((cents * chargeListUnit) / Math.max(1, listUnitAmountCents)) : cents
     let amountCents = listUnitAmountCents * quantity
     // THE DISCOUNTS HUB, ON THIS PATH TOO.
     //
@@ -601,7 +673,9 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
     })
     if (taxDecision.kind === 'undecided') {
       // Above the attempt claim, like every other deterministic refusal on
-      // this path — there is no claim to release yet.
+      // this path — there is no claim to release yet. The owner is told once
+      // (AGL-4245), not the shopper alone.
+      tellCheckoutTaxRefusal(hostId, 'tax-undecided')
       return res
         .status(409)
         .json({ error: CommerceModel.STOREFRONT_TAX_UNDECIDED_MESSAGE })
@@ -623,6 +697,7 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
       useStripeTax &&
       !(await sellerStripeTaxActive(String(accountId)))
     ) {
+      tellCheckoutTaxRefusal(hostId, 'stripe-tax-not-active')
       return res.status(409).json({ error: SELLER_STRIPE_TAX_NOT_SET_UP_MESSAGE })
     }
     let taxCents = 0
@@ -906,6 +981,11 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
             totalGrams:
               Math.max(0, Number(variant.weightGrams ?? 0)) * quantity,
             ...(quantity === 1 ? { parcel: CommerceModel.productParcelDimensions(lifted) } : {}),
+            // A rate's own order-price bound in the shopper's currency is
+            // judged against what they are charged there (AGL-4255).
+            ...(checkoutCurrency
+              ? { shopperSubtotal: { code: checkoutCurrency.code, minor: chargeListUnit * quantity } }
+              : {}),
           },
           destination: {
             country: body.shippingCountry,
@@ -939,7 +1019,7 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
         error: CARRIER_POSTAL_CODE_MESSAGE,
         needsShippingCountry: true,
         needsShippingPostalCode: true,
-        shippingCountries: [...CommerceModel.CHECKOUT_SHIPPING_COUNTRIES],
+        shippingCountries: [...CommerceModel.checkoutShippingCountries(shippingSettings)],
       })
     }
     if (shippingPlan.refusal === 'destination-required') {
@@ -952,7 +1032,7 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
       return res.status(400).json({
         error: 'Choose where you’re shipping to.',
         needsShippingCountry: true,
-        shippingCountries: [...CommerceModel.CHECKOUT_SHIPPING_COUNTRIES],
+        shippingCountries: [...CommerceModel.checkoutShippingCountries(shippingSettings)],
       })
     }
     if (shippingPlan.refusal === 'destination-unserved') {
@@ -968,7 +1048,7 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
           'that country'
         }.`,
         needsShippingCountry: true,
-        shippingCountries: [...CommerceModel.CHECKOUT_SHIPPING_COUNTRIES],
+        shippingCountries: [...CommerceModel.checkoutShippingCountries(shippingSettings)],
       })
     }
     // The merchant priced shipping and no rate of theirs reaches this cart
@@ -1101,9 +1181,21 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
         isSubscription ? 'subscription' : 'payment',
       ),
       'line_items[0][quantity]': String(chargedQuantity),
-      'line_items[0][price_data][currency]': 'usd',
-      'line_items[0][price_data][unit_amount]': String(chargedUnitAmountCents),
+      'line_items[0][price_data][currency]': chargeCurrency,
+      'line_items[0][price_data][unit_amount]': String(inCharge(chargedUnitAmountCents)),
+      // Pinned whenever the charge is not in USD (AGL-1956 invariant 5).
+      ...(checkoutCurrency
+        ? {
+            'line_items[0][price_data][tax_behavior]': checkoutCurrency.entry.pricesIncludeTax
+              ? 'inclusive'
+              : 'exclusive',
+          }
+        : {}),
       'line_items[0][price_data][product_data][name]': chargedLineName,
+      // A long set of choices is cut from the name at 120; the description carries all of them.
+      ...(lineLabel && chargedLineName.length >= 120
+        ? { 'line_items[0][price_data][product_data][description]': lineLabel.slice(0, 500) }
+        : {}),
       ...(isSubscription
         ? {
             'line_items[0][price_data][recurring][interval]':
@@ -1147,6 +1239,14 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
                 }
               : {}),
             'subscription_data[metadata][type]': 'commerce-subscription',
+            // The currency and the rate locked at the first order (AGL-4257).
+            ...(checkoutCurrency
+              ? {
+                  'subscription_data[metadata][currency]': chargeCurrency,
+                  'subscription_data[metadata][baseCurrency]': checkoutCurrency.base.toLowerCase(),
+                  'subscription_data[metadata][fxRate]': String(checkoutCurrency.rate),
+                }
+              : {}),
             'subscription_data[metadata][hostId]': hostId,
             'subscription_data[metadata][productId]': productId,
             // WHICH RATE this subscription will bill, on the subscription
@@ -1184,8 +1284,9 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
       ...(taxCents > 0 && !isSubscription
         ? {
             'line_items[1][quantity]': '1',
-            'line_items[1][price_data][currency]': 'usd',
-            'line_items[1][price_data][unit_amount]': String(taxCents),
+            'line_items[1][price_data][currency]': chargeCurrency,
+            'line_items[1][price_data][unit_amount]': String(inCharge(taxCents)),
+            ...(checkoutCurrency ? { 'line_items[1][price_data][tax_behavior]': 'exclusive' } : {}),
             'line_items[1][price_data][product_data][name]': taxLabel.slice(
               0,
               120,
@@ -1214,7 +1315,9 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
       // the Stripe Tax on it (their registrations, their liability), so the
       // split is the take alone and none of the AGL-1956 transfer arithmetic
       // applies.
-      ...(direct && !isSubscription ? directChargeParams(feeCents) : {}),
+      ...(direct && !isSubscription
+        ? directChargeParams(checkoutCurrency ? checkoutAmountMinor(checkoutCurrency, feeCents) : feeCents)
+        : {}),
       ...(direct ? { 'metadata[chargeModel]': 'direct' } : {}),
       ...(!isSubscription && !direct
         ? CommerceModel.destinationChargeParams({
@@ -1241,6 +1344,9 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
       // The add-ons the order line names (AGL-4100); their price is already
       // in `unitAmountCents` below.
       ...(modifiersMetadata ? { 'metadata[modifiers]': modifiersMetadata } : {}),
+      // The line's records (AGL-4289), references only; the webhook asks
+      // their owners what the order line keeps.
+      ...(extensionsMetadata ? { 'metadata[extensions]': extensionsMetadata } : {}),
       'metadata[quantity]': String(quantity),
       'metadata[feeCents]': String(feeCents),
       // Card reader hardware on the platform's own store (AGL-4038).
@@ -1299,10 +1405,20 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
       // `computeBuyNowOrder` SUMS the metadata figure with Stripe's, on the
       // documented ground that the two are mutually exclusive, so carrying
       // both would double-count the tax on the recorded sale.
-      'metadata[unitAmountCents]': String(listUnitAmountCents),
-      'metadata[taxCents]': String(isSubscription ? 0 : taxCents),
+      // In the charge currency, like every figure Stripe reports back
+      // (AGL-4248); the order's store-currency figures come from `fxRate`.
+      'metadata[unitAmountCents]': String(inCharge(listUnitAmountCents)),
+      'metadata[taxCents]': String(isSubscription ? 0 : inCharge(taxCents)),
+      ...(checkoutCurrency
+        ? {
+            'metadata[currency]': chargeCurrency,
+            'metadata[baseCurrency]': checkoutCurrency.base.toLowerCase(),
+            'metadata[fxRate]': String(checkoutCurrency.rate),
+            'metadata[chargeFeeCents]': String(checkoutAmountMinor(checkoutCurrency, feeCents)),
+          }
+        : {}),
       ...taxEngineSessionMetadata(engineTax.stamp),
-      'metadata[discountCents]': String(discountCents),
+      'metadata[discountCents]': String(inCharge(discountCents)),
       ...(appliedCoupon ? { 'metadata[couponCode]': appliedCoupon } : {}),
       ...(appliedDiscountId
         ? { 'metadata[discountId]': appliedDiscountId }
@@ -1357,7 +1473,16 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
               ...option,
               amountCents: 0,
             }))
-          : shippingPlan.options,
+          : checkoutCurrency
+            ? CommerceModel.shippingOptionsInCurrency(shippingPlan.options, shippingSettings, {
+                code: checkoutCurrency.code,
+                subtotalMinor: chargeListUnit * quantity,
+                convert: (cents, fixed) =>
+                  checkoutAmountMinor(checkoutCurrency as CheckoutCurrency, cents, fixed),
+              })
+            : shippingPlan.options,
+        chargeCurrency,
+        checkoutCurrency?.entry.pricesIncludeTax ? { taxBehavior: 'inclusive' } : {},
       )
     }
     // The payment methods the merchant switched off (AGL-3629). Exclusions
@@ -1469,6 +1594,10 @@ export const checkoutHandler: PluginApiHandler = async (req, res) => {
     // reason: releasing here would hand the last unit to the next shopper while
     // this one still holds a payable session, which is the oversell itself.
     stockHold = null
+    // The records on the line are the ones being bought now (AGL-4289).
+    if (requestedExtensions.length) {
+      await lockLineExtensions(hostId, [{ extensions: requestedExtensions }], String(session.id ?? ''))
+    }
     // The shopper's advertising consent, for the order this session may
     // become (AGL-3694): the plugin that sends Conversions API events reports
     // the purchase only where it was granted. A no-op with no wire, with GPC,

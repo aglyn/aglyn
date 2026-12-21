@@ -41,6 +41,10 @@ internal fun FirstRunContent(services: ShellServices) {
   var slug by remember { mutableStateOf<String?>(null) }
   var busy by remember { mutableStateOf(false) }
   var error by remember { mutableStateOf<String?>(null) }
+  var forClient by remember { mutableStateOf(false) }
+  var comp by remember { mutableStateOf(com.aglyn.core.ClientComp()) }
+  val staff = rememberIsStaff(services)
+  val compActive = staff && forClient
   val scope = rememberCoroutineScope()
   InviteJoinEffect(services)
 
@@ -75,13 +79,13 @@ internal fun FirstRunContent(services: ShellServices) {
   if (creating) {
     ActionDialog(
       title = "Create an organization",
-      confirmLabel = "Create",
+      confirmLabel = if (compActive) "Create for the client" else "Create",
       onConfirm = {
-        if (SignUpRules.organization(name) != null) return@ActionDialog
+        if (SignUpRules.organization(name) != null || (compActive && comp.incomplete)) return@ActionDialog
         busy = true
         error = null
         scope.launch {
-          val failure = services.createWorkspace(name, slug ?: WorkspaceName.slug(name))
+          val failure = services.createWorkspace(name, slug ?: WorkspaceName.slug(name), comp.takeIf { compActive })
           busy = false
           if (failure == null) creating = false else error = failure
         }
@@ -89,7 +93,7 @@ internal fun FirstRunContent(services: ShellServices) {
       onDismiss = { creating = false },
       busy = busy,
       error = error,
-      confirmEnabled = SignUpRules.organization(name) == null,
+      confirmEnabled = SignUpRules.organization(name) == null && !(compActive && comp.incomplete),
       dismissLabel = "Cancel",
     ) {
       AuthTextField(
@@ -99,6 +103,55 @@ internal fun FirstRunContent(services: ShellServices) {
       )
       // The Workspace URL (the console's field): made from the name until the person types their own.
       WorkspaceUrlField(slug ?: WorkspaceName.slug(name), services.config.workspaceDomain) { slug = WorkspaceName.urlInput(it) }
+      if (staff) ClientCompSection(forClient, { forClient = it }, comp, { comp = it }, busy)
+    }
+  }
+}
+
+/** Whether the signed-in token says staff, read from the token itself as the console does; false until it is read. */
+@Composable
+internal fun rememberIsStaff(services: ShellServices): Boolean {
+  val staff by androidx.compose.runtime.produceState(false, services) {
+    value = com.aglyn.core.TokenClaims.fromIdToken(runCatching { services.auth.idToken(false) }.getOrNull()).isStaff
+  }
+  return staff
+}
+
+/**
+ * Create an organization's staff "Build for a client" switch (AGL-3952): staff comp the workspace as they create it, then
+ * build the client's site on one screen and hand it off. Drawn for staff only; the route refuses it from anyone else.
+ */
+@Composable
+internal fun ClientCompSection(
+  forClient: Boolean, onForClient: (Boolean) -> Unit, comp: com.aglyn.core.ClientComp, onComp: (com.aglyn.core.ClientComp) -> Unit, busy: Boolean,
+) {
+  val words = com.aglyn.core.ClientCompWords
+  androidx.compose.material3.Surface(
+    color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth(),
+  ) {
+    Column(Modifier.padding(space(1.5f)), verticalArrangement = Arrangement.spacedBy(space(1.5f))) {
+      com.aglyn.ui.SwitchRow(
+        "Build for a client", forClient, onForClient,
+        supporting = "Comp a plan, then build their site on one screen and hand it off. You take no seat.",
+        enabled = !busy, badge = { com.aglyn.ui.StatusChip("Staff", StatusTone.INFO) },
+        modifier = Modifier.testTag("create-workspace-for-client"),
+      )
+      if (forClient) {
+        Text("Comp plan", style = MaterialTheme.typography.labelLarge)
+        com.aglyn.ui.ChoiceChipRow(
+          words.plans.map { com.aglyn.ui.ChipOption(it, com.aglyn.core.BundleWords.planLabels[it] ?: it) }, comp.plan, { onComp(comp.copy(plan = it)) },
+        )
+        Text("Reason", style = MaterialTheme.typography.labelLarge)
+        com.aglyn.ui.ChoiceChipRow(
+          words.reasons.map { com.aglyn.ui.ChipOption(it, words.reasonLabels[it] ?: it) }, comp.reason, { onComp(comp.copy(reason = it)) }, wrap = true,
+        )
+        androidx.compose.material3.OutlinedTextField(
+          comp.note, { onComp(comp.copy(note = it.take(words.noteMax))) },
+          label = { Text("Note (staff only)") }, placeholder = { Text("The event, the owner, the deal") },
+          enabled = !busy, modifier = Modifier.fillMaxWidth().testTag("create-workspace-comp-note"),
+        )
+        Text(comp.caption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
     }
   }
 }

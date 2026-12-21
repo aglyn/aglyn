@@ -121,7 +121,10 @@ jest.mock('../hooks/use-org-settings-request', () => {
   }
 })
 
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import OrgDefaultSharingCard from '../components/media/org-default-sharing-card.component'
+import OrgMediaSettingsDialog from '../components/media/org-media-settings-dialog.component'
 import OrgProfileCard from '../components/settings/org-profile-card.component'
 
 const ADDRESS = {
@@ -292,5 +295,44 @@ describe('the media card is its own setting', () => {
     expect(
       (container.querySelector('input') as HTMLInputElement | null)?.value,
     ).toBe('host')
+  })
+})
+
+/**
+ * AGL-4287: on the organization Media page both settings open from Settings
+ * on the Library card, in one dialog, so the library is not pushed down the
+ * page by two cards above it.
+ */
+describe('the Media settings dialog (AGL-4287)', () => {
+  const page = readFileSync(
+    join(__dirname, '../app/(app)/[orgSlug]/media/page.tsx'),
+    'utf8',
+  )
+
+  it('holds both settings, with no card around either', () => {
+    render(<OrgMediaSettingsDialog open onClose={() => undefined} />)
+    const dialog = screen.getByRole('dialog', { name: 'Media settings' })
+    expect(dialog.textContent).toContain('Default sharing for new media')
+    expect(dialog.textContent).toContain('Compress images on upload')
+    expect(dialog.querySelector('.MuiCard-root')).toBeNull()
+  })
+
+  it('still saves the moment a setting is changed', async () => {
+    render(<OrgMediaSettingsDialog open onClose={() => undefined} />)
+    fireEvent.mouseDown(screen.getByRole('combobox'))
+    fireEvent.click(
+      screen.getByRole('option', { name: /only the site they were created in/i }),
+    )
+    await waitFor(() => expect(mockRequests).toHaveLength(1))
+    expect(mockRequests[0]).toEqual({
+      action: 'set-default-media-scope',
+      defaultMediaScope: 'host',
+    })
+  })
+
+  it('is what the page renders, not the two cards', () => {
+    expect(page).toContain('<OrgMediaSettingsDialog')
+    expect(page).not.toContain('<OrgDefaultSharingCard')
+    expect(page).not.toContain('<OrgMediaCompressionCard')
   })
 })

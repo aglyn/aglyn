@@ -36,11 +36,16 @@ import {
   createWebhookEffectLedger,
   NOTIFICATION_TYPE_LABELS,
   observeWrites,
-  PLAN_LABELS,
   formatOperatorAlertAmount,
   Route,
   runBillingWebhookHandlers,
 } from '@aglyn/aglyn/server'
+// By its own module, not the server barrel the route specs stub with a
+// partial object (AGL-4245).
+import {
+  normalizeStoredPlan,
+  storedPlanLabel,
+} from '@aglyn/aglyn/app-utils/plan-entitlements'
 import {
   findOrgIdByStripeCustomer,
   firebaseAdmin,
@@ -57,6 +62,7 @@ import {
   writeOrgBilling,
 } from '@aglyn/tenant-data-admin'
 import { isPluginSale } from '@aglyn/aglyn/app-utils/plugin-sale'
+import { addCreditCardFeeToRenewal, settleRenewalCardFee } from '@aglyn/tenant-data-admin/server/credit-card-fee'
 import { isLiveSubscriptionStatus } from '@aglyn/aglyn/app-utils/org-billing-doc'
 import { runPluginEventHandlers } from '@aglyn/aglyn/server'
 // The branch decision, kept in its own module so it can be exercised without
@@ -81,10 +87,23 @@ import {
   findPlanItem,
   planFromPriceId,
 } from '@aglyn/tenant-data-admin/server/billing-addons'
+import { billingTermFromPriceId } from '@aglyn/tenant-data-admin/server/billing-addons'
+import {
+  COMMITMENT_DEFAULT_REASONS,
+  cancelMirror,
+  commitmentMirror,
+  committedTermEndMs,
+  subscriptionCommitment,
+} from '../../../../utils/server/subscription-commitment'
+import { commitmentPaymentsLeft } from '@aglyn/aglyn/app-utils/billing-term'
 import {
   backfillMeteredItem,
   meteredBackfillDecision,
 } from '../../../../utils/server/metered-backfill'
+import {
+  endContractUsageSubscription,
+  ensureContractUsageSubscription,
+} from '../../../../utils/server/contract-billing'
 import { refreshScheduleTargetPhase } from '../../../../utils/server/billing-schedule'
 import {
   heldUpdateApplied,
@@ -121,6 +140,11 @@ import {
 } from '../../../../utils/server/stripe-livemode'
 import { addAdminAudit } from '@aglyn/tenant-data-admin/server/admin-audit-write'
 import { recordSiteCareProjectPayment } from '@aglyn/tenant-data-admin/server/site-care-projects'
+import { recordBuildFeePayment } from '@aglyn/tenant-data-admin/server/build-fees'
+import {
+  BUILD_FEE_METADATA,
+  parseBuildFeeSourceKey,
+} from '@aglyn/aglyn/app-utils/build-fee'
 // The leaf, not the barrel: the webhook's specs substitute the barrel, and
 // the row a fraud signal files must be the real one under them (AGL-3356).
 import {
@@ -305,6 +329,47 @@ function invoiceEventMetadata(object: any): Record<string, string> {
  * an unexpanded default arrives as a bare id string and
  * `describeStripePaymentMethod` deliberately refuses to read one as a method.
  */
+/**
+ * The id of another LIVE subscription that this workspace pays on, when the
+ * event's own subscription is not live, so its event must not be mirrored.
+ * `null` when the event's subscription is live, when there is no such
+ * sibling, or when Stripe cannot be read: an unreadable list keeps the
+ * mirror exactly as it was before this guard, never stops a real
+ * cancellation from landing.
+ */
+async function supersedingSubscriptionId(
+  object: any,
+  type: string,
+  orgId: string,
+): Promise<string | null> {
+  const status =
+    type === 'customer.subscription.deleted' ? 'canceled' : String(object?.status ?? '')
+  if (isLiveSubscriptionStatus(status)) return null
+  const customerId =
+    typeof object?.customer === 'string' ? object.customer : object?.customer?.id
+  const secretKey = process.env.STRIPE_SECRET_KEY
+  if (!customerId || !secretKey) return null
+  try {
+    const response = await fetch(
+      `https://api.stripe.com/v1/subscriptions?customer=${encodeURIComponent(customerId)}` +
+        '&status=all&limit=100',
+      { headers: { Authorization: `Bearer ${secretKey}` } },
+    )
+    if (!response.ok) return null
+    const list: any = await response.json()
+    const sibling = (list?.data ?? []).find(
+      (sub: any) =>
+        sub?.id !== object?.id &&
+        String(sub?.metadata?.orgId ?? '') === orgId &&
+        isLiveSubscriptionStatus(String(sub?.status ?? '')),
+    )
+    return sibling ? String(sibling.id) : null
+  } catch (error) {
+    console.error('[billing/webhook] listing the customer\'s subscriptions failed', customerId, error)
+    return null
+  }
+}
+
 async function readDefaultPaymentMethodType(
   customerId: string,
 ): Promise<string | null | undefined> {
@@ -797,7 +862,20 @@ async function handler(request: Request): Promise<Response> {
         // route already handles deliberately.
         ledger.effect('orphan-recorded')
       }
-      if (orgRef && orgSnapshot?.exists) {
+      // A DEAD SUBSCRIPTION NEVER SPEAKS FOR A WORKSPACE THAT PAYS ON ANOTHER
+      // ONE. A checkout that fails and is retried leaves the first attempt
+      // `incomplete`; Stripe expires it 23 hours later, and that event used
+      // to mirror `plan: 'free'` over the paid subscription the retry
+      // created. Seen in production 2026-12-05: Pro + Site Care paid in
+      // full, shown as Free a day later. Only a subscription that is not
+      // live can be outranked, and only by a live one for the same
+      // workspace on the same customer.
+      const superseded =
+        orgRef && orgSnapshot?.exists
+          ? await supersedingSubscriptionId(object, type, String(orgId))
+          : null
+      if (superseded) ledger.skip('subscription-superseded-by-a-live-one')
+      if (orgRef && orgSnapshot?.exists && !superseded) {
         const canceled = type === 'customer.subscription.deleted'
         const items: any[] = object?.items?.data ?? []
         // With add-on items on the subscription (AGL-526), items[0] is no
@@ -805,12 +883,14 @@ async function handler(request: Request): Promise<Response> {
         // plan price id first and only then falls back (AGL-1340), so a
         // metered or add-on item can never supply the `priceId` and
         // `interval` mirrored below. metadata.plan (set at checkout/switch)
-        // still wins for the plan itself.
+        // still wins for the plan itself, read through `normalizeStoredPlan`
+        // so an id from before the retired plans were removed (AGL-4245)
+        // mirrors as Pro and an unknown one falls to the price.
         const planItem = findPlanItem<any>(items)
         const priceId = planItem?.price?.id
         const plan = canceled
           ? 'free'
-          : (object?.metadata?.plan ?? planFromPriceId(priceId) ?? 'free')
+          : (normalizeStoredPlan(object?.metadata?.plan) ?? planFromPriceId(priceId) ?? 'free')
         // Discount mirror (AGL-1105): reflect the coupon on the subscription
         // onto org.discount so the net-of-discount billing figure is right
         // whether the discount was staff-applied or self-serve-redeemed at
@@ -870,6 +950,8 @@ async function handler(request: Request): Promise<Response> {
         // `subscription.customMonthlyUsd` so `orgMonthlyRevenueUsd` reads the
         // real number. A standard plan or a cancellation clears it.
         const isYearly = planItem?.price?.recurring?.interval === 'year'
+        const billingTerm =
+          billingTermFromPriceId(priceId) ?? (isYearly ? 'year' : 'month')
         const unitAmount = Number(planItem?.price?.unit_amount ?? 0)
         const del2 = firebaseAdmin.firestore.FieldValue.delete()
         const customMonthlyUsd =
@@ -1019,6 +1101,52 @@ async function handler(request: Request): Promise<Response> {
         // item's quantity IS `seatAddons.aiAddon`.
         const seatAddons = addonQuantitiesFromItems(canceled ? [] : items)
         if (mirrored) {
+          // A 12-MONTH COMMITMENT THAT ENDED BEFORE ITS TERM (AGL-4286).
+          //
+          // The console never ends one early: a cancel is dated to the term
+          // end, and the portal, the last card and the workspace delete are
+          // closed inside a term. What is left is Stripe ending it: the
+          // installments failed until Stripe gave up, a payment was disputed,
+          // or somebody cancelled it in the dashboard. The Terms say the rest
+          // of the term is still owed, and nothing can collect it from here,
+          // so the fact is recorded and a person is told.
+          //
+          // The term is read as of two days BEFORE the end. A plan that ends
+          // exactly on its anniversary, which is every ordinary end of a
+          // commitment, would otherwise be read as day one of the next term
+          // and reported as eleven installments short.
+          const endedAtMs = canceled
+            ? Number(object?.ended_at ?? object?.canceled_at ?? 0) * 1000 || Date.now()
+            : 0
+          const endedCommitment = canceled
+            ? subscriptionCommitment(object, endedAtMs - 2 * 24 * 60 * 60 * 1000)
+            : null
+          const endedEarly =
+            !!endedCommitment?.committed &&
+            !!endedCommitment.startedAtMs &&
+            !!endedCommitment.endsAtMs &&
+            !endedCommitment.inFinalPeriod &&
+            endedCommitment.endsAtMs - endedAtMs > 2 * 24 * 60 * 60 * 1000
+          const endReason =
+            typeof object?.cancellation_details?.reason === 'string'
+              ? String(object.cancellation_details.reason)
+              : 'unknown'
+          const paymentsLeft = endedEarly
+            ? commitmentPaymentsLeft(endedCommitment!.startedAtMs!, endedAtMs) +
+              // The installment Stripe gave up on was never paid either.
+              (endReason === 'payment_failed' ? 1 : 0)
+            : 0
+          // Marked as a default only when the PAYMENTS stopped. A cancel a
+          // person made in Stripe is staff releasing the customer.
+          const commitmentDefault =
+            endedEarly && COMMITMENT_DEFAULT_REASONS.includes(endReason)
+              ? {
+                  termEndsAt: new Date(endedCommitment!.endsAtMs!).toISOString(),
+                  endedAt: new Date(endedAtMs).toISOString(),
+                  reason: endReason,
+                  paymentsLeft,
+                }
+              : null
           await writeOrgBilling(String(orgId), {
             stripeCustomerId,
             seatAddons,
@@ -1050,13 +1178,133 @@ async function handler(request: Request): Promise<Response> {
               // Billing interval (AGL-532): the Billing page's monthly/
               // annual toggle initializes from this mirror.
               interval: isYearly ? 'year' : 'month',
+              // How the plan is paid for (AGL-4286), from the PRICE: a
+              // yearly plan paid monthly recurs monthly, so the interval
+              // above cannot say it. Every reader that asks "which rate" or
+              // "is there a term" reads this.
+              billingTerm,
+              // The 12-month commitment, or `null` so a subscription that
+              // left one (or ended) converges.
+              commitment: canceled ? null : commitmentMirror(object),
+              // A pending end, by either of Stripe's fields. Mirrored here
+              // so a cancel made in Stripe's own portal or dashboard reaches
+              // the Billing page too, not only one made through the console.
+              ...(canceled
+                ? { cancelAtPeriodEnd: false, cancelAt: null }
+                : cancelMirror(object)),
               customMonthlyUsd,
               currentPeriodEnd: object?.current_period_end
                 ? new Date(object.current_period_end * 1000)
                 : null,
               ...(downgradeLanded ? { pendingDowngrade: null } : {}),
+              ...(commitmentDefault ? { commitmentDefault } : {}),
             },
           } as never)
+          if (endedEarly) {
+            const endsOn = (ms: number) =>
+              new Date(ms).toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                timeZone: 'UTC',
+              })
+            const context = {
+              orgId: String(orgId),
+              orgName: (orgSnapshot.get('name') as string | undefined) ?? String(orgId),
+              plan: previousPlan || 'a paid plan',
+              subscriptionId: String(object?.id ?? ''),
+              reason: endReason.replace(/_/g, ' '),
+              paymentsLeft: String(paymentsLeft),
+              termEndsOn: endsOn(endedCommitment!.endsAtMs!),
+              endedOn: endsOn(endedAtMs),
+            }
+            // Best effort, both: a failed audit or alert must not make
+            // Stripe retry an event whose mirror already landed.
+            await addAdminAudit(observed(), {
+              actorUid: 'system:stripe-webhook',
+              action: 'billing.commitmentEndedEarly',
+              target: `orgs/${String(orgId)}`,
+              before: null,
+              after: { ...context, markedDefault: !!commitmentDefault },
+              at: firebaseAdmin.firestore.FieldValue.serverTimestamp(),
+            }).catch(() => undefined)
+            await raiseOperatorAlert('billing.commitmentEndedEarly', {
+              dedupeKey: String(object?.id ?? orgId),
+              context,
+            })
+          }
+          // A CANCEL MADE IN STRIPE, INSIDE A COMMITMENT (AGL-4286).
+          //
+          // The console dates a committed cancel to the term end (`cancel_at`).
+          // `cancel_at_period_end` on one therefore came from Stripe itself,
+          // the portal or the dashboard, and would end the plan at the next
+          // payment date with the rest of the term unpaid. It is moved to the
+          // term end, the same result the console's own cancel gives. Staff
+          // who mean to release a customer cancel the subscription NOW from
+          // the admin console, which this never touches.
+          const movedTermEndMs =
+            type === 'customer.subscription.updated' && object?.cancel_at_period_end === true
+              ? committedTermEndMs(object)
+              : null
+          if (movedTermEndMs !== null && object?.id && process.env.STRIPE_SECRET_KEY) {
+            try {
+              const update = (params: Record<string, string>) =>
+                fetch(
+                  `https://api.stripe.com/v1/subscriptions/${encodeURIComponent(String(object.id))}`,
+                  {
+                    method: 'POST',
+                    headers: {
+                      Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
+                      'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: new URLSearchParams(params).toString(),
+                  },
+                )
+              // Two writes, in this order: Stripe refuses a date while
+              // `cancel_at_period_end` is set. If the second fails the plan
+              // simply keeps renewing, which loses the customer's cancel but
+              // never the commitment, and the alert below is not raised.
+              const cleared = await update({ cancel_at_period_end: 'false' })
+              const dated = cleared.ok
+                ? await update({ cancel_at: String(Math.round(movedTermEndMs / 1000)) })
+                : cleared
+              if (dated.ok) {
+                const context = {
+                  orgId: String(orgId),
+                  orgName: (orgSnapshot.get('name') as string | undefined) ?? String(orgId),
+                  subscriptionId: String(object.id),
+                  termEndsOn: new Date(movedTermEndMs).toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric',
+                    timeZone: 'UTC',
+                  }),
+                }
+                await addAdminAudit(observed(), {
+                  actorUid: 'system:stripe-webhook',
+                  action: 'billing.commitmentCancelMoved',
+                  target: `orgs/${String(orgId)}`,
+                  before: { cancelAtPeriodEnd: true },
+                  after: { ...context, cancelAt: new Date(movedTermEndMs).toISOString() },
+                  at: firebaseAdmin.firestore.FieldValue.serverTimestamp(),
+                }).catch(() => undefined)
+                await raiseOperatorAlert('billing.commitmentCancelMoved', {
+                  dedupeKey: String(object.id),
+                  context,
+                })
+              } else {
+                console.error(
+                  '[billing/webhook] could not move a committed cancel to the term end',
+                  { orgId, subscriptionId: object.id, status: dated.status },
+                )
+              }
+            } catch (error) {
+              console.error(
+                '[billing/webhook] could not move a committed cancel to the term end',
+                { orgId, subscriptionId: object?.id, error },
+              )
+            }
+          }
           // A live subscription settles what the sale was waiting on
           // (AGL-3466): the standing upgrade proposal, and a comp granted for
           // a sales trial, which would otherwise wait dormant and hand the
@@ -1074,7 +1322,7 @@ async function handler(request: Request): Promise<Response> {
                 // A plan change proposed to a subscriber (AGL-4160) settles
                 // only once the subscription is on its plan and cadence.
                 plan: String(plan),
-                interval: isYearly ? 'year' : 'month',
+                interval: billingTerm,
               })
               if (settled.proposalCleared || settled.trialCompRemoved) {
                 ledger.effect('subscription-start-settled')
@@ -1202,8 +1450,7 @@ async function handler(request: Request): Promise<Response> {
               const workspace = (orgSnapshot.get('name') as string) ?? String(orgId)
               // Plans by the name the pricing page prints, never the id: this
               // sentence is emailed as well as listed (AGL-3367).
-              const plan = (id: unknown): string =>
-                PLAN_LABELS[id as keyof typeof PLAN_LABELS] ?? String(id)
+              const plan = (id: unknown): string => storedPlanLabel(String(id))
               const body =
                 entry.kind === 'started'
                   ? `${workspace} subscribed to the ${plan(entry.plan)} plan.`
@@ -1346,6 +1593,9 @@ async function handler(request: Request): Promise<Response> {
             status: object?.status,
             canceled,
             currentPeriodStart: object?.current_period_start,
+            // A Custom contract that bills usage (AGL-4233) is metered too.
+            contractUsageBilling:
+              orgSnapshot?.get('entitlements')?.contract?.usageBilling === true,
           })
           if (decision.warning) {
             console.warn('[billing/webhook] metered usage item not attached', {
@@ -1362,6 +1612,34 @@ async function handler(request: Request): Promise<Response> {
               priceId: decision.priceId,
               orgId: String(orgId),
             })
+          }
+          // A Custom contract's usage subscription (AGL-4233). A yearly
+          // contract that bills usage invoices it monthly on its own
+          // subscription; when the contract ends, stops billing usage or is
+          // monthly (its plan subscription carries the metered item), that
+          // subscription ends at its period's close. Both best effort,
+          // and both re-run on the plan subscription's next event.
+          const storedContract = orgSnapshot?.get('entitlements')?.contract
+          const customer = typeof object?.customer === 'string' ? object.customer : null
+          if (storedContract && customer) {
+            if (decision.reason === 'contract-usage-subscription') {
+              await ensureContractUsageSubscription({
+                secretKey: process.env.STRIPE_SECRET_KEY,
+                orgId: String(orgId),
+                customerId: customer,
+                planSubscription: object,
+              })
+            } else if (
+              canceled ||
+              storedContract.usageBilling !== true ||
+              decision.interval === 'month'
+            ) {
+              await endContractUsageSubscription({
+                secretKey: process.env.STRIPE_SECRET_KEY,
+                orgId: String(orgId),
+                customerId: customer,
+              })
+            }
           }
         }
 
@@ -1795,6 +2073,35 @@ async function handler(request: Request): Promise<Response> {
               console.error('site care project payment not recorded', projectError)
             }
           }
+          // A WEBSITE BUILD FEE, PAID (AGL-4244). The checkout put it on the
+          // subscription's FIRST invoice and named its source on the
+          // subscription's metadata; that invoice being paid is the fee
+          // being paid. Renewals carry the same metadata and are skipped by
+          // their `billing_reason`. Idempotent on a redelivery; never this
+          // route's failure, and the checkout re-checks a fee's invoice in
+          // Stripe before it would ever charge it again.
+          const subscriptionMetadata = (object?.subscription_details?.metadata ?? {}) as Record<
+            string,
+            unknown
+          >
+          const buildFeeSource =
+            type === 'invoice.paid' && object?.billing_reason === 'subscription_create'
+              ? parseBuildFeeSourceKey(subscriptionMetadata[BUILD_FEE_METADATA.source])
+              : null
+          if (buildFeeSource && Number(subscriptionMetadata[BUILD_FEE_METADATA.cents] ?? 0) > 0) {
+            try {
+              const outcome = await recordBuildFeePayment(firebaseAdmin.app().firestore(), {
+                orgId,
+                source: buildFeeSource,
+                invoiceId: String(object?.id ?? ''),
+                subscriptionId:
+                  typeof object?.subscription === 'string' ? object.subscription : null,
+              })
+              if (outcome === 'recorded') ledger.effect('build-fee-paid')
+            } catch (buildFeeError) {
+              console.error('website build fee payment not recorded', buildFeeError)
+            }
+          }
           if (type === 'invoice.paid') {
             await runPluginEventHandlers('billing.invoice.paid', {
               orgId,
@@ -1920,6 +2227,62 @@ async function handler(request: Request): Promise<Response> {
     // "no default" would refuse a paying workspace's usage over a network
     // failure of ours. Leaving the standing where it was is the honest
     // answer to "we do not know".
+    // THE CREDIT CARD FEE ON A RENEWAL. A renewal's invoice is created as a
+    // draft and Stripe waits about an hour before finalizing it; this is the
+    // window in which a line can still be added. `addCreditCardFeeToRenewal`
+    // decides everything (fee on, renewal, credit card, address, Aglyn's own
+    // plan) and is idempotent. A fee that cannot be added is logged, never
+    // thrown: the invoice then charges the listed price, which is lawful,
+    // and a redelivery must not loop on it.
+    //
+    // `invoice.created` is NOT yet in the destination's events: it is added
+    // to `WEBHOOK_EVENTS` (tools/scripts/lib/stripe-webhook-health.mjs),
+    // `REQUIRED_WEBHOOK_EVENTS` and the live destination together, on the day
+    // `CREDIT_CARD_FEE.startsOn` is set, so the health check never reports it
+    // missing while the fee is off.
+    if (type === 'invoice.created') {
+      dispatchEntered = true // AGL-2157
+      routeHandled = true // AGL-1954
+      const stripeSecret = process.env.STRIPE_SECRET_KEY
+      if (!stripeSecret) ledger.skip('credit-card-fee-stripe-not-configured')
+      if (stripeSecret) {
+        const outcome = await addCreditCardFeeToRenewal(object, { secretKey: stripeSecret })
+        if (outcome.kind === 'added') ledger.effect('credit-card-fee-added-to-renewal')
+        if (outcome.kind === 'skipped') ledger.skip(`credit-card-fee-${outcome.reason}`)
+        if (outcome.kind === 'failed') {
+          console.error('[billing/webhook] credit card fee not added to the renewal', {
+            invoice: object?.id,
+            error: outcome.error,
+          })
+          ledger.skip('credit-card-fee-failed')
+        }
+        // An invoice that now carries the fee is charged HERE, by our own
+        // PaymentIntent that flags the fee as a surcharge (Visa 5.5.1.7;
+        // Stripe cannot flag it on an invoice's own payment). It is
+        // finalized with Stripe's collection off; a payment that does not
+        // succeed credits the fee off and hands the invoice back to Stripe,
+        // which charges and retries the listed price as usual. Also run on a
+        // redelivery ("already-added", "not-a-draft") so a run cut short
+        // mid-way is finished, never left open with collection off.
+        const settle =
+          outcome.kind === 'added' ||
+          (outcome.kind === 'skipped' && (outcome.reason === 'already-added' || outcome.reason === 'not-a-draft'))
+        if (settle && typeof object?.id === 'string') {
+          const settled = await settleRenewalCardFee(object.id, { secretKey: stripeSecret })
+          if (settled.kind === 'paid') ledger.effect('credit-card-fee-renewal-paid')
+          if (settled.kind === 'fee-removed') ledger.effect('credit-card-fee-removed-from-renewal')
+          if (settled.kind === 'skipped') ledger.skip(`credit-card-fee-settle-${settled.reason}`)
+          if (settled.kind === 'failed') {
+            console.error('[billing/webhook] credit card fee renewal not settled', {
+              invoice: object.id,
+              error: settled.error,
+            })
+            ledger.skip('credit-card-fee-settle-failed')
+          }
+        }
+      }
+    }
+
     if (
       type === 'customer.updated' ||
       type === 'payment_method.attached' ||

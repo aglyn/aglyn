@@ -61,16 +61,24 @@ async function formSubmissionsTransfer(): Promise<FormSubmissionsTransferResourc
  */
 export function registerFormsConsoleServerDeclarations(): void {
   // Files attached to a form that was never sent (AGL-4098): deleted a day
-  // after their latest upload, with the key's record.
+  // after their latest upload, with the key's record. Once a day the same job
+  // deletes the replies a deleted submission left behind (AGL-4276): the
+  // native apps delete a submission without asking the server to.
   registerPluginConsoleCron(
     {
       id: 'forms-upload-sweep',
       label: 'Unsent form files',
       drives:
-        'Deletes the files a visitor attached to a form and never sent, a day after the last one went up. If it stops, those files stay in the site’s private storage.',
+        'Deletes the files a visitor attached to a form and never sent, a day after the last one went up, and once a day the replies a deleted submission left behind. If it stops, those files and replies stay.',
       run: async (context) => {
-        const { defaultFormUploadSweepDeps, sweepFormUploads } = await import('./server/form-upload-sweep')
-        return sweepFormUploads(defaultFormUploadSweepDeps(), context)
+        const [{ defaultFormUploadSweepDeps, sweepFormUploads }, { sweepSubmissionRemnants }] = await Promise.all([
+          import('./server/form-upload-sweep'),
+          import('./server/submission-remnants'),
+        ])
+        const deps = defaultFormUploadSweepDeps()
+        const uploads = await sweepFormUploads(deps, context)
+        const remnants = await sweepSubmissionRemnants(deps.firestore(), context)
+        return { ...uploads, ...remnants }
       },
     },
     { pluginId: BUNDLE_ID },

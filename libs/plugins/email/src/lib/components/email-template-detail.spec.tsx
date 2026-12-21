@@ -58,6 +58,8 @@ jest.mock('firebase/firestore', () => ({
     __path: segments.join('/'),
   }),
   updateDoc: (...args: unknown[]) => mockUpdateDoc(...args),
+  // The preview's read of the site for its theme: a site with none.
+  getDoc: async () => ({ exists: () => false, data: () => undefined }),
   collection: (_db: unknown, ...segments: string[]) => ({
     __path: segments.join('/'),
   }),
@@ -150,6 +152,8 @@ async function renderDetail(options?: {
       </ConsoleWidgetSlotContext.Provider>
     ) as ReactNode as never,
   )
+  // The preview reads the site for its theme before it draws the email.
+  await waitFor(() => expect(screen.queryByText('Loading this email…')).toBeNull())
 }
 
 /**

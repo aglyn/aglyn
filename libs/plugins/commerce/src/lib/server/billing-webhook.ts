@@ -65,7 +65,8 @@ import {
   type GiftCardRiskAction,
   notifyGiftCardHold,
 } from './gift-card-risk'
-import { mintDownloadToken, tokenSigningSecret } from './download'
+import { digitalDownloadLinks, tokenSigningSecret } from './download'
+import { resolveLineExtensions } from './line-extensions'
 import { alertLowStockCrossing } from './low-stock'
 import { decrementVariantStock } from './reserve-stock'
 import { giftCardSearchTokens } from '../model/gift-card-search'
@@ -650,7 +651,7 @@ async function recordExternalRefund(
           timeline: CommerceModel.appendOrderEvent(
             order,
             'refund',
-            `$${(newCents / 100).toFixed(2)} refunded outside the dashboard (in Stripe)`,
+            `${CommerceModel.saleMoneyText(newCents, order.currency)} refunded outside the dashboard (in Stripe)`,
           ),
         },
         { merge: true },
@@ -1419,6 +1420,19 @@ async function resolveInvoiceChargeId(
  * so the same subscription's first and second cycles reported fees computed on
  * different bases.
  */
+/**
+ * A subscription record's currency fields (AGL-4257): the order's, plus the
+ * difference to the store currency the subscriptions card sums for its
+ * monthly recurring figure.
+ */
+function subscriptionCurrencyFields<T extends { totalCents?: number; taxCents?: number }>(
+  fields: ReturnType<typeof CommerceModel.orderCurrencyFields<T>>,
+  totals: T,
+): Record<string, unknown> {
+  const delta = CommerceModel.subscriptionBaseTotalsDelta(totals, fields.baseTotals)
+  return { ...fields, ...(delta ? { baseTotalsDelta: delta } : {}) }
+}
+
 async function chargeSubscriptionFeeOnItemsOnly(
   invoice: any,
   hostId: string,
@@ -2293,6 +2307,13 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
   event,
   requestHost,
 }) => {
+  // The money of THIS sale in the currency it was charged in (AGL-4248): a
+  // session or charge names it. A USD sale reads exactly as it always has.
+  const saleMoney = (cents: number) =>
+    CommerceModel.saleMoneyText(
+      cents,
+      String((object as { currency?: unknown } | undefined)?.currency ?? 'usd'),
+    )
   // THE MERCHANT'S PAYMENT ACCOUNT CHANGED. Every commerce money route —
   // checkout, cart checkout, draft orders, reservations, POS — gates the sale
   // on the readiness the connect route CACHED on the merchant's profile
@@ -2616,6 +2637,8 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
               // ambiguous — $50 a month and $50 a year are the same number.
               lineItems: subLineItems,
               totals: subTotals,
+              // The currency it is billed in, and the store-currency figures (AGL-4257).
+              ...subscriptionCurrencyFields(CommerceModel.orderCurrencyFields(object, subTotals), subTotals),
               ...(liftedForSnapshot.subscription?.interval
                 ? { interval: liftedForSnapshot.subscription.interval }
                 : {}),
@@ -2678,7 +2701,7 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
         })
         if (!recorded) return
         const subscriptionCents = Number(subTotals.totalCents ?? 0)
-        const subscriptionPrice = `$${(subscriptionCents / 100).toFixed(2)}${
+        const subscriptionPrice = `${CommerceModel.saleMoneyText(subscriptionCents, object?.currency)}${
           liftedForSnapshot.subscription?.interval
             ? `/${liftedForSnapshot.subscription.interval}`
             : ''
@@ -2728,7 +2751,7 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
           interaction: {
             source: 'order',
             refId: String(object.subscription),
-            summary: `Started a subscription ($${(subscriptionCents / 100).toFixed(2)})`,
+            summary: `Started a subscription (${CommerceModel.saleMoneyText(subscriptionCents, object?.currency)})`,
           },
         })
       }
@@ -2945,6 +2968,14 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
           ...computedInvoiceTotals,
           feeCents: feeCentsInForce,
         }
+        // The cycle's currency, and its store-currency figures at the rate
+        // locked when the subscription was sold (AGL-4257), from the
+        // subscription's own metadata. A store-currency subscription carries
+        // no rate and records its currency alone, as before.
+        const invoiceCurrencyFields = CommerceModel.orderCurrencyFields(
+          { currency: object?.currency ?? 'usd', metadata: subscriptionMeta },
+          invoiceTotals,
+        )
         const paidCents = Math.max(0, Math.round(Number(object?.amount_paid ?? 0)))
         const billingReason = String(object?.billing_reason ?? '')
         // The subscription's FIRST invoice is also a paid invoice, and
@@ -3023,6 +3054,13 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
             billingReason,
             ...(object?.number ? { number: String(object.number) } : {}),
             currency: String(object?.currency ?? 'usd'),
+            ...(invoiceCurrencyFields.baseCurrency
+              ? {
+                  baseCurrency: invoiceCurrencyFields.baseCurrency,
+                  fxRate: invoiceCurrencyFields.fxRate,
+                  baseTotals: invoiceCurrencyFields.baseTotals,
+                }
+              : {}),
             paidCents,
             /** Stripe's own total, which a credit balance can exceed. */
             invoiceTotalCents: Math.max(
@@ -3114,6 +3152,8 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
                   status: 'active',
                   lineItems: invoiceLineItems,
                   totals: invoiceTotals,
+                  // The currency it is billed in, and the store-currency figures (AGL-4257).
+                  ...subscriptionCurrencyFields(invoiceCurrencyFields, invoiceTotals),
                   ...(interval ? { interval } : {}),
                   // NOT `Date.now()`. This subscription began before Aglyn knew
                   // about it, and stamping "now" would date the sale to
@@ -3181,6 +3221,8 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
               channel: 'subscription',
               lineItems: invoiceLineItems,
               totals: invoiceTotals,
+              // The currency it was paid in, and the store-currency figures (AGL-4257).
+              ...invoiceCurrencyFields,
               // WHICH TAX THIS CYCLE CARRIED (AGL-2451), from the invoice's own
               // `automatic_tax.enabled` and never from its tax lines. This is
               // the door the distinction matters most at: a MANUAL-mode
@@ -3765,8 +3807,23 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
             ...(line.variantId ? { variantId: line.variantId } : {}),
             quantity: line.quantity,
           }))
+        // The units the shopper was charged, in cart order, when the
+        // checkout charged in another currency than the store's (AGL-4248).
+        const chargedUnits = CommerceModel.decodeChargeUnitsMetadata(object?.metadata)
+        // What each line's extensions showed (AGL-4289) — a shopper's design —
+        // kept on the order line as it stood when it was bought. A record that
+        // no longer resolves is not a reason to lose a paid order: the line is
+        // written without its snapshot, and its reference is kept so staff can
+        // still find the record.
+        const lineDetails = await Promise.all(
+          cart.lines.map((line) =>
+            line.extensions?.length
+              ? resolveLineExtensions(String(hostId), line).catch(() => null)
+              : Promise.resolve([] as CommerceModel.LineExtensionView[]),
+          ),
+        )
         const lineItems: CommerceModel.OrderLineItem[] = cart.lines
-          .map((line) => {
+          .map((line, lineIndex) => {
             const product = productsById.get(line.productId)
             if (!product) return null
             const variant = line.variantId
@@ -3792,6 +3849,7 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
               name: product.name,
               ...(variantLabel ? { variantLabel } : {}),
               ...(modifiers.length ? { modifiers } : {}),
+              ...CommerceModel.lineExtensionsOnOrder(line.extensions, lineDetails[lineIndex]),
               ...(variant?.sku ? { sku: variant.sku } : {}),
               productType: product.type,
               // A gift card is value the store still owes (AGL-3614).
@@ -3800,7 +3858,10 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
                 ? { supplierId: product.supplierId }
                 : {}),
               quantity: line.quantity,
+              // The unit the shopper was charged, when the checkout charged in
+              // another currency than the store's (AGL-4248).
               unitAmountCents:
+                chargedUnits?.[lineIndex] ??
                 Math.round(Number(variant?.priceUsd ?? 0) * 100) + extraCents,
             }
           })
@@ -3912,7 +3973,11 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
           const totals = CommerceModel.computeCheckoutSessionTotals(
             lineItems,
             object,
-            { feeCents: Number(feeCents ?? 0), extrasCents: checkoutExtrasCents(cartExtras) },
+            {
+              // The take as charged, in the charge currency (AGL-4248).
+              feeCents: Number(object?.metadata?.chargeFeeCents ?? feeCents ?? 0),
+              extrasCents: Number(object?.metadata?.chargeExtrasCents ?? checkoutExtrasCents(cartExtras)),
+            },
           )
           // With the fields the orders list queries by (AGL-3321).
           transaction.set(orderRef, CommerceModel.withOrderListFields(orderRef.id, {
@@ -3921,6 +3986,8 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
             channel: 'online',
             lineItems,
             totals,
+            // The currency it was paid in, and the store-currency figures (AGL-4248).
+            ...CommerceModel.orderCurrencyFields(object, totals),
             ...(cartExtras.length ? { extras: cartExtras } : {}),
             ...(creditSold ? { credits: [creditSold] } : {}),
             // How much of the discount was a gift card spent (AGL-3614): the
@@ -4153,7 +4220,12 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
               (line) =>
                 `${line.quantity}× ${line.name}${
                   line.variantLabel ? ` (${line.variantLabel})` : ''
-                } — $${((line.unitAmountCents * line.quantity) / 100).toFixed(2)}`,
+                } — ${saleMoney(line.unitAmountCents * line.quantity)}${
+                  // The line's design, as bought (AGL-4289).
+                  line.extensions?.length
+                    ? `\n${CommerceModel.lineExtensionText(line.extensions).map((text) => `   ${text}`).join('\n')}`
+                    : ''
+                }`,
             )
             .concat(
               // Optional lines the buyer took (AGL-3635), as charged.
@@ -4174,20 +4246,30 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
             .join('\n')
           // Digital delivery links (AGL-302); reuse the canonical mint the
           // tenant download endpoint verifies so the secret can never drift.
-          const downloadToken = mintDownloadToken(hostId, String(object.id))
+          // One link per file the product holds (AGL-4277).
           const siteOrigin = String(
             object?.success_url ?? '',
           ).replace(/\/\?.*$|\?.*$/, '')
           const downloadLines = lineItems
             .filter((line) => line.productType === 'digital')
-            .map(
-              (line) =>
-                `Download ${line.name}: ${siteOrigin}/api/commerce/download` +
-                `?hostId=${hostId}&orderId=${object.id}` +
-                `&productId=${line.productId}&token=${downloadToken}`,
-            )
+            .flatMap((line) => {
+              const links = digitalDownloadLinks({
+                origin: siteOrigin,
+                hostId,
+                orderId: String(object.id),
+                productId: line.productId,
+                files: productsById.get(line.productId)?.digitalFiles,
+              })
+              return links.map((link) =>
+                links.length === 1
+                  ? `Download ${line.name}: ${link.url}`
+                  : `Download ${line.name} — ${
+                      link.fileName || `file ${link.fileIndex + 1}`
+                    }: ${link.url}`,
+              )
+            })
             .join('\n')
-          const orderTotal = `$${(Number(object?.amount_total ?? 0) / 100).toFixed(2)}`
+          const orderTotal = saleMoney(Number(object?.amount_total ?? 0))
           // Where to collect it, or when it is coming (AGL-3624).
           const fulfillmentText = cartLocalFulfillment?.summary ?? ''
           const orderSummary = [linesText, licenseText, downloadLines, fulfillmentText]
@@ -4301,7 +4383,7 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
           hostRef,
           String(object.metadata?.stockHoldKey ?? ''),
         )
-        const cartOrderTotal = `$${(Number(object?.amount_total ?? 0) / 100).toFixed(2)}`
+        const cartOrderTotal = saleMoney(Number(object?.amount_total ?? 0))
         const cartUnits = lineItems.reduce((sum, line) => sum + line.quantity, 0)
         void notifyHostManagers(String(hostId), {
           type: 'content.order',
@@ -4341,7 +4423,7 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
           interaction: {
             source: 'order',
             refId: String(object.id),
-            summary: `Placed an order ($${(Number(object?.amount_total ?? 0) / 100).toFixed(2)})`,
+            summary: `Placed an order (${saleMoney(Number(object?.amount_total ?? 0))})`,
           },
         })
         if (couponCode) {
@@ -5254,11 +5336,25 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
           variantOptions.length ? variantOptions.join(' / ') : undefined,
           buyNowModifiers,
         )
+        // The line's records as bought (AGL-4289), asked of their owners;
+        // a reference kept bare when one no longer resolves.
+        const buyNowExtensionRefs = CommerceModel.decodeLineExtensions(object.metadata?.extensions)
+        const buyNowExtensions = buyNowExtensionRefs.length
+          ? CommerceModel.lineExtensionsOnOrder(
+              buyNowExtensionRefs,
+              await resolveLineExtensions(String(hostId), {
+                productId: String(object.metadata?.productId ?? ''),
+                ...(soldVariant?.id ? { variantId: soldVariant.id } : {}),
+                extensions: buyNowExtensionRefs,
+              }).catch(() => null),
+            )
+          : {}
         const { lineItems: buyNowLineItems, totals: buyNowTotals } =
           CommerceModel.computeBuyNowOrder(object, {
             name: snapshotName,
             ...(buyNowLabel ? { variantLabel: buyNowLabel } : {}),
             ...(buyNowModifiers.length ? { modifiers: buyNowModifiers } : {}),
+            ...buyNowExtensions,
             ...(soldVariant?.sku ? { sku: soldVariant.sku } : {}),
             ...(liftedForSnapshot.type
               ? { productType: liftedForSnapshot.type }
@@ -5317,6 +5413,8 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
             channel: 'online',
             lineItems: buyNowLineItems,
             totals: buyNowTotals,
+            // The currency it was paid in, and the store-currency figures (AGL-4248).
+            ...CommerceModel.orderCurrencyFields(object, buyNowTotals),
             // WHICH TAX THIS SALE CARRIED (AGL-2451). Buy-now's manual tax
             // goes over as an ordinary `line_items[1]` Stripe is never told is
             // tax (AGL-1711), so the session reports `amount_tax: 0` and
@@ -5392,7 +5490,7 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
         // In-app order notification (wave v6): host managers see sales
         // in the bell, not just the owner's email: what came in, from whom
         // and where (AGL-3432).
-        const buyNowTotal = `$${(Number(object?.amount_total ?? 0) / 100).toFixed(2)}`
+        const buyNowTotal = saleMoney(Number(object?.amount_total ?? 0))
         void notifyHostManagers(String(hostId), {
           type: 'content.order',
           title: `New order on {site} — ${buyNowTotal}`,
@@ -5598,7 +5696,7 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
           interaction: {
             source: 'order',
             refId: String(object.id),
-            summary: `Placed an order ($${(Number(object?.amount_total ?? 0) / 100).toFixed(2)})`,
+            summary: `Placed an order (${saleMoney(Number(object?.amount_total ?? 0))})`,
           },
         })
         const productRef = hostRef.collection('products').doc(String(productId))
@@ -5892,7 +5990,7 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
         hostId,
         subjectLabel: `order ${CommerceModel.formatOrderNumber(order, snapshot.id)}`,
         // The notice names the sum in question, as the dispute's does.
-        amount: orderCents > 0 ? `$${(orderCents / 100).toFixed(2)}` : null,
+        amount: orderCents > 0 ? CommerceModel.saleMoneyText(orderCents, order.currency) : null,
         // The Orders section of the Products hub, with this order's dialog
         // open — where Refund lives (`siteRecordLinks().order`).
         link: `/${hostId}/products/orders?order=${encodeURIComponent(snapshot.id)}`,

@@ -64,11 +64,15 @@ import {
   limit,
   query,
   setDoc,
-  updateDoc,
 } from 'firebase/firestore'
+import {
+  recordClientPublish,
+  signedInUid,
+  updateContentDoc,
+} from '@aglyn/tenant-feature-instance/hooks/helpers/content-write-actor'
 import { observer } from 'mobx-react-lite'
 import { useRouter } from 'next/navigation'
-import { useCallback, useImperativeHandle, useState, type Ref } from 'react'
+import { useCallback, useImperativeHandle, useMemo, useState, type Ref } from 'react'
 import {
   useFirestore,
   useHostVersionApi,
@@ -85,6 +89,12 @@ import resolveComponentDefinition, {
   isComponentDefinitionRefusal,
 } from '../utils/component-definition-write'
 import { planLockReason } from '@aglyn/tenant-feature-instance/hooks/plan-feature-lock'
+import { useResolvedActivityActors } from '@aglyn/tenant-feature-instance/hooks/use-resolved-activity-actors'
+import {
+  contentWriterLabel,
+  storedEditWriter,
+  storedPublishWriter,
+} from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { BlockedControl } from '@aglyn/shared-ui-jsx/components/blocked-control.component'
 import { PlanUpsellNotice } from '@aglyn/shared-ui-jsx/components/plan-upsell-notice.component'
 import { usePlanFeatureLock } from '../hooks/use-plan-feature-lock'
@@ -211,6 +221,27 @@ export interface BesignerVersionsProps {
  * state of the open version as a new one. Creating a version requires the
  * canvas to be saved first — the snapshot copies the stored doc verbatim.
  */
+/** A time and, beneath it, who: one cell of the versions table. */
+function VersionStamp(props: {
+  at: { toDate?: () => Date } | null | undefined
+  by: string | null
+}) {
+  const when = props.at?.toDate?.().toLocaleString()
+  if (!when && !props.by) return <>{'--'}</>
+  return (
+    <Stack spacing={0}>
+      <Typography variant="body2" component="span">
+        {when ?? '--'}
+      </Typography>
+      {props.by ? (
+        <Typography variant="caption" color="text.secondary" component="span">
+          {`by ${props.by}`}
+        </Typography>
+      ) : null}
+    </Stack>
+  )
+}
+
 export const BesignerVersionsComponent = observer(
   function BesignerVersionsComponent(props: BesignerVersionsProps) {
     const { hostId, parent, versionId, publishedVersionId, actionsRef } = props
@@ -266,6 +297,31 @@ export const BesignerVersionsComponent = observer(
         : undefined
     const versions = [...(versionDocs ?? [])].sort(
       (a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0),
+    )
+    // WHO made, saved and published each version, by the address the
+    // site's activity log resolves for that uid (see `content-write-stamp`).
+    const writerRows = useMemo(() => {
+      const uids = new Set<string>()
+      for (const version of versionDocs ?? []) {
+        for (const uid of [
+          version.createdBy,
+          storedEditWriter(version).by,
+          storedPublishWriter(version).by,
+        ]) {
+          if (typeof uid === 'string' && uid) uids.add(uid)
+        }
+      }
+      return [...uids].map((uid) => ({ actorId: uid }))
+    }, [versionDocs])
+    const resolvedWriters = useResolvedActivityActors(hostId, writerRows)
+    const writerName = useCallback(
+      (writer: { by: string | null; via: string | null }) =>
+        contentWriterLabel(writer, {
+          selfUid: user?.uid,
+          emailOf: (uid) =>
+            resolvedWriters.find((row) => row.actorId === uid)?.actorEmailNow,
+        }),
+      [resolvedWriters, user?.uid],
     )
 
     const besignerUrl = useCallback(
@@ -377,7 +433,7 @@ export const BesignerVersionsComponent = observer(
               toLookup(functionDocs),
             )
             if (rewrite?.changed) {
-              await updateDoc(versionRef, { nodes: rewrite.value })
+              await updateContentDoc(versionRef, { nodes: rewrite.value })
             }
           } catch (error) {
             console.warn('Publish-time token normalization skipped', error)
@@ -423,10 +479,14 @@ export const BesignerVersionsComponent = observer(
               props: definition.props,
             }
           }
-          await updateDoc(doc(firestore, ...parentPath), {
+          await updateContentDoc(doc(firestore, ...parentPath), {
             ...definitionFields,
             versionId: targetVersionId,
             updatedAt: Timestamp.now(),
+          })
+          await recordClientPublish({
+            parent: doc(firestore, ...parentPath),
+            version: doc(firestore, ...parentPath, 'versions', targetVersionId),
           })
           enqueueSnackbar(`Version ${targetVersionId} published`, {
             variant: 'success',
@@ -558,7 +618,7 @@ export const BesignerVersionsComponent = observer(
       try {
         const timestamp = Timestamp.now()
         if (dialog.mode === 'rename') {
-          await updateDoc(
+          await updateContentDoc(
             doc(firestore, ...parentPath, 'versions', dialog.targetId),
             { displayName: nameValue.trim(), updatedAt: timestamp },
           )
@@ -633,7 +693,7 @@ export const BesignerVersionsComponent = observer(
           await deleteDoc(doc(firestore, ...parentPath, 'versions', targetId))
           // Clear a pending schedule that pointed at the deleted version.
           if (schedule?.versionId === targetId) {
-            await updateDoc(doc(firestore, ...parentPath), {
+            await updateContentDoc(doc(firestore, ...parentPath), {
               publishSchedule: deleteField(),
               updatedAt: Timestamp.now(),
             })
@@ -708,12 +768,14 @@ export const BesignerVersionsComponent = observer(
       }
       const dequeue = queueLoading()
       try {
-        await updateDoc(doc(firestore, ...parentPath), {
+        await updateContentDoc(doc(firestore, ...parentPath), {
           publishSchedule: {
             versionId: scheduleFor,
             publishAt: Timestamp.fromDate(publishAt),
             status: 'pending',
             createdAt: Timestamp.now(),
+            // Who scheduled it: the publish the platform applies later names them.
+            createdBy: signedInUid(firestore),
           },
           updatedAt: Timestamp.now(),
         })
@@ -743,7 +805,7 @@ export const BesignerVersionsComponent = observer(
     const handleScheduleCancel = useCallback(async () => {
       const dequeue = queueLoading()
       try {
-        await updateDoc(doc(firestore, ...parentPath), {
+        await updateContentDoc(doc(firestore, ...parentPath), {
           publishSchedule: deleteField(),
           updatedAt: Timestamp.now(),
         })
@@ -879,6 +941,7 @@ export const BesignerVersionsComponent = observer(
                   <TableCell>{'Version'}</TableCell>
                   <TableCell>{'Created'}</TableCell>
                   <TableCell>{'Updated'}</TableCell>
+                  <TableCell>{'Last published'}</TableCell>
                   <TableCell align="right">{'Actions'}</TableCell>
                 </TableRow>
               </TableHead>
@@ -932,10 +995,25 @@ export const BesignerVersionsComponent = observer(
                         </Stack>
                       </TableCell>
                       <TableCell>
-                        {version.createdAt?.toDate?.().toLocaleString() ?? '--'}
+                        <VersionStamp
+                          at={version.createdAt}
+                          by={writerName({
+                            by: typeof version.createdBy === 'string' ? version.createdBy : null,
+                            via: null,
+                          })}
+                        />
                       </TableCell>
                       <TableCell>
-                        {version.updatedAt?.toDate?.().toLocaleString() ?? '--'}
+                        <VersionStamp
+                          at={version.updatedAt}
+                          by={writerName(storedEditWriter(version))}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <VersionStamp
+                          at={version.publishedAt}
+                          by={writerName(storedPublishWriter(version))}
+                        />
                       </TableCell>
                       <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                         <Button

@@ -23,6 +23,7 @@ import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import {
   Alert,
   AlertTitle,
+  Autocomplete,
   Button,
   Divider,
   FormControlLabel,
@@ -48,9 +49,24 @@ import {
   useHeldSave,
   useSeedEdits,
 } from '@aglyn/tenant-feature-instance/hooks/use-seed-edits'
+import { useCurrencySetup } from './use-currency-setup'
+import { useTypedNumberText } from './use-typed-number-text'
 
 export interface ShippingSettingsCardProps {
   hostId: string
+}
+
+/** Every country checkout can ship to, plus rest of world, for a zone. */
+const ZONE_COUNTRY_OPTIONS: string[] = [
+  '*',
+  ...[...CommerceModel.STRIPE_SHIPPING_COUNTRY_CODES].sort((a, b) =>
+    zoneCountryLabel(a).localeCompare(zoneCountryLabel(b)),
+  ),
+]
+
+function zoneCountryLabel(code: string): string {
+  if (code === '*') return 'Rest of world'
+  return CommerceModel.CHECKOUT_SHIPPING_COUNTRY_NAMES[code] ?? code
 }
 
 /**
@@ -85,6 +101,8 @@ export interface ShippingSettingsCardProps {
  */
 export function ShippingSettingsCard(props: ShippingSettingsCardProps) {
   const { hostId } = props
+  // What was typed in the dollar boxes, so `4.` keeps its dot (AGL-4311).
+  const typedNumbers = useTypedNumberText()
   const firestore = useFirestore()
   const { enqueueSnackbar } = useSnackbar()
   const {
@@ -136,6 +154,13 @@ export function ShippingSettingsCard(props: ShippingSettingsCardProps) {
   }, [hostId, user])
   const update = (patch: Partial<CommerceModel.ShippingSettings>) =>
     form.edit(patch)
+  /*
+   * The store's other currencies (AGL-4248), from the same settings doc, and
+   * the day's rates for the converted figure each blank field stands for.
+   */
+  const { rates: fxRates } = useCurrencySetup(hostId)
+  const storeBase = CommerceModel.storeBaseCurrency(store)
+  const otherCurrencies = CommerceModel.otherStoreCurrencies(store?.currencies, storeBase)
 
   const updateZone = (
     index: number,
@@ -168,8 +193,8 @@ export function ShippingSettingsCard(props: ShippingSettingsCardProps) {
   ) => {
     const rates = [...(current.rates ?? [])]
     if (patch === null) rates.splice(index, 1)
-    else
-      rates[index] = {
+    else {
+      const next: CommerceModel.ShippingRate = {
         id: Aglyn.createResourceUid(),
         zoneId: current.zones?.[0]?.id ?? '',
         name: '',
@@ -177,6 +202,41 @@ export function ShippingSettingsCard(props: ShippingSettingsCardProps) {
         ...rates[index],
         ...patch,
       }
+      // A field emptied on screen is taken off the rate, not stored as
+      // `undefined`: this Firestore client rejects the whole save on one.
+      for (const key of Object.keys(next) as (keyof CommerceModel.ShippingRate)[]) {
+        if (next[key] === undefined) delete next[key]
+      }
+      rates[index] = next
+    }
+    update({ rates })
+  }
+
+  /**
+   * One rate's price, or free-over threshold, in another currency
+   * (AGL-4248). Blank is converted from the store-currency figure, and drops
+   * the key: an emptied map is removed rather than stored as `undefined`.
+   */
+  const updateRateCurrency = (
+    index: number,
+    field: CurrencyMapField,
+    code: string,
+    raw: string,
+  ) => {
+    const rate = current.rates?.[index]
+    if (!rate) return
+    const major = CommerceModel.parseMajorInput(raw)
+    if (major === null) return
+    const map = CommerceModel.withCurrencyAmount(
+      rate[field],
+      code,
+      major === undefined ? undefined : CommerceModel.majorToMinor(major, code),
+    )
+    const next: CommerceModel.ShippingRate = { ...rate }
+    if (map) next[field] = map
+    else delete next[field]
+    const rates = [...(current.rates ?? [])]
+    rates[index] = next
     update({ rates })
   }
 
@@ -248,6 +308,11 @@ export function ShippingSettingsCard(props: ShippingSettingsCardProps) {
     cents == null ? '' : String(cents / 100)
   const cents = (raw: string) =>
     raw.trim() === '' ? undefined : Math.round(Number(raw) * 100)
+  const tierCents = (raw: string) => Math.round((Number(raw) || 0) * 100)
+  const tierUpTo = (kind: CommerceModel.ShippingRate['kind'], raw: string) => {
+    const value = Number(raw) || 0
+    return kind === 'weight_tiers' ? Math.round(value) : Math.round(value * 100)
+  }
 
   // A press while Save is held is kept, and saves once confirmed (AGL-4047).
   const held = useHeldSave(handleSave, {
@@ -276,20 +341,31 @@ export function ShippingSettingsCard(props: ShippingSettingsCardProps) {
               size="small"
               sx={{ width: 180 }}
             />
-            <TextField
-              label="Countries"
-              value={zone.countries.join(', ')}
-              onChange={(event) =>
+            <Autocomplete
+              multiple
+              size="small"
+              sx={{ flex: 1, minWidth: 240 }}
+              options={ZONE_COUNTRY_OPTIONS}
+              value={zone.countries}
+              filterSelectedOptions
+              getOptionLabel={zoneCountryLabel}
+              onChange={(_event, countries) =>
                 updateZone(index, {
-                  countries: event.target.value
-                    .split(',')
-                    .map((code) => code.trim().toUpperCase())
-                    .filter(Boolean),
+                  // Rest of world stands alone: a zone that names it AND a
+                  // country says the same thing twice.
+                  countries:
+                    countries.at(-1) === '*'
+                      ? ['*']
+                      : countries.filter((code) => code !== '*'),
                 })
               }
-              size="small"
-              sx={{ flex: 1 }}
-              placeholder="US, CA — or * for everywhere else"
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Countries"
+                  placeholder={zone.countries.length ? '' : 'Search countries, or Rest of world'}
+                />
+              )}
             />
             <Button
               size="small"
@@ -398,10 +474,11 @@ export function ShippingSettingsCard(props: ShippingSettingsCardProps) {
               <Stack direction="row" spacing={1}>
                 <TextField
                   label="Price ($)"
-                  value={usd(rate.amountCents)}
-                  onChange={(event) =>
+                  value={typedNumbers.show(`amount-${index}`, rate.amountCents, cents, usd)}
+                  onChange={(event) => {
+                    typedNumbers.type(`amount-${index}`, event.target.value)
                     updateRate(index, { amountCents: cents(event.target.value) })
-                  }
+                  }}
                   size="small"
                   sx={{ width: 120 }}
                   slotProps={{ htmlInput: { inputMode: 'decimal' } }}
@@ -409,19 +486,30 @@ export function ShippingSettingsCard(props: ShippingSettingsCardProps) {
                 {rate.kind === 'free_over' ? (
                   <TextField
                     label="Free at subtotal ($)"
-                    value={usd(rate.freeOverCents)}
-                    onChange={(event) =>
+                    value={typedNumbers.show(`free-over-${index}`, rate.freeOverCents, cents, usd)}
+                    onChange={(event) => {
+                      typedNumbers.type(`free-over-${index}`, event.target.value)
                       updateRate(index, {
                         freeOverCents: cents(event.target.value),
                       })
-                    }
+                    }}
                     size="small"
                     sx={{ width: 160 }}
                     slotProps={{ htmlInput: { inputMode: 'decimal' } }}
                   />
                 ) : null}
               </Stack>
-            ) : (
+            ) : null}
+            {(rate.kind === 'flat' || rate.kind === 'free_over') && otherCurrencies.length ? (
+              <RateCurrencyFields
+                rate={rate}
+                base={storeBase}
+                currencies={otherCurrencies}
+                rates={fxRates}
+                onChange={(field, code, raw) => updateRateCurrency(index, field, code, raw)}
+              />
+            ) : null}
+            {rate.kind === 'carrier' || rate.kind === 'flat' || rate.kind === 'free_over' ? null : (
               <Stack spacing={1} sx={{ pl: 2 }}>
                 {(rate.tiers ?? []).map((tier, tierIndex) => (
                   <Stack key={tierIndex} direction="row" spacing={1}>
@@ -431,20 +519,18 @@ export function ShippingSettingsCard(props: ShippingSettingsCardProps) {
                           ? 'Up to (g)'
                           : 'Up to subtotal ($)'
                       }
-                      value={
-                        rate.kind === 'weight_tiers'
-                          ? tier.upTo
-                          : tier.upTo / 100
-                      }
+                      value={typedNumbers.show(
+                        `tier-up-to-${index}-${tierIndex}`,
+                        tier.upTo,
+                        (text) => tierUpTo(rate.kind, text),
+                        (upTo) => String(rate.kind === 'weight_tiers' ? upTo : upTo / 100),
+                      )}
                       onChange={(event) => {
+                        typedNumbers.type(`tier-up-to-${index}-${tierIndex}`, event.target.value)
                         const tiers = [...(rate.tiers ?? [])]
-                        const value = Number(event.target.value) || 0
                         tiers[tierIndex] = {
                           ...tier,
-                          upTo:
-                            rate.kind === 'weight_tiers'
-                              ? Math.round(value)
-                              : Math.round(value * 100),
+                          upTo: tierUpTo(rate.kind, event.target.value),
                         }
                         updateRate(index, { tiers })
                       }}
@@ -454,14 +540,18 @@ export function ShippingSettingsCard(props: ShippingSettingsCardProps) {
                     />
                     <TextField
                       label="Price ($)"
-                      value={tier.amountCents / 100}
+                      value={typedNumbers.show(
+                        `tier-price-${index}-${tierIndex}`,
+                        tier.amountCents,
+                        tierCents,
+                        (amountCents) => String(amountCents / 100),
+                      )}
                       onChange={(event) => {
+                        typedNumbers.type(`tier-price-${index}-${tierIndex}`, event.target.value)
                         const tiers = [...(rate.tiers ?? [])]
                         tiers[tierIndex] = {
                           ...tier,
-                          amountCents: Math.round(
-                            (Number(event.target.value) || 0) * 100,
-                          ),
+                          amountCents: tierCents(event.target.value),
                         }
                         updateRate(index, { tiers })
                       }}
@@ -499,6 +589,14 @@ export function ShippingSettingsCard(props: ShippingSettingsCardProps) {
                   {'Add tier'}
                 </Button>
               </Stack>
+            )}
+            {rate.kind === 'carrier' ? null : (
+              <RateConditionFields
+                rate={rate}
+                currencies={otherCurrencies}
+                onChange={(patch) => updateRate(index, patch)}
+                onCurrencyChange={(field, code, raw) => updateRateCurrency(index, field, code, raw)}
+              />
             )}
           </Stack>
         ))}
@@ -573,6 +671,13 @@ export function ShippingSettingsCard(props: ShippingSettingsCardProps) {
             {words.asks}
           </Typography>
         ) : null}
+        {(current.rates ?? []).some((rate) => rate.kind !== 'carrier' && CommerceModel.rateHasConditions(rate)) ? (
+          <Typography variant="caption" color="text.secondary">
+            {
+              'Rates with conditions are offered only to orders that meet them, so the destinations above are covered for some orders. An order that meets no rate of its zone is told shipping is not available.'
+            }
+          </Typography>
+        ) : null}
 
         <Button
           variant="contained"
@@ -615,6 +720,16 @@ function CarrierRateFields(props: CarrierRateFieldsProps) {
   const options = rate.carrier ?? {}
   const set = (patch: Partial<CommerceModel.CarrierRateSettings>) =>
     onChange({ carrier: { ...options, ...patch } })
+  // What was typed, so `2.` keeps its dot (AGL-4311).
+  const typedNumbers = useTypedNumberText()
+  const markupPct = (raw: string) => {
+    const pct = Number(raw)
+    return Number.isFinite(pct) && pct > 0 ? Math.min(pct, 500) : 0
+  }
+  const handlingCents = (raw: string) => {
+    const dollars = Number(raw)
+    return Number.isFinite(dollars) && dollars > 0 ? Math.round(dollars * 100) : 0
+  }
   const picked = new Set(options.services ?? [])
   return (
     <Stack spacing={1} sx={{ pl: 2 }}>
@@ -650,10 +765,10 @@ function CarrierRateFields(props: CarrierRateFieldsProps) {
       <Stack direction="row" spacing={1}>
         <TextField
           label="Markup (%)"
-          value={options.markupPct ?? ''}
+          value={typedNumbers.show('markup', options.markupPct, markupPct)}
           onChange={(event) => {
-            const pct = Number(event.target.value)
-            set({ markupPct: Number.isFinite(pct) && pct > 0 ? Math.min(pct, 500) : 0 })
+            typedNumbers.type('markup', event.target.value)
+            set({ markupPct: markupPct(event.target.value) })
           }}
           size="small"
           sx={{ width: 120 }}
@@ -661,10 +776,12 @@ function CarrierRateFields(props: CarrierRateFieldsProps) {
         />
         <TextField
           label="Handling fee ($)"
-          value={options.handlingCents ? options.handlingCents / 100 : ''}
+          value={typedNumbers.show('handling', options.handlingCents, handlingCents, (stored) =>
+            stored ? String(stored / 100) : '',
+          )}
           onChange={(event) => {
-            const dollars = Number(event.target.value)
-            set({ handlingCents: Number.isFinite(dollars) && dollars > 0 ? Math.round(dollars * 100) : 0 })
+            typedNumbers.type('handling', event.target.value)
+            set({ handlingCents: handlingCents(event.target.value) })
           }}
           size="small"
           sx={{ width: 150 }}
@@ -690,6 +807,235 @@ function CarrierRateFields(props: CarrierRateFieldsProps) {
           ))}
         </TextField>
       </Stack>
+    </Stack>
+  )
+}
+
+/** The per-currency maps a rate carries (AGL-4248, AGL-4255). */
+type CurrencyMapField =
+  | 'amountsByCurrency'
+  | 'freeOverByCurrency'
+  | 'minSubtotalByCurrency'
+  | 'maxSubtotalByCurrency'
+
+/** Every condition field, cleared together when the merchant removes them (AGL-4255). */
+const NO_CONDITIONS: Partial<CommerceModel.ShippingRate> = {
+  minSubtotalCents: undefined,
+  maxSubtotalCents: undefined,
+  minSubtotalByCurrency: undefined,
+  maxSubtotalByCurrency: undefined,
+  minGrams: undefined,
+  maxGrams: undefined,
+}
+
+interface RateConditionFieldsProps {
+  rate: CommerceModel.ShippingRate
+  currencies: CommerceModel.StoreCurrency[]
+  onChange: (patch: Partial<CommerceModel.ShippingRate>) => void
+  onCurrencyChange: (field: CurrencyMapField, code: string, raw: string) => void
+}
+
+/**
+ * A rate's conditions (AGL-4255), as Shopify sets them: offered only to
+ * carts whose order price, or whose item weight, falls between a minimum and
+ * a maximum. One basis at a time; switching clears the other's figures.
+ */
+function RateConditionFields(props: RateConditionFieldsProps) {
+  const { rate, currencies, onChange, onCurrencyChange } = props
+  const byWeight = rate.minGrams != null || rate.maxGrams != null
+  const has = CommerceModel.rateHasConditions(rate)
+  const [adding, setAdding] = useState<null | 'price' | 'weight'>(null)
+  // What was typed, so `25.` keeps its dot (AGL-4311).
+  const typedNumbers = useTypedNumberText()
+  const basis: 'price' | 'weight' = has ? (byWeight ? 'weight' : 'price') : (adding ?? 'price')
+  const usd = (cents: number | undefined) => (cents == null ? '' : String(cents / 100))
+  const cents = (raw: string) => (raw.trim() === '' || !Number.isFinite(Number(raw)) ? undefined : Math.max(0, Math.round(Number(raw) * 100)))
+  const grams = (raw: string) => (raw.trim() === '' || !Number.isFinite(Number(raw)) ? undefined : Math.max(0, Math.round(Number(raw))))
+  // Emptying every figure keeps the block open while the merchant types.
+  const keep = (patch: Partial<CommerceModel.ShippingRate>) => {
+    setAdding(basis)
+    onChange(patch)
+  }
+  if (!has && adding === null) {
+    return (
+      <Button size="small" sx={{ alignSelf: 'flex-start' }} onClick={() => setAdding('price')}>
+        {'Add conditions'}
+      </Button>
+    )
+  }
+  const minMax =
+    rate.minSubtotalCents != null && rate.maxSubtotalCents != null && rate.minSubtotalCents > rate.maxSubtotalCents
+      ? 'The minimum is above the maximum, so no order gets this rate.'
+      : rate.minGrams != null && rate.maxGrams != null && rate.minGrams > rate.maxGrams
+        ? 'The minimum is above the maximum, so no order gets this rate.'
+        : ''
+  return (
+    <Stack spacing={1} sx={{ pl: 2 }}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+        <TextField
+          label="Conditions"
+          value={basis}
+          onChange={(event) => {
+            const next = event.target.value as 'price' | 'weight'
+            setAdding(next)
+            if (next !== basis) onChange(NO_CONDITIONS)
+          }}
+          size="small"
+          select
+          sx={{ width: 220 }}
+        >
+          <MenuItem value="price">{'Based on order price'}</MenuItem>
+          <MenuItem value="weight">{'Based on item weight'}</MenuItem>
+        </TextField>
+        <Button
+          size="small"
+          color="error"
+          onClick={() => {
+            setAdding(null)
+            onChange(NO_CONDITIONS)
+          }}
+        >
+          {'Remove conditions'}
+        </Button>
+      </Stack>
+      {basis === 'price' ? (
+        <Stack direction="row" spacing={1}>
+          <TextField
+            label="Minimum order price ($)"
+            value={typedNumbers.show('min', rate.minSubtotalCents, cents, usd)}
+            onChange={(event) => {
+              typedNumbers.type('min', event.target.value)
+              keep({ minSubtotalCents: cents(event.target.value) })
+            }}
+            size="small"
+            sx={{ width: 200 }}
+            slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+          />
+          <TextField
+            label="Maximum order price ($)"
+            value={typedNumbers.show('max', rate.maxSubtotalCents, cents, usd)}
+            onChange={(event) => {
+              typedNumbers.type('max', event.target.value)
+              keep({ maxSubtotalCents: cents(event.target.value) })
+            }}
+            size="small"
+            sx={{ width: 200 }}
+            slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+          />
+        </Stack>
+      ) : (
+        <Stack direction="row" spacing={1}>
+          <TextField
+            label="Minimum weight (g)"
+            value={rate.minGrams ?? ''}
+            onChange={(event) => keep({ minGrams: grams(event.target.value) })}
+            size="small"
+            sx={{ width: 200 }}
+            slotProps={{ htmlInput: { inputMode: 'numeric' } }}
+          />
+          <TextField
+            label="Maximum weight (g)"
+            value={rate.maxGrams ?? ''}
+            onChange={(event) => keep({ maxGrams: grams(event.target.value) })}
+            size="small"
+            sx={{ width: 200 }}
+            slotProps={{ htmlInput: { inputMode: 'numeric' } }}
+          />
+        </Stack>
+      )}
+      {basis === 'price' && currencies.length
+        ? currencies.map((entry) => (
+            <Stack key={entry.code} direction="row" spacing={1}>
+              <TextField
+                key={`${rate.id}-min-${entry.code}`}
+                label={`Minimum (${entry.code})`}
+                defaultValue={CommerceModel.minorToInput(rate.minSubtotalByCurrency?.[entry.code], entry.code)}
+                placeholder="Converted"
+                onBlur={(event) => onCurrencyChange('minSubtotalByCurrency', entry.code, event.target.value)}
+                size="small"
+                sx={{ width: 200 }}
+                slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+              />
+              <TextField
+                key={`${rate.id}-max-${entry.code}`}
+                label={`Maximum (${entry.code})`}
+                defaultValue={CommerceModel.minorToInput(rate.maxSubtotalByCurrency?.[entry.code], entry.code)}
+                placeholder="Converted"
+                onBlur={(event) => onCurrencyChange('maxSubtotalByCurrency', entry.code, event.target.value)}
+                size="small"
+                sx={{ width: 200 }}
+                slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+              />
+            </Stack>
+          ))
+        : null}
+      <Typography variant="caption" color={minMax ? 'error' : 'text.secondary'}>
+        {minMax ||
+          (basis === 'price'
+            ? 'Checkout offers this rate only when the order, before discounts, is within these amounts. Leave one blank for no limit.'
+            : 'Checkout offers this rate only when the items weigh within these amounts. Leave one blank for no limit.')}
+      </Typography>
+    </Stack>
+  )
+}
+
+interface RateCurrencyFieldsProps {
+  rate: CommerceModel.ShippingRate
+  base: string
+  currencies: CommerceModel.StoreCurrency[]
+  rates: CommerceModel.FxRates | undefined
+  onChange: (
+    field: CurrencyMapField,
+    code: string,
+    raw: string,
+  ) => void
+}
+
+/**
+ * A flat or free-over rate in each other currency the store sells in
+ * (AGL-4248). A blank field is converted at the day's rate, and shows the
+ * converted figure as its placeholder; a typed one is charged as typed.
+ */
+function RateCurrencyFields(props: RateCurrencyFieldsProps) {
+  const { rate, base, currencies, rates, onChange } = props
+  const converted = (minor: number | undefined, entry: CommerceModel.StoreCurrency) =>
+    minor == null
+      ? ''
+      : CommerceModel.minorToInput(
+          CommerceModel.amountMinorIn(minor, base, entry, rates),
+          entry.code,
+        )
+  return (
+    <Stack spacing={1} sx={{ pl: 2 }}>
+      <Typography variant="caption" color="text.secondary">
+        {'In other currencies. Leave one blank to convert it from the price above.'}
+      </Typography>
+      {currencies.map((entry) => (
+        <Stack key={entry.code} direction="row" spacing={1}>
+          <TextField
+            key={`${rate.id}-amount-${entry.code}`}
+            label={`Price (${entry.code})`}
+            defaultValue={CommerceModel.minorToInput(rate.amountsByCurrency?.[entry.code], entry.code)}
+            placeholder={converted(rate.amountCents ?? 0, entry)}
+            onBlur={(event) => onChange('amountsByCurrency', entry.code, event.target.value)}
+            size="small"
+            sx={{ width: 140 }}
+            slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+          />
+          {rate.kind === 'free_over' ? (
+            <TextField
+              key={`${rate.id}-free-${entry.code}`}
+              label={`Free at subtotal (${entry.code})`}
+              defaultValue={CommerceModel.minorToInput(rate.freeOverByCurrency?.[entry.code], entry.code)}
+              placeholder={converted(rate.freeOverCents, entry)}
+              onBlur={(event) => onChange('freeOverByCurrency', entry.code, event.target.value)}
+              size="small"
+              sx={{ width: 190 }}
+              slotProps={{ htmlInput: { inputMode: 'decimal' } }}
+            />
+          ) : null}
+        </Stack>
+      ))}
     </Stack>
   )
 }

@@ -32,7 +32,7 @@ import {
 import { sanitizeAuthorHtml } from '@aglyn/aglyn/app-utils/author-html'
 import { EMAIL_BLOCK_STARTER_TREES } from '@aglyn/aglyn/app-utils/email-block-starters'
 import { mergeSxProps } from '@aglyn/shared-ui-theme'
-import { splitEmailDetailLine } from '@aglyn/shared-util-email'
+import { emailFontStack, splitEmailDetailLine } from '@aglyn/shared-util-email'
 import Box from '@mui/material/Box'
 import type { SxProps, Theme } from '@mui/material/styles'
 import Typography from '@mui/material/Typography'
@@ -150,6 +150,20 @@ export interface EmailTextProps extends EmailBlockStyleProps {
   align?: 'left' | 'center' | 'right'
 }
 
+/**
+ * The site's body type as the sent email sets it (`emailFontStack`): its
+ * family, then the web-safe faces an inbox falls back to.
+ */
+const emailBodyFont = (theme: Theme): string =>
+  emailFontStack(theme.typography?.fontFamily)
+
+/** The site's heading type as the sent email sets it: headings, subheadings and eyebrows. */
+const emailHeadingFont = (theme: Theme): string =>
+  emailFontStack(theme.typography?.h1?.fontFamily ?? theme.typography?.fontFamily)
+
+/** The email text styles set in the heading face, as the renderer sets them. */
+const EMAIL_HEADING_VARIANTS: ReadonlySet<string> = new Set(['heading', 'subheading', 'eyebrow'])
+
 const TEXT_PRESETS: Record<
   NonNullable<EmailTextProps['variant']>,
   { fontSize: number; fontWeight: number; lineHeight: number }
@@ -167,7 +181,7 @@ const TEXT_PRESETS: Record<
 function EmailLinksPreview({ text }: { text: string }) {
   const lines = text.split('\n').map((line) => line.trim()).filter(Boolean)
   return (
-    <Box sx={{ fontFamily: 'Helvetica, Arial, sans-serif', fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>
+    <Box sx={{ fontFamily: emailBodyFont, fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>
       {lines.map((line, index) => {
         const split = splitEmailDetailLine(line)
         return (
@@ -200,7 +214,7 @@ function EmailDetailsPreview({ text, color }: { text: string; color?: string }) 
         borderRadius: 2,
         px: 2,
         py: 0.5,
-        fontFamily: 'Helvetica, Arial, sans-serif',
+        fontFamily: emailBodyFont,
         fontSize: 14,
         lineHeight: 1.45,
       }}
@@ -271,7 +285,7 @@ export const EmailText = forwardRef<HTMLDivElement, EmailTextProps>(
             color: color || (MUTED_VARIANTS.has(variant ?? '') ? 'text.secondary' : '#1a1a1a'),
             ...(variant === 'eyebrow' ? { letterSpacing: '0.06em', textTransform: 'uppercase' } : {}),
             textAlign: align ?? 'left',
-            fontFamily: 'Helvetica, Arial, sans-serif',
+            fontFamily: EMAIL_HEADING_VARIANTS.has(variant ?? '') ? emailHeadingFont : emailBodyFont,
             mb: 1,
           },
           sx,
@@ -379,7 +393,7 @@ export const EmailRichtext = forwardRef<HTMLDivElement, EmailRichtextProps>(
         ref={ref}
         {...rest}
         sx={mergeSxProps(
-          { fontFamily: 'Helvetica, Arial, sans-serif', fontSize: 15 },
+          { fontFamily: emailBodyFont, fontSize: 15 },
           sx,
         )}
         // Sanitized on every render — same policy as the custom HTML block.
@@ -560,7 +574,7 @@ export const EmailButton = forwardRef<HTMLDivElement, EmailButtonProps>(
             // resolves it (AGL-3370): the canvas and the inbox agree.
             backgroundColor: backgroundColor || 'primary.main',
             color: color || 'primary.contrastText',
-            fontFamily: 'Helvetica, Arial, sans-serif',
+            fontFamily: emailBodyFont,
             fontSize: 15,
             fontWeight: 600,
           }}
@@ -804,7 +818,7 @@ export const EmailHtml = forwardRef<HTMLDivElement, EmailHtmlProps>(
       <Box
         ref={ref}
         {...rest}
-        sx={mergeSxProps({ fontFamily: 'Helvetica, Arial, sans-serif' }, sx)}
+        sx={mergeSxProps({ fontFamily: emailBodyFont }, sx)}
         // No `typeof window` guard any more (AGL-1901): the sanitizer needs
         // no DOM, so a server-rendered email keeps its custom HTML.
         dangerouslySetInnerHTML={{

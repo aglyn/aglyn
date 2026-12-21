@@ -45,7 +45,7 @@ import {
 } from '../constants/storefront-catalog-query'
 import { generatePresetId } from '../utils/generate-preset-id'
 import { addToCart } from '../utils/add-to-cart'
-import { formatOrderMoney } from '../model/buyer-notifications'
+import { useShopperCurrency, type ShopperCurrency } from './shopper-currency'
 import { ProductImagePlaceholder } from './product-image-placeholder'
 import {
   PRODUCT_PHOTO_FIT_ATTRIBUTE,
@@ -54,6 +54,7 @@ import {
   type ProductPhotoFit,
 } from './product-photo-fit'
 import { PRODUCT_NAME_SX } from './product-name-lines'
+import { gridImageSizes, storeImageSizing } from './store-image-sizing'
 
 // Component ids are persisted in screen documents; never rename.
 export const ID: Aglyn.ComponentId = 'product-grid'
@@ -132,7 +133,12 @@ interface CatalogItem {
   priceUsd: number
   maxPriceUsd: number
   compareAtPriceUsd?: number
+  /** The cheapest variant's own prices per currency (AGL-4248). */
+  fixedPrices?: Record<string, number>
   imageUrl?: string
+  /** The photo's library version and width (`PublicCatalogItem`). */
+  imageVersion?: string
+  imageWidth?: number
   soldOut: boolean
   tags?: string[]
   /** Listed before it has a price (AGL-3676): no price to print yet. */
@@ -143,20 +149,25 @@ interface CatalogItem {
   defaultVariantId?: string
   /** Its page asks a required add-on first (AGL-4100). */
   requiresChoices?: boolean
+  /** Sold only by subscription (AGL-4280): subscribed to from its page, never carted. */
+  subscriptionOnly?: boolean
 }
 
 /**
  * What a card's quick add offers for one product. A product whose page asks
  * a required add-on (AGL-4100) sends the shopper there to choose it, even
- * with one variant: the cart refuses the line without the choice.
+ * with one variant: the cart refuses the line without the choice. A product
+ * sold only by subscription (AGL-4280) sends the shopper to its page to
+ * subscribe: the cart bills once and refuses it.
  */
 export function quickAddAction(
   item: Pick<
     CatalogItem,
-    'priceComingSoon' | 'soldOut' | 'variantCount' | 'defaultVariantId' | 'requiresChoices'
+    'priceComingSoon' | 'soldOut' | 'variantCount' | 'defaultVariantId' | 'requiresChoices' | 'subscriptionOnly'
   >,
-): 'add' | 'options' | null {
+): 'add' | 'options' | 'subscribe' | null {
   if (item.priceComingSoon || item.soldOut) return null
+  if (item.subscriptionOnly) return 'subscribe'
   if (item.requiresChoices) return 'options'
   if (item.defaultVariantId) return 'add'
   if ((item.variantCount ?? 0) > 1) return 'options'
@@ -252,14 +263,15 @@ function collectionSlugFromLocation(): string {
   return match ? decodeURIComponent(match[1]) : ''
 }
 
-/** A catalog price as the product page prints it: `$3.50`, never `$3.5`. */
-const usdLabel = (priceUsd: number) => formatOrderMoney(Math.round(priceUsd * 100))
-
-function priceLabel(item: CatalogItem): string {
+/**
+ * A catalog price as the product page prints it (`$3.50`, never `$3.5`), in
+ * the shopper's currency (AGL-4248): the card's fixed price there when the
+ * merchant set one.
+ */
+function priceLabel(item: CatalogItem, shopper: ShopperCurrency): string {
   if (item.priceComingSoon) return PRICE_COMING_SOON_LABEL
-  return item.priceUsd === item.maxPriceUsd
-    ? usdLabel(item.priceUsd)
-    : `From ${usdLabel(item.priceUsd)}`
+  const price = shopper.formatVariant({ priceUsd: item.priceUsd, fixedPrices: item.fixedPrices })
+  return item.priceUsd === item.maxPriceUsd ? price : `From ${price}`
 }
 
 /**
@@ -312,6 +324,11 @@ const ProductGrid = forwardRef<HTMLDivElement, ProductGridProps>(
     const site = Aglyn.useSite()
     const siteFetch = Aglyn.useSiteFetch()
     const { hostId } = site
+    const shopper = useShopperCurrency()
+    // The price filter stays in the store currency (the catalog filters on
+    // stored prices), and says so where the store sells in more than one.
+    const sliderMoney = (value: number) =>
+      shopper.currencies.length > 1 ? `${shopper.base} ${value}` : `$${value}`
     // Quick add (AGL-3676 follow-up): which card is adding, which just did.
     const [quickAdding, setQuickAdding] = useState('')
     const [quickAdded, setQuickAdded] = useState('')
@@ -713,7 +730,7 @@ const ProductGrid = forwardRef<HTMLDivElement, ProductGridProps>(
               color="text.secondary"
               sx={{ whiteSpace: 'nowrap' }}
             >
-              {`$${sliderMin}`}
+              {sliderMoney(sliderMin)}
             </Typography>
             <Slider
               size="small"
@@ -727,7 +744,7 @@ const ProductGrid = forwardRef<HTMLDivElement, ProductGridProps>(
                 setPriceInput(Array.isArray(value) ? value : [value, value])
               }
               valueLabelDisplay="auto"
-              valueLabelFormat={(value) => `$${value}`}
+              valueLabelFormat={(value) => sliderMoney(value)}
               getAriaLabel={(index) =>
                 index === 0 ? 'Minimum price' : 'Maximum price'
               }
@@ -737,7 +754,7 @@ const ProductGrid = forwardRef<HTMLDivElement, ProductGridProps>(
               color="text.secondary"
               sx={{ whiteSpace: 'nowrap' }}
             >
-              {`$${sliderMax}`}
+              {sliderMoney(sliderMax)}
             </Typography>
           </Box>
         ) : null}
@@ -830,7 +847,12 @@ const ProductGrid = forwardRef<HTMLDivElement, ProductGridProps>(
           // AGL-1726: resolved BEFORE the guard, so a stored value that is
           // truthy but resolves to nothing renders the placeholder rather
           // than an `<img>` with no `src`.
-          const imageUrl = Aglyn.siteRelativeMediaSrc(item.imageUrl, { hostId })
+          // The versioned URL when the server read the photo's version: the
+          // browser keeps it for a year instead of asking every minute.
+          const imageUrl = Aglyn.siteRelativeMediaSrc(item.imageUrl, {
+            hostId,
+            version: item.imageVersion,
+          })
           return (
           <Card
             key={item.id}
@@ -848,6 +870,12 @@ const ProductGrid = forwardRef<HTMLDivElement, ProductGridProps>(
                   component="img"
                   image={imageUrl}
                   alt={item.name}
+                  // The resized copy, not the upload (see store-image-sizing).
+                  {...storeImageSizing(
+                    imageUrl,
+                    gridImageSizes(desktopColumns, photoCards ? 2 : 1),
+                    item.imageWidth,
+                  )}
                   sx={
                     photoCards
                       ? {
@@ -885,7 +913,7 @@ const ProductGrid = forwardRef<HTMLDivElement, ProductGridProps>(
                 </Typography>
                 <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
                   <Typography variant="body2" color="text.secondary">
-                    {priceLabel(item)}
+                    {priceLabel(item, shopper)}
                   </Typography>
                   {item.compareAtPriceUsd ? (
                     <Typography
@@ -893,7 +921,7 @@ const ProductGrid = forwardRef<HTMLDivElement, ProductGridProps>(
                       color="text.secondary"
                       sx={{ textDecoration: 'line-through' }}
                     >
-                      {usdLabel(item.compareAtPriceUsd)}
+                      {shopper.formatVariant({ priceUsd: item.compareAtPriceUsd })}
                     </Typography>
                   ) : null}
                   {item.soldOut ? (
@@ -1052,7 +1080,7 @@ function QuickAddButton({
   const action = inert ? 'add' : quickAddAction(item)
   if (!action) return null
   const sx = photoCards ? { mt: 0.5, mx: 0.5, mb: 1 } : { mx: 2, mb: 2 }
-  if (action === 'options') {
+  if (action === 'options' || action === 'subscribe') {
     return (
       <Box sx={sx}>
         <Button
@@ -1062,7 +1090,7 @@ function QuickAddButton({
           href={`/products/${item.slug}`}
           onClick={(event) => event.stopPropagation()}
         >
-          {'Choose options'}
+          {action === 'subscribe' ? 'Subscribe' : 'Choose options'}
         </Button>
       </Box>
     )

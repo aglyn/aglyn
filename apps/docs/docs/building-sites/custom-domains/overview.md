@@ -37,6 +37,16 @@ redirects to it, path preserved, so old links keep working.
 - [Troubleshoot verification](troubleshooting.md)
 :::
 
+## Step-by-step guides by registrar
+
+Each walks through the exact screens, with a free PDF to print or send to whoever manages
+your domain:
+
+- [Connect a GoDaddy domain to Aglyn](connect-your-domain-from-godaddy.md)
+- [Connect a Squarespace domain to Aglyn](connect-your-domain-from-squarespace.md)
+- [Connect a Shopify domain to Aglyn](connect-a-domain-bought-through-shopify.md)
+- [Transfer a domain from Shopify to Aglyn](move-a-domain-from-shopify-to-aglyn.md)
+
 ## Related
 
 - [Getting started: create a site](../../getting-started/create-a-site.md)

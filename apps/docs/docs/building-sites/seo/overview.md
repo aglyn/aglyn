@@ -452,6 +452,35 @@ the sitemap never invents one.
 The sitemap is cached for a few minutes, and every publish refreshes it immediately —
 so a freshly published page never waits on the cache.
 
+## Ad sellers (app-ads.txt and ads.txt) {#ad-sellers}
+
+Ad networks check a short text file at the root of your site to confirm who is allowed to
+sell ads for you. There are two:
+
+- **`app-ads.txt`** is for a **mobile app** that shows ads. Networks such as Google AdMob
+  fetch it from the developer website your app's App Store or Google Play listing names,
+  and limit the ads they serve until it is there.
+- **`ads.txt`** is for ads shown **on this website**.
+
+To publish either one:
+
+1. Copy the lines your ad network gives you. AdMob shows its line under **Apps → View all
+   apps → app-ads.txt**; it looks like
+   `google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0`.
+2. In **Setup → SEO → Ad sellers**, paste them into **app-ads.txt** or **ads.txt**, one
+   per line, and press **Update**.
+3. Open `https://your-site/app-ads.txt` (or `/ads.txt`) to check. It shows exactly the
+   lines you pasted.
+
+Use the site whose address is the **developer website** in your app's store listing. The
+file is published on every address the site answers on, your custom domain included.
+Clearing a field and pressing **Update** takes that file down, and the address answers
+"not found" again. Your ad network re-checks the file on its own schedule, usually within
+a day.
+
+Both files stay published while **Discourage search engines** is on: an ad network
+checking who may sell your ads is not indexing your site.
+
 ## Social cards
 
 Every published page emits **Open Graph** and **Twitter** metadata: title,
@@ -494,8 +523,12 @@ than a missing one — it is a claim that the answer is "nothing".
 
 Which image a page uses is decided in this order:
 
-1. the **entry's cover image**, for a blog or collection entry;
-2. the **page's own social image**, from its SEO panel;
+1. the **entry's cover image**, for a blog or collection entry. On a **store
+   product page**, the product's **OG image** from the product editor, then its
+   first photo; on a **store collection page**, the collection's image. So each
+   product and collection shares its own picture rather than one card for all;
+2. the **page's own social image**, from its SEO panel (on a product or
+   collection page, the template's, for one with no picture of its own);
 3. the **site default**, from Setup → SEO;
 4. nothing.
 

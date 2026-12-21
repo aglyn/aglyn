@@ -147,6 +147,10 @@ beforeEach(() => {
   mockReadOrgBilling.mockImplementation(async () => ({ stripeCustomerId: customerId }))
   global.fetch = jest.fn(async (url: unknown, init: any) => {
     const href = String(url)
+    // The leftover-subscription lookup a retry makes first: nothing left over.
+    if (/\/v1\/subscriptions\?/.test(href)) {
+      return { ok: true, json: async () => ({ data: [] }) }
+    }
     stripeCalls.push(href)
     const answer = (status: number, body: unknown) => ({
       ok: status < 400,

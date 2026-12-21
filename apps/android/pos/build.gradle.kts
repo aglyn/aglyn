@@ -58,9 +58,6 @@ android {
   buildTypes {
     val releaseFirebaseAppId = setting("firebaseAppId", "1:543499566626:android:c66921bb5d51cf8b0d147b")
     crashlyticsAppId(releaseFirebaseAppId)
-    // Stripe Terminal's real readers (Tap to Pay, Bluetooth). Off: the SDK's
-    // simulated readers only, until Stripe Terminal live mode is set up.
-    val liveReaders = setting("terminalLiveReaders", "false").toBoolean().toString()
     val emulatorProject = setting("firebaseProjectId", "demo-aglyn")
     debug {
       applicationIdSuffix = ".dev"
@@ -79,12 +76,14 @@ android {
       buildConfigField("String", "APP_CHECK", quoted(setting("appCheck", "off")))
       // Crash reports and Analytics: never from a debug build (AGL-4067).
       buildConfigField("String", "TELEMETRY", quoted("off"))
+      // Buying from Aglyn: on in debug, so the console-parity billing screens stay built and testable; `--ez storeBuild
+      // true` on the launch intent draws a store build's screens (StoreBilling).
+      buildConfigField("String", "IN_APP_BILLING", quoted("on"))
       configure<CrashlyticsExtension> { mappingFileUploadEnabled = false }
       // The seeded emulator member (tools/scripts/seed-native-emulator.mjs), for the debug sign-in form only.
       buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", quoted(setting("debugGoogleWebClientId", "")))
       buildConfigField("String", "DEBUG_EMAIL", quoted("mobile-owner@example.test"))
       buildConfigField("String", "DEBUG_PASSWORD", quoted("seed-$emulatorProject-mobile"))
-      buildConfigField("boolean", "TERMINAL_LIVE_READERS", "false")
     }
     release {
       isMinifyEnabled = true
@@ -109,6 +108,10 @@ android {
       // Crash reports, non-fatal errors and Analytics (AGL-4067): on for a release build on production; -Paglyn.telemetry=off
       // turns them off for a build that must not report.
       buildConfigField("String", "TELEMETRY", quoted(setting("telemetry", "on")))
+      // Buying from Aglyn (a plan, an add-on, credits, a paid listing, an invoice, a card): off, by the owner's decision of
+      // 2026-11-19. Play takes payment for subscriptions and business software only through Play Billing, so a store build
+      // leaves every such control out (StoreBilling in the core). Fixed here, not a -P setting, and nothing remote turns it on.
+      buildConfigField("String", "IN_APP_BILLING", quoted("off"))
       // The R8 mapping file goes to Crashlytics only from tools/scripts/native-release.mjs (-Paglyn.crashlyticsMappingUpload=true),
       // never from a local or CI build.
       configure<CrashlyticsExtension> { mappingFileUploadEnabled = setting("crashlyticsMappingUpload", "false").toBoolean() }
@@ -117,7 +120,6 @@ android {
       buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", quoted(setting("googleWebClientId", "543499566626-j9srpjdgmqtjk7rk1a0a1lbmf1l1l4e1.apps.googleusercontent.com")))
       buildConfigField("String", "DEBUG_EMAIL", quoted(""))
       buildConfigField("String", "DEBUG_PASSWORD", quoted(""))
-      buildConfigField("boolean", "TERMINAL_LIVE_READERS", liveReaders)
     }
   }
 }

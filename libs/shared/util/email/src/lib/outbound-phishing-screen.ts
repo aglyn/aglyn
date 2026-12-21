@@ -55,6 +55,26 @@
  *    carries the reader's own address, so the harvester's form opens with
  *    it filled in: `…/ss/c/…#victim@example.com`.
  *
+ * Two more shapes need no brand at all (AGL-4270). A young paid workspace
+ * mailed "there's just one final step before your seller account is ready
+ * … visit the official seller registration page: https://vo.la/…", signed
+ * "The Marketplace Team": no brand, no prefilled address, and the kit's
+ * host hidden behind a public shortener. Both are SOFT (young workspaces
+ * only, never owed mail):
+ *
+ * 5. **A shortened account link** — a link through a public URL shortener
+ *    ({@link PUBLIC_URL_SHORTENER_DOMAINS}) beside account or onboarding
+ *    phrasing ("one final step", "activate your account", "access your
+ *    dashboard"). A merchant shortens a link to a sale; a link that asks
+ *    the reader to finish an account has no reason to hide where it goes.
+ * 6. **A brandless platform lure** — copy that speaks as an unnamed
+ *    marketplace or platform ("welcome you as a seller", "our marketplace
+ *    community", "The Marketplace Team"), AND account or onboarding
+ *    phrasing, AND a link to a domain that is neither the workspace's, nor
+ *    a listed brand's, nor a common social or maps link. The own-domain
+ *    test is what keeps a real marketplace's "become a seller on our site"
+ *    invite clear: it links to its own site.
+ *
  * Mentioning a brand, alone, never holds. Brands and lures are read from
  * what the reader SEES ({@link visibleTextOf}), never from the raw HTML, in
  * which a kit splits every letter with a tag; links are read from the raw
@@ -375,6 +395,55 @@ export const PHISHING_SCREEN_BRANDS: readonly PhishingScreenBrand[] = [
     officialDomains: ['dhl.com'],
     countryDomains: true,
   },
+  // Resale marketplaces and a wallet seen impersonated by new workspaces
+  // (AGL-4267): "vlnted" (Vinted, 2026-11-16), "depop" (2026-12-02) and
+  // "xaman-wallet" (2026-11-06). The marketplace lure is the one Poshmark's
+  // was: "your item has sold, confirm to get paid".
+  {
+    id: 'depop',
+    label: 'Depop',
+    mention: /\bdepop\b/i,
+    hostTokens: ['depop'],
+    officialDomains: ['depop.com'],
+  },
+  {
+    id: 'vinted',
+    label: 'Vinted',
+    mention: /\bvinted\b/i,
+    hostTokens: ['vinted'],
+    officialDomains: ['vinted.com', 'vinted.net'],
+    countryDomains: true,
+  },
+  {
+    id: 'mercari',
+    label: 'Mercari',
+    mention: /\bmercari\b/i,
+    hostTokens: ['mercari'],
+    officialDomains: ['mercari.com', 'mercdn.net'],
+    countryDomains: true,
+  },
+  {
+    id: 'ebay',
+    label: 'eBay',
+    mention: /\bebay\b/i,
+    hostTokens: ['ebay'],
+    officialDomains: ['ebay.com', 'ebayimg.com', 'ebaystatic.com', 'ebay.us'],
+    countryDomains: true,
+  },
+  {
+    id: 'etsy',
+    label: 'Etsy',
+    mention: /\betsy\b/i,
+    hostTokens: ['etsy'],
+    officialDomains: ['etsy.com', 'etsystatic.com', 'etsy.me'],
+  },
+  {
+    id: 'xaman',
+    label: 'Xaman',
+    mention: /\bxaman\b|\bxumm\b/i,
+    hostTokens: ['xaman', 'xumm'],
+    officialDomains: ['xaman.app', 'xumm.app', 'xrpl-labs.com'],
+  },
   {
     // The platform itself (AGL-3365). A marketplace listing, a page or an
     // email that wears the platform's name — "Aglyn Support", a link to
@@ -455,6 +524,68 @@ export const PHISHING_LURE_PATTERNS: readonly RegExp[] = [
 ]
 
 /**
+ * Onboarding phrasing (AGL-4270): the lure that says an account is ONE step
+ * from ready and the step is behind the link. Counted only beside a
+ * shortened link or a brandless platform claim, never alone: a real
+ * service's welcome mail says several of these to its own site.
+ */
+export const ONBOARDING_LURE_PATTERNS: readonly RegExp[] = [
+  /\b(?:one|a|the|your)\s+(?:final|last|remaining)\s+step\b/i,
+  /\b(?:activate|reactivate)\s+your\s+(?:\w+\s+)?account\b/i,
+  /\b(?:verify|confirm)\s+your\s+(?:\w+\s+)?(?:account|registration|identity)\b/i,
+  /\bcomplete\s+(?:your|the)\s+(?:\w+\s+)?(?:setup|set-up|registration|verification|onboarding|account)\b/i,
+  /\b(?:access|open)\s+your\s+(?:\w+\s+)?dashboard\b/i,
+  /\b(?:registration|account)\s+(?:has\s+been|was)\s+(?:received|approved|created)\b/i,
+  /\b(?:seller|vendor|merchant)\s+(?:registration|verification|onboarding)\b/i,
+  /\baccount\s+is\s+(?:almost\s+|nearly\s+)?ready\b/i,
+]
+
+/**
+ * Account phrasing a shortened or platform-lure link is read beside: the
+ * credential lures and the onboarding ones.
+ */
+const ACCOUNT_OR_ONBOARDING_PATTERNS: readonly RegExp[] = [
+  ...ACCOUNT_LURE_PATTERNS,
+  ...ONBOARDING_LURE_PATTERNS,
+]
+
+/**
+ * Copy that speaks AS an unnamed marketplace or platform to someone it
+ * enrolled (AGL-4270): it welcomes the reader as a seller, names "our
+ * marketplace community", signs as a team with no business's name in front.
+ * A real marketplace says some of this too — which is why it counts only
+ * beside onboarding phrasing AND a link off the workspace's own site.
+ */
+export const PLATFORM_IMPERSONATION_PATTERNS: readonly RegExp[] = [
+  /\bour\s+(?:marketplace|seller|vendor|merchant)\s+(?:community|network|platform|program)\b/i,
+  /\bwelcome\s+you\s+(?:as|aboard\s+as)\s+(?:a|an|our)\s+(?:new\s+)?(?:seller|vendor|merchant|partner)\b/i,
+  /\b(?:seller|vendor|merchant)\s+(?:account|dashboard|registration|portal|center|centre)\b/i,
+  // A team signature with no business's name in front of it.
+  /(?:^|[\n.!,]\s*|\b(?:regards|sincerely|thanks|cheers),?\s+)the\s+(?:marketplace|seller|vendor|merchant|platform|support|account|verification|security)\s+(?:support\s+)?team\b/i,
+]
+
+/**
+ * Public URL shorteners (AGL-4270): anyone can mint a link on one that
+ * hides the host it lands on. A short link to a sale is ordinary; beside
+ * account phrasing it is the disguise. A brand's OWN shortener (`amzn.to`,
+ * `aka.ms`) is the brand's and is not listed.
+ */
+export const PUBLIC_URL_SHORTENER_DOMAINS: ReadonlySet<string> = new Set([
+  'bit.ly', 'bitly.com', 'tinyurl.com', 't.ly', 'cutt.ly', 'is.gd', 'v.gd',
+  'rb.gy', 'shorturl.at', 'rebrand.ly', 's.id', 'ow.ly', 't.co', 'tiny.cc',
+  'goo.su', 'clck.ru', 'u.to', 'vo.la', 'shorte.st', 'bl.ink', 'buff.ly',
+  'shorturl.asia', 'tny.im', 'cli.re', 'qr.ae',
+])
+
+/** Is this host a public URL shortener, or under one? */
+export function isPublicUrlShortenerHost(host: string): boolean {
+  const normalized = String(host ?? '').toLowerCase().replace(/\.+$/, '')
+  if (!normalized) return false
+  if (PUBLIC_URL_SHORTENER_DOMAINS.has(normalized)) return true
+  return PUBLIC_URL_SHORTENER_DOMAINS.has(registrableDomain(normalized))
+}
+
+/**
  * Link targets a merchant's mail ordinarily carries that are not theirs:
  * social profiles, maps, review sites, video. Counted as neither foreign nor
  * suspicious in the three-part lure, so "leave us a review on Google" with a
@@ -479,6 +610,10 @@ const COMMON_LINK_DOMAINS: ReadonlySet<string> = new Set([
   'tripadvisor.com',
   'wa.me',
   'whatsapp.com',
+  // A shop's or a team's Discord server, linked from its footer the way
+  // its Instagram is.
+  'discord.gg',
+  'discord.com',
 ])
 
 /**
@@ -543,6 +678,18 @@ export type PhishingScreenSignal =
    */
   | { code: 'recipient-prefill-link'; host: string; lure: string; place: 'fragment' | 'parameter' }
   /**
+   * A link through a public URL shortener beside account or onboarding
+   * phrasing (AGL-4270). `target` is the host the shortener answered with,
+   * when the send path resolved it. Soft.
+   */
+  | { code: 'shortener-account-link'; host: string; lure: string; target?: string }
+  /**
+   * Copy that speaks as an unnamed marketplace or platform, beside account or
+   * onboarding phrasing, with a link off the workspace's own site (AGL-4270).
+   * No brand needed. Soft.
+   */
+  | { code: 'platform-lure-link'; claim: string; lure: string; host: string }
+  /**
    * A link, embed, redirect or form action whose host Google Web Risk lists
    * as phishing, malware or unwanted software (AGL-3451,
    * `link-reputation.ts`). Strong: a harvester already known to be bad
@@ -592,6 +739,15 @@ export interface PhishingScreenInput {
    * that attached it has attached the disguise.
    */
   ownDomains?: readonly (string | null | undefined)[]
+  /**
+   * Where the message's shortened links land, when the send path asked the
+   * shortener (`resolveShortLinks`, `link-reputation.ts`, AGL-4270): the
+   * short link → the address it answered with. Each destination is read as a
+   * link the message carries — a lookalike there holds as one in the body
+   * would — and is named on a `shortener-account-link`. Pure input: the
+   * screen never asks the network itself.
+   */
+  resolvedLinks?: Readonly<Record<string, string>> | null
 }
 
 export interface PhishingScreenVerdict {
@@ -1027,6 +1183,19 @@ export const squashScreenText = squash
 export const isWorkspaceOwnBrand = isOwnBrand
 /** Is this registrable domain one of any listed brand's own? */
 export const isAnyOfficialBrandDomain = isAnyOfficialDomain
+/**
+ * An email address, which names its mailbox's provider and never the brand
+ * as a lure: a shop whose contact address is `shop@gmail.com` has not said
+ * "your Gmail". Taken out before a brand's mention is read, so the screen
+ * matches the brand's NAME in the copy, as every other mention does.
+ */
+const EMAIL_ADDRESS_PATTERN = /[\w.+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi
+
+/** Does this text name the brand, outside any email address it contains? */
+export function mentionsBrand(brand: PhishingScreenBrand, text: string): boolean {
+  return brand.mention.test(text.replace(EMAIL_ADDRESS_PATTERN, ' '))
+}
+
 /** Is this registrable domain a social, maps or review link merchants ordinarily carry? */
 export function isCommonLinkDomain(registrable: string): boolean {
   return COMMON_LINK_DOMAINS.has(registrable)
@@ -1055,7 +1224,18 @@ export function screenOutboundEmail(input: PhishingScreenInput): PhishingScreenV
   const replyTo = Array.isArray(input.replyTo)
     ? input.replyTo.join(' ')
     : String(input.replyTo ?? '')
-  const linkHosts = linkHostsIn(copy)
+  // A shortened link's destination, when the send path resolved it, is a
+  // link the reader reaches by clicking (AGL-4270).
+  const resolved = Object.entries(input.resolvedLinks ?? {})
+  const resolvedHostOf = (host: string) => {
+    for (const [short, target] of resolved) {
+      if (linkHostsIn(short)[0] === host) return linkHostsIn(target)[0]
+    }
+    return undefined
+  }
+  const linkHosts = [
+    ...new Set([...linkHostsIn(copy), ...linkHostsIn(resolved.map(([, target]) => target).join('\n'))]),
+  ]
 
   // 1. A lookalike host, anywhere a recipient could click, write back, or
   //    read as the sender.
@@ -1093,7 +1273,7 @@ export function screenOutboundEmail(input: PhishingScreenInput): PhishingScreenV
     if (foreign) {
       const namedInCopy = `${visibleCopy}\n${fromName}`
       for (const brand of PHISHING_SCREEN_BRANDS) {
-        if (brand.mention.test(namedInCopy) && !isOwnBrand(brand, ownNames, ownRegistrables)) {
+        if (mentionsBrand(brand, namedInCopy) && !isOwnBrand(brand, ownNames, ownRegistrables)) {
           signals.push({
             code: 'brand-lure-link',
             brand: brand.id,
@@ -1124,6 +1304,37 @@ export function screenOutboundEmail(input: PhishingScreenInput): PhishingScreenV
         host: prefill.host,
         lure: accountLure.slice(0, 120),
         place: prefill.place,
+      })
+    }
+  }
+
+  // 5 and 6 need no brand (AGL-4270): account or onboarding phrasing beside
+  // a shortened link, or beside a brandless platform claim and a link off
+  // the workspace's own site.
+  const onboardingLure = ACCOUNT_OR_ONBOARDING_PATTERNS.map((pattern) => visibleCopy.match(pattern)?.[0]).find(
+    Boolean,
+  )
+  if (onboardingLure) {
+    const shortened = linkHosts.find((host) => !isOwnHost(host) && isPublicUrlShortenerHost(host))
+    if (shortened) {
+      const target = resolvedHostOf(shortened)
+      signals.push({
+        code: 'shortener-account-link',
+        host: shortened,
+        lure: onboardingLure.slice(0, 120),
+        ...(target && target !== shortened ? { target } : {}),
+      })
+    }
+    const claim = PLATFORM_IMPERSONATION_PATTERNS.map((pattern) => visibleCopy.match(pattern)?.[0]).find(Boolean)
+    // The landing host when a shortener answered, so staff read where it goes.
+    const foreign = linkHosts.find((host) => isElsewhere(host) && !isPublicUrlShortenerHost(host)) ??
+      linkHosts.find(isElsewhere)
+    if (claim && foreign) {
+      signals.push({
+        code: 'platform-lure-link',
+        claim: claim.replace(/^[\s.,!]*(?:(?:regards|sincerely|thanks|cheers),?\s+)?/i, '').slice(0, 120),
+        lure: onboardingLure.slice(0, 120),
+        host: foreign,
       })
     }
   }
@@ -1181,6 +1392,12 @@ export function describePhishingScreenSignals(
         }, so a sign-in form there opens filled in, beside "${signal.lure}".`
       case 'web-risk-link':
         return `Links to ${signal.url ?? signal.host}, which Google Web Risk lists as ${describeLinkThreats(signal.threats)}.`
+      case 'shortener-account-link':
+        return `Links through the public shortener ${signal.host}${
+          signal.target ? `, which lands on ${signal.target},` : ''
+        } beside account wording ("${signal.lure}").`
+      case 'platform-lure-link':
+        return `Speaks as an unnamed marketplace or platform ("${signal.claim}"), asks the reader to act ("${signal.lure}"), and links to ${signal.host}.`
       default:
         return 'Phishing signal.'
     }
@@ -1205,11 +1422,15 @@ export function describePhishingScreenSignals(
  *   to fill a sign-in form with; a merchant's own reset mail links to its
  *   own domain, and a SaaS login link puts the address in its query, which
  *   is soft.
- * - SOFT: a brand in the sender name, the three-part lure, a brand's name
- *   beside a sign-in or payment call to action on a page (in one element,
- *   or anywhere on a page that carries a lure), a call to action or a
- *   redirect that leaves the site beside account or document-share wording,
- *   the reader's address in a query beside account phrasing.
+ * - SOFT: a brand in the sender name, the three-part lure, a call to
+ *   action or a redirect that leaves the site beside account or
+ *   document-share wording, the reader's address in a query beside account
+ *   phrasing, a shortened link beside account or onboarding wording, and a
+ *   brandless marketplace or platform lure that links off the site
+ *   (AGL-4270).
+ * - NEVER HOLDS: a brand's name on a published page (beside a call to
+ *   action, or anywhere on a page that carries a lure). See
+ *   {@link BRAND_MENTION_SIGNAL_CODES}.
  *   Each is shaped like phishing but also like a clumsy legitimate message,
  *   so they hold
  *   only for a workspace in its first {@link OUTBOUND_REVIEW_YOUNG_DAYS}
@@ -1292,13 +1513,39 @@ export interface OutboundScreenPolicy {
   owed?: boolean
 }
 
+/**
+ * Signals that only say a brand's NAME appears on a published page: beside
+ * a call to action, or anywhere on a page that carries a lure. They are
+ * still found and described, but they NEVER hold a page or a redirect, for
+ * any workspace of any age.
+ *
+ * A business moving here from another host brings pages that name other
+ * brands for honest reasons: a privacy policy that names its processors
+ * and links a regulator, a "pay with PayPal" button, a "sign in with Google"
+ * line, a page that thanks a sponsor. Held, each of those took a newly
+ * moved site's page down, and a young workspace's hold can lock the whole
+ * workspace within minutes. A brand's name is not a disguise; a lookalike
+ * HOST is (`lookalike-link`), and so is a field that asks for a password or
+ * card (`credential-field`), and those still hold. So do the brand-free
+ * shapes that catch a lure on their own (`offsite-action-page`,
+ * `offsite-redirect`, `recipient-prefill-link`, `web-risk-link`).
+ */
+export const BRAND_MENTION_SIGNAL_CODES: ReadonlySet<string> = new Set([
+  'brand-action-page',
+  'brand-lure-page',
+])
+
 /** The signals that HOLD under the tiers, for this workspace and message. */
 export function signalsThatHold<T extends { code: string; host?: string }>(
   signals: readonly T[],
   policy: OutboundScreenPolicy,
 ): T[] {
   const soft = isYoungWorkspaceAge(policy.ageDays) && !policy.owed
-  return signals.filter((signal) => phishingSignalTier(signal) === 'strong' || soft)
+  return signals.filter(
+    (signal) =>
+      !BRAND_MENTION_SIGNAL_CODES.has(signal?.code) &&
+      (phishingSignalTier(signal) === 'strong' || soft),
+  )
 }
 
 /**

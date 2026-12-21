@@ -1,0 +1,2006 @@
+{
+  "current": [
+    {
+      "id": "cg_a",
+      "name": "Bakery family",
+      "hostIds": [
+        "h1",
+        "h2"
+      ]
+    },
+    {
+      "id": "cg_b",
+      "name": "Studios",
+      "hostIds": [
+        "h3",
+        "h4",
+        "h5"
+      ]
+    }
+  ],
+  "names": {
+    "h1": "Bakery",
+    "h2": "Catering",
+    "h3": "Cafe",
+    "h4": "Studio",
+    "h5": "Shop",
+    "h6": "Market"
+  },
+  "preview": {
+    "before": {},
+    "after": {},
+    "lines": [],
+    "disclosures": [],
+    "capturesDisclosing": [
+      "form",
+      "newsletter"
+    ],
+    "inherited": [
+      {
+        "hostId": "h6",
+        "refusals": 1234
+      }
+    ],
+    "carries": [
+      {
+        "toHostId": "h1",
+        "fromHostId": "h3",
+        "siteSuppressions": 2,
+        "topicOptOuts": 1,
+        "paces": 1,
+        "retainedRefusals": 0
+      }
+    ],
+    "pendingHolds": [
+      {
+        "hostId": "h3",
+        "topicId": "t",
+        "count": 3,
+        "releasedHostIds": []
+      }
+    ],
+    "partialAccessMembers": 2,
+    "forwardPolicyWarning": {
+      "hostIds": [
+        "h6"
+      ],
+      "enforceFromMs": 1767268800000
+    },
+    "participants": [
+      {
+        "pluginId": "crm",
+        "lines": [
+          {
+            "id": "crm.combine",
+            "text": "x",
+            "count": 5,
+            "severity": "info"
+          },
+          {
+            "id": "crm.copy",
+            "text": "y",
+            "count": 1,
+            "severity": "info"
+          },
+          {
+            "id": "other.thing",
+            "text": "Something else.",
+            "count": null,
+            "severity": "warning"
+          }
+        ]
+      },
+      {
+        "pluginId": "z",
+        "lines": null
+      }
+    ],
+    "discarded": [
+      "cg_old"
+    ],
+    "estimate": "minutes"
+  },
+  "cases": [
+    {
+      "draft": {
+        "mode": "create",
+        "groupId": null,
+        "name": "New one",
+        "hostIds": [
+          "h6",
+          "h3"
+        ]
+      },
+      "change": {
+        "kind": "create",
+        "groupId": null,
+        "name": "New one",
+        "previousName": null,
+        "hostIds": [
+          "h3",
+          "h6"
+        ],
+        "previousHostIds": [],
+        "renamed": false,
+        "added": [
+          "h6"
+        ],
+        "movedIn": [
+          {
+            "hostId": "h3",
+            "fromGroupId": "cg_b",
+            "fromName": "Studios"
+          }
+        ],
+        "removed": [],
+        "unselected": [],
+        "donors": [
+          {
+            "groupId": "cg_b",
+            "name": "Studios",
+            "losing": [
+              "h3"
+            ],
+            "remaining": [
+              "h4",
+              "h5"
+            ],
+            "dissolves": false,
+            "absorbed": false
+          }
+        ],
+        "tooFewSites": false,
+        "empty": false
+      },
+      "declaration": {
+        "groups": [
+          {
+            "id": "cg_a",
+            "name": "Bakery family",
+            "hostIds": [
+              "h1",
+              "h2"
+            ]
+          },
+          {
+            "id": "cg_b",
+            "name": "Studios",
+            "hostIds": [
+              "h4",
+              "h5"
+            ]
+          },
+          {
+            "name": "New one",
+            "hostIds": [
+              "h3",
+              "h6"
+            ]
+          }
+        ],
+        "editedIndex": 2
+      },
+      "errors": {},
+      "review": {
+        "title": "Create “New one”",
+        "confirmLabel": "Create group",
+        "sections": [
+          {
+            "id": "summary",
+            "heading": null,
+            "items": [
+              {
+                "id": "summary.create",
+                "text": "Create New one with Cafe and Market.",
+                "tone": "info"
+              },
+              {
+                "id": "summary.move.h3",
+                "text": "Move Cafe from Studios to New one.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "forms",
+            "heading": "Signup forms",
+            "items": [
+              {
+                "id": "forms.disclosure",
+                "text": "Signup forms on these sites will say: “You'll receive marketing email from New one, which covers 2 sites.”",
+                "tone": "info"
+              },
+              {
+                "id": "forms.surfaces",
+                "text": "Only signup forms and newsletter signups show this name for now. Anywhere else someone signs up, their consent is recorded for the one site they used.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "consent",
+            "heading": "Who can be emailed",
+            "items": [
+              {
+                "id": "consent.forward",
+                "text": "People who signed up before now agreed to hear from one site. They are not shared; only people who sign up after this change, on a form that shows this name, are.",
+                "tone": "info"
+              },
+              {
+                "id": "consent.kept.cg_b",
+                "text": "Cafe can still email the people who signed up to Studios while it was part of it.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "opt-outs",
+            "heading": "Opt-outs",
+            "items": [
+              {
+                "id": "opt-outs.inherit",
+                "text": "Anyone who unsubscribed from, opted out on, or declined email from any of these sites will stop getting marketing email from all of them (1,234 opt-outs on record).",
+                "tone": "info"
+              },
+              {
+                "id": "opt-outs.confirmation",
+                "text": "A confirmation one site is waiting for will hold the other sites’ email on that topic.",
+                "tone": "info"
+              },
+              {
+                "id": "opt-outs.donor.cg_b",
+                "text": "Everyone who opted out on any of Studios’s sites stays opted out on Cafe, and everyone who opted out on Cafe stays opted out on Studio and Shop (3 opt-outs copied, and 1 email frequency choice kept).",
+                "tone": "info"
+              },
+              {
+                "id": "opt-outs.pending",
+                "text": "3 people waiting to confirm on one of these sites will no longer hold the email of the sites it separates from.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "records",
+            "heading": "CRM records and access",
+            "items": [
+              {
+                "id": "records.combine",
+                "text": "The CRM records these sites keep about the same person will be combined into one record, visible to everyone who works on any of these sites. Where two records disagree about one value, such as the owner or stage, the record from the site that met the person first is kept. This combines records for 5 people.",
+                "tone": "info"
+              },
+              {
+                "id": "records.partial-access",
+                "text": "2 team members can open only some of these sites. They’ll keep seeing only those sites’ records.",
+                "tone": "info"
+              },
+              {
+                "id": "records.forward",
+                "text": "Market will be able to email people these sites captured before January 1, 2026 without a recorded opt-in.",
+                "tone": "warning"
+              }
+            ]
+          },
+          {
+            "id": "other",
+            "heading": "Also",
+            "items": [
+              {
+                "id": "line.other.thing",
+                "text": "Something else.",
+                "tone": "warning"
+              },
+              {
+                "id": "line.unanswered",
+                "text": "Part of this change couldn’t be counted ahead of time. It still runs, and nobody who opted out starts getting email.",
+                "tone": "info"
+              },
+              {
+                "id": "discarded",
+                "text": "One saved consent group can’t be used — no name, too few or too many sites, or a site another group also claims — so nothing honors it today. This change removes it: cg_old.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "timing",
+            "heading": null,
+            "items": [
+              {
+                "id": "timing.estimate",
+                "text": "This will take a few minutes.",
+                "tone": "info"
+              },
+              {
+                "id": "timing.leave",
+                "text": "You can leave this page; it finishes on its own.",
+                "tone": "info"
+              }
+            ]
+          }
+        ]
+      },
+      "reviewNoPreview": {
+        "title": "Create “New one”",
+        "confirmLabel": "Create group",
+        "sections": [
+          {
+            "id": "summary",
+            "heading": null,
+            "items": [
+              {
+                "id": "summary.create",
+                "text": "Create New one with Cafe and Market.",
+                "tone": "info"
+              },
+              {
+                "id": "summary.move.h3",
+                "text": "Move Cafe from Studios to New one.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "forms",
+            "heading": "Signup forms",
+            "items": [
+              {
+                "id": "forms.disclosure",
+                "text": "Signup forms on these sites will say: “You'll receive marketing email from New one, which covers 2 sites.”",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "consent",
+            "heading": "Who can be emailed",
+            "items": [
+              {
+                "id": "consent.forward",
+                "text": "People who signed up before now agreed to hear from one site. They are not shared; only people who sign up after this change, on a form that shows this name, are.",
+                "tone": "info"
+              },
+              {
+                "id": "consent.kept.cg_b",
+                "text": "Cafe can still email the people who signed up to Studios while it was part of it.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "opt-outs",
+            "heading": "Opt-outs",
+            "items": [
+              {
+                "id": "opt-outs.inherit",
+                "text": "Anyone who unsubscribed from, opted out on, or declined email from any of these sites will stop getting marketing email from all of them.",
+                "tone": "info"
+              },
+              {
+                "id": "opt-outs.donor.cg_b",
+                "text": "Everyone who opted out on any of Studios’s sites stays opted out on Cafe, and everyone who opted out on Cafe stays opted out on Studio and Shop.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "timing",
+            "heading": null,
+            "items": [
+              {
+                "id": "timing.leave",
+                "text": "You can leave this page; it finishes on its own.",
+                "tone": "info"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "draft": {
+        "mode": "edit",
+        "groupId": "cg_a",
+        "name": "Bakery family",
+        "hostIds": [
+          "h1",
+          "h2",
+          "h6",
+          "h4",
+          "h5"
+        ]
+      },
+      "change": {
+        "kind": "edit",
+        "groupId": "cg_a",
+        "name": "Bakery family",
+        "previousName": "Bakery family",
+        "hostIds": [
+          "h1",
+          "h2",
+          "h4",
+          "h5",
+          "h6"
+        ],
+        "previousHostIds": [
+          "h1",
+          "h2"
+        ],
+        "renamed": false,
+        "added": [
+          "h6"
+        ],
+        "movedIn": [
+          {
+            "hostId": "h4",
+            "fromGroupId": "cg_b",
+            "fromName": "Studios"
+          },
+          {
+            "hostId": "h5",
+            "fromGroupId": "cg_b",
+            "fromName": "Studios"
+          }
+        ],
+        "removed": [],
+        "unselected": [],
+        "donors": [
+          {
+            "groupId": "cg_b",
+            "name": "Studios",
+            "losing": [
+              "h4",
+              "h5"
+            ],
+            "remaining": [
+              "h3"
+            ],
+            "dissolves": true,
+            "absorbed": false
+          }
+        ],
+        "tooFewSites": false,
+        "empty": false
+      },
+      "declaration": {
+        "groups": [
+          {
+            "id": "cg_a",
+            "name": "Bakery family",
+            "hostIds": [
+              "h1",
+              "h2",
+              "h4",
+              "h5",
+              "h6"
+            ]
+          }
+        ],
+        "editedIndex": 0
+      },
+      "errors": {},
+      "review": {
+        "title": "Change “Bakery family”",
+        "confirmLabel": "Add sites",
+        "sections": [
+          {
+            "id": "summary",
+            "heading": null,
+            "items": [
+              {
+                "id": "summary.add",
+                "text": "Add Market to Bakery family.",
+                "tone": "info"
+              },
+              {
+                "id": "summary.move.h4",
+                "text": "Move Studio from Studios to Bakery family.",
+                "tone": "info"
+              },
+              {
+                "id": "summary.move.h5",
+                "text": "Move Shop from Studios to Bakery family.",
+                "tone": "info"
+              },
+              {
+                "id": "summary.donor-dissolve.cg_b",
+                "text": "Moving Studio and Shop dissolves Studios, because a consent group needs at least two sites. Cafe will send on its own.",
+                "tone": "warning"
+              }
+            ]
+          },
+          {
+            "id": "forms",
+            "heading": "Signup forms",
+            "items": [
+              {
+                "id": "forms.disclosure",
+                "text": "Signup forms on Bakery family’s sites will say: “You'll receive marketing email from Bakery family, which covers 5 sites.”",
+                "tone": "info"
+              },
+              {
+                "id": "forms.surfaces",
+                "text": "Only signup forms and newsletter signups show this name for now. Anywhere else someone signs up, their consent is recorded for the one site they used.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "consent",
+            "heading": "Who can be emailed",
+            "items": [
+              {
+                "id": "consent.forward",
+                "text": "People who signed up before now keep what they agreed to: nobody who signed up on Market, Studio, and Shop is shared with Bakery family’s other sites, or the other way around. Only people who sign up after this change, on a form that shows this name, are.",
+                "tone": "info"
+              },
+              {
+                "id": "consent.kept.cg_b",
+                "text": "Studio and Shop can still email the people who signed up to Studios while they were part of it.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "opt-outs",
+            "heading": "Opt-outs",
+            "items": [
+              {
+                "id": "opt-outs.inherit",
+                "text": "Anyone who unsubscribed from, opted out on, or declined email from any of these sites will stop getting marketing email from all of them (1,234 opt-outs on record).",
+                "tone": "info"
+              },
+              {
+                "id": "opt-outs.confirmation",
+                "text": "A confirmation one site is waiting for will hold the other sites’ email on that topic.",
+                "tone": "info"
+              },
+              {
+                "id": "opt-outs.donor.cg_b",
+                "text": "Everyone who opted out on any of Studios’s sites stays opted out on Studio and Shop, and everyone who opted out on Studio and Shop stays opted out on Cafe (3 opt-outs copied, and 1 email frequency choice kept).",
+                "tone": "info"
+              },
+              {
+                "id": "opt-outs.pending",
+                "text": "3 people waiting to confirm on one of these sites will no longer hold the email of the sites it separates from.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "records",
+            "heading": "CRM records and access",
+            "items": [
+              {
+                "id": "records.combine",
+                "text": "The CRM records these sites keep about the same person will be combined into one record, visible to everyone who works on any of these sites. Where two records disagree about one value, such as the owner or stage, Bakery family’s record is kept. This combines records for 5 people.",
+                "tone": "info"
+              },
+              {
+                "id": "records.partial-access",
+                "text": "2 team members can open only some of these sites. They’ll keep seeing only those sites’ records.",
+                "tone": "info"
+              },
+              {
+                "id": "records.forward",
+                "text": "Market will be able to email people these sites captured before January 1, 2026 without a recorded opt-in.",
+                "tone": "warning"
+              }
+            ]
+          },
+          {
+            "id": "other",
+            "heading": "Also",
+            "items": [
+              {
+                "id": "line.other.thing",
+                "text": "Something else.",
+                "tone": "warning"
+              },
+              {
+                "id": "line.unanswered",
+                "text": "Part of this change couldn’t be counted ahead of time. It still runs, and nobody who opted out starts getting email.",
+                "tone": "info"
+              },
+              {
+                "id": "discarded",
+                "text": "One saved consent group can’t be used — no name, too few or too many sites, or a site another group also claims — so nothing honors it today. This change removes it: cg_old.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "timing",
+            "heading": null,
+            "items": [
+              {
+                "id": "timing.estimate",
+                "text": "This will take a few minutes.",
+                "tone": "info"
+              },
+              {
+                "id": "timing.leave",
+                "text": "You can leave this page; it finishes on its own.",
+                "tone": "info"
+              }
+            ]
+          }
+        ]
+      },
+      "reviewNoPreview": {
+        "title": "Change “Bakery family”",
+        "confirmLabel": "Add sites",
+        "sections": [
+          {
+            "id": "summary",
+            "heading": null,
+            "items": [
+              {
+                "id": "summary.add",
+                "text": "Add Market to Bakery family.",
+                "tone": "info"
+              },
+              {
+                "id": "summary.move.h4",
+                "text": "Move Studio from Studios to Bakery family.",
+                "tone": "info"
+              },
+              {
+                "id": "summary.move.h5",
+                "text": "Move Shop from Studios to Bakery family.",
+                "tone": "info"
+              },
+              {
+                "id": "summary.donor-dissolve.cg_b",
+                "text": "Moving Studio and Shop dissolves Studios, because a consent group needs at least two sites. Cafe will send on its own.",
+                "tone": "warning"
+              }
+            ]
+          },
+          {
+            "id": "forms",
+            "heading": "Signup forms",
+            "items": [
+              {
+                "id": "forms.disclosure",
+                "text": "Signup forms on Bakery family’s sites will say: “You'll receive marketing email from Bakery family, which covers 5 sites.”",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "consent",
+            "heading": "Who can be emailed",
+            "items": [
+              {
+                "id": "consent.forward",
+                "text": "People who signed up before now keep what they agreed to: nobody who signed up on Market, Studio, and Shop is shared with Bakery family’s other sites, or the other way around. Only people who sign up after this change, on a form that shows this name, are.",
+                "tone": "info"
+              },
+              {
+                "id": "consent.kept.cg_b",
+                "text": "Studio and Shop can still email the people who signed up to Studios while they were part of it.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "opt-outs",
+            "heading": "Opt-outs",
+            "items": [
+              {
+                "id": "opt-outs.inherit",
+                "text": "Anyone who unsubscribed from, opted out on, or declined email from any of these sites will stop getting marketing email from all of them.",
+                "tone": "info"
+              },
+              {
+                "id": "opt-outs.donor.cg_b",
+                "text": "Everyone who opted out on any of Studios’s sites stays opted out on Studio and Shop, and everyone who opted out on Studio and Shop stays opted out on Cafe.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "timing",
+            "heading": null,
+            "items": [
+              {
+                "id": "timing.leave",
+                "text": "You can leave this page; it finishes on its own.",
+                "tone": "info"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "draft": {
+        "mode": "edit",
+        "groupId": "cg_b",
+        "name": "Studio row",
+        "hostIds": [
+          "h3"
+        ]
+      },
+      "change": {
+        "kind": "dissolve",
+        "groupId": "cg_b",
+        "name": "Studios",
+        "previousName": "Studios",
+        "hostIds": [],
+        "previousHostIds": [
+          "h3",
+          "h4",
+          "h5"
+        ],
+        "renamed": false,
+        "added": [],
+        "movedIn": [],
+        "removed": [
+          "h3",
+          "h4",
+          "h5"
+        ],
+        "unselected": [
+          "h4",
+          "h5"
+        ],
+        "donors": [],
+        "tooFewSites": true,
+        "empty": false
+      },
+      "declaration": {
+        "groups": [
+          {
+            "id": "cg_a",
+            "name": "Bakery family",
+            "hostIds": [
+              "h1",
+              "h2"
+            ]
+          }
+        ],
+        "editedIndex": null
+      },
+      "errors": {},
+      "review": {
+        "title": "Dissolve “Studios”",
+        "confirmLabel": "Dissolve group",
+        "sections": [
+          {
+            "id": "summary",
+            "heading": null,
+            "items": [
+              {
+                "id": "summary.too-few",
+                "text": "A consent group needs at least two sites. Removing Studio and Shop dissolves Studios.",
+                "tone": "warning"
+              }
+            ]
+          },
+          {
+            "id": "forms",
+            "heading": "Signup forms",
+            "items": [
+              {
+                "id": "forms.leave",
+                "text": "Cafe, Studio, and Shop will each send on their own again; their signup forms will stop naming Studios.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "consent",
+            "heading": "Who can be emailed",
+            "items": [
+              {
+                "id": "consent.kept",
+                "text": "Each site can still email the people who signed up to Studios while it was part of it.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "opt-outs",
+            "heading": "Opt-outs",
+            "items": [
+              {
+                "id": "opt-outs.dissolve",
+                "text": "Everyone who opted out on any of Studios’s sites stays opted out on every one of them (3 opt-outs copied, and 1 email frequency choice kept).",
+                "tone": "info"
+              },
+              {
+                "id": "opt-outs.pending",
+                "text": "3 people waiting to confirm on one of these sites will no longer hold the email of the sites it separates from.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "records",
+            "heading": "CRM records and access",
+            "items": [
+              {
+                "id": "records.copy",
+                "text": "Each site keeps a copy of the CRM record for the 1 person it met itself.",
+                "tone": "info"
+              },
+              {
+                "id": "records.figures",
+                "text": "Order totals for people who bought on more than one of these sites can’t be split and will be removed.",
+                "tone": "warning"
+              }
+            ]
+          },
+          {
+            "id": "other",
+            "heading": "Also",
+            "items": [
+              {
+                "id": "line.other.thing",
+                "text": "Something else.",
+                "tone": "warning"
+              },
+              {
+                "id": "line.unanswered",
+                "text": "Part of this change couldn’t be counted ahead of time. It still runs, and nobody who opted out starts getting email.",
+                "tone": "info"
+              },
+              {
+                "id": "discarded",
+                "text": "One saved consent group can’t be used — no name, too few or too many sites, or a site another group also claims — so nothing honors it today. This change removes it: cg_old.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "timing",
+            "heading": null,
+            "items": [
+              {
+                "id": "timing.estimate",
+                "text": "This will take a few minutes.",
+                "tone": "info"
+              },
+              {
+                "id": "timing.leave",
+                "text": "You can leave this page; it finishes on its own.",
+                "tone": "info"
+              }
+            ]
+          }
+        ]
+      },
+      "reviewNoPreview": {
+        "title": "Dissolve “Studios”",
+        "confirmLabel": "Dissolve group",
+        "sections": [
+          {
+            "id": "summary",
+            "heading": null,
+            "items": [
+              {
+                "id": "summary.too-few",
+                "text": "A consent group needs at least two sites. Removing Studio and Shop dissolves Studios.",
+                "tone": "warning"
+              }
+            ]
+          },
+          {
+            "id": "forms",
+            "heading": "Signup forms",
+            "items": [
+              {
+                "id": "forms.leave",
+                "text": "Cafe, Studio, and Shop will each send on their own again; their signup forms will stop naming Studios.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "consent",
+            "heading": "Who can be emailed",
+            "items": [
+              {
+                "id": "consent.kept",
+                "text": "Each site can still email the people who signed up to Studios while it was part of it.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "opt-outs",
+            "heading": "Opt-outs",
+            "items": [
+              {
+                "id": "opt-outs.dissolve",
+                "text": "Everyone who opted out on any of Studios’s sites stays opted out on every one of them.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "timing",
+            "heading": null,
+            "items": [
+              {
+                "id": "timing.leave",
+                "text": "You can leave this page; it finishes on its own.",
+                "tone": "info"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "draft": {
+        "mode": "dissolve",
+        "groupId": "cg_b",
+        "name": "",
+        "hostIds": []
+      },
+      "change": {
+        "kind": "dissolve",
+        "groupId": "cg_b",
+        "name": "Studios",
+        "previousName": "Studios",
+        "hostIds": [],
+        "previousHostIds": [
+          "h3",
+          "h4",
+          "h5"
+        ],
+        "renamed": false,
+        "added": [],
+        "movedIn": [],
+        "removed": [
+          "h3",
+          "h4",
+          "h5"
+        ],
+        "unselected": [
+          "h3",
+          "h4",
+          "h5"
+        ],
+        "donors": [],
+        "tooFewSites": false,
+        "empty": false
+      },
+      "declaration": {
+        "groups": [
+          {
+            "id": "cg_a",
+            "name": "Bakery family",
+            "hostIds": [
+              "h1",
+              "h2"
+            ]
+          }
+        ],
+        "editedIndex": null
+      },
+      "errors": {},
+      "review": {
+        "title": "Dissolve “Studios”",
+        "confirmLabel": "Dissolve group",
+        "sections": [
+          {
+            "id": "summary",
+            "heading": null,
+            "items": [
+              {
+                "id": "summary.dissolve",
+                "text": "Dissolve Studios.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "forms",
+            "heading": "Signup forms",
+            "items": [
+              {
+                "id": "forms.leave",
+                "text": "Cafe, Studio, and Shop will each send on their own again; their signup forms will stop naming Studios.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "consent",
+            "heading": "Who can be emailed",
+            "items": [
+              {
+                "id": "consent.kept",
+                "text": "Each site can still email the people who signed up to Studios while it was part of it.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "opt-outs",
+            "heading": "Opt-outs",
+            "items": [
+              {
+                "id": "opt-outs.dissolve",
+                "text": "Everyone who opted out on any of Studios’s sites stays opted out on every one of them (3 opt-outs copied, and 1 email frequency choice kept).",
+                "tone": "info"
+              },
+              {
+                "id": "opt-outs.pending",
+                "text": "3 people waiting to confirm on one of these sites will no longer hold the email of the sites it separates from.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "records",
+            "heading": "CRM records and access",
+            "items": [
+              {
+                "id": "records.copy",
+                "text": "Each site keeps a copy of the CRM record for the 1 person it met itself.",
+                "tone": "info"
+              },
+              {
+                "id": "records.figures",
+                "text": "Order totals for people who bought on more than one of these sites can’t be split and will be removed.",
+                "tone": "warning"
+              }
+            ]
+          },
+          {
+            "id": "other",
+            "heading": "Also",
+            "items": [
+              {
+                "id": "line.other.thing",
+                "text": "Something else.",
+                "tone": "warning"
+              },
+              {
+                "id": "line.unanswered",
+                "text": "Part of this change couldn’t be counted ahead of time. It still runs, and nobody who opted out starts getting email.",
+                "tone": "info"
+              },
+              {
+                "id": "discarded",
+                "text": "One saved consent group can’t be used — no name, too few or too many sites, or a site another group also claims — so nothing honors it today. This change removes it: cg_old.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "timing",
+            "heading": null,
+            "items": [
+              {
+                "id": "timing.estimate",
+                "text": "This will take a few minutes.",
+                "tone": "info"
+              },
+              {
+                "id": "timing.leave",
+                "text": "You can leave this page; it finishes on its own.",
+                "tone": "info"
+              }
+            ]
+          }
+        ]
+      },
+      "reviewNoPreview": {
+        "title": "Dissolve “Studios”",
+        "confirmLabel": "Dissolve group",
+        "sections": [
+          {
+            "id": "summary",
+            "heading": null,
+            "items": [
+              {
+                "id": "summary.dissolve",
+                "text": "Dissolve Studios.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "forms",
+            "heading": "Signup forms",
+            "items": [
+              {
+                "id": "forms.leave",
+                "text": "Cafe, Studio, and Shop will each send on their own again; their signup forms will stop naming Studios.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "consent",
+            "heading": "Who can be emailed",
+            "items": [
+              {
+                "id": "consent.kept",
+                "text": "Each site can still email the people who signed up to Studios while it was part of it.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "opt-outs",
+            "heading": "Opt-outs",
+            "items": [
+              {
+                "id": "opt-outs.dissolve",
+                "text": "Everyone who opted out on any of Studios’s sites stays opted out on every one of them.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "timing",
+            "heading": null,
+            "items": [
+              {
+                "id": "timing.leave",
+                "text": "You can leave this page; it finishes on its own.",
+                "tone": "info"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "draft": {
+        "mode": "edit",
+        "groupId": "cg_a",
+        "name": "Studios",
+        "hostIds": [
+          "h1"
+        ]
+      },
+      "change": {
+        "kind": "dissolve",
+        "groupId": "cg_a",
+        "name": "Bakery family",
+        "previousName": "Bakery family",
+        "hostIds": [],
+        "previousHostIds": [
+          "h1",
+          "h2"
+        ],
+        "renamed": false,
+        "added": [],
+        "movedIn": [],
+        "removed": [
+          "h1",
+          "h2"
+        ],
+        "unselected": [
+          "h2"
+        ],
+        "donors": [],
+        "tooFewSites": true,
+        "empty": false
+      },
+      "declaration": {
+        "groups": [
+          {
+            "id": "cg_b",
+            "name": "Studios",
+            "hostIds": [
+              "h3",
+              "h4",
+              "h5"
+            ]
+          }
+        ],
+        "editedIndex": null
+      },
+      "errors": {},
+      "review": {
+        "title": "Dissolve “Bakery family”",
+        "confirmLabel": "Dissolve group",
+        "sections": [
+          {
+            "id": "summary",
+            "heading": null,
+            "items": [
+              {
+                "id": "summary.too-few",
+                "text": "A consent group needs at least two sites. Removing Catering dissolves Bakery family.",
+                "tone": "warning"
+              }
+            ]
+          },
+          {
+            "id": "forms",
+            "heading": "Signup forms",
+            "items": [
+              {
+                "id": "forms.leave",
+                "text": "Bakery and Catering will each send on their own again; their signup forms will stop naming Bakery family.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "consent",
+            "heading": "Who can be emailed",
+            "items": [
+              {
+                "id": "consent.kept",
+                "text": "Each site can still email the people who signed up to Bakery family while it was part of it.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "opt-outs",
+            "heading": "Opt-outs",
+            "items": [
+              {
+                "id": "opt-outs.dissolve",
+                "text": "Everyone who opted out on any of Bakery family’s sites stays opted out on every one of them (3 opt-outs copied, and 1 email frequency choice kept).",
+                "tone": "info"
+              },
+              {
+                "id": "opt-outs.pending",
+                "text": "3 people waiting to confirm on one of these sites will no longer hold the email of the sites it separates from.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "records",
+            "heading": "CRM records and access",
+            "items": [
+              {
+                "id": "records.copy",
+                "text": "Each site keeps a copy of the CRM record for the 1 person it met itself.",
+                "tone": "info"
+              },
+              {
+                "id": "records.figures",
+                "text": "Order totals for people who bought on more than one of these sites can’t be split and will be removed.",
+                "tone": "warning"
+              }
+            ]
+          },
+          {
+            "id": "other",
+            "heading": "Also",
+            "items": [
+              {
+                "id": "line.other.thing",
+                "text": "Something else.",
+                "tone": "warning"
+              },
+              {
+                "id": "line.unanswered",
+                "text": "Part of this change couldn’t be counted ahead of time. It still runs, and nobody who opted out starts getting email.",
+                "tone": "info"
+              },
+              {
+                "id": "discarded",
+                "text": "One saved consent group can’t be used — no name, too few or too many sites, or a site another group also claims — so nothing honors it today. This change removes it: cg_old.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "timing",
+            "heading": null,
+            "items": [
+              {
+                "id": "timing.estimate",
+                "text": "This will take a few minutes.",
+                "tone": "info"
+              },
+              {
+                "id": "timing.leave",
+                "text": "You can leave this page; it finishes on its own.",
+                "tone": "info"
+              }
+            ]
+          }
+        ]
+      },
+      "reviewNoPreview": {
+        "title": "Dissolve “Bakery family”",
+        "confirmLabel": "Dissolve group",
+        "sections": [
+          {
+            "id": "summary",
+            "heading": null,
+            "items": [
+              {
+                "id": "summary.too-few",
+                "text": "A consent group needs at least two sites. Removing Catering dissolves Bakery family.",
+                "tone": "warning"
+              }
+            ]
+          },
+          {
+            "id": "forms",
+            "heading": "Signup forms",
+            "items": [
+              {
+                "id": "forms.leave",
+                "text": "Bakery and Catering will each send on their own again; their signup forms will stop naming Bakery family.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "consent",
+            "heading": "Who can be emailed",
+            "items": [
+              {
+                "id": "consent.kept",
+                "text": "Each site can still email the people who signed up to Bakery family while it was part of it.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "opt-outs",
+            "heading": "Opt-outs",
+            "items": [
+              {
+                "id": "opt-outs.dissolve",
+                "text": "Everyone who opted out on any of Bakery family’s sites stays opted out on every one of them.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "timing",
+            "heading": null,
+            "items": [
+              {
+                "id": "timing.leave",
+                "text": "You can leave this page; it finishes on its own.",
+                "tone": "info"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "draft": {
+        "mode": "edit",
+        "groupId": "cg_a",
+        "name": "Bakery group",
+        "hostIds": [
+          "h1",
+          "h2"
+        ]
+      },
+      "change": {
+        "kind": "edit",
+        "groupId": "cg_a",
+        "name": "Bakery group",
+        "previousName": "Bakery family",
+        "hostIds": [
+          "h1",
+          "h2"
+        ],
+        "previousHostIds": [
+          "h1",
+          "h2"
+        ],
+        "renamed": true,
+        "added": [],
+        "movedIn": [],
+        "removed": [],
+        "unselected": [],
+        "donors": [],
+        "tooFewSites": false,
+        "empty": false
+      },
+      "declaration": {
+        "groups": [
+          {
+            "id": "cg_b",
+            "name": "Studios",
+            "hostIds": [
+              "h3",
+              "h4",
+              "h5"
+            ]
+          },
+          {
+            "id": "cg_a",
+            "name": "Bakery group",
+            "hostIds": [
+              "h1",
+              "h2"
+            ]
+          }
+        ],
+        "editedIndex": 1
+      },
+      "errors": {},
+      "review": {
+        "title": "Change “Bakery family”",
+        "confirmLabel": "Rename group",
+        "sections": [
+          {
+            "id": "summary",
+            "heading": null,
+            "items": [
+              {
+                "id": "summary.rename",
+                "text": "Rename Bakery family to Bakery group.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "forms",
+            "heading": "Signup forms",
+            "items": [
+              {
+                "id": "forms.disclosure",
+                "text": "Signup forms on Bakery group’s sites will say: “You'll receive marketing email from Bakery group, which covers 2 sites.”",
+                "tone": "info"
+              },
+              {
+                "id": "forms.rename",
+                "text": "Signup forms and preference pages will show Bakery group from now on. People who already signed up saw Bakery family; their records keep it.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "other",
+            "heading": "Also",
+            "items": [
+              {
+                "id": "line.other.thing",
+                "text": "Something else.",
+                "tone": "warning"
+              },
+              {
+                "id": "line.unanswered",
+                "text": "Part of this change couldn’t be counted ahead of time. It still runs, and nobody who opted out starts getting email.",
+                "tone": "info"
+              },
+              {
+                "id": "discarded",
+                "text": "One saved consent group can’t be used — no name, too few or too many sites, or a site another group also claims — so nothing honors it today. This change removes it: cg_old.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "timing",
+            "heading": null,
+            "items": [
+              {
+                "id": "timing.estimate",
+                "text": "This will take a few minutes.",
+                "tone": "info"
+              },
+              {
+                "id": "timing.leave",
+                "text": "You can leave this page; it finishes on its own.",
+                "tone": "info"
+              }
+            ]
+          }
+        ]
+      },
+      "reviewNoPreview": {
+        "title": "Change “Bakery family”",
+        "confirmLabel": "Rename group",
+        "sections": [
+          {
+            "id": "summary",
+            "heading": null,
+            "items": [
+              {
+                "id": "summary.rename",
+                "text": "Rename Bakery family to Bakery group.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "forms",
+            "heading": "Signup forms",
+            "items": [
+              {
+                "id": "forms.disclosure",
+                "text": "Signup forms on Bakery group’s sites will say: “You'll receive marketing email from Bakery group, which covers 2 sites.”",
+                "tone": "info"
+              },
+              {
+                "id": "forms.rename",
+                "text": "Signup forms and preference pages will show Bakery group from now on. People who already signed up saw Bakery family; their records keep it.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "timing",
+            "heading": null,
+            "items": [
+              {
+                "id": "timing.leave",
+                "text": "You can leave this page; it finishes on its own.",
+                "tone": "info"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "draft": {
+        "mode": "edit",
+        "groupId": "cg_a",
+        "name": "Bakery family",
+        "hostIds": [
+          "h1",
+          "h3"
+        ]
+      },
+      "change": {
+        "kind": "edit",
+        "groupId": "cg_a",
+        "name": "Bakery family",
+        "previousName": "Bakery family",
+        "hostIds": [
+          "h1",
+          "h3"
+        ],
+        "previousHostIds": [
+          "h1",
+          "h2"
+        ],
+        "renamed": false,
+        "added": [],
+        "movedIn": [
+          {
+            "hostId": "h3",
+            "fromGroupId": "cg_b",
+            "fromName": "Studios"
+          }
+        ],
+        "removed": [
+          "h2"
+        ],
+        "unselected": [
+          "h2"
+        ],
+        "donors": [
+          {
+            "groupId": "cg_b",
+            "name": "Studios",
+            "losing": [
+              "h3"
+            ],
+            "remaining": [
+              "h4",
+              "h5"
+            ],
+            "dissolves": false,
+            "absorbed": false
+          }
+        ],
+        "tooFewSites": false,
+        "empty": false
+      },
+      "declaration": {
+        "groups": [
+          {
+            "id": "cg_b",
+            "name": "Studios",
+            "hostIds": [
+              "h4",
+              "h5"
+            ]
+          },
+          {
+            "id": "cg_a",
+            "name": "Bakery family",
+            "hostIds": [
+              "h1",
+              "h3"
+            ]
+          }
+        ],
+        "editedIndex": 1
+      },
+      "errors": {},
+      "review": {
+        "title": "Change “Bakery family”",
+        "confirmLabel": "Apply changes",
+        "sections": [
+          {
+            "id": "summary",
+            "heading": null,
+            "items": [
+              {
+                "id": "summary.move.h3",
+                "text": "Move Cafe from Studios to Bakery family.",
+                "tone": "info"
+              },
+              {
+                "id": "summary.remove",
+                "text": "Remove Catering from Bakery family.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "forms",
+            "heading": "Signup forms",
+            "items": [
+              {
+                "id": "forms.disclosure",
+                "text": "Signup forms on Bakery family’s sites will say: “You'll receive marketing email from Bakery family, which covers 2 sites.”",
+                "tone": "info"
+              },
+              {
+                "id": "forms.surfaces",
+                "text": "Only signup forms and newsletter signups show this name for now. Anywhere else someone signs up, their consent is recorded for the one site they used.",
+                "tone": "info"
+              },
+              {
+                "id": "forms.leave",
+                "text": "Catering will send on its own again; its signup forms will stop naming Bakery family.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "consent",
+            "heading": "Who can be emailed",
+            "items": [
+              {
+                "id": "consent.forward",
+                "text": "People who signed up before now keep what they agreed to: nobody who signed up on Cafe is shared with Bakery family’s other sites, or the other way around. Only people who sign up after this change, on a form that shows this name, are.",
+                "tone": "info"
+              },
+              {
+                "id": "consent.kept.cg_b",
+                "text": "Cafe can still email the people who signed up to Studios while it was part of it.",
+                "tone": "info"
+              },
+              {
+                "id": "consent.kept",
+                "text": "Catering can still email the people who signed up to Bakery family while it was part of it.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "opt-outs",
+            "heading": "Opt-outs",
+            "items": [
+              {
+                "id": "opt-outs.inherit",
+                "text": "Anyone who unsubscribed from, opted out on, or declined email from any of these sites will stop getting marketing email from all of them (1,234 opt-outs on record).",
+                "tone": "info"
+              },
+              {
+                "id": "opt-outs.confirmation",
+                "text": "A confirmation one site is waiting for will hold the other sites’ email on that topic.",
+                "tone": "info"
+              },
+              {
+                "id": "opt-outs.leave",
+                "text": "Everyone who opted out on any of Bakery family’s sites stays opted out on Catering, and everyone who opted out on Catering stays opted out on Bakery family’s other sites.",
+                "tone": "info"
+              },
+              {
+                "id": "opt-outs.donor.cg_b",
+                "text": "Everyone who opted out on any of Studios’s sites stays opted out on Cafe, and everyone who opted out on Cafe stays opted out on Studio and Shop.",
+                "tone": "info"
+              },
+              {
+                "id": "opt-outs.total",
+                "text": "In all: 3 opt-outs copied, and 1 email frequency choice kept.",
+                "tone": "info"
+              },
+              {
+                "id": "opt-outs.pending",
+                "text": "3 people waiting to confirm on one of these sites will no longer hold the email of the sites it separates from.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "records",
+            "heading": "CRM records and access",
+            "items": [
+              {
+                "id": "records.combine",
+                "text": "The CRM records these sites keep about the same person will be combined into one record, visible to everyone who works on any of these sites. Where two records disagree about one value, such as the owner or stage, Bakery family’s record is kept. This combines records for 5 people.",
+                "tone": "info"
+              },
+              {
+                "id": "records.copy",
+                "text": "Catering keeps a copy of the CRM record for the 1 person it met itself. Bakery family keeps its records, including order totals for people who also bought elsewhere.",
+                "tone": "info"
+              },
+              {
+                "id": "records.partial-access",
+                "text": "2 team members can open only some of these sites. They’ll keep seeing only those sites’ records.",
+                "tone": "info"
+              },
+              {
+                "id": "records.forward",
+                "text": "Market will be able to email people these sites captured before January 1, 2026 without a recorded opt-in.",
+                "tone": "warning"
+              }
+            ]
+          },
+          {
+            "id": "other",
+            "heading": "Also",
+            "items": [
+              {
+                "id": "line.other.thing",
+                "text": "Something else.",
+                "tone": "warning"
+              },
+              {
+                "id": "line.unanswered",
+                "text": "Part of this change couldn’t be counted ahead of time. It still runs, and nobody who opted out starts getting email.",
+                "tone": "info"
+              },
+              {
+                "id": "discarded",
+                "text": "One saved consent group can’t be used — no name, too few or too many sites, or a site another group also claims — so nothing honors it today. This change removes it: cg_old.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "timing",
+            "heading": null,
+            "items": [
+              {
+                "id": "timing.estimate",
+                "text": "This will take a few minutes.",
+                "tone": "info"
+              },
+              {
+                "id": "timing.leave",
+                "text": "You can leave this page; it finishes on its own.",
+                "tone": "info"
+              }
+            ]
+          }
+        ]
+      },
+      "reviewNoPreview": {
+        "title": "Change “Bakery family”",
+        "confirmLabel": "Apply changes",
+        "sections": [
+          {
+            "id": "summary",
+            "heading": null,
+            "items": [
+              {
+                "id": "summary.move.h3",
+                "text": "Move Cafe from Studios to Bakery family.",
+                "tone": "info"
+              },
+              {
+                "id": "summary.remove",
+                "text": "Remove Catering from Bakery family.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "forms",
+            "heading": "Signup forms",
+            "items": [
+              {
+                "id": "forms.disclosure",
+                "text": "Signup forms on Bakery family’s sites will say: “You'll receive marketing email from Bakery family, which covers 2 sites.”",
+                "tone": "info"
+              },
+              {
+                "id": "forms.leave",
+                "text": "Catering will send on its own again; its signup forms will stop naming Bakery family.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "consent",
+            "heading": "Who can be emailed",
+            "items": [
+              {
+                "id": "consent.forward",
+                "text": "People who signed up before now keep what they agreed to: nobody who signed up on Cafe is shared with Bakery family’s other sites, or the other way around. Only people who sign up after this change, on a form that shows this name, are.",
+                "tone": "info"
+              },
+              {
+                "id": "consent.kept.cg_b",
+                "text": "Cafe can still email the people who signed up to Studios while it was part of it.",
+                "tone": "info"
+              },
+              {
+                "id": "consent.kept",
+                "text": "Catering can still email the people who signed up to Bakery family while it was part of it.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "opt-outs",
+            "heading": "Opt-outs",
+            "items": [
+              {
+                "id": "opt-outs.inherit",
+                "text": "Anyone who unsubscribed from, opted out on, or declined email from any of these sites will stop getting marketing email from all of them.",
+                "tone": "info"
+              },
+              {
+                "id": "opt-outs.leave",
+                "text": "Everyone who opted out on any of Bakery family’s sites stays opted out on Catering, and everyone who opted out on Catering stays opted out on Bakery family’s other sites.",
+                "tone": "info"
+              },
+              {
+                "id": "opt-outs.donor.cg_b",
+                "text": "Everyone who opted out on any of Studios’s sites stays opted out on Cafe, and everyone who opted out on Cafe stays opted out on Studio and Shop.",
+                "tone": "info"
+              }
+            ]
+          },
+          {
+            "id": "timing",
+            "heading": null,
+            "items": [
+              {
+                "id": "timing.leave",
+                "text": "You can leave this page; it finishes on its own.",
+                "tone": "info"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "failures": [
+    {
+      "status": 400,
+      "body": {
+        "errors": [
+          {
+            "code": "site-in-two-groups",
+            "groupIndex": 1,
+            "hostId": "h1"
+          }
+        ]
+      },
+      "action": "apply",
+      "failure": {
+        "kind": "invalid",
+        "message": "A site can be in only one consent group.",
+        "errors": [
+          {
+            "code": "site-in-two-groups",
+            "groupIndex": 1,
+            "hostId": "h1"
+          }
+        ]
+      }
+    },
+    {
+      "status": 400,
+      "body": {
+        "error": "Bad"
+      },
+      "action": "preview",
+      "failure": {
+        "kind": "invalid",
+        "message": "Bad",
+        "errors": []
+      }
+    },
+    {
+      "status": 409,
+      "body": {
+        "current": {
+          "cg_a": {
+            "name": "X",
+            "hostIds": [
+              "h1",
+              "h2"
+            ]
+          }
+        }
+      },
+      "action": "apply",
+      "failure": {
+        "kind": "stale",
+        "message": "Someone else changed consent groups while you were editing.",
+        "current": {
+          "cg_a": {
+            "name": "X",
+            "hostIds": [
+              "h1",
+              "h2"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "status": 409,
+      "body": {
+        "changeId": "c1"
+      },
+      "action": "apply",
+      "failure": {
+        "kind": "in-flight",
+        "message": "Finishing the last change. You can make another once it’s done.",
+        "changeId": "c1"
+      }
+    },
+    {
+      "status": 409,
+      "body": {},
+      "action": "cancel",
+      "failure": {
+        "kind": "took-effect",
+        "message": "This change already took effect, so it can’t be stopped now. It will finish on its own."
+      }
+    },
+    {
+      "status": 403,
+      "body": {
+        "reason": "email-unverified"
+      },
+      "action": "apply",
+      "failure": {
+        "kind": "refused",
+        "status": 403,
+        "message": "Verify your email address to change consent groups."
+      }
+    },
+    {
+      "status": 403,
+      "body": {},
+      "action": "apply",
+      "failure": {
+        "kind": "refused",
+        "status": 403,
+        "message": "You don’t have permission to change consent groups."
+      }
+    },
+    {
+      "status": 401,
+      "body": {},
+      "action": "apply",
+      "failure": {
+        "kind": "refused",
+        "status": 401,
+        "message": "Your session has ended. Sign in again to change consent groups."
+      }
+    },
+    {
+      "status": 500,
+      "body": null,
+      "action": "apply",
+      "failure": {
+        "kind": "refused",
+        "status": 500,
+        "message": "Something went wrong. Try again in a moment."
+      }
+    }
+  ]
+}

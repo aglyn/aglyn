@@ -78,6 +78,7 @@ const firestore = {} as never
 
 type Row = { id: string; orgId?: string; role?: string }
 const rowSnap = (rows: Row[]) => ({
+  metadata: { fromCache: false },
   empty: rows.length === 0,
   docs: rows.map(({ id, ...rest }) => ({
     id,
@@ -199,7 +200,9 @@ describe('useOrgHosts (AGL-813 / AGL-827 / AGL-929 / AGL-1190)', () => {
   })
 
   it('heals an empty live result the backend disagrees with (AGL-827)', async () => {
-    mockGetDocsFromServer.mockResolvedValue(rowSnap([{ id: 'h1', orgId: 'org1' }]))
+    mockGetDocsFromServer.mockResolvedValue(
+      rowSnap([{ id: 'h1', orgId: 'org1' }]),
+    )
     const { result } = renderHook(() => useOrgHosts(firestore, 'u1', 'org1'))
     emitMemberships([])
 
@@ -308,7 +311,12 @@ describe('useOrgHosts (AGL-813 / AGL-827 / AGL-929 / AGL-1190)', () => {
         {
           field: 'memberRoles.u1',
           op: 'in',
-          value: expect.arrayContaining(['admin', 'editor', 'author', 'viewer']),
+          value: expect.arrayContaining([
+            'admin',
+            'editor',
+            'author',
+            'viewer',
+          ]),
         },
       ])
     })

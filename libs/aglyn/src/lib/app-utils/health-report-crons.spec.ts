@@ -367,39 +367,31 @@ describe('cronJobsHealth', () => {
     expect(pastGrace['report-usage'].ok).toBe(false)
   })
 
-  it('holds the Site Care reconciliation green through GitHub dispatch lag and red on a dropped day (AGL-4030)', () => {
+  it('watches the Site Care reconciliation on Cloud Scheduler with the daily ninety-minute grace', () => {
     /*
-     * The lateness is MEASURED, not assumed: from 2026-10-20 every 14:15Z
-     * fire landed 3h10m to 4h20m late, and this workflow's worst dispatch so
-     * far is 9h22m (a Monday). Both must read green, or the row is a false
-     * red on an ordinary day. A whole missed day must read red, or the row
-     * watches nothing.
+     * GitHub fired the 14:15Z entry seven to eleven hours late every day
+     * from 2026-11-16 and dropped 2026-11-30, so it moved to Cloud Scheduler
+     * (`consoleSiteCareReconcile`). A run that has not beaten ninety minutes
+     * after its fire is a dead job there, as for every other daily row.
      */
     const job = SCHEDULED_JOBS.find((entry) => entry.id === 'site-care-reconcile')
     expect(job).toBeDefined()
     expect(job!.cron).toBe('15 14 * * *')
-    expect(job!.runner).toBe('github-actions')
-    const yesterdaysBeat = Date.parse('2026-10-22T18:30:00.000Z')
+    expect(job!.runner).toBe('cloud-scheduler')
+    expect(job!.graceMinutes).toBe(90)
+    const yesterdaysBeat = Date.parse('2026-10-22T14:15:30.000Z')
     const todaysFire = Date.parse('2026-10-23T14:15:00.000Z')
-    const at = (now: number, graceMinutes = job!.graceMinutes) =>
+    const at = (now: number) =>
       cronJobsHealth(
         [{ jobId: 'site-care-reconcile', atMs: yesterdaysBeat }],
         WATCHING_SINCE,
         3,
         now,
-        [{ ...job!, graceMinutes }],
+        [job!],
       )['site-care-reconcile']
 
-    // Today's run not yet dispatched, 4h30m and 9h22m after its fire: green.
-    expect(at(todaysFire + 270 * MINUTE).ok).toBe(true)
-    expect(at(todaysFire + 562 * MINUTE).ok).toBe(true)
-    // The six-hour grace the daily GitHub rows used to carry reds the 9h22m
-    // case on identical input — the reason this row carries twelve.
-    expect(at(todaysFire + 562 * MINUTE, 360).ok).toBe(false)
-
-    // Today's fire dropped entirely: green up to the grace, red past it.
-    expect(at(todaysFire + (job!.graceMinutes - 1) * MINUTE).ok).toBe(true)
-    const dropped = at(todaysFire + (job!.graceMinutes + 1) * MINUTE)
+    expect(at(todaysFire + 89 * MINUTE).ok).toBe(true)
+    const dropped = at(todaysFire + 91 * MINUTE)
     expect(dropped.ok).toBe(false)
     expect(dropped.code).toBe('job-silent')
     expect(dropped.dueAt).toBe('2026-10-23T14:15:00.000Z')

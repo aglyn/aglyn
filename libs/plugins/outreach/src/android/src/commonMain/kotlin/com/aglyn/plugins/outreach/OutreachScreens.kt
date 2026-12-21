@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import com.aglyn.contracts.Contracts
 import com.aglyn.core.FilterOp
 import com.aglyn.core.FirestoreFilter
@@ -69,6 +70,13 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import com.aglyn.core.sendLinkReport
+import com.aglyn.core.percent
+import com.aglyn.core.SendRate
+import com.aglyn.core.LinkReport
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import com.aglyn.core.grouped
 
 /** Whether the console would show the Outreach tab to this member: null while it is still reading. */
 @Composable
@@ -168,6 +176,8 @@ fun SequenceDetail(context: NativePluginContext, api: OutreachApi, sequenceId: S
   val scope = rememberCoroutineScope()
   val doc by remember(sequenceId) { context.firestore.observeDoc("orgs/${api.orgId}/outreachSequences/$sequenceId") }.collectAsState(Live.Loading)
   val enrollments = remember(sequenceId) { LiveQueryList(context.firestore, scope, 25, ::enrollmentRowOf) }
+  // The sequence's link rollup (`reports/links`), one document whatever its size; absent until a click is counted.
+  val links by remember(sequenceId) { context.firestore.observeDoc("orgs/${api.orgId}/outreachSequences/$sequenceId/reports/links") }.collectAsState(Live.Loading)
   var editing by remember { mutableStateOf(false) }
   var enrolling by remember { mutableStateOf(false) }
   var confirm by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -183,14 +193,6 @@ fun SequenceDetail(context: NativePluginContext, api: OutreachApi, sequenceId: S
     return
   }
   val row = (value as? Live.Ready)?.value?.let(::sequenceRowOf) ?: return
-  fun act(enrollmentId: String, action: String) = Busy().run(scope) {
-    try {
-      api.enrollmentAction(enrollmentId, action)
-    } catch (failure: Exception) {
-      if (failure is kotlinx.coroutines.CancellationException) throw failure
-      notice = problemMessage(failure) to StatusTone.ERROR
-    }
-  }
   val now = remember { nowMillis() }
   Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(space(2f)), verticalArrangement = Arrangement.spacedBy(space(2f))) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -217,25 +219,31 @@ fun SequenceDetail(context: NativePluginContext, api: OutreachApi, sequenceId: S
         )
       }
     }
+    @Suppress("UNCHECKED_CAST")
+    val settings = row.data["settings"] as? Map<String, Any?>
+    @Suppress("UNCHECKED_CAST")
+    SequenceResults(
+      report = outreachSequenceReport(row.data["stats"] as? Map<String, Any?>, settings?.get("trackClicks") == true, settings?.get("countOpens") == true),
+      links = sendLinkReport((links as? Live.Ready)?.value?.data),
+      linksFailed = links is Live.Failed,
+      timeZone = mailboxes.firstOrNull { it.id == row.mailboxId }?.timeZone,
+    )
     SectionCard("Enrollments") {
       val rows = (enrollments.rows as? Live.Ready)?.value.orEmpty()
       if (rows.isEmpty()) Text("Nobody is enrolled yet.", style = MaterialTheme.typography.bodyMedium)
+      // Each person opens their own page (AGL-4305), where Pause, Resume, Stop and Mark do-not-contact are, the last two
+      // asking first as the console does.
       for (enrollment in rows) {
         AglynListItem(
           title = enrollment.name,
-          supporting = listOfNotNull(enrollment.email.ifEmpty { null }, "step ${enrollment.stepIndex + 1}", enrollment.nextDueAtMs?.let { "next ${relativeTime(it, now)}" }, enrollment.stopReason).joinToString(" · "),
+          supporting = listOfNotNull(
+            enrollment.email.ifEmpty { null }, "step ${enrollment.stepIndex + 1}", enrollment.nextDueAtMs?.let { "next ${relativeTime(it, now)}" },
+            enrollment.stopReason?.let { ENROLLMENT_STOP_REASON_LABELS[it] ?: it },
+          ).joinToString(" · "),
           icon = AglynIcons.named("person"),
-          trailing = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              StatusChip(ENROLLMENT_STATUS_LABELS[enrollment.status] ?: enrollment.status, StatusTone.NEUTRAL)
-              OverflowMenu(buildList {
-                if (enrollment.status == "active") add(MenuAction("pause", "Pause") { act(enrollment.id, "pause") })
-                if (enrollment.status == "paused") add(MenuAction("resume", "Resume") { act(enrollment.id, "resume") })
-                if (enrollment.status in listOf("active", "paused")) add(MenuAction("stop", "Stop", destructive = true) { act(enrollment.id, "stop") })
-                add(MenuAction("do-not-contact", "Do not contact", destructive = true) { act(enrollment.id, "do_not_contact") })
-              })
-            }
-          },
+          trailing = { StatusChip(ENROLLMENT_STATUS_LABELS[enrollment.status] ?: enrollment.status, StatusTone.NEUTRAL) },
+          onClick = { context.navigate(OUTREACH_ENROLLMENT_SCREEN, mapOf("sequence" to sequenceId, "enrollment" to enrollment.id)) },
+          modifier = Modifier.testTag("enrollment-${enrollment.id}"),
         )
       }
     }
@@ -540,5 +548,299 @@ fun ComplianceSection(context: NativePluginContext, api: OutreachApi) {
         TextButton(onClick = { val d = newLink.trim(); newLink = ""; run("Set up. Add the records it lists at your DNS provider.") { api.linkDomain("set-up", d); loadLinks() } }, enabled = newLink.isNotBlank()) { Text("Set up") }
       }
     }
+  }
+}
+
+/**
+ * What a sequence measured (`OutreachSequenceReportCard`): its figures, each rate with the people it was taken over, the
+ * sentences saying what each figure is not, and the links followed.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SequenceResults(report: OutreachSequenceReport, links: LinkReport, linksFailed: Boolean, timeZone: String?) {
+  fun count(value: Double) = grouped(value.toLong())
+  fun rateValue(rate: SendRate?) = percent(rate)
+  fun rateHint(rate: SendRate?) = rate?.let { "${count(it.numerator)} of ${count(it.denominator)} ${it.denominatorLabel}" }
+  SectionCard("Results", Modifier.testTag("sequence-results")) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(space(3f)), verticalArrangement = Arrangement.spacedBy(space(2f))) {
+      ResultFigure("Emails sent", count(report.sent))
+      ResultFigure("People emailed", report.people?.let(::count) ?: "—", if (report.people == null) "Not counted for this sequence" else null)
+      // Opens, only for a sequence whose emails have carried the tracking image (AGL-3395).
+      if (report.openTracked) {
+        ResultFigure("Opened", count(report.uniqueOpens), if (report.opens == report.uniqueOpens) null else "${count(report.opens)} opens in all")
+        if (report.opensUnmeasured) {
+          ResultFigure("Open rate", "Unmeasured", "Only machines fetched the image")
+        } else {
+          ResultFigure("Open rate", rateValue(report.openRate), rateHint(report.openRate))
+        }
+        if (report.machineOpens > 0) {
+          ResultFigure(
+            "Machine opens",
+            count(report.machineOpens),
+            if (report.proxyOpens > 0) "Not in the rate · ${count(report.proxyOpens)} by mail proxies" else "Not in the rate",
+          )
+        }
+      }
+      ResultFigure("Clicked", count(report.uniqueClicks), if (report.clicks == report.uniqueClicks) null else "${count(report.clicks)} clicks in all")
+      ResultFigure("Click rate", rateValue(report.clickRate), rateHint(report.clickRate))
+      if (report.machineClicks > 0) ResultFigure("Scanner clicks", count(report.machineClicks), "Not in the rate")
+    }
+    report.lastOpenAtMs?.let {
+      Text("Last open ${formatOutreachTime(it, timeZone)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    report.lastClickAtMs?.let {
+      Text("Last click ${formatOutreachTime(it, timeZone)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    for (caveat in report.caveats) NoticeBanner(caveat.message, StatusTone.INFO)
+    if (linksFailed) {
+      NoticeBanner("The link report could not be loaded.", StatusTone.WARNING)
+    } else if (links.rows.isNotEmpty()) {
+      Text("Links followed", style = MaterialTheme.typography.titleSmall)
+      for (link in links.rows) PropertyRow(link.url, grouped(link.clicks))
+      Text(
+        "Two links to the same page are counted as one destination, whatever tracking parameters follow the address." +
+          if (links.truncated) " ${grouped(links.overflowClicks)} more clicks went to destinations past the ones listed." else "",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+  }
+}
+
+/** One figure, with what it counts under it (`OutreachFigure`). */
+@Composable
+private fun ResultFigure(label: String, value: String, hint: String? = null) {
+  Column {
+    Text(value, style = MaterialTheme.typography.headlineSmall)
+    Text(label, style = MaterialTheme.typography.bodyMedium)
+    if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  }
+}
+
+/*---------- one person in a sequence (`enrollment-detail.tsx`, AGL-4305) ----------*/
+
+/** `/outreach/sequences/{id}/enrollments/{eid}` on its own, behind the same three gates as the hub. */
+@Composable
+fun OutreachEnrollmentScreen(context: NativePluginContext, sequenceId: String, enrollmentId: String) {
+  val orgId = context.orgId ?: return
+  val api = remember(orgId, context.api) { OutreachApi(context.api, orgId) }
+  when (rememberOutreachOpen(context)) {
+    null -> SkeletonList(rows = 6, modifier = Modifier.padding(space(2f)))
+    false -> EmptyState("Not available", body = "This workspace does not have this area.", icon = AglynIcons.named("lock"))
+    true -> EnrollmentDetail(context, api, sequenceId, enrollmentId)
+  }
+}
+
+/**
+ * One person in a sequence: where they are, what they did (the Activity timeline), and Reply in thread, Curate next step,
+ * Pause, Resume, Stop or Mark do-not-contact (the last two asking first, with a Why), as the console's enrollment page.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun EnrollmentDetail(context: NativePluginContext, api: OutreachApi, sequenceId: String, enrollmentId: String) {
+  val scope = rememberCoroutineScope()
+  val enrollmentDoc by remember(enrollmentId) { context.firestore.observeDoc("orgs/${api.orgId}/outreachEnrollments/$enrollmentId") }.collectAsState(Live.Loading)
+  val sequenceDoc by remember(sequenceId) { context.firestore.observeDoc("orgs/${api.orgId}/outreachSequences/$sequenceId") }.collectAsState(Live.Loading)
+  var confirming by remember { mutableStateOf<String?>(null) }
+  var why by remember { mutableStateOf("") }
+  var notice by remember { mutableStateOf<Pair<String, StatusTone>?>(null) }
+  var detailsOpen by remember { mutableStateOf(false) }
+  var replying by remember { mutableStateOf(false) }
+  var curating by remember { mutableStateOf(false) }
+  val busy = remember { Busy() }
+  val members = rememberMemberNames(context, api.orgId)
+  fun memberName(uid: String) = members[uid] ?: "a member"
+  // The mail gateway in front of their domain: the timeline's bounce line and the Mail gateway detail.
+  var gatewayUnread by remember(enrollmentId) { mutableStateOf("Looking it up…") }
+  val gateway by produceState<JsonObject?>(null, enrollmentId) {
+    value = try {
+      api.enrollmentGateway(enrollmentId)
+    } catch (failure: Exception) {
+      if (failure is kotlinx.coroutines.CancellationException) throw failure
+      gatewayUnread = if (problemMessage(failure).contains("permission", ignoreCase = true)) "Your role cannot look it up" else "Could not be looked up"
+      null
+    }
+  }
+  if (enrollmentDoc is Live.Loading || sequenceDoc is Live.Loading) {
+    SkeletonList(rows = 6, modifier = Modifier.padding(space(2f)))
+    return
+  }
+  val doc = (enrollmentDoc as? Live.Ready)?.value
+  val seqDoc = (sequenceDoc as? Live.Ready)?.value
+  if (doc == null || seqDoc == null || doc.data["sequenceId"] != sequenceId) {
+    EmptyState(
+      "This person isn’t in this sequence", body = "They may have been removed from the workspace, or the link names a different sequence.",
+      icon = AglynIcons.named("person_off"),
+    )
+    return
+  }
+  val person = EnrollmentDetailModel(doc.id, doc.data)
+  val seq = sequenceRowOf(seqDoc)
+  val mailboxId = person.mailboxId ?: seq.mailboxId
+  val mailboxLive by remember(mailboxId) {
+    if (mailboxId.isNullOrEmpty()) kotlinx.coroutines.flow.flowOf(Live.Ready(null)) else context.firestore.observeDoc("orgs/${api.orgId}/outreachMailboxes/$mailboxId")
+  }.collectAsState(Live.Loading)
+  val mailbox = (mailboxLive as? Live.Ready)?.value
+  val timeZone = mailbox?.data?.get("timezone") as? String
+  fun time(ms: Double?) = formatOutreachTime(ms, timeZone)
+  val figures = person.figures
+  @Suppress("UNCHECKED_CAST") val settings = seq.data["settings"] as? Map<String, Any?>
+  @Suppress("UNCHECKED_CAST") val stats = seq.data["stats"] as? Map<String, Any?>
+  val trackClicks = settings?.get("trackClicks") == true || stats?.get("clickTracked") == true
+  val countOpens = settings?.get("countOpens") == true || stats?.get("openTracked") == true || figures.opens > 0 || figures.machineOpens > 0
+  val notTracked = if (!trackClicks && figures.clicks == 0 && figures.scannerClicks == 0) "Not tracked" else null
+  fun dash(value: Int) = if (value > 0) grouped(value.toLong()) else "—"
+  fun act(action: String, detail: String?) = busy.run(scope) {
+    try {
+      val (changed, others) = api.enrollmentAction(enrollmentId, action, detail)
+      notice = enrollmentActionDone(action, changed, others) to StatusTone.SUCCESS
+    } catch (failure: Exception) {
+      if (failure is kotlinx.coroutines.CancellationException) throw failure
+      notice = problemMessage(failure) to StatusTone.ERROR
+    }
+  }
+  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(space(2f)), verticalArrangement = Arrangement.spacedBy(space(2f))) {
+    Column {
+      Text(person.name, style = MaterialTheme.typography.titleLarge)
+      Text("${if (person.contactName != null) "${person.email} · " else ""}In ${seq.name}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    notice?.let { NoticeBanner(it.first, it.second) }
+    SectionCard("Enrollment") {
+      FlowRow(Modifier.testTag("enrollment-chips"), horizontalArrangement = Arrangement.spacedBy(space(1f)), verticalArrangement = Arrangement.spacedBy(space(1f))) {
+        StatusChip(if (person.target == "lead") "Lead" else "Contact", StatusTone.NEUTRAL)
+        StatusChip(
+          ENROLLMENT_STATUS_LABELS[person.status] ?: person.status,
+          when (person.status) { "active" -> StatusTone.SUCCESS; "paused" -> StatusTone.WARNING; else -> StatusTone.NEUTRAL },
+        )
+        StatusChip(person.currentStepLabel(seq.steps), StatusTone.NEUTRAL)
+        if (person.curated) StatusChip("Curated", StatusTone.SUCCESS)
+        if (person.open && person.nextDueAtMs != null) StatusChip("Next send ${time(person.nextDueAtMs)}", StatusTone.NEUTRAL)
+      }
+      if (person.held) {
+        NoticeBanner(person.stopDetail ?: "Their mail gateway refused this sender, so the next email is held. Resume to send it anyway.", StatusTone.WARNING)
+      }
+      if (figures.anything) {
+        FlowRow(Modifier.testTag("enrollment-figures"), horizontalArrangement = Arrangement.spacedBy(space(1f)), verticalArrangement = Arrangement.spacedBy(space(1f))) {
+          val tile = Modifier
+          com.aglyn.ui.StatTile("Emails sent", dash(figures.emailsSent), tile)
+          if (countOpens) com.aglyn.ui.StatTile("Opens", dash(figures.opens), tile, if (figures.machineOpens > 0) "${grouped(figures.machineOpens.toLong())} by machines, not counted" else null)
+          com.aglyn.ui.StatTile("Clicks", dash(figures.clicks), tile, notTracked)
+          com.aglyn.ui.StatTile(
+            "Links followed", if (figures.linksFollowed > 0) "${figures.linksFollowed}${if (figures.linksAtLeast) "+" else ""}" else "—", tile,
+            notTracked ?: if (figures.linksAtLeast && figures.linksFollowed > 0) "Earlier clicks kept the last link only" else null,
+          )
+          com.aglyn.ui.StatTile("Scanner clicks", dash(figures.scannerClicks), tile, notTracked ?: "Not counted")
+          com.aglyn.ui.StatTile("Replies", dash(figures.replies), tile)
+          if (figures.answers > 0) com.aglyn.ui.StatTile("Answers sent", dash(figures.answers), tile)
+        }
+      } else {
+        Text(
+          if (person.status == "active" && person.nextDueAtMs != null) "Nothing yet — step ${person.stepIndex + 1} sends ${time(person.nextDueAtMs)}." else "Nothing yet.",
+          style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      val actions = enrollmentActions(doc.data, seq.steps)
+      val primary = enrollmentPrimaryAction(actions)
+      fun choose(action: String) {
+        when {
+          action == "reply" -> replying = true
+          action == "curate" -> curating = true
+          ENROLLMENT_ACTION_CONFIRMS[action] != null -> {
+            why = ""
+            confirming = action
+          }
+          else -> act(action, null)
+        }
+      }
+      if (actions.isNotEmpty()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(space(1f)), verticalAlignment = Alignment.CenterVertically) {
+          primary?.let { action ->
+            val label = if (person.held && action == "resume") "Resume and send" else ENROLLMENT_ACTION_LABELS[action] ?: action
+            Button(onClick = { choose(action) }, enabled = !busy.busy, modifier = Modifier.testTag("enrollment-$action")) { Text(label) }
+          }
+          OverflowMenu(
+            actions.filter { it != primary }.map { action ->
+              MenuAction(action, ENROLLMENT_ACTION_LABELS[action] ?: action, destructive = action == "stop" || action == "do_not_contact", enabled = !busy.busy) { choose(action) }
+            },
+            boxed = true, boxSize = 36.dp,
+          )
+        }
+      }
+    }
+    EnrollmentActivity(
+      context, api, enrollmentId, doc.data, seq.steps, timeZone, mailbox?.data, ::memberName,
+      (gateway?.get("intel") as? JsonObject)?.get("gateway")?.let { (it as? JsonPrimitive)?.contentOrNull },
+    )
+    SectionCard("Details") {
+      TextButton(onClick = { detailsOpen = !detailsOpen }, modifier = Modifier.testTag("enrollment-details")) { Text(if (detailsOpen) "Hide" else "Show") }
+      if (detailsOpen) {
+        PropertyRow("Personal line", person.personalLine ?: "—")
+        PropertyRow("Enrolled as", if (person.target == "lead") "Lead" else if (person.data["leadId"] is String) "Contact, converted from a lead" else "Contact")
+        PropertyRow("Enrolled", time(person.createdAtMs) + ((person.data["enrolledByUid"] as? String)?.ifEmpty { null }?.let { " by ${memberName(it)}" } ?: ""))
+        PropertyRow("Cold contact", if (person.cold) "Yes — no inbound capture behind them, so the member confirmed the address before enrolling" else "No")
+        val attested = outreachAttestationLines(person.data, ::memberName, ::time)
+        PropertyRow("Attestations", if (attested.isEmpty()) "—" else attested.joinToString("\n") { "• $it" })
+        PropertyRow(
+          "Mailbox",
+          mailbox?.let { box ->
+            val email = (box.data["email"] as? String) ?: box.id
+            val sendAs = (box.data["sendAs"] as? String)?.ifEmpty { null }
+            sendAs?.let { if (it != email) "$it ($email)" else it } ?: email
+          } ?: if (person.mailboxId != null) "No longer connected" else "—",
+        )
+        val campaignIds = (person.data["campaignIds"] as? List<*>).orEmpty().filterIsInstance<String>().filter { it.isNotEmpty() }
+        // Read once the Details open, as the console reads them; one retired or refused stays its id.
+        val campaignNames by produceState(emptyMap<String, String>(), campaignIds) {
+          value = campaignIds.mapNotNull { id ->
+            try {
+              outreachCampaignName(context.firestore.get("orgs/${api.orgId}/emailCampaigns/$id"))?.let { id to it }
+            } catch (failure: Exception) {
+              if (failure is kotlinx.coroutines.CancellationException) throw failure
+              null
+            }
+          }.toMap()
+        }
+        PropertyRow("Campaigns", outreachCampaignsFact(person.data, campaignNames))
+        PropertyRow("Mail gateway", gateway?.let { outreachGatewaySentence(it, timeZone) } ?: gatewayUnread)
+        PropertyRow(
+          "Stop",
+          if (person.stopReason != null) {
+            "${person.stopLabel} · ${time(person.stoppedAtMs)}" + ((person.data["stoppedByUid"] as? String)?.ifEmpty { null }?.let { " · by ${memberName(it)}" } ?: "")
+          } else "—",
+        )
+        PropertyRow("Created · updated", "${time(person.createdAtMs)} · ${time(person.updatedAtMs)}")
+        PropertyRow("Enrollment id", person.id)
+      }
+    }
+  }
+  confirming?.let { action ->
+    val words = ENROLLMENT_ACTION_CONFIRMS.getValue(action)
+    ActionDialog(
+      title = words.title,
+      body = words.body,
+      confirmLabel = words.label,
+      destructive = true,
+      busy = busy.busy,
+      onConfirm = {
+        confirming = null
+        act(action, why.trim().ifEmpty { null })
+      },
+      onDismiss = { confirming = null },
+    ) {
+      androidx.compose.material3.OutlinedTextField(
+        why, { why = it.take(200) }, label = { Text("Why (optional)") }, singleLine = true,
+        modifier = Modifier.testTag("enrollment-why"),
+      )
+    }
+  }
+  if (replying) {
+    OutreachReplySheet(api, enrollmentId, person.name, timeZone, onDismiss = { replying = false }) { notice = it to StatusTone.SUCCESS }
+  }
+  if (curating) {
+    val stepIndex = outreachNextEmailStepIndex(person.status, person.stepIndex, seq.steps)
+    OutreachCurateSheet(
+      api, enrollmentId, person.name, seq.steps, stepIndex, stepIndex?.let { index -> curatedOverrides(doc.data).firstOrNull { it.first == index }?.second },
+      onDismiss = { curating = false },
+    ) { notice = it to StatusTone.SUCCESS }
   }
 }

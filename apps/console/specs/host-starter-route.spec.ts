@@ -32,6 +32,8 @@
  */
 
 const mockProvision = jest.fn()
+/** The writer the starter's pages record: the editor, through the platform's starter. */
+const STARTER_ACTOR = { uid: 'editor-1', via: 'system:starter' }
 const mockDropCache = jest.fn(async () => undefined)
 const mockLockdown = jest.fn(async () => null as Response | null)
 const mockVerify = jest.fn()
@@ -39,12 +41,21 @@ const mockHosts = new Map<string, Record<string, unknown>>()
 
 const mockRegisterDeclarations = jest.fn(async () => undefined)
 const mockLook = jest.fn(async (_style: string): Promise<Record<string, unknown> | null> => null)
+const mockStyleStarter = jest.fn(async (_style: string): Promise<Record<string, unknown> | null> => null)
+const mockStyleRecords = jest.fn(async (_style: string, _site: Record<string, unknown>) => ({ products: 0, posts: 0 }))
 let mockLooksRegistered = true
 jest.mock('../constants/plugins.declarations.server.generated', () => ({
   registerPluginServerDeclarations: () => mockRegisterDeclarations(),
 }))
 jest.mock('@aglyn/aglyn/plugin-manager/plugin-site-style-looks', () => ({
-  resolveSiteStyleLooks: () => (mockLooksRegistered ? { look: (style: string) => mockLook(style) } : null),
+  resolveSiteStyleLooks: () =>
+    mockLooksRegistered
+      ? {
+          look: (style: string) => mockLook(style),
+          starter: (style: string) => mockStyleStarter(style),
+          records: (style: string, site: Record<string, unknown>) => mockStyleRecords(style, site),
+        }
+      : null,
 }))
 
 const mockResolve = jest.fn()
@@ -121,9 +132,14 @@ beforeEach(() => {
   mockLooksRegistered = true
   mockLook.mockReset()
   mockLook.mockResolvedValue(null)
+  mockStyleStarter.mockReset()
+  mockStyleStarter.mockResolvedValue(null)
+  mockStyleRecords.mockReset()
+  mockStyleRecords.mockResolvedValue({ products: 0, posts: 0 })
   mockRegisterDeclarations.mockClear()
   mockProvision.mockReset()
-  mockDropCache.mockClear()
+  mockDropCache.mockReset()
+  mockDropCache.mockResolvedValue(undefined)
   mockLockdown.mockReset()
   mockLockdown.mockResolvedValue(null)
   mockVerify.mockReset()
@@ -142,7 +158,7 @@ describe('POST /api/hosts/starter (AGL-3594)', () => {
     const response = await ask({ hostId: 'host-1' })
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ provisioned: true, screenId: 'scrHome' })
-    expect(mockProvision).toHaveBeenCalledWith(expect.anything(), 'host-1', {})
+    expect(mockProvision).toHaveBeenCalledWith(expect.anything(), 'host-1', { actor: STARTER_ACTOR })
     // No style asked, so no look is read.
     expect(mockRegisterDeclarations).not.toHaveBeenCalled()
     expect(mockDropCache).toHaveBeenCalledTimes(1)
@@ -189,8 +205,54 @@ describe('POST /api/hosts/starter with a style (AGL-4049)', () => {
     expect(response.status).toBe(200)
     expect(mockLook).toHaveBeenCalledWith('trades')
     expect(mockProvision).toHaveBeenCalledWith(expect.anything(), 'host-1', {
+      actor: STARTER_ACTOR,
       style: { id: 'trades', theme: LOOK },
     })
+  })
+
+  it('gives the site the one its style pictures, when the plugin has it (2026-12-01)', async () => {
+    const SITE = { mode: 'base', facets: { kind: 'trades' }, theme: { kind: 'full', theme: {} }, screens: [{ slug: '/' }], layout: null }
+    mockLook.mockResolvedValue(LOOK)
+    mockStyleStarter.mockResolvedValue(SITE)
+    mockProvision.mockResolvedValue({ provisioned: true, screenId: 'scrHome' })
+    const response = await ask({ hostId: 'host-1', style: 'trades' })
+    expect(response.status).toBe(200)
+    expect(mockStyleStarter).toHaveBeenCalledWith('trades')
+    expect(mockProvision).toHaveBeenCalledWith(expect.anything(), 'host-1', {
+      actor: STARTER_ACTOR,
+      style: { id: 'trades', theme: LOOK, starter: SITE },
+    })
+  })
+
+  it('writes the records its style site lists before the cache is dropped, and never fails on them', async () => {
+    const order: string[] = []
+    mockHosts.set('host-1', { orgId: 'org-1', displayName: 'Wren Shop', memberRoles: { 'editor-1': 'editor' } })
+    mockStyleStarter.mockResolvedValue({ mode: 'base', facets: { kind: 'store' }, theme: null, screens: [{ slug: '/' }], layout: null })
+    mockStyleRecords.mockImplementation(async () => {
+      order.push('records')
+      throw new Error('firestore down')
+    })
+    mockDropCache.mockImplementation(async () => {
+      order.push('cache')
+    })
+    mockProvision.mockResolvedValue({ provisioned: true, screenId: 'scrHome' })
+    const response = await ask({ hostId: 'host-1', style: 'store' })
+    expect(response.status).toBe(200)
+    expect(mockStyleRecords).toHaveBeenCalledWith(
+      'store',
+      expect.objectContaining({ orgId: 'org-1', hostId: 'host-1', uid: 'editor-1', siteName: 'Wren Shop' }),
+    )
+    expect(order).toEqual(['records', 'cache'])
+  })
+
+  it('writes no records when the site already had a page, or had no style site', async () => {
+    mockStyleStarter.mockResolvedValue({ mode: 'base', facets: { kind: 'store' }, theme: null, screens: [{ slug: '/' }], layout: null })
+    mockProvision.mockResolvedValue({ provisioned: false })
+    await ask({ hostId: 'host-1', style: 'store' })
+    mockStyleStarter.mockResolvedValue(null)
+    mockProvision.mockResolvedValue({ provisioned: true, screenId: 'scrHome' })
+    await ask({ hostId: 'host-1', style: 'store' })
+    expect(mockStyleRecords).not.toHaveBeenCalled()
   })
 
   it('records the style with no look when no plugin answers it', async () => {
@@ -199,6 +261,7 @@ describe('POST /api/hosts/starter with a style (AGL-4049)', () => {
     const response = await ask({ hostId: 'host-1', style: 'yoga' })
     expect(response.status).toBe(200)
     expect(mockProvision).toHaveBeenCalledWith(expect.anything(), 'host-1', {
+      actor: STARTER_ACTOR,
       style: { id: 'yoga', theme: null },
     })
   })
@@ -249,6 +312,7 @@ describe('POST /api/hosts/starter for a site born from an AI starter (AGL-4049 p
     // Red before: the default starter, in the style's look.
     expect(mockResolve).toHaveBeenCalledWith({ listingId: 'fp-starter-restaurant-ai' }, { orgId: 'org-1', uid: 'editor-1' })
     expect(mockProvision).toHaveBeenCalledWith(expect.anything(), 'host-1', {
+      actor: STARTER_ACTOR,
       style: { id: 'yoga', theme: null },
       starter: {
         payload: PAYLOAD(),
@@ -271,6 +335,7 @@ describe('POST /api/hosts/starter for a site born from an AI starter (AGL-4049 p
       { orgId: 'org-1', uid: 'editor-1' },
     )
     expect(mockProvision).toHaveBeenCalledWith(expect.anything(), 'host-1', {
+      actor: STARTER_ACTOR,
       starter: expect.objectContaining({ listing: expect.objectContaining({ version: '3', displayName: 'Starter' }) }),
     })
   })
@@ -286,7 +351,10 @@ describe('POST /api/hosts/starter for a site born from an AI starter (AGL-4049 p
     arrange()
     const response = await ask({ hostId: 'host-1', style: 'yoga' })
     expect(response.status).toBe(200)
-    expect(mockProvision).toHaveBeenCalledWith(expect.anything(), 'host-1', { style: { id: 'yoga', theme: LOOK } })
+    expect(mockProvision).toHaveBeenCalledWith(expect.anything(), 'host-1', {
+      actor: STARTER_ACTOR,
+      style: { id: 'yoga', theme: LOOK },
+    })
     quiet.mockRestore()
   })
 
@@ -300,6 +368,6 @@ describe('POST /api/hosts/starter for a site born from an AI starter (AGL-4049 p
     mockHosts.set('host-1', { orgId: 'org-1', memberRoles: { 'editor-1': 'editor' } })
     await ask({ hostId: 'host-1' })
     expect(mockResolve).not.toHaveBeenCalled()
-    expect(mockProvision.mock.calls.map(([, , options]) => options)).toEqual([{}, {}])
+    expect(mockProvision.mock.calls.map(([, , options]) => options)).toEqual([{ actor: STARTER_ACTOR }, { actor: STARTER_ACTOR }])
   })
 })

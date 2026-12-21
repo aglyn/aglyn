@@ -20,6 +20,7 @@
 // nothing they have reason to name.
 import { holdsSiteKey, siteKeyRefusal } from '@aglyn/aglyn/app-utils/host-permissions'
 import { artifactCreateListKeys } from '@aglyn/aglyn/app-utils/artifact-list-keys'
+import { contentEditStamp, isTrackedContentPath } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { PLATFORM_BRAND_NAME, pluginRequestFromWeb } from '@aglyn/aglyn/server'
 import {
   AUTHORS_MAX_PER_HOST,
@@ -1071,11 +1072,19 @@ async function handler(request: Request): Promise<Response> {
         batch = firestore.batch()
         batched = 0
       }
+      /** A screen, layout or component (or a version of one) records the person restoring it. */
+      const stamped = (
+        ref: FirebaseFirestore.DocumentReference,
+        data: Record<string, unknown>,
+      ): Record<string, unknown> =>
+        isTrackedContentPath(ref.path)
+          ? { ...data, ...contentEditStamp({ uid: decoded.uid }, firebaseAdmin.firestore.FieldValue.serverTimestamp()) }
+          : data
       const write = async (
         ref: FirebaseFirestore.DocumentReference,
         data: Record<string, unknown>,
       ) => {
-        batch.set(ref, data, { merge: false })
+        batch.set(ref, stamped(ref, data), { merge: false })
         track(writing, ref.path)
         written += 1
         if ((batched += 1) >= 400) await commit()
@@ -1560,7 +1569,7 @@ async function handler(request: Request): Promise<Response> {
           let attemptWrites = 0
           const attemptPaths: Array<[string | null, string]> = []
           await importVersioned('screens', 'versions', (ref, data) => {
-            tx.set(ref, data, { merge: false })
+            tx.set(ref, stamped(ref, data), { merge: false })
             attemptPaths.push([writing, ref.path])
             attemptWrites += 1
           })

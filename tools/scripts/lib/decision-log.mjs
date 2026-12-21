@@ -102,7 +102,10 @@ export const WATCHED = Object.freeze([
     ]),
   }),
   Object.freeze({
-    path: 'apps/console/utils/usage-metering.ts',
+    path: 'libs/aglyn/src/lib/app-utils/usage-metering.ts',
+    // Where the file lived until AGL-4265, read at a base ref that predates
+    // the move so the comparison still happens.
+    formerPaths: Object.freeze(['apps/console/utils/usage-metering.ts']),
     records: Object.freeze([]),
     rateTables: Object.freeze(['METERED_UNIT_RATES_USD']),
     scalars: Object.freeze([]),

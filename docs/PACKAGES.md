@@ -119,6 +119,7 @@ changes, because every rule is by tag.
 | `plugins-ai` | `@aglyn/plugins-ai` | `libs/plugins/ai` | `scope:plugin` `type:feature` | yes | `.`, `./*` |
 | `plugins-bookings` | `@aglyn/plugins-bookings` | `libs/plugins/bookings` | `scope:plugin` `type:feature` | yes | `.`, `./*` |
 | `plugins-calculator` | `@aglyn/plugins-calculator` | `libs/plugins/calculator` | `scope:plugin` `type:feature` | no — the source of the Calculators marketplace bundle, installed from the marketplace | `.`, `./*` |
+| `plugins-design-studio` | `@aglyn/plugins-design-studio` | `libs/plugins/design-studio` | `scope:plugin` `type:feature` | no — the source of the Design Studio marketplace bundle, installed from the marketplace | `.`, `./*` |
 | `plugins-commerce` | `@aglyn/plugins-commerce` | `libs/plugins/commerce` | `scope:plugin` `type:feature` | yes | `.`, `./*` |
 | `plugins-crm` | `@aglyn/plugins-crm` | `libs/plugins/crm` | `scope:plugin` `type:feature` | yes | `.`, `./*` |
 | `plugins-data` | `@aglyn/plugins-data` | `libs/plugins/data` | `scope:plugin` `type:feature` | yes | `.`, `./*` |
@@ -142,6 +143,7 @@ changes, because every rule is by tag.
 | `plugins-mui` | `@aglyn/plugins-mui` | `libs/plugins/mui` | `scope:plugin` `type:feature` | yes | `.`, `./*` |
 | `plugins-music` | `@aglyn/plugins-music` | `libs/plugins/music` | `scope:plugin` `type:feature` | no — held `private` until its npm name is created by hand (`publish:packages -- --only @aglyn/plugins-music --publish`, then `trust:packages --set`); the Music player element and its Track rows, playing a site owner's own audio from the media library (or an `https:` address the author confirmed the rights to), with no download control (AGL-3716) | `.`, `./*` |
 | `plugins-outreach` | `@aglyn/plugins-outreach` | `libs/plugins/outreach` | `scope:plugin` `type:feature` | yes | `.`, `./*` |
+| `plugins-phone` | `@aglyn/plugins-phone` | `libs/plugins/phone` | `scope:plugin` `type:feature` | no — held `private` until its npm name is created by hand; Aglyn Phone, a business number per workspace with texts, calls and voicemail on a Twilio subaccount | `.`, `./*` |
 | `plugins-lightbox` | `@aglyn/plugins-lightbox` | `libs/plugins/lightbox` | `scope:plugin` `type:feature` | no — held `private` until its npm name is created by hand (`publish:packages -- --only @aglyn/plugins-lightbox --publish`, then `trust:packages --set`); the Lightbox container element, any elements hidden until core's visibility steps open it, in the shared lightbox shell from `shared-ui-jsx` | `.`, `./*` |
 | `plugins-live-chat` | `@aglyn/plugins-live-chat` | `libs/plugins/live-chat` | `scope:plugin` `type:feature` | no — held `private` until its npm name is created by hand (`publish:packages -- --only @aglyn/plugins-live-chat --publish`, then `trust:packages --set`); the merchant's own Tidio or LiveChat widget on their site's pages, loaded only on a visitor's press or, where chosen, after idle on an analytics grant, with the vendor hosts declared to core's site-CSP seam | `.`, `./*` |
 | `plugins-loyalty` | `@aglyn/plugins-loyalty` | `libs/plugins/loyalty` | `scope:plugin` `type:feature` | no — held `private` until its npm name is created by hand (`publish:packages -- --only @aglyn/plugins-loyalty --publish`, then `trust:packages --set`); built-in rewards for commerce's sales — points, referral codes and store credit — through core's `core.checkout-credits` contract, commerce's order events by name and commerce's console zones, or the merchant's own Smile.io or Yotpo Loyalty account in their place (AGL-3677, hidden until `LOYALTY_CONNECTORS_TOKEN_KEY`) | `.`, `./*` |
@@ -559,7 +561,7 @@ service, used by fifteen plugins.
 - **Core never imports a contract.** Rule 3 is unchanged: `libs/aglyn`,
   `libs/tenant/**`, the apps and the rest of core import no plugin, contracts
   included. When core needs something from a plugin, core defines the seam
-  (`core.purchase-gate-preclearance`, `core.domain-search`) and the plugin
+  (`core.domain-search`, for one) and the plugin
   provides it.
 
 ## `package.json` per lib

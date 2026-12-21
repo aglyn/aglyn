@@ -145,6 +145,56 @@ can see it, so the body of the page can be entirely correct while search
 results and every shared link still advertise the old price. Fix it in the
 same pass as the body; it is a different field and it will not follow.
 
+### 2026-12-07 — storage is stated as the workspace total
+
+The compare table's "Storage per site" row printed the per-site figure a plan's
+storage is sized from (250 MB · 2 GB · 5 GB). Storage is one allowance for the
+workspace, that figure times the sites the plan includes, so Pro holds 15 GB
+and the row said 5. No allowance moved; the row is now generated as "Storage,
+shared across your sites" with the totals (`pooledStorageMb`).
+
+Surface #7 was republished on 2026-12-08 to version `oG28Eryd81` (was
+`Ti2VipenSW`) with `tools/scripts/publish-pricing-pooled-storage-row.mjs`:
+seven stored text nodes, the grid's label and Pro cell, the label in each of
+the four plan tabs, and the Pro tab's value. The parity spec's literal moved in
+the same pass.
+
+Surface #8 caught up on 2026-12-08: in the four Pricing frames (`77:38`,
+`572:1218`, `572:2890`, `247:3566`) the row's label and Pro cell were edited in
+place (text nodes `87:119`/`87:125`, `572:1510`/`572:1516`,
+`572:3182`/`572:3188`, `268:2022`/`268:2023`). The frames as they stood before
+were kept beside them as `history · Pricing … · storage per site (before
+2026-12-08)`. The frames were otherwise current, so `copy-*.json` was patched
+on that one row rather than re-extracted, and the `FRAME_STALE_CELLS` entry and
+the row's `frameLabel` are gone.
+
+### 2026-12-15 — the yearly plan paid monthly is named on the page
+
+AGL-4286 added a third way to pay for Starter and Pro: the yearly price,
+charged month by month on a 12-month commitment. No price moved, so surfaces
+1 to 6 are untouched; the page, the calculator and the frames gained wording.
+
+Surface #7 was republished on 2026-12-15 to version `vottbzLrnF` (was
+`oG28Eryd81`): four stored text nodes. The Annual tab's sub-line on the Starter
+and Pro cards now reads "$192 billed yearly, or $16 a month for 12 months" and
+"$588 billed yearly, or $49 a month for 12 months"; the FAQ answers under
+"Monthly or annual billing?" and "Can I change or cancel anytime?" say what the
+commitment is and that canceling stops the renewal while the plan bills to the
+end of the term. The calculator page (`DLvsEL-aO-`) went to version
+`WOaK1E0cGt` (was `4_4TGvoHVm`): its Billing help line names both ways to pay
+the yearly price. Its figures did not change, because the option costs each
+month what the yearly plan already showed.
+
+The page went out together with the `release_yearly_paid_monthly` flag being
+turned on for every workspace, so it never offered a way to pay that Billing
+did not. A workspace that had already paid for its year up front was given a
+per-workspace override keeping the option off for it.
+
+Surface #8 was edited the same day: the same four strings in the Pricing
+frames, with the frames as they stood kept beside them as history. The frames
+were otherwise current, so `copy-*.json` was patched on those four strings
+rather than re-extracted.
+
 ### 2026-10-01 — republished AHEAD of billing, and the rule that makes that safe
 
 When a price rises — or a band shrinks, which is the same thing — the page goes
@@ -555,14 +605,94 @@ builder declares the extra-site cell ahead of the frame
 (`USAGE_STALE['Extra site, per month · Starter']`), and the email row is
 already declared absent from the page.
 
+### 2026-11-24 — the per-sale fee ladder comes down: the page after billing (AGL-4245)
+
+Starter 2% → 1% physical and 5% → 3% services and digital; Pro 0.5% → 0% and
+3% → 1%; Custom 0%; the retired plans unchanged. A price DECREASE, so the
+order is the reverse of a rise: the page may not quote less than billing
+charges, so `/pricing` and every other live surface move once the promotion
+carrying the code is in production. The code lane moved:
+
+- **#1 `plan-entitlements.ts`:** the Starter and Pro rows.
+- **#4 `LOCKED.ladder`** and **#5 `DECISION_LOG.md`**, together.
+- **#6 `tables.json`:** regenerated. Until the Figma frames caught up, the
+  four fee cells were declared in `FRAME_STALE_CELLS` and `FEES_STALE` with
+  the frames' v4 values; those declarations are deleted now that the
+  re-extracted frames carry the new rates, and the reconciliation is clean
+  without them.
+- `published-pricing-table-parity.spec.ts`: both fee rows were "code ahead of
+  the page" until the page was republished; they are now one row each, the
+  published figures equal to the code's.
+- The docs that print the rates, and their generated index.
+
+No rate lives in Stripe: the fee is computed per sale from
+`PLAN_ENTITLEMENTS` and sent as `application_fee_amount` /
+`application_fee_percent`, so Stripe needs nothing.
+
+**Published 2026-11-25**, after Release v1.29.2 (which carries the code)
+reached production at 00:11Z, each surface by a guarded version cut from
+live, its old text asserted, then revalidated:
+
+- `/pricing` (screen `v0clP6xQl-`): `E-p7MXQY00` → `Vf-eag8pzc` at 00:17Z
+  (fees table, compare rows, mobile panels; the FAQ answer now "0–3%" and
+  "1% digital and nothing on physical goods on Pro, 0% on Custom"; the
+  break-even "about $3,300 a month"; and the Stripe clause "which Stripe
+  bills to your own Stripe account at its standard rates"), then
+  `Vf-eag8pzc` → `QciLvdt07B` at 00:26Z (the Hobby fees row reads "—" in
+  both columns). Live: `QciLvdt07B`. The SEO description quotes no rate.
+- The calculator variables `plan_starter` (3 / 1) and `plan_pro` (1 / 0), at
+  00:25Z; `plan_rates` and `estimate_plan` carry no rate.
+- The multi-site cost sheet page (`0uCIsr72VL`): `Z9gNuCRp9W` → `UP9-NIbBBM`;
+  its PDF replaced in place (same media id, same URL) and its blog post's
+  Aglyn rows and verdicts updated.
+- `/alternatives/shopify` `Kxy4ZKodwW` → `dw5kVwMhim`,
+  `/alternatives/squarespace` `VpoIAfwmlW` → `6Q1WIKjl76`,
+  `/alternatives/wix` `M77YzW3k-l` → `EqKI8kY04_`,
+  `/alternatives/duda` `B_6En3Oh9-` → `ANxOv_7lnp`,
+  `/shop-on-your-domain` `mAV3zPLg_T` → `BA3deKu0Ih`,
+  `/product/commerce` `__uaLQbhfo` → `EtIaun8bMM`,
+  `/use-cases/online-stores` `XZ3Xx6oN7s` → `f43Gp_8wyu`.
+- The Figma frames (marketing file): the four current Pricing frames (fee
+  cells, the Hobby dash, the fees paragraph and the FAQ answer), the current
+  Pricing template, the Alternatives frames (Shopify, Squarespace, Wix, Duda),
+  the Online stores use-case frames at every breakpoint and the
+  shop-on-your-domain campaign frame, each edited in place to the live text.
+  `tools/marketing/pricing-copy/copy-*.json` were re-extracted from the four
+  Pricing frames.
+
+Revert (page only, if ever needed): point `v0clP6xQl-`'s `versionId` back at
+`E-p7MXQY00` and revalidate; the code would then be below the page again.
+
+### 2026-11-24, later — the retired plans are removed from the product (AGL-4245)
+
+Business, Scale, Advanced and Agency were retired from sale by v4 and are now
+removed outright: no workspace, comp, release flag or active Stripe price was
+on one, and their 24 Stripe products were archived the same day. No price or
+band a customer can buy moved, so nothing published changes. The code lane
+moved:
+
+- **#1 `plan-entitlements.ts`:** `OrgPlan` and every `Record<OrgPlan, …>`
+  table lose the four rows; `RETIRED_PLANS` and `isRetiredPlan` are gone and
+  `PLAN_LADDER` is Free, Starter, Pro, Custom. `normalizeStoredPlan` reads an
+  old id from a stored plan, a comp or Stripe `metadata.plan` as Pro.
+- **#4 `LOCKED`:** the retired pins are deleted with their rows, and
+  `lib/pricing-drift.mjs` no longer lists them.
+- **#5 `DECISION_LOG.md`:** the 2026-11-24 entry, titled as the Drive entry.
+- **#6 `tables.json`:** regenerated by its generator if its output moved.
+  The compare columns still follow the frames' shape; dropping the retired
+  columns from the page and Figma is the page lane's, as before.
+- The CRM suite lists in `cloud/firebase-firestore.rules`, deployed with the
+  promotion that carries this.
+
 ## Enterprise has no price here, but it has bands
 
-`PLAN_ENTITLEMENTS.enterprise` is a row of **finite fallbacks** — twice
-Agency's band on every axis Agency bounds, and `UNLIMITED` only where Agency
-already is (2026-09-07 decision). Enterprise meters nothing and every rate on
-it is the "not for sale" sentinel, so the fallbacks are **caps**: past one the
-quota gates refuse, exactly as Free's do. They are what an agreement gets
-before its numbers are written down.
+`PLAN_ENTITLEMENTS.enterprise` is a row of **finite fallbacks** — set at
+twice the band of the old top self-serve tier (Agency, removed 2026-11-24) on
+every axis it bounded, and `UNLIMITED` only where it already was (2026-09-07
+decision). Every rate on `PLAN_PRICING.enterprise` is the "not for sale"
+sentinel, so for a Custom deal **without a rate card** the fallbacks are
+**caps**: past one the quota gates refuse, exactly as Free's do, and no add-on
+is sold. They are what an agreement gets before its numbers are written down.
 
 The numbers are written as a **per-org `entitlements.*` override** on the org
 document — `resolveOrgEntitlements` honors a numeric override on every axis,
@@ -572,10 +702,102 @@ agreement names. A deal provisioned with the plan alone runs at the fallbacks,
 and the console's Enterprise card reads "does not currently enable everything
 Enterprise can include" for anything an override set below them.
 
+### A Custom deal with a rate card sells additions and meters usage (AGL-4233)
+
+Since 2026-11-16 a Custom deal can carry a **rate card**, stored at
+`org.entitlements.contract` (`OrgContractTerms`) and written only by the staff
+doors `/api/admin/enterprise-contract` and `/api/admin/enterprise-billing`
+(its optional `contract` body). With one:
+
+- **Additions** — extra site, team seat, collaborator, dataset, POS register,
+  AI credit block — are sold self-serve from Billing → Add-ons, as items on
+  the deal's own subscription, at the contract's rates. Each rate defaults to
+  the public Pro rate **read from code** (`defaultContractRates`:
+  `PLAN_PRICING.pro`, `POS_REGISTER_ADDON_MONTHLY_USD`,
+  `AI_CREDIT_BLOCK_MONTHLY_USD`), and the contract stores only the rates the
+  deal negotiated, so an unnegotiated rate follows the Pro price list. The
+  prices are per workspace (`aglyn_contract_{org}_{kind}_{interval}_{cents}`
+  lookup keys, tagged `metadata.aglynAddonKind`), minted on first purchase.
+  A card deal is charged now and granted once paid, as Pro is; an invoice
+  (net-terms) deal is prorated onto its next invoice and granted now.
+- **Usage past the contracted amounts** bills automatically when the card
+  turns `usageBilling` on: `resolvePlanPricing` returns the contract's usage
+  rates, so every quota gate meters instead of refusing, and the daily
+  rollup reports it on the metered item. It starts the calendar month after
+  it is turned on. **No ceiling is the default** (decided 2026-11-30): usage
+  bills uncapped. Staff may set `usageCeilingMonthlyUsd` per deal; with one, a
+  month never bills more than it, and when a month reaches it
+  `ceilingReachedMonth` is written, the hard caps return until the month
+  turns, and staff get a `billing.contractUsageCeiling` alert.
+- **Usage invoices monthly, on its own invoice, whatever the contract's
+  interval** (decided 2026-11-30). A monthly contract carries the shared
+  monthly metered item on its plan subscription, like Pro. A YEARLY contract
+  does not take the yearly metered price (which would hold a year of usage
+  until renewal), and Stripe refuses a monthly item on a yearly
+  subscription, so its usage rides a separate monthly subscription on the
+  same customer carrying only the monthly metered price
+  (`ensureContractUsageSubscription`, tagged `metadata.contractUsageOrgId`
+  and deliberately without `metadata.orgId`, so the webhook's plan mirror
+  skips it). The meter is keyed by customer, so the rollup's one event a
+  month lands on it unchanged. It is created when staff turn usage billing
+  on and re-checked on every plan-subscription event; it ends at its
+  period's close when usage billing is turned off, the card is removed, or
+  the contract ends.
+- **Page views, media storage and form submissions** past the contract bill
+  when `meteredInfraPassThrough` is on (it is by default), at cost + 30% —
+  the published `METERED_BILLED_RATES_USD` — unless the deal negotiated a
+  per-unit rate (`pageViewsUsdPer1k`, `mediaStorageGbMonthlyUsd`,
+  `extraFormSubmissionsUsdPer1k`; empty is cost + 30%), which the rollup prices
+  instead (`contractInfraBilledRatesUsd`). Off, those three stay hard caps.
+- **The guard**: every rate is rated against cost + 30%
+  (`FULL_USE_QUOTE_MULTIPLE`) net of Stripe's percentage fee, against what one
+  unit costs at full use on that deal's own bands (`checkContractRates`). A
+  rate under it **warns but is allowed** (decided 2026-11-30): the save is
+  answered `contract_rate_floor` with the figures, and the same save with
+  `acknowledgeBelowFloor: true` stores it with `belowFloorAcknowledged` (who,
+  when, and each rate with its floor and unit cost), also in the audit entry.
+  A rate whose unit cost is unbounded cannot be acknowledged.
+- **The customer-side hold**: a customer's addition re-runs the whole
+  contract against the quote floor (`contractAdditionFloor`) and is held for
+  staff, with a `billing.contractAdditionHeld` alert, when it would miss it.
+  A rate staff acknowledged is rated AT its floor there, so an addition at an
+  accepted rate is never held because of that rate; it is still held for a
+  shortfall staff did not accept — a base under the quote floor, a band or a
+  cost that moved, a default rate that fell under its floor, or a rate
+  changed since it was accepted.
+
+Without a rate card nothing above applies: `readOrgContract` is null, and the
+deal sells nothing and refuses past its bands, as before.
+
 Workflow and action runs carry a cost since the same day —
 `ORG_COGS_UNIT_RATES_USD.perRun`, derived in its docblock — and reach
 `orgMonthlyCogsUsd` and the margin guard through it. No plan bills runs; the
 rate is COGS, not a price, and appears on no surface a customer reads.
+
+### Starter and Pro at the yearly price paid monthly (AGL-4286)
+
+A third way to pay, decided 2026-12-14. It moves no figure in `PLAN_PRICING`:
+it charges `basePriceAnnualMonthlyUsd` each month on a 12-month commitment.
+
+- **#1 code:** the term is `BillingTerm` in
+  `libs/aglyn/src/lib/app-utils/billing-term.ts`; nothing in
+  `plan-entitlements.ts` changed, so the `LOCKED` pin did not move.
+- **#2 Stripe:** `setup-stripe.mjs` mints one more MONTHLY price per plan on
+  the plan's existing product, `aglyn_starter_v2_yearly_monthly` ($16) and
+  `aglyn_pro_v4_yearly_monthly` ($49). Not minted live yet; minting them is a
+  by-hand step. `lib/pricing-drift.mjs` reports them `unminted` until then and
+  compares them exactly after.
+- **#3 env:** `STRIPE_PRICE_STARTER_YEARLY_MONTHLY` and
+  `STRIPE_PRICE_PRO_YEARLY_MONTHLY` on the console project. Unset, checkout
+  answers 501 for that term only; monthly and yearly are unaffected.
+- **Release:** `release_yearly_paid_monthly`, per workspace, off by default.
+  It turns on for everyone only after the Terms of Service describe the
+  commitment.
+- **`aglyn.com/pricing` and the calculator:** not changed yet. They get the
+  third option in the same step that turns the flag on for everyone, so the
+  page never advertises a way to pay the product does not offer.
+- **Figma "Pricing · Demo · Sales":** same step as the page.
+- **#5 `DECISION_LOG.md`:** the 2026-12-14 entry, titled as the Drive entry.
 
 ## Make a new version FIRST, then edit it, then publish it
 

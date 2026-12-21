@@ -224,6 +224,34 @@ describe('product grid cards', () => {
     ;(global as any).fetch = fetchMock
   })
 
+  it('names the versioned photo URL and stops the srcset at the photo’s width', async () => {
+    fetchMock.mockImplementation(async () => ({
+      ok: true,
+      json: async () => ({
+        items: [
+          {
+            ...item('Soy Candle'),
+            imageUrl: '/api/media/cdn/site1/p1',
+            imageVersion: 'aee020b6cd28ba74',
+            imageWidth: 449,
+          },
+          { ...item('Wax Melts'), imageUrl: '/api/media/cdn/site1/p2' },
+        ],
+      }),
+    }))
+    render(<ProductGrid cardStyle="photo" />)
+    const candle = (await screen.findByAltText('Soy Candle')) as HTMLImageElement
+    expect(candle.getAttribute('src')).toMatch(/^\/api\/media\/cdn\/site1\/p1\?v=aee020b6cd28ba74\.\d+$/)
+    const srcset = candle.getAttribute('srcset') ?? ''
+    expect(srcset).toContain('v=aee020b6cd28ba74')
+    expect(srcset.trim().endsWith('449w')).toBe(true)
+    expect(srcset).not.toContain('w=960')
+    // A photo the server had no answer for keeps the stable URL and full list.
+    const melts = screen.getByAltText('Wax Melts') as HTMLImageElement
+    expect(melts.getAttribute('src')).toBe('/api/media/cdn/site1/p2')
+    expect(melts.getAttribute('srcset')).toContain('w=960')
+  })
+
   it('says “Price coming soon” for a product with no price yet, and the price for the rest', async () => {
     render(<ProductGrid cardStyle="photo" />)
     await screen.findByText('Soy Candle')

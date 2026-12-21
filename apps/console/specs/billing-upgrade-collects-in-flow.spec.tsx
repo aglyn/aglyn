@@ -548,11 +548,15 @@ describe('Upgrade with nothing on file', () => {
     expect(previews()[0]).toMatchObject({ interval: 'year' })
 
     // ── 3. the payment method, SAVED to the customer ──
-    await pressIn(dialog, 'Add new card')
+    await pressIn(dialog, 'Add payment method')
     await waitFor(() =>
       expect(profileAction('create-setup-intent')).toHaveLength(1),
     )
-    await pressIn(dialog, 'Save card')
+    // The form says why it opens on a bank account (the card fee is off).
+    await waitFor(() =>
+      expect(dialog.textContent).toContain('We recommend a bank account.'),
+    )
+    await pressIn(dialog, 'Save')
     await waitFor(() =>
       expect(profileAction('finalize-card-setup')).toHaveLength(1),
     )

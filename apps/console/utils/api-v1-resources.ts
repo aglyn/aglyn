@@ -25,7 +25,7 @@
  * that plugin, found through the `/v1` resource registry (`dispatchResource`,
  * `handleSites`).
  */
-import { mediaFilterKeys } from '@aglyn/aglyn/app-utils/media-metadata'
+import { contentActorFromActivity } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { MEDIA_CDN_ROUTE } from '@aglyn/aglyn/app-utils/media-ref'
 import {
   API_BILLING_UNIT_BYTES,
@@ -34,10 +34,7 @@ import {
   checkEntitlement,
   checkQuota,
   createResourceUid,
-  defaultScopeForNewResource,
-  inspectUploadBytes,
   isBlockedSubdomain,
-  readImageDimensions,
   screenRoutePathToUrl,
   SUBDOMAIN_PATTERN,
 } from '@aglyn/aglyn/server'
@@ -47,13 +44,17 @@ import {
   consumeRateLimit,
   decodeCursor,
   encodeCursor,
-  firebaseAdmin,
-  generateMediaVariants,
-  getMediaQuarantine,
-  mediaVariantDocFields,
   listResponse,
+  memberHasOrgPermission,
+  resolveOrgMembership,
   parseLimit,
 } from '@aglyn/tenant-data-admin'
+import {
+  commitMediaIngest,
+  isMediaIngestRefusal,
+  type MediaIngestRefusal,
+  prepareMediaIngest,
+} from '@aglyn/tenant-data-admin/server/media-ingest'
 import { runPluginDeclarationsRepair } from '@aglyn/aglyn/plugin-manager/plugin-declarations-repair'
 // The registry's leaf: a resource a plugin serves is found here (AGL-3080).
 import {
@@ -66,9 +67,28 @@ import {
   readApiV1UsageFigures,
 } from '@aglyn/tenant-data-admin/server/api-v1-resources'
 import type { ApiV1ResourceDescription } from '@aglyn/tenant-data-admin/server/api-v1-description'
-import { apiActorLabel, isConnectedAppContext, usageBand } from '@aglyn/tenant-data-admin/server/api-v1-kit'
-import { createHash, randomUUID } from 'crypto'
-import { Timestamp } from 'firebase-admin/firestore'
+import {
+  handleSiteBusiness,
+  handleSitePages,
+  handleSiteSeo,
+} from '@aglyn/tenant-data-admin/server/api-v1-site-settings'
+import { handleSiteTemplates } from '@aglyn/tenant-data-admin/server/api-v1-site-templates'
+import {
+  commitPagePublishes,
+  type PagePublishEntry,
+  type PagePublishListFailure,
+  type PagePublishListRefusal,
+  precheckPagePublishes,
+  readPagePublishBody,
+} from '@aglyn/tenant-data-admin/server/page-publish'
+import {
+  admitNamedSite,
+  apiActorFields,
+  apiActorLabel,
+  isConnectedAppContext,
+  requireSitePermission,
+  usageBand,
+} from '@aglyn/tenant-data-admin/server/api-v1-kit'
 import { type ApiV1Context, apiUsageMonth, requireScope } from './api-v1'
 import { announceNewSite } from '../app/api/_lib/growth-announcements'
 import {
@@ -79,26 +99,16 @@ import {
   serialize,
 } from './api-v1/shared'
 import {
-  directUploadMaxBytes,
   isAllowedUploadType,
-  isImageUploadType,
   isVideoUploadType,
   normalizeUploadContentType,
-  requiresFileUploadEntitlement,
   UPLOAD_TYPES_MESSAGE,
   VIDEO_UPLOADS_PAUSED_CODE,
   VIDEO_UPLOADS_PAUSED_MESSAGE,
 } from './media-upload-limits'
-import { AUDIO_RIGHTS_FIELD, audioRightsVerdict } from './media-audio-rights'
-import {
-  isSvgUploadType,
-  sanitizeSvgBuffer,
-} from '@aglyn/aglyn/app-utils/sanitize-svg'
-import { resolveOrgMediaBand } from './server/media-storage-band'
+import { AUDIO_RIGHTS_FIELD, audioRightsVerdict, MEDIA_UPLOAD_PURPOSE_FIELD } from './media-audio-rights'
 import { videoUploadsOpenForOrg } from './server/video-uploads'
-import { scheduleMediaDeliveryCopies } from './server/media-delivery-copies'
-import { folderStoragePath, mediaCdnPathUpdate } from './server/media-scope'
-import { embeddedMetadataAtIngress } from './server/media-embedded'
+import { resolveUploadCompression } from '@aglyn/aglyn/app-utils/media-upload-compression'
 import { mediaEmbeddedPublicView } from '@aglyn/aglyn/app-utils/media-embedded-fields'
 import {
   claimHostForOrg,
@@ -106,7 +116,6 @@ import {
 } from './server/provision-host'
 import { postTenantRevalidate } from './server/tenant-revalidate'
 import { pluginLivePaths } from '@aglyn/aglyn/plugin-manager/plugin-live-paths'
-import { mediaStorageGate, scopeBillsStorageOverage } from './storage-overage'
 
 // ── Sites & form submissions ────────────────────────────────────────────────
 
@@ -278,6 +287,7 @@ async function createSite(request: Request, ctx: ApiV1Context): Promise<Response
       // A program, not a person choosing (AGL-4049): the default starter, no
       // style, recorded as made through the API.
       start: 'api',
+      actor: contentActorFromActivity({ uid: ctx.uid ?? 'api', ...apiActorFields(ctx) }),
     })
     // Lost the subdomain to a concurrent create between the pre-check above
     // and the transaction's commit (AGL-2465). Same 409 the pre-check answers,
@@ -368,22 +378,52 @@ async function handleSites(
     return ApiErrors.notFound({ message: 'No such site', headers: ctx.headers })
   }
 
+  /*
+   * Everything that names a site is decided here, once, before any
+   * sub-resource is dispatched (AGL-4235), by `admitNamedSite`, the one
+   * implementation every resource that names a site elsewhere calls too:
+   *
+   * 1. The site document, read once. Read fresh rather than through a cached
+   *    host reader, because the lock below is read off it, and a lock or a
+   *    takedown must not be served stale.
+   * 2. For a connected app, whether its person may see this site at all.
+   *    Not a member answers exactly as a site the workspace does not own, so
+   *    an app cannot learn a site exists by naming it — which is why this
+   *    comes before the lock, whose 423 would say that it does.
+   * 3. The SITE's own lock and takedown. The pipeline asks the workspace's
+   *    and the person's, but had no site to give the verdict, so a site that
+   *    was locked or taken down kept answering every site-scoped endpoint.
+   *    The method decides, as it does in the pipeline.
+   * 4. The snapshot rides on the context, so no handler reads it again.
+   */
+  const admitted = await admitNamedSite(ctx, request, hostId)
+  if (!('snapshot' in admitted)) return admitted
+  const { snapshot } = admitted
+  const siteCtx: ApiV1Context = { ...ctx, site: { id: hostId, snapshot } }
+
   if (!sub) {
-    const denied = requireScope(ctx, 'sites:read')
+    const denied = requireScope(siteCtx, 'sites:read')
     if (denied) return denied
     if (request.method !== 'GET') return ApiErrors.methodNotAllowed({ headers: ctx.headers })
-    const [site] = await siteViews(ctx.firestore, [hostId])
-    return apiJson(site, { headers: ctx.headers })
+    return apiJson(siteView(hostId, snapshot.data()), { headers: ctx.headers })
   }
 
   if (sub === 'media')
-    return handleScopedMedia(request, ctx, url, hostRef(ctx, hostId), {
+    return handleScopedMedia(request, siteCtx, url, hostRef(ctx, hostId), {
       collection: 'hosts',
       base: `hosts/${hostId}`,
       hostId,
       cdnScope: hostId,
     })
-  if (sub === 'publish') return handlePublish(request, ctx, hostId)
+  if (sub === 'publish') return handlePublish(request, siteCtx, hostId)
+  // The site's search listing, pages and business details (AGL-4235): the
+  // handlers are the data layer's, and ask their own scopes and permission.
+  if (sub === 'seo') return handleSiteSeo(request, siteCtx)
+  if (sub === 'business') return handleSiteBusiness(request, siteCtx)
+  if (sub === 'pages') return handleSitePages(request, siteCtx, segments, url)
+  // The page templates a new page can start from (AGL-4235), under
+  // `components:read`.
+  if (sub === 'templates') return handleSiteTemplates(request, siteCtx, segments, url)
   /*
    * A resource a plugin models under the site is the plugin's (AGL-3080) — a
    * site's orders and products, its form submissions. Asked only AFTER
@@ -391,7 +431,7 @@ async function handleSites(
    * sub-resource, and a handler is never handed a site its key cannot reach.
    */
   const plugin = await pluginSiteResource(sub)
-  if (plugin) return servePluginResource(plugin.resource, request, ctx, segments, url)
+  if (plugin) return servePluginResource(plugin.resource, request, siteCtx, segments, url)
   // Kept below the sub-resources so an unknown one still 404s here.
 
   return ApiErrors.notFound({ message: 'Unknown endpoint', headers: ctx.headers })
@@ -476,6 +516,15 @@ export const PUBLISH_WINDOW_MS = 60 * 60 * 1000
  * No `Idempotency-Key`: publishing twice lands the same state and returns the
  * same answer, exactly as `updateRecord` argues. The budget, not the key, is
  * what makes a retry loop safe.
+ *
+ * ## Given `pages` (AGL-4235)
+ *
+ * `{ "pages": [id, …] }` also makes those pages' drafts live, as the page
+ * editor's Publish does, and gives a page with no address its address
+ * (`page-publish.ts`). Scope, then the PUBLISHING permission for a connected
+ * app, then every page checked with nothing written, then the budget, then
+ * each page committed, then the refresh below. A retry is still safe: a page
+ * whose draft went live has no draft left, and answers `unchanged`.
  */
 async function handlePublish(
   request: Request,
@@ -490,11 +539,40 @@ async function handlePublish(
   const denied = requireScope(ctx, 'sites:publish')
   if (denied) return denied
 
-  const snap = await ctx.firestore.collection('hosts').doc(hostId).get()
+  // An optional list of pages whose drafts go live (AGL-4235). No body, an
+  // empty one, or one without `pages` is exactly the refresh below.
+  const requested = readPagePublishBody(await request.text().catch(() => ''))
+  if ('errors' in requested) {
+    return ApiErrors.badRequest({
+      message: 'The publish request failed validation',
+      code: 'validation_failed',
+      fields: requested.errors,
+      headers: ctx.headers,
+    })
+  }
+  const pageIds = requested.pages
+
+  // The site router's read (AGL-4235); read here only if no router gave one.
+  let snap = ctx.site?.id === hostId ? ctx.site.snapshot : await hostRef(ctx, hostId).get()
   const subdomain = String(snap.get('subdomain') ?? '').trim()
   if (!snap.exists || !subdomain) {
     return ApiErrors.notFound({ message: 'No such site', headers: ctx.headers })
   }
+  // A connected app publishes only where its person may write the site's
+  // content (AGL-4235), the roles the console's own publish route admits. An
+  // API key is not asked; see the docblock above for what stands in for it.
+  // Making a page's draft live is the console's Publish, which the `author`
+  // role may not press, so a list asks for the publishing permission.
+  const notPermitted = requireSitePermission(ctx, snap, pageIds ? 'site.publish' : 'site.edit')
+  if (notPermitted) return notPermitted
+
+  // Every page is checked before the budget is spent or anything is written.
+  const pageInput = { hostId, orgId: ctx.orgId, org: ctx.org as { enabledPlugins?: string[] } }
+  const checked = pageIds ? await precheckPagePublishes(ctx.firestore, { ...pageInput, pageIds }) : null
+  if (checked && checked.ok === false) {
+    return pagePublishRefusal(ctx, checked, { results: checked.pages })
+  }
+  const plans = checked && checked.ok === true ? checked.plans : null
 
   // Per-host hourly budget, ABOVE the fan-out and below the authorization.
   const rate = await consumeRateLimit(`apiv1-publish:${hostId}`, {
@@ -511,58 +589,145 @@ async function handlePublish(
     )
   }
 
-  // `screens` is the routing map the console route reads for the same purpose:
-  // screen id → route path. A site with none is not an error — an unrouted or
-  // empty site has no live page to drop — but it must not report a publish it
-  // did not perform, which is the "reported fast, still slow" confusion the
-  // original bug was made of.
-  const screens = (snap.get('screens') ?? {}) as Record<string, unknown>
-  const paths = [
-    ...Object.values(screens)
-      .filter((path) => typeof path === 'string')
-      .map((path) => screenRoutePathToUrl(path as string)),
-    // The pages plugins serve from the site's screens with no routing-map
-    // entry of their own — a record template's (AGL-3475).
-    ...(await pluginLivePaths({ hostId })),
-  ].filter((path, index, all) => all.indexOf(path) === index)
-  if (!paths.length) {
+  // The pages' drafts go live, one at a time, each re-checked as it is
+  // written. A refusal now is a race with another writer: stop, and say
+  // exactly what went live and what did not.
+  let promoted: PagePublishEntry[] | undefined
+  if (plans) {
+    const committed = await commitPagePublishes(
+      ctx.firestore,
+      { ...pageInput, actor: { uid: 'api', email: null, ...apiActorFields(ctx) } },
+      plans,
+    )
+    promoted = committed.promoted
+    if (committed.ok === false && committed.status === 500) {
+      return pagePublishFailure(ctx, committed)
+    }
+    if (committed.ok === false) {
+      return pagePublishRefusal(ctx, committed, { promoted: committed.promoted, results: committed.pages })
+    }
+  }
+  const promotedView = promoted ? { promoted } : {}
+
+  // Pages went live, so a failure of the refresh after them still says which
+  // did (AGL-4235): the refresh is what failed, not their publish.
+  try {
+    // The refresh below reads the routing map as the publishes left it.
+    if (promoted) snap = await hostRef(ctx, hostId).get()
+    // `screens` is the routing map the console route reads for the same purpose:
+    // screen id → route path. A site with none is not an error — an unrouted or
+    // empty site has no live page to drop — but it must not report a publish it
+    // did not perform, which is the "reported fast, still slow" confusion the
+    // original bug was made of.
+    const screens = (snap.get('screens') ?? {}) as Record<string, unknown>
+    const paths = [
+      ...Object.values(screens)
+        .filter((path) => typeof path === 'string')
+        .map((path) => screenRoutePathToUrl(path as string)),
+      // The pages plugins serve from the site's screens with no routing-map
+      // entry of their own — a record template's (AGL-3475).
+      ...(await pluginLivePaths({ hostId })),
+    ].filter((path, index, all) => all.indexOf(path) === index)
+    if (!paths.length) {
+      return apiJson(
+        {
+          object: 'publish',
+          site: hostId,
+          published: false,
+          reason: 'not_routed',
+          pages: 0,
+          ...promotedView,
+        },
+        { headers: ctx.headers },
+      )
+    }
+
+    const result = await postTenantRevalidate({
+      subdomain,
+      hostId,
+      paths,
+      // Same second cache key as the console's own publish route — a site on a
+      // custom domain serves its pages under `cname--{domain}`.
+      cname: String(snap.get('cname') ?? '') || undefined,
+    })
     return apiJson(
       {
         object: 'publish',
         site: hostId,
-        published: false,
-        reason: 'not_routed',
-        pages: 0,
+        published: result.reason === 'ok',
+        // Named rather than swallowed: `not-configured` and a tenant refusal are
+        // the two cases where a caller would otherwise read a success and keep
+        // polling a page that never changed.
+        reason: result.reason === 'ok' ? null : result.reason,
+        pages: result.revalidated.length,
+        // The tenant's own 250-path cap (AGL-1161). A site above it is refreshed
+        // in part, and the remainder catches up when its hour-long ISR window
+        // lapses — worth saying, because the caller is the one deciding whether
+        // to poll.
+        pagesDropped: result.pathsDropped,
+        ...promotedView,
       },
       { headers: ctx.headers },
     )
+  } catch (error) {
+    if (!promoted) throw error
+    console.error('api/v1 publish: refresh after the pages went live failed', error)
+    return apiJson(
+      {
+        error: {
+          type: 'internal_error',
+          message: 'The pages in `promoted` went live, and refreshing the site’s live pages afterwards failed. Publish again without `pages` to refresh them.',
+          code: 'refresh_failed',
+        },
+        promoted,
+        results: promoted,
+      },
+      { status: 500, headers: ctx.headers },
+    )
   }
+}
 
-  const result = await postTenantRevalidate({
-    subdomain,
-    hostId,
-    paths,
-    // Same second cache key as the console's own publish route — a site on a
-    // custom domain serves its pages under `cname--{domain}`.
-    cname: String(snap.get('cname') ?? '') || undefined,
-  })
+/**
+ * A list of pages an unexpected error stopped partway (AGL-4235): a 500 in
+ * the error envelope, with what went live in `promoted` and every page's line
+ * in `results`, the one that failed saying what was written for it. What was
+ * thrown is logged, never sent.
+ */
+function pagePublishFailure(ctx: ApiV1Context, failed: PagePublishListFailure): Response {
+  console.error('api/v1 publish: a page publish failed partway', failed.thrown)
   return apiJson(
     {
-      object: 'publish',
-      site: hostId,
-      published: result.reason === 'ok',
-      // Named rather than swallowed: `not-configured` and a tenant refusal are
-      // the two cases where a caller would otherwise read a success and keep
-      // polling a page that never changed.
-      reason: result.reason === 'ok' ? null : result.reason,
-      pages: result.revalidated.length,
-      // The tenant's own 250-path cap (AGL-1161). A site above it is refreshed
-      // in part, and the remainder catches up when its hour-long ISR window
-      // lapses — worth saying, because the caller is the one deciding whether
-      // to poll.
-      pagesDropped: result.pathsDropped,
+      error: { type: 'internal_error', message: failed.message, code: failed.code },
+      promoted: failed.promoted,
+      results: failed.pages,
     },
-    { headers: ctx.headers },
+    { status: 500, headers: ctx.headers },
+  )
+}
+
+/** The `type` each refusal status answers with, as `ApiErrors` names them. */
+const PAGE_PUBLISH_ERROR_TYPES: Record<PagePublishListRefusal['status'], string> = {
+  400: 'bad_request',
+  404: 'not_found',
+  409: 'conflict',
+  413: 'payload_too_large',
+}
+
+/**
+ * A refused page publish: the first refused page's status and reason in the
+ * error envelope, and beside it every page's line (AGL-4235).
+ */
+function pagePublishRefusal(
+  ctx: ApiV1Context,
+  refused: PagePublishListRefusal,
+  extra: { promoted?: PagePublishEntry[]; results: PagePublishEntry[] },
+): Response {
+  return apiJson(
+    {
+      error: { type: PAGE_PUBLISH_ERROR_TYPES[refused.status], message: refused.message, code: refused.code },
+      ...extra,
+    },
+    { status: refused.status, headers: ctx.headers },
   )
 }
 
@@ -742,6 +907,8 @@ async function createMedia(
   const rights = audioRightsVerdict({
     contentType,
     confirmed: body[AUDIO_RIGHTS_FIELD],
+    purpose: body[MEDIA_UPLOAD_PURPOSE_FIELD],
+    isPrivate: body['private'],
     uid: `api:${ctx.keyId}`,
   })
   if (rights.refusal) {
@@ -782,50 +949,37 @@ async function createMedia(
     })
   }
 
-  const maxBytes = Number(directUploadMaxBytes(contentType) ?? 0)
-  if (!maxBytes || decoded.length > maxBytes) {
-    return ApiErrors.payloadTooLarge({
-      message: `File is too large (${Math.round(maxBytes / 1024 / 1024)}MB max for ${contentType})`,
-      code: 'file_too_large',
-      headers: ctx.headers,
-    })
-  }
-
-  /**
-   * STRUCTURAL inspection (AGL-1475). AGL-2463 shipped this route with the
-   * gap written down — "no magic-byte sniffing anywhere in media ingress, the
-   * declared type is trusted" — and this is that sentence being retired.
-   *
-   * It matters more here than on the console routes, not less. This is the
-   * key-authenticated path: the caller is a migration tool or an agency's
-   * automation, not a person watching a progress bar, and `media:write` was
-   * added precisely so a key could fill a library unattended. A key that
-   * leaks fills it unattended too.
-   *
-   * Structure only — not an antivirus scan. See `upload-inspection.ts` for
-   * the exact boundary, and do not let it drift back into a scanning claim.
-   */
-  {
-    const refusal = inspectUploadBytes({
-      bytes: decoded,
-      contentType,
-      fileName,
-    })
-    if (refusal) {
-      return ApiErrors.unsupportedMediaType({
-        message: refusal.message,
-        code: refusal.code,
-        headers: ctx.headers,
-      })
-    }
-  }
-
-  // Sanitize BEFORE hashing and before measuring what we store, so the digest
-  // and the counter both describe the bytes that actually landed.
-  const svg = isSvgUploadType(contentType) ? sanitizeSvgBuffer(decoded) : null
-  const buffer = svg ? svg.buffer : decoded
-  const contentSha256 = createHash('sha256').update(new Uint8Array(buffer)).digest('hex')
-  const contentHash = contentSha256.slice(0, 16)
+  // The file itself (AGL-4265): the size cap on the DECODED bytes, the
+  // structural inspection (AGL-1475), the SVG sanitizer and the optimizer, in
+  // the data layer's `prepareMediaIngest` so a caller outside the console
+  // stores a file the same way. Refusals here sit above the idempotency claim
+  // like the ones above; the optimizer runs, and the digest is taken, before
+  // it, so the digest and the counter describe the bytes that land.
+  const prepared = await prepareMediaIngest({
+    orgId: ctx.orgId,
+    // Asked above, before the body was decoded: a video reaching here may be
+    // stored.
+    videoUploadsOpen: true,
+    bytes: decoded,
+    contentType,
+    fileName,
+    // `optimize` (AGL-4259): absent follows the workspace's "Compress images
+    // on upload"; `false` is honored only when the connection's person, or
+    // the member who created the API key, holds "Upload images without
+    // compression" — and ignored otherwise, never refused.
+    optimize: () =>
+      resolveUploadCompression({
+        org: ctx.org,
+        requested: body.optimize,
+        mayUploadUncompressed: async () => {
+          const person = ctx.uid ?? ctx.keyCreatedBy
+          if (!person) return false
+          const membership = await resolveOrgMembership(person, ctx.orgId)
+          return memberHasOrgPermission(ctx.orgId, membership?.member, 'org.uploadUncompressedMedia')
+        },
+      }),
+  })
+  if (isMediaIngestRefusal(prepared)) return mediaIngestRefusalResponse(prepared, ctx)
 
   const claimed = await claimWrite(
     ctx,
@@ -837,176 +991,33 @@ async function createMedia(
   const { claim } = claimed
 
   try {
-    // The takedown ledger, matched on the digest we just computed.
-    const quarantine = await getMediaQuarantine({ contentSha256, contentHash })
-    if (quarantine) {
-      await claim.release()
-      return ApiErrors.unavailableForLegalReasons({
-        code: 'media_quarantined',
-        headers: ctx.headers,
-      })
-    }
-
-    // Video and document uploads are a paid capability; images are not.
-    if (
-      requiresFileUploadEntitlement(contentType) &&
-      !checkEntitlement(ctx.org, 'videoMedia')
-    ) {
-      await claim.release()
-      return ApiErrors.planRequired({
-        message: 'Video and file uploads require a Pro plan',
-        code: 'media_type_plan',
-        headers: ctx.headers,
-      })
-    }
-
-    const band = await resolveOrgMediaBand({
+    // The takedown ledger, the plan entitlement and the org-wide storage band
+    // (`mediaStorageGate` through `resolveOrgMediaBand` and
+    // `scopeBillsStorageOverage`), then every write: the object, its CDN
+    // copies, the document, the billed counter and a video's delivery copies.
+    // A refusal RELEASES the claim, so a create that exactly fills the band
+    // stays retriable instead of replaying a `403` forever.
+    const added = await commitMediaIngest({
       firestore: ctx.firestore,
+      org: ctx.org,
       orgId: ctx.orgId,
-      org: ctx.org as never,
-      currentHostId: scope.collection === 'hosts' ? scope.hostId : null,
-    })
-    const gate = mediaStorageGate({
-      org: ctx.org as never,
-      // Includes the incoming file, and keeps the caller's `Math.ceil(x) - 1`
-      // convention (AGL-471) by handing the helper the same input the console
-      // does rather than a second rounding rule.
-      usedMb: (band.usedBytes + buffer.length) / (1024 * 1024),
-      allowanceMb: band.allowanceMb,
-      billsOverage: scopeBillsStorageOverage(scope.collection),
-    })
-    if (!gate.allowed) {
-      await claim.release()
-      return ApiErrors.planRequired({
-        message: gate.error ?? `Storage limit reached (${gate.limitMb} MB)`,
-        code: 'storage_quota',
-        headers: ctx.headers,
-      })
-    }
-
-    const mediaId = createResourceUid()
-    const token = randomUUID()
-    const folderId = body.folderId ? String(body.folderId).slice(0, 64) : null
-    const folderPath = await folderStoragePath(scopeRef, folderId)
-    // Built the same way the console's upload route builds it: the object
-    // lives INSIDE its folder's Storage prefix, so the bucket tree mirrors the
-    // library tree. (`mediaObjectPath` is the read-side helper — it derives a
-    // path from an EXISTING media document, which a create does not have.)
-    const objectPath =
-      `${scope.base}/media/` + (folderPath ? `${folderPath}/` : '') + mediaId
-    const bucket = firebaseAdmin
-      .app()
-      .storage()
-      .bucket(process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET)
-    await bucket.file(objectPath).save(buffer, {
-      contentType,
-      metadata: {
-        cacheControl: 'public, max-age=31536000, immutable',
-        metadata: { firebaseStorageDownloadTokens: token },
-      },
-    })
-    const downloadUrl =
-      `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/` +
-      `${encodeURIComponent(objectPath)}?alt=media&token=${token}`
-
-    const dimensions = isImageUploadType(contentType)
-      ? (readImageDimensions(new Uint8Array(buffer)) ?? {})
-      : {}
-    const isPrivate = body.private === true
-    const cdnAllowed = checkEntitlement(ctx.org, 'mediaCdn') && !isPrivate
-    const variants = cdnAllowed
-      ? await generateMediaVariants({
-          buffer,
-          contentType,
-          sourceWidth: (dimensions as { width?: number }).width,
-          objectPath,
-          // The display copy too (AGL-3486), as the console's routes make it.
-          display: true,
-          saveVariant: async (path, bytes, type) => {
-            await bucket.file(path).save(bytes, { contentType: type })
-          },
-        }).catch(() => null)
-      : null
-    // What the file carries inside itself (AGL-3339), read the way the
-    // console's upload routes read it: time-boxed, and never a refusal.
-    const embeddedMetadata = await embeddedMetadataAtIngress({
-      contentType,
-      bytes: new Uint8Array(buffer),
-      contentSha256,
-    })
-
-    await scopeRef.collection('media').doc(mediaId).create({
-      fileName,
-      contentType,
-      sizeBytes: buffer.length,
-      url: downloadUrl,
-      storagePath: objectPath,
-      folderId,
-      ...dimensions,
-      ...(body.alt ? { alt: String(body.alt).slice(0, 500) } : {}),
-      // What the console library filters and searches by (AGL-3327).
-      ...mediaFilterKeys({
-        fileName,
-        contentType,
-        alt: body.alt ? String(body.alt).slice(0, 500) : '',
-        ...dimensions,
-        // The details read at ingress join the search (AGL-3339).
-        embeddedMetadata,
-        contentSha256,
-      }),
-      contentHash,
-      contentSha256,
-      ...(variants ? mediaVariantDocFields(variants) : { variants: [] }),
-      ...(embeddedMetadata ? { embeddedMetadata } : {}),
-      ...(svg?.removed?.length ? { svgSanitized: svg.removed } : {}),
-      // The org library is shared across sites, so a file written there needs
-      // a scope token or it matches no scoped read (AGL-1044).
-      ...(scope.collection === 'orgs'
-        ? { visibleTo: defaultScopeForNewResource({ hostId: null }) }
-        : {}),
-      // Stable, mediaId-keyed CDN URL (AGL-829). The helper applies the
-      // plan-and-private rule itself, so this is the same expression the
-      // console's three ingress routes write and cannot disagree with them.
-      cdnPath: mediaCdnPathUpdate({
-        billing: ctx.org as never,
-        cdnScope: scope.cdnScope,
-        mediaId,
-        isPrivate,
-      }),
-      ...(isPrivate ? { private: true } : {}),
+      scope,
+      scopeRef,
+      prepared,
+      alt: body.alt,
+      folderId: body.folderId,
+      isPrivate: body.private === true,
       // `sources.api`, beside the console's own uploads, so a merchant can see
       // which files an integration put there.
       uploadedBy: `api:${ctx.keyId}`,
       // Who confirmed an audio file's rights, and when (AGL-3716).
-      ...rights.fields,
-      createdAt: Timestamp.now(),
+      extraFields: rights.fields,
     })
-
-    // The billed counter, LAST and by increment — the same write and the same
-    // exclusion of generated variant bytes the console ingress routes make, so
-    // ingress and `report-usage` keep describing one number.
-    await scopeRef
-      .collection('counters')
-      .doc('media')
-      .set(
-        {
-          bytes: firebaseAdmin.firestore.FieldValue.increment(buffer.length),
-          count: firebaseAdmin.firestore.FieldValue.increment(1),
-        },
-        { merge: true },
-      )
-    // A video goes to the delivery provider after the response, like one
-    // uploaded in the console (AGL-2824). Nothing runs without a provider.
-    scheduleMediaDeliveryCopies({
-      scope: {
-        collection: scope.collection,
-        scopeId: scopeRef.id,
-        orgId: ctx.orgId,
-        scopeRef,
-      },
-      mediaId,
-      contentType,
-    })
+    if (isMediaIngestRefusal(added)) {
+      await claim.release()
+      return mediaIngestRefusalResponse(added, ctx)
+    }
+    const { mediaId } = added
 
     const view = mediaView(
       await scopeRef.collection('media').doc(mediaId).get(),
@@ -1019,6 +1030,32 @@ async function createMedia(
   } catch (error) {
     await claim.release()
     throw error
+  }
+}
+
+/**
+ * The v1 response for a file the data layer refused, with the status and
+ * code `POST /v1/media` has always answered: 415 for the file's type or
+ * structure, 413 for its size, 451 for the takedown ledger (with the
+ * response's own message, as before) and 403 for the plan, the storage band
+ * or a paused video.
+ */
+function mediaIngestRefusalResponse(
+  refusal: MediaIngestRefusal,
+  ctx: ApiV1Context,
+): Response {
+  const { code, message } = refusal
+  switch (refusal.status) {
+    case 413:
+      return ApiErrors.payloadTooLarge({ message, code, headers: ctx.headers })
+    case 451:
+      return ApiErrors.unavailableForLegalReasons({ code, headers: ctx.headers })
+    case 403:
+      return code === VIDEO_UPLOADS_PAUSED_CODE
+        ? ApiErrors.forbidden({ message, code, headers: ctx.headers })
+        : ApiErrors.planRequired({ message, code, headers: ctx.headers })
+    default:
+      return ApiErrors.unsupportedMediaType({ message, code, headers: ctx.headers })
   }
 }
 
@@ -1043,6 +1080,13 @@ async function handleScopedMedia(
     }
     const deniedWrite = requireScope(ctx, 'media:write')
     if (deniedWrite) return deniedWrite
+    // A site's own library takes a connected app's file only where its
+    // person may write the site's content (AGL-4235), off the document the
+    // site router read. An API key is not asked: it has no person behind it.
+    if (scope.collection === 'hosts') {
+      const notPermitted = requireSitePermission(ctx, ctx.site?.snapshot, 'site.edit')
+      if (notPermitted) return notPermitted
+    }
     return createMedia(request, ctx, scopeRef, scope, origin)
   }
 

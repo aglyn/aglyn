@@ -28,6 +28,10 @@
 import {
   type PageRecordScope,
   expandRepeatables,
+  parseRepeatReadKey,
+  repeatKeys,
+  repeatReadKey,
+  repeatReadKeys,
   substituteNodesRecordTokens,
   substituteRepeatFilterRecordTokens,
 } from './expand-repeatables'
@@ -126,5 +130,180 @@ describe('a page rendered for one record', () => {
     expect(filtered.card).toBe(nodes.card)
     expect(filtered.title).toBe(nodes.title)
     expect(nodes.related.props.repeatFilter).toBe('category == {{item.category}}')
+  })
+})
+
+describe('a repeat’s filter in the key its rows are read under', () => {
+  it('carries the routed record’s filter, so the reader filters before its window', () => {
+    const filtered = substituteRepeatFilterRecordTokens(page(), scope) as any
+    const [key] = repeatReadKeys(filtered)
+    expect(parseRepeatReadKey(key)).toEqual({
+      key: 'services',
+      where: { fieldId: 'category', op: '==', value: 'exterior' },
+    })
+    // The plain keys — what invalidation and the read gate ask — are unchanged.
+    expect(repeatKeys(filtered)).toEqual(['services'])
+  })
+
+  it('gives two filters over one dataset two keys, and no filter the plain key', () => {
+    const node = (repeatFilter?: string) => ({
+      props: { repeatDataset: ' services ', ...(repeatFilter ? { repeatFilter } : {}) },
+    })
+    expect(repeatReadKey(node('category == exterior'))).not.toBe(
+      repeatReadKey(node('category == interior')),
+    )
+    expect(repeatReadKey(node())).toBe('services')
+    expect(repeatReadKey(node('not a filter'))).toBe('services')
+    expect(parseRepeatReadKey('services')).toEqual({ key: 'services' })
+  })
+
+  it('keeps the plain key while a filter still holds a token (the canvas)', () => {
+    expect(repeatReadKeys(page())).toEqual(['services'])
+  })
+
+  it('keeps the plain key for a connection repeat', () => {
+    expect(
+      repeatReadKey({ props: { repeatConnection: 'shop/c1', repeatFilter: 'a == b' } }),
+    ).toBe('connection:shop/c1')
+  })
+
+  it('expands from the filtered answer, else from the plain one', () => {
+    const filtered = substituteRepeatFilterRecordTokens(page(), scope) as any
+    const [key] = repeatReadKeys(filtered)
+    // Rows the plain window never held: only the filtered answer has them.
+    const late = { records: [{ $id: 's900', name: 'Gutters', category: 'exterior' }] }
+    const fromFiltered = expandRepeatables(filtered, { [key]: late, services }) as any
+    expect(
+      (fromFiltered.related.nodes as string[]).map((id) => fromFiltered[id].props.children),
+    ).toEqual(['Gutters'])
+    const fromPlain = expandRepeatables(filtered, { services }) as any
+    expect(
+      (fromPlain.related.nodes as string[]).map((id) => fromPlain[id].props.children),
+    ).toEqual(['Roofing', 'Siding'])
+  })
+})
+
+describe('a page record answering hideIf / hideUnless (AGL-4263)', () => {
+  const projectPage = () =>
+    ({
+      root: { $id: 'root', componentId: 'div', nodes: ['title', 'watch', 'live', 'tools', 'brand'] },
+      title: {
+        $id: 'title',
+        componentId: 'muiTypography',
+        parentId: 'root',
+        props: { children: '{{item.name}}' },
+      },
+      watch: {
+        $id: 'watch',
+        componentId: 'muiBox',
+        parentId: 'root',
+        props: { component: 'section', hideUnless: '{{item.video}}' },
+        nodes: ['heading', 'embed'],
+      },
+      heading: {
+        $id: 'heading',
+        componentId: 'muiTypography',
+        parentId: 'watch',
+        props: { children: 'Watch' },
+      },
+      embed: {
+        $id: 'embed',
+        componentId: 'videoEmbed',
+        parentId: 'watch',
+        props: { src: '{{item.video}}' },
+      },
+      live: {
+        $id: 'live',
+        componentId: 'muiButton',
+        parentId: 'root',
+        props: {
+          href: '{{item.liveUrl}}',
+          hideUnless: '{{item.liveUrl}}',
+          children: 'Visit the live site',
+        },
+      },
+      tools: {
+        $id: 'tools',
+        componentId: 'muiTypography',
+        parentId: 'root',
+        props: { children: 'Built with {{item.tools}}', hideIf: '{{item.private}}' },
+      },
+      brand: {
+        $id: 'brand',
+        componentId: 'muiTypography',
+        parentId: 'root',
+        props: { children: 'Brand', hideUnless: '{{host.showBrand}}' },
+      },
+    }) as any
+
+  const record = (fields: Record<string, unknown>): PageRecordScope => ({
+    record: { $id: 'p1', name: 'Project', ...fields },
+  })
+
+  it('prunes a hideUnless subtree whose field is empty', () => {
+    const nodes = compose(projectPage(), {}, record({ video: '', tools: 'Aglyn' }))
+    expect(nodes.watch).toBeUndefined()
+    expect(nodes.heading).toBeUndefined()
+    expect(nodes.embed).toBeUndefined()
+    expect(nodes.live).toBeUndefined()
+    expect(nodes.root.nodes).toEqual(['title', 'tools', 'brand'])
+  })
+
+  it('draws a hideUnless subtree whose field is filled, and drops the spent directive', () => {
+    const video = 'https://www.youtube.com/watch?v=abc'
+    const nodes = compose(
+      projectPage(),
+      {},
+      record({ video, liveUrl: 'https://example.com' }),
+    )
+    expect(nodes.root.nodes).toEqual(['title', 'watch', 'live', 'tools', 'brand'])
+    expect(nodes.watch.nodes).toEqual(['heading', 'embed'])
+    expect(nodes.embed.props.src).toBe(video)
+    expect('hideUnless' in nodes.watch.props).toBe(false)
+    expect('hideUnless' in nodes.live.props).toBe(false)
+    expect(nodes.live.props.href).toBe('https://example.com')
+    expect('hideIf' in nodes.tools.props).toBe(false)
+  })
+
+  it('prunes a hideIf node whose field is truthy', () => {
+    const nodes = compose(projectPage(), {}, record({ video: 'v', private: true }))
+    expect(nodes.tools).toBeUndefined()
+    expect(nodes.root.nodes).not.toContain('tools')
+    expect(nodes.watch).toBeDefined()
+  })
+
+  it('leaves a host-token directive untouched', () => {
+    const nodes = compose(projectPage(), {}, record({}))
+    expect(nodes.brand.props.hideUnless).toBe('{{host.showBrand}}')
+    expect(nodes.root.nodes).toContain('brand')
+  })
+
+  it('leaves a repeat’s copies to the repeat’s own rule', () => {
+    const nodes = {
+      root: { $id: 'root', componentId: 'div', nodes: ['list'] },
+      list: {
+        $id: 'list',
+        componentId: 'muiStack',
+        parentId: 'root',
+        props: { repeatDataset: 'reviews' },
+        nodes: ['reply'],
+      },
+      reply: {
+        $id: 'reply',
+        componentId: 'muiTypography',
+        parentId: 'list',
+        props: { children: '{{item.reply}}', hideUnless: '{{item.reply}}' },
+      },
+    } as any
+    const reviews = {
+      records: [
+        { $id: 'r1', reply: 'Thanks!' },
+        { $id: 'r2', reply: '' },
+      ],
+    }
+    // The page's record has no reply; each copy answers from its own row.
+    const composed = compose(nodes, { reviews }, record({}))
+    const copies = (composed.list.nodes as string[]).map((id) => composed[id].props)
+    expect(copies).toEqual([{ children: 'Thanks!' }])
   })
 })

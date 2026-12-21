@@ -510,6 +510,30 @@ describe('the sweep engages the cap on a free org past its band', () => {
 })
 
 describe('the alert says which of the two actually happens (AGL-2070)', () => {
+  // The one-time grace is 72 hours (BANDWIDTH_CAP_GRACE_MS), so in a month's
+  // last three days it outlasts the month and the notice says the month ends
+  // first. Pinned to mid-month so these read the grace wording every day of
+  // the year; only Date is faked, so every timer and promise runs as before.
+  beforeAll(() => {
+    jest.useFakeTimers({
+      now: Date.UTC(2026, 10, 10, 12),
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'clearImmediate',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'queueMicrotask',
+        'hrtime',
+        'performance',
+      ],
+    })
+  })
+  afterAll(() => {
+    jest.useRealTimers()
+  })
   it('FREE at 80% is warned, with the upgrade path, and nothing engages (AGL-4232)', async () => {
     mockOrgs = [{ id: 'org-1', plan: 'free' }]
     mockHosts = [{ id: 'site-a', orgId: 'org-1', pageViews: Math.round(FREE_BAND_VIEWS * 0.85) }]

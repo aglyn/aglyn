@@ -68,6 +68,9 @@ import com.aglyn.ui.TextButton
 import com.aglyn.ui.space
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import com.aglyn.core.percent
+import com.aglyn.core.sendLinkReport
+import com.aglyn.core.grouped
 
 const val EMAIL_MESSAGES_SCREEN = "email.messages"
 const val EMAIL_MESSAGE_SCREEN = "email.message"
@@ -99,7 +102,7 @@ internal fun rememberCanSend(context: NativePluginContext): Boolean =
 
 /** A site's emails: Status chips and a subject search, newest first; the picked email beside the list on wide windows. */
 @Composable
-fun EmailsScreen(context: NativePluginContext, initial: String? = null, composeCampaign: String? = null, composeNew: Boolean = false) {
+fun EmailsScreen(context: NativePluginContext, initial: String? = null, composeCampaign: String? = null, composeNew: Boolean = false, editInitial: Boolean = false) {
   val orgId = context.orgId ?: return
   val hostId = context.hostId ?: return
   val coroutines = rememberCoroutineScope()
@@ -147,7 +150,7 @@ fun EmailsScreen(context: NativePluginContext, initial: String? = null, composeC
     },
     detail = { selected ->
       if (selected == null) SelectionPlaceholder("Pick an email to see how it did", icon = AglynIcons.named("mail"))
-      else EmailDetail(context, orgId, hostId, selected, canSend)
+      else EmailDetail(context, orgId, hostId, selected, canSend, startEditing = editInitial && selected == initial)
     },
   )
   if (composing) ComposeDialog(context, null, onDismiss = { composing = false }, campaignId = composeCampaign)
@@ -157,13 +160,14 @@ private enum class SendDialog { SEND_NOW, FOLLOW_UP, CANCEL, TEST, RENAME, EDIT 
 
 /** One email: its state, who it went to, its report and its links, and what can be done with it. */
 @Composable
-fun EmailDetail(context: NativePluginContext, orgId: String, hostId: String, sendId: String, canSend: Boolean) {
+fun EmailDetail(context: NativePluginContext, orgId: String, hostId: String, sendId: String, canSend: Boolean, startEditing: Boolean = false) {
   val path = "${campaignSendsPath(orgId)}/$sendId"
   val live by remember(path, context.firestore) { context.firestore.observeDoc(path) }.collectAsState(Live.Loading)
   val links by remember(path, context.firestore) { context.firestore.observeDoc("$path/reports/links") }.collectAsState(Live.Loading)
   val api = remember(hostId, context.api) { CampaignSendApi(context.api, hostId) }
   val coroutines = rememberCoroutineScope()
   var dialog by remember(sendId) { mutableStateOf<SendDialog?>(null) }
+  var startedEditing by rememberSaveable(sendId) { mutableStateOf(false) }
   var notice by remember(sendId) { mutableStateOf<String?>(null) }
   // A discarded draft closes its detail.
   CloseWhenGone((live as? Live.Ready)?.let { it.value != null })
@@ -176,6 +180,13 @@ fun EmailDetail(context: NativePluginContext, orgId: String, hostId: String, sen
         return
       }
       val send = emailSendOf(doc)
+      // The console's `/emails/messages/{id}/edit`: an email that can still change opens on its composer, once.
+      LaunchedEffect(sendId, canSend, send.canCompose) {
+        if (startEditing && !startedEditing && canSend) {
+          startedEditing = true
+          if (send.canCompose) dialog = SendDialog.EDIT
+        }
+      }
       @Suppress("UNCHECKED_CAST") val report = campaignReport(doc.data["stats"] as? Map<String, Any?>)
       val linkReport = sendLinkReport((links as? Live.Ready)?.value?.data)
       Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {

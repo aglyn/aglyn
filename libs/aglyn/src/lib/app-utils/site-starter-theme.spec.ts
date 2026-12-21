@@ -171,6 +171,23 @@ describe('planSiteStarterTheme', () => {
     ])
   })
 
+  it('saves a full theme from no listing (a style\'s own site) as the site\'s own custom theme, alone', () => {
+    const { host, entries } = planSiteStarterTheme({
+      theme: { kind: 'full', theme: BOOTSTRAP },
+      presets: [PRESET],
+      listing: { listingId: '', version: '', displayName: 'Restaurant & café' },
+      newId: () => `id-${++ids}`,
+    })
+    expect(host['themeSelection']).toEqual({ kind: 'custom', id: 'id-1', name: 'Restaurant & café theme' })
+    expect(resolved(host['theme'] as HostTheme, host['themeOverride'])).toEqual(BOOTSTRAP)
+    expect(host).not.toHaveProperty('themeInstalledFrom')
+    expect(Object.values(host)).not.toContain(THEME_FIELD_DELETE)
+    // One entry: the theme, never a second copy as "the theme it started from".
+    expect(entries.map((entry) => [entry.id, entry.op, 'data' in entry ? (entry.data as { kind?: string }).kind : null])).toEqual([
+      ['id-1', 'create', 'custom'],
+    ])
+  })
+
   it('reads a malformed theme as the starter base with nothing over it', () => {
     expect(plan(undefined as never).host).toEqual({ theme: DEFAULT_SITE_THEME })
     expect(plan({ kind: 'full', theme: null } as never).host).toEqual({ theme: DEFAULT_SITE_THEME })

@@ -41,6 +41,7 @@ public let hostActionStepLabels: [(type: String, label: String)] = [
   ("openMenu", "Open a menu"),
   ("closeMenu", "Close a menu"),
   ("toggleMenu", "Open/close a menu"),
+  ("elementCommand", "Run an element’s command"),
   ("setAttribute", "Set an ARIA or data attribute"),
   ("removeAttribute", "Remove an ARIA or data attribute"),
   ("scrollTo", "Scroll to element"),
@@ -76,7 +77,7 @@ public func workflowStepTypeLabel(_ type: String) -> String { stepLabelMap[type]
 public let clientActionStepTypes: Set<String> = [
   "showOverlay", "stickyNav", "addClass", "removeClass", "toggleClass", "showElement", "hideElement",
   "toggleElement", "openDrawer", "closeDrawer", "toggleDrawer", "openMenu", "closeMenu", "toggleMenu",
-  "setAttribute", "removeAttribute", "scrollTo", "playVideo", "showHtml", "runJs", "redirect", "trackGaEvent",
+  "elementCommand", "setAttribute", "removeAttribute", "scrollTo", "playVideo", "showHtml", "runJs", "redirect", "trackGaEvent",
   "siteAlert",
 ]
 
@@ -381,6 +382,13 @@ private func paramValueKept(_ value: Any?) -> Bool {
   }
 }
 
+/// `ELEMENT_COMMAND_ID`: a lower-case letter, then up to 47 of a-z, 0-9 and `-`.
+private func isElementCommandId(_ id: String) -> Bool {
+  guard let first = id.unicodeScalars.first, id.unicodeScalars.count <= 48,
+        ("a"..."z").contains(first) else { return false }
+  return id.unicodeScalars.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "-" }
+}
+
 /// A client step's own complaint, or nil. The step's guard is checked by the caller.
 private func clientStepProblem(_ step: AutomationDocument, _ label: String) -> String? {
   let type = step["type"] as? String ?? ""
@@ -411,6 +419,9 @@ private func clientStepProblem(_ step: AutomationDocument, _ label: String) -> S
     }
   case "playVideo":
     if trimmed(step["selector"]).isEmpty { return "\(label): pick the video to play" }
+  case "elementCommand":
+    if trimmed(step["selector"]).isEmpty { return "\(label): pick the element" }
+    if !isElementCommandId(step["command"] as? String ?? "") { return "\(label): pick what it should do" }
   case "showHtml":
     if trimmed(step["html"]).isEmpty { return "\(label): enter the HTML" }
   case "runJs":
@@ -977,6 +988,7 @@ public func defaultAutomationStep(_ type: String) -> AutomationDocument {
   case "showElement", "hideElement", "toggleElement", "scrollTo", "playVideo": return ["type": type, "selector": ""]
   case "setAttribute": return ["type": type, "selector": "", "name": "", "value": ""]
   case "removeAttribute": return ["type": type, "selector": "", "name": ""]
+  case "elementCommand": return ["type": type, "selector": "", "command": ""]
   case "openDrawer", "closeDrawer", "toggleDrawer", "openMenu", "closeMenu", "toggleMenu", "exitFlow":
     return ["type": type]
   case "showHtml": return ["type": type, "html": ""]

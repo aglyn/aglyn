@@ -67,7 +67,8 @@ import {
 import { useHost } from '../../../../../../../../../../hooks/use-host'
 import useDiscardChangesMenuItem from '@aglyn/shared-ui-jsx/hooks/use-discard-changes-menu-item'
 import { Stack, Typography } from '@mui/material'
-import { collection, limit, query } from 'firebase/firestore'
+import { collection, doc, limit, query } from 'firebase/firestore'
+import { recordClientPublish } from '@aglyn/tenant-feature-instance/hooks/helpers/content-write-actor'
 import { useFirestore } from '@aglyn/tenant-feature-instance'
 import { observer } from 'mobx-react-lite'
 import dynamic from 'next/dynamic'
@@ -617,6 +618,11 @@ function LayoutBesignerPage(props) {
     if (layoutPublishedVersionId !== versionId) {
       await updateLayoutDoc({ versionId } as never)
     }
+    // Who published, on the layout and on this version (see `content-write-stamp`).
+    await recordClientPublish({
+      parent: doc(firestore, 'hosts', hostId, 'layouts', layoutId),
+      version: doc(firestore, 'hosts', hostId, 'layouts', layoutId, 'versions', versionId),
+    })
     // Not awaited: the writes have succeeded, and a cache hint that fails must
     // never make a completed publish look failed.
     // Reported, not discarded (AGL-1483). `revalidated: 0` reads the same

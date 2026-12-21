@@ -91,13 +91,17 @@ jest.setTimeout(30_000)
 
 
 /**
- * `scale` with a staff-granted `datasetsPerOrg: 250` against
- * `maxDatasetsPerOrg: 500` (so the effective dataset limit is 250, above the
- * picker window — the plan itself includes 15), `recordsPerDataset: 500000`,
- * `features.dataStore` on. Real `checkQuota`, real `checkDatasetQuota` — only
- * the counts are staged.
+ * `pro` with staff-granted `datasetsPerOrg: 250` (so the effective dataset
+ * limit is 250, above the picker window) and `recordsPerDataset: 500000` —
+ * the figures the retired Scale plan carried before it was removed
+ * (AGL-4245), as overrides — and `features.dataStore` on. Real `checkQuota`,
+ * real `checkDatasetQuota` — only the counts are staged.
  */
-const ORG = { $id: 'org-1', plan: 'scale', entitlements: { datasetsPerOrg: 250 } } as any
+const ORG = {
+  $id: 'org-1',
+  plan: 'pro',
+  entitlements: { datasetsPerOrg: 250, recordsPerDataset: 500000 },
+} as any
 
 /** What the server says the org actually has. */
 const SERVER_DATASETS = 300
@@ -408,8 +412,7 @@ describe('the Data card head-counts are server aggregates (AGL-1716)', () => {
     // Turns on the RECORD aggregate — the prompt quotes `recordCount`.
     await bothCountsAnswered()
 
-    // The toolbar's collection-level Delete; the per-row buttons carry the
-    // same label and follow it in the DOM.
+    // The toolbar's collection-level Delete; a row's Delete is in its ⋮ menu.
     fireEvent.click(screen.getAllByText('Delete')[0])
 
     await waitFor(() => expect(confirm).toHaveBeenCalled())
@@ -452,7 +455,8 @@ describe('the Data card head-counts are server aggregates (AGL-1716)', () => {
     // Row-level delete is client-direct, so nothing else would tell the
     // one-shot aggregate that the collection shrank; it would sit stale for
     // the rest of the session, which is the bug wearing its own fix.
-    fireEvent.click(screen.getAllByText('Delete')[1])
+    fireEvent.click(screen.getAllByRole('button', { name: /^More actions for / })[0])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
 
     await waitFor(() => expect(countSpy).toHaveBeenCalled())
     expect(

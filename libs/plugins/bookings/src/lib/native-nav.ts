@@ -21,6 +21,7 @@ import {
   nativeNavIcon,
   nativeNavRef,
 } from '@aglyn/aglyn/app-utils/native-nav'
+import type { NativeLinkRoute } from '@aglyn/aglyn/app-utils/native-links'
 
 /**
  * The Bookings area in the native apps' navigation (AGL-3943): the rows this plugin
@@ -64,4 +65,13 @@ export const NATIVE_NAV_CREATE: readonly NativeNavCreateContribution[] = [
       console: nativeNavRef('hostPluginTab', '/bookings'),
     },
   },
+]
+
+/**
+ * The console paths this plugin's screens answer in the apps (AGL-4305): both apps register exactly these from the
+ * generated table (`NATIVE_DEEP_LINKS`), and `apps/console/specs/native-link-coverage.spec.ts` holds every console URL to
+ * it. Each id is one `mobile.contributes.deepLinks` names in plugins.config.json.
+ */
+export const NATIVE_NAV_LINKS: readonly NativeLinkRoute[] = [
+  { plugin: 'bookings', id: 'bookings.page', path: '/bookings', screen: 'bookings.calendar' },
 ]

@@ -271,6 +271,7 @@ final class ScreenBringMySiteTests: XCTestCase {
     let model = ScreenModel(spec: spec, context: ["org": ["id": "o1"], "site": ["id": "h1"]], api: api(transport))
     await model.load()
     XCTAssertEqual(
-      shown(spec, model), ["Bring your current website in, every page and photo, on any paid plan. Upgrade to bring yours in."])
+      // Tests run as a store build (buying off), which names the plan and sends no one to buy.
+      shown(spec, model), ["Bring your current website in, every page and photo, on any paid plan."])
   }
 }

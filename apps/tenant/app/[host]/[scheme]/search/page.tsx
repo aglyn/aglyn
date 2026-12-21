@@ -26,7 +26,7 @@ import searchContent, {
   filterSearchResults,
   SEARCH_FACET_ALL,
   searchResultFacets,
-} from '../../../../utils/search-content'
+} from '@aglyn/tenant-runtime/site-search'
 import { hostSeoTitleParts } from '../../../../utils/not-found-title'
 import getOrgBilling from '../../../../utils/get-org-billing'
 import { serverPluginLoader } from '../../../../utils/server-plugin-loader'
@@ -37,6 +37,8 @@ import { sitePreviewViewer } from '../../../../utils/site-preview-viewer'
 import { isHostInPreview } from '@aglyn/aglyn/app-utils/site-preview'
 import { isHostInMaintenance } from '@aglyn/aglyn/app-utils/site-unavailable'
 import SearchResults from './search-results.component'
+import { getSocialImageAssetFacts } from '@aglyn/tenant-runtime/social-image-facts'
+import { builtInPageShareMetadata } from '../../../../utils/built-in-page-share'
 
 // Reads ?q= per request, so it can never be statically cached.
 export const dynamic = 'force-dynamic'
@@ -56,15 +58,33 @@ export async function generateMetadata({
   // so it keeps the site title after it — but through the HOST's separator,
   // not the hard-coded en dash this used to carry, and without the old
   // `?? 'Search'` site-title fallback that could render "Search – Search".
+  const title = Aglyn.resolveSeoTitle({
+    name: 'Search',
+    // The same reader every other head uses, so the site's title pattern
+    // reaches this page too (AGL-3197).
+    ...hostSeoTitleParts(hostRes.host as never),
+    fallback: 'Search',
+  })
+  // The site default card, described as its asset is now (AGL-2850): this
+  // page composes nothing for the read to join, so it reads on its own.
+  const assetFacts = hostRes.host
+    ? await getSocialImageAssetFacts({
+        hostId: String(hostRes.host.$id),
+        images: [(hostRes.host as any).seo?.image],
+      })
+    : undefined
   return {
-    title: Aglyn.resolveSeoTitle({
-      name: 'Search',
-      // The same reader every other head uses, so the site's title pattern
-      // reaches this page too (AGL-3197).
-      ...hostSeoTitleParts(hostRes.host as never),
-      fallback: 'Search',
-    }),
+    title,
     robots: { index: false, follow: true },
+    // Noindex, but a shared search link still previews as the site.
+    ...(hostRes.host
+      ? builtInPageShareMetadata({
+          host: hostRes.host,
+          path: 'search',
+          title,
+          assetFacts,
+        })
+      : {}),
   }
 }
 
@@ -112,6 +132,17 @@ export default async function SearchPage({
   // site's zone (AGL-3237) rather than the server's. The host is passed with
   // it because a site may override its workspace's zone (AGL-3252).
   const searchOrg = query ? await getOrgBilling({ hostId: hostRes.host.$id }) : null
+  // The plugins on for this site, decided as its pages decide them: a store's
+  // products are searched only where the store is on.
+  const searchPlugins = searchOrg
+    ? await filterEnabledPluginsByReleaseFlags(
+        Aglyn.resolveHostEnabledPlugins(
+          searchOrg.org as never,
+          hostRes.host as never,
+        ),
+        { orgId: (searchOrg.org as { $id?: string })?.$id ?? null },
+      )
+    : []
   const results = query
     ? await searchContent({
         host: hostRes.host,
@@ -120,6 +151,7 @@ export default async function SearchPage({
           searchOrg?.org as never,
           hostRes.host as never,
         ),
+        enabledPlugins: searchPlugins,
       })
     : []
   const facets = searchResultFacets(results)

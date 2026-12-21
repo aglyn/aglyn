@@ -510,17 +510,18 @@ export function SubmissionsCard({
         persist: false,
       })
       /*
-       * Its files go with it (AGL-4098). They are in private storage, which
-       * the browser cannot reach, so the forms plugin deletes them once the
-       * submission is gone. Best effort: the delete has happened either way.
+       * Its files go with it (AGL-4098), and the replies kept under it
+       * (AGL-4276): files are in private storage, which the browser cannot
+       * reach, and a deleted document keeps its subcollections, so the forms
+       * plugin deletes both once the submission is gone. Asked for every
+       * delete, since a submission without files can still hold replies.
+       * Best effort: the delete has happened either way.
        */
-      if (submissionFiles(submission.files).length) {
-        void postPluginApi(FORM_SUBMISSION_FILE_API_PATH, {
-          action: 'release',
-          hostId: site,
-          submissionId: submission.$id,
-        })
-      }
+      void postPluginApi(FORM_SUBMISSION_FILE_API_PATH, {
+        action: 'release',
+        hostId: site,
+        submissionId: submission.$id,
+      })
       /*
        * The form counted this submission when it arrived (AGL-3330), and an
        * increment cannot see a delete: the forms plugin recounts the form

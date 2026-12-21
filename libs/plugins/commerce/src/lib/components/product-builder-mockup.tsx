@@ -21,8 +21,14 @@ import Button from '@mui/material/Button'
 import Collapse from '@mui/material/Collapse'
 import Paper from '@mui/material/Paper'
 import Typography from '@mui/material/Typography'
-import { useRef, useState, type ReactNode } from 'react'
-import type { ModifierSelection, ProductModifierGroup } from '../model/product-modifiers'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  cleanWriteIn,
+  modifierGroupIsWriteIn,
+  modifierLineText,
+  type ModifierSelection,
+  type ProductModifierGroup,
+} from '../model/product-modifiers'
 import { ProductBuilderContext, type ProductBuilderPicks } from './product-builder-context'
 
 /*
@@ -51,10 +57,14 @@ export function productBuilderPicks(input: {
   const { product, variant, addOns, quantity, ready, problem, total } = input
   const names: string[] = []
   for (const group of product.modifierGroups ?? []) {
+    const writeIn = modifierGroupIsWriteIn(group)
     for (const option of group.options) {
-      if (addOns.some((pick) => pick.groupId === group.id && pick.optionId === option.id)) {
-        names.push(option.name)
-      }
+      const pick = addOns.find((entry) => entry.groupId === group.id && entry.optionId === option.id)
+      if (!pick) continue
+      // A write-in names its answer ("Engraving: For Sam"), as the order line does.
+      const text = writeIn ? cleanWriteIn(pick.text, group) : ''
+      if (writeIn && !text) continue
+      names.push(modifierLineText({ name: option.name, group: group.name, text, nameOnOrder: group.nameOnOrder }))
     }
   }
   const options = Object.fromEntries(
@@ -65,7 +75,11 @@ export function productBuilderPicks(input: {
     productName: product.name,
     ...(variant && variant.id !== 'default' ? { variantId: variant.id } : {}),
     options,
-    modifiers: addOns.map((pick) => ({ groupId: pick.groupId, optionId: pick.optionId })),
+    modifiers: addOns.map((pick) => ({
+      groupId: pick.groupId,
+      optionId: pick.optionId,
+      ...(pick.text ? { text: pick.text } : {}),
+    })),
     addOnNames: names,
     quantity,
     ready: ready && Boolean(variant),
@@ -83,30 +97,41 @@ export interface ProductBuilderMockupProps {
   /** On the canvas the form stays open, and an empty block says what to drop in. */
   canvas: boolean
   hasRequestForm: boolean
+  /**
+   * The builder's summary bar carries the button: each new number opens the
+   * form and scrolls to it, and this block draws no button of its own.
+   */
+  openSignal?: number
   children?: ReactNode
 }
 
 /** "Get a free mockup" and the request form it opens. */
 export function ProductBuilderMockup(props: ProductBuilderMockupProps) {
-  const { picks, label, priced, canvas, hasRequestForm, children } = props
+  const { picks, label, priced, canvas, hasRequestForm, openSignal, children } = props
   const [open, setOpen] = useState(false)
   const formRef = useRef<HTMLDivElement>(null)
   const shown = open || canvas
+  const openForm = () => {
+    setOpen(true)
+    // After the form has opened, so it is where the page scrolls to.
+    window.setTimeout(() => formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 50)
+  }
+  useEffect(() => {
+    if (openSignal) openForm()
+  }, [openSignal])
   return (
     <Box sx={{ mb: 2 }}>
+      {openSignal === undefined ? (
       <Button
         variant={priced ? 'text' : 'contained'}
         color="primary"
         size="large"
         aria-expanded={shown}
-        onClick={() => {
-          setOpen(true)
-          // After the form has opened, so it is where the page scrolls to.
-          window.setTimeout(() => formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 50)
-        }}
+        onClick={openForm}
       >
         {label?.trim() || MOCKUP_LABEL_DEFAULT}
       </Button>
+      ) : null}
       <Collapse in={shown} ref={formRef}>
         <Paper variant="outlined" sx={{ p: 2, mt: 1 }}>
           <ProductBuilderContext.Provider value={productBuilderPicks(picks)}>

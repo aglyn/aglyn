@@ -96,7 +96,7 @@ export function aiSiteImportWaveOutputs(
 export async function aiPublishImportedWave(
   firestore: FirebaseFirestore.Firestore,
   input: {
-    job: Pick<AiJob, '$id' | 'orgId' | 'hostId'> & Partial<Pick<AiJob, 'inputs' | 'sitePublish'>>
+    job: Pick<AiJob, '$id' | 'orgId' | 'hostId' | 'createdBy'> & Partial<Pick<AiJob, 'inputs' | 'sitePublish'>>
     state: AiSiteImportState
     wave: AiSiteImportWave
     items: readonly AiJobItemLedger[]

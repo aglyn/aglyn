@@ -76,7 +76,26 @@ interface DeviceReaderControls {
   suspend fun disconnect()
 
   suspend fun installUpdate()
+
+  /**
+   * The store's card reader setup changed (its reader address was just added): a failure that asked for it goes, and
+   * the store is read again, silently, so this device's reader is ready to set up without another Find or Set up press.
+   */
+  suspend fun storeSetupChanged(hostId: String, sessions: CardReaderSessionSource) = Unit
+
+  /**
+   * The register is now selling for [hostId] (AGL-4061). A reader still readied for another store ([readerLeavesStore])
+   * is let go at once: disconnected and the SDK's cached connection token cleared, before anything else, so the next
+   * store never finds the previous store's connection, even while the console cannot be reached.
+   */
+  suspend fun leaveOtherStore(hostId: String) = Unit
 }
+
+/**
+ * Whether a reader readied for [current] (null: none yet) is let go when the register sells for [next]: the reader
+ * SDK's connection belongs to one store's Stripe account and Location, and the SDK is one per process (AGL-4061).
+ */
+fun readerLeavesStore(current: String?, next: String): Boolean = current != null && current != next
 
 /** The controls of a collector that has none (simulated, desktop). */
 object NoDeviceReaderControls : DeviceReaderControls {
@@ -120,7 +139,8 @@ data class TerminalError(
   /** The intent as it stood when the call failed, when the SDK says. */
   val intent: TerminalIntent? = null,
 ) {
-  val canceled: Boolean get() = code.uppercase() == "CANCELED"
+  /** Stopped before anything was charged, by the app or on the reader ([TERMINAL_CANCEL_CODES]): never a decline. */
+  val canceled: Boolean get() = code.uppercase() in TERMINAL_CANCEL_CODES
 }
 
 sealed interface TerminalResult {
@@ -150,7 +170,13 @@ private val AUTHORIZED = setOf("requires_capture", "succeeded")
  * than charged twice, and an intent for another amount than the register
  * shows is refused before the card is asked for.
  */
-suspend fun collectCardPayment(port: TerminalPaymentPort, request: CardCollectRequest, reader: DeviceReader?): CardCollectOutcome {
+suspend fun collectCardPayment(
+  port: TerminalPaymentPort,
+  request: CardCollectRequest,
+  reader: DeviceReader?,
+  /** Fires once the card was read and before the confirm: from then until the outcome the register shows it processing (Apple 5.8). */
+  onRead: () -> Unit = {},
+): CardCollectOutcome {
   val id = request.paymentIntentId
   collectRequestProblem(id, request.clientSecret)?.let { return CardCollectOutcome.Failed(id, it) }
   if (reader == null) return CardCollectOutcome.Failed(id, "Connect Tap to Pay or a card reader first.")
@@ -173,6 +199,7 @@ suspend fun collectCardPayment(port: TerminalPaymentPort, request: CardCollectRe
     }
     is TerminalResult.Ok -> Unit
   }
+  onRead()
   return when (val result = port.confirm(id)) {
     is TerminalResult.Ok -> collected(result.intent)
     is TerminalResult.Error -> {
@@ -192,6 +219,27 @@ private fun collected(intent: TerminalIntent) =
 private fun failed(id: String, error: TerminalError, fallback: String) =
   CardCollectOutcome.Failed(id, collectErrorMessage(error, fallback), error.code)
 
+/**
+ * The SDK errors that mean no answer came in time: the reader waited for a card that never came, or the network did not
+ * answer. A payment that ends in one is told as timed out, apart from a decline (Apple 5.9). The Apple kit's
+ * `cardCollectTimeoutCodes` holds the same list.
+ */
+val CARD_COLLECT_TIMEOUT_CODES: Set<String> = setOf(
+  "CARD_READ_TIMED_OUT", "REQUEST_TIMED_OUT", "STRIPE_API_CONNECTION_ERROR", "NETWORK_ERROR", "NOT_CONNECTED_TO_INTERNET",
+  "TAP_TO_PAY_INTERNAL_NETWORK_ERROR", "COLLECT_INPUTS_TIMED_OUT", "CONNECTION_TOKEN_PROVIDER_TIMED_OUT",
+)
+
+/**
+ * The SDK errors that mean the payment was stopped before anything was charged ([TerminalError.canceled]). The Android
+ * SDK (5.8.2) answers `CANCELED` for both an app's cancel and Apple-style dismissals; `CANCELED_BY_READER` is the iOS
+ * SDK's (6.0.0) name for a cancel on the reader, kept here so the two kits read the same list. The Apple kit's
+ * `terminalCancelCodes` holds the same list.
+ */
+val TERMINAL_CANCEL_CODES: Set<String> = setOf("CANCELED", "CANCELED_BY_READER")
+
+/** Whether a failed collection timed out ([CARD_COLLECT_TIMEOUT_CODES]), rather than being declined or refused. */
+fun cardCollectTimedOut(code: String?): Boolean = code != null && code.uppercase() in CARD_COLLECT_TIMEOUT_CODES
+
 // ---- words
 
 /** An SDK payment error, as the cashier reads it. */
@@ -201,6 +249,7 @@ fun collectErrorMessage(error: TerminalError, fallback: String): String {
   val code = error.code.uppercase()
   return when {
     code.startsWith("DECLINED") -> "The card was declined. Ask for another card."
+    cardCollectTimedOut(code) -> "The payment timed out."
     code == "NOT_CONNECTED_TO_READER" -> "The card reader disconnected. Reconnect it and try again."
     code == "READER_BUSY" -> "The card reader is busy. Finish or cancel the other payment first."
     code == "TAP_TO_PAY_INSECURE_ENVIRONMENT" ->

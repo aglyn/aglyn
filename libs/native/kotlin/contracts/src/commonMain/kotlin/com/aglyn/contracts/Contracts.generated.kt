@@ -59,6 +59,19 @@ data class AccountPushSettingsAccountValue(
 )
 
 @Serializable
+data class AiFreeSiteWorstCase(
+    val form: Double,
+    val layout: Double,
+    val listing: Double,
+    val look: Double,
+    val page: Double,
+    val plan: Double,
+    val post: Double,
+    val retry: Double,
+    val section: Double,
+)
+
+@Serializable
 data class AiInsightCardCopy(
     val action: String,
     val site: String,
@@ -88,6 +101,156 @@ data class AiInsightDialogCopy(
     val windowLabel: String,
     val working: String,
 )
+
+@Serializable
+data class AiMeasuredCredits(
+    val median: Double,
+    val p90: Double,
+)
+
+@Serializable
+data class AiMeasuredPaidSiteCredits(
+    val email: AiMeasuredPaidSiteCreditsEmail,
+    val form: AiMeasuredPaidSiteCreditsForm,
+    val layout: AiMeasuredPaidSiteCreditsLayout,
+    val page: AiMeasuredPaidSiteCreditsPage,
+    val plan: AiMeasuredPaidSiteCreditsPlan,
+    val products: AiMeasuredPaidSiteCreditsProducts,
+    val theme: AiMeasuredPaidSiteCreditsTheme,
+)
+
+@Serializable
+data class AiMeasuredPaidSiteCreditsEmail(
+    val median: Long,
+    val p90: Long,
+)
+
+@Serializable
+data class AiMeasuredPaidSiteCreditsForm(
+    val median: Long,
+    val p90: Long,
+)
+
+@Serializable
+data class AiMeasuredPaidSiteCreditsLayout(
+    val median: Long,
+    val p90: Long,
+)
+
+@Serializable
+data class AiMeasuredPaidSiteCreditsPage(
+    val median: Long,
+    val p90: Long,
+)
+
+@Serializable
+data class AiMeasuredPaidSiteCreditsPlan(
+    val median: Long,
+    val p90: Long,
+)
+
+@Serializable
+data class AiMeasuredPaidSiteCreditsProducts(
+    val median: Long,
+    val p90: Long,
+)
+
+@Serializable
+data class AiMeasuredPaidSiteCreditsTheme(
+    val median: Long,
+    val p90: Long,
+)
+
+@Serializable
+data class AiMeasuredUnitCredits(
+    val form: AiMeasuredUnitCreditsForm,
+    val layout: AiMeasuredUnitCreditsLayout,
+    val page: AiMeasuredUnitCreditsPage,
+    val plan: AiMeasuredUnitCreditsPlan,
+    val theme: AiMeasuredUnitCreditsTheme,
+)
+
+@Serializable
+data class AiMeasuredUnitCreditsForm(
+    val median: Long,
+    val p90: Long,
+)
+
+@Serializable
+data class AiMeasuredUnitCreditsLayout(
+    val median: Long,
+    val p90: Long,
+)
+
+@Serializable
+data class AiMeasuredUnitCreditsPage(
+    val median: Long,
+    val p90: Long,
+)
+
+@Serializable
+data class AiMeasuredUnitCreditsPlan(
+    val median: Long,
+    val p90: Long,
+)
+
+@Serializable
+data class AiMeasuredUnitCreditsTheme(
+    val median: Long,
+    val p90: Long,
+)
+
+@Serializable
+data class AiSiteKind(
+    val blurb: String,
+    val hints: List<String>,
+    val id: String,
+    val keywords: List<String>,
+    val label: String,
+    val starter: String,
+)
+
+/** A newer server value decodes as [UNKNOWN], so an older app never fails on it. */
+@Serializable(with = AiSiteStartExtraKeySerializer::class)
+enum class AiSiteStartExtraKey(val raw: String) {
+    BRAND("brand"),
+    CITY("city"),
+    COUNTRY("country"),
+    EMAIL("email"),
+    FOUNDED("founded"),
+    HOURS("hours"),
+    LANGUAGES("languages"),
+    PHONE("phone"),
+    POSTAL_CODE("postalCode"),
+    PRICE_RANGE("priceRange"),
+    REGION("region"),
+    SERVICE_AREA("serviceArea"),
+    SOCIAL("social"),
+    STREET("street"),
+    TAGLINE("tagline"),
+    UNKNOWN(""),
+}
+
+internal object AiSiteStartExtraKeySerializer :
+    RawEnumSerializer<AiSiteStartExtraKey>("com.aglyn.contracts.AiSiteStartExtraKey", AiSiteStartExtraKey.entries, AiSiteStartExtraKey.UNKNOWN, { it.raw })
+
+@Serializable
+data class AiSiteSubmissionChoicesItem(
+    val blurb: String,
+    val id: AiSiteSubmissions,
+    val label: String,
+)
+
+/** A newer server value decodes as [UNKNOWN], so an older app never fails on it. */
+@Serializable(with = AiSiteSubmissionsSerializer::class)
+enum class AiSiteSubmissions(val raw: String) {
+    INBOX("inbox"),
+    LEAD("lead"),
+    UNKNOWN(""),
+}
+
+internal object AiSiteSubmissionsSerializer :
+    RawEnumSerializer<AiSiteSubmissions>("com.aglyn.contracts.AiSiteSubmissions", AiSiteSubmissions.entries, AiSiteSubmissions.UNKNOWN, { it.raw })
 
 /** A newer server value decodes as [UNKNOWN], so an older app never fails on it. */
 @Serializable(with = ApnsEnvironmentSerializer::class)
@@ -310,6 +473,17 @@ data class BookingWindow(
     val end: Long,
     val start: Long,
 )
+
+/** A newer server value decodes as [UNKNOWN], so an older app never fails on it. */
+@Serializable(with = BuyerNotificationChannelSerializer::class)
+enum class BuyerNotificationChannel(val raw: String) {
+    EMAIL("email"),
+    SMS("sms"),
+    UNKNOWN(""),
+}
+
+internal object BuyerNotificationChannelSerializer :
+    RawEnumSerializer<BuyerNotificationChannel>("com.aglyn.contracts.BuyerNotificationChannel", BuyerNotificationChannel.entries, BuyerNotificationChannel.UNKNOWN, { it.raw })
 
 @Serializable
 data class CheckInCustomer(
@@ -578,19 +752,45 @@ data class EntryStatusOptionsItem(
     val value: String,
 )
 
+@Serializable
+data class EventRecurrence(
+    val count: Double? = null,
+    val exceptDayKeys: List<String>? = null,
+    val freq: EventRepeatFrequency,
+    val interval: Double? = null,
+    val untilDayKey: String? = null,
+    val weekdays: List<Double>? = null,
+)
+
 /** A newer server value decodes as [UNKNOWN], so an older app never fails on it. */
 @Serializable(with = EventRemovableFieldSerializer::class)
 enum class EventRemovableField(val raw: String) {
+    CATEGORY_IDS("categoryIds"),
     COVER_IMAGE("coverImage"),
     COVER_IMAGE_ALT("coverImageAlt"),
     DESCRIPTION("description"),
     LOCATION("location"),
     ORGANIZER("organizer"),
+    RECURRENCE("recurrence"),
+    TICKET("ticket"),
+    TIME_ZONE("timeZone"),
     UNKNOWN(""),
 }
 
 internal object EventRemovableFieldSerializer :
     RawEnumSerializer<EventRemovableField>("com.aglyn.contracts.EventRemovableField", EventRemovableField.entries, EventRemovableField.UNKNOWN, { it.raw })
+
+/** A newer server value decodes as [UNKNOWN], so an older app never fails on it. */
+@Serializable(with = EventRepeatFrequencySerializer::class)
+enum class EventRepeatFrequency(val raw: String) {
+    DAILY("daily"),
+    MONTHLY("monthly"),
+    WEEKLY("weekly"),
+    UNKNOWN(""),
+}
+
+internal object EventRepeatFrequencySerializer :
+    RawEnumSerializer<EventRepeatFrequency>("com.aglyn.contracts.EventRepeatFrequency", EventRepeatFrequency.entries, EventRepeatFrequency.UNKNOWN, { it.raw })
 
 /** A newer server value decodes as [UNKNOWN], so an older app never fails on it. */
 @Serializable(with = EventStatusSerializer::class)
@@ -605,16 +805,39 @@ internal object EventStatusSerializer :
 
 @Serializable
 data class EventStoredFields(
+    val categoryIds: List<String>? = null,
     val coverImage: String? = null,
     val coverImageAlt: String? = null,
     val description: String? = null,
     val endsAtMs: Long,
     val location: String? = null,
     val organizer: String? = null,
+    val recurrence: EventRecurrence? = null,
+    val seriesEndsAtMs: Double? = null,
     val startsAtMs: Long,
     val status: EventStatus,
+    val ticket: EventTicket? = null,
+    val timeZone: String? = null,
     val title: String,
 )
+
+@Serializable
+data class EventTicket(
+    val id: String,
+    val kind: EventTicketKind,
+    val label: String? = null,
+)
+
+/** A newer server value decodes as [UNKNOWN], so an older app never fails on it. */
+@Serializable(with = EventTicketKindSerializer::class)
+enum class EventTicketKind(val raw: String) {
+    PRODUCT("product"),
+    SERVICE("service"),
+    UNKNOWN(""),
+}
+
+internal object EventTicketKindSerializer :
+    RawEnumSerializer<EventTicketKind>("com.aglyn.contracts.EventTicketKind", EventTicketKind.entries, EventTicketKind.UNKNOWN, { it.raw })
 
 @Serializable
 data class EventWrite(
@@ -624,14 +847,18 @@ data class EventWrite(
 
 @Serializable
 data class EventWriteInput(
+    val categoryIds: List<String>? = null,
     val coverImage: String? = null,
     val coverImageAlt: String? = null,
     val description: String? = null,
     val endsAtMs: Long? = null,
     val location: String? = null,
     val organizer: String? = null,
+    val recurrence: JsonElement? = null,
     val startsAtMs: Long,
     val status: EventStatus,
+    val ticket: JsonElement? = null,
+    val timeZone: String? = null,
     val title: String,
 )
 
@@ -905,6 +1132,8 @@ data class HostFunctionVariable(
 @Serializable
 data class HostOrder(
     val amountCents: Double? = null,
+    val baseCurrency: String? = null,
+    val baseTotals: OrderTotals? = null,
     val billingAddress: OrderAddress? = null,
     val buyerNotifications: Map<String, HostOrderBuyerNotificationsValue>? = null,
     val cashierId: String? = null,
@@ -914,6 +1143,7 @@ data class HostOrder(
     val couponCode: String? = null,
     val createdAtMs: Double? = null,
     val credits: List<OrderCredit>? = null,
+    val currency: String? = null,
     val customerEmail: String? = null,
     val customerId: String? = null,
     val customerName: String? = null,
@@ -929,6 +1159,7 @@ data class HostOrder(
     val feeCents: Double? = null,
     val fulfillmentMethod: OrderFulfillmentMethod? = null,
     val fulfillments: List<OrderFulfillment>? = null,
+    val fxRate: Double? = null,
     val giftCardRedeemedCents: Double? = null,
     val hardwareBuyer: OrderHardwareBuyer? = null,
     val hardwareOrderId: String? = null,
@@ -975,20 +1206,9 @@ data class HostOrder(
 @Serializable
 data class HostOrderBuyerNotificationsValue(
     val atMs: Double,
-    val channel: HostOrderBuyerNotificationsValueChannel,
+    val channel: BuyerNotificationChannel,
     val state: HostOrderBuyerNotificationsValueState,
 )
-
-/** A newer server value decodes as [UNKNOWN], so an older app never fails on it. */
-@Serializable(with = HostOrderBuyerNotificationsValueChannelSerializer::class)
-enum class HostOrderBuyerNotificationsValueChannel(val raw: String) {
-    EMAIL("email"),
-    SMS("sms"),
-    UNKNOWN(""),
-}
-
-internal object HostOrderBuyerNotificationsValueChannelSerializer :
-    RawEnumSerializer<HostOrderBuyerNotificationsValueChannel>("com.aglyn.contracts.HostOrderBuyerNotificationsValueChannel", HostOrderBuyerNotificationsValueChannel.entries, HostOrderBuyerNotificationsValueChannel.UNKNOWN, { it.raw })
 
 /** A newer server value decodes as [UNKNOWN], so an older app never fails on it. */
 @Serializable(with = HostOrderBuyerNotificationsValueStateSerializer::class)
@@ -1191,6 +1411,24 @@ data class LabelSize(
     val id: String,
     val label: String,
     val widthIn: Double,
+)
+
+@Serializable
+data class LineExtensionFile(
+    val contentType: String,
+    val label: String? = null,
+    val name: String,
+    val size: Double? = null,
+)
+
+@Serializable
+data class LineExtensionView(
+    val files: List<LineExtensionFile>,
+    val pluginId: String,
+    val previewUrl: String? = null,
+    val ref: String,
+    val summary: List<String>,
+    val title: String,
 )
 
 @Serializable
@@ -1517,6 +1755,7 @@ internal object MobilePushTransportSerializer :
 data class ModifierSelection(
     val groupId: String,
     val optionId: String,
+    val text: String? = null,
 )
 
 @Serializable
@@ -1532,6 +1771,28 @@ data class NativeCrmPicklist(
     val `object`: String,
     val standardLabels: List<String>,
 )
+
+@Serializable
+data class NativeLinkRoute(
+    val id: String,
+    val path: String,
+    val plugin: String,
+    val scope: NativeLinkScope? = null,
+    val screen: String,
+    val spec: Boolean? = null,
+)
+
+/** A newer server value decodes as [UNKNOWN], so an older app never fails on it. */
+@Serializable(with = NativeLinkScopeSerializer::class)
+enum class NativeLinkScope(val raw: String) {
+    SITE("site"),
+    STAFF("staff"),
+    WORKSPACE("workspace"),
+    UNKNOWN(""),
+}
+
+internal object NativeLinkScopeSerializer :
+    RawEnumSerializer<NativeLinkScope>("com.aglyn.contracts.NativeLinkScope", NativeLinkScope.entries, NativeLinkScope.UNKNOWN, { it.raw })
 
 @Serializable
 data class NativeNavAction(
@@ -1680,7 +1941,9 @@ data class NativeNavRow(
     val label: String,
     val order: Double? = null,
     val params: Map<String, String>? = null,
+    val permissions: List<String>? = null,
     val pluginId: String? = null,
+    val requiresFeature: String? = null,
     val requiresHostAdmin: Boolean? = null,
     val screen: String,
     val sections: List<NativeNavSection>? = null,
@@ -2000,6 +2263,7 @@ data class OrderInvoiceSendRecord(
 data class OrderLineItem(
     val custom: Boolean? = null,
     val description: String? = null,
+    val extensions: List<LineExtensionView>? = null,
     val fulfillmentId: String? = null,
     val giftCard: Boolean? = null,
     val included: Boolean? = null,
@@ -2022,8 +2286,10 @@ data class OrderLineModifier(
     val group: String,
     val groupId: String,
     val name: String,
+    val nameOnOrder: Boolean? = null,
     val optionId: String,
     val priceCents: Double,
+    val text: String? = null,
 )
 
 @Serializable
@@ -2703,6 +2969,48 @@ data class PosDisplayStateTip(
     val percentages: List<Double>,
 )
 
+@Serializable
+data class PosHardwareShopText(
+    val businessUse: String,
+    val buyKeyReason: String,
+    val canceled: String,
+    val checkout: String,
+    val checkoutFailed: String,
+    val columnItems: String,
+    val columnOrder: String,
+    val columnPlaced: String,
+    val columnReturn: String,
+    val columnStatus: String,
+    val columnTotal: String,
+    val columnTracking: String,
+    val header: String,
+    val historySubheader: String,
+    val intro: String,
+    val items: String,
+    val noOrders: String,
+    val ordersTitle: String,
+    val placed: String,
+    val quantity: String,
+    val returnAction: String,
+    val returnBody: String,
+    val returnCancel: String,
+    val returnFailed: String,
+    val returnField: String,
+    val returnSend: String,
+    val returnSent: String,
+    val shipping: String,
+    val shipsTo: String,
+    val subheader: String,
+    val tax: String,
+    val taxAtCheckout: String,
+    val termsAfter: String,
+    val termsBefore: String,
+    val termsLink: String,
+    val termsReason: String,
+    val total: String,
+    val totalBeforeTax: String,
+)
+
 /** A newer server value decodes as [UNKNOWN], so an older app never fails on it. */
 @Serializable(with = PosHardwareTermsMethodSerializer::class)
 enum class PosHardwareTermsMethod(val raw: String) {
@@ -2715,6 +3023,21 @@ enum class PosHardwareTermsMethod(val raw: String) {
 
 internal object PosHardwareTermsMethodSerializer :
     RawEnumSerializer<PosHardwareTermsMethod>("com.aglyn.contracts.PosHardwareTermsMethod", PosHardwareTermsMethod.entries, PosHardwareTermsMethod.UNKNOWN, { it.raw })
+
+@Serializable
+data class PosHardwareWaitingText(
+    val choose: String,
+    val chosen: String,
+    val failed: String,
+    val header: String,
+    val marked: String,
+    val markSetUp: String,
+    val openDevices: String,
+    val planPrompt: String,
+    val planReason: String,
+    val subheader: String,
+    val whichStore: String,
+)
 
 @Serializable
 data class PosKioskCatalog(
@@ -3209,16 +3532,31 @@ data class ProductLabel(
 
 @Serializable
 data class ProductModifierGroup(
+    val digitsOnly: Boolean? = null,
     val id: String,
+    val kind: String? = null,
     val max: Double,
+    val maxLength: Double? = null,
     val min: Double,
     val name: String,
+    val nameOnOrder: Boolean? = null,
+    val note: String? = null,
     val online: Boolean? = null,
     val options: List<ProductModifierOption>,
+    val previewOnPick: Boolean? = null,
+    val showWhen: ProductModifierGroupCondition? = null,
+)
+
+@Serializable
+data class ProductModifierGroupCondition(
+    val groupId: String,
+    val optionIds: List<String>,
 )
 
 @Serializable
 data class ProductModifierOption(
+    val badge: String? = null,
+    val fixedPriceCents: Map<String, Double>? = null,
     val id: String,
     val imageUrl: String? = null,
     val includes: List<String>? = null,
@@ -3226,6 +3564,7 @@ data class ProductModifierOption(
     val note: String? = null,
     val priceCents: Double,
     val priceCentsByVariant: Map<String, Double>? = null,
+    val quoted: Boolean? = null,
 )
 
 @Serializable
@@ -3272,6 +3611,7 @@ data class ProductVariant(
     val barcode: String? = null,
     val checkIn: ProductCheckIn? = null,
     val compareAtPriceUsd: Double? = null,
+    val fixedPrices: Map<String, Double>? = null,
     val id: String? = null,
     val imageUrl: String? = null,
     val inventory: Double? = null,
@@ -4046,12 +4386,35 @@ internal data class ContractValuesPart1(
     @SerialName("ACTIVITY_TYPE_LABELS") val activityTypeLabels: Map<String, String>,
     @SerialName("AI_ACTIVITY_ACTION_LABELS") val aiActivityActionLabels: Map<String, String>,
     @SerialName("AI_ACTIVITY_ACTION_SENTENCES") val aiActivityActionSentences: Map<String, String>,
+    @SerialName("AI_FREE_SITE_MAX_SECTIONS") val aiFreeSiteMaxSections: Long,
+    @SerialName("AI_FREE_SITE_WORST_CASE_CREDITS") val aiFreeSiteWorstCaseCredits: AiFreeSiteWorstCase,
     @SerialName("AI_INSIGHT_CARD_COPY") val aiInsightCardCopy: AiInsightCardCopy,
     @SerialName("AI_INSIGHT_DEFAULT_DAYS") val aiInsightDefaultDays: Long,
     @SerialName("AI_INSIGHT_DIALOG_COPY") val aiInsightDialogCopy: AiInsightDialogCopy,
     @SerialName("AI_INSIGHT_PLACEHOLDERS") val aiInsightPlaceholders: Map<String, String>,
     @SerialName("AI_INSIGHT_QUESTION_MAX_CHARS") val aiInsightQuestionMaxChars: Long,
     @SerialName("AI_INSIGHT_WINDOWS") val aiInsightWindows: List<Double>,
+    @SerialName("AI_JOB_AUTO_CONFIRM_INPUT") val aiJobAutoConfirmInput: String,
+    @SerialName("AI_MEASURED_PAGE_SECTIONS") val aiMeasuredPageSections: Long,
+    @SerialName("AI_MEASURED_PAID_SITE_CREDITS") val aiMeasuredPaidSiteCredits: AiMeasuredPaidSiteCredits,
+    @SerialName("AI_MEASURED_PASS_CREDITS") val aiMeasuredPassCredits: AiMeasuredCredits,
+    @SerialName("AI_MEASURED_UNIT_CREDITS") val aiMeasuredUnitCredits: AiMeasuredUnitCredits,
+    @SerialName("AI_SITE_DETAIL_MAX_CHARS") val aiSiteDetailMaxChars: Map<String, Double>,
+    @SerialName("AI_SITE_FREE_PAGES_NOTE") val aiSiteFreePagesNote: String,
+    @SerialName("AI_SITE_FREE_POSTS") val aiSiteFreePosts: Long,
+    @SerialName("AI_SITE_INPUT_MAX_CHARS") val aiSiteInputMaxChars: Long,
+    @SerialName("AI_SITE_KINDS") val aiSiteKinds: List<AiSiteKind>,
+    @SerialName("AI_SITE_MAX_SECTIONS") val aiSiteMaxSections: Long,
+    @SerialName("AI_SITE_NOMINAL_SECTIONS") val aiSiteNominalSections: Long,
+    @SerialName("AI_SITE_PASS_CREDITS") val aiSitePassCredits: Long,
+    @SerialName("AI_SITE_SOCIAL_MAX") val aiSiteSocialMax: Long,
+    @SerialName("AI_SITE_START_EXTRA_KEYS") val aiSiteStartExtraKeys: List<AiSiteStartExtraKey>,
+    @SerialName("AI_SITE_START_MORE_FIELDS") val aiSiteStartMoreFields: Map<String, List<AiSiteStartExtraKey>>,
+    @SerialName("AI_SITE_START_POSTS") val aiSiteStartPosts: Long,
+    @SerialName("AI_SITE_START_STEP_LABELS") val aiSiteStartStepLabels: Map<String, String>,
+    @SerialName("AI_SITE_START_STYLE_REQUIRED") val aiSiteStartStyleRequired: String,
+    @SerialName("AI_SITE_START_TYPES") val aiSiteStartTypes: List<String>,
+    @SerialName("AI_SITE_SUBMISSION_CHOICES") val aiSiteSubmissionChoices: List<AiSiteSubmissionChoicesItem>,
     @SerialName("APP_APPEARANCES") val appAppearances: List<AppAppearance>,
     @SerialName("APP_DENSITIES") val appDensities: List<AppDensity>,
     @SerialName("APP_ICON_ID_MAX") val appIconIdMax: Long,
@@ -4065,6 +4428,10 @@ internal data class ContractValuesPart1(
     @SerialName("AUTHOR_SAME_AS_MAX") val authorSameAsMax: Long,
     @SerialName("BOOKING_FIELD_ASKS") val bookingFieldAsks: List<BookingFieldAsk>,
     @SerialName("BOOKING_IN_PERSON_MAX_CENTS") val bookingInPersonMaxCents: Long,
+)
+
+@Serializable
+internal data class ContractValuesPart2(
     @SerialName("BOOKING_IN_PERSON_MIN_CENTS") val bookingInPersonMinCents: Long,
     @SerialName("BOOKING_MAX_DAYS_AHEAD") val bookingMaxDaysAhead: Long,
     @SerialName("BOOKING_PRICE_DISPLAYS") val bookingPriceDisplays: List<BookingPriceDisplay>,
@@ -4088,10 +4455,6 @@ internal data class ContractValuesPart1(
     @SerialName("CAMPAIGN_EMAILS_QUERY") val campaignEmailsQuery: ListQueryDeclaration,
     @SerialName("CHECK_IN_BATCH_MAX") val checkInBatchMax: Long,
     @SerialName("CHECK_IN_MAX_HEADCOUNT") val checkInMaxHeadcount: Long,
-)
-
-@Serializable
-internal data class ContractValuesPart2(
     @SerialName("CHECK_IN_USE_DAY_MAX_AHEAD_DAYS") val checkInUseDayMaxAheadDays: Long,
     @SerialName("CHECK_IN_WRISTBAND_COLORS") val checkInWristbandColors: List<String>,
     @SerialName("CHECK_IN_WRISTBAND_MAX") val checkInWristbandMax: Long,
@@ -4101,8 +4464,10 @@ internal data class ContractValuesPart2(
     @SerialName("COMPANY_LIST_DECLARATION") val companyListDeclaration: ListQueryDeclaration,
     @SerialName("COMPONENT_LIST_QUERY") val componentListQuery: ListQueryDeclaration,
     @SerialName("COMPONENT_PROP_TOKEN_PREFIX") val componentPropTokenPrefix: String,
+    @SerialName("CONSENT_OPT_OUT_TITLE") val consentOptOutTitle: String,
     @SerialName("CONTACT_LIFECYCLE_STAGE_LABELS") val contactLifecycleStageLabels: Map<String, String>,
     @SerialName("CONTACT_LIST_DECLARATION") val contactListDeclaration: ListQueryDeclaration,
+    @SerialName("CONTACT_SOURCE_LABELS") val contactSourceLabels: Map<String, String>,
     @SerialName("CONTENT_SCHEMA_TYPE_DEFAULT") val contentSchemaTypeDefault: ContentSchemaType,
     @SerialName("CONTENT_SCHEMA_TYPE_OPTIONS") val contentSchemaTypeOptions: List<ContentSchemaTypeOptionsItem>,
     @SerialName("CORE_SITE_ROLE_PRESETS") val coreSiteRolePresets: Map<String, Map<String, Boolean>>,
@@ -4110,10 +4475,15 @@ internal data class ContractValuesPart2(
     @SerialName("CRM_ACTIVITY_DIRECTION_LABELS") val crmActivityDirectionLabels: Map<String, String>,
     @SerialName("CRM_ACTIVITY_KIND_LABELS") val crmActivityKindLabels: Map<String, String>,
     @SerialName("CRM_ACTIVITY_KIND_NOUNS") val crmActivityKindNouns: Map<String, String>,
+    @SerialName("CRM_DEFAULT_VIEWS_FIELD") val crmDefaultViewsField: String,
     @SerialName("CRM_EMAIL_BODY_MAX") val crmEmailBodyMax: Long,
     @SerialName("CRM_EMAIL_SUBJECT_MAX") val crmEmailSubjectMax: Long,
     @SerialName("CRM_EMAIL_TEMPLATE_KIND_LABELS") val crmEmailTemplateKindLabels: Map<String, String>,
     @SerialName("CRM_EMAIL_TEMPLATE_NAME_MAX") val crmEmailTemplateNameMax: Long,
+)
+
+@Serializable
+internal data class ContractValuesPart3(
     @SerialName("CRM_EMAIL_TEMPLATE_VISIBILITY_LABELS") val crmEmailTemplateVisibilityLabels: Map<String, String>,
     @SerialName("CRM_EMAIL_TEMPLATES_LIMIT") val crmEmailTemplatesLimit: Long,
     @SerialName("CRM_FIELD_OBJECT_LABELS") val crmFieldObjectLabels: Map<String, String>,
@@ -4122,7 +4492,11 @@ internal data class ContractValuesPart2(
     @SerialName("CRM_MERGE_FIELDS") val crmMergeFields: List<CrmMergeFieldDefinition>,
     @SerialName("CRM_REPORT_PERIOD_LABELS") val crmReportPeriodLabels: Map<String, String>,
     @SerialName("CRM_TASK_KIND_LABELS") val crmTaskKindLabels: Map<String, String>,
+    @SerialName("CRM_VIEW_MAX_COLUMNS") val crmViewMaxColumns: Long,
+    @SerialName("CRM_VIEW_MAX_FILTERS") val crmViewMaxFilters: Long,
+    @SerialName("CRM_VIEW_NAME_MAX") val crmViewNameMax: Long,
     @SerialName("CROSS_MAX_DEPTH") val crossMaxDepth: Long,
+    @SerialName("DASHBOARD_WIDGETS_FIELD") val dashboardWidgetsField: String,
     @SerialName("DATASET_AUTHORABLE_FIELD_TYPES") val datasetAuthorableFieldTypes: List<DatasetFieldType>,
     @SerialName("DATASET_FIELD_TYPE_LABELS") val datasetFieldTypeLabels: Map<String, String>,
     @SerialName("DATASET_FIELD_TYPES") val datasetFieldTypes: List<DatasetFieldType>,
@@ -4135,15 +4509,19 @@ internal data class ContractValuesPart2(
     @SerialName("DROP_OFF_MAX_HOURS") val dropOffMaxHours: Double,
     @SerialName("DROP_OFF_WAIT_HOURS") val dropOffWaitHours: List<Double>,
     @SerialName("DROP_OFF_WATCHES_MAX") val dropOffWatchesMax: Long,
+    @SerialName("DUPLICABLE_RESOURCE_NOUNS") val duplicableResourceNouns: Map<String, String>,
     @SerialName("DUPLICATE_ACTIVITY_ACTION_LABELS") val duplicateActivityActionLabels: Map<String, String>,
+    @SerialName("DUPLICATE_COPIES") val duplicateCopies: Map<String, List<String>>,
+    @SerialName("DUPLICATE_NAME_MAX") val duplicateNameMax: Long,
+    @SerialName("DUPLICATE_NAME_PREFIX") val duplicateNamePrefix: String,
+    @SerialName("DYNAMIC_LIST_MAX_CUSTOM_CLAUSES") val dynamicListMaxCustomClauses: Long,
+    @SerialName("DYNAMIC_LIST_MAX_GROUPS") val dynamicListMaxGroups: Long,
+    @SerialName("DYNAMIC_LIST_MAX_LIST_REFERENCES") val dynamicListMaxListReferences: Long,
     @SerialName("EMAIL_BLOCK_STARTER_TREES_JSON") val emailBlockStarterTreesJson: String,
     @SerialName("EMAIL_LIST_QUERY") val emailListQuery: ListQueryDeclaration,
+    @SerialName("EMAIL_STATE_LABELS") val emailStateLabels: Map<String, String>,
     @SerialName("EMAIL_TEMPLATE_QUERY") val emailTemplateQuery: ListQueryDeclaration,
     @SerialName("ENTRY_LIST_FILTER_HEADERS") val entryListFilterHeaders: Map<String, String>,
-)
-
-@Serializable
-internal data class ContractValuesPart3(
     @SerialName("ENTRY_LIST_QUERY") val entryListQuery: ListQueryDeclaration,
     @SerialName("ENTRY_STATUS_OPTIONS") val entryStatusOptions: List<EntryStatusOptionsItem>,
     @SerialName("EVENT_COVER_ALT_MAX_LENGTH") val eventCoverAltMaxLength: Long,
@@ -4154,6 +4532,10 @@ internal data class ContractValuesPart3(
     @SerialName("EVENT_TITLE_MAX_LENGTH") val eventTitleMaxLength: Long,
     @SerialName("EXPERIMENT_LIST_QUERY") val experimentListQuery: ListQueryDeclaration,
     @SerialName("FEW_UNITS_LEFT") val fewUnitsLeft: Long,
+)
+
+@Serializable
+internal data class ContractValuesPart4(
     @SerialName("FIRST_PARTY_PLUGINS") val firstPartyPlugins: List<FirstPartyPlugin>,
     @SerialName("FORM_IN_USE") val formInUse: ListQueryFilter,
     @SerialName("FORM_LEAD_ROUTING_OPTIONS") val formLeadRoutingOptions: List<FormLeadRoutingOptionsItem>,
@@ -4161,6 +4543,7 @@ internal data class ContractValuesPart3(
     @SerialName("FORM_LIST_QUERY") val formListQuery: ListQueryDeclaration,
     @SerialName("FORM_SCOPED_SUBMISSION_LIST_QUERY") val formScopedSubmissionListQuery: ListQueryDeclaration,
     @SerialName("FORM_STATUS_OPTIONS") val formStatusOptions: List<FormStatusOptionsItem>,
+    @SerialName("FREE_AI_TASTE_CREDITS_PER_MONTH") val freeAiTasteCreditsPerMonth: Long,
     @SerialName("FULFILLMENT_CARRIER_CHOICES") val fulfillmentCarrierChoices: List<String>,
     @SerialName("FULFILLMENT_OTHER_CARRIER") val fulfillmentOtherCarrier: String,
     @SerialName("FUNCTION_BUILTIN_NAMES") val functionBuiltinNames: List<String>,
@@ -4175,6 +4558,7 @@ internal data class ContractValuesPart3(
     @SerialName("FUNNEL_STEP_TYPE_LABELS") val funnelStepTypeLabels: Map<String, String>,
     @SerialName("FUNNELS_MAX_PER_SITE") val funnelsMaxPerSite: Long,
     @SerialName("HELD_LICENCE_QUERY") val heldLicenceQuery: ListQueryDeclaration,
+    @SerialName("HOST_ANALYTICS_WIDGET_ID") val hostAnalyticsWidgetId: String,
     @SerialName("HOST_EVENTS") val hostEvents: List<HostEventDeclaration>,
     @SerialName("HOST_VARIABLE_TYPE_LABELS") val hostVariableTypeLabels: Map<String, String>,
     @SerialName("IMAGE_EDIT_ASPECTS_JSON") val imageEditAspectsJson: String,
@@ -4192,10 +4576,6 @@ internal data class ContractValuesPart3(
     @SerialName("LIST_QUERY_ID_PATH") val listQueryIdPath: String,
     @SerialName("LISTING_CATEGORIES") val listingCategories: List<String>,
     @SerialName("LOCAL_BUSINESS_TYPE_OPTIONS") val localBusinessTypeOptions: List<LocalBusinessTypeOptionsItem>,
-)
-
-@Serializable
-internal data class ContractValuesPart4(
     @SerialName("LOCAL_FULFILLMENT_OPEN_STATUSES") val localFulfillmentOpenStatuses: List<String>,
     @SerialName("LOCAL_FULFILLMENT_QUEUE_FIELDS") val localFulfillmentQueueFields: LocalFulfillmentQueueFields,
     @SerialName("LOCAL_FULFILLMENT_QUEUE_LIMIT") val localFulfillmentQueueLimit: Long,
@@ -4204,6 +4584,10 @@ internal data class ContractValuesPart4(
     @SerialName("MAX_LABEL_COPIES") val maxLabelCopies: Long,
     @SerialName("MAX_RESERVATION_GUESTS") val maxReservationGuests: Long,
     @SerialName("MAX_RESOURCE_UNITS") val maxResourceUnits: Long,
+)
+
+@Serializable
+internal data class ContractValuesPart5(
     @SerialName("MEDIA_ALT_MAX_LENGTH") val mediaAltMaxLength: Long,
     @SerialName("MEDIA_ALT_OPTIONS") val mediaAltOptions: List<ListFilterOption>,
     @SerialName("MEDIA_DISJUNCTION_LIMIT") val mediaDisjunctionLimit: Long,
@@ -4225,6 +4609,7 @@ internal data class ContractValuesPart4(
     @SerialName("NAME_TOKEN_MAX_PREFIX") val nameTokenMaxPrefix: Long,
     @SerialName("NATIVE_CAMPAIGN_SEND_STATUSES") val nativeCampaignSendStatuses: List<NativeCampaignSendStatusesItem>,
     @SerialName("NATIVE_CONTACT_LIFECYCLE_STAGES") val nativeContactLifecycleStages: List<String>,
+    @SerialName("NATIVE_CONTACT_SOURCE_LABELS") val nativeContactSourceLabels: Map<String, String>,
     @SerialName("NATIVE_CREATE_PERMISSION_REASON") val nativeCreatePermissionReason: String,
     @SerialName("NATIVE_CREATE_PLAN_REASON") val nativeCreatePlanReason: String,
     @SerialName("NATIVE_CREATE_SITE_ROLE_REASON") val nativeCreateSiteRoleReason: String,
@@ -4237,19 +4622,28 @@ internal data class ContractValuesPart4(
     @SerialName("NATIVE_CRM_FIELD_TYPE_LABELS") val nativeCrmFieldTypeLabels: Map<String, String>,
     @SerialName("NATIVE_CRM_FIELD_TYPES") val nativeCrmFieldTypes: List<String>,
     @SerialName("NATIVE_CRM_LEAD_OPEN_STATUSES") val nativeCrmLeadOpenStatuses: List<String>,
+    @SerialName("NATIVE_CRM_LEAD_SOURCE_DIRECTIONS") val nativeCrmLeadSourceDirections: List<String>,
     @SerialName("NATIVE_CRM_LEAD_STATUSES") val nativeCrmLeadStatuses: List<String>,
     @SerialName("NATIVE_CRM_PICKLISTS") val nativeCrmPicklists: List<NativeCrmPicklist>,
     @SerialName("NATIVE_CRM_REPORT_PERIODS") val nativeCrmReportPeriods: List<String>,
     @SerialName("NATIVE_CRM_TASK_KINDS") val nativeCrmTaskKinds: List<String>,
     @SerialName("NATIVE_CURRENCY_FRACTION_DIGITS") val nativeCurrencyFractionDigits: Map<String, Double>,
+    @SerialName("NATIVE_DEEP_LINKS") val nativeDeepLinks: List<NativeLinkRoute>,
+    @SerialName("NATIVE_EMAIL_STATE_STATUSES") val nativeEmailStateStatuses: List<String>,
     @SerialName("NATIVE_NAV_MANIFEST") val nativeNavManifest: NativeNavManifest,
     @SerialName("NATIVE_NAV_SHELL_SCREENS") val nativeNavShellScreens: List<String>,
+    @SerialName("NATIVE_NO_IN_APP_BILLING_NOTE") val nativeNoInAppBillingNote: String,
+    @SerialName("NATIVE_PRIVACY_CHOICES_ANALYTICS_DETAIL") val nativePrivacyChoicesAnalyticsDetail: String,
+    @SerialName("NATIVE_PRIVACY_CHOICES_ANALYTICS_LABEL") val nativePrivacyChoicesAnalyticsLabel: String,
+    @SerialName("NATIVE_PRIVACY_CHOICES_INTRO") val nativePrivacyChoicesIntro: String,
 )
 
 @Serializable
-internal data class ContractValuesPart5(
+internal data class ContractValuesPart6(
+    @SerialName("NATIVE_PRIVACY_CHOICES_STRICTLY_NECESSARY") val nativePrivacyChoicesStrictlyNecessary: String,
     @SerialName("NATIVE_SITE_CAMPAIGNS_QUERY") val nativeSiteCampaignsQuery: ListQueryDeclaration,
     @SerialName("NATIVE_SITE_EMAILS_QUERY") val nativeSiteEmailsQuery: ListQueryDeclaration,
+    @SerialName("NATIVE_WEB_BILLING_LINK_LABEL") val nativeWebBillingLinkLabel: String,
     @SerialName("NOTHING_MOVED") val nothingMoved: String,
     @SerialName("NOTIFICATION_SOUND_FIELD") val notificationSoundField: String,
     @SerialName("NOTIFICATION_SOUNDS") val notificationSounds: List<NotificationSound>,
@@ -4260,6 +4654,7 @@ internal data class ContractValuesPart5(
     @SerialName("ONE_BOX_SEARCH_PATH") val oneBoxSearchPath: String,
     @SerialName("ONE_BOX_WORKSPACES_GROUP") val oneBoxWorkspacesGroup: String,
     @SerialName("OPEN_DISPUTE_CLAUSE") val openDisputeClause: ListFilterClause,
+    @SerialName("OPENING_HOURS_MAX_ROWS") val openingHoursMaxRows: Long,
     @SerialName("ORDER_CHANNEL_LABELS") val orderChannelLabels: Map<String, String>,
     @SerialName("ORDER_CHANNEL_OPTIONS") val orderChannelOptions: List<ListFilterOption>,
     @SerialName("ORDER_COURIER_STATE_LABELS") val orderCourierStateLabels: Map<String, String>,
@@ -4293,13 +4688,13 @@ internal data class ContractValuesPart5(
     @SerialName("PENDING_RESERVATION_HOLD_MS") val pendingReservationHoldMs: Double,
     @SerialName("PHONE_HOME_GROUP_LABELS") val phoneHomeGroupLabels: Map<String, String>,
     @SerialName("PHONE_HOME_SITE_GROUP_LABEL") val phoneHomeSiteGroupLabel: String,
-    @SerialName("PHONE_HOME_TEAM_LABEL") val phoneHomeTeamLabel: String,
-    @SerialName("PHONE_HOME_WORKSPACE_GROUP_LABEL") val phoneHomeWorkspaceGroupLabel: String,
-    @SerialName("PINNED_HOSTS_FIELD") val pinnedHostsField: String,
 )
 
 @Serializable
-internal data class ContractValuesPart6(
+internal data class ContractValuesPart7(
+    @SerialName("PHONE_HOME_TEAM_LABEL") val phoneHomeTeamLabel: String,
+    @SerialName("PHONE_HOME_WORKSPACE_GROUP_LABEL") val phoneHomeWorkspaceGroupLabel: String,
+    @SerialName("PINNED_HOSTS_FIELD") val pinnedHostsField: String,
     @SerialName("PINNED_HOSTS_MAX") val pinnedHostsMax: Long,
     @SerialName("PINNED_ORGS_FIELD") val pinnedOrgsField: String,
     @SerialName("PINNED_ORGS_MAX") val pinnedOrgsMax: Long,
@@ -4321,6 +4716,12 @@ internal data class ContractValuesPart6(
     @SerialName("POS_DISPLAY_MAX_LINES") val posDisplayMaxLines: Long,
     @SerialName("POS_DISPLAY_PAIRING_TTL_MS") val posDisplayPairingTtlMs: Double,
     @SerialName("POS_DISPLAY_THANKS_MS") val posDisplayThanksMs: Long,
+    @SerialName("POS_HARDWARE_ANCHOR") val posHardwareAnchor: String,
+    @SerialName("POS_HARDWARE_MAX_PER_LINE") val posHardwareMaxPerLine: Long,
+    @SerialName("POS_HARDWARE_RETURN_LABELS") val posHardwareReturnLabels: Map<String, String>,
+    @SerialName("POS_HARDWARE_SHOP_TEXT") val posHardwareShopText: PosHardwareShopText,
+    @SerialName("POS_HARDWARE_STATUS_LABELS") val posHardwareStatusLabels: Map<String, String>,
+    @SerialName("POS_HARDWARE_WAITING_TEXT") val posHardwareWaitingText: PosHardwareWaitingText,
     @SerialName("POS_KIOSK_CATALOG_LIMIT") val posKioskCatalogLimit: Long,
     @SerialName("POS_KIOSK_DONE_SECONDS") val posKioskDoneSeconds: Long,
     @SerialName("POS_KIOSK_IDLE_SECONDS_DEFAULT") val posKioskIdleSecondsDefault: Long,
@@ -4339,19 +4740,20 @@ internal data class ContractValuesPart6(
     @SerialName("POS_OFFLINE_DISABLED_TENDERS") val posOfflineDisabledTenders: Map<String, String>,
     @SerialName("POS_OFFLINE_FLAG_LABELS") val posOfflineFlagLabels: Map<String, String>,
     @SerialName("POS_OFFLINE_LATE_SYNC_MS") val posOfflineLateSyncMs: Double,
+)
+
+@Serializable
+internal data class ContractValuesPart8(
     @SerialName("POS_OFFLINE_MAX_AGE_MS") val posOfflineMaxAgeMs: Double,
     @SerialName("POS_OFFLINE_SALE_MAX_LINES") val posOfflineSaleMaxLines: Long,
     @SerialName("POS_OFFLINE_SYNC_BATCH_MAX") val posOfflineSyncBatchMax: Long,
     @SerialName("POS_OFFLINE_SYNC_ROUTE") val posOfflineSyncRoute: String,
+    @SerialName("POS_PLAN_ADDS") val posPlanAdds: String,
     @SerialName("POS_TENDER_LABELS") val posTenderLabels: Map<String, String>,
     @SerialName("PRICE_RANGE_MAX_LENGTH") val priceRangeMaxLength: Long,
     @SerialName("PRINTER_BRAND_LABELS") val printerBrandLabels: Map<String, String>,
     @SerialName("PRINTER_BRANDS") val printerBrands: List<PrinterBrand>,
     @SerialName("PRINTER_MODEL_SUGGESTIONS") val printerModelSuggestions: Map<String, List<String>>,
-)
-
-@Serializable
-internal data class ContractValuesPart7(
     @SerialName("PRINTER_OFFLINE_AFTER_MS") val printerOfflineAfterMs: Double,
     @SerialName("PRINTER_STATE_LABELS") val printerStateLabels: Map<String, String>,
     @SerialName("PRODUCT_LIST_BASE") val productListBase: List<ListQueryFilter>,
@@ -4390,20 +4792,24 @@ internal data class ContractValuesPart7(
     @SerialName("SITE_CARDS_PAGE_SIZE") val siteCardsPageSize: Long,
     @SerialName("SITE_FILTER_HEADERS") val siteFilterHeaders: Map<String, String>,
     @SerialName("SITE_FILTER_OPTIONS") val siteFilterOptions: SiteFilterOptions,
+)
+
+@Serializable
+internal data class ContractValuesPart9(
     @SerialName("SITE_JOURNEY_KEY_MAX") val siteJourneyKeyMax: Long,
     @SerialName("SITE_LIST_DECLARATION") val siteListDeclaration: ListQueryDeclaration,
     @SerialName("SITE_MEMBER_LIST_QUERY") val siteMemberListQuery: ListQueryDeclaration,
     @SerialName("SITE_SLOGAN_MAX_LENGTH") val siteSloganMaxLength: Long,
+    @SerialName("SITE_STYLE_AUTO") val siteStyleAuto: String,
+    @SerialName("SITE_TEMPLATE_SHELF_BASE") val siteTemplateShelfBase: List<ListQueryFilter>,
+    @SerialName("SITE_TEMPLATE_SHELF_QUERY") val siteTemplateShelfQuery: ListQueryDeclaration,
     @SerialName("STAR_COLORS") val starColors: List<StarColor>,
     @SerialName("STARRED_FIELD") val starredField: String,
     @SerialName("STARRED_MAX") val starredMax: Long,
     @SerialName("STAY_CHECK_IN_MODES") val stayCheckInModes: List<StayCheckInMode>,
+    @SerialName("STRIPE_SHIPPING_COUNTRY_CODES") val stripeShippingCountryCodes: List<String>,
     @SerialName("SUBMISSION_FILTER_HEADERS") val submissionFilterHeaders: Map<String, String>,
     @SerialName("SUBMISSION_LIST_QUERY") val submissionListQuery: ListQueryDeclaration,
-)
-
-@Serializable
-internal data class ContractValuesPart8(
     @SerialName("SUBMISSION_READ_OPTIONS") val submissionReadOptions: List<ListFilterOption>,
     @SerialName("SUPPRESSION_LIST_QUERY") val suppressionListQuery: ListQueryDeclaration,
     @SerialName("TAB_BAR_AREAS_MAX") val tabBarAreasMax: Long,
@@ -4453,6 +4859,7 @@ class ContractValues internal constructor(
     private val part6: ContractValuesPart6,
     private val part7: ContractValuesPart7,
     private val part8: ContractValuesPart8,
+    private val part9: ContractValuesPart9,
 ) {
     val accountColorPattern: String get() = part1.accountColorPattern
     val accountItemLabelMax: Long get() = part1.accountItemLabelMax
@@ -4460,12 +4867,35 @@ class ContractValues internal constructor(
     val activityTypeLabels: Map<String, String> get() = part1.activityTypeLabels
     val aiActivityActionLabels: Map<String, String> get() = part1.aiActivityActionLabels
     val aiActivityActionSentences: Map<String, String> get() = part1.aiActivityActionSentences
+    val aiFreeSiteMaxSections: Long get() = part1.aiFreeSiteMaxSections
+    val aiFreeSiteWorstCaseCredits: AiFreeSiteWorstCase get() = part1.aiFreeSiteWorstCaseCredits
     val aiInsightCardCopy: AiInsightCardCopy get() = part1.aiInsightCardCopy
     val aiInsightDefaultDays: Long get() = part1.aiInsightDefaultDays
     val aiInsightDialogCopy: AiInsightDialogCopy get() = part1.aiInsightDialogCopy
     val aiInsightPlaceholders: Map<String, String> get() = part1.aiInsightPlaceholders
     val aiInsightQuestionMaxChars: Long get() = part1.aiInsightQuestionMaxChars
     val aiInsightWindows: List<Double> get() = part1.aiInsightWindows
+    val aiJobAutoConfirmInput: String get() = part1.aiJobAutoConfirmInput
+    val aiMeasuredPageSections: Long get() = part1.aiMeasuredPageSections
+    val aiMeasuredPaidSiteCredits: AiMeasuredPaidSiteCredits get() = part1.aiMeasuredPaidSiteCredits
+    val aiMeasuredPassCredits: AiMeasuredCredits get() = part1.aiMeasuredPassCredits
+    val aiMeasuredUnitCredits: AiMeasuredUnitCredits get() = part1.aiMeasuredUnitCredits
+    val aiSiteDetailMaxChars: Map<String, Double> get() = part1.aiSiteDetailMaxChars
+    val aiSiteFreePagesNote: String get() = part1.aiSiteFreePagesNote
+    val aiSiteFreePosts: Long get() = part1.aiSiteFreePosts
+    val aiSiteInputMaxChars: Long get() = part1.aiSiteInputMaxChars
+    val aiSiteKinds: List<AiSiteKind> get() = part1.aiSiteKinds
+    val aiSiteMaxSections: Long get() = part1.aiSiteMaxSections
+    val aiSiteNominalSections: Long get() = part1.aiSiteNominalSections
+    val aiSitePassCredits: Long get() = part1.aiSitePassCredits
+    val aiSiteSocialMax: Long get() = part1.aiSiteSocialMax
+    val aiSiteStartExtraKeys: List<AiSiteStartExtraKey> get() = part1.aiSiteStartExtraKeys
+    val aiSiteStartMoreFields: Map<String, List<AiSiteStartExtraKey>> get() = part1.aiSiteStartMoreFields
+    val aiSiteStartPosts: Long get() = part1.aiSiteStartPosts
+    val aiSiteStartStepLabels: Map<String, String> get() = part1.aiSiteStartStepLabels
+    val aiSiteStartStyleRequired: String get() = part1.aiSiteStartStyleRequired
+    val aiSiteStartTypes: List<String> get() = part1.aiSiteStartTypes
+    val aiSiteSubmissionChoices: List<AiSiteSubmissionChoicesItem> get() = part1.aiSiteSubmissionChoices
     val appAppearances: List<AppAppearance> get() = part1.appAppearances
     val appDensities: List<AppDensity> get() = part1.appDensities
     val appIconIdMax: Long get() = part1.appIconIdMax
@@ -4479,29 +4909,29 @@ class ContractValues internal constructor(
     val authorSameAsMax: Long get() = part1.authorSameAsMax
     val bookingFieldAsks: List<BookingFieldAsk> get() = part1.bookingFieldAsks
     val bookingInPersonMaxCents: Long get() = part1.bookingInPersonMaxCents
-    val bookingInPersonMinCents: Long get() = part1.bookingInPersonMinCents
-    val bookingMaxDaysAhead: Long get() = part1.bookingMaxDaysAhead
-    val bookingPriceDisplays: List<BookingPriceDisplay> get() = part1.bookingPriceDisplays
-    val bookingPriceLabels: Map<String, String> get() = part1.bookingPriceLabels
-    val bookingServiceDescriptionMax: Long get() = part1.bookingServiceDescriptionMax
-    val bookingServiceNameMax: Long get() = part1.bookingServiceNameMax
-    val bookingStateLabels: Map<String, String> get() = part1.bookingStateLabels
-    val bookingWeekdays: List<String> get() = part1.bookingWeekdays
-    val browseSorts: Map<String, ListQuerySort> get() = part1.browseSorts
-    val businessDetailsClearablePathList: List<String> get() = part1.businessDetailsClearablePathList
-    val businessProfileFieldOrder: List<String> get() = part1.businessProfileFieldOrder
-    val businessProfileMaxChars: Map<String, Double> get() = part1.businessProfileMaxChars
-    val businessProfileMaxServices: Long get() = part1.businessProfileMaxServices
-    val businessProfileOriginLabels: Map<String, String> get() = part1.businessProfileOriginLabels
-    val businessProfileSiteDoc: String get() = part1.businessProfileSiteDoc
-    val businessProfileSubcollection: String get() = part1.businessProfileSubcollection
-    val businessProfileWorkspaceDoc: String get() = part1.businessProfileWorkspaceDoc
-    val businessSocialLinksMax: Long get() = part1.businessSocialLinksMax
-    val businessToneLabels: Map<String, String> get() = part1.businessToneLabels
-    val businessToneOrder: List<String> get() = part1.businessToneOrder
-    val campaignEmailsQuery: ListQueryDeclaration get() = part1.campaignEmailsQuery
-    val checkInBatchMax: Long get() = part1.checkInBatchMax
-    val checkInMaxHeadcount: Long get() = part1.checkInMaxHeadcount
+    val bookingInPersonMinCents: Long get() = part2.bookingInPersonMinCents
+    val bookingMaxDaysAhead: Long get() = part2.bookingMaxDaysAhead
+    val bookingPriceDisplays: List<BookingPriceDisplay> get() = part2.bookingPriceDisplays
+    val bookingPriceLabels: Map<String, String> get() = part2.bookingPriceLabels
+    val bookingServiceDescriptionMax: Long get() = part2.bookingServiceDescriptionMax
+    val bookingServiceNameMax: Long get() = part2.bookingServiceNameMax
+    val bookingStateLabels: Map<String, String> get() = part2.bookingStateLabels
+    val bookingWeekdays: List<String> get() = part2.bookingWeekdays
+    val browseSorts: Map<String, ListQuerySort> get() = part2.browseSorts
+    val businessDetailsClearablePathList: List<String> get() = part2.businessDetailsClearablePathList
+    val businessProfileFieldOrder: List<String> get() = part2.businessProfileFieldOrder
+    val businessProfileMaxChars: Map<String, Double> get() = part2.businessProfileMaxChars
+    val businessProfileMaxServices: Long get() = part2.businessProfileMaxServices
+    val businessProfileOriginLabels: Map<String, String> get() = part2.businessProfileOriginLabels
+    val businessProfileSiteDoc: String get() = part2.businessProfileSiteDoc
+    val businessProfileSubcollection: String get() = part2.businessProfileSubcollection
+    val businessProfileWorkspaceDoc: String get() = part2.businessProfileWorkspaceDoc
+    val businessSocialLinksMax: Long get() = part2.businessSocialLinksMax
+    val businessToneLabels: Map<String, String> get() = part2.businessToneLabels
+    val businessToneOrder: List<String> get() = part2.businessToneOrder
+    val campaignEmailsQuery: ListQueryDeclaration get() = part2.campaignEmailsQuery
+    val checkInBatchMax: Long get() = part2.checkInBatchMax
+    val checkInMaxHeadcount: Long get() = part2.checkInMaxHeadcount
     val checkInUseDayMaxAheadDays: Long get() = part2.checkInUseDayMaxAheadDays
     val checkInWristbandColors: List<String> get() = part2.checkInWristbandColors
     val checkInWristbandMax: Long get() = part2.checkInWristbandMax
@@ -4511,8 +4941,10 @@ class ContractValues internal constructor(
     val companyListDeclaration: ListQueryDeclaration get() = part2.companyListDeclaration
     val componentListQuery: ListQueryDeclaration get() = part2.componentListQuery
     val componentPropTokenPrefix: String get() = part2.componentPropTokenPrefix
+    val consentOptOutTitle: String get() = part2.consentOptOutTitle
     val contactLifecycleStageLabels: Map<String, String> get() = part2.contactLifecycleStageLabels
     val contactListDeclaration: ListQueryDeclaration get() = part2.contactListDeclaration
+    val contactSourceLabels: Map<String, String> get() = part2.contactSourceLabels
     val contentSchemaTypeDefault: ContentSchemaType get() = part2.contentSchemaTypeDefault
     val contentSchemaTypeOptions: List<ContentSchemaTypeOptionsItem> get() = part2.contentSchemaTypeOptions
     val coreSiteRolePresets: Map<String, Map<String, Boolean>> get() = part2.coreSiteRolePresets
@@ -4520,36 +4952,49 @@ class ContractValues internal constructor(
     val crmActivityDirectionLabels: Map<String, String> get() = part2.crmActivityDirectionLabels
     val crmActivityKindLabels: Map<String, String> get() = part2.crmActivityKindLabels
     val crmActivityKindNouns: Map<String, String> get() = part2.crmActivityKindNouns
+    val crmDefaultViewsField: String get() = part2.crmDefaultViewsField
     val crmEmailBodyMax: Long get() = part2.crmEmailBodyMax
     val crmEmailSubjectMax: Long get() = part2.crmEmailSubjectMax
     val crmEmailTemplateKindLabels: Map<String, String> get() = part2.crmEmailTemplateKindLabels
     val crmEmailTemplateNameMax: Long get() = part2.crmEmailTemplateNameMax
-    val crmEmailTemplateVisibilityLabels: Map<String, String> get() = part2.crmEmailTemplateVisibilityLabels
-    val crmEmailTemplatesLimit: Long get() = part2.crmEmailTemplatesLimit
-    val crmFieldObjectLabels: Map<String, String> get() = part2.crmFieldObjectLabels
-    val crmLeadClosedStatuses: List<CrmLeadStatus> get() = part2.crmLeadClosedStatuses
-    val crmLeadStatusLabels: Map<String, String> get() = part2.crmLeadStatusLabels
-    val crmMergeFields: List<CrmMergeFieldDefinition> get() = part2.crmMergeFields
-    val crmReportPeriodLabels: Map<String, String> get() = part2.crmReportPeriodLabels
-    val crmTaskKindLabels: Map<String, String> get() = part2.crmTaskKindLabels
-    val crossMaxDepth: Long get() = part2.crossMaxDepth
-    val datasetAuthorableFieldTypes: List<DatasetFieldType> get() = part2.datasetAuthorableFieldTypes
-    val datasetFieldTypeLabels: Map<String, String> get() = part2.datasetFieldTypeLabels
-    val datasetFieldTypes: List<DatasetFieldType> get() = part2.datasetFieldTypes
-    val datasetFilterPrefixMax: Long get() = part2.datasetFilterPrefixMax
-    val dealListDeclaration: ListQueryDeclaration get() = part2.dealListDeclaration
-    val defaultAppTheme: AppThemePrefs get() = part2.defaultAppTheme
-    val defaultDealStages: List<CrmDealStage> get() = part2.defaultDealStages
-    val defaultNotificationSound: String get() = part2.defaultNotificationSound
-    val defaultTitlePattern: String get() = part2.defaultTitlePattern
-    val dropOffMaxHours: Double get() = part2.dropOffMaxHours
-    val dropOffWaitHours: List<Double> get() = part2.dropOffWaitHours
-    val dropOffWatchesMax: Long get() = part2.dropOffWatchesMax
-    val duplicateActivityActionLabels: Map<String, String> get() = part2.duplicateActivityActionLabels
-    val emailBlockStarterTreesJson: String get() = part2.emailBlockStarterTreesJson
-    val emailListQuery: ListQueryDeclaration get() = part2.emailListQuery
-    val emailTemplateQuery: ListQueryDeclaration get() = part2.emailTemplateQuery
-    val entryListFilterHeaders: Map<String, String> get() = part2.entryListFilterHeaders
+    val crmEmailTemplateVisibilityLabels: Map<String, String> get() = part3.crmEmailTemplateVisibilityLabels
+    val crmEmailTemplatesLimit: Long get() = part3.crmEmailTemplatesLimit
+    val crmFieldObjectLabels: Map<String, String> get() = part3.crmFieldObjectLabels
+    val crmLeadClosedStatuses: List<CrmLeadStatus> get() = part3.crmLeadClosedStatuses
+    val crmLeadStatusLabels: Map<String, String> get() = part3.crmLeadStatusLabels
+    val crmMergeFields: List<CrmMergeFieldDefinition> get() = part3.crmMergeFields
+    val crmReportPeriodLabels: Map<String, String> get() = part3.crmReportPeriodLabels
+    val crmTaskKindLabels: Map<String, String> get() = part3.crmTaskKindLabels
+    val crmViewMaxColumns: Long get() = part3.crmViewMaxColumns
+    val crmViewMaxFilters: Long get() = part3.crmViewMaxFilters
+    val crmViewNameMax: Long get() = part3.crmViewNameMax
+    val crossMaxDepth: Long get() = part3.crossMaxDepth
+    val dashboardWidgetsField: String get() = part3.dashboardWidgetsField
+    val datasetAuthorableFieldTypes: List<DatasetFieldType> get() = part3.datasetAuthorableFieldTypes
+    val datasetFieldTypeLabels: Map<String, String> get() = part3.datasetFieldTypeLabels
+    val datasetFieldTypes: List<DatasetFieldType> get() = part3.datasetFieldTypes
+    val datasetFilterPrefixMax: Long get() = part3.datasetFilterPrefixMax
+    val dealListDeclaration: ListQueryDeclaration get() = part3.dealListDeclaration
+    val defaultAppTheme: AppThemePrefs get() = part3.defaultAppTheme
+    val defaultDealStages: List<CrmDealStage> get() = part3.defaultDealStages
+    val defaultNotificationSound: String get() = part3.defaultNotificationSound
+    val defaultTitlePattern: String get() = part3.defaultTitlePattern
+    val dropOffMaxHours: Double get() = part3.dropOffMaxHours
+    val dropOffWaitHours: List<Double> get() = part3.dropOffWaitHours
+    val dropOffWatchesMax: Long get() = part3.dropOffWatchesMax
+    val duplicableResourceNouns: Map<String, String> get() = part3.duplicableResourceNouns
+    val duplicateActivityActionLabels: Map<String, String> get() = part3.duplicateActivityActionLabels
+    val duplicateCopies: Map<String, List<String>> get() = part3.duplicateCopies
+    val duplicateNameMax: Long get() = part3.duplicateNameMax
+    val duplicateNamePrefix: String get() = part3.duplicateNamePrefix
+    val dynamicListMaxCustomClauses: Long get() = part3.dynamicListMaxCustomClauses
+    val dynamicListMaxGroups: Long get() = part3.dynamicListMaxGroups
+    val dynamicListMaxListReferences: Long get() = part3.dynamicListMaxListReferences
+    val emailBlockStarterTreesJson: String get() = part3.emailBlockStarterTreesJson
+    val emailListQuery: ListQueryDeclaration get() = part3.emailListQuery
+    val emailStateLabels: Map<String, String> get() = part3.emailStateLabels
+    val emailTemplateQuery: ListQueryDeclaration get() = part3.emailTemplateQuery
+    val entryListFilterHeaders: Map<String, String> get() = part3.entryListFilterHeaders
     val entryListQuery: ListQueryDeclaration get() = part3.entryListQuery
     val entryStatusOptions: List<EntryStatusOptionsItem> get() = part3.entryStatusOptions
     val eventCoverAltMaxLength: Long get() = part3.eventCoverAltMaxLength
@@ -4560,44 +5005,46 @@ class ContractValues internal constructor(
     val eventTitleMaxLength: Long get() = part3.eventTitleMaxLength
     val experimentListQuery: ListQueryDeclaration get() = part3.experimentListQuery
     val fewUnitsLeft: Long get() = part3.fewUnitsLeft
-    val firstPartyPlugins: List<FirstPartyPlugin> get() = part3.firstPartyPlugins
-    val formInUse: ListQueryFilter get() = part3.formInUse
-    val formLeadRoutingOptions: List<FormLeadRoutingOptionsItem> get() = part3.formLeadRoutingOptions
-    val formListFilterHeaders: Map<String, String> get() = part3.formListFilterHeaders
-    val formListQuery: ListQueryDeclaration get() = part3.formListQuery
-    val formScopedSubmissionListQuery: ListQueryDeclaration get() = part3.formScopedSubmissionListQuery
-    val formStatusOptions: List<FormStatusOptionsItem> get() = part3.formStatusOptions
-    val fulfillmentCarrierChoices: List<String> get() = part3.fulfillmentCarrierChoices
-    val fulfillmentOtherCarrier: String get() = part3.fulfillmentOtherCarrier
-    val functionBuiltinNames: List<String> get() = part3.functionBuiltinNames
-    val functionMaxOperations: Long get() = part3.functionMaxOperations
-    val funnelEmailKeyLabels: Map<String, String> get() = part3.funnelEmailKeyLabels
-    val funnelFeature: String get() = part3.funnelFeature
-    val funnelLabelMax: Long get() = part3.funnelLabelMax
-    val funnelMaxRangeDays: Long get() = part3.funnelMaxRangeDays
-    val funnelMaxSteps: Long get() = part3.funnelMaxSteps
-    val funnelMinSteps: Long get() = part3.funnelMinSteps
-    val funnelNameMax: Long get() = part3.funnelNameMax
-    val funnelStepTypeLabels: Map<String, String> get() = part3.funnelStepTypeLabels
-    val funnelsMaxPerSite: Long get() = part3.funnelsMaxPerSite
-    val heldLicenceQuery: ListQueryDeclaration get() = part3.heldLicenceQuery
-    val hostEvents: List<HostEventDeclaration> get() = part3.hostEvents
-    val hostVariableTypeLabels: Map<String, String> get() = part3.hostVariableTypeLabels
-    val imageEditAspectsJson: String get() = part3.imageEditAspectsJson
-    val imageEditJpegQuality: Double get() = part3.imageEditJpegQuality
-    val imageEditPreviewMax: Long get() = part3.imageEditPreviewMax
-    val installTargets: Map<String, List<InstallTarget>> get() = part3.installTargets
-    val labelCodeMaxLength: Long get() = part3.labelCodeMaxLength
-    val labelSizes: List<LabelSize> get() = part3.labelSizes
-    val layoutListQuery: ListQueryDeclaration get() = part3.layoutListQuery
-    val leadListDeclaration: ListQueryDeclaration get() = part3.leadListDeclaration
-    val leadListQuery: ListQueryDeclaration get() = part3.leadListQuery
-    val leadSourceOptions: List<ListFilterOption> get() = part3.leadSourceOptions
-    val listMemberQuery: ListQueryDeclaration get() = part3.listMemberQuery
-    val listQueryDisjunctions: Long get() = part3.listQueryDisjunctions
-    val listQueryIdPath: String get() = part3.listQueryIdPath
-    val listingCategories: List<String> get() = part3.listingCategories
-    val localBusinessTypeOptions: List<LocalBusinessTypeOptionsItem> get() = part3.localBusinessTypeOptions
+    val firstPartyPlugins: List<FirstPartyPlugin> get() = part4.firstPartyPlugins
+    val formInUse: ListQueryFilter get() = part4.formInUse
+    val formLeadRoutingOptions: List<FormLeadRoutingOptionsItem> get() = part4.formLeadRoutingOptions
+    val formListFilterHeaders: Map<String, String> get() = part4.formListFilterHeaders
+    val formListQuery: ListQueryDeclaration get() = part4.formListQuery
+    val formScopedSubmissionListQuery: ListQueryDeclaration get() = part4.formScopedSubmissionListQuery
+    val formStatusOptions: List<FormStatusOptionsItem> get() = part4.formStatusOptions
+    val freeAiTasteCreditsPerMonth: Long get() = part4.freeAiTasteCreditsPerMonth
+    val fulfillmentCarrierChoices: List<String> get() = part4.fulfillmentCarrierChoices
+    val fulfillmentOtherCarrier: String get() = part4.fulfillmentOtherCarrier
+    val functionBuiltinNames: List<String> get() = part4.functionBuiltinNames
+    val functionMaxOperations: Long get() = part4.functionMaxOperations
+    val funnelEmailKeyLabels: Map<String, String> get() = part4.funnelEmailKeyLabels
+    val funnelFeature: String get() = part4.funnelFeature
+    val funnelLabelMax: Long get() = part4.funnelLabelMax
+    val funnelMaxRangeDays: Long get() = part4.funnelMaxRangeDays
+    val funnelMaxSteps: Long get() = part4.funnelMaxSteps
+    val funnelMinSteps: Long get() = part4.funnelMinSteps
+    val funnelNameMax: Long get() = part4.funnelNameMax
+    val funnelStepTypeLabels: Map<String, String> get() = part4.funnelStepTypeLabels
+    val funnelsMaxPerSite: Long get() = part4.funnelsMaxPerSite
+    val heldLicenceQuery: ListQueryDeclaration get() = part4.heldLicenceQuery
+    val hostAnalyticsWidgetId: String get() = part4.hostAnalyticsWidgetId
+    val hostEvents: List<HostEventDeclaration> get() = part4.hostEvents
+    val hostVariableTypeLabels: Map<String, String> get() = part4.hostVariableTypeLabels
+    val imageEditAspectsJson: String get() = part4.imageEditAspectsJson
+    val imageEditJpegQuality: Double get() = part4.imageEditJpegQuality
+    val imageEditPreviewMax: Long get() = part4.imageEditPreviewMax
+    val installTargets: Map<String, List<InstallTarget>> get() = part4.installTargets
+    val labelCodeMaxLength: Long get() = part4.labelCodeMaxLength
+    val labelSizes: List<LabelSize> get() = part4.labelSizes
+    val layoutListQuery: ListQueryDeclaration get() = part4.layoutListQuery
+    val leadListDeclaration: ListQueryDeclaration get() = part4.leadListDeclaration
+    val leadListQuery: ListQueryDeclaration get() = part4.leadListQuery
+    val leadSourceOptions: List<ListFilterOption> get() = part4.leadSourceOptions
+    val listMemberQuery: ListQueryDeclaration get() = part4.listMemberQuery
+    val listQueryDisjunctions: Long get() = part4.listQueryDisjunctions
+    val listQueryIdPath: String get() = part4.listQueryIdPath
+    val listingCategories: List<String> get() = part4.listingCategories
+    val localBusinessTypeOptions: List<LocalBusinessTypeOptionsItem> get() = part4.localBusinessTypeOptions
     val localFulfillmentOpenStatuses: List<String> get() = part4.localFulfillmentOpenStatuses
     val localFulfillmentQueueFields: LocalFulfillmentQueueFields get() = part4.localFulfillmentQueueFields
     val localFulfillmentQueueLimit: Long get() = part4.localFulfillmentQueueLimit
@@ -4606,227 +5053,249 @@ class ContractValues internal constructor(
     val maxLabelCopies: Long get() = part4.maxLabelCopies
     val maxReservationGuests: Long get() = part4.maxReservationGuests
     val maxResourceUnits: Long get() = part4.maxResourceUnits
-    val mediaAltMaxLength: Long get() = part4.mediaAltMaxLength
-    val mediaAltOptions: List<ListFilterOption> get() = part4.mediaAltOptions
-    val mediaDisjunctionLimit: Long get() = part4.mediaDisjunctionLimit
-    val mediaFilterHeaders: Map<String, String> get() = part4.mediaFilterHeaders
-    val mediaFolderMaxDepth: Long get() = part4.mediaFolderMaxDepth
-    val mediaFolderNameMaxLength: Long get() = part4.mediaFolderNameMaxLength
-    val mediaKinds: List<MediaKind> get() = part4.mediaKinds
-    val mediaListQuery: ListQueryDeclaration get() = part4.mediaListQuery
-    val mediaOrientationOptions: List<ListFilterOption> get() = part4.mediaOrientationOptions
-    val mediaScopedSearchNotice: String get() = part4.mediaScopedSearchNotice
-    val mediaSortLabels: Map<String, String> get() = part4.mediaSortLabels
-    val mediaSortOrder: Map<String, ListQuerySort> get() = part4.mediaSortOrder
-    val mediaSorts: List<MediaSort> get() = part4.mediaSorts
-    val mediaTagMaxCount: Long get() = part4.mediaTagMaxCount
-    val mediaTagMaxLength: Long get() = part4.mediaTagMaxLength
-    val mediaTypeOptions: List<ListFilterOption> get() = part4.mediaTypeOptions
-    val mineLicenceQuery: ListQueryDeclaration get() = part4.mineLicenceQuery
-    val nameTokenLimit: Long get() = part4.nameTokenLimit
-    val nameTokenMaxPrefix: Long get() = part4.nameTokenMaxPrefix
-    val nativeCampaignSendStatuses: List<NativeCampaignSendStatusesItem> get() = part4.nativeCampaignSendStatuses
-    val nativeContactLifecycleStages: List<String> get() = part4.nativeContactLifecycleStages
-    val nativeCreatePermissionReason: String get() = part4.nativeCreatePermissionReason
-    val nativeCreatePlanReason: String get() = part4.nativeCreatePlanReason
-    val nativeCreateSiteRoleReason: String get() = part4.nativeCreateSiteRoleReason
-    val nativeCrmActivityDirections: Map<String, List<String>> get() = part4.nativeCrmActivityDirections
-    val nativeCrmActivityIconPaths: Map<String, String> get() = part4.nativeCrmActivityIconPaths
-    val nativeCrmActivityKinds: List<String> get() = part4.nativeCrmActivityKinds
-    val nativeCrmFieldCurrencies: List<String> get() = part4.nativeCrmFieldCurrencies
-    val nativeCrmFieldDefaultCurrency: String get() = part4.nativeCrmFieldDefaultCurrency
-    val nativeCrmFieldObjects: List<String> get() = part4.nativeCrmFieldObjects
-    val nativeCrmFieldTypeLabels: Map<String, String> get() = part4.nativeCrmFieldTypeLabels
-    val nativeCrmFieldTypes: List<String> get() = part4.nativeCrmFieldTypes
-    val nativeCrmLeadOpenStatuses: List<String> get() = part4.nativeCrmLeadOpenStatuses
-    val nativeCrmLeadStatuses: List<String> get() = part4.nativeCrmLeadStatuses
-    val nativeCrmPicklists: List<NativeCrmPicklist> get() = part4.nativeCrmPicklists
-    val nativeCrmReportPeriods: List<String> get() = part4.nativeCrmReportPeriods
-    val nativeCrmTaskKinds: List<String> get() = part4.nativeCrmTaskKinds
-    val nativeCurrencyFractionDigits: Map<String, Double> get() = part4.nativeCurrencyFractionDigits
-    val nativeNavManifest: NativeNavManifest get() = part4.nativeNavManifest
-    val nativeNavShellScreens: List<String> get() = part4.nativeNavShellScreens
-    val nativeSiteCampaignsQuery: ListQueryDeclaration get() = part5.nativeSiteCampaignsQuery
-    val nativeSiteEmailsQuery: ListQueryDeclaration get() = part5.nativeSiteEmailsQuery
-    val nothingMoved: String get() = part5.nothingMoved
-    val notificationSoundField: String get() = part5.notificationSoundField
-    val notificationSounds: List<NotificationSound> get() = part5.notificationSounds
-    val oneBoxQueryMax: Long get() = part5.oneBoxQueryMax
-    val oneBoxRowsDefault: Long get() = part5.oneBoxRowsDefault
-    val oneBoxRowsMax: Long get() = part5.oneBoxRowsMax
-    val oneBoxScreensGroup: String get() = part5.oneBoxScreensGroup
-    val oneBoxSearchPath: String get() = part5.oneBoxSearchPath
-    val oneBoxWorkspacesGroup: String get() = part5.oneBoxWorkspacesGroup
-    val openDisputeClause: ListFilterClause get() = part5.openDisputeClause
-    val orderChannelLabels: Map<String, String> get() = part5.orderChannelLabels
-    val orderChannelOptions: List<ListFilterOption> get() = part5.orderChannelOptions
-    val orderCourierStateLabels: Map<String, String> get() = part5.orderCourierStateLabels
-    val orderDisputeOptions: List<ListFilterOption> get() = part5.orderDisputeOptions
-    val orderFulfillmentMethodLabels: Map<String, String> get() = part5.orderFulfillmentMethodLabels
-    val orderListHeaders: Map<String, String> get() = part5.orderListHeaders
-    val orderListQuery: ListQueryDeclaration get() = part5.orderListQuery
-    val orderListSelectFields: List<String> get() = part5.orderListSelectFields
-    val orderLocalDeliveryStatusLabels: Map<String, String> get() = part5.orderLocalDeliveryStatusLabels
-    val orderPickupStatusLabels: Map<String, String> get() = part5.orderPickupStatusLabels
-    val orderShippingPresetChoices: List<ShippingPresetChoice> get() = part5.orderShippingPresetChoices
-    val orderStatusColor: Map<String, OrderStatusColorValue> get() = part5.orderStatusColor
-    val orderStatusLabels: Map<String, String> get() = part5.orderStatusLabels
-    val orderStatusOptions: List<ListFilterOption> get() = part5.orderStatusOptions
-    val ordersToShipFilterLabel: String get() = part5.ordersToShipFilterLabel
-    val ordersToShipFilterValue: JsonElement get() = part5.ordersToShipFilterValue
-    val orgRoleGrants: OrgRoleGrants get() = part5.orgRoleGrants
-    val orgRoleNames: List<OrgRoleName> get() = part5.orgRoleNames
-    val orgSubmissionListQuery: ListQueryDeclaration get() = part5.orgSubmissionListQuery
-    val outreachDefaultAllowedCountries: List<String> get() = part5.outreachDefaultAllowedCountries
-    val outreachDoNotContactDomainListQuery: ListQueryDeclaration get() = part5.outreachDoNotContactDomainListQuery
-    val outreachEnrollmentListQuery: ListQueryDeclaration get() = part5.outreachEnrollmentListQuery
-    val outreachMaxEmailSteps: Long get() = part5.outreachMaxEmailSteps
-    val outreachMaxStepDelayBusinessDays: Long get() = part5.outreachMaxStepDelayBusinessDays
-    val outreachMaxSteps: Long get() = part5.outreachMaxSteps
-    val outreachMinEmailFollowUpBusinessDays: Long get() = part5.outreachMinEmailFollowUpBusinessDays
-    val outreachSequenceListQuery: ListQueryDeclaration get() = part5.outreachSequenceListQuery
-    val outreachSequenceNameMax: Long get() = part5.outreachSequenceNameMax
-    val outreachTaskTitleMax: Long get() = part5.outreachTaskTitleMax
-    val paymentAcceptedMaxLength: Long get() = part5.paymentAcceptedMaxLength
-    val pendingReservationHoldMs: Double get() = part5.pendingReservationHoldMs
-    val phoneHomeGroupLabels: Map<String, String> get() = part5.phoneHomeGroupLabels
-    val phoneHomeSiteGroupLabel: String get() = part5.phoneHomeSiteGroupLabel
-    val phoneHomeTeamLabel: String get() = part5.phoneHomeTeamLabel
-    val phoneHomeWorkspaceGroupLabel: String get() = part5.phoneHomeWorkspaceGroupLabel
-    val pinnedHostsField: String get() = part5.pinnedHostsField
-    val pinnedHostsMax: Long get() = part6.pinnedHostsMax
-    val pinnedOrgsField: String get() = part6.pinnedOrgsField
-    val pinnedOrgsMax: Long get() = part6.pinnedOrgsMax
-    val planCardAdvanceMs: Long get() = part6.planCardAdvanceMs
-    val planCardContextMeters: Map<String, List<String>> get() = part6.planCardContextMeters
-    val planCardContexts: List<String> get() = part6.planCardContexts
-    val planCardHomeScreen: String get() = part6.planCardHomeScreen
-    val planCardMeterLabels: Map<String, String> get() = part6.planCardMeterLabels
-    val planCardMeterUnits: Map<String, String> get() = part6.planCardMeterUnits
-    val planCardMeters: List<String> get() = part6.planCardMeters
-    val planCardScreenContexts: Map<String, String> get() = part6.planCardScreenContexts
-    val planCardWarningShare: Double get() = part6.planCardWarningShare
-    val platformBrandName: String get() = part6.platformBrandName
-    val pluginCascadeIsDeclaredOnly: String get() = part6.pluginCascadeIsDeclaredOnly
-    val posCashEventLabels: Map<String, String> get() = part6.posCashEventLabels
-    val posCheckInRoute: String get() = part6.posCheckInRoute
-    val posDayReportMaxDays: Long get() = part6.posDayReportMaxDays
-    val posDayReportRoute: String get() = part6.posDayReportRoute
-    val posDisplayMaxLines: Long get() = part6.posDisplayMaxLines
-    val posDisplayPairingTtlMs: Double get() = part6.posDisplayPairingTtlMs
-    val posDisplayThanksMs: Long get() = part6.posDisplayThanksMs
-    val posKioskCatalogLimit: Long get() = part6.posKioskCatalogLimit
-    val posKioskDoneSeconds: Long get() = part6.posKioskDoneSeconds
-    val posKioskIdleSecondsDefault: Long get() = part6.posKioskIdleSecondsDefault
-    val posKioskIdleSecondsMax: Long get() = part6.posKioskIdleSecondsMax
-    val posKioskIdleSecondsMin: Long get() = part6.posKioskIdleSecondsMin
-    val posKioskIdleWarningSeconds: Long get() = part6.posKioskIdleWarningSeconds
-    val posKioskMaxLines: Long get() = part6.posKioskMaxLines
-    val posKioskMaxQuantity: Long get() = part6.posKioskMaxQuantity
-    val posKioskUnlockLockoutMs: Double get() = part6.posKioskUnlockLockoutMs
-    val posKioskUnlockMaxAttempts: Long get() = part6.posKioskUnlockMaxAttempts
-    val posKioskUnlockTtlMs: Double get() = part6.posKioskUnlockTtlMs
-    val posOfflineCardIntentKind: String get() = part6.posOfflineCardIntentKind
-    val posOfflineCardMaxSaleCentsLimit: Long get() = part6.posOfflineCardMaxSaleCentsLimit
-    val posOfflineCardReconnectWithinMs: Double get() = part6.posOfflineCardReconnectWithinMs
-    val posOfflineClockSkewMs: Double get() = part6.posOfflineClockSkewMs
-    val posOfflineDisabledTenders: Map<String, String> get() = part6.posOfflineDisabledTenders
-    val posOfflineFlagLabels: Map<String, String> get() = part6.posOfflineFlagLabels
-    val posOfflineLateSyncMs: Double get() = part6.posOfflineLateSyncMs
-    val posOfflineMaxAgeMs: Double get() = part6.posOfflineMaxAgeMs
-    val posOfflineSaleMaxLines: Long get() = part6.posOfflineSaleMaxLines
-    val posOfflineSyncBatchMax: Long get() = part6.posOfflineSyncBatchMax
-    val posOfflineSyncRoute: String get() = part6.posOfflineSyncRoute
-    val posTenderLabels: Map<String, String> get() = part6.posTenderLabels
-    val priceRangeMaxLength: Long get() = part6.priceRangeMaxLength
-    val printerBrandLabels: Map<String, String> get() = part6.printerBrandLabels
-    val printerBrands: List<PrinterBrand> get() = part6.printerBrands
-    val printerModelSuggestions: Map<String, List<String>> get() = part6.printerModelSuggestions
-    val printerOfflineAfterMs: Double get() = part7.printerOfflineAfterMs
-    val printerStateLabels: Map<String, String> get() = part7.printerStateLabels
-    val productListBase: List<ListQueryFilter> get() = part7.productListBase
-    val productListHeaders: Map<String, String> get() = part7.productListHeaders
-    val productListOptions: Map<String, List<ListFilterOption>> get() = part7.productListOptions
-    val productListQuery: ListQueryDeclaration get() = part7.productListQuery
-    val productListSelectFields: List<String> get() = part7.productListSelectFields
-    val publishedSiteImpact: Map<String, PublishedSiteImpact> get() = part7.publishedSiteImpact
-    val publisherAgreementConsentLabel: String get() = part7.publisherAgreementConsentLabel
-    val publisherAgreementTitle: String get() = part7.publisherAgreementTitle
-    val publisherAgreementUrl: String get() = part7.publisherAgreementUrl
-    val publisherAgreementVersion: String get() = part7.publisherAgreementVersion
-    val railRecentOrgs: Long get() = part7.railRecentOrgs
-    val recentOrgsField: String get() = part7.recentOrgsField
-    val recentOrgsMax: Long get() = part7.recentOrgsMax
-    val recentsField: String get() = part7.recentsField
-    val recentsMax: Long get() = part7.recentsMax
-    val refundBlockedByDispute: String get() = part7.refundBlockedByDispute
-    val reminderWindowEndHours: Long get() = part7.reminderWindowEndHours
-    val reminderWindowStartHours: Long get() = part7.reminderWindowStartHours
-    val replyBodyMax: Long get() = part7.replyBodyMax
-    val replySubjectMax: Long get() = part7.replySubjectMax
-    val reservationGuestsRoute: String get() = part7.reservationGuestsRoute
-    val reservedScreenRouteSegments: List<String> get() = part7.reservedScreenRouteSegments
-    val returnReasonLabels: Map<String, String> get() = part7.returnReasonLabels
-    val returnReasons: List<ReturnReason> get() = part7.returnReasons
-    val scopedSearchJoin: String get() = part7.scopedSearchJoin
-    val screenRootPath: String get() = part7.screenRootPath
-    val screenSlugPathSeparatorMessage: String get() = part7.screenSlugPathSeparatorMessage
-    val searchEngineVerificationLabels: Map<String, String> get() = part7.searchEngineVerificationLabels
-    val searchEngineVerificationMetaNames: Map<String, String> get() = part7.searchEngineVerificationMetaNames
-    val seoFindingLabels: Map<String, String> get() = part7.seoFindingLabels
-    val seoKeywordLinesMaxChars: Long get() = part7.seoKeywordLinesMaxChars
-    val seoMaxKeywords: Long get() = part7.seoMaxKeywords
-    val shippingCostMaxCents: Long get() = part7.shippingCostMaxCents
-    val siteCardsPageSize: Long get() = part7.siteCardsPageSize
-    val siteFilterHeaders: Map<String, String> get() = part7.siteFilterHeaders
-    val siteFilterOptions: SiteFilterOptions get() = part7.siteFilterOptions
-    val siteJourneyKeyMax: Long get() = part7.siteJourneyKeyMax
-    val siteListDeclaration: ListQueryDeclaration get() = part7.siteListDeclaration
-    val siteMemberListQuery: ListQueryDeclaration get() = part7.siteMemberListQuery
-    val siteSloganMaxLength: Long get() = part7.siteSloganMaxLength
-    val starColors: List<StarColor> get() = part7.starColors
-    val starredField: String get() = part7.starredField
-    val starredMax: Long get() = part7.starredMax
-    val stayCheckInModes: List<StayCheckInMode> get() = part7.stayCheckInModes
-    val submissionFilterHeaders: Map<String, String> get() = part7.submissionFilterHeaders
-    val submissionListQuery: ListQueryDeclaration get() = part7.submissionListQuery
-    val submissionReadOptions: List<ListFilterOption> get() = part8.submissionReadOptions
-    val suppressionListQuery: ListQueryDeclaration get() = part8.suppressionListQuery
-    val tabBarAreasMax: Long get() = part8.tabBarAreasMax
-    val tabBarCreate: String get() = part8.tabBarCreate
-    val tabBarHome: String get() = part8.tabBarHome
-    val tabBarsField: String get() = part8.tabBarsField
-    val tabBarsMax: Long get() = part8.tabBarsMax
-    val taskListDeclaration: ListQueryDeclaration get() = part8.taskListDeclaration
-    val templateKindOptions: List<ListFilterOption> get() = part8.templateKindOptions
-    val templateListBase: List<ListQueryFilter> get() = part8.templateListBase
-    val templateListQuery: ListQueryDeclaration get() = part8.templateListQuery
-    val tenantEmailCollection: String get() = part8.tenantEmailCollection
-    val tenantEmails: List<TenantEmailEntry> get() = part8.tenantEmails
-    val themeAccentSwatches: List<ThemeAccentSwatch> get() = part8.themeAccentSwatches
-    val themeAccents: List<ThemeNamedAccent> get() = part8.themeAccents
-    val themeConsoleFields: List<String> get() = part8.themeConsoleFields
-    val themeDarkRailSeeds: Map<String, String> get() = part8.themeDarkRailSeeds
-    val themeDensities: List<ThemeDensity> get() = part8.themeDensities
-    val themeFigmaBase: ThemeColorsPair get() = part8.themeFigmaBase
-    val themeNonTextContrast: Long get() = part8.themeNonTextContrast
-    val themePalettes: List<ThemePalette> get() = part8.themePalettes
-    val themePhoneAglyn: ThemeColorsPair get() = part8.themePhoneAglyn
-    val themePhoneBoldAccent: String get() = part8.themePhoneBoldAccent
-    val themePreviews: Map<String, ThemePreview> get() = part8.themePreviews
-    val themeRetiredAccents: Map<String, String> get() = part8.themeRetiredAccents
-    val themeTextContrast: Double get() = part8.themeTextContrast
-    val timeZoneChoices: List<String> get() = part8.timeZoneChoices
-    val timeZoneDefaultLabel: String get() = part8.timeZoneDefaultLabel
-    val workflowMaxSteps: Long get() = part8.workflowMaxSteps
-    val workspaceColorsField: String get() = part8.workspaceColorsField
-    val workspaceColorsMax: Long get() = part8.workspaceColorsMax
-    val workspaceSettingsRow: NativeNavRow get() = part8.workspaceSettingsRow
-    val workspaceStableColors: List<String> get() = part8.workspaceStableColors
+    val mediaAltMaxLength: Long get() = part5.mediaAltMaxLength
+    val mediaAltOptions: List<ListFilterOption> get() = part5.mediaAltOptions
+    val mediaDisjunctionLimit: Long get() = part5.mediaDisjunctionLimit
+    val mediaFilterHeaders: Map<String, String> get() = part5.mediaFilterHeaders
+    val mediaFolderMaxDepth: Long get() = part5.mediaFolderMaxDepth
+    val mediaFolderNameMaxLength: Long get() = part5.mediaFolderNameMaxLength
+    val mediaKinds: List<MediaKind> get() = part5.mediaKinds
+    val mediaListQuery: ListQueryDeclaration get() = part5.mediaListQuery
+    val mediaOrientationOptions: List<ListFilterOption> get() = part5.mediaOrientationOptions
+    val mediaScopedSearchNotice: String get() = part5.mediaScopedSearchNotice
+    val mediaSortLabels: Map<String, String> get() = part5.mediaSortLabels
+    val mediaSortOrder: Map<String, ListQuerySort> get() = part5.mediaSortOrder
+    val mediaSorts: List<MediaSort> get() = part5.mediaSorts
+    val mediaTagMaxCount: Long get() = part5.mediaTagMaxCount
+    val mediaTagMaxLength: Long get() = part5.mediaTagMaxLength
+    val mediaTypeOptions: List<ListFilterOption> get() = part5.mediaTypeOptions
+    val mineLicenceQuery: ListQueryDeclaration get() = part5.mineLicenceQuery
+    val nameTokenLimit: Long get() = part5.nameTokenLimit
+    val nameTokenMaxPrefix: Long get() = part5.nameTokenMaxPrefix
+    val nativeCampaignSendStatuses: List<NativeCampaignSendStatusesItem> get() = part5.nativeCampaignSendStatuses
+    val nativeContactLifecycleStages: List<String> get() = part5.nativeContactLifecycleStages
+    val nativeContactSourceLabels: Map<String, String> get() = part5.nativeContactSourceLabels
+    val nativeCreatePermissionReason: String get() = part5.nativeCreatePermissionReason
+    val nativeCreatePlanReason: String get() = part5.nativeCreatePlanReason
+    val nativeCreateSiteRoleReason: String get() = part5.nativeCreateSiteRoleReason
+    val nativeCrmActivityDirections: Map<String, List<String>> get() = part5.nativeCrmActivityDirections
+    val nativeCrmActivityIconPaths: Map<String, String> get() = part5.nativeCrmActivityIconPaths
+    val nativeCrmActivityKinds: List<String> get() = part5.nativeCrmActivityKinds
+    val nativeCrmFieldCurrencies: List<String> get() = part5.nativeCrmFieldCurrencies
+    val nativeCrmFieldDefaultCurrency: String get() = part5.nativeCrmFieldDefaultCurrency
+    val nativeCrmFieldObjects: List<String> get() = part5.nativeCrmFieldObjects
+    val nativeCrmFieldTypeLabels: Map<String, String> get() = part5.nativeCrmFieldTypeLabels
+    val nativeCrmFieldTypes: List<String> get() = part5.nativeCrmFieldTypes
+    val nativeCrmLeadOpenStatuses: List<String> get() = part5.nativeCrmLeadOpenStatuses
+    val nativeCrmLeadSourceDirections: List<String> get() = part5.nativeCrmLeadSourceDirections
+    val nativeCrmLeadStatuses: List<String> get() = part5.nativeCrmLeadStatuses
+    val nativeCrmPicklists: List<NativeCrmPicklist> get() = part5.nativeCrmPicklists
+    val nativeCrmReportPeriods: List<String> get() = part5.nativeCrmReportPeriods
+    val nativeCrmTaskKinds: List<String> get() = part5.nativeCrmTaskKinds
+    val nativeCurrencyFractionDigits: Map<String, Double> get() = part5.nativeCurrencyFractionDigits
+    val nativeDeepLinks: List<NativeLinkRoute> get() = part5.nativeDeepLinks
+    val nativeEmailStateStatuses: List<String> get() = part5.nativeEmailStateStatuses
+    val nativeNavManifest: NativeNavManifest get() = part5.nativeNavManifest
+    val nativeNavShellScreens: List<String> get() = part5.nativeNavShellScreens
+    val nativeNoInAppBillingNote: String get() = part5.nativeNoInAppBillingNote
+    val nativePrivacyChoicesAnalyticsDetail: String get() = part5.nativePrivacyChoicesAnalyticsDetail
+    val nativePrivacyChoicesAnalyticsLabel: String get() = part5.nativePrivacyChoicesAnalyticsLabel
+    val nativePrivacyChoicesIntro: String get() = part5.nativePrivacyChoicesIntro
+    val nativePrivacyChoicesStrictlyNecessary: String get() = part6.nativePrivacyChoicesStrictlyNecessary
+    val nativeSiteCampaignsQuery: ListQueryDeclaration get() = part6.nativeSiteCampaignsQuery
+    val nativeSiteEmailsQuery: ListQueryDeclaration get() = part6.nativeSiteEmailsQuery
+    val nativeWebBillingLinkLabel: String get() = part6.nativeWebBillingLinkLabel
+    val nothingMoved: String get() = part6.nothingMoved
+    val notificationSoundField: String get() = part6.notificationSoundField
+    val notificationSounds: List<NotificationSound> get() = part6.notificationSounds
+    val oneBoxQueryMax: Long get() = part6.oneBoxQueryMax
+    val oneBoxRowsDefault: Long get() = part6.oneBoxRowsDefault
+    val oneBoxRowsMax: Long get() = part6.oneBoxRowsMax
+    val oneBoxScreensGroup: String get() = part6.oneBoxScreensGroup
+    val oneBoxSearchPath: String get() = part6.oneBoxSearchPath
+    val oneBoxWorkspacesGroup: String get() = part6.oneBoxWorkspacesGroup
+    val openDisputeClause: ListFilterClause get() = part6.openDisputeClause
+    val openingHoursMaxRows: Long get() = part6.openingHoursMaxRows
+    val orderChannelLabels: Map<String, String> get() = part6.orderChannelLabels
+    val orderChannelOptions: List<ListFilterOption> get() = part6.orderChannelOptions
+    val orderCourierStateLabels: Map<String, String> get() = part6.orderCourierStateLabels
+    val orderDisputeOptions: List<ListFilterOption> get() = part6.orderDisputeOptions
+    val orderFulfillmentMethodLabels: Map<String, String> get() = part6.orderFulfillmentMethodLabels
+    val orderListHeaders: Map<String, String> get() = part6.orderListHeaders
+    val orderListQuery: ListQueryDeclaration get() = part6.orderListQuery
+    val orderListSelectFields: List<String> get() = part6.orderListSelectFields
+    val orderLocalDeliveryStatusLabels: Map<String, String> get() = part6.orderLocalDeliveryStatusLabels
+    val orderPickupStatusLabels: Map<String, String> get() = part6.orderPickupStatusLabels
+    val orderShippingPresetChoices: List<ShippingPresetChoice> get() = part6.orderShippingPresetChoices
+    val orderStatusColor: Map<String, OrderStatusColorValue> get() = part6.orderStatusColor
+    val orderStatusLabels: Map<String, String> get() = part6.orderStatusLabels
+    val orderStatusOptions: List<ListFilterOption> get() = part6.orderStatusOptions
+    val ordersToShipFilterLabel: String get() = part6.ordersToShipFilterLabel
+    val ordersToShipFilterValue: JsonElement get() = part6.ordersToShipFilterValue
+    val orgRoleGrants: OrgRoleGrants get() = part6.orgRoleGrants
+    val orgRoleNames: List<OrgRoleName> get() = part6.orgRoleNames
+    val orgSubmissionListQuery: ListQueryDeclaration get() = part6.orgSubmissionListQuery
+    val outreachDefaultAllowedCountries: List<String> get() = part6.outreachDefaultAllowedCountries
+    val outreachDoNotContactDomainListQuery: ListQueryDeclaration get() = part6.outreachDoNotContactDomainListQuery
+    val outreachEnrollmentListQuery: ListQueryDeclaration get() = part6.outreachEnrollmentListQuery
+    val outreachMaxEmailSteps: Long get() = part6.outreachMaxEmailSteps
+    val outreachMaxStepDelayBusinessDays: Long get() = part6.outreachMaxStepDelayBusinessDays
+    val outreachMaxSteps: Long get() = part6.outreachMaxSteps
+    val outreachMinEmailFollowUpBusinessDays: Long get() = part6.outreachMinEmailFollowUpBusinessDays
+    val outreachSequenceListQuery: ListQueryDeclaration get() = part6.outreachSequenceListQuery
+    val outreachSequenceNameMax: Long get() = part6.outreachSequenceNameMax
+    val outreachTaskTitleMax: Long get() = part6.outreachTaskTitleMax
+    val paymentAcceptedMaxLength: Long get() = part6.paymentAcceptedMaxLength
+    val pendingReservationHoldMs: Double get() = part6.pendingReservationHoldMs
+    val phoneHomeGroupLabels: Map<String, String> get() = part6.phoneHomeGroupLabels
+    val phoneHomeSiteGroupLabel: String get() = part6.phoneHomeSiteGroupLabel
+    val phoneHomeTeamLabel: String get() = part7.phoneHomeTeamLabel
+    val phoneHomeWorkspaceGroupLabel: String get() = part7.phoneHomeWorkspaceGroupLabel
+    val pinnedHostsField: String get() = part7.pinnedHostsField
+    val pinnedHostsMax: Long get() = part7.pinnedHostsMax
+    val pinnedOrgsField: String get() = part7.pinnedOrgsField
+    val pinnedOrgsMax: Long get() = part7.pinnedOrgsMax
+    val planCardAdvanceMs: Long get() = part7.planCardAdvanceMs
+    val planCardContextMeters: Map<String, List<String>> get() = part7.planCardContextMeters
+    val planCardContexts: List<String> get() = part7.planCardContexts
+    val planCardHomeScreen: String get() = part7.planCardHomeScreen
+    val planCardMeterLabels: Map<String, String> get() = part7.planCardMeterLabels
+    val planCardMeterUnits: Map<String, String> get() = part7.planCardMeterUnits
+    val planCardMeters: List<String> get() = part7.planCardMeters
+    val planCardScreenContexts: Map<String, String> get() = part7.planCardScreenContexts
+    val planCardWarningShare: Double get() = part7.planCardWarningShare
+    val platformBrandName: String get() = part7.platformBrandName
+    val pluginCascadeIsDeclaredOnly: String get() = part7.pluginCascadeIsDeclaredOnly
+    val posCashEventLabels: Map<String, String> get() = part7.posCashEventLabels
+    val posCheckInRoute: String get() = part7.posCheckInRoute
+    val posDayReportMaxDays: Long get() = part7.posDayReportMaxDays
+    val posDayReportRoute: String get() = part7.posDayReportRoute
+    val posDisplayMaxLines: Long get() = part7.posDisplayMaxLines
+    val posDisplayPairingTtlMs: Double get() = part7.posDisplayPairingTtlMs
+    val posDisplayThanksMs: Long get() = part7.posDisplayThanksMs
+    val posHardwareAnchor: String get() = part7.posHardwareAnchor
+    val posHardwareMaxPerLine: Long get() = part7.posHardwareMaxPerLine
+    val posHardwareReturnLabels: Map<String, String> get() = part7.posHardwareReturnLabels
+    val posHardwareShopText: PosHardwareShopText get() = part7.posHardwareShopText
+    val posHardwareStatusLabels: Map<String, String> get() = part7.posHardwareStatusLabels
+    val posHardwareWaitingText: PosHardwareWaitingText get() = part7.posHardwareWaitingText
+    val posKioskCatalogLimit: Long get() = part7.posKioskCatalogLimit
+    val posKioskDoneSeconds: Long get() = part7.posKioskDoneSeconds
+    val posKioskIdleSecondsDefault: Long get() = part7.posKioskIdleSecondsDefault
+    val posKioskIdleSecondsMax: Long get() = part7.posKioskIdleSecondsMax
+    val posKioskIdleSecondsMin: Long get() = part7.posKioskIdleSecondsMin
+    val posKioskIdleWarningSeconds: Long get() = part7.posKioskIdleWarningSeconds
+    val posKioskMaxLines: Long get() = part7.posKioskMaxLines
+    val posKioskMaxQuantity: Long get() = part7.posKioskMaxQuantity
+    val posKioskUnlockLockoutMs: Double get() = part7.posKioskUnlockLockoutMs
+    val posKioskUnlockMaxAttempts: Long get() = part7.posKioskUnlockMaxAttempts
+    val posKioskUnlockTtlMs: Double get() = part7.posKioskUnlockTtlMs
+    val posOfflineCardIntentKind: String get() = part7.posOfflineCardIntentKind
+    val posOfflineCardMaxSaleCentsLimit: Long get() = part7.posOfflineCardMaxSaleCentsLimit
+    val posOfflineCardReconnectWithinMs: Double get() = part7.posOfflineCardReconnectWithinMs
+    val posOfflineClockSkewMs: Double get() = part7.posOfflineClockSkewMs
+    val posOfflineDisabledTenders: Map<String, String> get() = part7.posOfflineDisabledTenders
+    val posOfflineFlagLabels: Map<String, String> get() = part7.posOfflineFlagLabels
+    val posOfflineLateSyncMs: Double get() = part7.posOfflineLateSyncMs
+    val posOfflineMaxAgeMs: Double get() = part8.posOfflineMaxAgeMs
+    val posOfflineSaleMaxLines: Long get() = part8.posOfflineSaleMaxLines
+    val posOfflineSyncBatchMax: Long get() = part8.posOfflineSyncBatchMax
+    val posOfflineSyncRoute: String get() = part8.posOfflineSyncRoute
+    val posPlanAdds: String get() = part8.posPlanAdds
+    val posTenderLabels: Map<String, String> get() = part8.posTenderLabels
+    val priceRangeMaxLength: Long get() = part8.priceRangeMaxLength
+    val printerBrandLabels: Map<String, String> get() = part8.printerBrandLabels
+    val printerBrands: List<PrinterBrand> get() = part8.printerBrands
+    val printerModelSuggestions: Map<String, List<String>> get() = part8.printerModelSuggestions
+    val printerOfflineAfterMs: Double get() = part8.printerOfflineAfterMs
+    val printerStateLabels: Map<String, String> get() = part8.printerStateLabels
+    val productListBase: List<ListQueryFilter> get() = part8.productListBase
+    val productListHeaders: Map<String, String> get() = part8.productListHeaders
+    val productListOptions: Map<String, List<ListFilterOption>> get() = part8.productListOptions
+    val productListQuery: ListQueryDeclaration get() = part8.productListQuery
+    val productListSelectFields: List<String> get() = part8.productListSelectFields
+    val publishedSiteImpact: Map<String, PublishedSiteImpact> get() = part8.publishedSiteImpact
+    val publisherAgreementConsentLabel: String get() = part8.publisherAgreementConsentLabel
+    val publisherAgreementTitle: String get() = part8.publisherAgreementTitle
+    val publisherAgreementUrl: String get() = part8.publisherAgreementUrl
+    val publisherAgreementVersion: String get() = part8.publisherAgreementVersion
+    val railRecentOrgs: Long get() = part8.railRecentOrgs
+    val recentOrgsField: String get() = part8.recentOrgsField
+    val recentOrgsMax: Long get() = part8.recentOrgsMax
+    val recentsField: String get() = part8.recentsField
+    val recentsMax: Long get() = part8.recentsMax
+    val refundBlockedByDispute: String get() = part8.refundBlockedByDispute
+    val reminderWindowEndHours: Long get() = part8.reminderWindowEndHours
+    val reminderWindowStartHours: Long get() = part8.reminderWindowStartHours
+    val replyBodyMax: Long get() = part8.replyBodyMax
+    val replySubjectMax: Long get() = part8.replySubjectMax
+    val reservationGuestsRoute: String get() = part8.reservationGuestsRoute
+    val reservedScreenRouteSegments: List<String> get() = part8.reservedScreenRouteSegments
+    val returnReasonLabels: Map<String, String> get() = part8.returnReasonLabels
+    val returnReasons: List<ReturnReason> get() = part8.returnReasons
+    val scopedSearchJoin: String get() = part8.scopedSearchJoin
+    val screenRootPath: String get() = part8.screenRootPath
+    val screenSlugPathSeparatorMessage: String get() = part8.screenSlugPathSeparatorMessage
+    val searchEngineVerificationLabels: Map<String, String> get() = part8.searchEngineVerificationLabels
+    val searchEngineVerificationMetaNames: Map<String, String> get() = part8.searchEngineVerificationMetaNames
+    val seoFindingLabels: Map<String, String> get() = part8.seoFindingLabels
+    val seoKeywordLinesMaxChars: Long get() = part8.seoKeywordLinesMaxChars
+    val seoMaxKeywords: Long get() = part8.seoMaxKeywords
+    val shippingCostMaxCents: Long get() = part8.shippingCostMaxCents
+    val siteCardsPageSize: Long get() = part8.siteCardsPageSize
+    val siteFilterHeaders: Map<String, String> get() = part8.siteFilterHeaders
+    val siteFilterOptions: SiteFilterOptions get() = part8.siteFilterOptions
+    val siteJourneyKeyMax: Long get() = part9.siteJourneyKeyMax
+    val siteListDeclaration: ListQueryDeclaration get() = part9.siteListDeclaration
+    val siteMemberListQuery: ListQueryDeclaration get() = part9.siteMemberListQuery
+    val siteSloganMaxLength: Long get() = part9.siteSloganMaxLength
+    val siteStyleAuto: String get() = part9.siteStyleAuto
+    val siteTemplateShelfBase: List<ListQueryFilter> get() = part9.siteTemplateShelfBase
+    val siteTemplateShelfQuery: ListQueryDeclaration get() = part9.siteTemplateShelfQuery
+    val starColors: List<StarColor> get() = part9.starColors
+    val starredField: String get() = part9.starredField
+    val starredMax: Long get() = part9.starredMax
+    val stayCheckInModes: List<StayCheckInMode> get() = part9.stayCheckInModes
+    val stripeShippingCountryCodes: List<String> get() = part9.stripeShippingCountryCodes
+    val submissionFilterHeaders: Map<String, String> get() = part9.submissionFilterHeaders
+    val submissionListQuery: ListQueryDeclaration get() = part9.submissionListQuery
+    val submissionReadOptions: List<ListFilterOption> get() = part9.submissionReadOptions
+    val suppressionListQuery: ListQueryDeclaration get() = part9.suppressionListQuery
+    val tabBarAreasMax: Long get() = part9.tabBarAreasMax
+    val tabBarCreate: String get() = part9.tabBarCreate
+    val tabBarHome: String get() = part9.tabBarHome
+    val tabBarsField: String get() = part9.tabBarsField
+    val tabBarsMax: Long get() = part9.tabBarsMax
+    val taskListDeclaration: ListQueryDeclaration get() = part9.taskListDeclaration
+    val templateKindOptions: List<ListFilterOption> get() = part9.templateKindOptions
+    val templateListBase: List<ListQueryFilter> get() = part9.templateListBase
+    val templateListQuery: ListQueryDeclaration get() = part9.templateListQuery
+    val tenantEmailCollection: String get() = part9.tenantEmailCollection
+    val tenantEmails: List<TenantEmailEntry> get() = part9.tenantEmails
+    val themeAccentSwatches: List<ThemeAccentSwatch> get() = part9.themeAccentSwatches
+    val themeAccents: List<ThemeNamedAccent> get() = part9.themeAccents
+    val themeConsoleFields: List<String> get() = part9.themeConsoleFields
+    val themeDarkRailSeeds: Map<String, String> get() = part9.themeDarkRailSeeds
+    val themeDensities: List<ThemeDensity> get() = part9.themeDensities
+    val themeFigmaBase: ThemeColorsPair get() = part9.themeFigmaBase
+    val themeNonTextContrast: Long get() = part9.themeNonTextContrast
+    val themePalettes: List<ThemePalette> get() = part9.themePalettes
+    val themePhoneAglyn: ThemeColorsPair get() = part9.themePhoneAglyn
+    val themePhoneBoldAccent: String get() = part9.themePhoneBoldAccent
+    val themePreviews: Map<String, ThemePreview> get() = part9.themePreviews
+    val themeRetiredAccents: Map<String, String> get() = part9.themeRetiredAccents
+    val themeTextContrast: Double get() = part9.themeTextContrast
+    val timeZoneChoices: List<String> get() = part9.timeZoneChoices
+    val timeZoneDefaultLabel: String get() = part9.timeZoneDefaultLabel
+    val workflowMaxSteps: Long get() = part9.workflowMaxSteps
+    val workspaceColorsField: String get() = part9.workspaceColorsField
+    val workspaceColorsMax: Long get() = part9.workspaceColorsMax
+    val workspaceSettingsRow: NativeNavRow get() = part9.workspaceSettingsRow
+    val workspaceStableColors: List<String> get() = part9.workspaceStableColors
 
-    override fun equals(other: Any?): Boolean = this === other || (other is ContractValues && part1 == other.part1 && part2 == other.part2 && part3 == other.part3 && part4 == other.part4 && part5 == other.part5 && part6 == other.part6 && part7 == other.part7 && part8 == other.part8)
+    override fun equals(other: Any?): Boolean = this === other || (other is ContractValues && part1 == other.part1 && part2 == other.part2 && part3 == other.part3 && part4 == other.part4 && part5 == other.part5 && part6 == other.part6 && part7 == other.part7 && part8 == other.part8 && part9 == other.part9)
 
-    override fun hashCode(): Int = listOf<Any>(part1, part2, part3, part4, part5, part6, part7, part8).hashCode()
+    override fun hashCode(): Int = listOf<Any>(part1, part2, part3, part4, part5, part6, part7, part8, part9).hashCode()
 
     companion object {
         /** Decodes every part from one JSON text; the format must ignore unknown keys. */
@@ -4841,6 +5310,7 @@ class ContractValues internal constructor(
                 json.decodeFromJsonElement(ContractValuesPart6.serializer(), tree),
                 json.decodeFromJsonElement(ContractValuesPart7.serializer(), tree),
                 json.decodeFromJsonElement(ContractValuesPart8.serializer(), tree),
+                json.decodeFromJsonElement(ContractValuesPart9.serializer(), tree),
             )
         }
     }

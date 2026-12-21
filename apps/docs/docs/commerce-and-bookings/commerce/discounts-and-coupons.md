@@ -54,9 +54,10 @@ select **Save**.
 Each discount on the card reads as one line: its code or name, what it takes
 off, whether it is **store-wide** or limited to some products, any minimum, and
 how many times it has been used. A switched-off discount ends in
-**· disabled**. **Disable** stops a discount without deleting it, and
-**Enable** switches it back on. **Edit** opens the same dialog and **Delete**
-removes the discount straight away.
+**· disabled**. Click a discount's row to edit it in the same dialog. The ⋮
+menu on the row holds **Edit**, **Disable** (stops a discount without deleting
+it) or **Enable** (switches it back on), and **Delete**, which removes the
+discount straight away.
 
 ### Discount types {#discount-types}
 
@@ -142,8 +143,9 @@ select **Add coupon**, enter the code and the percent off, and select
 3. Select **Create**.
 
 Each coupon's line shows its code, how much it takes off, how many times it has
-been used, and its expiry, or **expired** once that day has passed. Use
-**Disable** to stop a coupon working and **Enable** to turn it back on.
+been used, and its expiry, or **expired** once that day has passed. Open the ⋮
+menu on a coupon's row and choose **Disable** to stop it working, or **Enable**
+to turn it back on.
 
 When a code matches both a discount and a coupon, the discount wins.
 
@@ -152,7 +154,7 @@ When a code matches both a discount and a coupon, the discount wins.
 The **Discounts** and **Coupons** cards each have **Import** and **Export** in
 their header. A discount or coupon you import starts switched off, unless the
 file has an **Active** column that says otherwise. Switch it on with
-**Enable** on its row. How many times one has been
+**Enable** in the ⋮ menu on its row. How many times one has been
 used is exported but never imported. See
 [Import and export store data](store-import-and-export.md#discounts-and-coupons).
 
@@ -192,7 +194,7 @@ checkout stops before payment and the shopper sees one of these messages:
 | What happens | What to do |
 | -- | -- |
 | A shopper can't find where to type the code | Turn on the code field on your cart or product page. See [Show the code field to shoppers](#show-the-code-field). |
-| A discount ends in **· disabled** | It was imported or proposed by Aglyn AI, which start switched off, or someone selected **Disable**. Select **Enable** on its row. |
+| A discount ends in **· disabled** | It was imported or proposed by Aglyn AI, which start switched off, or someone selected **Disable**. Open the ⋮ menu on its row and select **Enable**. |
 | A capped discount says it is used up but you have fewer orders | Some uses are held by shoppers on the payment page. They come back when those checkouts expire. |
 | A code works online but not at the register | Codes aren't entered at the register. Make it an automatic promotion, or use the cashier's **Discount %**. |
 | A free shipping promotion didn't apply at the register | Register sales don't ship, so free shipping has nothing to take off there. |

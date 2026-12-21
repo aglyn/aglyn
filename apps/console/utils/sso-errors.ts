@@ -86,6 +86,42 @@ function searchable(caught: unknown): string {
 const NOT_CONFIGURED =
   /\bapp\b(?:\s+\w+){0,3}?\s+not\s+configured\s+for(?:\s+\w+){0,3}?\s+user\b/
 
+/**
+ * The sign-in service itself failing, as opposed to refusing (AGL-4279).
+ *
+ * ## What it looked like
+ *
+ * `signInWithPopup` checks the page's origin as the provider window opens, by
+ * asking Identity Platform for the project's configuration, and rejects the
+ * whole sign-in when that one call fails. On 2026-12-08 the call answered
+ * 503 twice inside a minute. The SDK has no code for a 5xx: it builds one out
+ * of the server's sentence, so the failure arrived as
+ * `auth/the-service-is-currently-unavailable.`, matched nothing here, and was
+ * shown as "contact an administrator of your organization". The third try,
+ * seconds later, signed in.
+ *
+ * ## Why words and not codes
+ *
+ * Because the code IS the server's sentence. Google's canonical statuses for
+ * "not now" are matched as words (`UNAVAILABLE`, `DEADLINE_EXCEEDED`,
+ * `RESOURCE_EXHAUSTED`, "Backend Error"), beside the two codes the SDK does
+ * own: its throttle and its unreachable network. `internal error` is left
+ * out on purpose: the SDK uses `auth/internal-error` for an identity
+ * provider's refusal too, and that one is not cured by waiting.
+ */
+const SERVICE_UNAVAILABLE =
+  /\b(?:unavailable|deadline exceeded|resource exhausted|backend error|too many requests|too many attempts|try again later|network request failed|timeout)\b/
+
+/**
+ * The provider's code, when it is one worth showing: `auth/` and a short run
+ * of plain characters. Anything else, a sentence the SDK turned into a code
+ * included, is left out so a server's prose never lands in the alert.
+ */
+function providerCode(caught: unknown): string | null {
+  const code = String((caught as { code?: unknown } | null)?.code ?? '')
+  return /^auth\/[a-z0-9-]{3,48}$/.test(code) ? code : null
+}
+
 export function describeSsoError(caught: unknown): SsoFailure {
   const text = searchable(caught)
 
@@ -112,15 +148,23 @@ export function describeSsoError(caught: unknown): SsoFailure {
     }
   }
 
-  if (text.includes('network request failed') || text.includes('timeout')) {
+  // The sign-in service did not answer, was throttling, or was never reached.
+  // A notice, and no administrator: the next try is the remedy (AGL-4279).
+  if (SERVICE_UNAVAILABLE.test(text)) {
     return {
-      code: AuthAppErrorCodes.SSO_FAILED,
-      message: 'We could not reach your identity provider.',
+      code: AuthAppErrorCodes.SSO_UNAVAILABLE,
+      message: 'The sign-in service did not answer just now.',
     }
   }
 
+  // The provider's own code rides along, because nothing else records it: a
+  // caught failure is not an uncaught one, so the error beacon never sees it,
+  // and a server log cannot hold what only the browser was told (AGL-4279).
+  const reference = providerCode(caught)
   return {
     code: AuthAppErrorCodes.SSO_FAILED,
-    message: 'Single sign-on did not complete.',
+    message: reference
+      ? `Single sign-on did not complete (${reference}).`
+      : 'Single sign-on did not complete.',
   }
 }

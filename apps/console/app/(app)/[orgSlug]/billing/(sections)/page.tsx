@@ -67,6 +67,8 @@ import {
   TableCell,
   TableHead,
   TableRow,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from '@mui/material'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -83,6 +85,17 @@ import {
   standingUpgradeProposal,
 } from '@aglyn/aglyn/app-utils/upgrade-proposal'
 import { intentAddons } from '@aglyn/aglyn/app-utils/onboarding-deep-link'
+import { buildFeeIsDue } from '@aglyn/aglyn/app-utils/build-fee'
+import {
+  BILLING_TERMS,
+  COMMITMENT_MONTHS,
+  billingTermForPlan,
+  billingTermLabel,
+  commitmentEndMs,
+  commitmentPaymentsLeft,
+  subscriptionBillingTerm,
+  type BillingTerm,
+} from '@aglyn/aglyn/app-utils/billing-term'
 import {
   bundleAddonLabel,
   bundleAddonsParam,
@@ -119,7 +132,10 @@ import {
   prorationQuote,
   switchCodeSentence,
 } from '../../../../../utils/proration-quote'
-import { purchaseConfirmQuote } from '../../../../../utils/purchase-confirm-quote'
+import {
+  commitmentStatement,
+  purchaseConfirmQuote,
+} from '../../../../../utils/purchase-confirm-quote'
 import { subscriptionPeriodNotice } from '../../../../../utils/subscription-period-notice'
 import {
   PAYMENT_METHOD_UPDATE_FLOW,
@@ -253,7 +269,7 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
   // org this decides for is one with no subscription of its own — someone
   // choosing a plan for the first time, who is exactly who the default is for.
   // A monthly org still opens monthly and an annual org still opens annual.
-  const [interval, setInterval] = useState<'month' | 'year'>('year')
+  const [interval, setInterval] = useState<BillingTerm>('year')
   // Non-null while an in-page checkout is open (AGL-1132). Null is both the
   // closed state and the state on every deploy where the route chose the
   // redirect instead, so nothing here has to know which mode is live.
@@ -316,7 +332,12 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
   // intent is keyed by the proposal as stored.
   const upgradeProposalKey = upgradeProposal ? JSON.stringify(upgradeProposal) : ''
   const planIntent = useMemo(
-    () => billingPlanIntent(parseOnboardingPlanIntent(searchParams), upgradeProposal),
+    () =>
+      // A proposal staff changed after its email went out is priced over
+      // that email's link (AGL-4278); a staff bundle link still wins.
+      billingPlanIntent(parseOnboardingPlanIntent(searchParams), upgradeProposal, {
+        staffBundleLink: Boolean(searchParams?.get('bundle')?.trim()),
+      }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [searchParams, upgradeProposalKey],
   )
@@ -417,6 +438,14 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
    * Custom Domain page.
    */
   const bundleLinkId = searchParams?.get('bundle')?.trim() || null
+  // The proposal's build fee, for the quote card's total before a quote
+  // lands. A bundle link may carry its own fee, which only the server reads,
+  // so none is assumed on a link.
+  const proposedFee = upgradeProposal?.buildFee
+  const proposalBuildFee =
+    !bundleLinkId && buildFeeIsDue(proposedFee)
+      ? { amountCents: proposedFee.amountCents, label: proposedFee.label }
+      : null
   const [bundleDomain, setBundleDomain] = useState<{
     available: boolean
     domain: {
@@ -471,13 +500,24 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
   const subscriptionIntervalIsLive = isLiveSubscriptionStatus(
     org?.subscription?.status,
   )
+  const subscriptionTerm = subscriptionBillingTerm(org?.subscription)
+  // Yearly plans paid monthly (AGL-4286), release-gated: the option is
+  // offered where the flag is on, and always shown to a workspace already
+  // on it so its own term is never missing from its own page.
+  const yearlyPaidMonthly = useReleaseFlag('release_yearly_paid_monthly')
+  const offersYearMonthly =
+    yearlyPaidMonthly.visible ||
+    (subscriptionIntervalIsLive && subscriptionTerm === 'yearMonthly')
   useEffect(() => {
     if (planIntent && intervalStated) return void setInterval(planIntent.interval)
     if (!subscriptionIntervalIsLive) return
     if (subscriptionInterval === 'year' || subscriptionInterval === 'month') {
-      setInterval(subscriptionInterval)
+      // The TERM (AGL-4286): a yearly plan paid monthly mirrors `interval:
+      // 'month'`, and opening it on plain monthly would offer its own plan
+      // back to it at the higher price.
+      setInterval(subscriptionTerm)
     }
-  }, [planIntent, intervalStated, subscriptionInterval, subscriptionIntervalIsLive])
+  }, [planIntent, intervalStated, subscriptionInterval, subscriptionTerm, subscriptionIntervalIsLive])
   // Self-serve add-on purchases (AGL-529), release-gated.
   const addonStore = useReleaseFlag('release_addon_store')
 
@@ -570,6 +610,18 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
 
   const cancelAtPeriodEnd =
     (org?.subscription as any)?.cancelAtPeriodEnd === true
+  // The term a yearly plan paid monthly is inside (AGL-4286), for the
+  // cancel funnel: null on every other term and once the term's last
+  // payment is made, when a cancel is an ordinary period-end cancel.
+  const commitmentStartedAt = (org?.subscription as any)?.commitment?.startedAt
+  const funnelCommitment = useMemo(() => {
+    if (!subscriptionActive || subscriptionTerm !== 'yearMonthly') return null
+    const started = new Date(commitmentStartedAt ?? NaN).getTime()
+    if (!Number.isFinite(started)) return null
+    const paymentsLeft = commitmentPaymentsLeft(started, Date.now())
+    if (paymentsLeft <= 0) return null
+    return { endsAt: new Date(commitmentEndMs(started, Date.now())), paymentsLeft }
+  }, [subscriptionActive, subscriptionTerm, commitmentStartedAt])
   /**
    * The one sentence the plan card says about the billing period.
    *
@@ -583,6 +635,10 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
         status: (org?.subscription as any)?.status,
         cancelAtPeriodEnd: (org?.subscription as any)?.cancelAtPeriodEnd,
         currentPeriodEnd: (org?.subscription as any)?.currentPeriodEnd,
+        // A yearly plan paid monthly ends, and renews, at its term end.
+        cancelAt: (org?.subscription as any)?.cancelAt,
+        billingTerm: (org?.subscription as any)?.billingTerm,
+        commitment: (org?.subscription as any)?.commitment,
       }),
     [org?.subscription],
   )
@@ -594,6 +650,43 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
    * with the undo beside it.
    */
   const pendingDowngrade = (org?.subscription as any)?.pendingDowngrade ?? null
+  // The yearly plan paid monthly as a way to stay (AGL-4286), for the cancel
+  // funnel. Never pushed: it is one step of the funnel and one choice on the
+  // plan grid. A workspace that paid its year up front starts the monthly
+  // payments when that year ends (`startsOn`); one paying month to month
+  // starts now. Nothing is offered with a change already scheduled.
+  const currentPeriodEndRaw = (org?.subscription as any)?.currentPeriodEnd
+  const funnelPayMonthly = useMemo(() => {
+    const plan = org?.plan as OrgPlan | undefined
+    if (!subscriptionActive || !offersYearMonthly || !plan || pendingDowngrade?.plan) return null
+    if (subscriptionTerm !== 'year' && subscriptionTerm !== 'month') return null
+    if (billingTermForPlan(plan, 'yearMonthly') !== 'yearMonthly') return null
+    const monthlyUsd = PLAN_PRICING[plan]?.basePriceAnnualMonthlyUsd
+    if (!monthlyUsd) return null
+    const planLabel = PLAN_LABELS[plan] ?? plan
+    if (subscriptionTerm === 'month') {
+      return { planLabel, monthlyUsd, startsOn: null, statement: commitmentStatement({ planLabel }) }
+    }
+    const periodEnd = new Date(
+      typeof currentPeriodEndRaw?.toDate === 'function'
+        ? currentPeriodEndRaw.toDate()
+        : (currentPeriodEndRaw ?? NaN),
+    )
+    if (!Number.isFinite(periodEnd.getTime())) return null
+    return {
+      planLabel,
+      monthlyUsd,
+      startsOn: periodEnd,
+      statement: commitmentStatement({ planLabel, startsAt: periodEnd }),
+    }
+  }, [
+    org?.plan,
+    subscriptionActive,
+    offersYearMonthly,
+    pendingDowngrade?.plan,
+    subscriptionTerm,
+    currentPeriodEndRaw,
+  ])
   // The retention funnel owns the leave path now (AGL-1863).
   const [funnelOpen, setFunnelOpen] = useState(false)
   const [funnelImpact, setFunnelImpact] = useState<string[]>([])
@@ -627,6 +720,17 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
       return payload
     },
     [user, orgId, enqueueSnackbar],
+  )
+
+  // Choosing Monthly while on a yearly plan paid monthly is a request to
+  // LEAVE the commitment, and the server wants that said outright (AGL-4286):
+  // a bare `interval: 'month'` there means "keep the plan's own cadence".
+  const leavingCommitment = useCallback(
+    (term: BillingTerm) =>
+      term === 'month' && subscriptionTerm === 'yearMonthly'
+        ? { leaveCommitment: true }
+        : {},
+    [subscriptionTerm],
   )
 
   // Pre-downgrade check (AGL-483): resources that would exceed the target
@@ -757,10 +861,16 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
         })
         if (payload) {
           enqueueSnackbar(
+            // `endsAt` is when the plan actually stops: the end of the
+            // 12-month term for a yearly plan paid monthly (AGL-4286).
             `Subscription cancels ${
-              payload.currentPeriodEnd
-                ? new Date(payload.currentPeriodEnd).toLocaleDateString()
+              (payload.endsAt ?? payload.currentPeriodEnd)
+                ? new Date(payload.endsAt ?? payload.currentPeriodEnd).toLocaleDateString()
                 : 'at period end'
+            }${
+              payload.cancelAt && payload.cancelAt !== payload.currentPeriodEnd
+                ? '. It stays on and is billed monthly until then'
+                : ''
             }`,
             { variant: 'success', persist: false },
           )
@@ -780,12 +890,15 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
    */
   const handleFunnelDownsell = useCallback(
     async (targetPlan: OrgPlan) => {
+      // The term this plan is sold on (AGL-4286): the yearly rate paid
+      // monthly is Starter and Pro only, and any other plan is bought yearly.
+      const term = billingTermForPlan(targetPlan, interval)
       const dequeue = queueLoading()
       try {
         const switched = await subscriptionRequest({
           action: 'switch',
           plan: targetPlan,
-          interval,
+          interval: term,
         })
         if (!switched) return false
         enqueueSnackbar(
@@ -803,6 +916,38 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
     },
     [subscriptionRequest, interval, queueLoading, enqueueSnackbar],
   )
+
+  /**
+   * The funnel's "pay monthly" offer, taken (AGL-4286). The customer ticked
+   * the commitment statement on that step, so this is the switch itself. From
+   * a year paid up front the server schedules it for the period end and
+   * charges nothing today; from month to month it applies now.
+   */
+  const handleFunnelPayMonthly = useCallback(async () => {
+    const plan = org?.plan as OrgPlan | undefined
+    if (!plan) return false
+    const dequeue = queueLoading()
+    try {
+      const switched = await subscriptionRequest({
+        action: 'switch',
+        plan,
+        interval: 'yearMonthly',
+        commitmentAccepted: true,
+      })
+      if (!switched) return false
+      enqueueSnackbar(
+        switched.scheduled && switched.effectiveAt
+          ? `Monthly payments start on ${new Date(
+              switched.effectiveAt,
+            ).toLocaleDateString()}. Nothing changes until then.`
+          : 'You now pay the yearly price monthly.',
+        { variant: 'success', persist: false },
+      )
+      return true
+    } finally {
+      dequeue()
+    }
+  }, [org?.plan, subscriptionRequest, queueLoading, enqueueSnackbar])
 
   /**
    * "Keep my plan" — the undo for a pending downgrade. Switching to the plan
@@ -829,10 +974,12 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
    */
   const handleKeepCurrentPlan = useCallback(async () => {
     if (!org?.plan) return
-    const liveInterval = (org?.subscription as any)?.interval as
-      | 'month'
-      | 'year'
-      | undefined
+    // The TERM, not Stripe's interval (AGL-4286): a yearly plan paid monthly
+    // mirrors `interval: 'month'`, and sending that would ask to leave its
+    // commitment for plain monthly.
+    const liveInterval = (org?.subscription as any)?.interval
+      ? subscriptionTerm
+      : undefined
     const dequeue = queueLoading()
     try {
       const payload = await subscriptionRequest({
@@ -893,6 +1040,9 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
    */
   const priceSubscribe = useCallback(
     async (targetPlan: OrgPlan, promotionCode: string) => {
+      // The term this plan is sold on (AGL-4286): the yearly rate paid
+      // monthly is Starter and Pro only, and any other plan is bought yearly.
+      const term = billingTermForPlan(targetPlan, interval)
       try {
         const response = await authorizedFetch(user, '/api/billing/checkout', {
           method: 'POST',
@@ -901,13 +1051,16 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
             action: 'preview',
             orgId,
             plan: targetPlan,
-            interval,
+            interval: term,
             promotionCode,
             // The add-ons the link or the quote's switches chose (AGL-2897,
             // AGL-3955), fitted to the plan being bought and quoted on the
             // same invoice so the total shown is the total charged. Aglyn AI
             // credits ride as a number of blocks (AGL-4144).
             addons: fitBundleAddonsToPlan(bundleAddons, targetPlan).addons,
+            // The link the owner opened (AGL-4244): the server reads its
+            // build fee from the record, never a figure from here.
+            ...(bundleLinkId ? { bundleLinkId } : {}),
           }),
         })
         const payload = await response.json().catch(() => ({}))
@@ -976,7 +1129,7 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
         return null
       }
     },
-    [user, orgId, interval, bundleAddons, enqueueSnackbar],
+    [user, orgId, interval, bundleAddons, bundleLinkId, enqueueSnackbar],
   )
 
   /**
@@ -1015,6 +1168,9 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
        */
       options: { shownTotalCents?: number | null } = {},
     ) => {
+      // The term this plan is sold on (AGL-4286): the yearly rate paid
+      // monthly is Starter and Pro only, and any other plan is bought yearly.
+      const term = billingTermForPlan(targetPlan, interval)
       // A fresh attempt clears the last refusal: a stale "checkout is paused"
       // sitting above the cards after the lock lifted would be its own lie.
       setCheckoutLockdown(null)
@@ -1036,7 +1192,7 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
       const pricedCode = String(quote.promotionCodeApplied ?? '')
       const confirmQuote = purchaseConfirmQuote({
         planLabel: PLAN_LABELS[targetPlan] ?? targetPlan,
-        interval,
+        interval: term,
         subtotalCents: Number(priced.subtotalCents ?? 0),
         discountCents: Number(priced.discountCents ?? 0),
         totalCents: Number(priced.totalCents ?? 0),
@@ -1045,8 +1201,14 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
         promotionCode: pricedCode,
         promotionDuration: quote.promotionCodeDuration ?? null,
         promotionDurationInMonths: quote.promotionCodeDurationInMonths ?? null,
+        // A one-time website build fee on this first invoice (AGL-4244).
+        buildFeeCents: Number(quote.buildFee?.amountCents ?? 0),
+        buildFeeLabel: String(quote.buildFee?.label ?? ''),
       })
       const alreadyShown =
+        // A commitment is agreed to on its own tick-box (AGL-4286), so its
+        // confirm is never skipped, whatever the page already showed.
+        !confirmQuote.commitment &&
         typeof options.shownTotalCents === 'number' &&
         options.shownTotalCents === Number(priced.totalCents ?? NaN) &&
         pricedCode === promotionCode
@@ -1056,6 +1218,9 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
             title: confirmQuote.title,
             description: confirmQuote.description,
             confirmationText: confirmQuote.confirmationText,
+            ...(confirmQuote.commitment
+              ? { acknowledgement: confirmQuote.commitment }
+              : {}),
           })
             .then(() => true)
             .catch(() => false)
@@ -1085,7 +1250,7 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
         // The add-ons are part of the attempt too (AGL-3955): a different set
         // is a different purchase and must not replay the last one's answer.
         const attemptScope =
-          `${orgId}:${targetPlan}:${interval}:${pricedCode}:` +
+          `${orgId}:${targetPlan}:${term}:${pricedCode}:` +
           bundleAddonsParam(purchasedAddons)
         const attemptKey =
           checkoutAttempts.current.get(attemptScope) ??
@@ -1107,8 +1272,11 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
           // so it can never delay a checkout.
           body: JSON.stringify({
             plan: targetPlan,
-            interval,
+            interval: term,
             orgId,
+            // The tick-box on the confirm above (AGL-4286): the server
+            // refuses a commitment without it.
+            ...(confirmQuote.commitment ? { commitmentAccepted: true } : {}),
             // The discount, on the request that actually spends the money.
             // The route has always read `promotionCode` on this path and set
             // `discounts[0][promotion_code]` from it; the field was simply
@@ -1121,6 +1289,9 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
             // The same add-ons the quote above priced (AGL-2897, AGL-3955),
             // Aglyn AI credit blocks among them (AGL-4144).
             addons: purchasedAddons,
+            // The link the quote was priced with (AGL-4244), so the charge
+            // carries the same build fee the confirm named.
+            ...(bundleLinkId ? { bundleLinkId } : {}),
             gaClientId: await readGaClientId(
               process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
             ),
@@ -1181,16 +1352,18 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
         // charged, not a monthly rate.
         const pricing = PLAN_PRICING[targetPlan]
         const value =
-          interval === 'year'
+          term === 'year'
             ? (pricing?.basePriceAnnualMonthlyUsd ?? 0) * 12
-            : (pricing?.basePriceMonthlyUsd ?? 0)
+            : term === 'yearMonthly'
+              ? (pricing?.basePriceAnnualMonthlyUsd ?? 0)
+              : (pricing?.basePriceMonthlyUsd ?? 0)
         // Through the shared constructor since AGL-1591, so this payload and
         // the tenant storefront's cart checkout cannot drift into two shapes
         // under one event name.
         void trackEvent(
           'begin_checkout',
           buildBeginCheckoutParams({
-            billingInterval: interval === 'year' ? 'annual' : 'monthly',
+            billingInterval: term === 'year' ? 'annual' : 'monthly',
             items: [
               {
                 item_id: targetPlan,
@@ -1306,6 +1479,7 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
       interval,
       bundleAddons,
       bundleDomain,
+      bundleLinkId,
       router,
       appliedPromotionCode,
       priceSubscribe,
@@ -1321,6 +1495,9 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
 
   const handleUpgrade = useCallback(
     (targetPlan: OrgPlan, options: { shownTotalCents?: number | null } = {}) => async () => {
+      // The term this plan is sold on (AGL-4286): the yearly rate paid
+      // monthly is Starter and Pro only, and any other plan is bought yearly.
+      const term = billingTermForPlan(targetPlan, interval)
       const dequeue = queueLoading()
       // A fresh attempt clears the last refusal: a stale "checkout is paused"
       // sitting above the cards after the lock lifted would be its own lie.
@@ -1369,7 +1546,8 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
                 orgId,
                 action: 'preview',
                 plan: targetPlan,
-                interval,
+                interval: term,
+                ...leavingCommitment(term),
                 promotionCode: offeredCode,
               }),
             })
@@ -1391,7 +1569,8 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
             preview = await subscriptionRequest({
               action: 'preview',
               plan: targetPlan,
-              interval,
+              interval: term,
+              ...leavingCommitment(term),
             })
           }
           if (!preview) return
@@ -1404,16 +1583,32 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
           const effective = preview.periodEnd
             ? new Date(preview.periodEnd).toLocaleDateString()
             : 'the end of your billing period'
+          // A year already paid for moving to the yearly plan paid monthly
+          // (AGL-4286): scheduled for the period end like a move down, but it
+          // is not one, and saying "move down" of the same plan would be wrong.
+          const afterPaidYear = Boolean(preview.atPeriodEnd) && !preview.downgrade
+          // The plan's name as a person reads it, never its id (AGL-4286).
+          const targetLabel = PLAN_LABELS[targetPlan] ?? targetPlan
+          const currentLabel =
+            (org?.plan && PLAN_LABELS[org.plan as keyof typeof PLAN_LABELS]) ?? org?.plan
           const accepted = await confirm({
-            title: preview.downgrade
-              ? `Move down to ${targetPlan}?`
-              : `Switch to ${targetPlan}?`,
+            title: afterPaidYear
+              ? `Pay for ${targetLabel} monthly from ${effective}?`
+              : preview.downgrade
+              ? `Move down to ${targetLabel}?`
+              : `Switch to ${targetLabel}?`,
             description:
-              (preview.downgrade
+              (afterPaidYear
+                ? `Nothing is charged today, and nothing changes yet. The ` +
+                  `year you have paid for runs until ${effective}. From then ` +
+                  `this organization is on ${targetLabel} at the yearly price, ` +
+                  `paid monthly. You can keep your current plan any time ` +
+                  `before then.`
+                : preview.downgrade
                 ? `Nothing is charged today, and nothing changes yet. You ` +
-                  `keep ${org?.plan} — and everything you've already paid ` +
+                  `keep ${currentLabel} — and everything you've already paid ` +
                   `for — until ${effective}, when this organization moves ` +
-                  `to ${targetPlan}. You can keep your current plan any ` +
+                  `to ${targetLabel}. You can keep your current plan any ` +
                   `time before then.`
                 : prorationQuote(preview, effective)) +
               // The code the figure was priced with, and what it replaces
@@ -1441,11 +1636,24 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
                   "working, but you can't add more until you're back under " +
                   'the limit.'
                 : ''),
-            confirmationText: preview.downgrade
+            confirmationText: afterPaidYear
+              ? 'Schedule monthly payments'
+              : preview.downgrade
               ? 'Schedule the move down'
               : preview.chargesNow
                 ? 'Pay and switch'
                 : 'Switch plan',
+            // Moving ONTO the yearly plan paid monthly starts a 12-month
+            // term (AGL-4286): the server says when it would end, and the
+            // customer ticks the same statement the subscribe confirm uses.
+            ...(preview.commitmentEndsAt
+              ? {
+                  acknowledgement: commitmentStatement({
+                    planLabel: PLAN_LABELS[targetPlan] ?? targetPlan,
+                    endsAt: new Date(preview.commitmentEndsAt),
+                  }),
+                }
+              : {}),
           })
             .then(() => true)
             .catch(() => false)
@@ -1453,7 +1661,9 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
           const switched = await subscriptionRequest({
             action: 'switch',
             plan: targetPlan,
-            interval,
+            interval: term,
+            ...leavingCommitment(term),
+            ...(preview.commitmentEndsAt ? { commitmentAccepted: true } : {}),
             // The code the confirmed figure was priced with, and only that.
             ...(preview.promotionCodeApplied
               ? { promotionCode: String(preview.promotionCodeApplied) }
@@ -1480,7 +1690,7 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
             trackEvent('plan_upgraded', {
               from_plan: String(org?.plan ?? ''),
               to_plan: targetPlan,
-              interval,
+              interval: term,
             })
             billingProfile.reload()
             enqueueSnackbar(
@@ -1508,16 +1718,18 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
               trackEvent('plan_downgrade_scheduled', {
                 from_plan: String(org?.plan ?? ''),
                 to_plan: targetPlan,
-                interval,
+                interval: term,
                 ...(switched.effectiveAt
                   ? { effective_at: String(switched.effectiveAt) }
                   : {}),
               })
-            } else {
+            } else if (!afterPaidYear) {
+              // A change scheduled for the end of a paid year is neither an
+              // upgrade nor a move down, and is counted as neither.
               trackEvent('plan_upgraded', {
                 from_plan: String(org?.plan ?? ''),
                 to_plan: targetPlan,
-                interval,
+                interval: term,
               })
             }
             // A scheduled downgrade has not switched anything yet; saying so
@@ -1571,6 +1783,7 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
     },
     [
       interval,
+      leavingCommitment,
       subscriptionActive,
       cancelAtPeriodEnd,
       openCancelFunnel,
@@ -1646,7 +1859,7 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
             !(
               subscriptionActive &&
               quotedPlan === org?.plan &&
-              interval === (org?.subscription as { interval?: unknown } | undefined)?.interval
+              interval === subscriptionTerm
             )
               ? [{
                   size: { xs: 12, md: 8 },
@@ -1739,7 +1952,7 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
                       <BillingPlanQuoteComponent
                         orgId={orgId}
                         plan={quotedPlan}
-                        interval={interval}
+                        interval={billingTermForPlan(quotedPlan, interval)}
                         canManage={can('billing.manage')}
                         appliedCode={appliedPromotionCode}
                         onAppliedCodeChange={setAppliedPromotionCode}
@@ -1747,9 +1960,12 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
                         onAddonsChange={setBundleAddons}
                         offered={linkAddonKinds}
                         onIntervalChange={setInterval}
+                        offersYearMonthly={offersYearMonthly}
                         initialCoupon={planIntent?.coupon ?? null}
                         linkNotice={bundleLinkNotice}
                         onQuoted={onQuoted}
+                        bundleLinkId={bundleLinkId}
+                        expectedBuildFee={proposalBuildFee}
                         footer={
                           bundleDomain ? (
                             bundleDomain.available ? (
@@ -1852,8 +2068,11 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
                     </Typography>
                   ) : PLAN_PRICING[plan]?.basePriceMonthlyUsd ? (
                     <Typography variant="subtitle2" sx={{ mb: 1 }}>
-                      {`$${PLAN_PRICING[plan].basePriceMonthlyUsd}/mo · ` +
-                        `$${PLAN_PRICING[plan].basePriceAnnualMonthlyUsd}/mo billed yearly`}
+                      {subscriptionActive && subscriptionTerm === 'yearMonthly'
+                        ? `$${PLAN_PRICING[plan].basePriceAnnualMonthlyUsd}/mo · ` +
+                          `the yearly price, paid monthly on a ${COMMITMENT_MONTHS}-month commitment`
+                        : `$${PLAN_PRICING[plan].basePriceMonthlyUsd}/mo · ` +
+                          `$${PLAN_PRICING[plan].basePriceAnnualMonthlyUsd}/mo billed yearly`}
                     </Typography>
                   ) : null}
                   <Stack
@@ -1892,7 +2111,12 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
                       not the org was dropping a tier at renewal. */}
                   {pendingDowngrade?.plan ? (
                     <Chip
-                      label={`moves to ${pendingDowngrade.plan}${
+                      label={`${
+                        pendingDowngrade.plan === org?.plan &&
+                        pendingDowngrade.billingTerm === 'yearMonthly'
+                          ? 'monthly payments start'
+                          : `moves to ${pendingDowngrade.plan}`
+                      }${
                         pendingDowngrade.effectiveAt
                           ? ` on ${new Date(
                               pendingDowngrade.effectiveAt,
@@ -2191,6 +2415,36 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
                 // annual price is 19.2% (Agency) to 36.0% (Starter) below
                 // twelve months at the monthly price, so "two months free"
                 // — 16.7% — understated every plan on the grid (AGL-3155).
+                // Where yearly plans paid monthly are offered (AGL-4286) the
+                // choice is one of three, which a switch cannot hold.
+                offersYearMonthly ? (
+                  <Stack spacing={0.5}>
+                    <ToggleButtonGroup
+                      exclusive
+                      size="small"
+                      color="primary"
+                      aria-label="How to pay"
+                      value={interval}
+                      onChange={(_event, value) => {
+                        if (value) setInterval(value as BillingTerm)
+                      }}
+                    >
+                      {BILLING_TERMS.map((term) => (
+                        <ToggleButton key={term} value={term}>
+                          {billingTermLabel(term)}
+                        </ToggleButton>
+                      ))}
+                    </ToggleButtonGroup>
+                    <Typography variant="caption" color="text.secondary">
+                      {interval === 'yearMonthly'
+                        ? `The yearly price, charged each month. A ${COMMITMENT_MONTHS}-month commitment: ` +
+                          'if you cancel, the plan stays on and is billed until the term ends.'
+                        : interval === 'year'
+                          ? 'One payment for the year. Save up to 35%.'
+                          : 'Pay month to month, cancel any time. Yearly saves up to 35%.'}
+                    </Typography>
+                  </Stack>
+                ) : (
                 <FormControlLabel
                   control={
                     <Switch
@@ -2206,6 +2460,7 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
                       : 'Monthly billing (switch and save up to 35%)'
                   }
                 />
+                )
               ),
             },
             // The checkout lockdown notice sits directly above the cards
@@ -2235,6 +2490,16 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
                   // page said they were on Free.
                   plan={plan}
                   interval={interval}
+                  // Offered, never pushed (AGL-4286): the current plan's card
+                  // gains this control only while the toggle sits on "Yearly,
+                  // paid monthly" and the subscription could move to it.
+                  changeTermLabel={
+                    funnelPayMonthly && interval === 'yearMonthly'
+                      ? funnelPayMonthly.startsOn
+                        ? `Pay monthly from ${funnelPayMonthly.startsOn.toLocaleDateString()}`
+                        : 'Pay monthly at the yearly price'
+                      : null
+                  }
                   enterprise={enterprise}
                   // `enterprise` says the org READS as Enterprise; the doc
                   // says what it actually holds (AGL-2297). Two of the three
@@ -2291,8 +2556,11 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
           // summary has to be computed for it on the spot.
           downsellImpact={overLimitSummary}
           currentPlan={org?.plan as OrgPlan | undefined}
+          commitment={funnelCommitment}
           onClose={() => setFunnelOpen(false)}
+          payMonthly={funnelPayMonthly}
           onDownsell={handleFunnelDownsell}
+          onPayMonthly={handleFunnelPayMonthly}
           onLeave={handleFunnelLeave}
         />
 
@@ -2308,7 +2576,7 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
         */}
         <BillingUpgradeDialogComponent
           plan={collectingForPlan}
-          interval={interval}
+          interval={billingTermForPlan(collectingForPlan, interval)}
           addons={bundleAddons}
           orgId={orgId}
           profile={billingProfile}

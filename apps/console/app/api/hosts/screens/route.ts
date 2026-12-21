@@ -16,6 +16,7 @@
  */
 
 import { holdsSiteKey, siteKeyRefusal } from '@aglyn/aglyn/app-utils/host-permissions'
+import { contentEditStamp, type ContentWriteActor } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import {
   ERROR_SCREEN_MAX_PER_HOST,
   HOST_ERROR_SCREEN_SLOTS,
@@ -100,8 +101,10 @@ export async function assignErrorScreen(options: {
   slot: string
   /** `null` clears the slot. */
   screenId: string | null
+  /** Who the screen's edit stamp names. */
+  actor: ContentWriteActor
 }): Promise<Response> {
-  const { firestore, hostRef, slot, screenId } = options
+  const { firestore, hostRef, slot, screenId, actor } = options
 
   // Back-compat (AGL-87): older tenant builds read the flat field, and
   // `load-page-data` still falls back to it.
@@ -209,7 +212,7 @@ export async function assignErrorScreen(options: {
       }
     }
 
-    tx.update(screenRef, { kind: SCREEN_KIND_ERROR, updatedAt: Timestamp.now() })
+    tx.update(screenRef, { kind: SCREEN_KIND_ERROR, ...contentEditStamp(actor, Timestamp.now()) })
     tx.update(hostRef, {
       [`errorScreens.${slot}`]: screenId,
       ...(legacy ? { notFoundScreenId: screenId } : {}),
@@ -230,8 +233,10 @@ export async function convertScreenKind(options: {
   kind: typeof SCREEN_KIND_PAGE | typeof SCREEN_KIND_TEMPLATE
   /** Staff bypass the cap: the gate exists against the party being metered. */
   isStaff: boolean
+  /** Who the screen's edit stamp names. */
+  actor: ContentWriteActor
 }): Promise<Response> {
-  const { firestore, hostRef, orgData, screenId, kind, isStaff } = options
+  const { firestore, hostRef, orgData, screenId, kind, isStaff, actor } = options
   const screenRef = hostRef.collection('screens').doc(screenId)
 
   /**
@@ -333,7 +338,7 @@ export async function convertScreenKind(options: {
       }
     }
 
-    tx.update(screenRef, { kind, updatedAt: Timestamp.now() })
+    tx.update(screenRef, { kind, ...contentEditStamp(actor, Timestamp.now()) })
     return null
   })
   // A no-op conversion reports success without having written: the screen is
@@ -469,6 +474,7 @@ async function handler(request: Request): Promise<Response> {
         slot,
         // An absent/empty id is the CLEAR, which is always allowed.
         screenId: screenId || null,
+        actor: { uid: decoded.uid },
       })
       /**
        * AN ERROR SCREEN ANSWERS ADDRESSES THE ROUTING MAP HAS NEVER HEARD OF
@@ -501,6 +507,7 @@ async function handler(request: Request): Promise<Response> {
       screenId,
       kind: convertKind,
       isStaff,
+      actor: { uid: decoded.uid },
     })
     /**
      * A `kind` PROMOTION CHANGES WHAT THE SCREEN'S OWN ADDRESS SERVES

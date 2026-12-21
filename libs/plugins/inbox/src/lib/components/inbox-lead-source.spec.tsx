@@ -104,6 +104,16 @@ jest.mock('@aglyn/shared-ui-next', () => ({
   HubSections: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }))
 
+// Every list row opens on click now, so the contacts card holds the router;
+// this spec asserts what a row SAYS, not where it goes.
+jest.mock('next/navigation', () => ({
+  __esModule: true,
+  useParams: () => ({ orgSlug: 'acme', hostId: 'shop' }),
+  usePathname: () => '/acme/hosts/shop/inbox/members',
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), prefetch: jest.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}))
+
 const BASE_PATH = '/acme/hosts/shop/inbox'
 
 /**

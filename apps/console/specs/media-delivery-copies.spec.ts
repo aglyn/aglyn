@@ -62,15 +62,20 @@ const mockRemove = jest.fn<Promise<{ removed: number; failed: boolean }>, [unkno
   async () => ({ removed: 2, failed: false }),
 )
 const mockMerges: Array<Record<string, unknown>> = []
-jest.mock('@aglyn/tenant-data-admin', () => ({
+// The module lives in the data layer since AGL-4265, and reaches its
+// neighbours there directly rather than through the package barrel.
+jest.mock('../../../libs/tenant/data/admin/src/lib/server/media-delivery', () => ({
   __esModule: true,
   syncMediaDeliveryCopies: (options: unknown) => mockSync(options),
   removeMediaDeliveryCopies: (options: unknown) => mockRemove(options),
-  firebaseAdmin: {
+}))
+jest.mock('../../../libs/tenant/data/admin/src/lib/server/firebase-admin', () => {
+  const firebaseAdmin = {
     app: () => ({ storage: () => ({ bucket: (name: string) => ({ name }) }) }),
     firestore: { FieldValue: { delete: () => '__delete__' } },
-  },
-}))
+  }
+  return { __esModule: true, firebaseAdmin, default: firebaseAdmin }
+})
 
 import {
   removeAssetDeliveryCopies,
@@ -231,7 +236,10 @@ describe('every video ingress reaches the delivery copy (AGL-2824)', () => {
   it.each([
     ['apps/console/app/api/media/upload/route.ts', "collection('media').doc(mediaId).set("],
     ['apps/console/app/api/media/upload-url/route.ts', "collection('media').doc(mediaId).set("],
-    ['apps/console/utils/api-v1-resources.ts', "collection('media').doc(mediaId).create("],
+    [
+      'libs/tenant/data/admin/src/lib/server/media-ingest.ts',
+      "collection('media').doc(mediaId).create(",
+    ],
   ])('%s schedules the copy after it writes the document', (path, write) => {
     const text = body(path)
     const written = text.indexOf(write)

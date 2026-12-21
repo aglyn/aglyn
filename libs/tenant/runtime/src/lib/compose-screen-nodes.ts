@@ -583,7 +583,12 @@ export async function composeNodesWithChrome(options: {
     ]),
   ])
   const screenNodes = await options.screenNodes
-  const screenRepeatKeys = Aglyn.repeatKeys(screenNodes)
+  // Read keys (`repeatReadKeys`): a repeat's filter rides its key, so its
+  // rows are filtered before the window rather than after it — with the
+  // page's record already in the filter, as the expansion below sees it.
+  const screenRepeatKeys = Aglyn.repeatReadKeys(
+    Aglyn.substituteRepeatFilterRecordTokens(screenNodes, options.record),
+  )
   const screenRepeatRowsPromise = screenRepeatKeys.length
     ? readRepeatRows({ hostId, keys: screenRepeatKeys })
     : undefined
@@ -674,7 +679,16 @@ export async function composeNodesWithChrome(options: {
   // keeps the last good render instead of emptying every list. A repeat its
   // rows answer nothing for renders zero copies, never its raw template
   // (AGL-3496).
-  const composedRepeatKeys = Aglyn.repeatKeys(grafted as any)
+  //
+  // A record template's routed record (AGL-3475): its values reach each
+  // repeat's filter before the rows are asked for and the expansion runs, and
+  // every token the expansion left — the page's own `{{item.*}}`, never a
+  // copy's — right after it.
+  const filtered = Aglyn.substituteRepeatFilterRecordTokens(
+    grafted as Record<string, any>,
+    options.record,
+  )
+  const composedRepeatKeys = Aglyn.repeatReadKeys(filtered)
   const unreadRepeatKeys = composedRepeatKeys.filter(
     (key) => !screenRepeatKeys.includes(key),
   )
@@ -684,13 +698,6 @@ export async function composeNodesWithChrome(options: {
         ...(await readRepeatRows({ hostId, keys: unreadRepeatKeys })),
       }
     : screenRepeatRows
-  // A record template's routed record (AGL-3475): its values reach each
-  // repeat's filter before the expansion, and every token the expansion left
-  // — the page's own `{{item.*}}`, never a copy's — right after it.
-  const filtered = Aglyn.substituteRepeatFilterRecordTokens(
-    grafted as Record<string, any>,
-    options.record,
-  )
   const repeated = Aglyn.substituteNodesRecordTokens(
     Aglyn.expandRepeatables(filtered, repeatRows),
     options.record,

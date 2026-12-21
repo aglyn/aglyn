@@ -10,11 +10,11 @@ import kotlin.test.assertIs
 
 class AiNativeTest {
   private val declared = mapOf(
-    "screens" to listOf("ai.jobs", "ai.job", "ai.credits", "ai.member", "ai.staffOrg", "ai.staffUser", "ai.signals", "ai.staffRequests", "ai.requests", "ai.request", "ai.orgsSpendColumn", "ai.usageAssistColumn", "ai.usageCreditsColumn", "ai.usageOverageColumn", "ai.hostMember", "ai.allotment", "ai.import.productCopy", "ai.import.start", "ai.create"),
+    "screens" to listOf("ai.jobs", "ai.job", "ai.credits", "ai.member", "ai.staffOrg", "ai.staffUser", "ai.signals", "ai.staffRequests", "ai.requests", "ai.request", "ai.orgsSpendColumn", "ai.usageAssistColumn", "ai.usageCreditsColumn", "ai.usageOverageColumn", "ai.hostMember", "ai.allotment", "ai.collaboratorCreditsColumn", "ai.import.productCopy", "ai.import.start", "ai.create"),
     "widgets" to listOf(
-      "ai.seo-audit", "ai.seo-start", "ai.site-memory",
+      "ai.seo-audit", "ai.seo-start", "ai.site-memory", "ai.site-start",
       "ai.create-page", "ai.create-template", "ai.create-layout", "ai.create-form", "ai.create-component",
-      "ai.needs-you", "ai.assist-panel", "ai.insight-ask", "ai.org-insight-ask",
+      "ai.needs-you", "ai.assist-panel", "ai.insight-ask", "ai.org-insight-ask", "ai.explain-funnel", "ai.crm-record",
     ),
     "quickActions" to listOf("ai.open"),
     "deepLinks" to listOf("ai.jobs.link", "ai.job.link", "ai.signals.link"),
@@ -28,9 +28,19 @@ class AiNativeTest {
     // What it adds to Setup → SEO and Business profile sits in those pages' slots, and never on Home.
     assertEquals(listOf("ai.seo-audit", "ai.seo-start"), registry.widgets(slot = "hostSeo").map { it.id })
     assertEquals(listOf("ai.site-memory"), registry.widgets(slot = "hostBusinessProfile").map { it.id })
+    // The guided start is Build for a client's `hostFirstRun` zone (AGL-4305), and never on Home.
+    assertEquals(listOf("ai.site-start"), registry.widgets(slot = com.aglyn.pluginhost.HostFirstRunZone.SLOT).map { it.id })
     // "Ask AI about these numbers" is Home's and Analytics' glance on a site, and the workspace Home's card.
     assertEquals(listOf("ai.insight-ask"), registry.widgets().map { it.id })
     assertEquals(listOf("ai.org-insight-ask"), registry.widgets(slot = "orgDashboard").map { it.id })
+    // "Ask AI about this funnel" is under a saved funnel's results, the funnels plugin's `funnelInsight` zone (AGL-3605).
+    assertEquals(listOf("ai.explain-funnel"), registry.widgets(slot = com.aglyn.pluginhost.FUNNEL_INSIGHT_ZONE).map { it.id })
+    assertEquals(
+      "In my funnel \"Pricing to contact\" over the last 30 days, where do visitors drop off most, and what might explain it?",
+      aiFunnelQuestion("Pricing to contact", 30),
+    )
+    // The AI summary is in a CRM record page's `recordInsights` zone (AGL-2917).
+    assertEquals(listOf("ai.crm-record"), registry.widgets(slot = com.aglyn.pluginhost.RECORD_INSIGHTS_ZONE).map { it.id })
     // Create with AI is in each list's create zone, under the console's zone names.
     assertEquals(listOf("ai.create-page"), registry.widgets(slot = "hostScreens").map { it.id })
     assertEquals(listOf("ai.create-template"), registry.widgets(slot = "hostTemplates").map { it.id })

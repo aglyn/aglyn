@@ -2,6 +2,7 @@ package com.aglyn.pos
 
 import android.app.Application
 import com.aglyn.core.AglynEnv
+import com.aglyn.hardware.AndroidCardNotifier
 import com.aglyn.hardware.AndroidSystemPrinter
 import com.aglyn.hardware.OfflineCardForwardLedger
 import com.aglyn.hardware.OfflineCardForwardStore
@@ -10,6 +11,7 @@ import com.aglyn.pluginhost.NativeApp
 import com.aglyn.plugins.manifest.NativePluginManifest
 import com.aglyn.shell.AndroidShell
 import com.aglyn.pos.card.StripeKeyedCardEntry
+import com.aglyn.pos.terminal.DebugCardDrive
 import com.aglyn.pos.terminal.PermissionGate
 import com.aglyn.pos.terminal.StripeTerminalCollector
 import com.aglyn.shell.ShellServices
@@ -57,6 +59,7 @@ class AglynPosApplication : Application() {
         firestoreEmulatorHost = BuildConfig.FIRESTORE_EMULATOR_HOST,
         appCheck = BuildConfig.APP_CHECK,
         telemetry = BuildConfig.TELEMETRY,
+        inAppBilling = BuildConfig.IN_APP_BILLING,
         googleWebClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID,
       ),
       manifest = NativePluginManifest.entries,
@@ -66,16 +69,15 @@ class AglynPosApplication : Application() {
       } else {
         null
       },
-      // Tap to Pay and Bluetooth readers through the Stripe Terminal SDK.
-      // Only the SDK's simulated readers run until live readers are switched
-      // on for a build (TERMINAL_LIVE_READERS), which needs Stripe live mode.
+      // Tap to Pay and Bluetooth readers through the Stripe Terminal SDK: simulated or
+      // live as the site's reader session says (test mode = the server's test key), as on Apple.
       peripherals = StaticPeripherals(
         cardCollector = StripeTerminalCollector(
           this,
-          simulated = !BuildConfig.TERMINAL_LIVE_READERS,
           permissions = { permissionGate },
           forwards = offlineCardForwards,
           mirrorOfflineToStripe = BuildConfig.DEBUG,
+          debugCardDrive = { if (BuildConfig.DEBUG) DebugCardDrive.fromSystemProperties() else null },
         ),
         // What the reader's SDK did with cards it stored offline, read by the register (AGL-4039).
         offlineCardForwards = offlineCardForwards,
@@ -83,6 +85,13 @@ class AglynPosApplication : Application() {
         systemPrinter = AndroidSystemPrinter(this),
         // A card typed in at the register goes into Stripe's own card form, not through our code.
         keyedCardEntry = keyedCards,
+        // "Card not approved" while the app is away (Apple 5.12, as on Apple), on the app's own notification channel.
+        cardNotifier = AndroidCardNotifier(
+          this,
+          com.aglyn.shell.NOTIFICATION_CHANNEL,
+          MainActivity::class.java,
+          ensureChannel = { com.aglyn.shell.AglynMessagingService.ensureChannel(it) },
+        ),
       ),
     )
   }

@@ -43,7 +43,7 @@ import { AI_PALETTE } from '../runtime/ai-palette.generated'
 import { readSiteInventory } from '../runtime/site-inventory'
 import type { SiteImportBlock, SiteImportForm, SiteImportFormField } from '../site-import/site-import-html'
 import { aiFormDraft, aiFormDraftViolations } from './ai-job-form-step'
-import { writeAiDraft } from './ai-job-drafts'
+import { aiJobContentActor, writeAiDraft } from './ai-job-drafts'
 
 /** What a rebuilt form is called where no heading stands above it. */
 export const AI_SITE_IMPORT_FORM_DEFAULT_NAME = 'Contact form'
@@ -223,6 +223,7 @@ export async function aiRebuildImportedForms(
       hostId,
       id: formId,
       uid: job.createdBy,
+      actor: aiJobContentActor(job),
       org,
       name,
       nodes: draft.nodes,

@@ -29,6 +29,7 @@ import {
   type ResolvedPluginUsageBand,
 } from '@aglyn/aglyn/plugin-manager/plugin-usage-axes'
 import { AppLink } from '@aglyn/shared-ui-jsx'
+import { useBuyingHidden } from '@aglyn/shared-ui-jsx/contexts/buying-hidden.context'
 import { USAGE_METER_WARNING_PCT } from '@aglyn/shared-ui-jsx/components/usage-meter.component'
 import { Alert, Button } from '@mui/material'
 import {
@@ -74,6 +75,30 @@ function clearSeatCache(cacheKey: string): void {
     sessionStorage.removeItem(cacheKey)
   } catch {
     // Private-mode storage failures are not worth a broken banner.
+  }
+}
+
+/**
+ * The site's billable pages (AGL-4332), as `/api/hosts/usage` counts them:
+ * the server's `countBillableScreens`, the same rule the create gate refuses
+ * at. Null on any failure, so the banner omits the row rather than warn on a
+ * number the gate does not use.
+ */
+async function fetchBillableScreens(
+  hostId: string,
+  user: Parameters<typeof authorizedFetch>[0],
+): Promise<number | null> {
+  if (!user) return null
+  try {
+    const response = await authorizedFetch(
+      user,
+      `/api/hosts/usage?hostId=${encodeURIComponent(hostId)}`,
+    )
+    if (!response.ok) return null
+    const payload = await response.json().catch(() => null)
+    return typeof payload?.screens === 'number' ? payload.screens : null
+  } catch {
+    return null
   }
 }
 
@@ -294,6 +319,11 @@ export function QuotaWarningsBanner(props: QuotaWarningsBannerProps) {
   // the action waits for "known org-wide" and the rewording waits for the
   // stronger "known scoped".
   const scopedViewer = scopeLoaded && !viewerOrgWide
+  // An app build for store review leaves out every button that buys or pays
+  // (Upgrade, Finish payment, Fix billing, Update payment method); the
+  // sentences and Dismiss stay.
+  const buyingHidden = useBuyingHidden()
+  const offersBuying = orgWideViewer && !buyingHidden
   const [quotas, setQuotas] = useState<QuotaState[]>([])
   const [dismissed, setDismissed] = useState(true)
 
@@ -330,9 +360,7 @@ export function QuotaWarningsBanner(props: QuotaWarningsBannerProps) {
      */
     const capacities = pluginOrgCapacities()
     void Promise.all([
-      getCountFromServer(
-        collection(firestore, 'hosts', hostId, 'screens'),
-      ).catch(() => null),
+      fetchBillableScreens(hostId, user),
       Promise.all(
         capacities.map((capacity) =>
           orgWideViewer && orgId
@@ -350,11 +378,24 @@ export function QuotaWarningsBanner(props: QuotaWarningsBannerProps) {
         ...previous.filter(
           (quota) => quota.label === 'team seats' || quota.key !== undefined,
         ),
-        {
-          label: 'pages',
-          used: screens?.data().count ?? 0,
-          limit: entitlements.screensPerHost,
-        },
+        // Billable pages, from the server (AGL-4332). This used to be a bare
+        // `count()` over `hosts/{hostId}/screens`, which counts soft-deleted
+        // screens, email screens, collection templates and exempt error
+        // screens — so a Starter site the Pages header showed at 15/25 was
+        // told here, on the same screen, that it had reached its limit and
+        // should upgrade. `/api/hosts/usage` answers with
+        // `countBillableScreens`, the rule the create gate enforces and the
+        // number Billing → Usage and the native apps show. No answer, no row:
+        // a raw count is not a fallback.
+        ...(screens == null
+          ? []
+          : [
+              {
+                label: 'pages',
+                used: screens,
+                limit: entitlements.screensPerHost,
+              },
+            ]),
         // No count, no row. Previously an unanswerable count fell through
         // to `?? 0`, which reads as "0 datasets used" — a confident wrong
         // number, and the one that would say you are comfortably under a
@@ -384,7 +425,7 @@ export function QuotaWarningsBanner(props: QuotaWarningsBannerProps) {
       active = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firestore, hostId, orgId, plan, orgWideViewer, orgInScope])
+  }, [firestore, hostId, orgId, plan, orgWideViewer, orgInScope, user])
 
   // Org-level team seats (AGL-238): the seat count is a client aggregate
   // query, cached per session.
@@ -591,7 +632,7 @@ export function QuotaWarningsBanner(props: QuotaWarningsBannerProps) {
         severity={bandwidthGraceUntil !== null ? 'warning' : 'error'}
         sx={{ borderRadius: 0 }}
         action={
-          orgWideViewer ? (
+          offersBuying ? (
             <AppLink
               componentVariant="button"
               color="inherit"
@@ -697,7 +738,7 @@ export function QuotaWarningsBanner(props: QuotaWarningsBannerProps) {
         severity="warning"
         sx={{ borderRadius: 0 }}
         action={
-          orgWideViewer ? (
+          offersBuying ? (
             <AppLink
               componentVariant="button"
               color="inherit"
@@ -728,7 +769,7 @@ export function QuotaWarningsBanner(props: QuotaWarningsBannerProps) {
         severity={lapsed ? 'error' : 'warning'}
         sx={{ borderRadius: 0 }}
         action={
-          orgWideViewer ? (
+          offersBuying ? (
             // Past due, the sentence asks for a new payment method, so the
             // button is named for that and lands on the Billing button that
             // does it (AGL-3442). Lapsed, the plan has already stopped, and
@@ -803,7 +844,7 @@ export function QuotaWarningsBanner(props: QuotaWarningsBannerProps) {
               {'Usage'}
             </AppLink>
           ) : null}
-          {orgWideViewer ? (
+          {offersBuying ? (
             <AppLink
               componentVariant="button"
               color="inherit"

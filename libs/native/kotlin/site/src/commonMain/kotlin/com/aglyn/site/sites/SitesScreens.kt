@@ -65,6 +65,8 @@ import com.aglyn.core.siteListAddress
 import com.aglyn.core.siteStarterPickBlock
 import com.aglyn.core.siteStarterPickNote
 import com.aglyn.pluginhost.ActionRunner
+import com.aglyn.pluginhost.CreateQuestionsZone
+import com.aglyn.pluginhost.LocalCreateQuestionsZone
 import com.aglyn.pluginhost.LocalStarterPickerZone
 import com.aglyn.pluginhost.NativePluginContext
 import com.aglyn.pluginhost.SlotWidgets
@@ -413,12 +415,13 @@ fun SiteOverview(context: NativePluginContext, hostId: String) {
                 Text("Open site")
               }
             }
-            (custom ?: platform)?.let { domain ->
+            // The site as the console the app talks to reaches it: a local console opens the local tenant.
+            (custom ?: platform)?.let { com.aglyn.core.SiteLiveUrl.home(doc.string("subdomain"), custom, context.api.origin) }?.let { link ->
               OutlinedButton(
                 onClick = {
                   // In preview or maintenance the site is entered as the team (the console's `SiteVisitButton`, AGL-4086).
-                  if (!com.aglyn.core.SiteVisit.entersAsTeam(doc.data)) runCatching { uri.openUri("https://$domain/") }
-                  else visitScope.launch { runCatching { uri.openUri(com.aglyn.core.SiteVisit.url(true, hostId, "https://$domain/", context.api)) } }
+                  if (!com.aglyn.core.SiteVisit.entersAsTeam(doc.data)) runCatching { uri.openUri(link) }
+                  else visitScope.launch { runCatching { uri.openUri(com.aglyn.core.SiteVisit.url(true, hostId, link, context.api)) } }
                 },
                 modifier = Modifier.testTag("site-visit"),
               ) {
@@ -497,6 +500,10 @@ private fun CreateSiteDialog(context: NativePluginContext, orgId: String, close:
   // "Start in preview" (AGL-4086): only the team sees the site until it is made public; off for a starter site, as the
   // console's default (`sitePreviewStartsOn`).
   var startInPreview by remember { mutableStateOf(sitePreviewStartsOn("starter")) }
+  // The plugins' questions (AGL-4061): each widget's answer, by its plugin, sent with the create. None is required.
+  var answers by remember { mutableStateOf(emptyMap<String, kotlinx.serialization.json.JsonElement>()) }
+  // An answer that cannot be saved as it stands, by plugin: the create is refused with its sentence (AGL-4061).
+  var answerProblems by remember { mutableStateOf(emptyMap<String, String>()) }
   val usingStarters = offered == true && pickerShown != false
   val usingStyles = offered == false || pickerShown == false
   LaunchedEffect(starterSearch) {
@@ -543,8 +550,13 @@ private fun CreateSiteDialog(context: NativePluginContext, orgId: String, close:
         onClick = {
           val start = if (usingStarters) pick?.let { SiteStart.Starter(it.listingId) } else style?.let { SiteStart.Style(it) }
           if (start == null) return@Button
+          // A question answered in a way that cannot be saved: said, rather than the site made without the answer given.
+          answerProblems.values.sorted().firstOrNull()?.let { problem ->
+            runner.error = problem
+            return@Button
+          }
           runner.run {
-            when (val result = createSite(context.api, orgId, name, subdomain, start, startInPreview)) {
+            when (val result = createSite(context.api, orgId, name, subdomain, start, startInPreview, answers)) {
               is CreateSiteResult.Created -> {
                 // The logo, dark logo and favicon go in now the site has a library. A file that does not make it never
                 // costs the site: it is said once, here, before the site opens.
@@ -636,6 +648,20 @@ private fun CreateSiteDialog(context: NativePluginContext, orgId: String, close:
         }
         Text(SiteBrandFiles.HINT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
+      // The console's `hostCreateQuestions` zone (AGL-4061): one question per plugin that asks one, each answer optional.
+      if (context.slotWidgets(CreateQuestionsZone.SLOT).isNotEmpty()) {
+        Column(Modifier.padding(top = space(1f)).testTag("site-create-questions")) {
+          CompositionLocalProvider(
+            LocalCreateQuestionsZone provides CreateQuestionsZone(
+              orgId, runner.busy,
+              answer = { pluginId, value -> answers = if (value == null) answers - pluginId else answers + (pluginId to value) },
+              problem = { pluginId, problem ->
+                answerProblems = if (problem == null) answerProblems - pluginId else answerProblems + (pluginId to problem)
+              },
+            ),
+          ) { SlotWidgets(context, CreateQuestionsZone.SLOT) }
+        }
+      }
       if (usingStarters) {
         // The console's "Choose your starter": its words, the marketplace's starters through the zone a plugin fills, and
         // whichever starters and AI starters it offers. Nothing is picked until a row is.
@@ -686,9 +712,11 @@ private fun CreateSiteDialog(context: NativePluginContext, orgId: String, close:
           HorizontalDivider()
           NoticeBanner(
             note.message,
-            if (note.webAction == null) StatusTone.SUCCESS else StatusTone.INFO,
+            if (note.webAction == null && !note.storeLine) StatusTone.SUCCESS else StatusTone.INFO,
             Modifier.padding(space(2f)).testTag("starter-note"),
           ) {
+            // A store build's paid pick: the one store line (the owner's decision of 2026-11-19).
+            if (note.storeLine) com.aglyn.ui.StoreBillingLine()
             note.webAction?.let { label ->
               Button(
                 shape = controlShape(),
@@ -712,7 +740,8 @@ private fun CreateSiteDialog(context: NativePluginContext, orgId: String, close:
 /** Why Create site is off, in the console's words (`CreateHostDialog`), until a pick it can create from. */
 private fun starterStillNeeded(pick: SiteStarterSummary?, mode: SiteStarterMode): String? = when (siteStarterPickBlock(pick)) {
   SiteStarterPickBlock.NONE -> if (mode == SiteStarterMode.BASE) "Choose a starter to create your site." else "Choose an AI starter to continue."
-  SiteStarterPickBlock.PURCHASE -> if (mode == SiteStarterMode.BASE) "Buy this starter to create your site from it." else "Buy this starter to continue with it."
+  // A store build (the owner's decision of 2026-11-19) does not ask anyone to buy the starter.
+  SiteStarterPickBlock.PURCHASE -> if (!com.aglyn.core.StoreBilling.buying) "This starter is paid, so a site cannot be created from it here." else if (mode == SiteStarterMode.BASE) "Buy this starter to create your site from it." else "Buy this starter to continue with it."
   null -> if (mode == SiteStarterMode.BASE) null else "Continue on the web to answer this starter's questions."
 }
 

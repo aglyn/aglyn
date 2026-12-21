@@ -20,6 +20,7 @@ import {
   nativeNavRef,
   type NativeNavContribution,
 } from '@aglyn/aglyn/app-utils/native-nav'
+import type { NativeLinkRoute } from '@aglyn/aglyn/app-utils/native-links'
 
 /**
  * Data in the native apps' navigation (AGL-3943): the rows this plugin
@@ -57,5 +58,27 @@ export const NATIVE_NAV_ROWS: readonly NativeNavContribution[] = [
       docs: '/content-and-data/datasets/overview',
       console: nativeNavRef('hostPluginTab', '/data'),
     },
+  },
+]
+
+/**
+ * The console paths this plugin's screens answer in the apps (AGL-4305): both apps register exactly these from the
+ * generated table (`NATIVE_DEEP_LINKS`), and `apps/console/specs/native-link-coverage.spec.ts` holds every console URL to
+ * it. Each id is one `mobile.contributes.deepLinks` names in plugins.config.json.
+ */
+export const NATIVE_NAV_LINKS: readonly NativeLinkRoute[] = [
+  { plugin: 'data', id: 'data.page', path: '/data', screen: 'data.datasets' },
+  // One dataset's tab (`/data/{id}`) and one record's page beneath it (AGL-4047's routes), at either scope.
+  {
+    plugin: 'data',
+    id: 'data.dataset-page',
+    path: '/data/:datasetId',
+    screen: 'data.datasets',
+  },
+  {
+    plugin: 'data',
+    id: 'data.record-page',
+    path: '/data/:datasetId/records/:record',
+    screen: 'data.records',
   },
 ]

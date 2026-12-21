@@ -46,6 +46,16 @@ export interface SiteContextValue {
    */
   preview?: boolean
   /**
+   * The site the Besigner canvas is editing, to READ its public data only.
+   *
+   * The canvas has no `hostId`, which is how every block knows it cannot
+   * write there. But a block that draws a site's own records (the product a
+   * page is for) drew a made-up sample instead, so what was built in the
+   * Besigner did not look like the live page. A block may fetch public data
+   * for this site and draw it; it never sends anything for it.
+   */
+  readHostId?: string
+  /**
    * Data a site-page resolver already loaded on the server for THIS page,
    * keyed by plugin (AGL-659).
    *

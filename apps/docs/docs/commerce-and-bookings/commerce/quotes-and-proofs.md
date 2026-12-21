@@ -4,6 +4,8 @@ title: Quotes
 description: Price a customer's order before they buy, from your products and items typed for the job, with tax worked out as you go. Email it with its proof and PDF, have proofs approved, and keep every revision.
 ---
 
+import { PdfGuideCard } from '@site/src/components/PdfGuides';
+
 # Quotes
 
 A quote prices an order for one customer before they buy: the canopy with their
@@ -13,6 +15,8 @@ job, and Aglyn works out the totals, tax included, as you go.
 
 Quotes are on your site's **Products** hub, on the **Orders** tab, in the
 **Quotes** card under the orders list.
+
+<PdfGuideCard guide="quotes-and-proofs" />
 
 ## What a quote holds {#what-a-quote-holds}
 

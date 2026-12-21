@@ -88,10 +88,14 @@ import {
   TOKEN_PILL_ATTR,
 } from '../utils/token-editable-dom'
 import {
+  dockingArea,
   isNearSelectionHandle,
+  isPressOnNothing,
   isTouchPointer,
   placeDockedToolbar,
+  PointerKindTracker,
   prefersTouchEditing,
+  readClippingBox,
   readVisibleArea,
   selectionEndBoxes,
   TouchPressTracker,
@@ -285,19 +289,29 @@ export const InlineTextEditorComponent = observer(
     /**
      * Whether the edit is being made with a finger (AGL-4069).
      *
-     * Decided by the input itself, not by the screen size: the latest press
-     * anywhere on the page says which kind of pointer is in use, and a device
-     * whose main pointer is coarse starts out as touch before any press has
-     * been seen. A touch edit keeps its toolbar in the visible area, above
-     * the keyboard, and ends only on a real tap — see `touch-text-edit.ts`.
-     * A mouse keeps the behaviour it always had.
+     * Decided by the input itself, not by the screen size: the pointer that
+     * opened the edit says which kind is in use (see `PointerKindTracker`),
+     * and a device whose main pointer is coarse starts out as touch before
+     * any pointer has been seen. A touch edit keeps its toolbar in the
+     * visible area, above the keyboard, and ends only on a real tap — see
+     * `touch-text-edit.ts`. A mouse keeps the behaviour it always had.
+     *
+     * Settled ONCE, when the edit opens, and kept until it ends (AGL-4269).
+     * It used to follow every press made during the edit, and the iPad web
+     * view reports a trackpad click as a finger's press: one click inside a
+     * trackpad-opened edit, such as the first click of a double-click on a
+     * word, turned it into the touch layout until it was closed.
      */
-    const lastPressWasTouchRef = useRef<boolean | undefined>(undefined)
+    const pointerKindRef = useRef(new PointerKindTracker())
     const [touchMode, setTouchMode] = useState(false)
     const touchModeRef = useRef(touchMode)
     touchModeRef.current = touchMode
     /** The part of the page the author can see, while a touch edit is open. */
     const [visibleArea, setVisibleArea] = useState<VisibleArea | undefined>(
+      undefined,
+    )
+    /** The canvas's own visible box, which a docked toolbar stays inside. */
+    const [canvasBox, setCanvasBox] = useState<VisibleArea | undefined>(
       undefined,
     )
     const toolbarRef = useRef<HTMLDivElement>(null)
@@ -364,25 +378,24 @@ export const InlineTextEditorComponent = observer(
       [rich],
     )
 
-    // Which kind of pointer pressed last, read wherever on the page it pressed:
+    // Which kind of pointer was used last, read wherever on the page it was:
     // a press inside the closed canvas still reaches the document, retargeted.
     useEffect(() => {
-      const notePress = (event: Event) => {
-        const touch = isTouchPointer(event)
-        lastPressWasTouchRef.current = touch
-        if (inlineTextEdit.node && touch !== touchModeRef.current) {
-          setTouchMode(touch)
-        }
+      const tracker = pointerKindRef.current
+      const notePointer = (event: Event) => tracker.note(event)
+      document.addEventListener('pointerdown', notePointer, true)
+      document.addEventListener('pointerup', notePointer, true)
+      return () => {
+        document.removeEventListener('pointerdown', notePointer, true)
+        document.removeEventListener('pointerup', notePointer, true)
       }
-      document.addEventListener('pointerdown', notePress, true)
-      return () => document.removeEventListener('pointerdown', notePress, true)
     }, [])
 
-    // Settled once per edit, from the press that opened it.
+    // Settled once per edit, from the pointer that opened it.
     useEffect(() => {
       if (!node) return
       setTouchMode(
-        lastPressWasTouchRef.current ??
+        pointerKindRef.current.lastWasTouch ??
           prefersTouchEditing(typeof window === 'undefined' ? undefined : window),
       )
     }, [node])
@@ -396,9 +409,13 @@ export const InlineTextEditorComponent = observer(
     useEffect(() => {
       if (!node || !touchMode || typeof window === 'undefined') {
         setVisibleArea(undefined)
+        setCanvasBox(undefined)
         return
       }
-      const update = () => setVisibleArea(readVisibleArea(window))
+      const update = () => {
+        setVisibleArea(readVisibleArea(window))
+        setCanvasBox(readClippingBox(overlayRef.current?.parentElement))
+      }
       update()
       const visual = window.visualViewport
       visual?.addEventListener('resize', update, { passive: true })
@@ -876,8 +893,25 @@ export const InlineTextEditorComponent = observer(
       const press = new TouchPressTracker()
       let pressOnEditedLeaf = false
 
+      /**
+       * The stray press's `mousedown`, also aimed at the root, would move
+       * focus there by default — and a text that loses focus ends a mouse
+       * edit (`handleEditableBlur`). Its default is the only thing it would
+       * do, so it is cancelled; the real press after it is left alone.
+       */
+      const keepFocusOnStrayPress = (event: Event) => {
+        if (isPressOnNothing(event)) event.preventDefault()
+      }
       const handlePointerDownAway = (event: Event) => {
         if (menuOpenRef.current) return
+        // A press on nothing — the stray root-aimed press the iPad web view
+        // puts ahead of a trackpad click — is no decision to leave
+        // (AGL-4269). Read as one, it ended the edit under the double-click
+        // or drag that was selecting its text.
+        if (isPressOnNothing(event)) {
+          keepFocusOnStrayPress(event)
+          return
+        }
         const target = event.target as Node | null
         // Inside the CLOSED canvas root, an event seen from the document has
         // already been retargeted to the host, so it cannot say whether the
@@ -938,6 +972,7 @@ export const InlineTextEditorComponent = observer(
       }
 
       document.addEventListener('pointerdown', handlePointerDownAway, true)
+      document.addEventListener('mousedown', keepFocusOnStrayPress, true)
       document.addEventListener('pointermove', handlePointerMove, true)
       document.addEventListener('pointerup', handlePointerUp, true)
       document.addEventListener('pointercancel', handlePointerCancel, true)
@@ -949,6 +984,7 @@ export const InlineTextEditorComponent = observer(
       }
       return () => {
         document.removeEventListener('pointerdown', handlePointerDownAway, true)
+        document.removeEventListener('mousedown', keepFocusOnStrayPress, true)
         document.removeEventListener('pointermove', handlePointerMove, true)
         document.removeEventListener('pointerup', handlePointerUp, true)
         document.removeEventListener('pointercancel', handlePointerCancel, true)
@@ -1309,14 +1345,18 @@ export const InlineTextEditorComponent = observer(
     const KEEP_VISIBLE = 80
     // A finger's toolbar docks to the visible area, clear of the keyboard and
     // of the edit menu iOS puts by the selection (AGL-4069); a mouse's hangs
-    // just above the text, as it always has.
+    // just above the text, as it always has. The dock is also kept inside the
+    // canvas's visible box (AGL-4269): the toolbar paints inside the canvas,
+    // so past its edge the element bar and side panels cover it — which is
+    // what a hardware keyboard without its iOS strip leaves it facing.
+    const dockGap = parseFloat(theme.spacing(1)) || 0
     const docked =
       touchMode && visibleArea
         ? placeDockedToolbar(
             live,
-            visibleArea,
+            dockingArea(visibleArea, canvasBox, toolbarHeight + dockGap * 2),
             toolbarHeight,
-            parseFloat(theme.spacing(1)) || 0,
+            dockGap,
           )
         : undefined
     const toolbarSx = docked

@@ -16,6 +16,12 @@
  */
 
 import { isFirstPublishedRoute } from '@aglyn/aglyn/app-utils/analytics-events'
+import {
+  contentEditStamp,
+  parentPublishStamp,
+  versionPublishStamp,
+  type ContentWriteActor,
+} from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { createResourceUid } from '@aglyn/aglyn/app-utils/create-resource-uid'
 import { hostPublicOrigin } from '@aglyn/aglyn/app-utils/host-naming'
 import {
@@ -45,7 +51,7 @@ import { aiSiteSeoProposalForInputs } from '../model/ai-site-start-seo'
 import { aiLayoutWithStoreLinks, type AiStoreLayoutLinks } from '../model/ai-layout-store-links'
 import { aiLayoutWithMenuChanges, aiNoMenuChanges } from '../model/ai-layout-menus'
 import { AI_STORE_LINKS_SOURCE_FIELD as STORE_LINKS_SOURCE_FIELD } from './ai-job-store-links-layout'
-import { readAiDraftNodes, updateAiDraftNodes } from './ai-job-drafts'
+import { aiJobContentActor, readAiDraftNodes, updateAiDraftNodes } from './ai-job-drafts'
 import { aiSiteIsStarterSrc } from '../model/ai-site-photos'
 import type { AiLayoutPicturePhoto } from '../layout-language/ai-layout-pictures'
 
@@ -383,7 +389,7 @@ export function aiLayoutWithBlogEntry(
 export async function aiRestoreGuidedBlogEntry(
   firestore: Firestore,
   input: {
-    job: Pick<AiJob, '$id' | 'hostId'>
+    job: Pick<AiJob, '$id' | 'hostId' | 'createdBy'>
     /** The start's published pages: the layout they share is the one changed. */
     pageIds: readonly string[]
     /** The published home page, which the blog's entry follows. */
@@ -396,6 +402,7 @@ export async function aiRestoreGuidedBlogEntry(
   const dropCache = deps.dropCache ?? dropPluginSiteCache
   const hostId = input.job.hostId ?? ''
   if (!hostId || !input.pageIds.length) return false
+  const actor = aiJobContentActor(input.job)
   const layoutId = await aiPagesLayoutId(firestore, hostId, input.pageIds)
   if (!layoutId) return false
   const write = await aiLayoutVersionWrite(firestore, {
@@ -404,13 +411,14 @@ export async function aiRestoreGuidedBlogEntry(
     transform: (nodes) => aiLayoutWithBlogEntry(nodes, { blog: input.blog, homeId: input.homeId ?? null }),
     storeLinks: null,
     jobId: input.job.$id,
+    actor,
     now: input.now,
     displayName: 'Navigation for the blog',
   })
   if (!write?.version) return false
   const batch = firestore.batch()
   batch.create(write.versionRef, write.version)
-  batch.set(write.layoutRef, { versionId: write.versionRef.id, updatedAt: input.now }, { merge: true })
+  batch.set(write.layoutRef, layoutPointerWrite(write, actor, input.now), { merge: true })
   // A layout change reaches every page, so the announce asks for the whole site.
   const outboxRef = firestore.collection('publishOutbox').doc(createResourceUid())
   batch.set(outboxRef, {
@@ -519,7 +527,7 @@ export function aiMergeSitePublish(previous: AiJobSitePublish, retried: AiJobSit
 export async function aiPublishGuidedSite(
   firestore: Firestore,
   input: {
-    job: Pick<AiJob, '$id' | 'orgId' | 'hostId'> & Partial<Pick<AiJob, 'inputs'>>
+    job: Pick<AiJob, '$id' | 'orgId' | 'hostId' | 'createdBy'> & Partial<Pick<AiJob, 'inputs'>>
     outputs: readonly AiJobOutput[]
     now: Date
     /** The start owed its blog's posts and wrote none (AGL-3660): its links to the blog come out. */
@@ -563,6 +571,7 @@ export async function aiPublishGuidedSite(
   const dropCache = deps.dropCache ?? dropPluginSiteCache
   const { job, now } = input
   const hostId = job.hostId ?? ''
+  const actor = aiJobContentActor(job)
   const pages = input.outputs.filter(
     (output, index, all) =>
       output.resource === 'screen' &&
@@ -624,6 +633,7 @@ export async function aiPublishGuidedSite(
         kind: 'screen',
         hostId,
         id: page.id,
+        actor,
         now,
         update: (nodes) => aiPageWithoutLinksTo(nodes, notLive, { keepWords: input.keepLinkWords === true }),
       }).catch((error: unknown) => {
@@ -654,6 +664,7 @@ export async function aiPublishGuidedSite(
     retiredHomeId: releases,
     homeId: home?.id ?? null,
     jobId: job.$id,
+    actor,
     now,
     storeLinks: input.storeLinks ?? null,
   }).catch((error: unknown) => {
@@ -670,6 +681,7 @@ export async function aiPublishGuidedSite(
           transform: () => null,
           storeLinks,
           jobId: job.$id,
+          actor,
           now,
         }).catch((error: unknown) => {
           console.error('ai site publish: store links not applied', { hostId, jobId: job.$id, error })
@@ -694,7 +706,7 @@ export async function aiPublishGuidedSite(
     hostUpdates['defaultHomeScreenId'] = FieldValue.delete()
     batch.set(
       hostRef.collection('screens').doc(releases),
-      { publishedAt: FieldValue.delete(), ...(retire ? { deletedAt: now } : {}) },
+      { publishedAt: FieldValue.delete(), ...(retire ? { deletedAt: now } : {}), ...contentEditStamp(actor, now) },
       { merge: true },
     )
   } else if (placeholder && entries[placeholder]) {
@@ -754,13 +766,21 @@ export async function aiPublishGuidedSite(
   for (const page of accepted) {
     batch.set(
       hostRef.collection('screens').doc(page.id),
-      { slug: page.slug, publishedAt: now, ...(page.order !== undefined ? { order: page.order } : {}) },
+      {
+        slug: page.slug,
+        publishedAt: now,
+        ...(page.order !== undefined ? { order: page.order } : {}),
+        ...contentEditStamp(actor, now),
+        ...parentPublishStamp(actor, now),
+      },
       { merge: true },
     )
   }
   for (const write of layoutWrites) {
     if (write.version) batch.create(write.versionRef, write.version)
-    batch.set(write.layoutRef, { versionId: write.versionRef.id, updatedAt: now }, { merge: true })
+    // A store's links draft written earlier goes live as it is: only its publish is stamped.
+    else batch.update(write.versionRef, versionPublishStamp(actor, now))
+    batch.set(write.layoutRef, layoutPointerWrite(write, actor, now), { merge: true })
   }
   // The announce, written down in the publish's own batch (AGL-2575): a
   // layout change reaches every page, so it asks for the whole site.
@@ -817,6 +837,15 @@ interface LayoutWrite {
   version: Record<string, unknown> | null
 }
 
+/** The layout's pointer moved onto the version going live, with who published it. */
+function layoutPointerWrite(write: LayoutWrite, actor: ContentWriteActor, now: Date): Record<string, unknown> {
+  return {
+    versionId: write.versionRef.id,
+    ...contentEditStamp(actor, now),
+    ...parentPublishStamp(actor, now),
+  }
+}
+
 /**
  * The new live version of the layout the published pages render inside, with
  * their navigation entries and the home link moved off a retired starter;
@@ -833,6 +862,7 @@ async function aiNavigationLayoutWrite(
     retiredHomeId: string | null
     homeId: string | null
     jobId: string
+    actor: ContentWriteActor
     now: Date
     storeLinks?: AiSitePublishStoreLinks | null
   },
@@ -846,6 +876,7 @@ async function aiNavigationLayoutWrite(
     transform: (nodes) => aiLayoutWithNavigation(nodes, input),
     storeLinks: input.storeLinks ?? null,
     jobId: input.jobId,
+    actor: input.actor,
     now: input.now,
   })
 }
@@ -882,6 +913,7 @@ async function aiLayoutVersionWrite(
     transform: (nodes: NodesMap) => NodesMap | null
     storeLinks: AiSitePublishStoreLinks | null
     jobId: string
+    actor: ContentWriteActor
     now: Date
     /** The new version's name in the layout's versions. */
     displayName?: string
@@ -924,7 +956,9 @@ async function aiLayoutVersionWrite(
       displayName: input.displayName ?? 'Navigation for the new pages',
       nodes: Buffer.from(packed),
       createdAt: input.now,
-      updatedAt: input.now,
+      ...contentEditStamp(input.actor, input.now),
+      // Written straight onto the layout's pointer: it goes live as it is made.
+      ...versionPublishStamp(input.actor, input.now),
       aiJobId: input.jobId,
     },
   }

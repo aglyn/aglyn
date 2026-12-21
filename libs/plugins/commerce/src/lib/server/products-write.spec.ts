@@ -64,7 +64,7 @@ function setup(options: { org?: Record<string, unknown>; locked?: boolean } = {}
       if (!decoded) throw Object.assign(new Error('bad token'), { code: 'auth/argument-error' })
       return decoded
     },
-    orgForHost: async () => ({ org: options.org ?? { plan: 'business' } }),
+    orgForHost: async () => ({ org: options.org ?? { plan: 'pro' } }),
     lockdown: async () => (options.locked ? { scope: 'platform' } : null),
     dropCache,
     now: () => 9_000,
@@ -132,7 +132,7 @@ describe('commerce/products/save', () => {
   it('refuses a create the plan does not include, or past its product limit', async () => {
     const free = setup({ org: { plan: 'free' } })
     expect((await call(free.save, 'editor', { hostId: 'h1', productId: 'p2', create: true, product: edited })).statusCode).toBe(403)
-    const full = setup({ org: { plan: 'business', entitlements: { productsPerHost: 1 } } })
+    const full = setup({ org: { plan: 'pro', entitlements: { productsPerHost: 1 } } })
     expect((await call(full.save, 'editor', { hostId: 'h1', productId: 'p2', create: true, product: edited })).statusCode).toBe(403)
     expect(full.memory.read('hosts/h1/products/p2')).toBeUndefined()
   })
@@ -202,6 +202,49 @@ describe('commerce/products/duplicate', () => {
     // A second copy does not mint a second `-copy`.
     const second = await call(duplicate, 'editor', { hostId: 'h1', productId: 'p1', newProductId: 'p3' })
     expect(second.body.slug).toBe('latte-copy-2')
+  })
+
+  it('copies a many-variant product whole, joins the source’s manual collections, and leaves its stock holds behind', async () => {
+    const { memory, duplicate } = setup()
+    const variants = ['S', 'M', 'L'].flatMap((size) =>
+      ['Black', 'Camo'].map((color) => ({ id: `${size}-${color}`, options: { Size: size, Color: color }, priceUsd: 30 })),
+    )
+    memory.seed('hosts/h1/products/shirt', {
+      name: 'Racing shirt',
+      slug: 'racing-shirt',
+      type: 'physical',
+      status: 'active',
+      deletedAt: null,
+      options: [{ name: 'Size', values: ['S', 'M', 'L'] }, { name: 'Color', values: ['Black', 'Camo'] }],
+      variants,
+      modifierGroups: [{ id: 'name', label: 'Name on back', type: 'text' }],
+      mediaUrls: ['https://cdn.example/shirt.jpg'],
+      seo: { title: 'Racing shirt' },
+      categoryIds: ['cat-tops'],
+      tags: ['moto'],
+      stockHolds: { 'cs_1': { units: { 'S-Black': 1 }, expiresAtMs: 99_999 } },
+      createdBy: 'u-someone-else',
+    })
+    memory.seed('hosts/h1/collections/c-gear', { kind: 'catalog', mode: 'manual', productIds: ['shirt'] })
+    memory.seed('hosts/h1/collections/c-other', { kind: 'catalog', mode: 'manual', productIds: ['p1'] })
+    const res = await call(duplicate, 'editor', { hostId: 'h1', productId: 'shirt', newProductId: 'shirt-2' })
+    expect(res.statusCode).toBe(200)
+    const copy = memory.read('hosts/h1/products/shirt-2')!
+    expect(copy).toMatchObject({
+      name: 'Racing shirt (copy)',
+      status: 'draft',
+      variants,
+      options: [{ name: 'Size', values: ['S', 'M', 'L'] }, { name: 'Color', values: ['Black', 'Camo'] }],
+      modifierGroups: [{ id: 'name', label: 'Name on back', type: 'text' }],
+      mediaUrls: ['https://cdn.example/shirt.jpg'],
+      seo: { title: 'Racing shirt' },
+      categoryIds: ['cat-tops'],
+      tags: ['moto'],
+      createdBy: 'u-editor',
+    })
+    expect(copy['stockHolds']).toBeUndefined()
+    expect(memory.read('hosts/h1/collections/c-gear')!['productIds']).toEqual(['shirt', 'shirt-2'])
+    expect(memory.read('hosts/h1/collections/c-other')!['productIds']).toEqual(['p1'])
   })
 
   it('refuses a deleted source, a role that cannot write and a plan with no room', async () => {

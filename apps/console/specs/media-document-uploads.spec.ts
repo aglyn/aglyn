@@ -114,6 +114,13 @@ const scopeRef = {
 }
 
 jest.mock('@aglyn/tenant-data-admin', () => ({
+  // The original optimizer as a pass-through: these cases are about other
+  // gates. `media-original-at-upload.spec.ts` covers its wiring.
+  optimizeMediaOriginal: async ({ buffer }: { buffer: Buffer }) => ({ buffer }),
+  optimizeStoredMediaOriginal: async () => null,
+  mediaOriginalWantsDisplayCopy: (from: unknown) => !from,
+  uploadedOriginalQuarantineKeys: () => null,
+  quarantinedUploadedOriginalRefusal: async () => null,
   // The REAL document fields and derived paths (AGL-3486): pure helpers the
   // routes spread into the media document and drop objects by.
   mediaVariantDocFields: jest.requireActual(
@@ -221,6 +228,14 @@ jest.mock('@aglyn/aglyn/server', () => ({
   }),
 }))
 
+// The video gate lives in the data layer since AGL-4265 and reads the flag
+// module there directly, so its answer is routed to the barrel's double.
+jest.mock('../../../libs/tenant/data/admin/src/lib/server/release-flags', () => ({
+  ...jest.requireActual('../../../libs/tenant/data/admin/src/lib/server/release-flags'),
+  isServerReleaseFlagOnForOrg: (...args: unknown[]) =>
+    jest.requireMock('@aglyn/tenant-data-admin').isServerReleaseFlagOnForOrg(...args),
+}))
+
 jest.mock('../utils/server/media-scope', () => ({
   __esModule: true,
   resolveMediaScope: async () => ({
@@ -239,6 +254,7 @@ jest.mock('../utils/server/media-scope', () => ({
   folderStoragePath: async () => '',
   mediaObjectPath: () => 'orgs/org-1/media/media-1',
   mediaCdnPathUpdate: () => '/api/media/cdn/org:org-1/media-1',
+  mediaCdnPathCreateField: () => ({ cdnPath: '/api/media/cdn/org:org-1/media-1' }),
 }))
 
 import { resolveOrgEntitlements } from '@aglyn/aglyn/server'

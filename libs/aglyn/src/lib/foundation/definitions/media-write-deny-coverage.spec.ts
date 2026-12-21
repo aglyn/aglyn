@@ -106,6 +106,12 @@ const RULES_FILE = 'cloud/firebase-firestore.rules'
 const CONSOLE_API = 'apps/console/app/api'
 /** The v1 REST creator, which is not a `route.ts` and would be missed by name. */
 const V1_RESOURCES = 'apps/console/utils/api-v1-resources.ts'
+/**
+ * The shared library ingest (AGL-4265). The v1 upload and server-side copies
+ * (the WooCommerce connector's product images) create media documents here,
+ * not in a route, so it is swept by name like the v1 creator.
+ */
+const MEDIA_INGEST = 'libs/tenant/data/admin/src/lib/server/media-ingest.ts'
 const CLIENT_SWEEP_ROOTS = ['apps', 'libs']
 
 /**
@@ -282,6 +288,7 @@ const MINTS_AN_ID = /\bmediaId\s*=\s*createResourceUid\(/
 const CREATORS = [
   ...walk(resolve(REPO_ROOT, CONSOLE_API), (name) => name === 'route.ts'),
   resolve(REPO_ROOT, V1_RESOURCES),
+  resolve(REPO_ROOT, MEDIA_INGEST),
 ]
   .filter((file) => {
     const source = readFileSync(file, 'utf8')
@@ -429,7 +436,7 @@ describe('media documents: server-owned fields are denied to clients (AGL-1881)'
     expect(CREATORS).toEqual([
       'apps/console/app/api/media/upload-url/route.ts',
       'apps/console/app/api/media/upload/route.ts',
-      'apps/console/utils/api-v1-resources.ts',
+      'libs/tenant/data/admin/src/lib/server/media-ingest.ts',
     ])
     expect(SERVER_WRITTEN.size).toBeGreaterThanOrEqual(16)
     expect([...CLIENT_WRITTEN.keys()].sort()).toContain('fileName')

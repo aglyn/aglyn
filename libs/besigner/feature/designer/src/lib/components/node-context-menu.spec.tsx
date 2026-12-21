@@ -185,3 +185,55 @@ describe('NodeContextMenu move actions (AGL-1405)', () => {
     expect(isDisabled('Move into element above')).toBe(true)
   })
 })
+
+/**
+ * "Convert to elements": a block whose schema offers `convertTo` is replaced
+ * in place, keeping its id and position, by what `build` returns — one
+ * undoable step. Others are not offered the item.
+ */
+describe('NodeContextMenu convert to elements', () => {
+  const BLOCK = 'testMenuBlock'
+  beforeEach(() => {
+    registerSchemas()
+    Aglyn.components.registerComponent(noopFactory, {
+      $id: BLOCK,
+      displayName: 'Block',
+      convertTo: {
+        label: 'Convert to elements',
+        build: (node) => ({
+          ...node,
+          componentId: CONTAINER,
+          props: {},
+          nodes: [
+            { componentId: IMAGE, props: { alt: String(node.props?.['title'] ?? '') } },
+            ...(node.nodes ?? []),
+          ],
+        }),
+      },
+    })
+    seedCanvas()
+    Aglyn.canvas.setNodes({
+      ...(Aglyn.canvas.toJSON().nodes as any),
+      tail: { $id: 'tail', componentId: BLOCK, parentId: 'section', props: { title: 'Hi' }, nodes: ['kept'] },
+      kept: { $id: 'kept', componentId: IMAGE, parentId: 'tail', nodes: [] },
+    } as any)
+    Aglyn.canvas.clearHistory()
+  })
+
+  it('is offered only where the schema converts', () => {
+    renderMenu('stack')
+    expect(screen.queryByText('Convert to elements')).toBeNull()
+  })
+
+  it('replaces the block in place with the elements it builds', () => {
+    renderMenu('tail')
+    fireEvent.click(itemFor('Convert to elements'))
+    const tail = Aglyn.canvas.getNode('tail')!
+    expect(tail.componentId).toBe(CONTAINER)
+    expect(Aglyn.canvas.getNode('section')!.nodes).toEqual(['markdown', 'tail'])
+    const children = (tail.nodes as string[]).map((id) => Aglyn.canvas.getNode(id)!)
+    expect(children.map((child) => child.componentId)).toEqual([IMAGE, IMAGE])
+    expect(children[0].props).toEqual({ alt: 'Hi' })
+    expect(children[1].$id).toBe('kept')
+  })
+})

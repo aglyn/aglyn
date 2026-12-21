@@ -97,6 +97,9 @@ const { getDocsFromServer } = jest.requireMock('firebase/firestore')
 
 /** A membership-mirror snapshot naming `ids`, all in scope and all admin. */
 const mirror = (ids: string[]) => ({
+  // Every real snapshot carries it; the listen reads it to decide whether
+  // this answer may re-arm its retry budget.
+  metadata: { fromCache: true },
   docs: ids.map((id) => ({
     id,
     data: () => ({ orgId: 'org-1', role: 'admin' }),

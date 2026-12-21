@@ -204,7 +204,7 @@ function catalogDefault(
     definition,
     nodes: buildDefaultEmailNodeMap(definition),
     subjectTemplate: definition.defaultSubject,
-    preheaderTemplate: '',
+    preheaderTemplate: definition.defaultPreheader ?? '',
     source: 'default',
   }
 }
@@ -280,7 +280,9 @@ export async function loadSystemEmail(
       subjectTemplate:
         String(templateSnapshot.get('subject') ?? '') ||
         definition.defaultSubject,
-      preheaderTemplate: String(templateSnapshot.get('preheader') ?? ''),
+      preheaderTemplate:
+        String(templateSnapshot.get('preheader') ?? '') ||
+        (definition.defaultPreheader ?? ''),
       source: 'designed',
       ...(components && { components }),
     }

@@ -103,7 +103,7 @@ const METERS = [
  */
 const EXEMPT: Record<string, string> = {
   'app/api/admin/enterprise-billing/route.ts':
-    'Enterprise is quoted per deal and billed on an ad-hoc price, not a plan SKU (AGL-1110). Usage terms are part of the signed agreement, so metering it self-serve would silently add a charge nobody negotiated. Deliberately unmetered — and `meteredBackfillDecision` refuses `enterprise` for the same reason, so the webhook cannot add one behind the deal.',
+    'Enterprise is quoted per deal and billed on an ad-hoc price, not a plan SKU (AGL-1110). Usage terms are part of the signed agreement, so metering it self-serve would silently add a charge nobody negotiated. Deliberately unmetered at provisioning — and `meteredBackfillDecision` refuses `enterprise` unless the deal\'s rate card turns usage billing on (AGL-4233), which the staff contract door then meters: the monthly item on a monthly deal, a separate monthly usage subscription on a yearly one.',
   'app/api/admin/org-billing/route.ts':
     'Staff read-only view: it LISTS a customer\'s subscriptions (GET) and never creates or re-prices one.',
   'app/api/billing/addons/route.ts':

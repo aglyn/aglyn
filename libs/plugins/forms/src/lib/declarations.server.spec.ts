@@ -35,6 +35,11 @@ jest.mock('./server/form-uploads', () => ({
   }),
 }))
 
+const mockRemnantEvents: unknown[] = []
+jest.mock('./server/submission-remnants', () => ({
+  removeRemovedSubmissionsRemnants: async (payload: unknown) => void mockRemnantEvents.push(payload),
+}))
+
 import {
   listPluginEventHandlers,
   resetPluginEventHandlersForTests,
@@ -45,6 +50,7 @@ import { formsCountingRemovedRecords, registerFormsServerDeclarations } from './
 beforeEach(() => {
   mockRecounts.length = 0
   mockRemovedScopes.length = 0
+  mockRemnantEvents.length = 0
   resetPluginEventHandlersForTests()
 })
 
@@ -118,6 +124,8 @@ describe('a removed submission’s files (AGL-4098)', () => {
       ],
     })
     expect(mockRemovedScopes).toEqual([{ hostId: 'host-1', purpose: 'form-file', purposeId: 'with-files' }])
+    // And what was kept under each one, the Inbox's replies (AGL-4276).
+    expect(mockRemnantEvents).toHaveLength(1)
   })
 
   it('leaves files alone for a collection that is not submissions', async () => {
@@ -129,5 +137,6 @@ describe('a removed submission’s files (AGL-4098)', () => {
       records: [{ id: 'p1', data: { files: [{ id: 'f1' }] } }],
     })
     expect(mockRemovedScopes).toEqual([])
+    expect(mockRemnantEvents).toEqual([])
   })
 })

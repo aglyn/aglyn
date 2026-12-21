@@ -31,6 +31,7 @@ import {
   sendOrderReceipt,
 } from './order-notifications'
 import { verifyOrderStatusToken } from './order-status-token'
+import { verifyDownloadToken } from './download'
 
 /**
  * Every buyer message goes through one door, once (AGL-3610).
@@ -643,5 +644,58 @@ describe('onlineReceiptExtras (AGL-3610)', () => {
     expect(extras.tokens['order.statusUrl']).toContain('/order-status?o=order-1&t=')
     seed({}, { buyerNotifications: { receipt: false } })
     expect((await onlineReceiptExtras(HOST, ORDER, firestore)).enabled).toBe(false)
+  })
+})
+
+describe('a receipt for a digital product with several files (AGL-4277)', () => {
+  const digitalOrder = {
+    lineItems: [
+      { productId: 'photos', name: 'Race day photos', quantity: 1, unitAmountCents: 7500, productType: 'digital' },
+    ],
+    totals: { totalCents: 7500, itemsCents: 7500, shippingCents: 0, taxCents: 0, discountCents: 0, feeCents: 0 },
+  }
+  const summaryLines = () =>
+    String(mockRender.mock.calls[0][3]['order.summary'])
+      .split('\n')
+      .filter((line) => line.startsWith('Download '))
+
+  it('carries one link per file, named, each signed for its own file', async () => {
+    seed(digitalOrder)
+    docs.set(`hosts/${HOST}/products/photos`, {
+      name: 'Race day photos',
+      type: 'digital',
+      digitalFiles: [
+        { url: 'https://files.example/one.jpg', fileName: 'one.jpg' },
+        { url: 'https://files.example/two.jpg', fileName: 'two.jpg' },
+      ],
+    })
+    expect(await notifyOrderBuyer(REF, 'receipt')).toMatchObject({ outcome: 'handled' })
+    const lines = summaryLines()
+    expect(lines).toHaveLength(2)
+    expect(lines[0].startsWith('Download Race day photos — one.jpg: https://northwind.')).toBe(true)
+    expect(lines[1].startsWith('Download Race day photos — two.jpg: https://northwind.')).toBe(true)
+    lines.forEach((line, fileIndex) => {
+      const url = new URL(line.slice(line.indexOf(': ') + 2))
+      expect(url.pathname).toBe('/api/commerce/download')
+      expect(url.searchParams.get('file')).toBe(String(fileIndex))
+      const token = String(url.searchParams.get('token'))
+      const scope = (index: number) => ({ productId: 'photos', fileIndex: index })
+      expect(verifyDownloadToken(HOST, ORDER, token, scope(fileIndex))).toBe(true)
+      // The other file's link does not open this one.
+      expect(verifyDownloadToken(HOST, ORDER, token, scope(1 - fileIndex))).toBe(false)
+    })
+  })
+
+  it('reads as before for a product with one file', async () => {
+    seed(digitalOrder)
+    docs.set(`hosts/${HOST}/products/photos`, {
+      name: 'Race day photos',
+      type: 'digital',
+      digitalFiles: [{ url: 'https://files.example/all.zip', fileName: 'all.zip' }],
+    })
+    await notifyOrderBuyer(REF, 'receipt')
+    const lines = summaryLines()
+    expect(lines).toHaveLength(1)
+    expect(lines[0].startsWith('Download Race day photos: https://northwind.')).toBe(true)
   })
 })

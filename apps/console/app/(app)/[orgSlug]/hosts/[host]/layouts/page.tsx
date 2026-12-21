@@ -76,7 +76,8 @@ import usePageHolds from '../../../../../../components/page-holds/use-page-holds
 import usePresenceSummary from '../../../../../../hooks/use-presence-summary'
 import TemplateGalleryDialog from '../../../../../../components/templates/template-gallery-dialog.component'
 import { type GridColDef } from '@mui/x-data-grid'
-import { collection, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore'
+import { collection, doc, getDoc, setDoc } from 'firebase/firestore'
+import { updateContentDoc } from '@aglyn/tenant-feature-instance/hooks/helpers/content-write-actor'
 import { useParams, useRouter } from 'next/navigation'
 import { forwardRef, useCallback, useEffect, useMemo, useState } from 'react'
 import {
@@ -424,7 +425,7 @@ function Layouts(props) {
           dequeueLoading = queueLoading()
         })
         .then(() =>
-          updateDoc(doc(firestore, 'hosts', hostId, 'layouts', id), {
+          updateContentDoc(doc(firestore, 'hosts', hostId, 'layouts', id), {
             deletedAt: Timestamp.now(),
           }),
         )

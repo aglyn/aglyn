@@ -89,7 +89,7 @@ permission for a member counts as granting it, so you can only keep one you hold
 yourself.
 
 To give a permission that follows the site role back on one site only, open the
-site's **Users** card and choose **Permissions** beside them. The dialog lists just
+site's **Users** card, open the ⋮ menu on their row and choose **Permissions**. The dialog lists just
 the permissions that follow the site role for them, each **Allow**, **Deny** or
 **Inherit** (what their narrower access leaves). Allowing **Sell at the register**
 opens the register to sell and nothing else; allowing **Use the point of sale** gives
@@ -98,7 +98,7 @@ Everything else about them is still set on their Team page.
 
 ### Workspace permissions {#workspace-permissions}
 
-Five more workspace actions have a permission each, so a custom role or a per-member
+Six more workspace actions have a permission each, so a custom role or a per-member
 override can hand one to someone outside the roles that held it, or take it away:
 
 | Permission | What it opens | Owner / Admin | Editor | Viewer |
@@ -108,8 +108,9 @@ override can hand one to someone outside the roles that held it, or take it away
 | **Business profile** (`org.businessProfile`) | Change the services, audience and tone every site starts from | Yes | No | No |
 | **Edit the workspace media library** (`org.media`) | Upload, change, move and remove the files every site shares | Yes | Yes | No |
 | **Delete workspace records** (`org.eraseRecords`) | Delete a whole dataset or list the workspace shares, with everything in it (deleting one row of a dataset asks **Manage data**) | Yes | Yes | No |
+| **Upload images without compression** (`org.uploadUncompressedMedia`) | Upload or replace an image exactly as it is, without resizing or compressing it, and — with **Organization settings** — turn off [Compress images on upload](../../content-and-data/media/overview.md#compress-images-on-upload) for the workspace. Uncompressed images use more storage | Yes | No | No |
 
-Each starts with exactly the roles that could do it before, so nobody's access changed.
+Each starts with exactly the roles that could do it before, so nobody's access changed. **Upload images without compression** is new and starts with owners and admins only.
 
 **Manage data** (`data.manage`) decides the workspace's data on its own: creating and
 editing datasets, adding, changing and deleting their records, and importing into them
@@ -193,7 +194,7 @@ access there. An editor of the whole workspace given **Viewer** access to one si
 example, can't edit alongside others on that site or open its edit bar unless the site
 grants them **Edit site content**. A custom role or a per-member override can then grant
 or deny any of them, and it applies on every site the member can reach. For someone added to one site
-only, set them for that site in its **Users** card: choose **Permissions** beside them.
+only, set them for that site in its **Users** card: open the ⋮ menu on their row and choose **Permissions**.
 
 ### Order permissions {#order-permissions}
 
@@ -236,7 +237,7 @@ deny either one, and it applies on every site the member can reach. **Book walk-
 and change guests** follows **Manage reservations** until a role or a member sets it,
 and it can be allowed on its own: the staff at your check-in window can book walk-ins
 without changing anyone's booking. For someone added to one site only, set either one
-for that site in its **Users** card: choose **Permissions** beside them.
+for that site in its **Users** card: open the ⋮ menu on their row and choose **Permissions**.
 
 ### Booking permissions {#booking-permissions}
 

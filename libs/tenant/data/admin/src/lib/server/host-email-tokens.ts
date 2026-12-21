@@ -16,9 +16,9 @@
  */
 
 import {
-  resolveSiteTheme,
-  type ThemeHostDocument,
-} from '@aglyn/aglyn/app-utils/site-theme'
+  siteEmailTheme,
+  type SiteEmailThemeHost,
+} from '@aglyn/aglyn/app-utils/site-email-theme'
 import { sanitizeAuthorHtml } from '@aglyn/aglyn/app-utils/author-html'
 import {
   hostTokenMerge,
@@ -27,8 +27,6 @@ import {
 import { composeHostComponentNodes } from '@aglyn/aglyn/app-utils/load-referenced-components'
 import { buildSiteEmailChrome } from '@aglyn/aglyn/app-utils/site-email-chrome'
 import {
-  buildEmailPalette,
-  emailPaletteBaseForHost,
   getTenantEmail,
   hostEmailOrigin,
   loadHostEmail,
@@ -36,7 +34,6 @@ import {
   renderHostEmail,
   renderLoadedHostEmail,
   type EmailChrome,
-  type EmailButtonText,
   type EmailTheme,
   type LoadedHostEmail,
   type RenderedHostEmail,
@@ -141,50 +138,12 @@ type SiteEmailHost = HostTokenSource & {
 }
 
 /**
- * The site's theme as its email draws it (AGL-3370): the palette the
- * published site renders with, light scheme, since an inbox has one, and its
- * corner radius for buttons. A site with no theme of its own resolves the
- * same base the site itself does.
+ * The site's theme as its email draws it (AGL-3370): palette, button shape
+ * and type, and fonts. {@link siteEmailTheme} is the one reading, shared with
+ * the console's preview so the preview and the inbox agree.
  */
-/**
- * How the site's buttons set their label (AGL-3897): the theme's button type
- * (`typography.variants.button`, the variant the site's buttons are set in),
- * a `MuiButton` root override's case over it, and MUI's own button type —
- * uppercase, 500 — under both, which is what the site's buttons draw when
- * its theme says nothing.
- */
-function siteButtonText(theme: ReturnType<typeof resolveSiteTheme> | null | undefined): EmailButtonText {
-  type ButtonType = { textTransform?: unknown; fontWeight?: unknown; letterSpacing?: unknown }
-  const read = theme as {
-    typography?: { button?: ButtonType; variants?: { button?: ButtonType } }
-    components?: { MuiButton?: { styleOverrides?: { root?: unknown } } }
-  } | null
-  const type = read?.typography?.variants?.button ?? read?.typography?.button ?? {}
-  const root = read?.components?.MuiButton?.styleOverrides?.root
-  const override = root && typeof root === 'object' ? (root as { textTransform?: unknown }).textTransform : undefined
-  const transform = typeof override === 'string' ? override : typeof type.textTransform === 'string' ? type.textTransform : 'uppercase'
-  const weight = Number(type.fontWeight)
-  return {
-    transform: transform as EmailButtonText['transform'],
-    weight: Number.isFinite(weight) && weight >= 100 ? weight : 500,
-    letterSpacing: typeof type.letterSpacing === 'string' ? type.letterSpacing : '0.02857em',
-  }
-}
-
 function siteThemeFor(host: SiteEmailHost | null): EmailTheme {
-  // Resolved, not read off `theme`: a site's edits are an override on the
-  // theme it picked (AGL-3404), so the stored theme alone is the design
-  // before anything the site changed.
-  const theme = resolveSiteTheme(host as ThemeHostDocument | null)
-  const radius = theme?.shape?.borderRadius
-  return {
-    palette: buildEmailPalette({
-      base: emailPaletteBaseForHost(host),
-      colors: (theme?.colorSchemes?.light ?? null) as Record<string, unknown> | null,
-    }),
-    ...(typeof radius === 'number' ? { buttonRadius: radius } : {}),
-    buttonText: siteButtonText(theme),
-  }
+  return siteEmailTheme(host as SiteEmailThemeHost | null)
 }
 
 /** The site's chrome for one kind of email, with that kind's footer reason. */

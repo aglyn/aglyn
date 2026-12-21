@@ -15,7 +15,12 @@
  * limitations under the License.
  */
 
-import { isCredentialFieldName, screenHostedPage, screenSiteRedirect } from './hosted-page-screen'
+import {
+  isCredentialFieldName,
+  isNamedForWorkspace,
+  screenHostedPage,
+  screenSiteRedirect,
+} from './hosted-page-screen'
 import { signalsThatHold } from './outbound-phishing-screen'
 
 /**
@@ -216,8 +221,11 @@ describe('what holds on a page', () => {
         host: 'files-share.example.top',
       },
     ])
-    // Soft: a young workspace's page holds, an established one's does not.
-    expect(signalsThatHold(verdict.signals, { ageDays: 2 })).toHaveLength(2)
+    // The brand's name never holds; the off-site action is soft: a young
+    // workspace's page holds on it, an established one's does not.
+    expect(signalsThatHold(verdict.signals, { ageDays: 2 }).map((signal) => signal.code)).toEqual([
+      'offsite-action-page',
+    ])
     expect(signalsThatHold(verdict.signals, { ageDays: 60 })).toHaveLength(0)
   })
 })
@@ -304,6 +312,50 @@ describe('the document-share page (AGL-3447)', () => {
       },
     ])
     expect(signalsThatHold(verdict.signals, { ageDays: 0 })).toHaveLength(1)
+  })
+
+  describe('a link to the business’s own domain, before it is attached', () => {
+    // 2026-12-07: a new motorcycle shop's account page, built here before its
+    // own domain was attached, held for a partner sign-in on that domain.
+    const MOTO = { ownNames: ['RidgeMoto', 'RidgeMoto', 'ridge-moto'], ownDomains: ['ridge-moto.aglyn.app'] }
+    const accountPage = (href: string) =>
+      page(
+        text('My account'),
+        text('Sign in to your account to see your orders and saved bikes.'),
+        button('Pro Partner sign-in', href),
+      )
+
+    it('reads a domain named exactly for the workspace as its own: nothing to hold', () => {
+      expect(screenHostedPage({ nodes: accountPage('https://pro.ridge-moto.com/login'), ...MOTO }).signals).toEqual([])
+      expect(screenHostedPage({ nodes: accountPage('https://ridgemoto.shop/account'), ...MOTO }).signals).toEqual([])
+    })
+
+    it('still holds the same page when the button leaves for a domain named for something else', () => {
+      expect(
+        screenHostedPage({ nodes: accountPage('https://moto-partner-login.example.top/'), ...MOTO }).signals,
+      ).toEqual([expect.objectContaining({ code: 'offsite-action-page', host: 'moto-partner-login.example.top' })])
+      // A part of the name is not the name.
+      expect(
+        screenHostedPage({ nodes: accountPage('https://moto.example.top/'), ...MOTO }).signals.map((s) => s.code),
+      ).toEqual(['offsite-action-page'])
+    })
+
+    it('gives a workspace named for a brand nothing: the brand’s lookalike domain is still elsewhere', () => {
+      const verdict = screenHostedPage({
+        nodes: accountPage('https://paypal-login.com/'),
+        ownNames: ['paypal-login'],
+        ownDomains: ['paypal-login.aglyn.app'],
+      })
+      expect(verdict.signals.map((signal) => signal.code)).toEqual(
+        expect.arrayContaining(['lookalike-link', 'offsite-action-page']),
+      )
+    })
+
+    it('never matches a name shorter than four characters', () => {
+      expect(isNamedForWorkspace('abc.com', ['ABC'])).toBe(false)
+      expect(isNamedForWorkspace('ridge-moto.com', ['RidgeMoto'])).toBe(true)
+      expect(isNamedForWorkspace('ridge-moto.co.uk', ['Ridge Moto'])).toBe(true)
+    })
   })
 
   it('reads a brand page-wide: Microsoft in the body, the account lure in a heading, a sign-in button off the site', () => {
@@ -660,6 +712,39 @@ describe('media embeds and a workspace’s own brand (2026-09-28 aglyn.com outag
     },
   )
 
+  it('never flags a brand’s account on a plugin-declared video host, whoever links it', () => {
+    const verdict = screenHostedPage({
+      nodes: page('https://aglyn.wistia.com/medias/abc123'),
+      ownNames: ['Harborview Studio'],
+      ownDomains: ['harborview.aglyn.app'],
+      mediaDomains: ['wistia.com', 'wi.st', 'fast.wistia.net'],
+    })
+    expect(verdict.signals).toEqual([])
+  })
+
+  it('still flags the same host when no plugin declares it a video host', () => {
+    const verdict = screenHostedPage({
+      nodes: page('https://aglyn.wistia.com/medias/abc123'),
+      ownDomains: ['harborview.aglyn.app'],
+    })
+    expect(verdict.signals).toEqual([
+      expect.objectContaining({ code: 'lookalike-link', host: 'aglyn.wistia.com' }),
+    ])
+  })
+
+  it('a declared video host does not excuse a lookalike elsewhere on the page', () => {
+    const verdict = screenHostedPage({
+      nodes: {
+        ...page('https://aglyn.wistia.com/medias/abc123'),
+        c: { componentId: 'muiButton', props: { children: 'Billing', href: 'https://aglyn-billing.com/pay' } },
+      },
+      mediaDomains: ['wistia.com'],
+    })
+    expect(verdict.signals).toEqual([
+      expect.objectContaining({ code: 'lookalike-link', host: 'aglyn-billing.com' }),
+    ])
+  })
+
   it('still flags a lookalike when the workspace only CALLS itself the brand', () => {
     const verdict = screenHostedPage({
       nodes: page('https://poshmark.id63835663.shop/o/1'),
@@ -672,5 +757,137 @@ describe('media embeds and a workspace’s own brand (2026-09-28 aglyn.com outag
         host: 'poshmark.id63835663.shop',
       }),
     ])
+  })
+})
+
+describe('a shop’s own Gmail address and Discord server', () => {
+  /** A young racewear shop: its contact address is on Gmail, its group chat on Discord. */
+  const SHOP = {
+    ownNames: ['Northline Racewear', 'northline-racewear'],
+    ownDomains: ['northline-racewear.aglyn.app'],
+  }
+  const footer = [
+    text('Questions? Email us at northlineracewear@gmail.com.'),
+    button('Instagram', 'https://www.instagram.com/northlineracewear'),
+    button('Discord', 'https://discord.gg/northlineracewear'),
+  ]
+
+  it('a contact page with the shop’s Gmail address, its Discord and "sign in to your account" holds nothing', () => {
+    const verdict = screenHostedPage({
+      nodes: page(
+        text('Checking on an order? Use your order status link, or sign in to your account.'),
+        ...footer,
+      ),
+      ...SHOP,
+    })
+    expect(verdict.signals).toEqual([])
+    expect(signalsThatHold(verdict.signals, { ageDays: 0 })).toEqual([])
+  })
+
+  it('a Gmail address is not "Gmail", even beside a link that is foreign', () => {
+    const verdict = screenHostedPage({
+      nodes: page(
+        text('You can also sign in to your account to see your orders.'),
+        text('Write to northlineracewear@gmail.com.'),
+        button('Size chart', 'https://sizes.example.top/chart'),
+      ),
+      ...SHOP,
+    })
+    expect(verdict.signals.map((signal) => signal.code)).not.toContain('brand-lure-page')
+    expect(verdict.signals.map((signal) => signal.code)).not.toContain('brand-action-page')
+  })
+
+  it('a page that names Gmail itself, beside the lure and a foreign link, still holds on its off-site action', () => {
+    const verdict = screenHostedPage({
+      nodes: page(
+        text('Sign in to your Gmail account to view the shared invoice.'),
+        button('Continue', 'https://mail-verify.example.top/login'),
+      ),
+      ...SHOP,
+    })
+    expect(verdict.signals.map((signal) => signal.code)).toContain('brand-action-page')
+    expect(signalsThatHold(verdict.signals, { ageDays: 0 }).map((signal) => signal.code)).toEqual([
+      'offsite-action-page',
+    ])
+  })
+})
+
+describe('a realtor’s own free-mail address (a self-serve business, any provider)', () => {
+  const REALTOR = {
+    ownNames: ['Jordan Reyes, REALTOR', 'jordan-reyes'],
+    ownDomains: ['jordanreyes.aglyn.app'],
+  }
+  /** The site's own header links, on every page the layout renders. */
+  const nav = [button('Home', '/'), button('Listings', '/listings'), button('Contact', '/contact')]
+
+  it('terms that list homes "I have sold" beside a Gmail address hold nothing', () => {
+    const verdict = screenHostedPage({
+      nodes: page(
+        ...nav,
+        text('Listings and homes I have sold are shown for information only.'),
+        text('Questions about these terms: jordanreyessold@gmail.com.'),
+        button('Brokerage disclosures', 'https://brokerage-docs.example.top/disclosures'),
+      ),
+      ...REALTOR,
+    })
+    expect(signalsThatHold(verdict.signals, { ageDays: 0 })).toEqual([])
+  })
+
+  it('a site sign-in page with a Gmail address and the brokerage’s document host holds nothing', () => {
+    const verdict = screenHostedPage({
+      nodes: page(
+        ...nav,
+        { componentId: 'muiTypography', props: { variant: 'h1', children: 'Sign in to your saved homes' } },
+        text('Trouble signing in? Email jordanreyessold@gmail.com.'),
+        button('Buyer guide (PDF)', 'https://brokerage.widen.example/buyer-guide.pdf'),
+      ),
+      ...REALTOR,
+    })
+    expect(signalsThatHold(verdict.signals, { ageDays: 0 })).toEqual([])
+  })
+
+  it.each(['jordan@icloud.com', 'jordan@outlook.com', 'jordan@hotmail.com', 'jordan@yahoo.com'])(
+    'a contact address at %s is not that provider’s brand',
+    (address) => {
+      const verdict = screenHostedPage({
+        nodes: page(
+        ...nav,
+          text(`Sign in to your account to see saved homes, or write to ${address}.`),
+          button('Disclosures', 'https://brokerage-docs.example.top/disclosures'),
+        ),
+        ...REALTOR,
+      })
+      expect(signalsThatHold(verdict.signals, { ageDays: 0 })).toEqual([])
+    },
+  )
+})
+
+describe('a shortened link beside onboarding wording (AGL-4270)', () => {
+  const SHOP = { ownNames: ['Northwind Goods'], ownDomains: ['northwind.aglyn.app'] }
+
+  it('holds the email lure published as a page, for a young workspace', () => {
+    const verdict = screenHostedPage({
+      nodes: page(
+        text("Welcome as a seller! There's just one final step before your seller account is ready to use."),
+        text('Visit the official seller registration page: https://vo.la/SeaKAke'),
+      ),
+      ...SHOP,
+    })
+    expect(verdict.signals).toEqual([
+      {
+        code: 'offsite-action-page',
+        action: 'a shortened link',
+        lure: 'one final step',
+        host: 'vo.la',
+      },
+    ])
+    expect(signalsThatHold(verdict.signals, { ageDays: 2 })).toHaveLength(1)
+    expect(signalsThatHold(verdict.signals, { ageDays: 400 })).toEqual([])
+  })
+
+  it('passes a page with a shortened link to a sale and no account wording', () => {
+    expect(
+      codes(page(text('Our winter sale is on.'), button('Shop the sale', 'https://bit.ly/winter-candles')), SHOP),
+    ).toEqual([])
   })
 })

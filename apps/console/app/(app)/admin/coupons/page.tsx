@@ -34,7 +34,13 @@ import {
   ListQueryNotices,
   listQueryRefusals,
 } from '@aglyn/shared-ui-jsx/components/list-query-notices.component'
-import { ListTable } from '@aglyn/shared-ui-jsx/components/list-table.component'
+import {
+  ListRowActions,
+  ListTable,
+  listActionsColumn,
+} from '@aglyn/shared-ui-jsx/components/list-table.component'
+import type { RowActionsMenuItem } from '@aglyn/shared-ui-jsx/components/row-actions-menu.component'
+import { mdiToggleSwitchOffOutline, mdiToggleSwitchOutline } from '@aglyn/shared-data-mdi'
 import { listFilterGridColumns } from '@aglyn/shared-ui-jsx/const/list-grid-filter'
 import { useListGridFilter } from '@aglyn/shared-ui-jsx/hooks/use-list-grid-filter'
 import { useListColumnSort } from '@aglyn/shared-ui-jsx/hooks/use-list-column-sort'
@@ -418,6 +424,44 @@ const AdminCoupons: NextPageWithLayout<Record<string, never>> = () => {
         ? `$${row.amountOffUsd} off`
         : '—'
 
+  /** A coupon's ⋮ menu: the flip for each of its promotion codes. */
+  const couponRowActions = useCallback(
+    (row: CouponListRow): RowActionsMenuItem[] =>
+      row.codes.length === 0
+        ? [
+            {
+              key: 'no-codes',
+              label: 'Activate or deactivate a code',
+              icon: { path: mdiToggleSwitchOutline.path },
+              disabled: true,
+              disabledReason: 'This coupon has no promotion codes',
+            },
+          ]
+        : row.codes.map((code) => ({
+            key: code.id,
+            label: `${code.active ? 'Deactivate' : 'Activate'} ${code.code}`,
+            icon: {
+              path: code.active
+                ? mdiToggleSwitchOffOutline.path
+                : mdiToggleSwitchOutline.path,
+            },
+            destructive: code.active,
+            disabled: busy,
+            onClick: () =>
+              openToggle({
+                id: code.id,
+                code: code.code,
+                activate: !code.active,
+                percentOff: row.percentOff,
+                amountOffUsd: row.amountOffUsd,
+                duration: row.duration,
+                durationInMonths: row.durationInMonths,
+                appliesTo: row.appliesTo ?? null,
+              }),
+          })),
+    [busy, openToggle],
+  )
+
   const couponColumns = useMemo(() => listFilterGridColumns([
     {
       field: 'name',
@@ -517,28 +561,6 @@ const AdminCoupons: NextPageWithLayout<Record<string, never>> = () => {
                   label={code.code}
                   color={code.active ? 'default' : 'error'}
                 />
-                {/* An inactive code is not merely a badge: checkout looks
-                    codes up with `active=true`, so a customer typing it is
-                    told it is not recognized. */}
-                <Button
-                  size="small"
-                  color={code.active ? 'error' : 'primary'}
-                  disabled={busy}
-                  onClick={() =>
-                    openToggle({
-                      id: code.id,
-                      code: code.code,
-                      activate: !code.active,
-                      percentOff: row.percentOff,
-                      amountOffUsd: row.amountOffUsd,
-                      duration: row.duration,
-                      durationInMonths: row.durationInMonths,
-                      appliesTo: row.appliesTo ?? null,
-                    })
-                  }
-                >
-                  {code.active ? 'Deactivate' : 'Activate'}
-                </Button>
               </Stack>
             ))}
           </Stack>
@@ -566,11 +588,23 @@ const AdminCoupons: NextPageWithLayout<Record<string, never>> = () => {
         />
       ),
     },
+    /*
+     * A coupon has no editor, so its row opens nothing. Its ⋮ menu holds one
+     * Activate or Deactivate per promotion code. An inactive code is not
+     * merely a badge: checkout looks codes up with `active=true`, so a
+     * customer typing it is told it is not recognized.
+     */
+    listActionsColumn(
+      (row: CouponListRow) => (
+        <ListRowActions label={row.name ?? row.id} items={couponRowActions(row)} />
+      ),
+      { width: 64 },
+    ),
   ] as GridColDef<CouponListRow>[] as GridColDef[],
   COUPON_FILTER_FIELDS,
   COUPON_FILTER_OPTIONS,
   COUPON_FILTER_HEADERS),
-  [busy, openToggle])
+  [couponRowActions])
 
   return (
     <DashboardLayout

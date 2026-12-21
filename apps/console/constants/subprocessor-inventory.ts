@@ -317,6 +317,23 @@ const DECLARED_EGRESS_HOSTS: Record<string, EgressHost> = {
       "Nothing personal: a request for an already-published public page of a customer site, made by the platform itself — the site's host name, the page path, the probe header and the bypass secret. No visitor, member or customer record.",
   },
 
+  // MARK – Public DNS and registry lookups (domain transfer preflight)
+
+  'data.iana.org': {
+    disposition: 'not-a-subprocessor',
+    reason:
+      "IANA's public RDAP bootstrap file. The domain transfer preflight (`libs/plugins/domains/src/lib/server/transfer-preflight.ts`) reads it once per instance to learn which registry answers RDAP for a domain's ending, before a transfer is charged.",
+    dataReceived:
+      'Nothing personal: a plain GET for one static, public JSON file. No domain name, workspace, member or visitor record is sent.',
+  },
+  'cloudflare-dns.com': {
+    disposition: 'not-a-subprocessor',
+    reason:
+      "Cloudflare's public DNS-over-HTTPS resolver. The domain transfer preflight asks it whether the domain a workspace wants to move here is DNSSEC-signed (its DS records), so a transfer the registrar would refuse is stopped before the card is held.",
+    dataReceived:
+      'Nothing personal: the public domain name being transferred and the DNS record type asked for, the same query any resolver sees. No workspace, member, contact or visitor record.',
+  },
+
   // MARK – Apple Push Notification service
 
   'api.push.apple.com': {
@@ -836,6 +853,12 @@ const DECLARED_EGRESS_HOSTS: Record<string, EgressHost> = {
   // one is here so the sweep stays exhaustive: an unexplained host is the
   // failure state, and "obviously fine" is what was said about Linear.
 
+  'woocommerce.com': {
+    disposition: 'no-request',
+    reason:
+      "The plugin URL in the WooCommerce system status a store's /wp-json answers to a linked store app (AGL-4265, libs/plugins/commerce/src/lib/server/woo/woo-system.ts), the value a real WooCommerce install reports for itself. A string in a JSON answer, never fetched.",
+    dataReceived: 'Nothing. No request is made.',
+  },
   'www.w3.org': {
     disposition: 'no-request',
     reason:
@@ -861,6 +884,12 @@ const DECLARED_EGRESS_HOSTS: Record<string, EgressHost> = {
       "Release tooling, not the product. `tools/scripts/native-release.mjs` (AGL-3800) asks IAM Credentials for a short-lived access token by impersonating the Play publisher service account, so the release needs no key file. It runs only when a team member runs a release.",
     dataReceived:
       "The releasing team member's own Google credential and the publisher service account's name and scope. No customer, member or visitor record.",
+  },
+  'developer.apple.com': {
+    disposition: 'no-request',
+    reason:
+      "A link in Apple's required Tap to Pay on iPhone disclaimer (`https://developer.apple.com/tap-to-pay/regions/`) in the launch email's footer (`libs/shared/util/email/src/lib/tap-to-pay-launch-emails.ts`, AGL-4061). Printed text a reader may follow; our code never requests it.",
+    dataReceived: 'Nothing from us. A recipient who opens the link visits Apple directly.',
   },
   'www.apple.com': {
     disposition: 'no-request',

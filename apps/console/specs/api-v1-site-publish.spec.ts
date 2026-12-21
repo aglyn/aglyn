@@ -55,7 +55,7 @@
 
 const mockDocs = new Map<string, Record<string, unknown>>()
 let mockOrg: Record<string, unknown> = {
-  plan: 'business',
+  plan: 'pro',
   hosts: { 'host-1': true },
 }
 let mockScopes: string[] = ['sites:read', 'sites:publish']
@@ -140,6 +140,12 @@ jest.mock('@aglyn/tenant-data-admin', () => {
   }
 })
 
+// The site router's own lock verdict (AGL-4235) reads the lock module
+// directly; no site here is locked, as the pipeline's double above says.
+jest.mock('../../../libs/tenant/data/admin/src/lib/server/lockdown', () => ({
+  lockdownRefusal: async () => null,
+}))
+
 jest.mock('@aglyn/aglyn/server', () => ({
   __esModule: true,
   ...jest.requireActual('../../../libs/aglyn/src/lib/app-utils/plan-entitlements'),
@@ -188,7 +194,7 @@ const publish = (hostId = 'host-1') =>
 
 beforeEach(() => {
   mockDocs.clear()
-  mockOrg = { plan: 'business', hosts: { 'host-1': true } }
+  mockOrg = { plan: 'pro', hosts: { 'host-1': true } }
   mockScopes = ['sites:read', 'sites:publish']
   mockRateCalls = []
   mockRateRefuse = new Set()

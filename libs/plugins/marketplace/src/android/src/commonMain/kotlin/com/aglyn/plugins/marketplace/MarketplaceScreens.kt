@@ -38,6 +38,7 @@ import kotlinx.coroutines.launch
 import com.aglyn.contracts.Contracts
 import com.aglyn.contracts.InstallTarget
 import com.aglyn.core.FirestoreOrder
+import com.aglyn.core.ConsoleApiError
 import com.aglyn.core.FirestoreQuery
 import com.aglyn.core.Live
 import com.aglyn.core.mediaPreviewUrl
@@ -110,6 +111,8 @@ private sealed interface ListingDialog {
   data object Report : ListingDialog
   /** Reporting someone else's review: its reviewer's uid and name. */
   data class ReportReview(val uid: String, val name: String) : ListingDialog
+  /** The update review of a copied listing (AGL-1018), before anything is written. */
+  data object UpdateReview : ListingDialog
 }
 
 /** The marketplace's sections, as the console's hub tabs them. */
@@ -134,9 +137,10 @@ internal fun SectionTabs(context: NativePluginContext, current: String) {
  * reviews and install.
  */
 @Composable
-fun BrowseScreen(context: NativePluginContext, initialListingId: String? = null) {
+fun BrowseScreen(context: NativePluginContext, initialListingId: String? = null, publisher: PublisherProfile? = null) {
   val scope = rememberCoroutineScope()
-  val model = remember(context.orgId, context.firestore) { BrowseModel(context.orgId, context.firestore, scope) }
+  // A publisher's page (AGL-4305): their card in place of the sections, and only what they have shared.
+  val model = remember(context.orgId, context.firestore, publisher?.id) { BrowseModel(context.orgId, context.firestore, scope, publisher?.id) }
   LaunchedEffect(model) { model.reload() }
   // A card's Install opens its listing with the listing's own Install asked straight away.
   var installFor by remember { mutableStateOf<String?>(null) }
@@ -147,9 +151,9 @@ fun BrowseScreen(context: NativePluginContext, initialListingId: String? = null)
       val listState = rememberLazyListState()
       LoadMoreEffect(listState, model.hasMore, onLoadMore = model::loadMore)
       Column(Modifier.fillMaxSize()) {
-        ListHeader("Marketplace")
+        ListHeader(publisher?.title ?: "Marketplace")
         Column(Modifier.padding(horizontal = space(2f)), verticalArrangement = Arrangement.spacedBy(space(1f))) {
-          SectionTabs(context, MARKETPLACE_BROWSE_SCREEN)
+          if (publisher != null) PublisherCard(context, publisher) else SectionTabs(context, MARKETPLACE_BROWSE_SCREEN)
           com.aglyn.ui.ListToolbar(
             model.search, model::type, placeholder = "Search the marketplace", tag = "marketplace",
             sorts = BrowseSort.entries.map { com.aglyn.ui.SortOption(it.name, it.label) },
@@ -170,7 +174,7 @@ fun BrowseScreen(context: NativePluginContext, initialListingId: String? = null)
               EmptyState("Nothing matches", body = "Try another search or category.", icon = AglynIcons.named("storefront"))
             } else {
               LazyColumn(Modifier.fillMaxSize().testTag("listings"), state = listState) {
-                if (model.search.isBlank() && model.category == null) {
+                if (publisher == null && model.search.isBlank() && model.category == null) {
                   item(key = "home") {
                     MarketplaceHome(context.firestore, context.orgId, context.api.origin, onOpen = onSelect, onInstall = { id -> installFor = id; onSelect(id) })
                   }
@@ -260,6 +264,16 @@ private fun ListingDetail(context: NativePluginContext, listingId: String, start
         },
       )
       val mine = listing.profileId != null && listing.profileId == orgId
+      // This site's copy of a component or layout listing, and the site itself for a theme, whose copy is the site's theme.
+      val copies by remember(hostId, listingId, context.firestore) {
+        if (hostId != null && (listing.artifactType == "component" || listing.artifactType == "layout")) {
+          context.firestore.observe(FirestoreQuery("hosts/$hostId/components", filters = listOf(com.aglyn.core.FirestoreFilter("marketplace.listingId", com.aglyn.core.FilterOp.EQ, listingId)), limit = 10))
+        } else kotlinx.coroutines.flow.flowOf(Live.Ready(emptyList()))
+      }.collectAsState(Live.Loading)
+      val site by remember(hostId, context.firestore) {
+        if (hostId != null) context.firestore.observeDoc("hosts/$hostId") else kotlinx.coroutines.flow.flowOf(Live.Ready(null))
+      }.collectAsState(Live.Loading)
+      val copy = copyInstall(listing, (copies as? Live.Ready)?.value, (site as? Live.Ready)?.value?.data)
       val held = rememberMemberPermissions(context)
       LaunchedEffect(startInstall, listing.id, pinsPhase) {
         if (!startInstall || pinsPhase == "loading") return@LaunchedEffect
@@ -269,8 +283,8 @@ private fun ListingDetail(context: NativePluginContext, listingId: String, start
           dialog = ListingDialog.Install(if (InstallTarget.HOST in targets) InstallTarget.HOST else targets.firstOrNull())
         }
       }
-      ListingBody(context, listing, plugin, state, pinsPhase, mine, runner, api) { dialog = it }
-      ListingDialogs(context, listing, dialog, state, api, runner) { dialog = null }
+      ListingBody(context, listing, value.value?.data, plugin, state, pinsPhase, mine, runner, api, copy) { dialog = it }
+      ListingDialogs(context, listing, dialog, state, api, runner, reopen = { dialog = it }) { dialog = null }
     }
   }
 }
@@ -279,6 +293,8 @@ private fun ListingDetail(context: NativePluginContext, listingId: String, start
 private fun ListingBody(
   context: NativePluginContext,
   listing: ListingRow,
+  /** The listing document's fields, which the publisher's Verified card reads. */
+  document: Map<String, Any?>?,
   plugin: Boolean,
   state: PluginInstallState,
   /** "loading", "error" or "ready": whether the pins have answered (AGL-4047). */
@@ -286,6 +302,8 @@ private fun ListingBody(
   mine: Boolean,
   runner: ActionRunner,
   api: MarketplaceApi,
+  /** This site's copy of a component, layout or theme listing, and how it stands against the listing (AGL-1018). */
+  copy: Pair<String, String?>?,
   open: (ListingDialog) -> Unit,
 ) {
   var versions by remember(listing.id) { mutableStateOf<List<ListingVersion>?>(null) }
@@ -422,6 +440,9 @@ private fun ListingBody(
               Text(if (state.scope == InstallTarget.ORG) "Remove from the workspace" else "Remove from this site")
             }
           }
+          // A store build takes no payment to Aglyn (the owner's decision of 2026-11-19): a paid listing says it is paid
+          // (its chip) and shows the store line where Buy would be.
+          buying && !com.aglyn.core.StoreBilling.buying -> com.aglyn.ui.StoreBillingLine()
           buying -> {
             Button(
               onClick = {
@@ -434,6 +455,14 @@ private fun ListingBody(
               Icon(AglynIcons.named("shopping_bag"), contentDescription = null)
               Text(buyLabel(listing.priceUsd, heldElsewhere), Modifier.padding(start = space(1f)))
             }
+          }
+          copy != null -> {
+            // A copy the site may have edited is never re-installed over: pressing this reviews the update and writes nothing.
+            Button(
+              onClick = { open(ListingDialog.UpdateReview) },
+              enabled = installable && !runner.busy && copy.first != "current",
+              modifier = Modifier.testTag("listing-update-review"),
+            ) { Text(copyInstallLabel(copy.first, copy.second, offered)) }
           }
           else -> {
             Button(
@@ -452,7 +481,7 @@ private fun ListingBody(
           }
         }
       }
-      if (pinsPhase == "ready" && buying) {
+      if (pinsPhase == "ready" && buying && com.aglyn.core.StoreBilling.buying) {
         when {
           buyBlocked -> NoticeBanner(publisherMemberBuyReason((publisher as? Live.Ready)?.value?.string("displayName") ?: handle), StatusTone.NEUTRAL)
           !canBuy -> NoticeBanner(if (context.orgId == null) "Open one of your workspaces to buy this." else permissionRefusalText(buyKey), StatusTone.NEUTRAL)
@@ -470,7 +499,21 @@ private fun ListingBody(
       StatTile("Installs", (listing.activeInstalls ?: listing.installCount).toString(), Modifier.weight(1f), "${listing.installCount} all time")
     }
     // The publisher's OAuth app for each connection the plugin declares (AGL-4196), for the listing's own workspace only.
+    if (mine && plugin && document != null) ListingVerificationCard(context, listing.id, document)
     if (mine && plugin) ListingConnectionCredentialsCards(context, listing.id)
+    // The listing's Publisher card: their name, linked to their page (AGL-869), and their handle.
+    listing.profileId?.let { profileId ->
+      val profile = (publisher as? Live.Ready)?.value?.let { PublisherProfile.from(it.id, it.data) }
+      SectionCard("Publisher") {
+        AglynListItem(
+          title = profile?.displayName ?: profile?.handle?.let { "@$it" } ?: "…",
+          supporting = profile?.handle?.let { "@$it" },
+          icon = AglynIcons.named("account_box"),
+          onClick = { context.navigate(MARKETPLACE_PUBLISHER_SCREEN, mapOf("publisher" to (profile?.handle ?: profileId))) },
+          modifier = Modifier.testTag("listing-publisher"),
+        )
+      }
+    }
     if (listing.description.isNotBlank()) SectionCard("About") { Text(listing.description) }
     listing.readme?.let { readme -> SectionCard("Read me") { Text(readme.take(4000), style = MaterialTheme.typography.bodyMedium) } }
     SectionCard("Versions") {
@@ -530,11 +573,14 @@ private fun ListingDialogs(
   state: PluginInstallState,
   api: MarketplaceApi,
   runner: ActionRunner,
+  /** Opens another dialog in this one's place: the update review, when the install route refuses an edited copy. */
+  reopen: (ListingDialog) -> Unit,
   close: () -> Unit,
 ) {
   val hostId = context.hostId
   when (dialog) {
     null -> Unit
+    ListingDialog.UpdateReview -> ArtifactUpdateDialog(context, listing, runner, installCopy = { reopen(ListingDialog.Install(InstallTarget.HOST)) }, close = close)
     is ListingDialog.Install -> {
       // "Install to" (AGL-4047): a workspace plugin install runs on every site, or on every site but some, as the console's
       // listing offers it. A site added later gets it either way.
@@ -566,9 +612,16 @@ private fun ListingDialogs(
         onDismiss = { runner.error = null; close() },
         onConfirm = {
           if (hostId == null) return@ActionDialog
-          runner.run(onDone = close) {
-            val outcome = api.install(listing, hostId, dialog.scope, if (choosing) except else emptyList())
-            runner.notice = outcome.message + (outcome.warning?.let { " $it" } ?: "")
+          runner.run {
+            try {
+              val outcome = api.install(listing, hostId, dialog.scope, if (choosing) except else emptyList())
+              runner.notice = outcome.message + (outcome.warning?.let { " $it" } ?: "")
+              close()
+            } catch (error: ConsoleApiError) {
+              // The site's copy was edited: hand it to the review rather than re-installing over it (AGL-1034).
+              if ((error.body as? kotlinx.serialization.json.JsonObject)?.get("diverged")?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content } == "true") reopen(ListingDialog.UpdateReview)
+              else throw error
+            }
           }
         },
         content = if (choosing) ({
@@ -821,4 +874,100 @@ private fun ReportDialog(label: String, noun: String, reviewUid: String?, listin
   ) {
     OutlinedTextField(reason, { reason = it.take(MAX_REPORT_REASON_LENGTH) }, label = { Text("Reason") }, minLines = 3, modifier = Modifier.fillMaxWidth().testTag("report-reason"))
   }
+}
+
+/**
+ * A copied listing's install on this site, as the console's listing page reads it: the component or layout copy stamped with
+ * the listing, or the site's theme when the site runs this listing's theme; null for anything else, or none.
+ */
+internal fun copyInstall(listing: ListingRow, copies: List<com.aglyn.core.FirestoreDoc>?, site: Map<String, Any?>?): Pair<String, String?>? {
+  val installed: Map<String, Any?> = when (listing.artifactType) {
+    "component", "layout" -> copies?.firstOrNull { it.data["deletedAt"] == null }?.data ?: return null
+    "theme" -> {
+      val stamp = site?.get("themeInstalledFrom") as? Map<*, *> ?: return null
+      if (stamp["listingId"] != listing.id) return null
+      mapOf("installedFrom" to stamp)
+    }
+    else -> return null
+  }
+  return copyUpdateState(installed, listing.latestVersion, listing.artifactType)
+}
+
+/**
+ * `/marketplace/publisher/{handle}`, the console's `PublisherProfilePage` (AGL-4305): the publisher found by handle (or,
+ * for an old link, by profile id), a renamed handle followed to its new one, then their card over the browse grid
+ * filtered to what they have shared. A workspace with no site is told to add one, as the console does.
+ */
+@Composable
+fun PublisherScreen(context: NativePluginContext, segment: String) {
+  var current by remember(segment) { mutableStateOf(segment) }
+  val wanted = current.ifEmpty { "-missing-" }
+  val byHandle by remember(wanted, context.firestore) {
+    context.firestore.observe(FirestoreQuery("publisherProfiles", filters = listOf(com.aglyn.core.FirestoreFilter("handle", com.aglyn.core.FilterOp.EQ, wanted)), limit = 1))
+  }.collectAsState(Live.Loading)
+  val byId by remember(wanted, context.firestore) { context.firestore.observeDoc("publisherProfiles/$wanted") }.collectAsState(Live.Loading)
+  val tombstone by remember(wanted, context.firestore) { context.firestore.observeDoc("publisherHandles/$wanted") }.collectAsState(Live.Loading)
+  val profile = (byHandle as? Live.Ready)?.value?.firstOrNull()?.let { PublisherProfile.from(it.id, it.data) }
+    ?: (byId as? Live.Ready)?.value?.let { PublisherProfile.from(it.id, it.data) }
+  val answered = byHandle !is Live.Loading && byId !is Live.Loading && tombstone !is Live.Loading
+  // A handle that moved: its tombstone names the new one, and the page follows it.
+  val movedTo = if (answered && profile == null) (tombstone as? Live.Ready)?.value?.string("movedTo").orEmpty() else ""
+  LaunchedEffect(movedTo) { if (movedTo.isNotEmpty() && movedTo != current) current = movedTo }
+  // The console's acting site: the open one, else any of the workspace's.
+  val sites = if (context.hostId != null) null else (rememberWorkspaceSites(context) as? Live.Ready)?.value
+  val shown = profile ?: PublisherProfile.from("", emptyMap())
+  when {
+    !answered && profile == null -> com.aglyn.ui.SkeletonList(rows = 6)
+    sites != null && sites.isEmpty() -> Column(Modifier.fillMaxSize().padding(horizontal = space(2f)), verticalArrangement = Arrangement.spacedBy(space(1f))) {
+      ListHeader(shown.title)
+      PublisherCard(context, shown)
+      NoticeBanner("Add a site to your organization to browse and install marketplace items.", StatusTone.INFO)
+    }
+    else -> BrowseScreen(context, publisher = shown)
+  }
+}
+
+/** The publisher's card: logo (or initial), `@handle`, bio (or the console's line), and their contact links. */
+@Composable
+fun PublisherCard(context: NativePluginContext, profile: PublisherProfile) {
+  val uri = androidx.compose.ui.platform.LocalUriHandler.current
+  Row(Modifier.fillMaxWidth().testTag("publisher-card"), horizontalArrangement = Arrangement.spacedBy(space(2f))) {
+    androidx.compose.foundation.layout.Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+      if (profile.avatarUrl != null) {
+        MediaThumb(mediaPreviewUrl(profile.avatarUrl, context.api.origin, null, 128), contentDescription = null, icon = "account_box", modifier = Modifier.size(64.dp))
+      } else {
+        Text(profile.title.take(1).uppercase(), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+    }
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space(0.5f))) {
+      profile.handle?.let { Text("@$it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+      if (profile.bio != null) {
+        Text(profile.bio, style = MaterialTheme.typography.bodyMedium)
+      } else {
+        Text("Everything this publisher has shared to the marketplace.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      if (profile.supportEmail != null || profile.links.isNotEmpty()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(space(0.5f))) {
+          profile.supportEmail?.let { email ->
+            androidx.compose.material3.IconButton(onClick = { uri.openUri("mailto:$email") }) {
+              Icon(AglynIcons.named("mail"), contentDescription = "Email support at $email")
+            }
+          }
+          for (link in profile.links) {
+            androidx.compose.material3.IconButton(onClick = { uri.openUri(link.url) }, modifier = Modifier.testTag("publisher-link-${link.key}")) {
+              Icon(AglynIcons.named(publisherLinkIcon(link.key)), contentDescription = link.label)
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+private fun publisherLinkIcon(key: String): String = when (key) {
+  "website" -> "language"
+  "supportUrl" -> "support"
+  "githubUrl" -> "code"
+  "xUrl" -> "alternate_email"
+  else -> "link"
 }

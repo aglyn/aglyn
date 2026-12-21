@@ -31,7 +31,7 @@ import {
 } from '../model/ai-site-store-pages'
 import { aiModelForStep } from '../providers/routing'
 import { aiOriginJobId } from './ai-job-draft-ids'
-import { writeAiDraft, writeAiDraftScreenSeo } from './ai-job-drafts'
+import { aiJobContentActor, writeAiDraft, writeAiDraftScreenSeo } from './ai-job-drafts'
 import { aiUnspentOutcome } from './ai-job-generation'
 import { aiPluginDraftAdmissionRefusal } from './ai-job-plugin-drafts'
 import type { AiJobStepContext, AiJobStepOutcome, AiJobStepRunner } from './ai-job-text-step'
@@ -143,6 +143,7 @@ export function createAiSiteStorePagesRunner(deps: AiSiteStorePagesRunnerDeps = 
         hostId,
         id,
         uid: job.createdBy,
+        actor: aiJobContentActor(job),
         org: context.org ?? null,
         name: definition.title,
         slug: page.slug,
@@ -158,7 +159,7 @@ export function createAiSiteStorePagesRunner(deps: AiSiteStorePagesRunnerDeps = 
         refusal = draft.error
         break
       }
-      await writeSeo(firestore, { hostId, id, seo: definition.seo, now })
+      await writeSeo(firestore, { hostId, id, seo: definition.seo, actor: aiJobContentActor(job), now })
       outputs.push({
         resource: 'screen',
         id,

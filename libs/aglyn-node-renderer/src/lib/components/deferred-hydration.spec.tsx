@@ -209,6 +209,51 @@ describe('a static subtree far from the viewport', () => {
   })
 })
 
+describe('releasing a subtree the visitor nears', () => {
+  // A release renders a whole section on the client. Run inside the
+  // observer's callback, a store page's product grid made it one long task
+  // per section and froze the scroll; it is a transition now, rendered by
+  // the scheduler in slices after the callback has returned.
+  it('does not render inside the observer callback or its microtasks', async () => {
+    await load(site)
+    const io = FakeIntersectionObserver.instances[0]
+    const actEnvironment = (globalThis as any).IS_REACT_ACT_ENVIRONMENT
+    // Outside `act`, so React schedules the update the way a browser would.
+    ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = false
+    try {
+      io.enter(section()!)
+      // A synchronous update (an external store's) is flushed by now.
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(text()?.dataset['live']).toBeUndefined()
+
+      // The scheduler's tasks run on later turns of the event loop.
+      for (let turn = 0; turn < 50 && !text()?.dataset['live']; turn++) {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      }
+    } finally {
+      ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = actEnvironment
+    }
+    expect(text()?.textContent).toBe('Every page, one place')
+    expect(text()?.dataset['live']).toBe('yes')
+    expect(recoverable).toEqual([])
+  })
+
+  it('still renders when the observer fired before the leaf was listening', async () => {
+    // The hold is taken during the hydration render; the observer can report
+    // the section near before the leaf's effect has subscribed.
+    const NativeObserver = FakeIntersectionObserver
+    ;(globalThis as any).IntersectionObserver = class extends NativeObserver {
+      override observe(element: Element): void {
+        super.observe(element)
+        queueMicrotask(() => this.enter(element))
+      }
+    }
+    await load(site)
+    expect(text()?.dataset['live']).toBe('yes')
+  })
+})
+
 describe('where it never holds', () => {
   it('a tree that did not ask — the editor canvas and the previews', async () => {
     await load(() => <TreeRoot node={PAGE() as never} />)

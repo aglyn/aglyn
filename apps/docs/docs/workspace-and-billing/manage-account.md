@@ -140,7 +140,7 @@ account unable to sign in at all.
 ### Product updates {#product-updates}
 
 The **Product updates** card under the addresses is the switch for whether we may email
-you about product updates; turn it on or off at any time, and receipts, invites and
+you product updates and marketing offers; turn it on or off at any time, and receipts, invites and
 security alerts keep arriving either way. Your answer is stored with the date and the
 wording you agreed to, and if you unsubscribed from an email the card says so. See
 [Product updates](signing-in-and-sessions.md#product-updates) for the other places the

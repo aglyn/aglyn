@@ -82,7 +82,8 @@ import {
   type ListPageSort,
   sortListRows,
 } from '@aglyn/shared-util-tools/list-query/list-column-sort'
-import { collection, doc, limit, query, updateDoc } from 'firebase/firestore'
+import { updateContentDoc } from '@aglyn/tenant-feature-instance/hooks/helpers/content-write-actor'
+import { collection, doc, limit, query } from 'firebase/firestore'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
@@ -424,7 +425,7 @@ function OrgEmailTemplatesTable(props: { mount: EmailOrgMount }) {
       .then(() => true)
       .catch(() => false)
     if (!confirmed) return
-    await updateDoc(
+    await updateContentDoc(
       doc(firestore, 'hosts', row['hostId'], 'screens', row['screenId']),
       emailTemplateSoftDelete(),
     )

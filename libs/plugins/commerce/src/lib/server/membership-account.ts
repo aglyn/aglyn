@@ -20,7 +20,7 @@ import { memberNameSearchFields, memberSearchTokens } from './member-name-search
 import * as Aglyn from '@aglyn/aglyn/server'
 import * as CommerceModel from '../model'
 import { firebaseAdmin } from '@aglyn/tenant-data-admin'
-import { mintDownloadToken } from './download'
+import { digitalDownloadLinks } from './download'
 import { requireActiveMember } from './membership'
 
 export interface AccountOrderView {
@@ -151,14 +151,44 @@ export const membershipAccountHandler: PluginApiHandler = async (req, res) => {
       .sort((a, b) => b.createdAtMs - a.createdAtMs)
 
     // Digital downloads (AGL-302): tokened links for digital lines on
-    // paid orders; files resolve to the product's current list.
+    // paid orders; files resolve to the product's current list, ONE LINK PER
+    // FILE (AGL-4277). `url` stays the first file's link for a page that was
+    // loaded before `files` existed.
     const downloads: Array<{
       orderId: string
       productId: string
       productName: string
       url: string
+      files: Array<{ fileName: string; url: string }>
       licenseKeys?: string[]
     }> = []
+    const digitalProductIds = [
+      ...new Set(
+        ordersSnapshot.docs.flatMap((docSnapshot) =>
+          (
+            CommerceModel.liftLegacyOrder(docSnapshot.data() as any)
+              .lineItems ?? []
+          )
+            .filter((line) => line.productType === 'digital' && line.productId)
+            .map((line) => line.productId),
+        ),
+      ),
+    ]
+    const digitalFilesByProduct = new Map(
+      await Promise.all(
+        digitalProductIds.map(async (productId) => {
+          const snapshot = await hostRef
+            .collection('products')
+            .doc(productId)
+            .get()
+          return [
+            productId,
+            CommerceModel.liftLegacyProduct((snapshot.data() ?? {}) as never)
+              .digitalFiles ?? [],
+          ] as const
+        }),
+      ),
+    )
     for (const docSnapshot of ordersSnapshot.docs) {
       const order = CommerceModel.liftLegacyOrder(docSnapshot.data() as any)
       if (!CommerceModel.orderEntitlesProduct(order, 'any')) continue
@@ -175,6 +205,13 @@ export const membershipAccountHandler: PluginApiHandler = async (req, res) => {
         // exactly why it is retired from the pool rather than reissued — so
         // removing it from the account page is the only withdrawal available.
         if (!CommerceModel.orderEntitlesProduct(order, line.productId)) continue
+        const links = digitalDownloadLinks({
+          origin: '',
+          hostId,
+          orderId: docSnapshot.id,
+          productId: line.productId,
+          files: digitalFilesByProduct.get(line.productId),
+        })
         downloads.push({
           orderId: docSnapshot.id,
           productId: line.productId,
@@ -182,11 +219,11 @@ export const membershipAccountHandler: PluginApiHandler = async (req, res) => {
           ...(orderKeys[line.productId]?.length
             ? { licenseKeys: orderKeys[line.productId] }
             : {}),
-          url:
-            `/api/commerce/download?hostId=${encodeURIComponent(hostId)}` +
-            `&orderId=${encodeURIComponent(docSnapshot.id)}` +
-            `&productId=${encodeURIComponent(line.productId)}` +
-            `&token=${mintDownloadToken(hostId, docSnapshot.id)}`,
+          url: links[0].url,
+          files: links.map((link) => ({
+            fileName: link.fileName,
+            url: link.url,
+          })),
         })
       }
     }

@@ -268,7 +268,7 @@ describe('a created screen serves nothing until somebody publishes it', () => {
       publisher.indexOf('export async function syncScreenRouteEntries('),
     )
     expect(publish).toContain('[`screens.${screenId}`]: path')
-    expect(publish).toContain('{ slug, publishedAt: Timestamp.now() }')
+    expect(publish).toContain('{ slug, publishedAt: Timestamp.now(),')
 
     documents.set('hosts/host-1', {
       ...documents.get('hosts/host-1'),

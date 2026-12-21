@@ -209,6 +209,44 @@ export const CORE_OPERATOR_ALERTS: readonly OperatorAlertDefinition[] = [
     notificationType: 'system.abuseReportUrgent',
   },
   {
+    // The account screen's hold (AGL-4267): a new workspace whose name is a
+    // brand or a typosquat of one, or whose account signed in from a
+    // known-bad or banned network. Same lever, same review as a page hold.
+    type: 'security.accountSecurityHold',
+    label: 'Automatic security hold from the account screen',
+    description:
+      'The account screen judged a new workspace (a brand or typosquat name with a second signal, or a sign-in from a known-bad or banned network) and locked the workspace, its sites and the owner account as security, without emailing the owner. Confirm it on Staff → Abuse reports, then re-place it as abuse on Staff → Lockdown, or lift it there if it is a false positive.',
+    tier: 'must',
+    category: 'security',
+    title: 'Security hold placed on {{orgName}}',
+    body:
+      'The account screen held {{orgName}} ({{orgId}}): {{signal}} Locked as security, pending your review: {{locks}}. The abuse row is {{reference}}. Lift the hold, or re-place it as abuse, on Staff → Lockdown (/admin/lockdown).',
+    link: '/admin/abuse-reports?report={{reviewId}}',
+    delivery: 'immediate',
+    dedupeWindowMinutes: DAY,
+    defaultEnabled: true,
+    notificationType: 'system.abuseReportUrgent',
+  },
+  {
+    // A new workspace the account screen wants a person to look at, but
+    // not enough to lock a stranger out on (AGL-4267). Its row is filed as
+    // high, not urgent, so it rides the generic operator alert at the tier's
+    // level rather than the urgent-abuse notification.
+    type: 'security.accountScreenReview',
+    label: 'New workspace to review (account screen)',
+    description:
+      'The account screen found something on a new workspace worth a look but not enough to hold it: a brand name on its own, or two weaker signals (a hosting-provider IP, a throwaway-looking account, a name built from lure words). Nothing was locked. Review it on Staff → Abuse reports.',
+    tier: 'should',
+    category: 'security',
+    title: 'Review new workspace {{orgName}}',
+    body:
+      'The account screen flagged {{orgName}} ({{orgId}}) for review: {{signal}} Nothing was locked. The abuse row is {{reference}}.',
+    link: '/admin/abuse-reports?report={{reviewId}}',
+    delivery: 'immediate',
+    dedupeWindowMinutes: DAY,
+    defaultEnabled: true,
+  },
+  {
     type: 'security.paymentFraudHold',
     label: 'Automatic security hold for payment fraud',
     description:
@@ -300,6 +338,36 @@ export const CORE_OPERATOR_ALERTS: readonly OperatorAlertDefinition[] = [
     defaultEnabled: true,
   },
   {
+    type: 'billing.commitmentEndedEarly',
+    label: 'A 12-month plan ended before its term',
+    description:
+      'A yearly plan paid monthly ended with installments of its term still unpaid: the payments failed, were disputed, or the subscription was cancelled outside the console. Decide whether to collect, reinstate or release it.',
+    tier: 'must',
+    category: 'billing',
+    title: '12-month plan ended early',
+    body:
+      'Workspace {{orgName}} ({{orgId}}) was on {{plan}} at the yearly price paid monthly until {{termEndsOn}}. Its subscription {{subscriptionId}} ended on {{endedOn}} ({{reason}}) with {{paymentsLeft}} installment(s) of the term unpaid. The workspace is on Free now.',
+    link: '/admin/orgs/{{orgId}}',
+    delivery: 'immediate',
+    dedupeWindowMinutes: 30 * DAY,
+    defaultEnabled: true,
+  },
+  {
+    type: 'billing.commitmentCancelMoved',
+    label: 'A cancel made in Stripe was moved to the end of a 12-month term',
+    description:
+      'A yearly plan paid monthly was set to end at its next payment date from Stripe (the portal or the dashboard). The end was moved to the end of the 12-month term. To release the customer early, cancel the subscription now from the admin console.',
+    tier: 'should',
+    category: 'billing',
+    title: 'Cancel moved to the end of a 12-month term',
+    body:
+      'Subscription {{subscriptionId}} of workspace {{orgName}} ({{orgId}}) was set in Stripe to end at its next payment date. It is a 12-month commitment, so it now ends on {{termEndsOn}} instead.',
+    link: '/admin/orgs/{{orgId}}',
+    delivery: 'immediate',
+    dedupeWindowMinutes: DAY,
+    defaultEnabled: true,
+  },
+  {
     type: 'billing.usageNotReported',
     label: 'Metered usage not reported to Stripe',
     description:
@@ -312,6 +380,43 @@ export const CORE_OPERATOR_ALERTS: readonly OperatorAlertDefinition[] = [
     link: '/admin/orgs/{{orgId}}',
     delivery: 'immediate',
     dedupeWindowMinutes: 7 * DAY,
+    defaultEnabled: true,
+  },
+  {
+    // A Custom contract's usage billing reached its monthly ceiling
+    // (AGL-4233): usage stops billing and the hard caps return until the
+    // month turns. Should know: nothing is lost, but the customer is now
+    // being refused past their contract and the deal may want re-quoting.
+    type: 'billing.contractUsageCeiling',
+    label: 'Contract usage reached its monthly ceiling',
+    description:
+      'A Custom contract’s usage past its contracted amounts reached the monthly ceiling on automatic usage billing. Usage stops billing and the contract’s hard caps apply until next month. Raise the ceiling or re-quote the deal from the workspace’s staff page.',
+    tier: 'should',
+    category: 'billing',
+    title: 'Usage ceiling reached on {{orgName}} ({{month}})',
+    body:
+      'Workspace {{orgName}} ({{orgId}}) reached its {{ceiling}} monthly ceiling on usage billing for {{month}}. Usage past the contract is no longer billed and its hard caps apply until the month turns.',
+    link: '/admin/orgs/{{orgId}}',
+    delivery: 'immediate',
+    dedupeWindowMinutes: 31 * DAY,
+    defaultEnabled: true,
+  },
+  {
+    // A Custom contract's self-serve addition was held because the whole
+    // contract would fall under its quote floor (AGL-4233). Must know: a
+    // customer is waiting on staff for something they tried to buy.
+    type: 'billing.contractAdditionHeld',
+    label: 'Contract addition held for review',
+    description:
+      'A Custom contract’s customer tried to add capacity, and the contract with that addition would keep less than cost + 30% at full use. Nothing was charged or granted. Adjust the contract’s rates or bands, or re-quote, then let the customer know.',
+    tier: 'must',
+    category: 'billing',
+    title: 'Addition held on {{orgName}}',
+    body:
+      'Workspace {{orgName}} ({{orgId}}) tried to set {{kind}} to {{quantity}}. With it the contract keeps ${{netUsd}}/mo net of Stripe against ${{requiredNetUsd}} required, so it was held. Nothing was charged.',
+    link: '/admin/orgs/{{orgId}}',
+    delivery: 'immediate',
+    dedupeWindowMinutes: DAY,
     defaultEnabled: true,
   },
   {

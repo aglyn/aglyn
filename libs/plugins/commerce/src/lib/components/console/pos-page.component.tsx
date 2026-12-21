@@ -89,6 +89,7 @@ import {
   useConsoleWidgetSlot,
 } from '@aglyn/aglyn/app-utils/console-widget-slot-context'
 import { POS_ORDERS_ZONE } from './pos-zones'
+import { PosTaxNotice } from './pos/pos-tax-notice.component'
 import { isPosHardwareSkuId, posPlanPrompt } from '../../model/pos-hardware'
 
 /**
@@ -391,6 +392,24 @@ export function PosConsolePage({ hostId, basePath, permissions }: ConsolePluginP
   const userRef = useRef(user)
   userRef.current = user
   const uid = user?.uid ?? ''
+  // Asked again when the page comes back into view while the store has not
+  // decided sales tax (AGL-4061): the owner decides in Products → Taxes, and
+  // the notice goes away by itself on the way back.
+  const [contextRead, setContextRead] = useState(0)
+  // Undecided, or decided on something the register refuses (AGL-2145).
+  const taxNeedsDeciding = context?.taxDecided === false || Boolean(context?.taxRefusal)
+  useEffect(() => {
+    if (!taxNeedsDeciding || typeof document === 'undefined') return undefined
+    const reread = () => {
+      if (document.visibilityState === 'visible') setContextRead((count) => count + 1)
+    }
+    document.addEventListener('visibilitychange', reread)
+    window.addEventListener('focus', reread)
+    return () => {
+      document.removeEventListener('visibilitychange', reread)
+      window.removeEventListener('focus', reread)
+    }
+  }, [taxNeedsDeciding])
   useEffect(() => {
     const signedIn = userRef.current
     if (!signedIn) return
@@ -405,7 +424,7 @@ export function PosConsolePage({ hostId, basePath, permissions }: ConsolePluginP
     return () => {
       active = false
     }
-  }, [uid, hostId])
+  }, [uid, hostId, contextRead])
 
   /** The open sale, once the basket has been priced and payment started. */
   const [sale, setSale] = useState<PosSaleSummary | null>(null)
@@ -757,6 +776,32 @@ export function PosConsolePage({ hostId, basePath, permissions }: ConsolePluginP
   }, [display, mirrored, sale, itemsCents, discountCents, estimateCents, pendingTipCents])
 
   const registersHref = posRegistersSettingsHref(basePath)
+  /**
+   * Why this page cannot take a payment yet: no register on the plan. It is
+   * the register panel's own notice, and on a narrow screen that panel only
+   * opens from Cart, so a new store saw a page with no way forward until it
+   * opened Cart (AGL-4061). There it is also shown above the products.
+   */
+  const noRegisterNotice =
+    planReady && !posPlan.locked && usableRegisters.length === 0 ? (
+      registers.length > 0 ? (
+        <Typography variant="body2" color="warning.main">
+          {'Your registers exceed your plan — remove extras or upgrade in Billing to take payments.'}
+        </Typography>
+      ) : (
+        // A way there, not a path to follow by hand (AGL-3712).
+        <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
+          <Typography variant="body2" color="warning.main">
+            {'No POS register yet. Add one before taking payments.'}
+          </Typography>
+          {registersHref ? (
+            <Button size="small" variant="outlined" href={registersHref}>
+              {'Add a register'}
+            </Button>
+          ) : null}
+        </Stack>
+      )
+    ) : null
   const registerPicker = !planReady ? (
     <Typography variant="body2" color="text.secondary">
       {'Checking your plan…'}
@@ -766,23 +811,7 @@ export function PosConsolePage({ hostId, basePath, permissions }: ConsolePluginP
       {posPlanPrompt({ atRegister: true })}
     </EntitlementUpsell>
   ) : usableRegisters.length === 0 ? (
-    registers.length > 0 ? (
-      <Typography variant="body2" color="warning.main">
-        {'Your registers exceed your plan — remove extras or upgrade in Billing to take payments.'}
-      </Typography>
-    ) : (
-      // A way there, not a path to follow by hand (AGL-3712).
-      <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
-        <Typography variant="body2" color="warning.main">
-          {'No POS register yet. Add one before taking payments.'}
-        </Typography>
-        {registersHref ? (
-          <Button size="small" variant="outlined" href={registersHref}>
-            {'Add a register'}
-          </Button>
-        ) : null}
-      </Stack>
-    )
+    noRegisterNotice
   ) : usableRegisters.length > 1 ? (
     <TextField
       label="Register"
@@ -828,6 +857,15 @@ export function PosConsolePage({ hostId, basePath, permissions }: ConsolePluginP
     }
   }, [wide])
 
+  /** Before any sale is rung up, while the store has not decided sales tax (AGL-4061), over the products. */
+  const taxNotice = (
+    <PosTaxNotice
+      hostId={hostId}
+      taxDecided={context?.taxDecided}
+      canDecideTax={context?.canDecideTax}
+      taxRefusal={context?.taxRefusal ?? null}
+    />
+  )
   const registerPanel = (
     <Stack spacing={1.5} sx={{ minHeight: 0, flex: 1 }}>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
@@ -1030,6 +1068,19 @@ export function PosConsolePage({ hostId, basePath, permissions }: ConsolePluginP
           <Box sx={{ mb: 2, '&:empty': { display: 'none' } }}>
             <PosOfflineBanner offline={offline} />
           </Box>
+          {/* Over the products at every width (AGL-4061): in the register
+              column it took the height the basket needs, and the window-high
+              column squeezed the customer field under "Due". */}
+          {taxNeedsDeciding ? (
+            <Box sx={{ mb: 2 }} data-testid="pos-tax-undecided">
+              {taxNotice}
+            </Box>
+          ) : null}
+          {!wide && noRegisterNotice ? (
+            <Box sx={{ mb: 2 }} data-testid="pos-no-register">
+              {noRegisterNotice}
+            </Box>
+          ) : null}
           {/* "Pay at counter" orders from this register's kiosks (AGL-3623). */}
           {registerId ? (
             <PosKioskQueue

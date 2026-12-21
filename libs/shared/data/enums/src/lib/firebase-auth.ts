@@ -86,6 +86,13 @@ export const AuthAppErrorCodes = {
   /** SSO failed for a reason we could not classify. */
   SSO_FAILED: 'auth/sso-failed',
   /**
+   * The sign-in service itself did not answer: an outage, a throttle, or a
+   * network that never reached it (AGL-4279). Nothing about the person or
+   * their organization is wrong, so it must not send them to an
+   * administrator the way `SSO_FAILED` does.
+   */
+  SSO_UNAVAILABLE: 'auth/sso-unavailable',
+  /**
    * The WebAuthn ceremony ended without an assertion (AGL-1417).
    *
    * Deliberately NOT called "cancelled". The spec overloads
@@ -132,6 +139,7 @@ export const AuthErrorNotice = {
   [AuthAppErrorCodes.SSO_NOT_CONFIGURED]: true,
   [AuthAppErrorCodes.SSO_INPUT_REQUIRED]: true,
   [AuthAppErrorCodes.SSO_INCOMPLETE]: true,
+  [AuthAppErrorCodes.SSO_UNAVAILABLE]: true,
   [AuthAppErrorCodes.PASSKEY_NOT_COMPLETED]: true,
   [AuthAppErrorCodes.SSO_DOMAIN_REQUIRED]: true,
   [AuthAppErrorCodes.EMAIL_ON_ANOTHER_ACCOUNT]: true,
@@ -269,6 +277,11 @@ export const AuthErrorMessage: Partial<Record<AuthCode, string>> = {
   [AuthAppErrorCodes.SSO_FAILED]:
     'Single sign-on could not be completed. Try again, and if it keeps ' +
     'happening contact an administrator of your organization.',
+  // AGL-4279. No administrator in this one: the service was down for a
+  // moment, and the second try is the whole remedy.
+  [AuthAppErrorCodes.SSO_UNAVAILABLE]:
+    'Nothing is wrong with your account or your organization’s setup. Wait ' +
+    'a moment, then select Continue with SSO again.',
   // AGL-1417. Both readings, because the browser deliberately refuses to say
   // which one happened — and the far more common one is the first.
   [AuthAppErrorCodes.PASSKEY_NOT_COMPLETED]:

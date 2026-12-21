@@ -36,6 +36,8 @@ const batchUpdateMock = jest.fn(
   (_ref?: unknown, _data?: Record<string, unknown>) => undefined,
 )
 const commitMock = jest.fn(async () => undefined)
+/** The publish stamp written on the version that went live. */
+const versionUpdateMock = jest.fn(async (_data?: Record<string, unknown>) => undefined)
 const ga4Mock = jest.fn(
   async (_input?: { hostId: string; firstPublish?: boolean }) => ({
     sent: true,
@@ -69,6 +71,7 @@ jest.mock('@aglyn/tenant-data-admin', () => {
     id,
     get: async () => docSnapshot(screenDocs[id]),
     update: updateMock,
+    collection: () => ({ doc: () => ({ update: versionUpdateMock }) }),
   })
   const hostDoc = {
     get: async () =>
@@ -125,6 +128,7 @@ beforeEach(() => {
   updateMock.mockClear()
   batchUpdateMock.mockClear()
   commitMock.mockClear()
+  versionUpdateMock.mockClear()
   ga4Mock.mockClear()
   entitled = true
   // Already live at /about — see the fixture note above.
@@ -190,9 +194,33 @@ describe('a due schedule on an entitled plan', () => {
       publishSchedule: schedule(),
     })
     expect(result).toBe('v-scheduled')
-    expect(updateMock).toHaveBeenCalledWith({
-      versionId: 'v-scheduled',
-      'publishSchedule.status': 'applied',
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        versionId: 'v-scheduled',
+        'publishSchedule.status': 'applied',
+      }),
+    )
+    // Who published: the platform, with nobody named on the schedule.
+    expect(updateMock.mock.calls[0][0]).toMatchObject({
+      updatedBy: 'system:publish-schedule',
+      publishedBy: 'system:publish-schedule',
+      publishedVia: 'system:publish-schedule',
+    })
+    expect(versionUpdateMock.mock.calls.at(-1)?.[0]).toMatchObject({
+      publishedBy: 'system:publish-schedule',
+      publishedVia: 'system:publish-schedule',
+    })
+  })
+
+  it('names the person who set the schedule as the publisher', async () => {
+    await run({
+      versionId: 'v-live',
+      publishSchedule: { ...schedule(), createdBy: 'person-1' },
+    })
+    expect(updateMock.mock.calls.at(-1)?.[0]).toMatchObject({
+      updatedBy: 'person-1',
+      publishedBy: 'person-1',
+      publishedVia: 'system:publish-schedule',
     })
   })
 
@@ -231,10 +259,12 @@ describe('activation reporting follows the routing map (AGL-1562, AGL-1589)', ()
   it('reports nothing for a REPUBLISH — the route was already live', async () => {
     await run({ versionId: 'v-live', publishSchedule: schedule() })
 
-    expect(updateMock).toHaveBeenCalledWith({
-      versionId: 'v-scheduled',
-      'publishSchedule.status': 'applied',
-    })
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        versionId: 'v-scheduled',
+        'publishSchedule.status': 'applied',
+      }),
+    )
     // No routing-map key: the entry exists already and nothing went live.
     for (const call of [...updateMock.mock.calls, ...batchUpdateMock.mock.calls])
       for (const key of Object.keys((call[0] ?? {}) as object))
@@ -291,10 +321,12 @@ describe('activation reporting follows the routing map (AGL-1562, AGL-1589)', ()
     })
 
     expect(result).toBe('v-scheduled')
-    expect(updateMock).toHaveBeenCalledWith({
-      versionId: 'v-scheduled',
-      'publishSchedule.status': 'applied',
-    })
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        versionId: 'v-scheduled',
+        'publishSchedule.status': 'applied',
+      }),
+    )
     expect(batchUpdateMock).not.toHaveBeenCalled()
     expect(ga4Mock).not.toHaveBeenCalled()
   })

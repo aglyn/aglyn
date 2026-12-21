@@ -211,8 +211,9 @@ export function BindingPickerProvider(props: BindingPickerProviderProps) {
       componentProps,
       ...(owner ? { componentPropsOwner: owner } : {}),
       host: hostDoc,
+      hostId,
     }
-  }, [variableDocs, functionDocs, connections, hostDoc, componentProps, owner])
+  }, [variableDocs, functionDocs, connections, hostDoc, hostId, componentProps, owner])
 
   return (
     <BindingPickerContext.Provider value={value}>

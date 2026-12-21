@@ -21,9 +21,11 @@
  * over, whatever source supplied them — the canvas preview and the published
  * page's expansion run the same one. Deliberately evaluated IN MEMORY over
  * the already-bounded reads (`REPEAT_MAX_RECORDS`): this sidesteps
- * inequality-filter and composite-index constraints entirely, at the
- * documented cost that rows beyond the fetch bound are never considered. The
- * bound is explicit, never silently unbounded.
+ * inequality-filter and composite-index constraints entirely. A repeat's
+ * filter also rides the key its rows are read under (`repeatReadKey`), so the
+ * reader applies it over a deeper bounded read BEFORE the window, and records
+ * past the first window can match. The bound is explicit, never silently
+ * unbounded.
  */
 
 export type RepeatQueryOp =
@@ -58,13 +60,11 @@ export interface RepeatQuery {
   limit?: number
 }
 
-/**
- * Parses the authoring shorthand `field op value` (e.g. `price <= 20`,
- * `tier == plus`, `tags contains red`). Null for unparseable input so
- * callers fail open (no filter) rather than filtering wrongly.
- */
-export function parseRepeatFilter(input: string): RepeatQueryWhere | null {
-  const match = String(input ?? '')
+/** Joins the clauses of a filter: `company == {{item.company}} && slug != {{item.slug}}`. */
+const REPEAT_FILTER_AND = /\s+&&\s+/
+
+function parseRepeatClause(input: string): RepeatQueryWhere | null {
+  const match = input
     .trim()
     .match(/^([A-Za-z][A-Za-z0-9_]*)\s*(==|!=|>=|<=|>|<|contains)\s+(.+)$/)
   if (!match) return null
@@ -73,6 +73,32 @@ export function parseRepeatFilter(input: string): RepeatQueryWhere | null {
     op: match[2] as RepeatQueryOp,
     value: match[3].trim(),
   }
+}
+
+/**
+ * Parses the authoring shorthand `field op value` (e.g. `price <= 20`,
+ * `tier == plus`, `tags contains red`), or several joined by `&&`, every one
+ * of which a row must meet. A record template's "more like this" list is the
+ * reason: `company == {{item.company}} && slug != {{item.slug}}` lists the
+ * routed record's company without the record itself. Null when any clause
+ * is unparseable, so callers fail open (no filter) rather than filtering
+ * wrongly.
+ */
+export function parseRepeatFilters(input: string): RepeatQueryWhere[] | null {
+  const text = String(input ?? '').trim()
+  if (!text) return null
+  const clauses = text.split(REPEAT_FILTER_AND).map(parseRepeatClause)
+  if (clauses.some((clause) => !clause)) return null
+  return clauses as RepeatQueryWhere[]
+}
+
+/**
+ * The FIRST clause of a filter ({@link parseRepeatFilters}): what a reader
+ * applies before its bounded window. Every clause is applied again over the
+ * rows by {@link applyRepeatQuery}, so reading a superset here is safe.
+ */
+export function parseRepeatFilter(input: string): RepeatQueryWhere | null {
+  return parseRepeatFilters(input)?.[0] ?? null
 }
 
 /** Parses `field` or `field desc` into an orderBy config. */

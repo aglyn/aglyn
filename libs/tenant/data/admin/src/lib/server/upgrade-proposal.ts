@@ -35,11 +35,20 @@
  * moves to it, since a subscription being live is what it starts from.
  */
 
+import {
+  billingTermCadence,
+  subscriptionBillingTerm,
+} from '@aglyn/aglyn/app-utils/billing-term'
 import type {
   AglynOrgBilling,
   OrgPlan,
   OrgUpgradeProposal,
 } from '@aglyn/aglyn/server'
+import {
+  BUILD_FEE_PAYING_WORKSPACE_REFUSAL,
+  describeBuildFee,
+  normalizeBuildFee,
+} from '@aglyn/aglyn/app-utils/build-fee'
 import { PLAN_LABELS } from '@aglyn/aglyn/app-utils/plan-entitlements'
 import { PLATFORM_BRAND_NAME } from '@aglyn/aglyn/app-utils/platform-brand'
 import {
@@ -99,6 +108,12 @@ export interface ProposeOrgUpgradeOptions {
    * refused rather than stored with a price nobody sells.
    */
   aiTier?: unknown
+  /**
+   * A one-time website build fee (AGL-4244), `{ amountCents, label }`,
+   * charged on the first invoice of the subscription the proposal starts.
+   * Refused for a workspace that already pays.
+   */
+  buildFee?: unknown
   /** The staff member proposing. */
   actor: { uid: string; email?: string | null }
   /** The console origin the email's link is built on. */
@@ -133,6 +148,11 @@ export async function proposeOrgUpgrade(
   const orgRef = db.collection('orgs').doc(orgId)
   const { org, proposal } = await db.runTransaction(async (tx) => {
     const target = await readUpgradeProposalChange(tx, orgRef, built)
+    // A subscriber's first invoice is behind it: its build is billed with
+    // Charge for work instead (AGL-4244).
+    if (target.live && built.buildFee) {
+      throw new UpgradeProposalError(BUILD_FEE_PAYING_WORKSPACE_REFUSAL, 409)
+    }
     const staged: OrgUpgradeProposal = target.live ? { ...built, forSubscriber: true } : built
     stageUpgradeProposal(tx, db, {
       orgId,
@@ -147,6 +167,110 @@ export async function proposeOrgUpgrade(
   return { proposal, emailed }
 }
 
+/** What a change keeps of the fee it replaces: its invoice and payment stamps. */
+function carryBuildFeeStamps(
+  next: OrgUpgradeProposal['buildFee'],
+  stored: OrgUpgradeProposal['buildFee'],
+): OrgUpgradeProposal['buildFee'] {
+  if (!next || !stored) return next
+  if (next.amountCents !== stored.amountCents || next.label !== stored.label) return next
+  return { ...stored, ...next }
+}
+
+/** Why a proposal cannot be changed once the workspace pays (AGL-4278). */
+export const REVISE_LIVE_SUBSCRIPTION_REFUSAL =
+  'This workspace has a live subscription, so its proposal can no longer be changed. ' +
+  'Change the plan or its add-ons from Billing, or withdraw this proposal and propose the change.'
+
+/**
+ * Change a standing proposal in place (AGL-4278): another plan, cadence,
+ * add-ons, coupon, build fee or note, with NO email to the owner unless
+ * staff ask for one.
+ *
+ * Withdrawing and proposing again was the only way to correct a proposal,
+ * and it mails the owner a second time. This replaces what is stored, in one
+ * transaction with its audit row: the owner meets the change on the org home
+ * and on Billing the next time either loads. The proposal keeps who proposed
+ * it and when, and is stamped `revisedAt`, which is what lets Billing price
+ * it over the link in the email already sent (`billingPlanIntent`).
+ *
+ * It serves both halves of a hand-off: while the invited owner has not
+ * accepted, and after they have taken the workspace over but before they
+ * pay. Accepting does not touch the proposal, and the gate is the staff
+ * claim, not a seat on the workspace, so nothing about the change differs
+ * between the two. `notify` mails the workspace's CURRENT owner, as a new
+ * proposal does: before the invitation is accepted that is still whoever
+ * handed it off, not the invited address.
+ *
+ * Refused when no proposal stands, since there is nothing to change; once a
+ * subscription is live, where a change of plan goes through Billing; and
+ * for everything a new proposal is refused for. A fee left as it was keeps
+ * its invoice and payment stamps, so a fee already billed is not billed
+ * again.
+ */
+export async function reviseOrgUpgrade(
+  options: Omit<ProposeOrgUpgradeOptions, 'origin'> & {
+    now?: number
+    /** Email the current owner about the change. Off unless staff ask. */
+    notify?: boolean
+    /** The console origin the email's link is built on, when `notify`. */
+    origin?: string
+  },
+): Promise<ProposeOrgUpgradeResult> {
+  const { orgId, actor } = options
+  const built = buildUpgradeProposal(options)
+  const db = firestore()
+  const orgRef = db.collection('orgs').doc(orgId)
+  const { org, proposal } = await db.runTransaction(async (tx) => {
+    const snapshot = await tx.get(orgRef)
+    if (!snapshot.exists) throw new UpgradeProposalError('Unknown organization', 404)
+    const data = snapshot.data() as Partial<AglynOrgBilling>
+    const billing = await tx.get(
+      orgRef.collection(ORG_BILLING_SUBCOLLECTION).doc(ORG_BILLING_DOC_ID),
+    )
+    const subscription = billing.get('subscription') as { status?: unknown } | undefined
+    if (isLiveSubscriptionStatus(subscription?.status ?? data.billingStatus)) {
+      throw new UpgradeProposalError(REVISE_LIVE_SUBSCRIPTION_REFUSAL, 409)
+    }
+    const stored = data.upgradeProposal
+    if (!stored || typeof stored !== 'object') {
+      throw new UpgradeProposalError(
+        'This workspace has no proposal to change. Propose a plan first.',
+        409,
+      )
+    }
+    const buildFee = carryBuildFeeStamps(built.buildFee, stored.buildFee)
+    const staged: OrgUpgradeProposal = {
+      ...built,
+      proposedBy: typeof stored.proposedBy === 'string' ? stored.proposedBy : built.proposedBy,
+      proposedAt: Number.isFinite(stored.proposedAt) ? Number(stored.proposedAt) : built.proposedAt,
+      ...(buildFee ? { buildFee } : {}),
+      revisedAt: built.proposedAt,
+      revisedBy: actor.uid,
+    }
+    stageUpgradeProposal(tx, db, {
+      orgId,
+      proposal: staged,
+      before: data,
+      actorUid: actor.uid,
+      action: 'org.upgradeProposal.revise',
+    })
+    return { org: data, proposal: staged }
+  })
+  await logOrgActivity(
+    orgId,
+    { uid: actor.uid, email: actor.email ?? null },
+    proposalActivityLine(proposal).replace(/^Proposed/, 'Changed the proposal to'),
+    { type: 'subscription', id: orgId },
+    { staffActorId: actor.uid },
+  )
+  const emailed =
+    options.notify === true && options.origin
+      ? await emailUpgradeProposal({ orgId, org, proposal, origin: options.origin })
+      : false
+  return { proposal, emailed }
+}
+
 /**
  * The proposal as it will be stored, or the refusal: a plan the workspace
  * can buy itself, a bounded note, and the bundle fitted to the plan
@@ -155,7 +279,7 @@ export async function proposeOrgUpgrade(
 export function buildUpgradeProposal(
   options: Pick<
     ProposeOrgUpgradeOptions,
-    'plan' | 'note' | 'addons' | 'interval' | 'coupon' | 'aiTier' | 'actor'
+    'plan' | 'note' | 'addons' | 'interval' | 'coupon' | 'aiTier' | 'buildFee' | 'actor'
   > & {
     now?: number
   },
@@ -172,12 +296,15 @@ export function buildUpgradeProposal(
     )
   }
   const note = normalizeUpgradeProposalNote(options.note)
+  const buildFee = normalizeBuildFee(options.buildFee as never)
+  if ('error' in buildFee) throw new UpgradeProposalError(buildFee.error)
   return {
     plan,
     proposedBy: options.actor.uid,
     proposedAt: options.now ?? Date.now(),
     ...(note ? { note } : {}),
     ...normalizeUpgradeProposalBundle(plan, options),
+    ...(buildFee.fee ? { buildFee: buildFee.fee } : {}),
   }
 }
 
@@ -213,7 +340,7 @@ export async function readUpgradeProposalChange(
     orgRef.collection(ORG_BILLING_SUBCOLLECTION).doc(ORG_BILLING_DOC_ID),
   )
   const subscription = billing.get('subscription') as
-    | { status?: unknown; interval?: unknown }
+    | { status?: unknown; interval?: string | null; billingTerm?: string | null }
     | undefined
   const status = subscription?.status ?? data.billingStatus
   if (!isLiveSubscriptionStatus(status)) return { data, live: false }
@@ -223,13 +350,14 @@ export async function readUpgradeProposalChange(
       409,
     )
   }
-  if (upgradeProposalAnsweredBy(proposal, { plan: data.plan, interval: subscription?.interval })) {
-    const cadence =
-      subscription?.interval === 'year'
-        ? ', billed yearly'
-        : subscription?.interval === 'month'
-          ? ', billed monthly'
-          : ''
+  // The TERM the subscription is on (AGL-4286), known only when the mirror
+  // carries a cadence at all.
+  const term =
+    subscription?.billingTerm || subscription?.interval
+      ? subscriptionBillingTerm(subscription)
+      : undefined
+  if (upgradeProposalAnsweredBy(proposal, { plan: data.plan, interval: term })) {
+    const cadence = term ? `, ${billingTermCadence(term)}` : ''
     throw new UpgradeProposalError(
       `This workspace already subscribes to ${planName(data.plan)}${cadence}, so there is ` +
         'nothing to propose. Propose another plan or billing cadence.',
@@ -252,17 +380,21 @@ export function stageUpgradeProposal(
     proposal: OrgUpgradeProposal
     before: Partial<AglynOrgBilling>
     actorUid: string
+    /** The audit row's action; a change in place names itself (AGL-4278). */
+    action?: 'org.upgradeProposal.propose' | 'org.upgradeProposal.revise'
   },
 ): void {
   const { orgId, proposal, before, actorUid } = options
-  tx.set(
-    db.collection('orgs').doc(orgId),
-    { upgradeProposal: proposal, updatedAt: FieldValue.serverTimestamp() },
-    { merge: true },
-  )
+  const orgRef = db.collection('orgs').doc(orgId)
+  const write = { upgradeProposal: proposal, updatedAt: FieldValue.serverTimestamp() }
+  // A change REPLACES the stored proposal (AGL-4278). A merged set keeps
+  // every key the new one leaves out, so a removed add-on, fee or note
+  // would stay behind; `update` writes the field whole.
+  if (options.action === 'org.upgradeProposal.revise') tx.update(orgRef, write)
+  else tx.set(orgRef, write, { merge: true })
   setAdminAudit(tx, db, {
     actorUid,
-    action: 'org.upgradeProposal.propose',
+    action: options.action ?? 'org.upgradeProposal.propose',
     target: `orgs/${orgId}`,
     before: { upgradeProposal: before.upgradeProposal ?? null },
     after: { upgradeProposal: proposal },
@@ -274,9 +406,10 @@ export function stageUpgradeProposal(
 export function proposalActivityLine(proposal: OrgUpgradeProposal): string {
   const label = planName(proposal.plan)
   const summary = upgradeProposalSummary(proposal)
-  return summary === label
+  const line = summary === label
     ? `Proposed the ${label} plan`
     : `Proposed the ${label} plan (${summary})`
+  return proposal.buildFee ? `${line}, with ${describeBuildFee(proposal.buildFee)}` : line
 }
 
 /** The workspace's feed line for a proposal, after it commits. */
@@ -501,6 +634,7 @@ async function emailUpgradeProposal(options: {
         'proposal.summary': summary === label ? '' : summary,
         'proposal.nextStep': nextStep,
         'proposal.unchanged': unchanged,
+        'proposal.buildFee': buildFeeEmailLine(proposal),
         billingUrl,
       },
       brand,
@@ -513,6 +647,7 @@ async function emailUpgradeProposal(options: {
             ? 'When you are ready, switch to it from Billing, '
             : 'When you are ready, start the subscription from Billing, ') +
           `where the plan is already selected:\n\n${billingUrl}` +
+          (proposal.buildFee ? `\n\n${buildFeeEmailLine(proposal)}` : '') +
           (proposal.note ? `\n\n${proposal.note}` : ''),
       },
     )
@@ -530,6 +665,20 @@ async function emailUpgradeProposal(options: {
     console.error('[upgrade-proposal] owner email failed', error)
     return false
   }
+}
+
+/**
+ * The fee's own line in the owner's email (AGL-4244), or '' when there is
+ * none. Tax is worked out by Stripe from the billing address, so the email
+ * says it is added rather than guessing a figure; Billing shows the total.
+ */
+export function buildFeeEmailLine(proposal: Pick<OrgUpgradeProposal, 'buildFee'>): string {
+  const fee = proposal.buildFee
+  if (!fee || fee.paidInvoiceId) return ''
+  return (
+    `${describeBuildFee(fee)}, charged with your first payment. Sales tax is added ` +
+    'from your billing address, and Billing shows the total due today before you pay.'
+  )
 }
 
 function planName(plan: unknown): string {

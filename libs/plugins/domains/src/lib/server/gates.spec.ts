@@ -60,16 +60,11 @@ jest.mock('@aglyn/tenant-data-admin/server/id-token-refusal', () => ({
 
 import { resetPluginServicesForTests } from '@aglyn/aglyn/plugin-manager/plugin-services'
 import { registerDomainsDeclarations } from '../declarations'
-import {
-  registerPurchaseGatePreclearance,
-  type PurchaseGatePreclearanceInput,
-} from '@aglyn/aglyn/plugin-manager/purchase-gate-preclearance'
 import type { DomainRegistrationDoc } from '../model/registration'
 import { registrationRef } from './db'
 import {
   domainsGate,
   MAX_HELD_PER_WORKSPACE,
-  PAID_HISTORY_MIN_AGE_MS,
   PURCHASES_PER_30_DAYS,
   purchaseClearance,
   purchaseRefusal,
@@ -77,9 +72,8 @@ import {
 } from './gates'
 
 /**
- * Who may buy a domain, and when (AGL-3962), with core's purchase-gate
- * preclearance (AGL-3955): a staff-minted waiver stands in for the 72 h
- * payment history and for nothing else.
+ * Who may buy a domain, and when (AGL-3962). A paying workspace buys right
+ * away: there is no waiting period after its first plan payment (AGL-4313).
  */
 
 const NOW = Date.parse('2026-11-01T12:00:00Z')
@@ -94,24 +88,6 @@ const ACTOR: DomainsActor = {
   org: {},
   hostId: 'host-1',
   host: {},
-}
-
-/** What core's preclearance was asked, and the workspaces holding a waiver. */
-let asked: PurchaseGatePreclearanceInput[] = []
-
-function waiverFor(orgId: string, preclearanceId: string): void {
-  registerPurchaseGatePreclearance(
-    {
-      async check(input) {
-        asked.push(input)
-        return input.orgId === orgId ? { preclearanceId } : null
-      },
-      async consume() {
-        throw new Error('the gate only asks; the purchase spends')
-      },
-    },
-    { pluginId: 'console' },
-  )
 }
 
 /** A paid platform invoice, `ageMs` old. */
@@ -143,7 +119,6 @@ beforeEach(() => {
   mockFraudHeld.mockReset()
   mockFraudHeld.mockImplementation(async () => false)
   resetPluginServicesForTests()
-  asked = []
   mockVerify.mockReset()
   mockVerify.mockImplementation(async () => ({ uid: 'user-1', email: 'alex@testbakery.com' }))
   mockMembership.mockReset()
@@ -152,72 +127,28 @@ beforeEach(() => {
   mockBilling.mockImplementation(async () => true)
 })
 
-describe('the 72 h payment-history gate', () => {
-  it('refuses a workspace with no cleared payment and no preclearance', async () => {
-    paidInvoice(PAID_HISTORY_MIN_AGE_MS - 60_000)
-    expect(await purchaseClearance(ACTOR, 'testbakery.com', NOW)).toEqual({
-      refusal: 'no-payment-history',
-      preclearanceId: null,
-    })
-    expect(await purchaseRefusal(ACTOR, 'testbakery.com', NOW)).toBe('no-payment-history')
-  })
-
-  it('lets a staff preclearance stand in for it, and hands its id to the purchase unspent', async () => {
-    waiverFor('org-1', 'link-1')
-    expect(await purchaseClearance(ACTOR, 'testbakery.com', NOW)).toEqual({
-      refusal: null,
-      preclearanceId: 'link-1',
-    })
-    expect(asked).toEqual([{ orgId: 'org-1', gate: 'domain-payment-history' }])
-    // What the card is told before the click: it may buy.
+describe('no waiting period after the first payment (AGL-4313)', () => {
+  it('lets a workspace with no paid invoice yet buy or transfer in', async () => {
+    expect(await purchaseClearance(ACTOR, 'testbakery.com', NOW)).toEqual({ refusal: null })
     expect(await purchaseRefusal(ACTOR, 'testbakery.com', NOW)).toBeNull()
   })
 
-  it('does not take another workspace’s preclearance', async () => {
-    waiverFor('org-2', 'link-2')
-    expect(await purchaseClearance(ACTOR, 'testbakery.com', NOW)).toEqual({
-      refusal: 'no-payment-history',
-      preclearanceId: null,
-    })
+  it('lets a workspace whose first payment landed a minute ago buy', async () => {
+    paidInvoice(60_000)
+    expect(await purchaseClearance(ACTOR, 'testbakery.com', NOW)).toEqual({ refusal: null })
   })
 
-  it('fails closed when the preclearance cannot be read', async () => {
-    const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined)
-    registerPurchaseGatePreclearance(
-      {
-        check: async () => {
-          throw new Error('bundle links unreachable')
-        },
-        consume: async () => false,
-      },
-      { pluginId: 'console' },
-    )
-    expect((await purchaseClearance(ACTOR, 'testbakery.com', NOW)).refusal).toBe('no-payment-history')
-    expect(logged).toHaveBeenCalled()
-    logged.mockRestore()
-  })
-
-  it('asks for no preclearance once the payment has cleared, so none is spent', async () => {
-    paidInvoice(PAID_HISTORY_MIN_AGE_MS + 60_000)
-    waiverFor('org-1', 'link-1')
-    expect(await purchaseClearance(ACTOR, 'testbakery.com', NOW)).toEqual({
-      refusal: null,
-      preclearanceId: null,
-    })
-    expect(asked).toEqual([])
-  })
-
-  it('leaves staff past the gate as before, spending nothing', async () => {
-    waiverFor('org-1', 'link-1')
+  it('leaves staff past the caps as before', async () => {
+    for (let index = 0; index < MAX_HELD_PER_WORKSPACE; index += 1) {
+      await registration(`held${index}.com`, {})
+    }
     expect(await purchaseClearance({ ...ACTOR, staff: true }, 'testbakery.com', NOW)).toEqual({
       refusal: null,
-      preclearanceId: null,
     })
-    expect(asked).toEqual([])
   })
 })
 
-describe('every other refusal stands with a preclearance in hand', () => {
+describe('every other refusal stands', () => {
   const cases: Array<[string, () => Promise<{ actor?: DomainsActor; domain?: string }>]> = [
     ['lookalike', async () => ({ domain: 'aglyn-billing.com' })],
     [
@@ -248,27 +179,26 @@ describe('every other refusal stands with a preclearance in hand', () => {
   ]
 
   it.each(cases)('%s', async (refusal, arrange) => {
-    waiverFor('org-1', 'link-1')
     const { actor = ACTOR, domain = 'testbakery.com' } = await arrange()
-    expect(await purchaseClearance(actor, domain, NOW)).toEqual({ refusal, preclearanceId: null })
-    // The waiver is asked about last, so a refused purchase never reads it.
-    expect(asked).toEqual([])
+    expect(await purchaseClearance(actor, domain, NOW)).toEqual({ refusal })
+  })
+
+  it('refuses when the fraud hold cannot be read', async () => {
+    mockFraudHeld.mockImplementation(async () => {
+      throw new Error('unreachable')
+    })
+    expect(await purchaseRefusal(ACTOR, 'testbakery.com', NOW)).toBe('fraud-hold')
   })
 })
 
 describe('buying while a site has a domain (AGL-4040)', () => {
   it('is no refusal: a site with a domain, or one bought for it, may buy another', async () => {
-    paidInvoice(PAID_HISTORY_MIN_AGE_MS + 60_000)
     await registration('testbakery.net', { hostId: 'host-1' })
     const withDomain = { ...ACTOR, host: { cname: 'example.com' } }
-    expect(await purchaseClearance(withDomain, 'testbakery.com', NOW)).toEqual({
-      refusal: null,
-      preclearanceId: null,
-    })
+    expect(await purchaseClearance(withDomain, 'testbakery.com', NOW)).toEqual({ refusal: null })
   })
 
   it('keeps the workspace caps across every site and the workspace itself', async () => {
-    paidInvoice(PAID_HISTORY_MIN_AGE_MS + 60_000)
     for (let index = 0; index < MAX_HELD_PER_WORKSPACE; index += 1) {
       await registration(`held${index}.com`, { hostId: index % 2 ? null : 'host-2' })
     }

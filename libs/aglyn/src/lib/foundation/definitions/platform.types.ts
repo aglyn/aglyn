@@ -266,6 +266,15 @@ export interface AglynHost extends AglynDocument {
      * as "hide" would let a schema slip de-index every customer at once.
      */
     discourageSearchEngines?: boolean
+    /**
+     * The site's `/app-ads.txt`, as the owner pasted it from their ad network
+     * (AdMob, for one, checks it on the developer website an app's store
+     * listing names). Absent or blank: the path answers 404. Served by
+     * `adsTxtFor`, which tidies only the edges of the text.
+     */
+    appAdsTxt?: string
+    /** The site's `/ads.txt`, the same way as {@link appAdsTxt}. */
+    adsTxt?: string
     entity?: {
       type?: HostEntityType
       name?: string
@@ -714,7 +723,8 @@ export const HOST_CLIENT_WRITABLE_FIELDS: Readonly<Record<string, string>> = {
     'authored content pointing at already-public media; no gate reads it.',
   seo:
     'Title, description, favicon, app icon, social card, search engine ' +
-    'verification tokens and the AGL-1263 `discourageSearchEngines` switch. ' +
+    'verification tokens, the AGL-1263 `discourageSearchEngines` switch and ' +
+    'the `/app-ads.txt` and `/ads.txt` text the site publishes. ' +
     'All of it is authoring: the values end up in the page the editor is ' +
     'already free to write.',
   // `screens` LEFT this map in AGL-2334 and is now classified as denied,
@@ -1092,6 +1102,11 @@ export interface AglynHostMediaImportSource {
   url: string
   /** The proved domain the import read. */
   domain: string
+  /**
+   * The product import job that stored it (AGL-4245), so that import's undo
+   * removes only the files it stored itself.
+   */
+  jobId?: string
   importedAt?: ITimestamp
 }
 
@@ -1167,7 +1182,30 @@ export interface PublishSchedule {
 }
 
 /** Host-scoped document */
-export interface AglynScreen extends AglynDocument {
+/**
+ * Who last changed a screen, layout, component or version, and how
+ * (`content-write-stamp`). A browser write always names the signed-in uid,
+ * which the Firestore rules hold it to.
+ */
+export interface AglynContentWriter {
+  /** Who created the document. */
+  createdBy?: string
+  /** The uid the last write was for, or a `system:<what>` id. */
+  updatedBy?: string
+  /** How it arrived: `api-key:<name>`, `connected-app:<name>`, `ai-job:<id>`, `system:<what>`; `null` for the console. */
+  updatedVia?: string | null
+  /** Who last published it. */
+  publishedBy?: string
+  /** How that publish arrived, as `updatedVia`. */
+  publishedVia?: string | null
+}
+
+/** A screen, layout or component: the time of its last publish (beside a screen's `publishedAt`, when its route went live). */
+export interface AglynContentParentWriter extends AglynContentWriter {
+  lastPublishedAt?: ITimestamp
+}
+
+export interface AglynScreen extends AglynDocument, AglynContentParentWriter {
   $id: ScreenUid
   hostId?: HostUid
   parentId?: ScreenUid
@@ -1262,8 +1300,10 @@ export interface AglynScreen extends AglynDocument {
  * instantiates it with its richer `NodeSchema`).
  */
 export interface AglynScreenVersion<N = AglynNodeSchema>
-  extends AglynDocument {
+  extends AglynDocument, AglynContentWriter {
   $id: VersionUid
+  /** When this version last went live (see {@link AglynContentWriter.publishedBy}). */
+  publishedAt?: ITimestamp
   hostId?: HostUid
   screenId?: ScreenUid
   createdAt?: ITimestamp
@@ -1541,7 +1581,7 @@ export type ReusableComponentKind = 'site' | 'email'
  * `hosts/{hostId}/components/{componentId}`.
  */
 export interface AglynHostComponent<N = AglynNodeSchema>
-  extends AglynDocument {
+  extends AglynDocument, AglynContentParentWriter {
   $id: ComponentDefUid
   hostId?: HostUid
   displayName?: string
@@ -1623,7 +1663,7 @@ export interface AglynHostComponentVersion<N = AglynNodeSchema>
  * rendered around every bound screen. Host-scoped document at
  * `hosts/{hostId}/layouts/{layoutId}`.
  */
-export interface AglynLayout extends AglynDocument {
+export interface AglynLayout extends AglynDocument, AglynContentParentWriter {
   $id: LayoutUid
   hostId?: HostUid
   /** Published version pointer; bound screens render this version. */

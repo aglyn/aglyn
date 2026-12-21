@@ -36,6 +36,24 @@ Each shipment is listed in the dialog. **Edit tracking** corrects a carrier or a
 number; **Cancel shipment** puts its units back to be shipped again. Ticking orders
 in the list and choosing **Mark as fulfilled** ships every remaining unit of each.
 
+## Lines with a shopper's design {#line-designs}
+
+Some apps let a shopper make something before they buy it, such as a design
+with their name and number on a jersey. When they do, the design travels with
+the item:
+
+- The cart shows the design's details under the item, and its picture in
+  place of the product photo.
+- The order keeps the design as it was when the shopper paid, even if they
+  change it later. Open the order to see it under the line.
+- The receipt email and the shopper's order page list the same details.
+- The app that made the design adds its own buttons under the line, such as
+  **Open design** or **Download print files**.
+
+Two designs of the same product are two lines, each with its own quantity.
+Anything a design costs extra is charged through the product's add-ons, so
+the price always comes from your product.
+
 ## Invoices and packing slips {#invoices}
 
 **Invoice** in the order's dialog has three choices:

@@ -203,7 +203,14 @@ const FEATURE_KEYS = Object.keys(PLAN_ENTITLEMENTS.free.features)
 /** Every registered release flag, by name. */
 const RELEASE_FLAG_KEYS = RELEASE_FLAGS.map((definition) => definition.key)
 
-const PLAN_KEYS = new Set(Object.keys(PLAN_ENTITLEMENTS))
+/**
+ * The plans staff may store or comp: the current plans and nothing else. The
+ * plans removed on 2026-11-24 (AGL-4245) have no entitlement row, so a
+ * request naming one is refused here with the list of what is a plan, rather
+ * than written and left for the read-time safety net to reinterpret.
+ */
+const PLAN_KEYS = new Set<string>(Object.keys(PLAN_ENTITLEMENTS))
+const PLAN_KEYS_SENTENCE = [...PLAN_KEYS].join(', ')
 
 /**
  * A refusal, with the one fact the console cannot work out for itself.
@@ -289,7 +296,9 @@ function readCompRequest(raw: unknown): CompRequest | { error: string } {
   }
   const plan = (raw as Record<string, unknown>)['plan']
   if (typeof plan !== 'string' || !PLAN_KEYS.has(plan)) {
-    return { error: `Unknown comp plan: ${String(plan)}` }
+    return {
+      error: `Unknown comp plan: ${String(plan)}. The plans are ${PLAN_KEYS_SENTENCE}.`,
+    }
   }
   if (plan === 'free') {
     return {
@@ -387,7 +396,7 @@ async function handler(request: Request): Promise<Response> {
     }
     const plan = String(rawPlan ?? '').trim() as OrgPlan | ''
     if (plan && !PLAN_KEYS.has(plan)) {
-      return refuse(`Unknown plan: ${plan}`, 400)
+      return refuse(`Unknown plan: ${plan}. The plans are ${PLAN_KEYS_SENTENCE}.`, 400)
     }
 
     // Numeric entitlements — the caller's EXPLICIT set, and absence is the
@@ -694,13 +703,21 @@ async function handler(request: Request): Promise<Response> {
     // give back: the org document and the row that explains it land together
     // or neither does. Anything added to this handler belongs INSIDE the
     // batch — a write appended after `commit()` reopens the gap.
+    const contractRemains = Boolean(
+      (orgData['entitlements'] as Record<string, unknown> | undefined)?.['contract'],
+    )
     const batch = firestore.batch()
     batch.set(
       orgRef,
       {
         ...planWrite,
+        // A Custom contract's rate card (AGL-4233) lives on this map and is
+        // written only by its own staff door: clearing every override must
+        // not delete it with the map.
         entitlements:
-          hasOverrides || compRemains ? entitlements : FieldValue.delete(),
+          hasOverrides || compRemains || contractRemains
+            ? entitlements
+            : FieldValue.delete(),
         releaseFlags: hasReleaseOverrides
           ? withInheritDeletes(explicitReleaseFlags, RELEASE_FLAG_KEYS)
           : FieldValue.delete(),

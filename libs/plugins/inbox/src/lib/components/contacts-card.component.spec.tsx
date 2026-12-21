@@ -125,10 +125,12 @@ jest.mock('./inbox-attribution-zone', () => ({
 
 /** Held, so the CRM hub's address is built from one set of params. */
 const mockParams = { orgSlug: 'acme', host: 'shop' }
+const mockPush = jest.fn()
 jest.mock('next/navigation', () => ({
   __esModule: true,
   useParams: () => mockParams,
   usePathname: () => '/acme/hosts/shop/inbox/contacts',
+  useRouter: () => ({ push: mockPush }),
 }))
 
 import { deleteDoc } from 'firebase/firestore'
@@ -316,6 +318,16 @@ describe('ContactsCard (AGL-3045 → AGL-3321)', () => {
     expect(open.getAttribute('href')).toContain('same-id')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Where this came from' }))
     expect(screen.getByText('Attribution')).toBeTruthy()
+  })
+
+  it('opens a lead in the CRM on a row click, and a member’s row opens nothing', async () => {
+    mockPush.mockClear()
+    render(<ContactsCard hostId="host-1" />)
+    fireEvent.click(within(rowOf('ada@example.com')).getByText('ada@example.com'))
+    expect(mockPush).not.toHaveBeenCalled()
+    await showLeads()
+    fireEvent.click(within(rowOf('lin@example.com')).getByText('lin@example.com'))
+    expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('same-id'))
   })
 
   it('offers no link to a lead’s record when no plugin publishes its address', async () => {

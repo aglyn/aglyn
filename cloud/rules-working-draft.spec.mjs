@@ -39,6 +39,11 @@ import {
 import { deleteDoc, doc, getDoc, setDoc } from 'firebase/firestore'
 
 const AUTHOR = 'QQ7fixtureAuthor00000000000001'
+// The writer's stamp, as `writeServerDraft` sends it. The rules have required
+// it on every browser write to a draft since 2026-12-08, when the grace for
+// tabs opened before the release ended (`contentWriteStamped`). These two
+// writes left it out and passed only inside that grace (AGL-4275).
+const STAMP = { updatedBy: AUTHOR, updatedVia: null }
 const OUTSIDER = 'QQ7fixtureOutsider0000000000001'
 const HOST = 'DXnRbPH4CQ'
 const SCREEN = 'v0clP6xQl-'
@@ -92,10 +97,14 @@ await check('CONTROL — an author reads the screen it may edit', () =>
 )
 
 await check('an author CREATES the working draft (the first save)', () =>
-  assertSucceeds(setDoc(doc(db, ...DRAFT), { nodes: {}, baseStamp: null })),
+  assertSucceeds(
+    setDoc(doc(db, ...DRAFT), { nodes: {}, baseStamp: null, ...STAMP }),
+  ),
 )
 await check('an author UPDATES the working draft (every save after)', () =>
-  assertSucceeds(setDoc(doc(db, ...DRAFT), { nodes: { a: 1 }, baseStamp: null })),
+  assertSucceeds(
+    setDoc(doc(db, ...DRAFT), { nodes: { a: 1 }, baseStamp: null, ...STAMP }),
+  ),
 )
 await check('an author READS the working draft (a colleague opens it)', () =>
   assertSucceeds(getDoc(doc(db, ...DRAFT))),

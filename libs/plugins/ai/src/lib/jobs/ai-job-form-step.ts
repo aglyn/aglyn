@@ -73,6 +73,7 @@ import {
   aiSiteSubdomain,
   readAiDraft,
   readAiDraftBandTakenSince,
+  aiJobContentActor,
   writeAiDraft,
   type AiDraftRecord,
 } from './ai-job-drafts'
@@ -1050,6 +1051,7 @@ export function createAiJobFormStep(deps: AiJobFormStepDeps = {}): AiJobStepRunn
       hostId,
       id: draftId,
       uid: job.createdBy,
+      actor: aiJobContentActor(job),
       org,
       name,
       nodes: draft.nodes,

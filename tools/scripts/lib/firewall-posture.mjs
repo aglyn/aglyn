@@ -356,6 +356,52 @@ const SOCIAL_CRAWLER_BYPASS_RULE = Object.freeze({
 })
 
 /**
+ * Let website technology detectors read the platform fingerprint (AGL-2096).
+ *
+ * ## The finding
+ *
+ * Every published, non-white-label page carries `<meta name="generator"
+ * content="Aglyn">` and the middleware's `x-powered-by: Aglyn` (AGL-2088).
+ * Measured 2026-12-08, a server-side fetch of any tenant page with
+ * WappalyzerBot's, BuiltWith's or a desktop Chrome User-Agent was answered
+ * `429` + `x-vercel-mitigated: challenge`, and the challenge page carries
+ * neither signal. So a detector that adds an Aglyn rule would match no site
+ * in its own scans, and the submission would be pointless.
+ *
+ * ## The agents, from each vendor's own page
+ *
+ * - `WappalyzerBot/1.0 (+https://www.wappalyzer.com/)`, wappalyzer.com/crawler,
+ *   used for both the dataset crawl and on-demand lookups.
+ * - `BuiltWith/1.x; …`, builtwith.com/biup (the older `BW/1.x` form is
+ *   retired there and left out: two letters are too easy to collide with).
+ * - `NetcraftSurveyAgent/1.0` and the older `Netcraft Web Server Survey`.
+ *
+ * W3Techs publishes no User-Agent, so it is not named; it is added when its
+ * requests are seen in the logs, never guessed. HTTP Archive drives a real
+ * Chrome through WebPageTest, which is not a User-Agent case.
+ *
+ * ## What it costs
+ *
+ * The same bounded cost as the social and AI agent rules beside it: a
+ * User-Agent anyone can send lifts the bot CHALLENGE and nothing else, on
+ * public HTML. `bot_name` would verify these by signature, and answers 401 on
+ * our plan. It sits behind the media CDN's rate limit (`follows`, asserted),
+ * so a detector's image requests are counted like anyone's.
+ */
+const TECH_DETECTOR_BYPASS_RULE = Object.freeze({
+  name: 'Technology detector bypass',
+  why: "Wappalyzer's, BuiltWith's and Netcraft's crawlers were answered with a challenge on every tenant page, so none of them could read the generator tag or x-powered-by header that identify an Aglyn site",
+  conditions: Object.freeze([
+    Object.freeze({
+      type: 'user_agent',
+      op: 're',
+      value: 'WappalyzerBot/|BuiltWith/|NetcraftSurveyAgent/|Netcraft Web Server Survey',
+    }),
+  ]),
+  follows: 'Media CDN per-IP rate limit',
+})
+
+/**
  * The media CDN's edge rate limit (AGL-2812), named once so the tenant and
  * console entries cannot drift apart by transcription. Both projects mount the
  * same `serveMediaCdn`, and the per-caller limit inside it keeps one counter
@@ -877,6 +923,21 @@ export const EXPECTED_POSTURE = Object.freeze([
         ]),
       }),
       SITE_IMPORT_BYPASS_RULE,
+      Object.freeze({
+        name: 'WooCommerce API bypass',
+        why: "apps that link a store only through their WooCommerce connector (Tapstitch) call the store's /wp-json from their own servers, which cannot solve a challenge, so every call answered 429 and no store could link",
+        // Live since 2026-12-02 (AGL-4265). Every store answers WooCommerce's
+        // REST API at `/wp-json/…` on its own domain; the tenant middleware
+        // rewrites it to the commerce plugin's machine route. Removing the
+        // challenge does not open it: every call but the public index needs
+        // the link's own key (`wooCredentials`, bound to one site), and the
+        // route meters each site and address itself (`WOO_RATE_LIMIT`,
+        // answering WooCommerce's own 429). A PREFIX without a trailing
+        // slash, because clients call the bare `/wp-json` index too.
+        // `/wc-auth/` stays challenged: a person's browser opens it.
+        conditions: Object.freeze([Object.freeze({ type: 'path', op: 'pre', value: '/wp-json' })]),
+      }),
+      TECH_DETECTOR_BYPASS_RULE,
     ]),
     rateLimitRules: Object.freeze([MEDIA_CDN_RATE_LIMIT_RULE]),
   }),
@@ -1300,6 +1361,41 @@ export const EXPECTED_POSTURE = Object.freeze([
             op: 're',
             value:
               '^/api/(fulfillment-networks/webhooks/(shipbob|shipmonk|flexport)|print-on-demand/webhooks/(printful|printify)|shipping/webhooks/(shippo|easypost|easyship|sendcloud)|couriers/webhooks/doordash|delivery-apps/webhooks/(doordash|uber-eats|grubhub))$',
+          }),
+        ]),
+      }),
+      Object.freeze({
+        name: 'Signed-out page preview bypass',
+        why: "a link-preview crawler cannot solve a challenge, so a shared sign-in or sign-up link drew no card: the page answered 429 and so did the picture its tags name",
+        // Live since 2026-12-15. Measured first as a previewer: all six pages
+        // and both images were 429. After: 200 with `og:image`, and `/`,
+        // `/signinx`, `/billing` and `/_static/images/brand/icon-256x256.png`
+        // still 429; the pages stay 429 to a client that is not a previewer.
+        //
+        // TWO mouths. The first is the preview crawlers, by the same
+        // User-Agent list the tenant and docs rules carry, on the six
+        // signed-out pages and nowhere else. EXACT paths, anchored at both
+        // ends. Each is public HTML that reads no session, so the bypass
+        // removes the bot challenge and nothing else. A new signed-out page
+        // previews bare until it is added here and to the live rule.
+        conditions: Object.freeze([
+          SOCIAL_CRAWLER_BYPASS_RULE.conditions[0],
+          Object.freeze({
+            type: 'path',
+            op: 're',
+            value: '^/(signin|signup|reset-password|account-recovery|verify-email|sso)$',
+          }),
+        ]),
+        // The second is the two pictures those pages name: the share card and
+        // the phone icon. No User-Agent condition, because a previewer often
+        // fetches the picture from a different client than the page (Slack's
+        // image proxy is not Slackbot). Two static files, public, no data.
+        alsoRequiresGroups: Object.freeze([
+          Object.freeze({
+            type: 'path',
+            op: 're',
+            value:
+              '^/_static/images/(social/aglyn-console-social-card|brand/app-icon/light-solid-180)\\.png$',
           }),
         ]),
       }),

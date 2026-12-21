@@ -4,6 +4,8 @@ title: Run an agency workspace
 description: Set up one Aglyn workspace to build and hand off many client sites — templates, collaborator seats, per-site access, domains, backups and billing.
 ---
 
+import { PdfGuideCard } from '@site/src/components/PdfGuides';
+
 # Run an agency workspace
 
 If you build sites *for other people* — an agency, a freelancer with a roster, an
@@ -158,6 +160,8 @@ the start of a project rather than at 5pm on launch day:
 
 Either way the records are the same, and the site's setup page shows them. See
 [Connect a domain](/building-sites/custom-domains/connect-a-domain).
+
+<PdfGuideCard guide="accept-invite" />
 
 ## Step 5 — Back up before you hand over {#step-5-backups}
 

@@ -30,6 +30,7 @@ import {
   registerPluginApiRoute,
   registerPluginJob,
   registerSitePageEnricher,
+  registerSiteEditContextResolver,
   registerSitePageResolver,
   registerPluginPermissions,
   registerPluginConfigSchema,
@@ -56,7 +57,10 @@ import { registerOrderFigureReaders } from './server/order-figures'
 import { COMMERCE_PERMISSIONS } from './model/plugin-permissions'
 import { COMMERCE_CONFIG_SCHEMA } from './plugin-config'
 import { commerceSitePageEnricher } from './server/site-page-enricher'
-import { commerceSitePageResolver } from './server/site-page-resolver'
+import {
+  commerceEditContextResolver,
+  commerceSitePageResolver,
+} from './server/site-page-resolver'
 import { cartCheckoutHandler } from './server/cart-checkout'
 import { cartHandler } from './server/cart'
 import { cartExtrasHandler } from './server/checkout-extras'
@@ -85,6 +89,7 @@ import { streamHandler } from './server/stream'
 import { subscriptionPortalHandler } from './server/subscription-portal'
 import { reviewsHandler } from './server/reviews'
 import { connectHandler } from './server/connect'
+import { connectReturnHandler } from './server/connect-return'
 import { cancelOrderHandler } from './server/cancel-order'
 import { carrierRatesAvailabilityHandler } from './server/carrier-rates-availability'
 import { collectionMembershipHandler } from './server/collection-membership'
@@ -112,6 +117,7 @@ import {
 import { processRestockHandler, scanRestockAlerts } from './server/process-restock'
 import { scanStockDecrements } from './server/reconcile-stock'
 import { refundHandler } from './server/refund'
+import { currencyHandler, refreshFxRates } from './server/currency'
 import { orderWebhooksHandler } from './server/order-webhooks'
 import { returnRequestHandler, returnsHandler } from './server/returns'
 import { scanSupplierDeliveries } from './server/supplier-outbox'
@@ -391,6 +397,23 @@ registerPluginJob({
 })
 
 /**
+ * The daily currency rates (AGL-4248). The ECB publishes once a working day
+ * around 16:00 CET; a six-hourly beat catches it the same evening and costs
+ * one small fetch plus, at most, one platform write. No host is touched.
+ */
+registerPluginJob({
+  pluginId: BUNDLE_ID,
+  name: 'fx-rates-refresh',
+  intervalMinutes: 360,
+  description: 'Fetch the daily currency reference rates every store prices other currencies from.',
+  lockdown: { scope: 'platform', reason: 'writes one platform rates document; reads and writes no host' },
+  handler: async () => {
+    const rates = await refreshFxRates()
+    if (rates) console.info(`commerce: fx rates as of ${new Date(rates.asOfMs).toISOString().slice(0, 10)}`)
+  },
+})
+
+/**
  * A visitor's payment door: it opens a Stripe Checkout Session for whoever
  * calls it, so the dispatcher holds it to the card-testing counters
  * (AGL-3363). Declared here, beside the registration, so the door cannot
@@ -417,12 +440,30 @@ export function registerCommerceApi(): void {
   registerPluginConfigSchema(COMMERCE_CONFIG_SCHEMA)
   // PDP/PLP template pages (AGL-418): /products/* + /collections/*.
   registerSitePageResolver(commerceSitePageResolver)
+  // What the admin edit bar names those pages, and where it edits them.
+  registerSiteEditContextResolver(commerceEditContextResolver)
   // Seeds product grids on ordinary screens (AGL-659) — the resolver above
   // only covers /products/* and /collections/*, so /products itself, and any
   // designed page with a grid on it, needed this to render server-side.
   registerSitePageEnricher(commerceSitePageEnricher)
   registerPluginApiRoute('commerce/cart-checkout', cartCheckoutHandler, CARD_PAYMENT_DOOR)
   registerPluginApiRoute('commerce/cart', cartHandler)
+  // A store that answers like WooCommerce, on its own domain: apps that link
+  // stores only through their WooCommerce connector (print-on-demand
+  // suppliers such as Tapstitch) link this store the same way. The tenant
+  // middleware sends `/wp-json/…` and `/wc-auth/…` here with the site's host
+  // label; the app's servers call with the link's own key, so it is a
+  // MACHINE's route like ShipStation's and asks every site gate itself once
+  // the key proves the site (`server/woo/woo-route.ts`). Registered HERE,
+  // on the store sites' API, because the middleware rewrites to the store's
+  // own `/api`: registered only on the console's, every call answered 404.
+  registerPluginApiRoute(
+    'commerce/woo/:host',
+    {
+      web: async (request, context) => (await import('./server/woo/woo-route')).wooRoute(request, context),
+    },
+    { machine: true },
+  )
   // What the cart offers besides shipping (AGL-3624): pickup locations, and
   // local delivery's fee, minimum and windows for a postal code.
   registerPluginApiRoute('commerce/local-fulfillment-options', async (req, res) =>
@@ -431,6 +472,7 @@ export function registerCommerceApi(): void {
   // Optional lines another plugin offers at the cart (AGL-3635).
   registerPluginApiRoute('commerce/cart-extras', cartExtrasHandler)
   registerPluginApiRoute('commerce/catalog', catalogHandler)
+  registerPluginApiRoute('commerce/currency', currencyHandler)
   registerPluginApiRoute('commerce/checkout', checkoutHandler, CARD_PAYMENT_DOOR)
   registerPluginApiRoute('commerce/download', downloadHandler)
   // The pre-channels Google feed address (AGL-299), now written by the
@@ -553,6 +595,11 @@ export function registerCommerceConsoleApi(): void {
   registerPluginApiRoute('commerce/product', storefrontReadOnly(productHandler))
   registerPluginApiRoute('commerce/catalog', storefrontReadOnly(catalogHandler))
   registerPluginApiRoute('commerce/related', storefrontReadOnly(relatedHandler))
+  // Which currencies a store sells in and the day's rates (AGL-4256). The
+  // console's Currencies card and product editor preview prices with it, and
+  // Preview's Currency selector reads it; registered for the tenant alone,
+  // the card said "no daily rate yet" for every currency.
+  registerPluginApiRoute('commerce/currency', storefrontReadOnly(currencyHandler))
   // What a product looks like to a surface that is not this plugin's — a
   // campaign email that features one asks here rather than importing the model.
   registerProductCardReader()
@@ -608,6 +655,9 @@ export function registerCommerceConsoleApi(): void {
   // Whether live carrier rates can be offered on this site (AGL-3612).
   registerPluginApiRoute('commerce/shipping/carrier-rates', carrierRatesAvailabilityHandler)
   registerPluginApiRoute('commerce/connect', connectHandler)
+  // Where Stripe returns an app's onboarding: on to the app's own scheme,
+  // which closes its secure browser (AGL-4061).
+  registerPluginApiRoute('commerce/connect-return', connectReturnHandler)
   registerPluginApiRoute('commerce/draft-order', draftOrderHandler)
   // Quotes (AGL-4093): create, edit and delete a quote, and find the customer
   // it is for, under "Create and edit quotes". Loaded on first call.
@@ -698,6 +748,13 @@ export function registerCommerceConsoleApi(): void {
     web: async (request) =>
       (await import('./server/payment-methods')).paymentMethodsHandler(request),
   })
+  // Whether sales tax lets shoppers check out (AGL-4245): the store's own
+  // Stripe Tax and the tax choice, for the Taxes and Payments cards. Loaded
+  // with the first request.
+  registerPluginApiRoute('commerce/tax-readiness', {
+    web: async (request) =>
+      (await import('./server/tax-readiness')).taxReadinessHandler(request),
+  })
   // A smart collection's rules changed or it was deleted: re-stamp which
   // products it holds (AGL-3321), the membership the storefront queries.
   registerPluginApiRoute('commerce/collection-membership', collectionMembershipHandler)
@@ -782,6 +839,13 @@ export function registerCommerceConsoleApi(): void {
     web: async (request) =>
       (await import('./server/pos-hardware-admin')).posHardwareAdminOrders(request),
   })
+  // Apple's Tap to Pay on iPhone launch email and push (AGL-4061): staff
+  // only, a dry run unless asked to send, and a send refused until the
+  // deployment says Tap to Pay on iPhone is released.
+  registerPluginApiRoute('commerce/admin/tap-to-pay-launch', {
+    web: async (request) =>
+      (await import('./server/tap-to-pay-launch-admin')).tapToPayLaunchAdmin(request),
+  })
   // The self-service kiosk (AGL-3623): a register's paired screen where the
   // customer orders and pays. Its device token, never a staff session; the
   // register's queue of "pay at counter" orders is gated like a sale.
@@ -842,6 +906,11 @@ export function registerCommerceConsoleApi(): void {
   // send open orders and disconnect.
   registerPluginApiRoute('commerce/shipping-connectors', async (req, res) =>
     (await import('./server/shipping-connectors')).shippingConnectorsHandler(req, res),
+  )
+  // The store's Connected apps card: apps linked through the WooCommerce
+  // connector, and ending one (`server/woo/woo-connections.ts`).
+  registerPluginApiRoute('commerce/woo-connections', async (req, res) =>
+    (await import('./server/woo/woo-connections')).wooConnectionsHandler(req, res),
   )
   // The store's sales as figure tables (AGL-2915), for the AI plugin's
   // insights to read by id rather than by reading orders. The console runs

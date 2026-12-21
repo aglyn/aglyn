@@ -45,19 +45,24 @@ import {
   storageObjectReader,
 } from '../../../../utils/server/media-embedded'
 import { videoUploadPausedRefusal } from '../../../../utils/server/video-uploads'
+import { uploadCompresses } from '../../../../utils/server/media-compression'
 import {
   emailUnverifiedResponse,
   firebaseAdmin,
+  generateMediaVariants,
   generateStoredMediaVariants,
+  mediaOriginalWantsDisplayCopy,
   mediaVariantDocFields,
   isImpersonationSession,
   MEDIA_STRONG_DIGEST_MAX_BYTES,
+  optimizeStoredMediaOriginal,
+  quarantinedUploadedOriginalRefusal,
   quarantinedUploadRefusal,
   storedObjectSha256,
 } from '@aglyn/tenant-data-admin'
 import {
   folderStoragePath,
-  mediaCdnPathUpdate,
+  mediaCdnPathCreateField,
   resolveMediaScope,
 } from '../../../../utils/server/media-scope'
 import { createHash, randomUUID } from 'crypto'
@@ -72,6 +77,7 @@ import {
 } from '../../../../utils/media-upload-limits'
 import {
   AUDIO_RIGHTS_FIELD,
+  MEDIA_UPLOAD_PURPOSE_FIELD,
   audioRightsRefusal,
   audioRightsVerdict,
 } from '../../../../utils/media-audio-rights'
@@ -178,6 +184,8 @@ async function handler(request: Request): Promise<Response> {
         const rights = audioRightsVerdict({
           contentType,
           confirmed: body?.[AUDIO_RIGHTS_FIELD],
+          purpose: body?.[MEDIA_UPLOAD_PURPOSE_FIELD],
+          isPrivate: body?.['private'],
           uid: decoded.uid,
         })
         if (rights.refusal) return audioRightsRefusal(rights.refusal)
@@ -313,6 +321,8 @@ async function handler(request: Request): Promise<Response> {
     const rights = audioRightsVerdict({
       contentType,
       confirmed: body?.[AUDIO_RIGHTS_FIELD],
+      purpose: body?.[MEDIA_UPLOAD_PURPOSE_FIELD],
+      isPrivate: body?.['private'],
       uid: decoded.uid,
     })
     if (rights.refusal) {
@@ -471,6 +481,36 @@ async function handler(request: Request): Promise<Response> {
      */
     let contentSha256: string | undefined
     let svgRemoved: string[] = []
+    /**
+     * The stored original is the optimized file (`optimizeMediaOriginal`),
+     * as on the direct route. This leg is where most large photos arrive —
+     * a phone picture over ~3 MB — so it is where the saving is largest. The
+     * image is fetched (up to the 15 MB image ceiling, which the variant
+     * generator below would fetch anyway), re-encoded and written back in
+     * place of the upload BEFORE the digest, the quarantine key, the quota
+     * gate and the counter measure it. The fetched bytes are kept, so the
+     * variants below generate from them instead of downloading again.
+     */
+    const original = await optimizeStoredMediaOriginal({
+      contentType,
+      sizeBytes: declaredBytes,
+      // Off for this upload when the workspace setting says so, or the
+      // caller may and did ask (AGL-4259). Read from the FINALIZE body: it is
+      // the request that decides what is stored.
+      enabled: await uploadCompresses(scope, body?.['optimize']),
+      readSource: async () => (await file.download())[0],
+      save: (bytes) => file.save(bytes, { contentType }).then(() => undefined),
+    })
+    if (original) {
+      contentSha256 = createHash('sha256')
+        .update(new Uint8Array(original.buffer))
+        .digest('hex')
+      if (original.optimizedFrom) {
+        const [rewritten] = await file.getMetadata()
+        actualBytes = Number(rewritten.size ?? original.buffer.length)
+        contentHash = storageContentHash(rewritten.md5Hash)
+      }
+    }
     if (isSvgUploadType(contentType)) {
       const [raw] = await file.download()
       const sanitized = sanitizeSvgBuffer(raw)
@@ -541,10 +581,13 @@ async function handler(request: Request): Promise<Response> {
      * derived artifacts.
      */
     {
-      const refusal = await quarantinedUploadRefusal({
-        contentSha256,
-        contentHash,
-      })
+      const refusal =
+        (await quarantinedUploadRefusal({
+          contentSha256,
+          contentHash,
+        })) ??
+        // The upload's own digest, when the stored file is the optimized one.
+        (original ? await quarantinedUploadedOriginalRefusal(original) : null)
       if (refusal) {
         await file.delete().catch(() => undefined)
         return refusal
@@ -645,7 +688,13 @@ async function handler(request: Request): Promise<Response> {
     // raw storage URLs, so WebP it can never reference would be bytes nobody
     // reads — but dimensions and the uploader are not CDN features and land
     // regardless.
-    const cdnAllowed = checkEntitlement(org as never, 'mediaCdn')
+    // A private asset (AGL-1051) gets no `cdnPath`, no variants and no
+    // download token, exactly as on the direct route: its bytes are reached
+    // only through a signed link minted per view. A call recording filed on
+    // a CRM activity is uploaded this way, and is usually past the direct
+    // route's ~3 MB.
+    const isPrivateUpload = body?.['private'] === true
+    const cdnAllowed = checkEntitlement(org as never, 'mediaCdn') && !isPrivateUpload
     // Variants remain an optimization and still never fail the upload
     // (AGL-1468) — and a failure is still WRITTEN DOWN, on the document and on
     // the counter, because three weeks of silent breakage cost 174 assets.
@@ -658,23 +707,36 @@ async function handler(request: Request): Promise<Response> {
     // place.
     //
     // The display copy rides the same call (AGL-3486); see the direct route.
-    const variantOutcome = cdnAllowed
-      ? await generateStoredMediaVariants({
-          contentType,
-          sizeBytes: actualBytes,
-          sourceWidth: dimensions?.width,
-          objectPath,
-          display: true,
-          readSource: async () => (await file.download())[0],
-          saveVariant: (path, bytes, type) =>
-            bucket.file(path).save(bytes, {
-              contentType: type,
-              metadata: {
-                cacheControl: 'public, max-age=31536000, immutable',
-              },
-            }),
-        })
-      : null
+    // When the optimizer above already holds the bytes, they are generated
+    // from directly rather than fetched a second time.
+    const saveVariant = (path: string, bytes: Buffer, type: string) =>
+      bucket.file(path).save(bytes, {
+        contentType: type,
+        metadata: {
+          cacheControl: 'public, max-age=31536000, immutable',
+        },
+      })
+    const display = mediaOriginalWantsDisplayCopy(original?.optimizedFrom)
+    const variantOutcome = !cdnAllowed
+      ? null
+      : original
+        ? await generateMediaVariants({
+            buffer: original.buffer,
+            contentType,
+            sourceWidth: dimensions?.width,
+            objectPath,
+            display,
+            saveVariant,
+          })
+        : await generateStoredMediaVariants({
+            contentType,
+            sizeBytes: actualBytes,
+            sourceWidth: dimensions?.width,
+            objectPath,
+            display,
+            readSource: async () => (await file.download())[0],
+            saveVariant,
+          })
     const variantsError = variantOutcome?.error
 
     /*
@@ -721,19 +783,25 @@ async function handler(request: Request): Promise<Response> {
       ...(contentSha256 ? { contentSha256 } : {}),
     })
 
-    const token = randomUUID()
-    await file.setMetadata({
-      metadata: { firebaseStorageDownloadTokens: token },
-    })
-    const url =
-      `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/` +
-      `${encodeURIComponent(objectPath)}` +
-      `?alt=media&token=${token}`
+    // No token on a private object: a raw download URL is the one thing a
+    // private asset must never have, so none is minted (set-private deletes
+    // the field for the same reason).
+    let url: string | null = null
+    if (!isPrivateUpload) {
+      const token = randomUUID()
+      await file.setMetadata({
+        metadata: { firebaseStorageDownloadTokens: token },
+      })
+      url =
+        `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/` +
+        `${encodeURIComponent(objectPath)}` +
+        `?alt=media&token=${token}`
+    }
     await scope.scopeRef.collection('media').doc(mediaId).set({
       fileName,
       contentType,
       sizeBytes: actualBytes,
-      url,
+      ...(url ? { url } : {}),
       storagePath: objectPath,
       folderId,
       // What the library filters and searches by (AGL-3327), as the direct
@@ -763,6 +831,8 @@ async function handler(request: Request): Promise<Response> {
       uploadedBy: decoded.uid,
       // Who confirmed an audio file's rights, and when (AGL-3716).
       ...rights.fields,
+      // What was uploaded, when the stored file is the optimized one.
+      ...(original?.optimizedFrom ? { optimizedFrom: original.optimizedFrom } : {}),
       // `variants`, their encoder generation and the display copy
       // (AGL-3486), as the direct route writes them.
       ...(variantOutcome
@@ -806,12 +876,13 @@ async function handler(request: Request): Promise<Response> {
         : {}),
       // Stable mediaId-keyed CDN URL (AGL-829), same rule as the direct
       // route — parity matters now that PDFs/zips can land here (AGL-1317).
-      cdnPath: mediaCdnPathUpdate({
+      ...mediaCdnPathCreateField({
         billing: org,
         cdnScope: scope.cdnScope,
         mediaId,
-        isPrivate: false,
+        isPrivate: isPrivateUpload,
       }),
+      ...(isPrivateUpload ? { private: true } : {}),
       createdAt: firebaseAdmin.firestore.FieldValue.serverTimestamp(),
     })
     await counterRef.set(

@@ -39,7 +39,6 @@ import { loadStripe } from '@stripe/stripe-js/pure'
 // runtime import and cannot re-introduce the script injection above.
 import type {
   Stripe,
-  StripeAddressElementChangeEvent,
   StripeCheckoutContact,
   StripeCheckoutElementsSdkOptions,
 } from '@stripe/stripe-js'
@@ -207,9 +206,6 @@ export function __resetStripePromises(): void {
 
 const GENERIC_FAILURE = 'That payment could not be completed. Try another card.'
 
-/** How long the address must sit still before the session re-prices on it. */
-const ADDRESS_SETTLE_MS = 400
-
 function SummaryRow({
   label,
   value,
@@ -335,30 +331,11 @@ function PaymentForm({
     [checkout, selectedShippingId],
   )
 
-  // Re-price on the address once it is complete and has stopped changing:
-  // the Address Element fires per keystroke, and under Stripe Tax every
-  // update is a tax calculation. Confirm sends the element's value anyway, so
-  // this exists for the TOTAL — the shopper sees tax before they pay.
-  const addressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useEffect(
-    () => () => {
-      if (addressTimer.current) clearTimeout(addressTimer.current)
-    },
-    [],
-  )
-  const onShippingAddressChange = useCallback(
-    (event: StripeAddressElementChangeEvent) => {
-      if (!checkout || !event.complete) return
-      if (addressTimer.current) clearTimeout(addressTimer.current)
-      const { name, address } = event.value
-      addressTimer.current = setTimeout(() => {
-        void checkout
-          .updateShippingAddress({ name, address })
-          .catch(() => undefined)
-      }, ADDRESS_SETTLE_MS)
-    },
-    [checkout],
-  )
+  // The shipping address is the Shipping Address Element's alone. Stripe
+  // reads the mounted element at confirm and keeps the session in step with
+  // it, and it REFUSES a confirm (an IntegrationError, which the shopper sees
+  // as a failed card) once updateShippingAddress() has also been called while
+  // the element is mounted. So nothing here pushes the address itself.
 
   const commitEmail = useCallback(async (): Promise<boolean> => {
     if (!checkout || emailLocked) return true
@@ -491,7 +468,7 @@ function PaymentForm({
           data-testid="storefront-shipping"
         >
           <Typography variant="subtitle2">{'Shipping address'}</Typography>
-          <ShippingAddressElement onChange={onShippingAddressChange} />
+          <ShippingAddressElement />
           <Typography variant="subtitle2">{'Shipping method'}</Typography>
           <RadioGroup
             aria-label="Shipping method"

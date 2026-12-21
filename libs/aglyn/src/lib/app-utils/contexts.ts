@@ -35,6 +35,8 @@ export * from './page-header-actions-context'
 export * from './page-header-help-context'
 export * from './page-header-record-context'
 export * from './plugin-connection-record'
+// A plugin's records and files on a site (AGL-4291).
+export * from './plugin-records'
 export * from './screen-link-context'
 export * from './site-context'
 export * from './transfer-launcher-context'

@@ -149,6 +149,9 @@ export const PLUGIN_DOCS_SECTION_EXCERPTS: {
   aiSite: {
     '#generate-for-several-sites-at-once': 'On the Sites page of your organization, Generate for several sites runs one brief across many of your sites, changing the business name, the city and the brand for each.',
   },
+  aiSiteChat: {
+    '#set-up-the-chat': 'Open your site\'s Setup page. Changing these settings takes the Manage site settings permission, which site admins hold by default.',
+  },
   aiSiteLooks: {
     '#choose-a-style': 'The Style step of Start your site offers these styles, each as a card with a picture of an example home page of that kind, drawn in its style.',
   },
@@ -195,7 +198,7 @@ export const PLUGIN_DOCS_SECTION_EXCERPTS: {
     '#outstanding': 'If a payment fails, the invoice stays open and the Outstanding card — on both the Plan and Invoices tabs of the Billing page — shows it with a Pay now button.',
     '#payment-methods': 'The cards your subscription and any usage overage are charged to.',
     '#seats': 'Team seats (workspace-wide) and per-site collaborator seats are metered and enforced per tier — seats cover the people who build and manage your sites.',
-    '#storage-overage': 'Your plan includes an amount of storage for each of its sites, and the workspace shares it as one allowance: every site\'s media library, the organization library, and the files kept with quotes and forms draw on the…',
+    '#storage-overage': 'Your plan includes one storage allowance for the whole workspace: 250 MB on Free, 2 GB on Starter and 15 GB on Pro.',
     '#tax-ids': 'A business tax ID — VAT, ABN, GST, EIN and the rest — printed on the invoices we issue you.',
     '#upgrade-proposal': 'When the Aglyn team proposes a plan for your workspace, the owner gets an email, and everyone who manages billing sees a card on the workspace\'s home and at the top of the Billing page: "*Workspace*\'s Aglyn team…',
     '#usage-budget': 'A usage budget is a monthly amount you choose, plus the percentages of it you want to hear about — the same shape as a Google Cloud billing budget.',
@@ -235,6 +238,7 @@ export const PLUGIN_DOCS_SECTION_EXCERPTS: {
     '#gift-cards': 'Gift cards lists every card your store has issued, what is left on each one, and what that adds up to.',
     '#inventory-locations': 'The Inventory locations card, on Products → Shipping & delivery, splits your stock across warehouses or storefronts: add a location for each place you keep stock, then set each variant\'s count per location.',
     '#orders-screen': 'Open your site\'s Products hub and choose the Orders tab. Before your first sale the tab is an invitation rather than a table: it explains where orders come from and offers Draft order, so you can invoice a customer…',
+    '#pause-online-orders': 'Need a break from online sales, for a holiday, a busy season or while you restock?',
     '#payment-methods': 'The Payment methods card, on Products → Payments, chooses what shoppers may pay with besides a card, once your Stripe account is connected on the Payments card.',
     '#pickup-and-local-delivery': 'Buyers can choose to pick up an order at one of your locations, or have your own driver deliver it, instead of shipping.',
     '#products-hub': 'The Products page is the catalog manager: Products with up to 3 options and 100 variants each — per-variant SKU, barcode, price, compare-at (sale badge), weight, and stock — and add-ons priced on the product\'s page.',
@@ -412,6 +416,9 @@ export const PLUGIN_DOCS_SECTION_EXCERPTS: {
   events: {
     '#manage-events': 'The console Events page lists your site\'s events, newest start first.',
   },
+  eventsCalendar: {
+    '#categories': 'The Categories card sits under the Events card on the Events page.',
+  },
   forms: {
     '#after-someone-sends-it': 'Two switches decide what follows a submission. This form asks for a quote marks the form as a request.',
     '#every-sites-inbox-at-once': 'Your organization has an Inbox of its own, beside CRM and Marketing, for the people who span the whole organization — owners, admins, and members with access to every site.',
@@ -506,6 +513,19 @@ export const PLUGIN_DOCS_SECTION_EXCERPTS: {
   },
   ownShippingAccounts: {
     '#connect-an-account': 'Open your site\'s Products hub and choose Shipping & delivery.',
+  },
+  phone: {
+    '#business-hours': 'Set your Business hours in your time zone. During them, calls ring your team\'s cell phones; outside them, callers hear your closed message.',
+    '#call-settings': 'Ring these cell phones: up to five US or Canadian numbers.',
+    '#calls': 'During your business hours, a call rings the cell phones you list on Settings (US and Canadian numbers), all at once.',
+    '#choose-your-number': 'Open Phone → Setup. Pick Local or Toll-free. For a local number, type the area code you want and choose Find numbers.',
+    '#conversations': 'The Conversations card on Phone → Inbox lists every conversation with your number, newest first.',
+    '#keep-a-number-you-already-have': 'Under Move a number you already have, choose Move a number and enter the details exactly as your current carrier\'s bill shows them: the account holder, the account number, the transfer PIN and the service address.',
+    '#open-a-conversation': 'Pick a conversation in the list to open it beside the list. Until you pick one, the Conversation card asks you to.',
+    '#register-your-number-for-texting': 'US carriers only deliver business texts from a registered number.',
+    '#reply-to-a-customer': 'An open conversation shows the customer\'s name when they are in your CRM, or their number, with every text in it.',
+    '#saved-replies': 'Write the replies your team sends most, such as one with your booking page or waiver link.',
+    '#your-business-number': 'Once you have a number, the Business number card on Setup shows it, whether it is local or toll-free, its inbox name and the site it answers for.',
   },
   pickupAndDelivery: {
     '#set-up-local-delivery': 'The Local delivery card, on Products → Shipping & delivery, lets your own driver deliver orders: buyers enter their postal code at the cart, pay your fee and book a delivery time.',
@@ -636,6 +656,7 @@ export const PLUGIN_DOCS_SECTION_EXCERPTS: {
     '#broadcast-announcements': 'Push a product announcement or maintenance notice as an in-app notification to every organization\'s owner/admins (optionally one plan tier), respecting each recipient\'s mute preferences; audited.',
     '#bundle-link': 'The Bundle checkout link card on an organization\'s page, and the header of the Hand off dialog, make a link to the owner\'s Billing page with the plan, add-ons, billing interval and coupon already chosen.',
     '#contact-suppressions': 'The platform do-not-contact list for phone numbers — calls and texts.',
+    '#contract-rates': 'The rates a Custom contract sells its additions and its usage past the contract at.',
     '#coupons': 'Discount codes for Aglyn\'s own subscriptions. They live in Stripe — the console creates them there and reads them back, so a coupon made in the Stripe Dashboard shows up here and vice versa.',
     '#create-a-coupon': 'Make a discount code for Aglyn\'s own subscriptions here: give it a name, a type and a duration, read the cost warnings the form shows, then create it.',
     '#discount-floors': 'A coupon applied from an organization\'s page is judged on that organization: its plan, its entitlement overrides, the sites and seats it bought, the price it actually pays and its billing interval, on the charges the…',
@@ -727,6 +748,9 @@ export const PLUGIN_DOCS_SECTION_EXCERPTS: {
   },
   webhooks: {
     '#outbound-webhooks': 'Send an HTTP request to a URL you control when a site event fires — for example, post to a Slack endpoint or your own API when a form is submitted or a new booking comes in.',
+  },
+  wooConnectApps: {
+    '#disconnect': 'Linked apps appear on the site\'s Setup → Integrations page, in the Connected store apps card, with when each was connected and last used.',
   },
   zapier: {
     '#see-and-disconnect-your-zaps': 'The Zapier card in a site\'s Setup → Integrations lists every Zap that takes the site\'s records: what it takes, the API key it connected with, and when it was last sent something.',

@@ -62,6 +62,12 @@ import { stripeAppearanceFromTheme } from './stripe-elements-appearance'
  */
 
 export interface BillingCardFormProps {
+  /**
+   * The order Stripe lists payment methods in, by Stripe type. The first one
+   * the account offers is the tab the form opens on. Unset leaves Stripe's own
+   * order.
+   */
+  paymentMethodOrder?: string[]
   /** SetupIntent client secret from `create-setup-intent`. */
   clientSecret: string
   /** Hand back the confirmed intent id; the server verifies it from there. */
@@ -69,7 +75,11 @@ export interface BillingCardFormProps {
   onCancel: () => void
 }
 
-function CardFields({ onConfirmed, onCancel }: Omit<BillingCardFormProps, 'clientSecret'>) {
+function CardFields({
+  onConfirmed,
+  onCancel,
+  paymentMethodOrder,
+}: Omit<BillingCardFormProps, 'clientSecret'>) {
   const stripe = useStripe()
   const elements = useElements()
   const [busy, setBusy] = useState(false)
@@ -116,7 +126,12 @@ function CardFields({ onConfirmed, onCancel }: Omit<BillingCardFormProps, 'clien
         for one, and that guard is what keeps "looks like our form" from
         drifting into "is our form".
       */}
-      <PaymentElement options={{ layout: 'tabs' }} />
+      <PaymentElement
+        options={{
+          layout: 'tabs',
+          ...(paymentMethodOrder ? { paymentMethodOrder } : {}),
+        }}
+      />
       {error ? (
         <Alert severity="warning" onClose={() => setError(null)}>
           {error}
@@ -129,7 +144,7 @@ function CardFields({ onConfirmed, onCancel }: Omit<BillingCardFormProps, 'clien
           disabled={!stripe || busy}
           onClick={submit}
         >
-          {busy ? 'Saving…' : 'Save card'}
+          {busy ? 'Saving…' : 'Save'}
         </Button>
         <Button size="small" disabled={busy} onClick={onCancel}>
           {'Cancel'}
@@ -143,6 +158,7 @@ export default function BillingCardFormComponent({
   clientSecret,
   onConfirmed,
   onCancel,
+  paymentMethodOrder,
 }: BillingCardFormProps) {
   const theme = useTheme()
   const stripe = useMemo(() => getBrowserStripe(), [])
@@ -160,7 +176,11 @@ export default function BillingCardFormComponent({
     <Box>
       {/* Stripe's own skeleton, so a slow first load is not an empty box. */}
       <Elements stripe={stripe} options={{ clientSecret, appearance, loader: 'always' }}>
-        <CardFields onConfirmed={onConfirmed} onCancel={onCancel} />
+        <CardFields
+          onConfirmed={onConfirmed}
+          onCancel={onCancel}
+          paymentMethodOrder={paymentMethodOrder}
+        />
       </Elements>
     </Box>
   )

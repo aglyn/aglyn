@@ -337,6 +337,32 @@ export function videoEmbedPlayerSrc(
 }
 
 /**
+ * Every domain a declared host plays from: its link domains, its players'
+ * and its stills' hosts. What the page screen reads as a media host, where
+ * an account subdomain (`<name>.<video-host>`) never wears a brand.
+ */
+export function videoEmbedDomains(
+  providers: readonly ResolvedVideoEmbedProvider[] = videoEmbedProviders(),
+): string[] {
+  const domains = new Set<string>()
+  for (const provider of providers) {
+    for (const domain of provider.domains) domains.add(domain)
+    for (const link of provider.mediaIdLinks ?? []) {
+      for (const domain of link.domains ?? []) domains.add(domain)
+    }
+    for (const origin of [provider.playerOrigin, provider.posterOrigin]) {
+      if (!origin) continue
+      try {
+        domains.add(new URL(origin).hostname)
+      } catch {
+        // A malformed origin names no domain.
+      }
+    }
+  }
+  return [...domains]
+}
+
+/**
  * Every origin a declared player is framed from: what a published page's
  * `frame-src` admits for the Video element.
  */

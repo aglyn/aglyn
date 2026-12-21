@@ -30,20 +30,6 @@
             "meteredInfraPassThrough": true,
             "includedEmailSends": null
           },
-          "business": {
-            "extraApiRequestsUsdPer1k": 0.5,
-            "extraContactsUsdPer1k": 0.5,
-            "extraEmailSendsUsdPer1k": 2,
-            "meteredInfraPassThrough": true,
-            "includedEmailSends": null
-          },
-          "advanced": {
-            "extraApiRequestsUsdPer1k": 0.5,
-            "extraContactsUsdPer1k": 0.4,
-            "extraEmailSendsUsdPer1k": 1.85,
-            "meteredInfraPassThrough": true,
-            "includedEmailSends": null
-          },
           "enterprise": {
             "extraApiRequestsUsdPer1k": null,
             "extraContactsUsdPer1k": null,
@@ -55,7 +41,8 @@
         "billed": {
           "storagePerGbMonth": 0.0349,
           "perPageView": 0.00083,
-          "perFormSubmission": 8.3e-05
+          "perFormSubmission": 8.3e-05,
+          "perPhoneText": 0.016
         }
       },
       "derive": [

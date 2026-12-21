@@ -92,6 +92,13 @@ export interface CrmRecordPickerProps {
   pinned?: ReadonlyArray<{ id: string; label: string }>
   /** The heading over {@link pinned}. */
   pinnedLabel?: string
+  /**
+   * Empty the text after every pick, for a picker that adds records to a
+   * list and keeps its own {@link value} `null`: a call's "Also on the call".
+   * Left alone, the field would go on showing the name just added, which
+   * reads as a second, unsaved pick (AGL-4258).
+   */
+  clearOnPick?: boolean
 }
 
 /**
@@ -135,8 +142,10 @@ export function useCrmRecordWindow(
 export function CrmRecordPicker(props: CrmRecordPickerProps) {
   const { kind, scope, readTokens, groupId, org, value, onChange, disabled } = props
   const { label, excludeId, valueLabel, lazy = false, helperText } = props
-  const { pinned, pinnedLabel } = props
+  const { pinned, pinnedLabel, clearOnPick = false } = props
   const [opened, setOpened] = useState(!lazy)
+  // Held only for `clearOnPick`; every other picker leaves the text to MUI.
+  const [typed, setTyped] = useState('')
   const { data, status } = useCrmRecordWindow(kind, scope, readTokens, opened)
   const windowOptions = useMemo(
     () =>
@@ -188,6 +197,14 @@ export function CrmRecordPicker(props: CrmRecordPickerProps) {
       options={options}
       value={selected}
       onChange={(_event, next) => onChange(next?.id ?? null)}
+      {...(clearOnPick
+        ? {
+            inputValue: typed,
+            // What the person types stays; a pick, a reset or a blur empties it.
+            onInputChange: (_event: unknown, text: string, reason: string) =>
+              setTyped(reason === 'input' ? text : ''),
+          }
+        : {})}
       onOpen={() => setOpened(true)}
       getOptionLabel={(option) => option.label}
       isOptionEqualToValue={(option, current) => option.id === current.id}

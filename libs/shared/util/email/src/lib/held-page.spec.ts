@@ -52,7 +52,7 @@ const subject = (overrides: Partial<HeldPageSubject>): HeldPageSubject => ({
 describe('heldPageLabel', () => {
   it('names a page by its name and route', () => {
     expect(heldPageLabel(subject({ name: 'Pricing', route: '/pricing' }))).toBe(
-      'the "Pricing" page (/pricing)',
+      'the "Pricing" page',
     )
     expect(heldPageLabel(subject({ route: '/pricing' }))).toBe('the page /pricing')
     expect(heldPageLabel(subject({}))).toBe('a page on your site')
@@ -68,29 +68,29 @@ describe('heldPageLabel', () => {
         entryUrl: 'https://aglyn.com/videos/intro',
       }),
     )
-    expect(label).toBe('the "Video detail" template (/videos/:slug)')
+    expect(label).toBe('the "Video detail" template')
     expect(label).not.toContain('https://aglyn.com/')
     // Unnamed, it is still its collection's template.
     expect(
       heldPageLabel(subject({ kind: 'entry-template', route: '/videos/:slug', collectionName: 'Videos' })),
-    ).toBe('the "Videos" entry template (/videos/:slug)')
+    ).toBe('the "Videos" entry template')
   })
 
   it('names a collection LIST template by its name and listing route', () => {
     expect(
       heldPageLabel(subject({ kind: 'list-template', name: 'Blog list', route: '/blog' })),
-    ).toBe('the "Blog list" list template (/blog)')
+    ).toBe('the "Blog list" list template')
     expect(
       heldPageLabel(subject({ kind: 'list-template', route: '/blog', collectionName: 'Blog' })),
-    ).toBe('the "Blog" list template (/blog)')
+    ).toBe('the "Blog" list template')
   })
 
   it('names an experiment variant and the page it belongs to', () => {
     expect(
       heldPageLabel(subject({ kind: 'variant', name: 'Pricing', route: '/pricing', variantName: 'B' })),
-    ).toBe('variant "B" of the "Pricing" page (/pricing)')
+    ).toBe('variant "B" of the "Pricing" page')
     expect(heldPageLabel(subject({ kind: 'variant', name: 'Pricing', route: '/pricing' }))).toBe(
-      'an experiment variant of the "Pricing" page (/pricing)',
+      'an experiment variant of the "Pricing" page',
     )
   })
 
@@ -102,7 +102,7 @@ describe('heldPageLabel', () => {
 
   it('keeps an author’s name to one line and one pair of quotes', () => {
     expect(heldPageLabel(subject({ name: '  Say "hi"\n  now ', route: '/hi' }))).toBe(
-      'the "Say ”hi” now" page (/hi)',
+      'the "Say ”hi” now" page',
     )
   })
 })

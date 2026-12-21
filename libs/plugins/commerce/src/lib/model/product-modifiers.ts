@@ -42,6 +42,32 @@
  * one price for a bundle ("Weekend kit: 4 walls, 4 weights, a bag"), and the
  * card folds its contents out. Display only: a combo is priced and sold as
  * the one choice it is.
+ *
+ * WRITE-INS (write-ins). A group of `kind: 'text'` asks the
+ * shopper to type an answer instead of picking one: the name and number
+ * printed on a sign, an engraving, a cake message. It holds exactly one option, which carries what a
+ * filled answer adds to the price (by variant too) and its helper note, so
+ * pricing, ids and every path that carries picks stay the same; the pick
+ * adds the `text`. The answer is checked and cleaned on the server like any
+ * pick ({@link cleanWriteIn}) and prints on the line as "Engraving: For
+ * Sam". With write-ins and required size groups, one variant sells a set
+ * of pieces in any combination of sizes, with no cap on combinations.
+ *
+ * PRICED IN YOUR QUOTE. A choice marked `quoted` has no price the shop has
+ * published yet: a wall, a window, a heavier frame. Its card says "Priced in
+ * your quote", the running total leaves it out, and the pick rides the free
+ * mockup request, where the shop prices it. No sale door sells it: a line
+ * with a quoted pick is refused at the cart, checkout and register, so it is
+ * never sold at $0. A quoted choice carries no price of its own (0, by
+ * variant and by currency alike). A staff quote may name it, priced on a line
+ * of its own ({@link resolveLineModifiers} with `allowQuoted`).
+ *
+ * ONLY WHEN (the builder's steps). A group may be offered only once a
+ * choice in an EARLIER group is picked (`showWhen`): a wall print only with
+ * a wall, a lining only with a jacket. A group not shown is not asked, its
+ * minimum does not hold, and a pick in it is refused, so the website, the
+ * register and every sale door agree on what the line can carry. Earlier
+ * only, so a chain of them always ends.
  *=========================================*/
 
 /** One choice in a modifier group. `priceCents` is added to the item, 0 for free. */
@@ -55,6 +81,11 @@ export interface ProductModifierOption {
    * `priceCents`. Read through {@link modifierOptionPriceCents}.
    */
   priceCentsByVariant?: Record<string, number>
+  /**
+   * What the choice adds in another currency the store sells in (AGL-4248),
+   * minor units keyed by ISO code. A currency not listed converts.
+   */
+  fixedPriceCents?: Record<string, number>
   /** A picture of the choice, from the media library, for its card (AGL-4205). */
   imageUrl?: string
   /** A short line under the choice on its card (AGL-4205): "Blocks wind on one side". */
@@ -64,6 +95,23 @@ export interface ProductModifierOption {
    * choice with any is shown as a combo whose contents fold out.
    */
   includes?: string[]
+  /**
+   * Priced in the shopper's quote, not at checkout: the shop has not
+   * published a price for it. Valid only with no price at all. A pick of
+   * one is never sold; it rides the free mockup request instead.
+   */
+  quoted?: boolean
+  /**
+   * A short tag on the choice's card: "Most popular", "10-year warranty".
+   * Display only; checked at save with the card's other fields.
+   */
+  badge?: string
+}
+
+/** A group offered only once one of these choices in an earlier group is picked. */
+export interface ProductModifierGroupCondition {
+  groupId: string
+  optionIds: string[]
 }
 
 /**
@@ -77,13 +125,44 @@ export interface ProductModifierGroup {
   max: number
   options: ProductModifierOption[]
   /**
+   * `'text'` makes the group a write-in: the shopper types the answer (a
+   * name, a number) into one field. Absent is a group of choices. A write-in
+   * holds exactly one option, which names it and prices it.
+   */
+  kind?: ProductModifierGroupKind
+  /** A write-in's longest answer, 1 to {@link MAX_WRITE_IN_LENGTH}; {@link DEFAULT_WRITE_IN_LENGTH} when absent. */
+  maxLength?: number
+  /** A write-in that takes digits only, such as a number. */
+  digitsOnly?: boolean
+  /**
+   * Print the group's name before the choice on the order, receipt and
+   * emails ("Size: M"), for choices that do not say what they are on
+   * their own. A write-in always prints its name.
+   */
+  nameOnOrder?: boolean
+  /**
    * Offered on the product's page on the website as well as at the register
    * (AGL-4100), "Show on the website". Absent reads as register only, so a
    * group made before the switch changes nothing on a live store; the
    * console makes new groups with it on.
    */
   online?: boolean
+  /**
+   * Offered only once one of these choices in an earlier group is picked
+   * ("Only show when"). Absent: always offered.
+   */
+  showWhen?: ProductModifierGroupCondition
+  /** A line under the group's heading on the product page: "Pick the wall for full branding". Display only. */
+  note?: string
+  /**
+   * The picked choice's picture becomes the product's main picture on the
+   * page, so the shopper sees what they built. Display only.
+   */
+  previewOnPick?: boolean
 }
+
+/** What a group is: choices to pick from, or a write-in the shopper types. */
+export type ProductModifierGroupKind = 'text'
 
 /** A modifier as the order line keeps it: names and price as sold. */
 export interface OrderLineModifier {
@@ -92,18 +171,106 @@ export interface OrderLineModifier {
   group: string
   name: string
   priceCents: number
+  /** A write-in's answer as sold, such as the text to engrave. */
+  text?: string
+  /** The group's name prints before the choice on the line ("Size: M"). */
+  nameOnOrder?: boolean
 }
 
 /** What the register sends for a line: the option ids it picked, nothing priced. */
 export interface ModifierSelection {
   groupId: string
   optionId: string
+  /** A write-in's answer, as typed; the server cleans and checks it. */
+  text?: string
 }
 
 export const POS_MAX_MODIFIER_GROUPS = 10
 export const POS_MAX_MODIFIER_OPTIONS = 20
 /** $1,000 on one modifier: anything larger is a product, not an add-on. */
 export const POS_MAX_MODIFIER_PRICE_CENTS = 100_000
+/** The longest answer a write-in can take: a name or a short message fits well inside. */
+export const MAX_WRITE_IN_LENGTH = 40
+/** A write-in's length when the merchant sets none. */
+export const DEFAULT_WRITE_IN_LENGTH = 20
+/** How much of a typed answer is carried before its group checks it. */
+const WRITE_IN_INPUT_BOUND = 200
+
+/** Whether a group is a write-in the shopper types. */
+export function modifierGroupIsWriteIn(group: Pick<ProductModifierGroup, 'kind'> | null | undefined): boolean {
+  return group?.kind === 'text'
+}
+
+/** A write-in's longest answer. */
+export function writeInMaxLength(group: Pick<ProductModifierGroup, 'maxLength'>): number {
+  const length = group.maxLength
+  return typeof length === 'number' && Number.isInteger(length) && length >= 1 && length <= MAX_WRITE_IN_LENGTH
+    ? length
+    : DEFAULT_WRITE_IN_LENGTH
+}
+
+/**
+ * A write-in's answer cleaned for the order: control characters and runs of
+ * spaces gone, trimmed, cut at the group's length. Empty when nothing is left.
+ * Without a group the answer is only bounded, so a too-long one still reaches
+ * the check that names it.
+ */
+export function cleanWriteIn(raw: unknown, group?: Pick<ProductModifierGroup, 'maxLength'> | null): string {
+  if (typeof raw !== 'string') return ''
+  const limit = group ? writeInMaxLength(group) : WRITE_IN_INPUT_BOUND
+  const flat = raw
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return Array.from(flat).slice(0, limit).join('').trim()
+}
+
+/** Why a write-in's answer cannot be sold, or null when it can. An empty answer is the minimum's business. */
+export function writeInProblem(
+  group: Pick<ProductModifierGroup, 'name' | 'maxLength' | 'digitsOnly'>,
+  raw: unknown,
+): string | null {
+  const typed = cleanWriteIn(raw)
+  if (!typed) return null
+  const limit = writeInMaxLength(group)
+  if (Array.from(typed).length > limit) return `${group.name} takes up to ${limit} characters.`
+  if (group.digitsOnly && !/^[0-9]+$/.test(typed)) return `${group.name} takes numbers only.`
+  return null
+}
+/** Whether a choice is priced in the shopper's quote rather than at checkout. */
+export function modifierOptionIsQuoted(option: Pick<ProductModifierOption, 'quoted'> | null | undefined): boolean {
+  return option?.quoted === true
+}
+
+/** What a sale door says when a line carries a quoted pick (website). */
+export function quotedPickWebsiteProblem(optionName: string): string {
+  return `${optionName} is priced in your quote: use Get a free mockup.`
+}
+
+/** What the register says when a line carries a quoted pick. */
+export function quotedPickRegisterProblem(optionName: string): string {
+  return `${optionName} is priced in a quote: make a quote for it instead.`
+}
+
+/**
+ * The quoted choices among the picks, in group order: those the shop prices
+ * in the quote rather than at checkout.
+ */
+export function quotedPicks(
+  groups: readonly ProductModifierGroup[],
+  picks: readonly Pick<ModifierSelection, 'groupId' | 'optionId'>[],
+): ProductModifierOption[] {
+  const quoted: ProductModifierOption[] = []
+  for (const group of groups) {
+    for (const option of group.options) {
+      if (!modifierOptionIsQuoted(option)) continue
+      if (picks.some((pick) => pick.groupId === group.id && pick.optionId === option.id)) quoted.push(option)
+    }
+  }
+  return quoted
+}
+
 /** Whether a choice is a combo: it lists what it includes (AGL-4205). */
 export function modifierOptionIsCombo(option: Pick<ProductModifierOption, 'includes'>): boolean {
   return (
@@ -135,6 +302,25 @@ export function modifierGroupsProblem(groups: unknown): string | null {
     groupIds.add(group.id)
     if (!String(group.name ?? '').trim()) return 'Name every modifier group'
     const options = Array.isArray(group.options) ? group.options : []
+    if (group.kind != null && group.kind !== 'text') return `“${group.name}” is a list of choices or a write-in`
+    if (group.kind === 'text') {
+      if (options.length !== 1) return `“${group.name}” is a write-in and holds one field`
+      if (group.max !== 1 || (group.min !== 0 && group.min !== 1)) {
+        return `“${group.name}” is a write-in: required or not, one answer`
+      }
+      if (
+        group.maxLength != null &&
+        (!Number.isInteger(group.maxLength) || group.maxLength < 1 || group.maxLength > MAX_WRITE_IN_LENGTH)
+      ) {
+        return `“${group.name}” takes 1 to ${MAX_WRITE_IN_LENGTH} characters`
+      }
+      if (group.digitsOnly != null && typeof group.digitsOnly !== 'boolean') {
+        return `“${group.name}” takes numbers only or any text`
+      }
+    }
+    if (group.nameOnOrder != null && typeof group.nameOnOrder !== 'boolean') {
+      return `“${group.name}” prints its name on the order or not`
+    }
     if (options.length === 0) return `Add a choice to “${group.name}”`
     if (options.length > POS_MAX_MODIFIER_OPTIONS) {
       return `“${group.name}” has more than ${POS_MAX_MODIFIER_OPTIONS} choices`
@@ -147,6 +333,20 @@ export function modifierGroupsProblem(groups: unknown): string | null {
       const price = option.priceCents
       if (!modifierPriceIsValid(price)) {
         return `“${option.name}” needs a price of $0 to $1,000`
+      }
+      if (option.quoted != null && typeof option.quoted !== 'boolean') {
+        return `“${option.name}” is priced in a quote or not`
+      }
+      if (option.quoted === true) {
+        if (modifierGroupIsWriteIn(group)) return `“${option.name}” is a write-in and cannot be priced in a quote`
+        const prices = [
+          price,
+          ...Object.values(option.priceCentsByVariant ?? {}),
+          ...Object.values(option.fixedPriceCents ?? {}),
+        ]
+        if (prices.some((cents) => cents !== 0)) {
+          return `“${option.name}” is priced in your quote, so it takes no price: set it to $0 or turn off Priced in your quote`
+        }
       }
       const byVariant = option.priceCentsByVariant
       if (byVariant != null) {
@@ -161,6 +361,8 @@ export function modifierGroupsProblem(groups: unknown): string | null {
     if (group.online != null && typeof group.online !== 'boolean') {
       return `“${group.name}” is shown on the website or not`
     }
+    const conditionProblem = showWhenProblem(group, (groups as ProductModifierGroup[]).slice(0, groupIds.size - 1))
+    if (conditionProblem) return conditionProblem
     const { min, max } = group
     if (!Number.isInteger(min) || min < 0) return `“${group.name}” needs a minimum of 0 or more`
     if (!Number.isInteger(max) || max < 1 || max > options.length) {
@@ -169,6 +371,85 @@ export function modifierGroupsProblem(groups: unknown): string | null {
     if (min > max) return `“${group.name}” requires more choices than it allows`
   }
   return null
+}
+
+/**
+ * Why a group's "Only show when" cannot be saved, or null when it can: it
+ * names an earlier group of choices and some of that group's choices.
+ */
+function showWhenProblem(group: ProductModifierGroup, earlier: readonly ProductModifierGroup[]): string | null {
+  const condition = group.showWhen
+  if (condition == null) return null
+  const parent =
+    typeof condition === 'object' && typeof condition.groupId === 'string'
+      ? earlier.find((entry) => entry?.id === condition.groupId)
+      : undefined
+  if (!parent || modifierGroupIsWriteIn(parent)) {
+    return `“${group.name}” can only depend on a group of choices above it`
+  }
+  const ids = Array.isArray(condition.optionIds) ? condition.optionIds : []
+  if (
+    !ids.length ||
+    new Set(ids).size !== ids.length ||
+    ids.some((id) => !(parent.options ?? []).some((option) => option?.id === id))
+  ) {
+    return `Choose which “${parent.name}” choices show “${group.name}”`
+  }
+  return null
+}
+
+/**
+ * Whether a group is offered with these picks: always, or once a choice it
+ * depends on is picked in a group that is itself offered. A group that
+ * depends on one not in `groups` (a register-only group, on the website) is
+ * never offered there.
+ */
+export function modifierGroupShown(
+  group: Pick<ProductModifierGroup, 'showWhen'>,
+  groups: readonly ProductModifierGroup[],
+  picks: readonly Pick<ModifierSelection, 'groupId' | 'optionId'>[],
+  depth = 0,
+): boolean {
+  const condition = group.showWhen
+  if (!condition) return true
+  if (depth > POS_MAX_MODIFIER_GROUPS) return false
+  const parent = groups.find((entry) => entry.id === condition.groupId)
+  if (!parent || !modifierGroupShown(parent, groups, picks, depth + 1)) return false
+  return picks.some((pick) => pick.groupId === parent.id && condition.optionIds.includes(pick.optionId))
+}
+
+/** The groups offered with these picks, in order. */
+export function shownModifierGroups(
+  groups: readonly ProductModifierGroup[],
+  picks: readonly Pick<ModifierSelection, 'groupId' | 'optionId'>[],
+): ProductModifierGroup[] {
+  return groups.filter((group) => modifierGroupShown(group, groups, picks))
+}
+
+/**
+ * The picks with those in groups no longer offered taken out: un-picking
+ * the wall takes the wall print with it. Earlier groups first, so a chain
+ * clears in one pass.
+ */
+export function withoutHiddenPicks<P extends Pick<ModifierSelection, 'groupId' | 'optionId'>>(
+  groups: readonly ProductModifierGroup[],
+  picks: readonly P[],
+): P[] {
+  let kept = [...picks]
+  for (const group of groups) {
+    if (!modifierGroupShown(group, groups, kept)) kept = kept.filter((pick) => pick.groupId !== group.id)
+  }
+  return kept
+}
+
+/** The words that say what a hidden group goes with: "Wall print goes with Full wall or Half wall." */
+function shownOnlyWithProblem(group: ProductModifierGroup, groups: readonly ProductModifierGroup[], productName?: string): string {
+  const parent = groups.find((entry) => entry.id === group.showWhen?.groupId)
+  const names = (parent?.options ?? [])
+    .filter((option) => group.showWhen?.optionIds.includes(option.id))
+    .map((option) => option.name)
+  const choices = names.length ? names.join(' or ') : 'another choice'
+  return `${group.name}${productName ? ` on ${productName}` : ''} goes with ${choices}.`
 }
 
 /** How a variant is named in a choice's price list, in the editor and in an import file. */
@@ -197,7 +478,14 @@ export function modifierGroupRequired(group: ProductModifierGroup): boolean {
  * a shopper, never asked of one and never priced on an online order.
  */
 export function websiteModifierGroups(product: { modifierGroups?: unknown }): ProductModifierGroup[] {
-  return productModifierGroups(product).filter((group) => group.online === true)
+  // A group waiting on one the website does not offer is never offered there either.
+  const shown: ProductModifierGroup[] = []
+  for (const group of productModifierGroups(product)) {
+    if (group.online !== true) continue
+    if (group.showWhen && !shown.some((entry) => entry.id === group.showWhen?.groupId)) continue
+    shown.push(group)
+  }
+  return shown
 }
 
 /** Whether the website must ask a shopper a choice before the item goes in a cart. */
@@ -213,6 +501,7 @@ export function modifierOptionPriceCents(
   option: Pick<ProductModifierOption, 'priceCents' | 'priceCentsByVariant'>,
   variantId?: string | null,
 ): number {
+  if ((option as Pick<ProductModifierOption, 'quoted'>).quoted === true) return 0
   const byVariant = variantId ? option.priceCentsByVariant?.[variantId] : undefined
   return typeof byVariant === 'number' && Number.isFinite(byVariant) ? byVariant : option.priceCents
 }
@@ -228,14 +517,50 @@ export interface ResolvedLineModifiers {
   error?: string
 }
 
+/** How {@link resolveLineModifiers} treats a quoted pick. */
+export interface ResolveLineModifiersOptions {
+  /**
+   * Keep quoted picks (a staff quote, the product page's own check): they
+   * add nothing and are priced elsewhere. Absent: a quoted pick is refused,
+   * so no sale door sells it at $0.
+   */
+  allowQuoted?: boolean
+  /** What a refused quoted pick says; the register's words when absent. */
+  quotedProblem?: (optionName: string) => string
+}
+
 /** The picks a request names, as ids only, bounded; nothing for a value that is not a list. */
 export function modifierSelectionFrom(raw: unknown): ModifierSelection[] {
   return (Array.isArray(raw) ? raw : [])
     .slice(0, POS_MAX_MODIFIER_GROUPS * POS_MAX_MODIFIER_OPTIONS)
-    .map((entry: any) => ({
-      groupId: String(entry?.groupId ?? ''),
-      optionId: String(entry?.optionId ?? ''),
-    }))
+    .map((entry: any): ModifierSelection => {
+      const pick: ModifierSelection = {
+        groupId: String(entry?.groupId ?? ''),
+        optionId: String(entry?.optionId ?? ''),
+      }
+      // A write-in's answer, bounded here and checked against its group when priced.
+      const text = cleanWriteIn(entry?.text)
+      if (text) pick.text = text
+      return pick
+    })
+}
+
+/** A pick as the order keeps it: a choice, or a write-in with its answer. */
+function soldModifier(
+  group: ProductModifierGroup,
+  option: ProductModifierOption,
+  variantId: string | null | undefined,
+  text: string | undefined,
+): OrderLineModifier {
+  return {
+    groupId: group.id,
+    optionId: option.id,
+    group: group.name,
+    name: option.name,
+    priceCents: modifierOptionPriceCents(option, variantId),
+    ...(text ? { text } : {}),
+    ...(group.nameOnOrder === true ? { nameOnOrder: true } : {}),
+  }
 }
 
 /**
@@ -251,6 +576,7 @@ export function resolveLineModifiers(
   product: { name?: string; modifierGroups?: unknown },
   raw: unknown,
   variantId?: string | null,
+  options: ResolveLineModifiersOptions = {},
 ): ResolvedLineModifiers {
   const refuse = (error: string): ResolvedLineModifiers => ({
     ok: false,
@@ -270,8 +596,35 @@ export function resolveLineModifiers(
       return refuse(`A choice on ${product.name} is no longer offered. Remove it and add it again.`)
     }
   }
+  for (const group of groups) {
+    // Only when: a pick in a group not offered with these picks is refused.
+    if (!modifierGroupShown(group, groups, picks) && picks.some((pick) => pick.groupId === group.id)) {
+      return refuse(shownOnlyWithProblem(group, groups, product.name))
+    }
+  }
+  if (!options.allowQuoted) {
+    // Priced in the quote, not here: never sold at $0.
+    const quoted = quotedPicks(groups, picks)[0]
+    if (quoted) return refuse((options.quotedProblem ?? quotedPickRegisterProblem)(quoted.name))
+  }
   const modifiers: OrderLineModifier[] = []
   for (const group of groups) {
+    // A group not offered is not asked: its minimum does not hold.
+    if (!modifierGroupShown(group, groups, picks)) continue
+    if (modifierGroupIsWriteIn(group)) {
+      // A write-in (write-ins): its answer is checked, cleaned and kept.
+      const option = group.options[0]
+      const pick = picks.find((entry) => entry.groupId === group.id && entry.optionId === option.id)
+      const problem = writeInProblem(group, pick?.text)
+      if (problem) return refuse(`${problem} (${product.name})`)
+      const text = cleanWriteIn(pick?.text, group)
+      if (!text) {
+        if (group.min > 0) return refuse(`Fill in ${group.name.toLowerCase()} for ${product.name}.`)
+        continue
+      }
+      modifiers.push(soldModifier(group, option, variantId, text))
+      continue
+    }
     const chosen = group.options.filter((option) =>
       picks.some((pick) => pick.groupId === group.id && pick.optionId === option.id),
     )
@@ -281,15 +634,7 @@ export function resolveLineModifiers(
     if (chosen.length > group.max) {
       return refuse(`Choose at most ${group.max} for ${group.name.toLowerCase()} on ${product.name}.`)
     }
-    for (const option of chosen) {
-      modifiers.push({
-        groupId: group.id,
-        optionId: option.id,
-        group: group.name,
-        name: option.name,
-        priceCents: modifierOptionPriceCents(option, variantId),
-      })
-    }
+    for (const option of chosen) modifiers.push(soldModifier(group, option, variantId, undefined))
   }
   return {
     ok: true,
@@ -312,6 +657,7 @@ export function resolveWebsiteLineModifiers(
     { name: product.name, modifierGroups: websiteModifierGroups(product) },
     raw,
     variantId,
+    { quotedProblem: quotedPickWebsiteProblem },
   )
 }
 
@@ -327,19 +673,17 @@ export function soldLineModifiers(
   raw: unknown,
   variantId?: string | null,
 ): OrderLineModifier[] {
-  const picks = modifierSelectionFrom(raw)
+  const groups = productModifierGroups(product)
+  const picks = withoutHiddenPicks(groups, modifierSelectionFrom(raw))
   const modifiers: OrderLineModifier[] = []
-  for (const group of productModifierGroups(product)) {
+  for (const group of groups) {
+    const writeIn = modifierGroupIsWriteIn(group)
     for (const option of group.options) {
-      if (picks.some((pick) => pick.groupId === group.id && pick.optionId === option.id)) {
-        modifiers.push({
-          groupId: group.id,
-          optionId: option.id,
-          group: group.name,
-          name: option.name,
-          priceCents: modifierOptionPriceCents(option, variantId),
-        })
-      }
+      const pick = picks.find((entry) => entry.groupId === group.id && entry.optionId === option.id)
+      if (!pick) continue
+      const text = writeIn ? cleanWriteIn(pick.text, group) : undefined
+      if (writeIn && !text) continue
+      modifiers.push(soldModifier(group, option, variantId, text))
     }
   }
   return modifiers
@@ -358,9 +702,13 @@ export function cartLineModifierProblem(error: string | undefined): string {
 
 /** The picks a priced line keeps: ids only, in the product's group order. */
 export function modifierSelectionOf(
-  modifiers: readonly Pick<OrderLineModifier, 'groupId' | 'optionId'>[],
+  modifiers: readonly (Pick<OrderLineModifier, 'groupId' | 'optionId'> & { text?: string })[],
 ): ModifierSelection[] {
-  return modifiers.map((modifier) => ({ groupId: modifier.groupId, optionId: modifier.optionId }))
+  return modifiers.map((modifier) => ({
+    groupId: modifier.groupId,
+    optionId: modifier.optionId,
+    ...(modifier.text ? { text: modifier.text } : {}),
+  }))
 }
 
 /**
@@ -369,7 +717,10 @@ export function modifierSelectionOf(
  */
 export function encodeModifierSelection(selection: readonly ModifierSelection[] | undefined): string {
   if (!selection?.length) return ''
-  return JSON.stringify(selection.map((pick) => [pick.groupId, pick.optionId]))
+  // A write-in's answer rides as a third entry: `[["group","option","For Sam"],…]`.
+  return JSON.stringify(
+    selection.map((pick) => (pick.text ? [pick.groupId, pick.optionId, pick.text] : [pick.groupId, pick.optionId])),
+  )
 }
 
 /** {@link encodeModifierSelection} read back; nothing for a value it did not write. */
@@ -380,29 +731,44 @@ export function decodeModifierSelection(value: unknown): ModifierSelection[] {
     if (!Array.isArray(parsed)) return []
     return parsed
       .filter(
-        (pair): pair is [string, string] =>
+        (pair): pair is [string, string, unknown?] =>
           Array.isArray(pair) && typeof pair[0] === 'string' && typeof pair[1] === 'string',
       )
       .slice(0, POS_MAX_MODIFIER_GROUPS * POS_MAX_MODIFIER_OPTIONS)
-      .map(([groupId, optionId]) => ({ groupId, optionId }))
+      .map(([groupId, optionId, typed]) => {
+        const text = cleanWriteIn(typed)
+        return text ? { groupId, optionId, text } : { groupId, optionId }
+      })
   } catch {
     return []
   }
 }
 
+/** A modifier as {@link modifierLineText} reads it. */
+export type PrintedModifier = Pick<OrderLineModifier, 'name'> &
+  Partial<Pick<OrderLineModifier, 'group' | 'text' | 'nameOnOrder'>>
+
+/**
+ * How one modifier prints on a line: its name (`Oat milk`), its group and
+ * name when the group asks for it (`Size: M`), or a write-in's name
+ * and answer (`Engraving: For Sam`).
+ */
+export function modifierLineText(modifier: PrintedModifier): string {
+  if (modifier.text) return `${modifier.group || modifier.name}: ${modifier.text}`
+  if (modifier.nameOnOrder && modifier.group) return `${modifier.group}: ${modifier.name}`
+  return modifier.name
+}
+
 /** The label a line prints: the variant, then each modifier (`Large / Oat milk, Extra shot`). */
-export function lineLabelWithModifiers(
-  variantLabel: string | undefined,
-  modifiers: readonly Pick<OrderLineModifier, 'name'>[],
-): string {
-  const added = modifiers.map((modifier) => modifier.name).join(', ')
+export function lineLabelWithModifiers(variantLabel: string | undefined, modifiers: readonly PrintedModifier[]): string {
+  const added = modifiers.map(modifierLineText).join(', ')
   return [variantLabel, added].filter(Boolean).join(' / ')
 }
 
 /** Two lines merge only when they are the same item with the same choices. */
 export function modifierSelectionKey(selection: readonly ModifierSelection[] | undefined): string {
   return [...(selection ?? [])]
-    .map((pick) => `${pick.groupId}:${pick.optionId}`)
+    .map((pick) => (pick.text ? `${pick.groupId}:${pick.optionId}=${pick.text}` : `${pick.groupId}:${pick.optionId}`))
     .sort()
     .join('|')
 }

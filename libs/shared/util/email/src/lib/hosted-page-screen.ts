@@ -38,12 +38,12 @@
  *    line: what the platform collects through its own components is
  *    Aglyn's to protect, and what a page's author collects in a form of
  *    their own is not something a site may ask a stranger for.
- * 3. **A brand's call to action** (`brand-action-page`, SOFT) — one element
+ * 3. **A brand's call to action** (`brand-action-page`, NEVER HOLDS) — one element
  *    whose text names a brand that is not the workspace's AND asks the reader
  *    to sign in, verify, confirm or open a document, on a page that links
  *    somewhere that is neither the workspace's, nor a brand's own, nor a
  *    common social or maps link.
- * 4. **A brand's lure, page-wide** (`brand-lure-page`, SOFT, AGL-3447) — the
+ * 4. **A brand's lure, page-wide** (`brand-lure-page`, NEVER HOLDS, AGL-3447) — the
  *    same brand and link anywhere on the page, beside an account or
  *    document-share LURE anywhere on it ("Secure Document Access Portal"), or
  *    a call to action that leaves the site worded as an action ("Continue to
@@ -59,11 +59,17 @@
  *    site's own, a listed brand's or a common link, on a page that carries an
  *    account or document-share lure. No brand needed: a "Secure Document
  *    Access Portal" whose one button leaves for the kit is the shape whatever
- *    name it wears.
+ *    name it wears. A link through a public URL shortener anywhere on a page
+ *    that carries account or onboarding wording ("one final step before
+ *    your seller account is ready") is read as the same shape (AGL-4270).
  *
- * Shapes 3-5 are soft, so they hold only for a workspace in its first
- * fortnight (`signalsThatHold`); an established workspace's page is held by
- * shapes 1 and 2 alone.
+ * Shapes 3 and 4 are found and described but never hold, for any workspace
+ * (`BRAND_MENTION_SIGNAL_CODES`): a site moved here from another host names
+ * other brands for honest reasons (a privacy policy that names its
+ * processors and links a regulator), and a brand's name is not a disguise.
+ * Shape 5 is soft, so it holds only for a workspace in its first fortnight
+ * (`signalsThatHold`); an established workspace's page is held by shapes 1
+ * and 2 alone.
  *
  * The same reading applies to a site REDIRECT ({@link screenSiteRedirect}):
  * a rule that sends a path off the site is a page whose one call to action
@@ -80,7 +86,10 @@ import {
   linkHostsIn,
   linkUrlsIn,
   isBrandsOwnDomain,
+  isPublicUrlShortenerHost,
   lookalikeBrandForHost,
+  ONBOARDING_LURE_PATTERNS,
+  mentionsBrand,
   PHISHING_LURE_PATTERNS,
   PHISHING_SCREEN_BRANDS,
   type PhishingScreenBrand,
@@ -104,6 +113,14 @@ export interface HostedPageScreenInput {
   ownNames?: readonly (string | null | undefined)[]
   /** The workspace's own hosts — a link to one is never "elsewhere". */
   ownDomains?: readonly (string | null | undefined)[]
+  /**
+   * Registrable domains of the video hosts a plugin declares
+   * (`videoEmbedDomains`). An account subdomain there (`<brand>.<video-host>`)
+   * plays its owner's films and serves no form, so it is never a lookalike,
+   * as a channel on a listed media host is not. Core names no vendor
+   * (AGL-3362), so the caller hands them over.
+   */
+  mediaDomains?: readonly (string | null | undefined)[]
 }
 
 export interface HostedPageScreenVerdict {
@@ -422,6 +439,32 @@ function protocolRelativeUrls(strings: readonly string[]): string {
  * Screen one page as it will be served. The caller applies the tiers with
  * `signalsThatHold` and decides what a hold does.
  */
+/** A name reduced to its letters and digits: `Ridge Moto`, `ridge-moto` → `ridgemoto`. */
+function nameKey(value: string | null | undefined): string {
+  return String(value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
+}
+
+/**
+ * Is a registrable domain the workspace's own business, by NAME: its label is
+ * exactly the workspace's, the site's or the subdomain's name
+ * (`ridge-moto.com` for the RidgeMoto workspace on `ridge-moto.<apex>`). A
+ * business building its site here links its existing domain (a partner
+ * portal, a shop, an app) before it attaches that domain, so to the
+ * call-to-action rules it is the site's own, not "somewhere else". Exact
+ * only, and four characters or more: `moto.com` is not RidgeMoto's, and a
+ * short name matches too much. A domain that wears a listed brand is never
+ * covered (the caller checks `lookalikeBrandForHost`), so a workspace
+ * named "paypal-login" gains nothing.
+ */
+export function isNamedForWorkspace(
+  registrable: string,
+  ownNames: readonly (string | null | undefined)[] | undefined,
+): boolean {
+  const label = nameKey(registrable.split('.')[0])
+  if (label.length < 4) return false
+  return (ownNames ?? []).some((name) => nameKey(name) === label)
+}
+
 export function screenHostedPage(input: HostedPageScreenInput): HostedPageScreenVerdict {
   const signals: PhishingScreenSignal[] = []
   const nodes = walkNodes(input.nodes)
@@ -431,6 +474,11 @@ export function screenHostedPage(input: HostedPageScreenInput): HostedPageScreen
     .filter((domain) => domain.includes('.'))
   const ownRegistrables = new Set(ownHosts.map(registrableDomain))
   const isOwnHost = (host: string) => ownHosts.some((own) => host === own || host.endsWith(`.${own}`))
+  const mediaRegistrables = new Set(
+    (input.mediaDomains ?? [])
+      .map((domain) => registrableDomain(String(domain ?? '').trim().replace(/\.+$/, '')))
+      .filter((domain) => domain.includes('.')),
+  )
 
   const nodeStrings = nodes.map((node) => propStrings(node.props))
   let pageText = nodeStrings.map((strings) => strings.join('\n')).join('\n')
@@ -439,6 +487,7 @@ export function screenHostedPage(input: HostedPageScreenInput): HostedPageScreen
   // 1. A lookalike host anywhere the page links, embeds or posts to.
   const linkHosts = linkHostsIn(pageText)
   for (const host of linkHosts) {
+    if (mediaRegistrables.has(registrableDomain(host))) continue
     const brand = lookalikeBrandForHost(host)
     if (brand && !isBrandsOwnDomain(brand, ownRegistrables)) {
       signals.push({ code: 'lookalike-link', brand: brand.id, host })
@@ -468,6 +517,9 @@ export function screenHostedPage(input: HostedPageScreenInput): HostedPageScreen
   const isElsewhere = (host: string) => {
     if (isOwnHost(host)) return false
     const registrable = registrableDomain(host)
+    if (isNamedForWorkspace(registrable, input.ownNames) && !lookalikeBrandForHost(host)) {
+      return false
+    }
     return !isAnyOfficialBrandDomain(registrable) && !isCommonLinkDomain(registrable)
   }
   const foreign = linkHosts.find(isElsewhere)
@@ -484,7 +536,7 @@ export function screenHostedPage(input: HostedPageScreenInput): HostedPageScreen
       const action = firstMatch(actions, text)
       if (!action) continue
       for (const brand of PHISHING_SCREEN_BRANDS) {
-        if (isOthersBrand(brand) && brand.mention.test(text)) {
+        if (isOthersBrand(brand) && mentionsBrand(brand, text)) {
           named.add(brand.id)
           signals.push({ code: 'brand-action-page', brand: brand.id, action: action.slice(0, 80) })
         }
@@ -505,7 +557,7 @@ export function screenHostedPage(input: HostedPageScreenInput): HostedPageScreen
   if (foreign && brandLure) {
     const host = (wordedLeaving ?? leaving[0])?.host ?? foreign
     for (const brand of PHISHING_SCREEN_BRANDS) {
-      if (isOthersBrand(brand) && brand.mention.test(prose)) {
+      if (isOthersBrand(brand) && mentionsBrand(brand, prose)) {
         named.add(brand.id)
         signals.push({ code: 'brand-lure-page', brand: brand.id, lure: brandLure.slice(0, 120), host })
       }
@@ -522,6 +574,22 @@ export function screenHostedPage(input: HostedPageScreenInput): HostedPageScreen
       lure: pageLure.slice(0, 120),
       host: primary.host,
     })
+  } else {
+    // A link through a public URL shortener, anywhere on the page, beside
+    // account or onboarding wording (AGL-4270): the email's
+    // `shortener-account-link`, on a page. The shortener hides where the
+    // reader lands, which a page that asks them to finish an account has no
+    // reason to do.
+    const shortened = linkHosts.find((host) => !isOwnHost(host) && isPublicUrlShortenerHost(host))
+    const accountLure = shortened ? (pageLure ?? firstMatch(ONBOARDING_LURE_PATTERNS, prose)) : undefined
+    if (shortened && accountLure) {
+      signals.push({
+        code: 'offsite-action-page',
+        action: 'a shortened link',
+        lure: accountLure.slice(0, 120),
+        host: shortened,
+      })
+    }
   }
 
   return { signals, linkHosts, linkUrls: linkUrlsIn(pageText) }
@@ -647,7 +715,7 @@ export function screenSiteRedirect(input: SiteRedirectScreenInput): HostedPageSc
   if (anyLure) {
     const brand = PHISHING_SCREEN_BRANDS.find(
       (candidate) =>
-        candidate.mention.test(words) && !isWorkspaceOwnBrand(candidate, ownNames, ownRegistrables),
+        mentionsBrand(candidate, words) && !isWorkspaceOwnBrand(candidate, ownNames, ownRegistrables),
     )
     if (brand) {
       signals.push({ code: 'brand-lure-link', brand: brand.id, lure: anyLure.slice(0, 120), host })

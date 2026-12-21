@@ -68,6 +68,7 @@ import type { PhishingScreenSignal } from './outbound-phishing-screen'
 import {
   isAnyOfficialBrandDomain,
   isCommonLinkDomain,
+  isPublicUrlShortenerHost,
   registrableDomain,
 } from './outbound-phishing-screen'
 
@@ -358,4 +359,129 @@ export async function linkReputationSignals(
     console.warn('[link-reputation] the lookup failed — no signal', error)
     return []
   }
+}
+
+/*==========================================
+ * WHERE A SHORT LINK LANDS (AGL-4270).
+ *
+ * A public URL shortener hides the host a message really sends its reader
+ * to, so neither the lookalike rule nor the reputation list ever sees it:
+ * the 2026-12-01 lure linked `vo.la/…`, which answered with a 302 to a
+ * twelve-day-old harvester. The send path asks the SHORTENER where a link
+ * goes — a `HEAD`, no body read, redirects not followed by the client — and
+ * hands the answer to the screen (`resolvedLinks`) and to the lookup.
+ *
+ * Bounded every way it can be: at most {@link MAX_SHORT_LINKS_PER_MESSAGE}
+ * links, at most {@link MAX_SHORT_LINK_HOPS} hops each, all inside one
+ * deadline. Only a host on the shortener list is ever contacted: a hop that
+ * leaves the list is the destination, read from the `Location` header and
+ * never fetched, so a tenant's link cannot make the platform call anything
+ * but a public shortener. A failure, a timeout or an answer that is not a
+ * redirect resolves to nothing, which is no signal.
+ *
+ * The request is installed like the lookup (`web-risk.ts`), so nothing
+ * installed means nothing is asked.
+ *=========================================*/
+
+/** What the resolver needs from a response. */
+export interface ShortLinkResponse {
+  status: number
+  headers: { get(name: string): string | null }
+}
+
+/** One `HEAD` request to a shortener, redirects not followed. */
+export type ShortLinkFetch = (
+  url: string,
+  init: { method: 'HEAD'; redirect: 'manual'; signal: AbortSignal },
+) => Promise<ShortLinkResponse>
+
+/** The most shortened links one message is resolved for. */
+export const MAX_SHORT_LINKS_PER_MESSAGE = 5
+/** The most redirects followed from one shortened link (shortener to shortener). */
+export const MAX_SHORT_LINK_HOPS = 3
+/** How long one message's links may take to resolve, all together. */
+export const SHORT_LINK_DEADLINE_MS = 2000
+
+let installedShortLinkFetch: ShortLinkFetch | null = null
+
+/** Installs the request. Called once, from `@aglyn/tenant-data-admin`. */
+export function setShortLinkFetch(fetcher: ShortLinkFetch | null): void {
+  installedShortLinkFetch = fetcher
+}
+
+/** Test seam: forget any installed request. */
+export function resetShortLinkFetchForTests(): void {
+  installedShortLinkFetch = null
+}
+
+/** Where one shortened link lands, or null. Only shortener hosts are contacted. */
+async function resolveShortLink(
+  start: string,
+  fetcher: ShortLinkFetch,
+  signal: AbortSignal,
+): Promise<string | null> {
+  let url = start
+  for (let hop = 0; hop < MAX_SHORT_LINK_HOPS; hop += 1) {
+    const response = await fetcher(url, { method: 'HEAD', redirect: 'manual', signal })
+    const location =
+      response.status >= 300 && response.status < 400 ? response.headers.get('location') : null
+    if (!location) return null
+    let next: URL
+    try {
+      next = new URL(location, url)
+    } catch {
+      return null
+    }
+    const link = normalizeReputationLink(next.toString())
+    if (!link) return null
+    if (!isPublicUrlShortenerHost(link.host)) return link.url
+    url = link.url
+  }
+  // Still on a shortener after every hop: that is as far as it is followed.
+  return url === start ? null : url
+}
+
+/**
+ * Where each public-shortener link among `links` lands: the short link (as
+ * {@link normalizeReputationLink} reduces it) → the address its shortener
+ * answered with, query string and fragment dropped. Links the shortener did
+ * not answer for are left out. Nothing installed: `{}`. Never throws.
+ */
+export async function resolveShortLinks(
+  links: readonly string[],
+  options: { deadlineMs?: number; fetch?: ShortLinkFetch | null } = {},
+): Promise<Record<string, string>> {
+  const fetcher = options.fetch === undefined ? installedShortLinkFetch : options.fetch
+  if (!fetcher) return {}
+  const short: string[] = []
+  for (const raw of links) {
+    const link = normalizeReputationLink(raw)
+    if (!link || isRootReputationUrl(link.url) || !isPublicUrlShortenerHost(link.host)) continue
+    if (!short.includes(link.url)) short.push(link.url)
+    if (short.length >= MAX_SHORT_LINKS_PER_MESSAGE) break
+  }
+  if (!short.length) return {}
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const deadline = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort()
+      resolve(null)
+    }, options.deadlineMs ?? SHORT_LINK_DEADLINE_MS)
+  })
+  const resolved: Record<string, string> = {}
+  try {
+    await Promise.all(
+      short.map(async (url) => {
+        const target = await Promise.race([
+          resolveShortLink(url, fetcher, controller.signal).catch(() => null),
+          deadline,
+        ])
+        if (target) resolved[url] = target
+      }),
+    )
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+  return resolved
 }

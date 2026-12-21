@@ -56,6 +56,8 @@ interface AccountData {
     productId: string
     productName: string
     url: string
+    /** One link per file the product holds (AGL-4277). */
+    files?: Array<{ fileName: string; url: string }>
     licenseKeys?: string[]
   }>
   subscriptions?: AccountSubscription[]
@@ -380,30 +382,66 @@ const CustomerAccount = forwardRef<HTMLDivElement, CustomerAccountProps>(
         {(account.downloads?.length ?? 0) > 0 ? (
           <>
             <Divider textAlign="left">{'Downloads'}</Divider>
-            {account.downloads!.map((download) => (
-              <Box
-                key={`${download.orderId}:${download.productId}`}
-                sx={{ display: 'flex', gap: 1, alignItems: 'center' }}
-              >
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography variant="body2" noWrap>
-                    {download.productName}
-                  </Typography>
-                  {download.licenseKeys?.map((key) => (
-                    <Typography
-                      key={key}
-                      variant="caption"
-                      sx={{ fontFamily: 'monospace', display: 'block' }}
-                    >
-                      {key}
-                    </Typography>
-                  ))}
+            {account.downloads!.map((download) => {
+              const files = download.files ?? []
+              return (
+                <Box key={`${download.orderId}:${download.productId}`}>
+                  <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography variant="body2" noWrap>
+                        {download.productName}
+                      </Typography>
+                      {download.licenseKeys?.map((key) => (
+                        <Typography
+                          key={key}
+                          variant="caption"
+                          sx={{ fontFamily: 'monospace', display: 'block' }}
+                        >
+                          {key}
+                        </Typography>
+                      ))}
+                    </Box>
+                    {files.length > 1 ? null : (
+                      <Button size="small" href={download.url}>
+                        {'Download'}
+                      </Button>
+                    )}
+                  </Box>
+                  {/* Several files: one row and one link each (AGL-4277). */}
+                  {files.length > 1
+                    ? files.map((file, index) => (
+                        <Box
+                          key={index}
+                          sx={{
+                            display: 'flex',
+                            gap: 1,
+                            alignItems: 'center',
+                            pl: 2,
+                          }}
+                        >
+                          <Typography
+                            variant="body2"
+                            color="text.secondary"
+                            noWrap
+                            sx={{ flex: 1, minWidth: 0 }}
+                          >
+                            {file.fileName || `File ${index + 1}`}
+                          </Typography>
+                          <Button
+                            size="small"
+                            href={file.url}
+                            aria-label={`Download ${
+                              file.fileName || `file ${index + 1}`
+                            }`}
+                          >
+                            {'Download'}
+                          </Button>
+                        </Box>
+                      ))
+                    : null}
                 </Box>
-                <Button size="small" href={download.url}>
-                  {'Download'}
-                </Button>
-              </Box>
-            ))}
+              )
+            })}
           </>
         ) : null}
 

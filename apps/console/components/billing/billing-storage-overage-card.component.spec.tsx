@@ -273,6 +273,29 @@ describe('BillingStorageOverageCard (AGL-1957)', () => {
     expect(screen.queryByRole('button', { name: 'Save cap' })).toBeNull()
   })
 
+  it('states the workspace total, not the per-site figure it is sized from', async () => {
+    // Pro: 5 GB for each of 3 sites is ONE 15 GB allowance. The card read
+    // "5120 MB of storage for each site it allows", which a one-site
+    // workspace took for a 5 GB plan.
+    global.fetch = jest.fn(async () =>
+      jsonResponse({
+        ...UNCAPPED,
+        includedStoragePerSiteMb: 5120,
+        includedStorageMb: 15360,
+      }),
+    ) as unknown as typeof fetch
+
+    render(<BillingStorageOverageCardComponent orgId="org-1" canManage />)
+
+    expect(
+      await screen.findByText(
+        /includes 15 GB of storage, shared by every site and the organization library/,
+      ),
+    ).toBeTruthy()
+    expect(screen.queryByText(/5120 MB/)).toBeNull()
+    expect(screen.queryByText(/for each site/)).toBeNull()
+  })
+
   it('offers no cap when the plan never bills for storage', async () => {
     // A free org has no overage for a cap to bound. Offering the control would
     // earn a 409 from the route and teach the customer that Billing controls

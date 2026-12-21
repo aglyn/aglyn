@@ -52,6 +52,23 @@ export interface ConsoleOrderZoneLine {
   remainingQuantity: number
   /** Whether the line has to be shipped at all. */
   requiresShipping: boolean
+  /**
+   * The records other plugins keep about the line, as the order took them
+   * (AGL-4289): a shopper's design, say. A widget finds its own by
+   * `pluginId` and opens the record by `ref` through its own routes.
+   * Optional, so a widget written before reads a line without any.
+   */
+  extensions?: readonly ConsoleOrderZoneLineExtension[]
+}
+
+/** One record on a line, as the order took it (AGL-4289). */
+export interface ConsoleOrderZoneLineExtension {
+  pluginId: string
+  ref: string
+  title: string
+  summary: readonly string[]
+  previewUrl: string | null
+  files: ReadonlyArray<{ name: string; contentType: string; size?: number; label?: string }>
 }
 
 /** An address on the order, as the buyer gave it. */
@@ -210,7 +227,23 @@ export const ORDER_FULFILLMENT_ZONE =
 export const LOCAL_DELIVERY_ROW_ZONE =
   definePluginZone<ConsoleLocalDeliveryRowZoneProps>('localDeliveryRow')
 
-/** Declares the two order zones, from the console registrar. */
+/**
+ * What the `orderLine` zone hands each widget (AGL-4289): one line of the
+ * order, under the line in the order dialog. A widget here offers what its
+ * plugin keeps about the line — open the shopper's design, download its print
+ * files — through its own routes, and draws nothing for a line that carries
+ * none of its records. It changes nothing on the order.
+ */
+export interface ConsoleOrderLineZoneProps {
+  hostId: string
+  orgId: string | undefined
+  order: ConsoleOrderZoneOrder
+  line: ConsoleOrderZoneLine
+}
+
+export const ORDER_LINE_ZONE = definePluginZone<ConsoleOrderLineZoneProps>('orderLine')
+
+/** Declares the order zones, from the console registrar. */
 export function registerCommerceOrderZones(): void {
   const owner = { pluginId: BUNDLE_ID }
   registerPluginZone(
@@ -243,6 +276,17 @@ export function registerCommerceOrderZones(): void {
       layout: 'bare',
       description:
         'In a local delivery’s row of the Pickup & delivery queue, beside its step buttons. A widget here is a compact control that reads the order and its delivery — the window, the status and any courier on it — such as sending an outside courier.',
+    },
+    owner,
+  )
+  registerPluginZone(
+    {
+      zone: ORDER_LINE_ZONE,
+      label: 'Order line',
+      surface: 'console',
+      layout: 'bare',
+      description:
+        'Under one line of the order dialog. A widget here reads the line and the records its plugin keeps about it (`line.extensions`, found by `pluginId`) and offers what that plugin does with them — open the design, download its files — through its own routes. It draws nothing for a line that carries none of its records, and changes nothing on the order.',
     },
     owner,
   )

@@ -54,6 +54,9 @@ export type ReleaseFlagKey =
   | 'release_ad_audience_sync'
   | 'release_site_starters'
   | 'release_video_embed_posters'
+  | 'release_events_calendar_v2'
+  | 'release_ai_site_chat'
+  | 'release_yearly_paid_monthly'
 
 export interface ReleaseFlagDefinition {
   key: ReleaseFlagKey
@@ -201,7 +204,7 @@ const PLATFORM_RELEASE_FLAGS: readonly ReleaseFlagDefinition[] = [
   // Ingress only, and with no staff preview on the server: a video a staff
   // session uploads into a customer's library serves on that customer's pages
   // like any other, so a grant goes to the org through its override.
-  // `apps/console/utils/server/video-uploads.ts` holds the gate.
+  // `libs/tenant/data/admin/src/lib/server/video-uploads.ts` holds the gate.
   {
     key: 'release_video_uploads',
     label: 'Video uploads',
@@ -372,6 +375,48 @@ const PLATFORM_RELEASE_FLAGS: readonly ReleaseFlagDefinition[] = [
       'Google until the Subprocessors page that discloses it is published.',
     defaultEnabled: false,
   },
+  // Per org (AGL-4252): the events plugin's second flag, beside its plugin
+  // flag `release_events`. The site's event doors read it for the site's
+  // workspace (calendar range, feed, search) and the Events page reads it
+  // through the shell's verdict. Off, a site has the Event List and the
+  // Events page as before.
+  {
+    key: 'release_events_calendar_v2',
+    label: 'Events calendar v2',
+    description:
+      'The Calendar and Event details elements (month, week and list views, ' +
+      'category chips, search, add to calendar, tickets), repeating events, ' +
+      'event categories, the calendar feed and events in site search ' +
+      '(AGL-4252). OFF by default: the Event List and Events page as before.',
+    defaultEnabled: false,
+  },
+  // Per org (AGL-4250): the site chat door, its page enricher and the
+  // owner's settings and conversations answer 404 for a workspace the flag
+  // is off for (staff preview the console half).
+  {
+    key: 'release_ai_site_chat',
+    label: `${PLATFORM_BRAND_NAME} AI chat on published sites`,
+    description:
+      'An AI chat on a published site answering visitors from its own pages, ' +
+      'products and listings (AGL-4250), Starter and up, billed to the ' +
+      'workspace\u2019s AI credits under a site-chat allotment. OFF by ' +
+      'default: no site shows it until it is on for its workspace.',
+    defaultEnabled: false,
+  },
+  // Per org (AGL-4286): Billing offers the option, and checkout and the plan
+  // switch accept it, only for a workspace the flag is on for (staff see it
+  // everywhere). A subscription already on the option keeps working with the
+  // flag off: the flag gates ENTERING a commitment, never honouring one.
+  {
+    key: 'release_yearly_paid_monthly',
+    label: 'Yearly plans paid monthly',
+    description:
+      'A third way to pay for Starter and Pro (AGL-4286): the yearly price, ' +
+      'charged monthly on a 12-month commitment. Cancelling stops the ' +
+      'renewal and the plan bills to the end of the term. OFF by default ' +
+      'until the Terms of Service that describe it are published.',
+    defaultEnabled: false,
+  },
 ]
 
 /**
@@ -493,12 +538,11 @@ const clampPercent = (value: unknown): number => {
 
 /**
  * Every plan a flag may target, cheapest first — `PLAN_LADDER`: the
- * self-serve plans, the plans pricing v4 retired (AGL-4126) in their old
- * place, then `enterprise`. Derived, never re-typed: pricing v3 inserted
- * `scale` mid-ladder and added `agency`, and a second hand-written tier list
- * here would have missed both. The retired plans stay targetable because a
- * workspace can still be ON one, and a flag aimed at "Pro and above" must
- * reach it; a stored list naming one must not lose it on the next save.
+ * self-serve plans, then `enterprise`. Derived, never re-typed: pricing v3
+ * inserted tiers mid-ladder, and a second hand-written tier list here would
+ * have missed them. The plans pricing v4 retired were removed on 2026-11-24
+ * (AGL-4245) when no flag targeted one, so a stored list naming one drops it
+ * on read like any other unknown tier.
  */
 export const RELEASE_FLAG_PLAN_LADDER: readonly OrgPlan[] = PLAN_LADDER
 

@@ -57,6 +57,8 @@ const mockState: {
   reads: string[]
   /** Simulate a Firestore outage on the lock-read path. */
   orgReadThrows: boolean
+  /** Holds the media document read open until it resolves. */
+  mediaHold: Promise<void> | null
 } = {
   media: null,
   org: null,
@@ -66,6 +68,7 @@ const mockState: {
   metadata: null,
   reads: [],
   orgReadThrows: false,
+  mediaHold: null,
 }
 
 jest.mock('./firebase-admin', () => {
@@ -104,6 +107,7 @@ jest.mock('./firebase-admin', () => {
     collection: (sub: string) => ({
       doc: () => ({
         get: async () => {
+          if (mockState.mediaHold) await mockState.mediaHold
           mockState.reads.push(`${collection}/${sub}`)
           return snapshotFor(mockState.media)
         },
@@ -246,6 +250,7 @@ beforeEach(() => {
   mockState.metadata = { contentType: 'image/png', size: 8 }
   mockState.reads = []
   mockState.orgReadThrows = false
+  mockState.mediaHold = null
   invalidateMediaCdnLockCache()
   invalidatePlatformLockdownCache()
 })
@@ -374,6 +379,34 @@ describe('AGL-1520 · read cost and convergence', () => {
     expect(
       mockState.reads.filter((read) => read !== 'hosts/media'),
     ).toEqual(['lockdowns', 'hosts+hostIndex', 'orgs'])
+  })
+
+  it('the scope reads run beside the media read, not queued behind it', async () => {
+    // On a cold instance these were two to three round trips added to every
+    // edge miss after the media document came back. They need nothing it
+    // says, so they start with it; the verdict is still awaited before a byte.
+    let release: () => void = () => undefined
+    mockState.mediaHold = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const pending = serve(['h1', 'm1'])
+    for (let i = 0; i < 10; i += 1) await new Promise((r) => setImmediate(r))
+    expect(mockState.reads).toEqual(['lockdowns', 'hosts+hostIndex', 'orgs'])
+    release()
+    expect(served(await pending)).toBe(true)
+    expect(mockState.reads).toEqual(['lockdowns', 'hosts+hostIndex', 'orgs', 'hosts/media'])
+  })
+
+  it('a lock found beside the media read still refuses', async () => {
+    let release: () => void = () => undefined
+    mockState.mediaHold = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    mockState.host = { suspendedAt: 1, suspendedReasonCode: 'security' }
+    const pending = serve(['h1', 'm1'])
+    for (let i = 0; i < 10; i += 1) await new Promise((r) => setImmediate(r))
+    release()
+    expectRefused(await pending)
   })
 
   it('an EXPIRED lock serves — the window field survives the projection', async () => {

@@ -23,11 +23,18 @@ import {
 } from '@aglyn/aglyn/server'
 import { artifactCreateListKeys } from '@aglyn/aglyn/app-utils/artifact-list-keys'
 import {
+  contentEditStamp,
+  systemContentActor,
+  type ContentWriteActor,
+} from '@aglyn/aglyn/app-utils/content-write-stamp'
+import {
   buildDefaultHomeScreen,
   buildDefaultSiteLayout,
   DEFAULT_SITE_THEME,
+  defaultHomeDescription,
   defaultSiteSeo,
 } from '@aglyn/aglyn/app-utils/default-site'
+import type { SiteStarterPayload } from '@aglyn/aglyn/app-utils/site-starter'
 import { encodeStoredNodes } from '@aglyn/aglyn/app-utils/stored-nodes'
 import { DEFAULT_USAGE_LEVEL, USAGE_LEVEL_FIELD } from '@aglyn/aglyn/app-utils/usage-level'
 import {
@@ -169,12 +176,48 @@ export interface ClaimHostInput {
    * brought in from somewhere else, `api` for the public API.
    */
   start?: HostStarterStart
+  /** Who the starter's pages and layout record as their writer; the platform's starter when absent. */
+  actor?: ContentWriteActor
 }
 
-/** A chosen style as the create writes it: its id, and the look it starts the site in. */
+/** A chosen style as the create writes it: its id, the look it starts the site in, and the site it starts. */
 export interface SiteStyleInstall {
   id: string
   theme: SiteStyleLook | null
+  /**
+   * The site the style starts (2026-12-01): the home page its card pictures,
+   * with its header, footer and theme, which a site born with the starter
+   * gets in place of the default site and the style's {@link theme}. Absent
+   * or `null` for a style the deployment has none for.
+   */
+  starter?: SiteStarterPayload | null
+}
+
+/**
+ * A style's own site as a starter install: its pages and layout under the
+ * style's name, and its Home page's search title and description the site's
+ * own, as the default site's are, rather than the example's. `null` for a
+ * style with none.
+ */
+export function siteStyleStarterInstall(
+  style: SiteStyleInstall | null | undefined,
+  siteName: string,
+): SiteStarterInstall | null {
+  const payload = style?.starter
+  if (!payload || !Array.isArray(payload.screens) || payload.screens.length === 0) return null
+  const name = siteName.trim() || 'Welcome'
+  const screens = payload.screens.map((screen) => {
+    const page = screen as Record<string, unknown>
+    return page['slug'] === '/'
+      ? { ...page, seo: { title: name, description: defaultHomeDescription(siteName) } }
+      : page
+  })
+  return {
+    payload: { ...payload, screens },
+    // No listing: `starterChoice` records the style, and the theme library
+    // files the look under the style's name.
+    listing: { listingId: '', version: '', displayName: siteStyleOf(style.id)?.name ?? 'Style', kind: style.id },
+  }
 }
 
 /**
@@ -311,21 +354,26 @@ export function defaultSiteWrites(siteName: string): {
   }
 }
 
-/** The starter's documents: its Home page and first version, its layout and first version. */
+/**
+ * The starter's documents: its Home page and first version, its layout and
+ * first version, each recording `actor` as its writer.
+ */
 function queueStarterPages(
   tx: FirebaseFirestore.Transaction,
   hostRef: FirebaseFirestore.DocumentReference,
   hostId: string,
   home: ReturnType<typeof defaultSiteWrites>,
+  actor: ContentWriteActor,
 ): void {
+  const stamp = () => contentEditStamp(actor, firebaseAdmin.firestore.FieldValue.serverTimestamp())
   const homeRef = hostRef.collection('screens').doc(home.screenId)
-  tx.set(homeRef, home.screen)
-  tx.set(homeRef.collection('versions').doc(home.versionId), home.version)
+  tx.set(homeRef, { ...home.screen, ...stamp() })
+  tx.set(homeRef.collection('versions').doc(home.versionId), { ...home.version, ...stamp() })
   const layoutRef = hostRef.collection('layouts').doc(home.layoutId)
-  tx.set(layoutRef, home.layout)
+  tx.set(layoutRef, { ...home.layout, ...stamp() })
   tx.set(
     layoutRef.collection('versions').doc(home.layoutVersionId),
-    { ...home.layoutVersion, hostId },
+    { ...home.layoutVersion, hostId, ...stamp() },
   )
 }
 
@@ -361,13 +409,20 @@ export interface ProvisionStarterResult {
 export async function provisionStarterSite(
   firestore: FirebaseFirestore.Firestore,
   hostId: string,
-  options: { style?: SiteStyleInstall | null; starter?: SiteStarterInstall | null } = {},
+  options: {
+    style?: SiteStyleInstall | null
+    starter?: SiteStarterInstall | null
+    /** Who the starter's pages and layout record as their writer; the platform's starter when absent. */
+    actor?: ContentWriteActor
+  } = {},
 ): Promise<ProvisionStarterResult> {
   const hostRef = firestore.collection('hosts').doc(hostId)
   // Planned before the transaction: it reads no document, and a retry of the
   // transaction writes the same fields.
-  const install = options.starter ? siteStarterWrites(options.starter) : null
-  const styled = install ? null : siteStyleThemeFields(options.style)
+  // The AI starter's own pages, or else the chosen style's (2026-12-01),
+  // named for the site once it is read.
+  const planned = options.starter ? siteStarterWrites(options.starter) : null
+  const actor = options.actor ?? systemContentActor('starter')
   return firestore.runTransaction(async (tx): Promise<ProvisionStarterResult> => {
     const [host, screens, layouts] = await Promise.all([
       tx.get(hostRef),
@@ -382,6 +437,9 @@ export async function provisionStarterSite(
       return { provisioned: false }
     }
     const displayName = String(host.get('displayName') ?? '') || 'My site'
+    const styleInstall = planned ? null : siteStyleStarterInstall(options.style, displayName)
+    const install = planned ?? (styleInstall ? siteStarterWrites(styleInstall) : null)
+    const styled = install ? null : siteStyleThemeFields(options.style)
     // A style chosen for it (AGL-4049) is recorded beside how the site was
     // started; a site created before the record existed starts one here.
     const choice = options.style
@@ -393,9 +451,9 @@ export async function provisionStarterSite(
         }
       : {}
     if (install) {
-      // The AI starter's own site (AGL-4049 phase 4): every page it routes,
-      // its Home named as the placeholder, its theme over the one the site
-      // was born with.
+      // The AI starter's own site (AGL-4049 phase 4), or the chosen style's
+      // (2026-12-01): every page it routes, its Home named as the
+      // placeholder, its theme over the one the site was born with.
       tx.update(hostRef, {
         ...Object.fromEntries(Object.entries(install.routing).map(([id, slug]) => [`screens.${id}`, slug])),
         ...(install.homeScreenId ? { defaultHomeScreenId: install.homeScreenId } : {}),
@@ -405,7 +463,7 @@ export async function provisionStarterSite(
         ...choice,
         updatedAt: firebaseAdmin.firestore.FieldValue.serverTimestamp(),
       })
-      queueSiteStarterWrites(tx, hostRef, hostId, install)
+      queueSiteStarterWrites(tx, hostRef, hostId, install, actor)
       return { provisioned: true, ...(install.homeScreenId ? { screenId: install.homeScreenId } : {}) }
     }
     const home = defaultSiteWrites(displayName)
@@ -423,7 +481,7 @@ export async function provisionStarterSite(
       ...choice,
       updatedAt: firebaseAdmin.firestore.FieldValue.serverTimestamp(),
     })
-    queueStarterPages(tx, hostRef, hostId, home)
+    queueStarterPages(tx, hostRef, hostId, home, actor)
     return { provisioned: true, screenId: home.screenId }
   })
 }
@@ -450,11 +508,20 @@ export async function claimHostForOrg(
 ): Promise<ClaimHostResult> {
   const { firestore, orgId, displayName, subdomain, org } = input
   const starter = input.starter !== false
+  const actor = input.actor ?? systemContentActor('starter')
   const hostId = createResourceUid()
+  // A starter picked from the marketplace, or else, for a site born with the
+  // starter, the chosen style's own site (2026-12-01).
+  const styleInstall =
+    starter && !(input.starter && typeof input.starter === 'object')
+      ? siteStyleStarterInstall(input.style, displayName)
+      : null
   const install =
     input.starter && typeof input.starter === 'object'
       ? siteStarterWrites(input.starter)
-      : null
+      : styleInstall
+        ? siteStarterWrites(styleInstall)
+        : null
   const preCount = (
     await firestore.collection('hosts').where('orgId', '==', orgId).count().get()
   ).data().count
@@ -587,8 +654,8 @@ export async function claimHostForOrg(
       createdAt: firebaseAdmin.firestore.FieldValue.serverTimestamp(),
       updatedAt: firebaseAdmin.firestore.FieldValue.serverTimestamp(),
     })
-    if (install) queueSiteStarterWrites(tx, hostRef, hostId, install)
-    else if (starter) queueStarterPages(tx, hostRef, hostId, home)
+    if (install) queueSiteStarterWrites(tx, hostRef, hostId, install, actor)
+    else if (starter) queueStarterPages(tx, hostRef, hostId, home, actor)
     // The claim itself. `set(…, { merge: true })` deep-merges the map, so this
     // adds one key without disturbing the org's other fields — and it is what
     // makes a concurrent create see this site on its retry. `registerOrgHost`

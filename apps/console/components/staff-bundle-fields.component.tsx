@@ -34,6 +34,7 @@ import {
   type AddonKind,
   type BundleAddons,
 } from '@aglyn/aglyn/app-utils/bundle-intent'
+import { buildFeeCentsFromDollars } from '@aglyn/aglyn/app-utils/build-fee'
 import type { ClientBuildIntent } from '@aglyn/aglyn/app-utils/client-build'
 import { PLAN_LABELS } from '@aglyn/aglyn/app-utils/plan-entitlements'
 import { UPGRADE_PROPOSAL_PLANS } from '@aglyn/aglyn/app-utils/upgrade-proposal'
@@ -52,8 +53,30 @@ import {
 export interface BundleDraft {
   plan: OrgPlan
   addons: BundleAddons
-  interval: 'month' | 'year'
+  interval: 'month' | 'year' | 'yearMonthly'
   coupon: string
+  /**
+   * A one-time website build fee (AGL-4244), as staff type it: dollars and
+   * a line. Absent or blank charges none.
+   */
+  buildFee?: BuildFeeDraft
+}
+
+/** A build fee as staff type it. */
+export interface BuildFeeDraft {
+  /** Dollars, as typed: "350", "$1,250.50". */
+  amount: string
+  /** The line the owner sees; blank reads "Website build". */
+  label: string
+}
+
+/** The fee as the routes take it, or null when the amount is blank. NaN cents are the server's to refuse. */
+export function buildFeeDraftBody(
+  fee: BuildFeeDraft | null | undefined,
+): { amountCents: number; label: string } | null {
+  const amountCents = buildFeeCentsFromDollars(fee?.amount ?? '')
+  if (amountCents === null) return null
+  return { amountCents, label: (fee?.label ?? '').trim() }
 }
 
 /**
@@ -74,16 +97,19 @@ export const DEFAULT_BUNDLE_DRAFT: BundleDraft = {
 export function bundleDraftBody(draft: BundleDraft): {
   plan: OrgPlan
   addons: BundleAddons
-  interval: 'month' | 'year'
+  interval: 'month' | 'year' | 'yearMonthly'
   coupon?: string
+  buildFee?: { amountCents: number; label: string }
 } {
   const coupon = draft.coupon.trim()
   const addons = fitBundleAddonsToPlan(draft.addons, draft.plan).addons
+  const buildFee = buildFeeDraftBody(draft.buildFee)
   return {
     plan: draft.plan,
     addons,
     interval: draft.interval,
     ...(coupon ? { coupon } : {}),
+    ...(buildFee ? { buildFee } : {}),
   }
 }
 
@@ -99,6 +125,30 @@ export function bundleDraftFromClientBuildIntent(intent: ClientBuildIntent): Bun
     addons: fitBundleAddonsToPlan(parseBundleAddons(intent.addons).addons, intent.plan).addons,
     interval: intent.interval,
     coupon: normalizeBundleCoupon(intent.coupon) ?? '',
+  }
+}
+
+/**
+ * The draft a standing proposal opens its Change dialog on (AGL-4278): the
+ * plan, add-ons, cadence, coupon and build fee exactly as stored, so saving
+ * without touching anything changes nothing.
+ */
+export function bundleDraftFromProposal(proposal: {
+  plan: OrgPlan
+  addons?: BundleAddons | null
+  interval?: 'month' | 'year' | 'yearMonthly'
+  coupon?: string
+  buildFee?: { amountCents: number; label: string } | null
+}): BundleDraft {
+  const fee = proposal.buildFee
+  return {
+    plan: proposal.plan,
+    addons: fitBundleAddonsToPlan(proposal.addons ?? {}, proposal.plan).addons,
+    interval: proposal.interval ?? 'year',
+    coupon: normalizeBundleCoupon(proposal.coupon) ?? '',
+    ...(fee && fee.amountCents > 0
+      ? { buildFee: { amount: String(fee.amountCents / 100), label: fee.label } }
+      : {}),
   }
 }
 
@@ -182,8 +232,16 @@ export function StaffBundleFields({ value, onChange, disabled }: StaffBundleFiel
           aria-label="Billing cadence"
         >
           <ToggleButton value="year">{'Yearly'}</ToggleButton>
+          <ToggleButton value="yearMonthly">{'Yearly, paid monthly'}</ToggleButton>
           <ToggleButton value="month">{'Monthly'}</ToggleButton>
         </ToggleButtonGroup>
+        {value.interval === 'yearMonthly' ? (
+          <Typography variant="caption" color="text.secondary">
+            {'The yearly price charged monthly, on a 12-month commitment the owner agrees to at ' +
+              'checkout. Turn on "Yearly plans paid monthly" for this workspace first, under ' +
+              'early access.'}
+          </Typography>
+        ) : null}
       </Stack>
 
       <Stack spacing={0.5}>

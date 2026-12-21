@@ -20,6 +20,8 @@ import type {
   CoreOrgEntitlements,
   CoreOrgFeatureFlags,
   OrgBrandingProfile,
+  OrgContractRates,
+  OrgContractTerms,
   OrgDiscount,
   OrgEntitlements,
   OrgFeatureFlags,
@@ -39,6 +41,7 @@ import {
   AI_CREDITS_PER_BLOCK,
   aiCreditBlockCount,
 } from './ai-credit-blocks'
+import { isYearlyRateTerm, subscriptionBillingTerm } from './billing-term'
 import type { ResolvedBrandingProfile } from './platform-brand'
 import {
   PLATFORM_BRAND_NAME,
@@ -48,6 +51,7 @@ import {
   listPluginFeatures,
   listPluginSeatAddons,
   pluginSeatAddon,
+  pluginSeatAddonQuotas,
 } from '../plugin-manager/plugin-entitlements'
 import { pluginOrgCapacity } from '../plugin-manager/plugin-org-capacity'
 import {
@@ -120,6 +124,28 @@ export const FORMS_PER_HOST_CEILING = 500
  */
 export function isUnlimitedQuota(limit: number | null | undefined): boolean {
   return limit == null || !Number.isFinite(limit)
+}
+
+/**
+ * A plan's media storage as the workspace actually holds it: ONE allowance,
+ * the per-site figure times the sites the plan allows (AGL-2075).
+ *
+ * `storagePerHostMb` is how the allowance is SIZED, not a cap on any one
+ * site. Every site's library, the organization's shared library and the
+ * files kept with quotes and forms draw on this one total, which is what
+ * uploads are refused at, what the invoice subtracts and what the usage
+ * alerts warn on. So this is the figure a customer-facing surface states;
+ * the per-site figure printed alone reads as a wall around each site that
+ * does not exist, and understates a three-site plan by two thirds.
+ *
+ * Pass RESOLVED entitlements for an org and add-on sites are counted, as
+ * they are everywhere else; pass a plan's row for the published figure.
+ */
+export function pooledStorageMb(entitlements: {
+  hostLimit: number
+  storagePerHostMb: number
+}): number {
+  return Math.max(1, entitlements.hostLimit) * entitlements.storagePerHostMb
 }
 
 /**
@@ -246,7 +272,7 @@ type RetiredEntitlementKeys = 'totalSiteSizeMb'
  * staff plan comp rides the same staff-owned map, and is read through
  * `readOrgPlanComp` rather than resolved into a limit.
  */
-type NonQuotaEntitlementKeys = 'planComp'
+type NonQuotaEntitlementKeys = 'planComp' | 'contract'
 
 /**
  * Fully-resolved entitlements: every LIVE CORE quota present, the core
@@ -496,12 +522,13 @@ export const PLAN_ENTITLEMENTS: Record<OrgPlan, ResolvedOrgEntitlements> = {
     productsPerHost: 100,
     inventoryLocations: 1,
     posRegisters: 0,
-    transactionFeePhysicalPct: 2,
-    // Pricing v3 (2026-07): softened 7→5 — a 7% digital fee stacked on the
-    // ~2.9%+30¢ processor was ~10% all-in, far above the website-builder
-    // norm (Wix/BigCommerce/Squarespace-Core = 0% platform fee). See the
-    // Pricing Decision Log + Competitive Benchmark.
-    transactionFeeDigitalPct: 5,
+    // 2026-11-24: physical 2→1 and services/digital 5→3. Stores take
+    // payments on their own Stripe account and Stripe bills the store for
+    // them, so the platform no longer pays Connect fees on those sales and
+    // the fee is plain platform revenue (see the Pricing Decision Log).
+    // Earlier history: v3 (2026-07) softened digital 7→5.
+    transactionFeePhysicalPct: 1,
+    transactionFeeDigitalPct: 3,
     features: {
       abTesting: false,
       versioning: false,
@@ -627,17 +654,21 @@ export const PLAN_ENTITLEMENTS: Record<OrgPlan, ResolvedOrgEntitlements> = {
     productsPerHost: UNLIMITED,
     inventoryLocations: 2,
     posRegisters: 1,
-    // 0.5% on physical sales (v4, decision 9): Stripe Connect's account and
-    // payout fees ($2 a month per active account, 0.25% + $0.25 a payout) are
-    // paid by the platform, and at 0% a register doing $10k a month cost
-    // about $32 against Pro's margin. Fractional on purpose: every reader
-    // rounds the fee in cents (`resolveTransactionFeeCents`, the cart, the
-    // register) and prints the rate as it stands, so 0.5 reads "0.5%".
-    transactionFeePhysicalPct: 0.5,
-    // Pricing v3 (2026-07): softened 5→3 to smooth the digital fee ladder.
-    // v4 keeps it: the fee is the usage price of memberships, subscriptions,
-    // gift cards and digital goods, the features that moved into Pro.
-    transactionFeeDigitalPct: 3,
+    // 0% on physical sales (2026-11-24; was 0.5% in v4). The 0.5% existed to
+    // cover Stripe Connect's account and payout fees, which the platform paid
+    // on every sale. Stores now take payments on their own Stripe account
+    // (a direct charge, `SaleProcessingOptions.direct`), Stripe bills the
+    // store, and the platform pays nothing for the sale, so there is no cost
+    // left for the fee to cover. A sale that still goes through the
+    // platform's account (a destination charge) is floored at what Stripe
+    // charges the platform for it (`saleApplicationFeeCents`), so 0% never
+    // runs at a loss. Readers round the fee in cents and print the rate as it
+    // stands, so a fractional rate here would still read correctly.
+    transactionFeePhysicalPct: 0,
+    // 1% on services and digital (2026-11-24; was 3% since v3). The fee is
+    // the usage price of memberships, subscriptions, gift cards, bookings and
+    // digital goods, the features that sit on Pro.
+    transactionFeeDigitalPct: 1,
     // Every Business feature, at no charge (v4): A/B tests, scheduled
     // publishing, webhooks, the API, multilingual sites and members-only
     // content here; recurring billing, paid memberships and gift cards in the
@@ -702,311 +733,6 @@ export const PLAN_ENTITLEMENTS: Record<OrgPlan, ResolvedOrgEntitlements> = {
       ssoEnabled: false,
     },
   },
-  business: {
-    hostLimit: 10,
-    screensPerHost: UNLIMITED,
-    sharedLayoutsPerHost: UNLIMITED,
-    templatesPerHost: UNLIMITED,
-    storagePerHostMb: 10240,
-    membersPerHost: 5,
-    managersPerOrg: 5,
-    maxManagersPerOrg: 100,
-    maxMembersPerHost: 100,
-    // Sized by the same annual-price invariant as Pro's — see that band.
-    bandwidthGb: 45,
-    formsPerHost: 100,
-    componentsPerHost: UNLIMITED,
-    variablesPerHost: 1000,
-    functionsPerHost: 250,
-    workflowsPerHost: 100,
-    servicesPerHost: UNLIMITED,
-    redirectsPerHost: UNLIMITED,
-    contactsPerHost: 30000,
-    maxCrmRecords: UNLIMITED,
-    emailSendsPerMonth: 15000,
-    actionRunsPerMonth: 50000,
-    apiRequestsPerMonth: 1_500,
-    apiRequestsPerMinutePerOrg: 600,
-    maxApiRequestsPerMonth: UNLIMITED,
-    datasetsPerOrg: 10,
-    maxDatasetsPerOrg: 250,
-    recordsPerDataset: 100000,
-    dataStorageMbPerOrg: 10240,
-    productsPerHost: 10000,
-    inventoryLocations: 4,
-    posRegisters: 2,
-    transactionFeePhysicalPct: 0,
-    transactionFeeDigitalPct: 2,
-    features: {
-      abTesting: true,
-      versioning: true,
-      reusableComponents: true,
-      customDomain: true,
-      customSendingDomain: true,
-      dedicatedSendingDomain: true,
-      removeBranding: true,
-      scheduledPublishing: true,
-      aiAssist: true,
-      aiGenerative: true,
-      workflows: true,
-      dataStore: true,
-      videoMedia: true,
-      bookings: true,
-      crm: true,
-      outreach: false,
-      interactions: true,
-      actions: true,
-      webhooks: true,
-      apiAccess: true,
-      siteExport: true,
-      multilingual: true,
-      eventCalendar: false,
-      siteCare: false,
-      redirects: true,
-      screenAnalytics: true,
-      mediaCdn: true,
-      marketingOverlays: true,
-      commerce: true,
-      pos: true,
-      contentGating: true,
-      productReviews: true,
-      abandonedCart: true,
-      dropshipRouting: true,
-      whiteLabel: false,
-      ssoEnabled: false,
-    },
-  },
-  // Scale (Pricing v3, 2026-07): fills the $139→$399 gap. Feature set equals
-  // Business/Advanced (all commerce features); limits interpolate between
-  // Business and Advanced; digital platform fee drops to 1%.
-  scale: {
-    hostLimit: 15,
-    screensPerHost: UNLIMITED,
-    sharedLayoutsPerHost: UNLIMITED,
-    templatesPerHost: UNLIMITED,
-    storagePerHostMb: 15360,
-    membersPerHost: 5,
-    managersPerOrg: 5,
-    maxManagersPerOrg: 150,
-    maxMembersPerHost: 150,
-    // Sized by the same annual-price invariant as Pro's — see that band.
-    bandwidthGb: 70,
-    formsPerHost: FORMS_PER_HOST_CEILING,
-    componentsPerHost: UNLIMITED,
-    variablesPerHost: 5000,
-    functionsPerHost: 500,
-    workflowsPerHost: 250,
-    servicesPerHost: UNLIMITED,
-    redirectsPerHost: UNLIMITED,
-    contactsPerHost: 100000,
-    maxCrmRecords: UNLIMITED,
-    emailSendsPerMonth: 25000,
-    actionRunsPerMonth: 100000,
-    apiRequestsPerMonth: 5_000,
-    apiRequestsPerMinutePerOrg: 1_200,
-    maxApiRequestsPerMonth: UNLIMITED,
-    datasetsPerOrg: 15,
-    maxDatasetsPerOrg: 500,
-    recordsPerDataset: 500000,
-    dataStorageMbPerOrg: 25600,
-    productsPerHost: 25000,
-    inventoryLocations: 6,
-    posRegisters: 3,
-    transactionFeePhysicalPct: 0,
-    transactionFeeDigitalPct: 1,
-    features: {
-      abTesting: true,
-      versioning: true,
-      reusableComponents: true,
-      customDomain: true,
-      customSendingDomain: true,
-      dedicatedSendingDomain: true,
-      removeBranding: true,
-      scheduledPublishing: true,
-      aiAssist: true,
-      aiGenerative: true,
-      workflows: true,
-      dataStore: true,
-      videoMedia: true,
-      bookings: true,
-      crm: true,
-      outreach: false,
-      interactions: true,
-      actions: true,
-      webhooks: true,
-      apiAccess: true,
-      siteExport: true,
-      multilingual: true,
-      eventCalendar: false,
-      siteCare: false,
-      redirects: true,
-      screenAnalytics: true,
-      mediaCdn: true,
-      marketingOverlays: true,
-      commerce: true,
-      pos: true,
-      contentGating: true,
-      productReviews: true,
-      abandonedCart: true,
-      dropshipRouting: true,
-      whiteLabel: false,
-      ssoEnabled: false,
-    },
-  },
-  advanced: {
-    hostLimit: 25,
-    screensPerHost: UNLIMITED,
-    sharedLayoutsPerHost: UNLIMITED,
-    templatesPerHost: UNLIMITED,
-    storagePerHostMb: 20480,
-    membersPerHost: 5,
-    managersPerOrg: 10,
-    maxManagersPerOrg: 250,
-    maxMembersPerHost: 250,
-    // Sized by the same annual-price invariant as Pro's — see that band.
-    bandwidthGb: 80,
-    formsPerHost: FORMS_PER_HOST_CEILING,
-    componentsPerHost: UNLIMITED,
-    variablesPerHost: UNLIMITED,
-    functionsPerHost: 1000,
-    workflowsPerHost: 500,
-    servicesPerHost: UNLIMITED,
-    redirectsPerHost: UNLIMITED,
-    contactsPerHost: 150000,
-    maxCrmRecords: UNLIMITED,
-    emailSendsPerMonth: 65000,
-    actionRunsPerMonth: 250000,
-    apiRequestsPerMonth: 17_000,
-    apiRequestsPerMinutePerOrg: 2_400,
-    maxApiRequestsPerMonth: UNLIMITED,
-    datasetsPerOrg: 25,
-    maxDatasetsPerOrg: 1000,
-    recordsPerDataset: 1000000,
-    dataStorageMbPerOrg: 51200,
-    productsPerHost: UNLIMITED,
-    inventoryLocations: 10,
-    posRegisters: 5,
-    transactionFeePhysicalPct: 0,
-    transactionFeeDigitalPct: 0,
-    features: {
-      abTesting: true,
-      versioning: true,
-      reusableComponents: true,
-      customDomain: true,
-      customSendingDomain: true,
-      dedicatedSendingDomain: true,
-      removeBranding: true,
-      scheduledPublishing: true,
-      aiAssist: true,
-      aiGenerative: true,
-      workflows: true,
-      dataStore: true,
-      videoMedia: true,
-      bookings: true,
-      crm: true,
-      outreach: false,
-      interactions: true,
-      actions: true,
-      webhooks: true,
-      apiAccess: true,
-      siteExport: true,
-      multilingual: true,
-      eventCalendar: false,
-      siteCare: false,
-      redirects: true,
-      screenAnalytics: true,
-      mediaCdn: true,
-      marketingOverlays: true,
-      commerce: true,
-      pos: true,
-      contentGating: true,
-      productReviews: true,
-      abandonedCart: true,
-      dropshipRouting: true,
-      whiteLabel: false,
-      ssoEnabled: false,
-    },
-  },
-  // Agency (Pricing v3, 2026-07): high-volume multi-site tier above Advanced.
-  // 100 sites, 0% fees, top-of-ladder capacity. Positioned for agencies /
-  // resellers — white-label, SSO, and an SLA are the follow-on product work
-  // that will further differentiate it (see the Pricing Decision Log).
-  agency: {
-    hostLimit: 100,
-    screensPerHost: UNLIMITED,
-    sharedLayoutsPerHost: UNLIMITED,
-    templatesPerHost: UNLIMITED,
-    storagePerHostMb: 20480,
-    membersPerHost: 5,
-    managersPerOrg: 10,
-    maxManagersPerOrg: 500,
-    maxMembersPerHost: 1000,
-    // Sized by the same annual-price invariant as Pro's — see that band.
-    bandwidthGb: 395,
-    formsPerHost: FORMS_PER_HOST_CEILING,
-    componentsPerHost: UNLIMITED,
-    variablesPerHost: UNLIMITED,
-    functionsPerHost: UNLIMITED,
-    workflowsPerHost: UNLIMITED,
-    servicesPerHost: UNLIMITED,
-    redirectsPerHost: UNLIMITED,
-    contactsPerHost: 500000,
-    maxCrmRecords: UNLIMITED,
-    emailSendsPerMonth: 130000,
-    actionRunsPerMonth: 1000000,
-    apiRequestsPerMonth: 85_000,
-    apiRequestsPerMinutePerOrg: 6_000,
-    maxApiRequestsPerMonth: UNLIMITED,
-    datasetsPerOrg: 50,
-    maxDatasetsPerOrg: 5000,
-    recordsPerDataset: UNLIMITED,
-    dataStorageMbPerOrg: 204800,
-    productsPerHost: UNLIMITED,
-    inventoryLocations: 50,
-    posRegisters: 20,
-    transactionFeePhysicalPct: 0,
-    transactionFeeDigitalPct: 0,
-    features: {
-      abTesting: true,
-      versioning: true,
-      reusableComponents: true,
-      customDomain: true,
-      customSendingDomain: true,
-      dedicatedSendingDomain: true,
-      removeBranding: true,
-      scheduledPublishing: true,
-      aiAssist: true,
-      aiGenerative: true,
-      workflows: true,
-      dataStore: true,
-      videoMedia: true,
-      bookings: true,
-      crm: true,
-      outreach: false,
-      interactions: true,
-      actions: true,
-      webhooks: true,
-      apiAccess: true,
-      siteExport: true,
-      multilingual: true,
-      eventCalendar: false,
-      siteCare: false,
-      redirects: true,
-      screenAnalytics: true,
-      mediaCdn: true,
-      marketingOverlays: true,
-      commerce: true,
-      pos: true,
-      contentGating: true,
-      productReviews: true,
-      abandonedCart: true,
-      dropshipRouting: true,
-      // White-Label Phase 1: the Agency-tier ($1,299) differentiator. Only
-      // this tier and Enterprise ship white-label by default.
-      whiteLabel: true,
-      ssoEnabled: false,
-    },
-  },
   // Enterprise (AGL-1118): the top of the ladder and the ONLY custom-priced
   // tier — staff-provisioned per deal (AGL-1110), never sold self-serve, so it
   // is excluded from `SELF_SERVE_PLANS` and carries no list price in
@@ -1025,11 +751,12 @@ export const PLAN_ENTITLEMENTS: Record<OrgPlan, ResolvedOrgEntitlements> = {
   // case unbounded on every axis. A default that a contract must OVERRIDE to
   // become finite is the wrong way round.
   //
-  // So the rule is Agency's band × 2 on every axis Agency bounds, and
-  // UNLIMITED only where Agency is already UNLIMITED (screens, layouts,
-  // templates, variables, functions, workflows, services, redirects, records
-  // per dataset, products). `plan-entitlements.spec.ts` holds that relation
-  // key by key, so moving an Agency band without moving this one goes red.
+  // So the rule was the old top self-serve tier's band × 2 on every axis it
+  // bounded, and UNLIMITED only where that tier was already UNLIMITED
+  // (screens, layouts, templates, variables, functions, workflows, services,
+  // redirects, records per dataset, products). That tier was removed with the
+  // other retired plans (AGL-4245); the figures it produced stay as written
+  // and `plan-entitlements.spec.ts` holds every band at or above Pro's.
   //
   // A contracted per-org `entitlements.*` value still wins on every one of
   // these — `resolveOrgEntitlements` honors a numeric override on every
@@ -1164,55 +891,90 @@ fillPluginPlanEntitlements(PLAN_ENTITLEMENTS)
  * show a self-serve Upgrade button or a $0 headline price.
  *
  * Pricing v4 (2026-11-03, AGL-4126): three self-serve plans and Custom above
- * them. Business, Scale, Advanced and Agency are RETIRED_PLANS: never sold
- * again, their rows kept so a stored `plan`, a comp and an old record still
- * resolve and type-check.
+ * them. The plans v4 retired were removed from the product outright on
+ * 2026-11-24 (AGL-4245); see `normalizeStoredPlan` for the one place an old
+ * id is still recognised.
  */
 export const SELF_SERVE_PLANS: OrgPlan[] = ['free', 'starter', 'pro']
 
 /**
- * The plans pricing v4 retired (2026-11-03, AGL-4126). Nothing offers them:
- * no plan card, no checkout price, no comp picker, no sign-up link. Their
- * `PLAN_ENTITLEMENTS` and `PLAN_PRICING` rows stay, read-only, so an org whose
- * stored `plan` still names one resolves exactly as it always did. When v4
- * shipped no subscription was on any of them.
+ * Every plan a workspace can be ON, cheapest first: the self-serve ladder,
+ * then the custom plan. The ORDER question ("is this move down?", "what is
+ * the plan below this one?") reads this; the SALE question ("what may be
+ * bought?") reads `SELF_SERVE_PLANS`.
  */
-export const RETIRED_PLANS: readonly OrgPlan[] = [
-  'business',
-  'scale',
-  'advanced',
-  'agency',
-]
+export const PLAN_LADDER: readonly OrgPlan[] = [...SELF_SERVE_PLANS, 'enterprise']
 
 /**
- * Every plan a workspace can be ON, cheapest first: the self-serve ladder,
- * the retired plans in their old place above it, then the custom plan. The
- * ORDER question ("is this move down?", "what is the plan below this one?")
- * reads this, so a workspace left on a retired plan is still placed on the
- * ladder; the SALE question ("what may be bought?") reads `SELF_SERVE_PLANS`.
+ * The ids of the plans removed from the product on 2026-11-24 (AGL-4245):
+ * Business, Scale, Advanced and Agency, retired from sale by pricing v4
+ * (AGL-4126). They are NOT plans any more — no entitlement row, no price, no
+ * label row — and nothing may offer, store or bill one.
+ *
+ * They are kept here, frozen, for one reason: a document written before the
+ * removal (a stored `plan`, a staff comp, a Stripe subscription's
+ * `metadata.plan`, an audit note) could still carry one. When the plans were
+ * removed no workspace stored one, but the read side must not fall a paying
+ * customer to Free on an id it once wrote. Only `normalizeStoredPlan` and
+ * `storedPlanLabel` read this; anything else that needs it is a bug.
  */
-export const PLAN_LADDER: readonly OrgPlan[] = [
-  ...SELF_SERVE_PLANS,
-  ...RETIRED_PLANS,
-  'enterprise',
-]
+const REMOVED_PLAN_LABELS: Readonly<Record<string, string>> = Object.freeze({
+  business: 'Business',
+  scale: 'Scale',
+  advanced: 'Advanced',
+  agency: 'Agency',
+})
+
+/**
+ * A plan id read from storage or Stripe, as a current plan (AGL-4245). The
+ * one read-time safety net for the removed plans:
+ *
+ * - a current plan id is returned as it is;
+ * - one of the removed ids (`business`, `scale`, `advanced`, `agency`) reads
+ *   as `pro`, the plan every one of their features moved into;
+ * - anything else is `null`, and the caller keeps the fallback it always had
+ *   (`resolveEffectivePlan` reads Free, `readOrgPlanComp` reads no comp).
+ *
+ * Applied where a plan id ENTERS from outside the type system: the effective
+ * plan resolver, the comp reader and the billing webhook's `metadata.plan`.
+ */
+export function normalizeStoredPlan(value: unknown): OrgPlan | null {
+  if (typeof value !== 'string') return null
+  if (Object.prototype.hasOwnProperty.call(PLAN_ENTITLEMENTS, value)) {
+    return value as OrgPlan
+  }
+  if (Object.prototype.hasOwnProperty.call(REMOVED_PLAN_LABELS, value)) return 'pro'
+  return null
+}
+
+/**
+ * A plan's human name from any stored string (AGL-4245): a current plan's
+ * `PLAN_LABELS` entry, "Business (retired)" for a removed id an old audit
+ * note or record still carries, and the raw string otherwise. For a value
+ * typed `OrgPlan`, read `PLAN_LABELS` directly.
+ */
+export function storedPlanLabel(value: string | null | undefined): string {
+  if (!value) return ''
+  if (Object.prototype.hasOwnProperty.call(PLAN_LABELS, value)) {
+    return PLAN_LABELS[value as OrgPlan]
+  }
+  if (Object.prototype.hasOwnProperty.call(REMOVED_PLAN_LABELS, value)) {
+    return `${REMOVED_PLAN_LABELS[value]} (retired)`
+  }
+  return value
+}
 
 /**
  * The plans a staff custom-billing deal may ride on (AGL-4158): Custom first,
  * the default a negotiated deal lands on, then the paid self-serve plans from
  * the top down (Pro, Starter) for a deal scoped to that plan's capability.
- * Built from `SELF_SERVE_PLANS`, so a retired plan is never offered and the
+ * Built from `SELF_SERVE_PLANS`, so the
  * staff "Base plan" picker and the provisioning route agree by construction.
  */
 export const CUSTOM_BILLING_BASE_PLANS: readonly OrgPlan[] = [
   'enterprise',
   ...SELF_SERVE_PLANS.filter((plan) => plan !== 'free').reverse(),
 ]
-
-/** Whether a plan is one pricing v4 retired (`RETIRED_PLANS`). */
-export function isRetiredPlan(plan: OrgPlan | string | undefined | null): boolean {
-  return RETIRED_PLANS.includes(plan as OrgPlan)
-}
 
 /**
  * Whether the plan has no list price and is quoted per deal (AGL-1118).
@@ -1242,10 +1004,6 @@ export const PLAN_LABELS: Record<OrgPlan, string> = {
   free: 'Free',
   starter: 'Starter',
   pro: 'Pro',
-  business: 'Business',
-  scale: 'Scale',
-  advanced: 'Advanced',
-  agency: 'Agency',
   // The top plan reads "Custom" since pricing v4 (2026-11-03, AGL-4126); its
   // code id stays `enterprise`, and `ENTERPRISE_PLAN_LABEL` reads this.
   enterprise: 'Custom',
@@ -1283,6 +1041,21 @@ export const EVENT_CALENDAR_ADDON_MONTHLY_USD = 9
  * the org-wide `features.siteCare` from any purchased quantity >= 1.
  */
 export const SITE_CARE_ADDON_MONTHLY_USD = 49
+
+/**
+ * Aglyn Phone, the business-number add-on (AGL-4251): $15 a month, flat, on
+ * Starter and Pro. It includes one number, unlimited calls within the US and
+ * Canada, unlimited voicemail with transcripts, and a pool of 300 texts (the
+ * phone plugin's declaration); texts past the pool are metered at cost + 30%
+ * like the other infrastructure meters. Not on Free (no subscription to
+ * carry it) or Enterprise (quoted per deal) — {@link planSellsPhone}.
+ */
+export const PHONE_ADDON_MONTHLY_USD = 15
+
+/** Whether a plan sells the Phone add-on: Starter and Pro. */
+export function planSellsPhone(plan: OrgPlan | null | undefined): boolean {
+  return plan === 'starter' || plan === 'pro'
+}
 
 /**
  * Site Care's included time (AGL-3959): about an hour of staff work a month,
@@ -1721,112 +1494,6 @@ export const PLAN_PRICING: Record<OrgPlan, PlanPricing> = {
     extraRunsUsdPer1k: RUN_OVERAGE_USD_PER_1K,
     meteredInfraPassThrough: true,
   },
-  business: {
-    basePriceMonthlyUsd: 139,
-    basePriceAnnualMonthlyUsd: 99,
-    extraHostMonthlyUsd: 20,
-    extraSeatMonthlyUsd: 3,
-    extraCollaboratorMonthlyUsd: 1,
-    extraDatasetMonthlyUsd: 1,
-    extraDataGbMonthlyUsd: 0.36,
-    extraApiRequestsUsdPer1k: 0.5,
-    extraAssistCreditsUsdPer1k: 2.75,
-    extraContactsUsdPer1k: 0.5,
-    extraEmailSendsUsdPer1k: 2,
-    // A runs band and the pass-through: the rate every such plan carries
-    // since v4. Retired with the plan; kept so the row reads whole.
-    extraRunsUsdPer1k: RUN_OVERAGE_USD_PER_1K,
-    meteredInfraPassThrough: true,
-  },
-  scale: {
-    basePriceMonthlyUsd: 249,
-    basePriceAnnualMonthlyUsd: 179,
-    extraHostMonthlyUsd: 20,
-    extraSeatMonthlyUsd: 2,
-    extraCollaboratorMonthlyUsd: 1,
-    extraDatasetMonthlyUsd: 1,
-    extraDataGbMonthlyUsd: 0.36,
-    // Pro's $0.50 (AGL-4227): a page of 100 records costs $0.34 per 1,000,
-    // and $0.35 kept nothing on it. Retired; no workspace can subscribe.
-    extraApiRequestsUsdPer1k: 0.5,
-    extraAssistCreditsUsdPer1k: 2.5,
-    extraContactsUsdPer1k: 0.4,
-    extraEmailSendsUsdPer1k: 1.9,
-    extraRunsUsdPer1k: RUN_OVERAGE_USD_PER_1K,
-    meteredInfraPassThrough: true,
-  },
-  advanced: {
-    basePriceMonthlyUsd: 399,
-    basePriceAnnualMonthlyUsd: 299,
-    extraHostMonthlyUsd: 20,
-    extraSeatMonthlyUsd: 2,
-    extraCollaboratorMonthlyUsd: 1,
-    extraDatasetMonthlyUsd: 1,
-    extraDataGbMonthlyUsd: 0.36,
-    // Pro's $0.50 (AGL-4227). It was $0.25, floored at the 50% retail margin
-    // on a default request (AGL-3444), which lost money on a page of 100
-    // records ($0.34 per 1,000). Retired; no workspace can subscribe.
-    extraApiRequestsUsdPer1k: 0.5,
-    extraAssistCreditsUsdPer1k: 2.25,
-    // FLOORED at the 50% retail margin, not stepped down again. The ladder
-    // above it descends $1.00 → $0.75 → $0.50 → $0.40, and one more step
-    // would have reached $0.25 against a `perContactMonth` cost of $0.20 per
-    // 1,000 — a 20% line margin on a retail price, thinner than the 23% the
-    // infrastructure pass-through earns while being sold as cost recovery.
-    extraContactsUsdPer1k: 0.4,
-    extraEmailSendsUsdPer1k: 1.85,
-    extraRunsUsdPer1k: RUN_OVERAGE_USD_PER_1K,
-    meteredInfraPassThrough: true,
-  },
-  // Agency is the one tier whose PRICE moved. It included 100 hosts, 20 TB of
-  // bandwidth and an unbounded form-submission band against $799, which made
-  // it both the worst margin on the ladder and the most underpriced against
-  // the field: Duda charges ~$1,396-1,493/mo for 100 sites, BigCommerce
-  // Enterprise starts at $1,499 and Shopify Plus at $2,300. $1,299 still
-  // undercuts all three for the buyer this architecture is built for.
-  agency: {
-    basePriceMonthlyUsd: 1299,
-    // $1,049/mo is $12,588 a year, which is what the live Stripe yearly price
-    // charges. Stripe prices are immutable, so the constant every surface
-    // quotes has to match the one a customer is actually billed by — a
-    // ratio-derived figure that no price object backs would quote one number
-    // and charge another. It lands within a dollar of holding the previous
-    // 18.8% annual discount across the rise, which is what stops the annual
-    // interval becoming the cheap way past a repricing.
-    basePriceAnnualMonthlyUsd: 1049,
-    extraHostMonthlyUsd: 20,
-    extraSeatMonthlyUsd: 2,
-    extraCollaboratorMonthlyUsd: 1,
-    extraDatasetMonthlyUsd: 1,
-    extraDataGbMonthlyUsd: 0.36,
-    // Pro's $0.50 (AGL-4227) — see Advanced's.
-    extraApiRequestsUsdPer1k: 0.5,
-    extraAssistCreditsUsdPer1k: 2,
-    // $0.40, because the band it meters is now FINITE.
-    //
-    // This row has been wrong in both directions. It shipped $0.20 against an
-    // UNLIMITED band, advertising a fee that could not be charged —
-    // `checkContactQuota` computes `Math.max(0, used - Infinity)`, which is 0
-    // at every usage level (AGL-2439) — and was corrected to `null` to stop
-    // publishing a claim the code could not honour. Bounding the band inverts
-    // the problem: a finite band with no rate is usage past a bound that is
-    // silently free, and the bound achieves nothing.
-    //
-    // $0.40 rather than a further step down the ladder because that is the
-    // 50% retail floor against a `perContactMonth` cost of $0.20 per 1,000 —
-    // the same figure Scale and Advanced carry, and the same floor that moved
-    // Advanced off $0.25.
-    //
-    // It METERS rather than walls: a rate is what makes `checkContactQuota`
-    // return `allowed: true` past the band, so a growing audience is billed
-    // and never dropped. That is what makes bounding this band safe here and
-    // NOT safe on enterprise, whose every rate is the "not for sale"
-    // sentinel.
-    extraContactsUsdPer1k: 0.4,
-    extraEmailSendsUsdPer1k: 1.8,
-    extraRunsUsdPer1k: RUN_OVERAGE_USD_PER_1K,
-    meteredInfraPassThrough: true,
-  },
   // Enterprise (AGL-1118) has NO list price — every figure here is the
   // "not for sale" sentinel, not a $0 offer (`isCustomPricedPlan`). The org's
   // real price is the negotiated `subscription.customMonthlyUsd` the
@@ -1906,7 +1573,374 @@ export function resolvePlanPricing(
   org: Partial<AglynOrgBilling> | null | undefined,
 ): PlanPricing {
   const plan = resolveEffectivePlan(org)
-  return resolvePlanComp(org) ? PLAN_COMP_PRICING[plan] : PLAN_PRICING[plan]
+  if (resolvePlanComp(org)) return PLAN_COMP_PRICING[plan]
+  // A Custom deal with a rate card sells at its contract's rates (AGL-4233).
+  // Without one, `readOrgContract` is null and the all-null row stands.
+  const contract = readOrgContract(org)
+  if (contract) {
+    return contractPlanPricing(contract, contractUsageBillingOpen(contract))
+  }
+  return PLAN_PRICING[plan]
+}
+
+/*==========================================================================
+ * CUSTOM CONTRACT RATE CARDS (AGL-4233)
+ *
+ * A Custom deal is quoted per customer, and until AGL-4233 it could not grow
+ * by itself: every rate on the `enterprise` row is the "not for sale"
+ * sentinel, so no add-on was sold and usage past a band was refused. A deal
+ * that carries `entitlements.contract` now sells its additions, and (with
+ * `usageBilling`) bills usage past its contracted amounts, at the rates its
+ * contract names — the public Pro rates unless the deal negotiated others.
+ *
+ * Everything below is read through `resolvePlanPricing`, so every quota check
+ * and the metered rollup see the contract without a per-check change. A
+ * Custom workspace with NO rate card resolves exactly as before.
+ *=========================================================================*/
+
+/** The rate keys a contract may set, in the order the staff panel shows them. */
+export const CONTRACT_ADDITION_RATE_KEYS = [
+  'extraHostMonthlyUsd',
+  'extraSeatMonthlyUsd',
+  'extraCollaboratorMonthlyUsd',
+  'extraDatasetMonthlyUsd',
+  'posRegisterMonthlyUsd',
+  'aiCreditBlockMonthlyUsd',
+] as const satisfies ReadonlyArray<keyof OrgContractRates>
+
+/** The usage-past-the-contract rate keys, in the order the staff panel shows them. */
+export const CONTRACT_USAGE_RATE_KEYS = [
+  'extraDataGbMonthlyUsd',
+  'extraApiRequestsUsdPer1k',
+  'extraAssistCreditsUsdPer1k',
+  'extraContactsUsdPer1k',
+  'extraEmailSendsUsdPer1k',
+  'extraRunsUsdPer1k',
+] as const satisfies ReadonlyArray<keyof OrgContractRates>
+
+/**
+ * The negotiable rates for the three pass-through meters (page views, media
+ * storage, form submissions), in the order the staff panel shows them. Unlike
+ * every other rate, `null` here is NOT "not sold": it is the published
+ * cost + 30% rate, and whether the three bill at all is
+ * `meteredInfraPassThrough`.
+ */
+export const CONTRACT_INFRA_RATE_KEYS = [
+  'pageViewsUsdPer1k',
+  'mediaStorageGbMonthlyUsd',
+  'extraFormSubmissionsUsdPer1k',
+] as const satisfies ReadonlyArray<keyof OrgContractRates>
+
+export type ContractInfraRateKey = (typeof CONTRACT_INFRA_RATE_KEYS)[number]
+
+export type ContractNumericRateKey =
+  | (typeof CONTRACT_ADDITION_RATE_KEYS)[number]
+  | (typeof CONTRACT_USAGE_RATE_KEYS)[number]
+  | ContractInfraRateKey
+
+/** Every numeric rate key a contract carries. */
+export const CONTRACT_RATE_KEYS: readonly ContractNumericRateKey[] = [
+  ...CONTRACT_ADDITION_RATE_KEYS,
+  ...CONTRACT_USAGE_RATE_KEYS,
+  ...CONTRACT_INFRA_RATE_KEYS,
+]
+
+/** Whether a rate key is one of the three pass-through meters'. */
+export function isContractInfraRateKey(key: string): key is ContractInfraRateKey {
+  return (CONTRACT_INFRA_RATE_KEYS as readonly string[]).includes(key)
+}
+
+/** A contract's rates with every default filled in. */
+export type ResolvedContractRates = {
+  [K in ContractNumericRateKey]: number | null
+} & { meteredInfraPassThrough: boolean }
+
+/**
+ * The add-on a contract addition rate sells, as its `seatAddons` key. The
+ * kinds a contract never sells (the Event Calendar and Site Care, which a
+ * Custom agreement names itself) are absent.
+ */
+export const CONTRACT_ADDON_RATE_KEY: Readonly<
+  Partial<Record<keyof OrgSeatAddons, (typeof CONTRACT_ADDITION_RATE_KEYS)[number]>>
+> = {
+  hosts: 'extraHostMonthlyUsd',
+  managers: 'extraSeatMonthlyUsd',
+  members: 'extraCollaboratorMonthlyUsd',
+  datasets: 'extraDatasetMonthlyUsd',
+  posRegisters: 'posRegisterMonthlyUsd',
+  aiAddon: 'aiCreditBlockMonthlyUsd',
+}
+
+/**
+ * The public Pro rates, READ FROM CODE (AGL-4233): the default every contract
+ * sells at until a deal negotiates otherwise. Never retyped, so a Pro price
+ * change moves every contract that did not negotiate that rate — the reason
+ * a contract stores only the rates it changed.
+ */
+export function defaultContractRates(): ResolvedContractRates {
+  const pro = PLAN_PRICING.pro
+  return {
+    extraHostMonthlyUsd: pro.extraHostMonthlyUsd,
+    extraSeatMonthlyUsd: pro.extraSeatMonthlyUsd,
+    extraCollaboratorMonthlyUsd: pro.extraCollaboratorMonthlyUsd,
+    extraDatasetMonthlyUsd: pro.extraDatasetMonthlyUsd,
+    posRegisterMonthlyUsd: POS_REGISTER_ADDON_MONTHLY_USD,
+    aiCreditBlockMonthlyUsd: AI_CREDIT_BLOCK_MONTHLY_USD,
+    extraDataGbMonthlyUsd: pro.extraDataGbMonthlyUsd,
+    extraApiRequestsUsdPer1k: pro.extraApiRequestsUsdPer1k,
+    extraAssistCreditsUsdPer1k: pro.extraAssistCreditsUsdPer1k,
+    extraContactsUsdPer1k: pro.extraContactsUsdPer1k,
+    extraEmailSendsUsdPer1k: pro.extraEmailSendsUsdPer1k,
+    extraRunsUsdPer1k: pro.extraRunsUsdPer1k,
+    // The three pass-through meters bill at the published cost + 30% rate
+    // until a deal negotiates its own: `null` is that published rate.
+    pageViewsUsdPer1k: null,
+    mediaStorageGbMonthlyUsd: null,
+    extraFormSubmissionsUsdPer1k: null,
+    meteredInfraPassThrough: pro.meteredInfraPassThrough,
+  }
+}
+
+/** A contract's terms with every default filled in. */
+export interface ResolvedOrgContract {
+  rates: ResolvedContractRates
+  usageBilling: boolean
+  /**
+   * The month's ceiling in USD, or `null` for none — the default (decided
+   * 2026-11-30): usage bills uncapped unless staff set a figure for the deal.
+   */
+  usageCeilingMonthlyUsd: number | null
+  usageBillingFrom: string | null
+  ceilingReachedMonth: string | null
+}
+
+/** The calendar month a moment falls in, `YYYY-MM`, in UTC. */
+export function contractMonth(nowMs: number = Date.now()): string {
+  return new Date(nowMs).toISOString().slice(0, 7)
+}
+
+/** The calendar month after `month` (`YYYY-MM`). */
+export function nextContractMonth(month: string): string {
+  const [year, mon] = month.split('-').map(Number)
+  const next = new Date(Date.UTC(year, mon, 1))
+  return next.toISOString().slice(0, 7)
+}
+
+function contractRate(value: unknown, fallback: number | null): number | null {
+  if (value === null) return null
+  if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return value
+  return fallback
+}
+
+/** Fill a stored (possibly partial) rate card with the Pro defaults. */
+export function resolveContractRates(
+  stored: OrgContractRates | null | undefined,
+): ResolvedContractRates {
+  const defaults = defaultContractRates()
+  const resolved = { ...defaults }
+  for (const key of CONTRACT_RATE_KEYS) {
+    resolved[key] = contractRate(stored?.[key], defaults[key])
+  }
+  if (typeof stored?.meteredInfraPassThrough === 'boolean') {
+    resolved.meteredInfraPassThrough = stored.meteredInfraPassThrough
+  }
+  return resolved
+}
+
+/**
+ * A Custom deal's contract terms, or null when it has none (AGL-4233).
+ *
+ * Null for every workspace that is not on Custom, for a comp (a comp bills
+ * nothing), and for a Custom workspace staff have not given a rate card —
+ * which is every Custom workspace before AGL-4233, and the reason they keep
+ * selling nothing and refusing past their bands.
+ */
+export function readOrgContract(
+  org: Partial<AglynOrgBilling> | null | undefined,
+): ResolvedOrgContract | null {
+  const stored = org?.entitlements?.contract as OrgContractTerms | undefined
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return null
+  if (resolvePlanComp(org)) return null
+  if (!isCustomPricedPlan(resolveEffectivePlan(org))) return null
+  const set = Number(stored.usageCeilingMonthlyUsd)
+  const ceiling =
+    stored.usageCeilingMonthlyUsd != null && Number.isFinite(set) && set > 0 ? set : null
+  return {
+    rates: resolveContractRates(stored.rates),
+    usageBilling: stored.usageBilling === true,
+    usageCeilingMonthlyUsd: ceiling,
+    usageBillingFrom:
+      typeof stored.usageBillingFrom === 'string' && /^\d{4}-\d{2}$/.test(stored.usageBillingFrom)
+        ? stored.usageBillingFrom
+        : null,
+    ceilingReachedMonth:
+      typeof stored.ceilingReachedMonth === 'string' ? stored.ceilingReachedMonth : null,
+  }
+}
+
+/**
+ * Whether a contract bills usage for `month` at all: usage billing on, and
+ * the month at or after the one billing starts.
+ * The ceiling being REACHED is not asked here — see
+ * `contractUsageBillingOpen` — because a month that hit its ceiling still
+ * bills up to it.
+ */
+export function contractUsageBillsMonth(
+  contract: ResolvedOrgContract | null,
+  month: string = contractMonth(),
+): boolean {
+  if (!contract?.usageBilling) return false
+  return !contract.usageBillingFrom || month >= contract.usageBillingFrom
+}
+
+/**
+ * Whether usage past the contract is SOLD right now: billed this month and
+ * the ceiling not yet reached. When this is false the contract's usage
+ * rates are withheld and every band is the hard cap it was before AGL-4233.
+ */
+export function contractUsageBillingOpen(
+  contract: ResolvedOrgContract | null,
+  month: string = contractMonth(),
+): boolean {
+  return contractUsageBillsMonth(contract, month) && contract!.ceilingReachedMonth !== month
+}
+
+/**
+ * The `PlanPricing` row a contract resolves to: its addition rates always,
+ * its usage rates only while usage billing is open.
+ */
+export function contractPlanPricing(
+  contract: ResolvedOrgContract,
+  usageOpen: boolean,
+): PlanPricing {
+  const rates = contract.rates
+  return {
+    ...PLAN_PRICING.enterprise,
+    extraHostMonthlyUsd: rates.extraHostMonthlyUsd,
+    extraSeatMonthlyUsd: rates.extraSeatMonthlyUsd,
+    extraCollaboratorMonthlyUsd: rates.extraCollaboratorMonthlyUsd,
+    extraDatasetMonthlyUsd: rates.extraDatasetMonthlyUsd,
+    extraDataGbMonthlyUsd: usageOpen ? rates.extraDataGbMonthlyUsd : null,
+    extraApiRequestsUsdPer1k: usageOpen ? rates.extraApiRequestsUsdPer1k : null,
+    extraAssistCreditsUsdPer1k: usageOpen ? rates.extraAssistCreditsUsdPer1k : null,
+    extraContactsUsdPer1k: usageOpen ? rates.extraContactsUsdPer1k : null,
+    extraEmailSendsUsdPer1k: usageOpen ? rates.extraEmailSendsUsdPer1k : null,
+    extraRunsUsdPer1k: usageOpen ? rates.extraRunsUsdPer1k : null,
+    meteredInfraPassThrough: usageOpen && rates.meteredInfraPassThrough,
+  }
+}
+
+/**
+ * The monthly USD a contract sells one unit of an add-on at, or null when
+ * the contract does not sell that kind (AGL-4233).
+ */
+export function contractAddonUnitUsd(
+  contract: ResolvedOrgContract | null,
+  kind: keyof OrgSeatAddons,
+): number | null {
+  if (!contract) return null
+  const key = CONTRACT_ADDON_RATE_KEY[kind]
+  return key ? contract.rates[key] : null
+}
+
+/** The add-ons a contract has bought, priced at its own rates, per month. */
+export function contractAddonsMonthlyUsd(
+  contract: ResolvedOrgContract,
+  addons: OrgSeatAddons | null | undefined,
+): number {
+  let total = 0
+  for (const kind of Object.keys(CONTRACT_ADDON_RATE_KEY) as Array<keyof OrgSeatAddons>) {
+    const quantity =
+      kind === 'aiAddon'
+        ? aiAddonUnits(addons)
+        : Math.max(0, Math.floor(Number(addons?.[kind] ?? 0)) || 0)
+    const rate = contractAddonUnitUsd(contract, kind)
+    if (quantity > 0 && rate) total += quantity * rate
+  }
+  return Math.round(total * 100) / 100
+}
+
+/** What a contract month's usage figure bills, held to its ceiling. */
+export interface ContractUsageBill {
+  /** The cents that reach the invoice. */
+  billedCents: number
+  /** The ceiling in cents; `null` when the deal has none (or bills no usage this month). */
+  ceilingCents: number | null
+  /** Whether the month's measured usage reached the ceiling. */
+  ceilingReached: boolean
+}
+
+/**
+ * Hold a month's measured usage cents to a contract's terms (AGL-4233): zero
+ * for a month the contract does not bill (usage billing off, or not started
+ * yet), and never more than the ceiling when the deal sets one. A workspace with no contract is
+ * returned unchanged — this is only ever a contract's limit.
+ */
+export function contractUsageBill(
+  org: Partial<AglynOrgBilling> | null | undefined,
+  month: string,
+  measuredCents: number,
+): ContractUsageBill {
+  const contract = readOrgContract(org)
+  const cents = Math.max(0, Math.round(Number(measuredCents) || 0))
+  if (!contract) return { billedCents: cents, ceilingCents: null, ceilingReached: false }
+  if (!contractUsageBillsMonth(contract, month)) {
+    return { billedCents: 0, ceilingCents: null, ceilingReached: false }
+  }
+  // No ceiling (the default): every cent measured bills.
+  if (contract.usageCeilingMonthlyUsd === null) {
+    return { billedCents: cents, ceilingCents: null, ceilingReached: false }
+  }
+  const ceilingCents = Math.round(contract.usageCeilingMonthlyUsd * 100)
+  return {
+    billedCents: Math.min(cents, ceilingCents),
+    ceilingCents,
+    ceilingReached: cents >= ceilingCents,
+  }
+}
+
+/**
+ * The org as the usage rollup must price it (AGL-4233): a contract whose
+ * ceiling was reached this month still bills UP TO the ceiling, so the
+ * rollup prices its usage with the ceiling flag set aside and lets
+ * `contractUsageBill` hold the figure. Pricing it with the flag would read
+ * every rate as withheld and bill less than the usage the ceiling allowed.
+ */
+export function withoutContractCeilingFlag<T extends Partial<AglynOrgBilling> | null | undefined>(
+  org: T,
+): T {
+  const contract = org?.entitlements?.contract
+  if (!contract?.ceilingReachedMonth) return org
+  return {
+    ...org,
+    entitlements: {
+      ...org!.entitlements,
+      contract: { ...contract, ceilingReachedMonth: null },
+    },
+  } as T
+}
+
+/**
+ * A contract's NEGOTIATED per-unit rates for the three pass-through meters
+ * (AGL-4233), keyed by the metered rate name the usage estimate prices each
+ * unit under (`storagePerGbMonth`, `perPageView`, `perFormSubmission`), in
+ * USD per single unit (per GB-month for storage). Only the rates the deal
+ * negotiated are present: a missing key bills at the published cost + 30%
+ * rate. Empty for every workspace without a contract.
+ */
+export function contractInfraBilledRatesUsd(
+  org: Partial<AglynOrgBilling> | null | undefined,
+): Partial<Record<'storagePerGbMonth' | 'perPageView' | 'perFormSubmission', number>> {
+  const contract = readOrgContract(org)
+  if (!contract) return {}
+  const rates = contract.rates
+  const out: Partial<Record<'storagePerGbMonth' | 'perPageView' | 'perFormSubmission', number>> = {}
+  if (rates.mediaStorageGbMonthlyUsd != null) out.storagePerGbMonth = rates.mediaStorageGbMonthlyUsd
+  if (rates.pageViewsUsdPer1k != null) out.perPageView = rates.pageViewsUsdPer1k / 1000
+  if (rates.extraFormSubmissionsUsdPer1k != null) {
+    out.perFormSubmission = rates.extraFormSubmissionsUsdPer1k / 1000
+  }
+  return out
 }
 
 /**
@@ -2064,17 +2098,12 @@ export function readOrgPlanComp(
     entitlements && typeof entitlements === 'object' ? entitlements.planComp : undefined
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const record = raw as Record<string, unknown>
-  const plan = record['plan']
-  if (
-    typeof plan !== 'string' ||
-    plan === 'free' ||
-    !Object.prototype.hasOwnProperty.call(PLAN_ENTITLEMENTS, plan)
-  ) {
-    return null
-  }
+  // A comp written on a removed plan reads as Pro (AGL-4245).
+  const plan = normalizeStoredPlan(record['plan'])
+  if (!plan || plan === 'free') return null
   const reason = record['reason']
   return {
-    plan: plan as OrgPlan,
+    plan,
     uncapped: record['uncapped'] === true,
     reason: isOrgOverrideReasonCode(reason) ? reason : null,
     note: trimmedOrNull(record['note']),
@@ -2361,11 +2390,16 @@ export function orgListPriceMonthlyUsd(
   // Stored monthly-normalized, so it is used as-is.
   const custom = org?.subscription?.customMonthlyUsd
   if (typeof custom === 'number' && custom > 0) {
-    return Math.round(custom * 100) / 100
+    // A contract's own additions (AGL-4233) bill on top of the quote, at the
+    // contract's rates; a deal with no rate card has none, so this is 0.
+    const contract = readOrgContract(org)
+    const additions = contract ? contractAddonsMonthlyUsd(contract, org?.seatAddons) : 0
+    return Math.round((custom + additions) * 100) / 100
   }
   const pricing = PLAN_PRICING[org?.plan as OrgPlan]
   if (!pricing) return 0
-  const annual = org?.subscription?.interval === 'year'
+  // The yearly RATE, which `yearMonthly` pays too (AGL-4286).
+  const annual = isYearlyRateTerm(subscriptionBillingTerm(org?.subscription))
   const addons = org?.seatAddons ?? {}
   const seats = (quantity: number | undefined, price: number | null) =>
     Math.max(0, quantity ?? 0) * (price ?? 0)
@@ -2378,6 +2412,7 @@ export function orgListPriceMonthlyUsd(
     seats(addons.posRegisters, POS_REGISTER_ADDON_MONTHLY_USD) +
     seats(addons.eventCalendar, EVENT_CALENDAR_ADDON_MONTHLY_USD) +
     seats(siteCareUnits(addons), SITE_CARE_ADDON_MONTHLY_USD) +
+    seats(Math.min(1, Number(addons.phone ?? 0) || 0), PHONE_ADDON_MONTHLY_USD) +
     // Aglyn AI credit blocks (AGL-4144), $10 each on a plan that sells them.
     seats(
       planSellsAiCredits(org?.plan) ? aiAddonUnits(addons) : 0,
@@ -2449,7 +2484,7 @@ export function orgBasePriceMonthlyUsd(
   if (typeof custom === 'number' && custom > 0) return Math.round(custom * 100) / 100
   const pricing = PLAN_PRICING[org?.plan as OrgPlan]
   if (!pricing) return 0
-  return org?.subscription?.interval === 'year'
+  return isYearlyRateTerm(subscriptionBillingTerm(org?.subscription))
     ? pricing.basePriceAnnualMonthlyUsd
     : pricing.basePriceMonthlyUsd
 }
@@ -2893,6 +2928,17 @@ export const ORG_COGS_UNIT_RATES_USD = {
    */
   perPageView: 0.00039902751,
   perFormSubmission: 0.000061538462,
+  /**
+   * Aglyn Phone (AGL-4251): one call minute and one text segment, at Twilio's
+   * published US list prices read 2026-11-26. The minute is a cost-model rate
+   * only: calls within the US and Canada are unlimited and never billed. A minute is priced at the
+   * dearest leg it can take — an inbound minute forwarded to a cell is $0.0085
+   * in plus $0.014 out, and a voicemail minute adds $0.0025 of recording —
+   * rounded up to $0.025. A segment is $0.0083 plus the typical US carrier
+   * fee on a registered number (~$0.003), as the sms plugin meters it.
+   */
+  perPhoneMinute: 0.025,
+  perPhoneText: 0.0113,
   /**
    * Firestore-backed dataset bytes — nam5's $0.18 per GiB-month, an order
    * pricier than object storage.
@@ -3486,8 +3532,9 @@ export function resolveEffectivePlan(
 ): OrgPlan {
   const comp = resolvePlanComp(org)
   if (comp) return comp.plan
-  const plan = org?.plan
-  if (!plan || !(plan in PLAN_ENTITLEMENTS)) return 'free'
+  // A removed plan's id reads as Pro, anything unknown as Free (AGL-4245).
+  const plan = normalizeStoredPlan(org?.plan)
+  if (!plan) return 'free'
   const status = subscriptionStatusOf(org)
   if (plan !== 'free' && status && DEAD_SUBSCRIPTION_STATUSES.has(status)) {
     return 'free'
@@ -3538,7 +3585,7 @@ export function hasAiAddon(
 export function resolveAiCreditBlocks(
   org: Partial<AglynOrgBilling> | null | undefined,
 ): number {
-  if (!planSellsAiCredits(resolveEffectivePlan(org))) return 0
+  if (!orgSellsAiCreditBlocks(org)) return 0
   return aiAddonUnits(resolvePurchasedAddons(org))
 }
 
@@ -3563,6 +3610,11 @@ export function aiCreditsQuotaPerUnit(
   _org: Partial<AglynOrgBilling> | null | undefined,
   plan: OrgPlan,
 ): number {
+  // A contract that sells AI credit blocks (AGL-4233) sells the same block
+  // every paid plan does, at its own rate.
+  if (plan === 'enterprise' && contractAddonUnitUsd(readOrgContract(_org), 'aiAddon') != null) {
+    return AI_CREDITS_PER_BLOCK
+  }
   if (plan === 'enterprise') return ENTERPRISE_AI_ADDON_CREDITS_PER_MONTH
   return planSellsAiCredits(plan) ? AI_CREDITS_PER_BLOCK : 0
 }
@@ -3589,7 +3641,18 @@ export function aiCreditBlocksCreditsPerMonth(
 export function orgCanBuyAiCredits(
   org: Partial<AglynOrgBilling> | null | undefined,
 ): boolean {
-  return !resolvePlanComp(org) && planSellsAiCredits(resolveEffectivePlan(org))
+  return !resolvePlanComp(org) && orgSellsAiCreditBlocks(org)
+}
+
+/**
+ * Whether this workspace is sold Aglyn AI credit blocks: a paid self-serve
+ * plan, or a Custom contract whose rate card sells them (AGL-4233).
+ */
+export function orgSellsAiCreditBlocks(
+  org: Partial<AglynOrgBilling> | null | undefined,
+): boolean {
+  if (planSellsAiCredits(resolveEffectivePlan(org))) return true
+  return contractAddonUnitUsd(readOrgContract(org), 'aiAddon') != null
 }
 
 /**
@@ -3888,13 +3951,13 @@ function foldPluginSeatAddons(
     const units = pluginSeatAddonUnits(purchased, addon.key)
     if (!units) continue
     const next: ResolvedOrgEntitlements = { ...out, features: { ...out.features } }
-    if (addon.quota) {
-      const perUnit = addon.quota.perUnit
-        ? addon.quota.perUnit(org, plan)
-        : (addon.quota.perUnitByPlan?.[plan] ?? 0)
+    for (const quota of pluginSeatAddonQuotas(addon)) {
+      const perUnit = quota.perUnit
+        ? quota.perUnit(org, plan)
+        : (quota.perUnitByPlan?.[plan] ?? 0)
       const bag = next as unknown as Record<string, unknown>
-      const current = Number(bag[addon.quota.key] ?? 0)
-      bag[addon.quota.key] = (Number.isFinite(current) ? current : 0) + perUnit * units
+      const current = Number(bag[quota.key] ?? 0)
+      bag[quota.key] = (Number.isFinite(current) ? current : 0) + perUnit * units
     }
     const features = next.features as unknown as Record<string, boolean>
     for (const feature of addon.features ?? []) features[feature] = true
@@ -4786,7 +4849,7 @@ function cleanBrandString(value: string | undefined): string | undefined {
  * never partly-render as Aglyn (the multi-surface drift that dogged
  * `removeBranding`, which each surface re-derived on its own).
  *
- * When the org carries the `whiteLabel` entitlement (Agency tier, or an
+ * When the org carries the `whiteLabel` entitlement (the Custom plan, or an
  * Enterprise per-org override), the org's `brandingProfile` values win and
  * any field it leaves blank falls back to the Aglyn default. Without the
  * entitlement the stored profile is ignored entirely and the full Aglyn

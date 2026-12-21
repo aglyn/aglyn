@@ -65,7 +65,8 @@ describe('AGL-3330 · every write of what the media library filters by restamps 
       'apps/console/app/api/media/upload/route.ts',
       'apps/console/app/api/media/upload-url/route.ts',
       'apps/console/app/api/media/replace/route.ts',
-      'apps/console/utils/api-v1-resources.ts',
+      // The v1 API's create, in the data layer since AGL-4265.
+      'libs/tenant/data/admin/src/lib/server/media-ingest.ts',
       'apps/console/components/media/media-library.component.tsx',
       'libs/tenant/data/admin/src/lib/server/media-tombstone.ts',
     ]) {

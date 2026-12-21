@@ -39,6 +39,7 @@ export * from './lib/site-care-project-emails'
 export * from './lib/domain-emails'
 export * from './lib/pos-hardware-emails'
 export * from './lib/pos-cellular-emails'
+export * from './lib/tap-to-pay-launch-emails'
 export * from './lib/welcome-email'
 export * from './lib/tenant-email-catalog'
 export * from './lib/host-email-render'
@@ -96,4 +97,5 @@ export * from './lib/link-reputation'
 // author picked resolves in mail. Built without MUI; `shared-ui-theme`'s
 // parity spec holds it equal to the theme.
 export * from './lib/email-palette'
+export * from './lib/email-fonts'
 export * from './lib/email-design-chrome'

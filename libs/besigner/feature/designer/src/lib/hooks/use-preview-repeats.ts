@@ -36,7 +36,9 @@ export function previewRepeatRequests(
   for (const node of Object.values(nodes ?? {})) {
     const repeat = repeatSourceOf(node)
     if (!repeat) continue
-    const request = { sourceId: repeat.source.id, key: repeat.key }
+    // The read key: a filtered repeat's rows are read with its filter, as
+    // the page reads them, and the expansion looks them up under it.
+    const request = { sourceId: repeat.source.id, key: repeat.readKey }
     requests.set(repeatRowsKey(request), request)
   }
   return [...requests.values()]

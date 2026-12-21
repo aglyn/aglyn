@@ -19,6 +19,10 @@ import type { PluginApiHandler } from '@aglyn/aglyn/server'
 import * as Aglyn from '@aglyn/aglyn/server'
 import * as CommerceModel from '../model'
 import { firebaseAdmin } from '@aglyn/tenant-data-admin'
+import {
+  type MediaImageFacts,
+  readMediaImageFacts,
+} from '@aglyn/tenant-data-admin/server/media-image-facts'
 import { readStoreDay } from './store-day'
 
 export interface PublicProductDetail {
@@ -28,6 +32,14 @@ export interface PublicProductDetail {
   description?: string
   type: CommerceModel.ProductType
   mediaUrls: string[]
+  /**
+   * Each photo's facts from its library document, keyed by the stored value
+   * in `mediaUrls` or a variant's `imageUrl`: the version that makes its URL
+   * the one the browser keeps for a year (AGL-3485), and its pixel width.
+   * Laid on by {@link withProductImageFacts}; a photo with no entry renders
+   * its stable URL, as before.
+   */
+  mediaFacts?: Record<string, MediaImageFacts>
   options: CommerceModel.ProductOption[]
   variants: Array<{
     id: string
@@ -39,6 +51,8 @@ export interface PublicProductDetail {
      */
     priceUsd: number | null
     compareAtPriceUsd?: number
+    /** The merchant's own price per currency (AGL-4248), major units; it wins over conversion. */
+    fixedPrices?: Record<string, number>
     soldOut: boolean
     imageUrl?: string
     /**
@@ -80,6 +94,12 @@ export interface PublicProductDetail {
    * from the product.
    */
   modifierGroups?: PublicModifierGroup[]
+  /**
+   * The store has paused online orders (`settings/store.onlineOrdersPaused`):
+   * the page shows the product and its prices but offers nothing to buy.
+   * Absent: orders are open. Display-only; every sale door asks again.
+   */
+  onlineOrdersPaused?: true
 }
 
 /** An add-on group as the product page shows it (AGL-4100). */
@@ -88,16 +108,32 @@ export interface PublicModifierGroup {
   name: string
   min: number
   max: number
+  /** A write-in the shopper types (write-ins), with its length and whether it takes numbers only. */
+  kind?: CommerceModel.ProductModifierGroupKind
+  maxLength?: number
+  digitsOnly?: boolean
+  nameOnOrder?: boolean
+  /** Offered only once one of these choices in an earlier group is picked. */
+  showWhen?: CommerceModel.ProductModifierGroupCondition
+  /** The line under the group's heading, and whether a pick becomes the main picture. */
+  note?: string
+  previewOnPick?: boolean
   options: Array<{
     id: string
     name: string
     priceCents: number
     /** What the choice adds on a variant priced differently, by variant id. */
     priceCentsByVariant?: Record<string, number>
+    /** What the choice adds in another currency (AGL-4248), minor units by ISO code. */
+    fixedPriceCents?: Record<string, number>
     /** The choice's card (AGL-4205): its picture, its note, and what a combo includes. */
     imageUrl?: string
     note?: string
     includes?: string[]
+    /** Priced in the shopper's quote, not at checkout: the card says so and checkout refuses it. */
+    quoted?: boolean
+    /** The tag on the choice's card. */
+    badge?: string
   }>
 }
 
@@ -110,6 +146,19 @@ export function publicModifierGroups(
     name: group.name,
     min: group.min,
     max: group.max,
+    ...(CommerceModel.modifierGroupIsWriteIn(group)
+      ? {
+          kind: 'text' as const,
+          maxLength: CommerceModel.writeInMaxLength(group),
+          ...(group.digitsOnly === true ? { digitsOnly: true } : {}),
+        }
+      : {}),
+    ...(group.nameOnOrder === true ? { nameOnOrder: true } : {}),
+    ...(group.showWhen
+      ? { showWhen: { groupId: group.showWhen.groupId, optionIds: [...group.showWhen.optionIds] } }
+      : {}),
+    ...(typeof group.note === 'string' && group.note.trim() ? { note: group.note.trim() } : {}),
+    ...(group.previewOnPick === true ? { previewOnPick: true } : {}),
     options: group.options.map((option) => ({
       id: option.id,
       name: option.name,
@@ -117,13 +166,31 @@ export function publicModifierGroups(
       ...(option.priceCentsByVariant && Object.keys(option.priceCentsByVariant).length
         ? { priceCentsByVariant: { ...option.priceCentsByVariant } }
         : {}),
+      ...(publicFixedPrices(option.fixedPriceCents)
+        ? { fixedPriceCents: publicFixedPrices(option.fixedPriceCents) }
+        : {}),
       // Card fields are checked at save (`modifierCardsProblem`), not on this
       // read, so only well-formed values reach the page (AGL-4205).
       ...(typeof option.imageUrl === 'string' && option.imageUrl ? { imageUrl: option.imageUrl } : {}),
       ...(typeof option.note === 'string' && option.note.trim() ? { note: option.note.trim() } : {}),
       ...(CommerceModel.modifierOptionIsCombo(option) ? { includes: [...(option.includes ?? [])] } : {}),
+      ...(CommerceModel.modifierOptionIsQuoted(option) ? { quoted: true } : {}),
+      ...(typeof option.badge === 'string' && option.badge.trim() ? { badge: option.badge.trim() } : {}),
     })),
   }))
+}
+
+/**
+ * Fixed prices per currency as a storefront may print them (AGL-4248): ISO
+ * codes to non-negative numbers, or nothing. The charge prices them again.
+ */
+export function publicFixedPrices(raw: unknown): Record<string, number> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const entries = Object.entries(raw as Record<string, unknown>).filter(
+    (entry): entry is [string, number] =>
+      /^[A-Z]{3}$/.test(entry[0]) && typeof entry[1] === 'number' && Number.isFinite(entry[1]) && entry[1] >= 0,
+  )
+  return entries.length ? Object.fromEntries(entries) : undefined
 }
 
 /**
@@ -141,7 +208,7 @@ export function publicModifierGroups(
 export function toPublicProductDetail(
   id: string,
   product: ReturnType<typeof CommerceModel.liftLegacyProduct>,
-  options: { timeZone?: string | null } = {},
+  options: { timeZone?: string | null; onlineOrdersPaused?: boolean } = {},
 ): PublicProductDetail {
   const asksUseDate = productAsksUseDateAnywhere(product)
   const modifierGroups = publicModifierGroups(product)
@@ -161,6 +228,7 @@ export function toPublicProductDetail(
       ...(variant.compareAtPriceUsd
         ? { compareAtPriceUsd: variant.compareAtPriceUsd }
         : {}),
+      ...(publicFixedPrices(variant.fixedPrices) ? { fixedPrices: publicFixedPrices(variant.fixedPrices) } : {}),
       soldOut:
         variant.inventory != null &&
         Number(variant.inventory) <= 0 &&
@@ -178,7 +246,28 @@ export function toPublicProductDetail(
       ? { subscriptionOptional: true }
       : {}),
     ...(modifierGroups.length ? { modifierGroups } : {}),
+    ...(options.onlineOrdersPaused ? { onlineOrdersPaused: true as const } : {}),
   }
+}
+
+/**
+ * {@link PublicProductDetail} with its photos' facts laid on, in one read for
+ * the gallery and every variant's picture. Fail-open: a read that answers
+ * nothing returns the detail unchanged.
+ */
+export async function withProductImageFacts(
+  hostId: string,
+  detail: PublicProductDetail,
+): Promise<PublicProductDetail> {
+  const values = [
+    ...detail.mediaUrls,
+    ...detail.variants.map((variant) => variant.imageUrl),
+  ]
+  if (!values.some(Boolean)) return detail
+  const facts = await readMediaImageFacts({ hostId, values })
+  return facts.size
+    ? { ...detail, mediaFacts: Object.fromEntries(facts) }
+    : detail
 }
 
 /** Whether any variant of a product asks the buyer for a use day (AGL-4043). */
@@ -196,20 +285,25 @@ export function productAsksUseDateAnywhere(
 export const productHandler: PluginApiHandler = async (req, res) => {
   const hostId = String(req.query.hostId ?? '')
   const slug = String(req.query.slug ?? '')
-  if (!hostId || !slug) {
+  // A product picked by id (the Product element's picker), else by its
+  // address name. Either way the same public, listed-online detail.
+  const productId = String(req.query.productId ?? '')
+  if (!hostId || (!slug && !productId) || productId.includes('/')) {
     return res.status(400).json({ error: 'Missing hostId or slug' })
   }
   try {
     const firestore = firebaseAdmin.app().firestore()
-    const snapshot = await firestore
-      .collection('hosts')
-      .doc(hostId)
-      .collection('products')
-      .where('slug', '==', slug)
-      .limit(1)
-      .get()
-    const docSnapshot = snapshot.docs[0]
-    const raw = docSnapshot?.data() as any
+    const hostRef = firestore.collection('hosts').doc(hostId)
+    // The store's settings ride the same round trip, for whether online
+    // orders are paused: the page learns it with the product, no second call.
+    const products = hostRef.collection('products')
+    const [docSnapshot, storeSettings] = await Promise.all([
+      productId
+        ? products.doc(productId).get()
+        : products.where('slug', '==', slug).limit(1).get().then((snapshot) => snapshot.docs[0]),
+      hostRef.collection('settings').doc('store').get(),
+    ])
+    const raw = (docSnapshot?.exists === false ? undefined : docSnapshot?.data()) as any
     // A product sold in person only (AGL-4060) has no page online: the same
     // 404 as a draft, so its address says nothing about it.
     if (!CommerceModel.productListedOnline(raw)) {
@@ -218,9 +312,15 @@ export const productHandler: PluginApiHandler = async (req, res) => {
     const product = CommerceModel.liftLegacyProduct(raw)
     // The store's calendar, only for a product that asks for a use day.
     const timeZone = productAsksUseDateAnywhere(product)
-      ? (await readStoreDay(firestore.collection('hosts').doc(hostId))).timeZone
+      ? (await readStoreDay(hostRef)).timeZone
       : null
-    const detail = toPublicProductDetail(docSnapshot.id, product, { timeZone })
+    const detail = await withProductImageFacts(
+      hostId,
+      toPublicProductDetail(docSnapshot.id, product, {
+        timeZone,
+        onlineOrdersPaused: CommerceModel.onlineOrdersPaused(storeSettings.data?.() ?? null),
+      }),
+    )
     res.setHeader(
       'Cache-Control',
       'public, s-maxage=60, stale-while-revalidate=300',

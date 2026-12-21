@@ -42,5 +42,6 @@ fun registerBookingsNative(r: NativePluginRegistrar) {
     BookingsTodayWidget(context)
   }
   r.quickAction("bookings.open", title = "Bookings", icon = "calendar_month", order = 300, requiresSite = true, screen = BOOKINGS_CALENDAR_SCREEN)
-  r.deepLink("bookings.page", path = "/bookings", screen = BOOKINGS_CALENDAR_SCREEN)
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 }

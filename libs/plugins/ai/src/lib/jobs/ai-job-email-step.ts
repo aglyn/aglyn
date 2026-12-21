@@ -717,7 +717,7 @@ export function createAiJobEmailStep(deps: AiJobEmailStepDeps = {}): AiJobStepRu
       aiSiteSubdomain(firestore, hostId),
     ])
     const org = (orgSnapshot.data() ?? null) as Record<string, unknown> | null
-    const context = { orgId: job.orgId, hostId, uid: job.createdBy, org, now }
+    const context = { orgId: job.orgId, hostId, uid: job.createdBy, via: `ai-job:${job.$id}`, org, now }
     const refusal = await design.refusal(context)
     if (refusal) {
       return refusal.status === 403

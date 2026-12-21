@@ -43,6 +43,8 @@
 let mockScopes: string[] = ['crm:read', 'crm:write']
 let mockOrg: Record<string, unknown> = {}
 let mockUidSeq = 0
+/** The person a connected app acts for (AGL-4235); null models an API key. */
+let mockUid: string | null = null
 
 jest.mock('@aglyn/tenant-data-admin', () => {
   // Spread the REAL http helpers — a closed world, and a fake envelope would
@@ -68,6 +70,7 @@ jest.mock('@aglyn/tenant-data-admin', () => {
       orgId: 'org-1',
       keyId: 'key-1',
       scopes: mockScopes,
+      ...(mockUid ? { uid: mockUid } : {}),
     }),
     getOrgDoc: async () => mockOrg,
     lockdownRefusal: async () => null,
@@ -87,6 +90,9 @@ jest.mock('@aglyn/tenant-data-admin', () => {
 
 jest.mock('@aglyn/aglyn/server', () => ({
   __esModule: true,
+  // The REAL lock verdict a named site is admitted by (AGL-4235): the
+  // site's own lock decides by the method, as at the site router.
+  ...jest.requireActual('../../../libs/aglyn/src/lib/app-utils/lockdown'),
   // The REAL model throughout: the claim, the plan table, the scope tokens,
   // the consent groups, the CRM constants and the normalizers. Every stamp
   // assertion below compares against what these compute, so a stub here
@@ -146,6 +152,7 @@ import {
   mockClock,
   mockDocs,
   resetMockFirestore,
+  seedSites,
 } from './api-v1-crm-double'
 
 const readSource = (...parts: string[]) =>
@@ -197,10 +204,12 @@ beforeAll(() => registerPluginServerDeclarations())
 
 beforeEach(() => {
   resetMockFirestore()
+  seedSites(['host-1', 'host-2'])
   mockUidSeq = 0
+  mockUid = null
   mockScopes = ['crm:read', 'crm:write']
   mockOrg = {
-    plan: 'business',
+    plan: 'pro',
     subscription: { status: 'active' },
     hosts: { 'host-1': true, 'host-2': true },
   }
@@ -535,7 +544,7 @@ describe('POST /v1/companies', () => {
 })
 
 describe('PATCH and DELETE /v1/companies/{id}', () => {
-  it('clears a field on null, leaves an omitted one alone, no-ops on {}', async () => {
+  it('clears a field on null, leaves an omitted one alone, refuses {}', async () => {
     const created = await json(
       await call('POST', 'companies', {
         name: 'Acme',
@@ -551,8 +560,12 @@ describe('PATCH and DELETE /v1/companies/{id}', () => {
     const stored = mockDocs.get(`${COMPANIES}/${created.id}`)!
     expect(stored).not.toHaveProperty('notes')
     expect(stored.nameLower).toBe('acme ltd')
-    const noop = await call('PATCH', `companies/${created.id}`, {})
-    expect(noop.status).toBe(200)
+    // An update that names no field changes nothing, so it is a 400, never a
+    // 200 that reads as a write that landed.
+    const empty = await call('PATCH', `companies/${created.id}`, {})
+    expect(empty.status).toBe(400)
+    expect((await json(empty)).error.fields).toEqual({ body: 'Must name at least one field to change' })
+    expect(mockDocs.get(`${COMPANIES}/${created.id}`)).toEqual(stored)
     // The site is set at creation and cannot move.
     const moved = await call('PATCH', `companies/${created.id}`, { consentSiteId: 'host-2' })
     expect((await json(moved)).error.fields.consentSiteId).toMatch(/Not writable/)
@@ -1451,6 +1464,72 @@ describe('/v1/activities', () => {
     expect(childPaths(ACTIVITIES)).toHaveLength(CRM_ACTIVITIES_PER_RECORD_CEILING + 1)
   })
 
+  it('takes a recording and a transcript only on a call or a meeting', async () => {
+    const note = await call('POST', 'activities', {
+      kind: 'note',
+      body: 'Prefers mornings',
+      contactId: 'c-1',
+      mediaIds: ['m-1'],
+      consentSiteId: 'host-1',
+    })
+    expect(note.status).toBe(400)
+    expect((await json(note)).error.fields.mediaIds).toMatch(/call or a meeting/)
+
+    const call1 = await json(
+      await call('POST', 'activities', {
+        kind: 'call',
+        body: 'Discovery call',
+        contactId: 'c-1',
+        mediaIds: ['m-1'],
+        transcript: 'Thanks for the time.',
+        consentSiteId: 'host-1',
+      }),
+    )
+    expect(call1).toMatchObject({ mediaIds: ['m-1'], transcript: 'Thanks for the time.' })
+  })
+
+  it('names everyone else on a call, each a contact, never its own contactId (AGL-4258)', async () => {
+    mockDocs.set(`${ORG}/contacts/c-2`, { email: 'blake@example.com' })
+    const note = await call('POST', 'activities', {
+      kind: 'note',
+      body: 'Prefers mornings',
+      contactId: 'c-1',
+      participantIds: ['c-2'],
+      consentSiteId: 'host-1',
+    })
+    expect((await json(note)).error.fields.participantIds).toMatch(/call or a meeting/)
+
+    const stranger = await call('POST', 'activities', {
+      kind: 'call',
+      body: 'Three-way call',
+      contactId: 'c-1',
+      participantIds: ['c-nobody'],
+      consentSiteId: 'host-1',
+    })
+    expect((await json(stranger)).error.fields.participantIds).toMatch(/No such contact/)
+
+    const logged = await json(
+      await call('POST', 'activities', {
+        kind: 'call',
+        body: 'Three-way call',
+        contactId: 'c-1',
+        participantIds: ['c-2', 'c-1', 'c-2'],
+        consentSiteId: 'host-1',
+      }),
+    )
+    expect(logged).toMatchObject({ contactId: 'c-1', participantIds: ['c-2'] })
+
+    const cleared = await json(
+      await call('PATCH', `activities/${logged.id}`, { participantIds: null }),
+    )
+    expect(cleared).toMatchObject({ participantIds: [] })
+    expect(mockDocs.get(`${ACTIVITIES}/${logged.id}`)).not.toHaveProperty('participantIds')
+    const added = await json(
+      await call('PATCH', `activities/${logged.id}`, { participantIds: ['c-2'] }),
+    )
+    expect(added).toMatchObject({ participantIds: ['c-2'], body: 'Three-way call' })
+  })
+
   it('must hang off something, defaults at and byUid, and is write-once', async () => {
     const orphan = await call('POST', 'activities', { body: 'Called', consentSiteId: 'host-1' })
     expect(orphan.status).toBe(400)
@@ -1488,9 +1567,27 @@ describe('/v1/activities', () => {
       tokensFor('host-1'),
     )
 
+    // What was logged stays as it was logged: a PATCH takes only what
+    // arrives after the call — its recording and its transcript.
     const edit = await call('PATCH', `activities/${activity.id}`, { body: 'Edited' })
-    expect(edit.status).toBe(405)
-    expect(edit.headers.get('Allow')).toBe('GET, DELETE')
+    expect(edit.status).toBe(400)
+    expect((await json(edit)).error.fields).toHaveProperty('body')
+    expect(mockDocs.get(`${ACTIVITIES}/${activity.id}`)!.body).toBe('Called about the order')
+
+    const attached = await call('PATCH', `activities/${activity.id}`, {
+      mediaIds: ['m-1', 'm-1', ' m-2 '],
+      transcript: '  Hello.\r\nHi.  ',
+    })
+    expect(attached.status).toBe(200)
+    expect(await json(attached)).toMatchObject({
+      body: 'Called about the order',
+      mediaIds: ['m-1', 'm-2'],
+      transcript: 'Hello.\nHi.',
+    })
+    const removed = await json(
+      await call('PATCH', `activities/${activity.id}`, { mediaIds: null, transcript: null }),
+    )
+    expect(removed).toMatchObject({ mediaIds: [], transcript: null })
 
     const first = await call('DELETE', `activities/${activity.id}`, undefined, 'act-del')
     expect(first.status).toBe(200)
@@ -1917,5 +2014,89 @@ describe('custom fields on companies and deals (AGL-2661)', () => {
       await call('PATCH', `deals/${created.id}`, { custom: { region: null } }),
     )
     expect(patched.custom).toEqual({ region: null })
+  })
+})
+
+/*
+ * Every CRM create names its site through `consentSiteId` in the body, never
+ * in the site path, so the site router never sees it. `readCrmSite` admits
+ * the site the way the router does (AGL-4235): the person's membership first,
+ * then the site's own lock. A create that names no site has no site to admit.
+ */
+describe('the site a CRM create names is admitted as the site router admits one (AGL-4235)', () => {
+  const MEMBER = 'u-member'
+  const creates = [
+    ['companies', COMPANIES, { name: 'Acme' }],
+    ['deals', DEALS, { title: 'Beans' }],
+    ['tasks', TASKS, { title: 'Call back', dueAt: '2026-09-10T15:00:00Z' }],
+    ['activities', ACTIVITIES, { kind: 'note', body: 'Spoke', contactId: 'c-1' }],
+    ['email-templates', TEMPLATES, { name: 'Follow-up', subject: 'Hi', body: 'Hello' }],
+  ] as const
+  const seat = (fields: Record<string, unknown> = {}) =>
+    seedSites(['host-1'], { memberRoles: { [MEMBER]: 'editor' }, ...fields })
+
+  it('answers a connected app whose person is not on the site No such site, and writes nothing', async () => {
+    mockUid = MEMBER
+    seat({ memberRoles: { 'someone-else': 'admin' } })
+    for (const [resource, collection, body] of creates) {
+      const response = await call('POST', resource, { ...body, consentSiteId: 'host-1' })
+      expect(`${resource}: ${response.status}`).toBe(`${resource}: 404`)
+      expect((await json(response)).error.message).toBe('No such site')
+      expect(childPaths(collection)).toEqual([])
+    }
+  })
+
+  it('lets a member’s app create on the site', async () => {
+    mockUid = MEMBER
+    seat()
+    for (const [resource, collection, body] of creates) {
+      const response = await call('POST', resource, { ...body, consentSiteId: 'host-1' })
+      expect(`${resource}: ${response.status}`).toBe(`${resource}: 201`)
+      expect(childPaths(collection)).toHaveLength(1)
+    }
+  })
+
+  it('does not ask an API key about membership: it is the workspace’s own credential', async () => {
+    seat({ memberRoles: {} })
+    const response = await call('POST', 'companies', { name: 'Acme', consentSiteId: 'host-1' })
+    expect(response.status).toBe(201)
+  })
+
+  it('keeps a site of another workspace answering exactly as before', async () => {
+    mockUid = MEMBER
+    const foreign = await call('POST', 'companies', { name: 'Acme', consentSiteId: 'somebody-else' })
+    expect(foreign.status).toBe(400)
+    expect((await json(foreign)).error.fields).toEqual({ consentSiteId: 'No such site in this organization' })
+  })
+
+  it('refuses a create on a site under a read-only or a full lock, with the lock status and the rate-limit headers', async () => {
+    for (const uid of [MEMBER, null]) {
+      for (const mode of ['read-only', undefined]) {
+        mockUid = uid
+        seat({
+          suspendedAt: Date.now() - 1000,
+          suspendedReasonCode: 'manual',
+          ...(mode ? { suspendedMode: mode } : {}),
+        })
+        for (const [resource, collection, body] of creates) {
+          const response = await call('POST', resource, { ...body, consentSiteId: 'host-1' })
+          expect(`${uid} ${mode} ${resource}: ${response.status}`).toBe(`${uid} ${mode} ${resource}: 423`)
+          expect(await json(response)).toMatchObject({ error: 'locked', scope: 'host' })
+          expect(response.headers.get('X-RateLimit-Limit')).toBe('120')
+          expect(response.headers.get('X-RateLimit-Remaining')).toBe('119')
+          expect(childPaths(collection)).toEqual([])
+        }
+      }
+    }
+    // A read names no site, so a lock on one leaves the org-wide list alone.
+    expect((await call('GET', 'companies')).status).toBe(200)
+  })
+
+  it('leaves a create that names no site untouched, whatever its sites hold', async () => {
+    mockUid = MEMBER
+    seat({ memberRoles: {}, suspendedAt: Date.now() - 1000, suspendedReasonCode: 'manual' })
+    const response = await call('POST', 'companies', { name: 'Acme' })
+    expect(response.status).toBe(201)
+    expect(mockDocs.get(`${COMPANIES}/${(await json(response)).id}`)!.hostId).toBeNull()
   })
 })

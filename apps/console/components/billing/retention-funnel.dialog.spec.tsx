@@ -467,7 +467,7 @@ describe('the funnel reports every step to GA4 (AGL-1865)', () => {
   it('the account-delete path reports the SAME events under its own surface', async () => {
     renderFunnel({
       surface: 'account_delete',
-      currentPlan: 'business',
+      currentPlan: 'pro',
       subscriptionActive: false,
     })
     await answerSurvey('Something else')
@@ -478,7 +478,7 @@ describe('the funnel reports every step to GA4 (AGL-1865)', () => {
     await waitFor(() =>
       expect(eventParams('cancellation_completed')).toMatchObject({
         surface: 'account_delete',
-        plan: 'business',
+        plan: 'pro',
       }),
     )
     expect(eventParams('churn_survey_submitted')).toMatchObject({
@@ -604,5 +604,70 @@ describe('both funnel call sites pass the summary (AGL-2154)', () => {
     const element = source.slice(source.indexOf('<RetentionFunnelDialog'))
     expect(element).toContain('<RetentionFunnelDialog')
     expect(element.slice(0, element.indexOf('/>'))).toMatch(/downsellImpact=/)
+  })
+})
+
+describe('the yearly plan paid monthly is offered as a way to stay (AGL-4286)', () => {
+  const OFFER = {
+    planLabel: 'Pro',
+    monthlyUsd: 49,
+    startsOn: new Date('2028-01-18T15:00:00Z'),
+    statement: 'I agree to a 12-month commitment to Pro.',
+  }
+
+  it('comes after the smaller plan and before the discount, and needs the agreement ticked', async () => {
+    const onPayMonthly = jest.fn(async () => true)
+    const { onLeave, onClose } = renderFunnel({ payMonthly: OFFER, onPayMonthly })
+    await answerSurvey()
+    await screen.findByText('Would a smaller plan work better?')
+    fireEvent.click(screen.getByRole('button', { name: 'No thanks, continue' }))
+    await screen.findByText('Would paying monthly work better?')
+    // From a paid year: says when it starts and that nothing is charged today.
+    expect(screen.getByText(/\$49 a month, starting/)).toBeTruthy()
+    expect(screen.getByText(/Nothing is charged today/)).toBeTruthy()
+    const accept = screen.getByRole('button', { name: 'Pay monthly' }) as HTMLButtonElement
+    expect(accept.disabled).toBe(true)
+    fireEvent.click(screen.getByLabelText(OFFER.statement))
+    expect(accept.disabled).toBe(false)
+    fireEvent.click(accept)
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(onPayMonthly).toHaveBeenCalledTimes(1)
+    expect(onLeave).not.toHaveBeenCalled()
+  })
+
+  it('declining it goes on to the discount and then the exit, never a dead end', async () => {
+    const onPayMonthly = jest.fn(async () => true)
+    renderFunnel({ payMonthly: OFFER, onPayMonthly })
+    await answerSurvey()
+    await screen.findByText('Would a smaller plan work better?')
+    fireEvent.click(screen.getByRole('button', { name: 'No thanks, continue' }))
+    await screen.findByText('Would paying monthly work better?')
+    fireEvent.click(screen.getByRole('button', { name: 'No thanks, continue' }))
+    await screen.findByText('Stay for 50% off?')
+    expect(onPayMonthly).not.toHaveBeenCalled()
+  })
+
+  it('a change that did not happen keeps the offer open', async () => {
+    const onPayMonthly = jest.fn(async () => false)
+    const { onClose } = renderFunnel({ payMonthly: { ...OFFER, startsOn: null }, onPayMonthly })
+    global.fetch = jest.fn(async () => jsonResponse({ ...SURVEY_OK, downsellPlan: null })) as never
+    await answerSurvey()
+    await screen.findByText('Would paying monthly work better?')
+    // Month to month today: no start date, no "nothing is charged" promise.
+    expect(screen.queryByText(/Nothing is charged today/)).toBeNull()
+    fireEvent.click(screen.getByLabelText(OFFER.statement))
+    fireEvent.click(screen.getByRole('button', { name: 'Pay monthly' }))
+    await waitFor(() => expect(onPayMonthly).toHaveBeenCalled())
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByText('Would paying monthly work better?')).toBeTruthy()
+  })
+
+  it('NEGATIVE CONTROL: no offer passed, no step', async () => {
+    renderFunnel()
+    await answerSurvey()
+    await screen.findByText('Would a smaller plan work better?')
+    fireEvent.click(screen.getByRole('button', { name: 'No thanks, continue' }))
+    await screen.findByText('Stay for 50% off?')
+    expect(screen.queryByText('Would paying monthly work better?')).toBeNull()
   })
 })

@@ -63,7 +63,12 @@ const aggregate: { count: number | null } = { count: SERVER_LOCATIONS }
 const FIRESTORE = {}
 const mockCreateResource = jest.fn().mockResolvedValue({ id: 'loc-new' })
 /** Stock `agency`: `inventoryLocations: 50`, the only band above the window. */
-const ORG_PLAN = { org: { $id: 'org-1', plan: 'agency' }, ready: true }
+// Agency's 50 until that plan was removed (AGL-4245): the same band as an
+// override on Pro, whose own is 2.
+const ORG_PLAN = {
+  org: { $id: 'org-1', plan: 'pro', entitlements: { inventoryLocations: 50 } },
+  ready: true,
+}
 
 jest.mock('@aglyn/tenant-feature-instance', () => ({
   useFirestore: () => FIRESTORE,
@@ -225,7 +230,8 @@ describe('the inventory-locations cap is a server aggregate (AGL-1716)', () => {
     // Unlike every other card in this sweep, locations are hard-deleted, so
     // a removal genuinely lowers the number on both sides. A one-shot that
     // missed it would keep refusing an add the API would now allow.
-    fireEvent.click(screen.getAllByText('Remove')[0])
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Warehouse 00' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove' }))
 
     await waitFor(() => expect(countSpy).toHaveBeenCalledWith('locations'))
   })

@@ -144,7 +144,7 @@ class SignUpTest {
     assertEquals(Json.parseToJsonElement("""{"context":"signup-password"}"""), Json.parseToJsonElement(calls[0].body))
     assertEquals(Json.parseToJsonElement("""{"door":"signup-google"}"""), Json.parseToJsonElement(calls[1].body))
     assertEquals(
-      Json.parseToJsonElement("""{"decision":"granted","source":"console-signup","textVersion":"2026-09-20"}"""),
+      Json.parseToJsonElement("""{"decision":"granted","source":"console-signup","textVersion":"2026-12-05"}"""),
       Json.parseToJsonElement(calls[2].body),
     )
   }
@@ -225,6 +225,26 @@ class SignUpTest {
     assertTrue(retried["slug"]!!.jsonPrimitive.content.startsWith("hannah-reyes-"))
     val failing = service(mutableListOf(HttpStatusCode.BadGateway to "{}"), mutableListOf())
     assertEquals(SignUpWorkspaceOutcome(null, null, FirstSiteWorkspace.FAILED), failing.createFirstSiteWorkspace("A", null))
+  }
+
+  /** Staff "Build for a client" (AGL-3952): the comp rides the create, and the workspace opens on its one-screen build. */
+  @Test
+  fun aWorkspaceForAClientIsCreatedWithItsComp() = runTest {
+    val calls = mutableListOf<Call>()
+    val signUp = service(mutableListOf(HttpStatusCode.OK to """{"orgId":"o3","slug":"harbor"}"""), calls)
+    val comp = ClientComp()
+    assertEquals("starter", comp.plan)
+    assertEquals("trial", comp.reason)
+    assertTrue(comp.incomplete)
+    signUp.createWorkspace("Harbor", "harbor", comp.copy(note = " Waco booth, Harbor Plumbing "))
+    assertEquals(
+      Json.parseToJsonElement("""{"name":"Harbor","slug":"harbor","clientComp":{"plan":"starter","reason":"trial","note":"Waco booth, Harbor Plumbing"}}"""),
+      Json.parseToJsonElement(calls[0].body),
+    )
+    assertEquals("/harbor/client-build", ClientComp.destination("harbor"))
+    assertEquals("Capped at Starter's limits. The comp ends on its own when the client subscribes, and the Audit Log records it like any comp.", comp.caption)
+    assertEquals(listOf("starter", "pro"), ClientCompWords.plans)
+    assertEquals("Sales trial or proof of concept", ClientCompWords.reasonLabels["trial"])
   }
 
   @Test

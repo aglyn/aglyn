@@ -58,7 +58,10 @@ import {
   ICON_VARIANT_SYMBOL_SECURE,
   ICON_VARIANT_TEXT,
 } from '@aglyn/shared-data-enums'
-import { artifactRenameListKeys } from '@aglyn/aglyn/app-utils/artifact-list-keys'
+import {
+  SCREEN_DETAILS_ACTIVITY,
+  buildScreenDetailsUpdate,
+} from '@aglyn/aglyn/app-utils/screen-details-update'
 import { mdiChevronDown, mdiChevronUp } from '@aglyn/shared-data-mdi'
 import {
   AppLink,
@@ -108,8 +111,12 @@ import {
   limit,
   orderBy,
   query,
-  updateDoc,
 } from 'firebase/firestore'
+import {
+  recordClientPublish,
+  signedInUid,
+  updateContentDoc,
+} from '@aglyn/tenant-feature-instance/hooks/helpers/content-write-actor'
 import { useParams, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
@@ -573,21 +580,22 @@ function ScreenDetails() {
         listen: screenListen,
       },
       async () => {
-        await updateDoc(screenRef, {
-          displayName: detailsDraft.displayName.trim(),
-          // Keep the name keys in sync on rename (AGL-835, AGL-3321) so the
-          // switcher's prefix query and the screen lists' search find the
-          // screen under its new name.
-          ...artifactRenameListKeys('screens', detailsDraft.displayName.trim()),
-          description: detailsDraft.description.trim(),
-          updatedAt: Timestamp.now(),
+        // The trimmed name with the name keys kept in sync (AGL-835,
+        // AGL-3321), so the switcher's prefix query and the screen lists'
+        // search find the screen under its new name, and the trimmed
+        // description: one builder, shared with the public API's page update
+        // (AGL-4235).
+        const details = buildScreenDetailsUpdate({
+          displayName: detailsDraft.displayName,
+          description: detailsDraft.description,
         })
+        await updateContentDoc(screenRef, { ...details, updatedAt: Timestamp.now() })
           .then(() => {
             enqueueSnackbar('Page updated', {
               variant: 'success',
               persist: false,
             })
-            logActivity('Updated screen details', {
+            logActivity(SCREEN_DETAILS_ACTIVITY, {
               type: 'screen',
               id: screenId,
               name: detailsDraft.displayName.trim(),
@@ -666,7 +674,7 @@ function ScreenDetails() {
     const dequeue = queueLoading()
     try {
       await Promise.all([
-        updateDoc(screenRef, { deletedAt: Timestamp.now() }),
+        updateContentDoc(screenRef, { deletedAt: Timestamp.now() }),
         unpublishScreenRoute(firestore, { hostId, screenId, user }),
       ])
       enqueueSnackbar('Page deleted', { variant: 'success', persist: false })
@@ -871,8 +879,14 @@ function ScreenDetails() {
               screen?.slug ?? publishedPath,
               publishedPath,
             )
-          : updateDoc(screenRef, { versionId: id, updatedAt: Timestamp.now() })
+          : updateContentDoc(screenRef, { versionId: id, updatedAt: Timestamp.now() })
       )
+        .then(() =>
+          recordClientPublish({
+            parent: screenRef,
+            version: doc(firestore, 'hosts', hostId, 'screens', screenId, 'versions', id),
+          }),
+        )
         .then(() => {
           enqueueSnackbar('Version is now live', {
             variant: 'success',
@@ -953,7 +967,7 @@ function ScreenDetails() {
       })
     }
     if (scheduler.action === 'publish' && !scheduler.versionId) return
-    await updateDoc(screenRef, {
+    await updateContentDoc(screenRef, {
       publishSchedule: {
         action: scheduler.action,
         ...(scheduler.action === 'publish'
@@ -962,6 +976,8 @@ function ScreenDetails() {
         publishAt: Timestamp.fromDate(publishAt),
         status: 'pending',
         createdAt: Timestamp.now(),
+        // Who scheduled it: the publish the platform applies later names them.
+        createdBy: signedInUid(firestore),
       },
     })
       .then(() => {
@@ -980,7 +996,7 @@ function ScreenDetails() {
       )
   }, [scheduler, screenRef, enqueueSnackbar, displayName, logActivity, screenId])
   const handleScheduleCancel = useCallback(async () => {
-    await updateDoc(screenRef, { publishSchedule: deleteField() })
+    await updateContentDoc(screenRef, { publishSchedule: deleteField() })
       .then(() =>
         enqueueSnackbar('Schedule canceled', {
           variant: 'success',
@@ -1005,7 +1021,7 @@ function ScreenDetails() {
       ) {
         update.protection = deleteField()
       }
-      await updateDoc(screenRef, update)
+      await updateContentDoc(screenRef, update)
         .then(() => {
           enqueueSnackbar('Page access updated', {
             variant: 'success',
@@ -1119,7 +1135,7 @@ function ScreenDetails() {
           listen: screenListen,
         },
         async () => {
-          await updateDoc(screenRef, {
+          await updateContentDoc(screenRef, {
             [containerMembershipField('campaign')]: containerMembershipValue(next),
             updatedAt: Timestamp.now(),
           })
@@ -1173,7 +1189,7 @@ function ScreenDetails() {
         .join('')
       update = { protection: { passwordHash } }
     }
-    await updateDoc(screenRef, update)
+    await updateContentDoc(screenRef, update)
       .then(() => {
         enqueueSnackbar(
           value ? 'Password protection enabled' : 'Password protection removed',
@@ -1339,7 +1355,7 @@ function ScreenDetails() {
         listen: screenListen,
       },
       async () => {
-        await updateDoc(
+        await updateContentDoc(
           screenRef,
           seo
             ? { seo, updatedAt: Timestamp.now() }

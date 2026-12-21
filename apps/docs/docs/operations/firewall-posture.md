@@ -188,8 +188,27 @@ Measured 2026-10-01.
 | --- | --- | --- |
 | `aglyn-tenant` | every customer site on `*.aglyn.app` + custom domains | ✅ protected — challenge, 11 scoped bypass rules, 1 rate limit (enforcing); a 12th, the [site import crawler bypass](#bring-my-sites-crawler-agl-4085), declared and applied after review |
 | `aglyn-docs` | `docs.aglyn.com` | ✅ protected — challenge, 5 scoped bypass rules |
-| `aglyn-console` | `app.aglyn.com` — sign-in, billing, staff surfaces, and every Sequences link domain | ✅ protected — challenge, 11 scoped bypass rules, 1 rate limit (enforcing) |
+| `aglyn-console` | `app.aglyn.com` — sign-in, billing, staff surfaces, and every Sequences link domain | ✅ protected — challenge, 12 scoped bypass rules, 1 rate limit (enforcing) |
 | `aglyn-plugins` | `plugins.aglyn.com` — plugin loader origin | ⚠️ **no WAF config** — reviewed, deliberate |
+
+### Link previews of the console's signed-out pages
+
+The console carries no general preview-crawler bypass, so a shared sign-in or
+sign-up link drew no card: the page answered `429`, and so did the picture its
+tags name. The console rule **Signed-out page preview bypass** lifts the
+challenge in two places and nowhere else:
+
+| Who | Where |
+| --- | --- |
+| the preview crawlers (the User-Agent list the tenant and docs rules carry) | exactly `/signin`, `/signup`, `/reset-password`, `/account-recovery`, `/verify-email`, `/sso` |
+| anyone | exactly the share card and the phone icon those pages name, two static images under `/_static/images/` |
+
+The pictures carry no User-Agent condition because a previewer often fetches
+the picture from a different client than the page. Measured after: the six
+pages answer a previewer `200` with `og:image`; `/`, `/signinx`, `/billing` and
+any other `/_static` image stay challenged, and so do the pages for a client
+that is not a previewer. A new signed-out page previews bare until it is added
+to the live rule and to `firewall-posture.mjs`.
 
 ### Store reviewers and app-association verifiers (AGL-3804)
 
@@ -313,6 +332,22 @@ steps 3 and 5 the daily drift run would read the rule as undeclared.
 **Rotation** is the same two places: a new value in the rule and in the
 console's env, then a console deployment. In between, imports of our own sites
 meet the challenge and say so; nothing else changes.
+
+### Store apps on the WooCommerce API (AGL-4265)
+
+Every store answers WooCommerce's REST API at `/wp-json/…` on its own domain,
+so apps that link stores only through their WooCommerce connector (Tapstitch,
+a print-on-demand supplier) can link an Aglyn store. Those apps call from
+their own servers, which run no JavaScript, so bot protection answered every
+call with the challenge and no store could link.
+
+The tenant rule **WooCommerce API bypass** lifts the challenge for a path
+starting with `/wp-json`, and nothing else. A prefix without a trailing slash,
+because clients also read the bare `/wp-json` index. It does not open the
+store: every call but that public index needs the link's own key, which is
+bound to one site, and the route meters each site and address itself and
+answers WooCommerce's own 429. `/wc-auth/…` stays challenged, because a
+person's browser opens it to approve the link.
 
 ### How the console was closed, and why the order mattered
 

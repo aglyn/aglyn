@@ -98,8 +98,9 @@ describe('StaffEmailSuppressionsCard (AGL-3321)', () => {
     expect(screen.getByRole('searchbox')).toBeTruthy()
     expect(screen.getByText('lifted@example.com')).toBeTruthy()
     expect(screen.getByText(/^Released \d{4}-\d{2}-\d{2}$/)).toBeTruthy()
-    // One live entry, so one Release: a released entry suppresses nothing.
-    expect(screen.getAllByRole('button', { name: 'Release' })).toHaveLength(1)
+    // Every row has one ⋮ menu and no inline Release button.
+    expect(screen.getAllByRole('button', { name: /^More actions for / })).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'Release' })).toBeNull()
     // The first read asks for no filter and no search.
     expect(urls()[0]).not.toMatch(/filters=|search=/)
   })
@@ -136,10 +137,19 @@ describe('StaffEmailSuppressionsCard (AGL-3321)', () => {
     ).toBeTruthy()
   })
 
+  it('offers Release only on a live entry: a released one suppresses nothing', async () => {
+    render(<StaffEmailSuppressionsCard />)
+    await screen.findByText('jane@example.com')
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for lifted@example.com' }))
+    const item = screen.getByRole('menuitem', { name: 'Release' })
+    expect(item.getAttribute('aria-disabled')).toBe('true')
+  })
+
   it('keeps the inline Why box on a release', async () => {
     render(<StaffEmailSuppressionsCard />)
     await screen.findByText('jane@example.com')
-    fireEvent.click(screen.getByRole('button', { name: 'Release' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for jane@example.com' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Release' }))
     expect(screen.getByLabelText('Why')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy()
   })

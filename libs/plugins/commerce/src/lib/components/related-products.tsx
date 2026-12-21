@@ -26,7 +26,7 @@ import Typography from '@mui/material/Typography'
 import { forwardRef, useEffect, useState } from 'react'
 import { BUNDLE_ID } from '../constants/bundle-common'
 import { generatePresetId } from '../utils/generate-preset-id'
-import { formatOrderMoney } from '../model/buyer-notifications'
+import { useShopperCurrency } from './shopper-currency'
 import { ProductImagePlaceholder } from './product-image-placeholder'
 import {
   PRODUCT_PHOTO_FIT_ATTRIBUTE,
@@ -35,6 +35,7 @@ import {
   type ProductPhotoFit,
 } from './product-photo-fit'
 import { PRODUCT_NAME_SX } from './product-name-lines'
+import { gridImageSizes, storeImageSizing } from './store-image-sizing'
 
 // Component ids are persisted in screen documents; never rename.
 export const ID: Aglyn.ComponentId = 'related-products'
@@ -63,7 +64,12 @@ interface CatalogItem {
   name: string
   slug: string
   priceUsd: number
+  /** The cheapest variant's own prices per currency (AGL-4248). */
+  fixedPrices?: Record<string, number>
   imageUrl?: string
+  /** The photo's library version and width (`PublicCatalogItem`). */
+  imageVersion?: string
+  imageWidth?: number
   /** Listed before it has a price (AGL-3676). */
   priceComingSoon?: boolean
 }
@@ -79,6 +85,7 @@ const RelatedProducts = forwardRef<HTMLDivElement, RelatedProductsProps>(
     // Node styles ride the renderer-merged sx; recompose (stack.ts pattern).
     const nodeSx = Array.isArray(props['sx']) ? props['sx'] : [props['sx']]
     const site = Aglyn.useSite()
+    const shopper = useShopperCurrency()
     const { hostId } = site
     // The page's product, when the server seeded it (AGL-659): its id is the
     // anchor, so the rail skips a product lookup the page already made.
@@ -173,6 +180,7 @@ const RelatedProducts = forwardRef<HTMLDivElement, RelatedProductsProps>(
               // `product-detail.tsx`.
               const imageUrl = Aglyn.siteRelativeMediaSrc(item.imageUrl, {
                 hostId,
+                version: item.imageVersion,
               })
               const mediaSx = grid
                 ? { aspectRatio: '4 / 5', borderRadius: 2 }
@@ -194,6 +202,11 @@ const RelatedProducts = forwardRef<HTMLDivElement, RelatedProductsProps>(
                       image={imageUrl}
                       alt={item.name}
                       sx={{ ...mediaSx, ...photoFitSx }}
+                      {...storeImageSizing(
+                        imageUrl,
+                        grid ? gridImageSizes(4, 2) : '200px',
+                        item.imageWidth,
+                      )}
                       // Deferred (AGL-2486). A related-products rail sits at
                       // the BOTTOM of a product page by construction, and it
                       // was fetching eagerly against the gallery hero above
@@ -212,7 +225,7 @@ const RelatedProducts = forwardRef<HTMLDivElement, RelatedProductsProps>(
                     <Typography variant={grid ? 'body2' : 'caption'} color="text.secondary">
                       {item.priceComingSoon
                         ? 'Price coming soon'
-                        : formatOrderMoney(Math.round(item.priceUsd * 100))}
+                        : shopper.formatVariant({ priceUsd: item.priceUsd, fixedPrices: item.fixedPrices })}
                     </Typography>
                   </CardContent>
                 </CardActionArea>

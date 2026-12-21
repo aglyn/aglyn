@@ -46,6 +46,7 @@ import type { Metadata } from 'next'
 import { notFound, permanentRedirect, redirect } from 'next/navigation'
 import { hostSeoTitleParts } from '../../../../utils/not-found-title'
 import { hostShowsPlatformAttribution } from '../../../../utils/platform-attribution'
+import { builtInPageShareMetadata } from '../../../../utils/built-in-page-share'
 import CatchAllClient from './catch-all-client'
 import { loadPageData } from './load-page-data'
 import PageBodyBoundary from './page-body-boundary'
@@ -287,16 +288,28 @@ function buildMetadata(props: Props): Metadata {
   // title the same way an untitled screen does — "Sign in" alone names no
   // site, and a browser with eight tabs open is exactly where that matters.
   if (props.membershipPage) {
+    const membershipTitle = titleFor({
+      name:
+        props.membershipPage === 'signup'
+          ? 'Sign up'
+          : props.membershipPage === 'recover'
+            ? 'Reset your password'
+            : 'Sign in',
+    })
     return {
-      title: titleFor({
-        name:
-          props.membershipPage === 'signup'
-            ? 'Sign up'
-            : props.membershipPage === 'recover'
-              ? 'Reset your password'
-              : 'Sign in',
-      }),
+      title: membershipTitle,
       robots: { index: false, follow: true },
+      // Still noindex, but a sign-up link is the one people text each other:
+      // it shares with the designed page's card, else the site default.
+      ...builtInPageShareMetadata({
+        host,
+        path: props.membershipPage,
+        title: membershipTitle,
+        screenSeo: screen?.seo,
+        assetFacts,
+        siteOpenGraph,
+        siteTwitter,
+      }),
     }
   }
   // A site in preview (AGL-4086) is a site on its way to the public, so its

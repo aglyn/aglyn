@@ -28,6 +28,12 @@ public func registerAINative(_ registrar: NativePluginRegistrar) {
     "ai.site-memory", title: "What Aglyn AI learned", icon: "brain", order: 100, size: .full, requiresSite: true,
     slot: "hostBusinessProfile"
   ) { AiSiteMemoryCard(context: $0) }
+  // Build for a client's build step draws this in the console's `hostFirstRun` zone (AGL-4305): the guided start, opened
+  // on its review and filled in from the client's details. It reads its site from the zone, not the context.
+  registrar.widget(
+    "ai.site-start", title: "Start this site with AI", icon: "sparkles", order: 10, size: .full, requiresSite: false,
+    slot: HostFirstRunZone.slot
+  ) { AiSiteStartWidget(context: $0) }
   // Create with AI: the brief and the job it starts, and the entry in each list's create zone (the console's
   // `hostScreens`, `hostTemplates`, `hostLayouts`, `hostForms` and `hostComponents` widgets).
   registrar.screen(aiCreateScreen, title: "Create with AI", requiresSite: true, icon: "sparkles") { context, params in
@@ -48,6 +54,14 @@ public func registerAINative(_ registrar: NativePluginRegistrar) {
   registrar.widget(
     "ai.org-insight-ask", title: "Ask AI about these numbers", icon: "sparkles", order: 900, size: .half, slot: "orgDashboard"
   ) { AiInsightTile(context: $0, surface: .workspace) }
+  // "Ask AI about this funnel" (the console's `funnelInsight` widget): under a saved funnel's results, the funnels plugin's zone.
+  registrar.widget("ai.explain-funnel", title: aiFunnelAsk, icon: "sparkles", order: 10, requiresSite: true, slot: FunnelInsightZone.name) {
+    AiFunnelAskButton(context: $0)
+  }
+  // The AI summary on a CRM record's page (the console's `recordInsights` widget, AGL-2917): the CRM hosts the zone.
+  registrar.widget("ai.crm-record", title: "AI summary", icon: "sparkles", order: 10, slot: recordInsightsZoneName) {
+    AiCrmRecordCard(context: $0)
+  }
   for kind in AiCreateKind.allCases {
     registrar.widget(kind.widgetID, title: "Create with AI", icon: "sparkles", order: 10, requiresSite: true, slot: kind.slot) {
       AiCreateButton(context: $0, kind: kind)

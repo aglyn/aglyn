@@ -74,6 +74,7 @@ import {
 } from '@mui/material'
 import type { GridColDef } from '@mui/x-data-grid'
 import { collection } from 'firebase/firestore'
+import { useRouter } from 'next/navigation'
 import { useCallback, useMemo, useState } from 'react'
 import {
   LEAD_FILTER_HEADERS,
@@ -147,6 +148,7 @@ export function ContactsCard({
   // Where a lead is WORKED (AGL-2608). This card lists leads; the CRM's
   // Leads section gives each one a status, an owner and a conversion.
   const routeContext = useRecordRouteContext()
+  const router = useRouter()
   const leadHref = (contact: { $id?: unknown }): string | null =>
     routeContext
       ? pluginRecordHref('lead', routeContext, String(contact.$id))
@@ -578,6 +580,17 @@ export function ContactsCard({
                 key={view}
                 aria-label={view === 'members' ? 'Site members' : 'Leads'}
                 rows={columnSort.rows}
+                // A lead's row opens it in the CRM, as its Open in CRM does. A
+                // member has no page, so a member's row opens nothing.
+                {...(view === 'leads'
+                  ? {
+                      onOpen: (_id: string, lead: any) => {
+                        const href = leadHref(lead)
+                        if (href) router.push(href)
+                      },
+                      openHref: (_id: string, lead: any) => leadHref(lead) ?? undefined,
+                    }
+                  : {})}
                 columnSort={columnSort}
                 columns={listFilterGridColumns(columns, declaration.fields, options, headers)}
                 rowHeight={TABLE_ROW_HEIGHT}

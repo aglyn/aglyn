@@ -48,7 +48,8 @@ class PushRegistrationTest {
 
   @Test
   fun onlyAnAppTheServerPushesRegistersForPush() {
-    // The server's POS_PUSH_TYPES (push-delivery.ts) lists no type, so the register is pushed nothing.
+    // The server's one POS type (POS_PUSH_TYPES, push-delivery.ts) is the Tap to Pay on iPhone launch, for iPhone and
+    // iPad only (AGL-4061), so Aglyn POS on Android registers nothing.
     assertTrue(AglynAppId.AGLYN.receivesPushes)
     assertFalse(AglynAppId.POS.receivesPushes)
   }

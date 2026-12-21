@@ -18,6 +18,8 @@
 
 import type { AglynOrgBilling } from '@aglyn/aglyn'
 import { describeBundle } from '@aglyn/aglyn/app-utils/bundle-intent'
+import { buildFeeDraftProblem, withBuildFee } from '@aglyn/aglyn/app-utils/build-fee'
+import { isLiveSubscriptionStatus } from '@aglyn/aglyn/app-utils/org-billing-doc'
 import {
   readUpgradeProposal,
   UPGRADE_PROPOSAL_NOTE_MAX,
@@ -33,17 +35,31 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
+  FormControlLabel,
   Stack,
+  Switch,
   TextField,
   Typography,
 } from '@mui/material'
 import { useState } from 'react'
 import {
   bundleDraftBody,
+  bundleDraftFromProposal,
   DEFAULT_BUNDLE_DRAFT,
   StaffBundleFields,
   type BundleDraft,
 } from './staff-bundle-fields.component'
+import { StaffBuildFeeFields } from './staff-build-fee-fields.component'
+
+const ASK_TO_UPGRADE_HELP =
+  "The owner is emailed, and the workspace's billing managers see " +
+  'the plan, with its add-ons, cadence and coupon, on the org ' +
+  'home and on Billing, preselected, until a subscription is ' +
+  'live. A sales-trial comp clears itself when they subscribe. ' +
+  'For a workspace that already subscribes, propose another plan ' +
+  'or cadence: it stands until they switch to it, its coupon ' +
+  'replaces their current discount on the switch, and add-ons ' +
+  'are bought from Billing’s add-ons card as usual.'
 
 export interface StaffOrgUpgradeProposalProps {
   orgId: string
@@ -66,6 +82,10 @@ export interface StaffOrgUpgradeProposalProps {
  * clears itself when they do. A workspace that already subscribes can be
  * asked to change plan or cadence (AGL-4160); its card stands until the
  * subscription moves to it, and the coupon is applied to the switch.
+ *
+ * A standing proposal can be CHANGED in place (AGL-4278): the dialog opens on
+ * what is stored, and saving emails nobody. Withdrawing and proposing again
+ * mails the owner a second time, which is what this is for avoiding.
  */
 export function StaffOrgUpgradeProposal(props: StaffOrgUpgradeProposalProps) {
   const { orgId, org, onChanged } = props
@@ -76,6 +96,13 @@ export function StaffOrgUpgradeProposal(props: StaffOrgUpgradeProposalProps) {
   const [draft, setDraft] = useState<BundleDraft>(DEFAULT_BUNDLE_DRAFT)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
+  // Whether the dialog is changing the standing proposal rather than asking.
+  const [revising, setRevising] = useState(false)
+  // A change mails nobody unless staff turn this on.
+  const [notify, setNotify] = useState(false)
+  // A subscriber is asked to CHANGE plan (AGL-4160): its first invoice is
+  // behind it, so no build fee can ride the proposal (AGL-4244).
+  const subscriptionLive = isLiveSubscriptionStatus(org?.billingStatus)
 
   const call = async (body: Record<string, unknown>): Promise<Record<string, unknown> | null> => {
     setBusy(true)
@@ -100,14 +127,44 @@ export function StaffOrgUpgradeProposal(props: StaffOrgUpgradeProposalProps) {
   }
 
   const propose = async () => {
-    const bundle = bundleDraftBody(draft)
+    const drafted = bundleDraftBody(draft)
+    // A paying workspace's fee is refused by the server; it is never sent.
+    const { buildFee, ...rest } = drafted
+    const bundle = subscriptionLive ? rest : drafted
     const payload = await call({ action: 'propose', ...bundle, note })
     if (!payload) return
-    const what = describeBundle(bundle)
+    const what = withBuildFee(describeBundle(bundle), subscriptionLive ? null : (buildFee ?? null))
     enqueueSnackbar(
       payload['emailed']
         ? `Proposed ${what} — the owner was emailed`
         : `Proposed ${what} — no email went out; they will see it in the console`,
+      { variant: 'success' },
+    )
+    setOpen(false)
+    setNote('')
+    onChanged?.()
+  }
+
+  const openChange = () => {
+    if (!standing) return
+    setDraft(bundleDraftFromProposal(standing))
+    setNote(standing.note ?? '')
+    setRevising(true)
+    setNotify(false)
+    setOpen(true)
+  }
+
+  const revise = async () => {
+    const drafted = bundleDraftBody(draft)
+    const { buildFee, ...rest } = drafted
+    const bundle = subscriptionLive ? rest : drafted
+    const payload = await call({ action: 'revise', ...bundle, note, ...(notify ? { notify: true } : {}) })
+    if (!payload) return
+    const what = withBuildFee(describeBundle(bundle), subscriptionLive ? null : (buildFee ?? null))
+    enqueueSnackbar(
+      payload['emailed']
+        ? `Proposal changed to ${what}. The current owner was emailed`
+        : `Proposal changed to ${what}. No email was sent`,
       { variant: 'success' },
     )
     setOpen(false)
@@ -126,11 +183,17 @@ export function StaffOrgUpgradeProposal(props: StaffOrgUpgradeProposalProps) {
       {standing ? (
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
           <Typography variant="body2" sx={{ flexGrow: 1 }}>
-            {`Proposed: ${upgradeProposalSummary(standing)}` +
+            {`Proposed: ${withBuildFee(upgradeProposalSummary(standing), standing.buildFee)}` +
               (standing.proposedAt
                 ? ` (${new Date(standing.proposedAt).toLocaleDateString()})`
                 : '')}
           </Typography>
+          {/* Once the workspace pays, a change of plan goes through Billing. */}
+          {subscriptionLive ? null : (
+            <Button size="small" disabled={busy} onClick={openChange}>
+              {'Change proposal'}
+            </Button>
+          )}
           <Button size="small" color="error" disabled={busy} onClick={() => void withdraw()}>
             {'Withdraw proposal'}
           </Button>
@@ -139,7 +202,10 @@ export function StaffOrgUpgradeProposal(props: StaffOrgUpgradeProposalProps) {
         <Button
           size="small"
           variant="outlined"
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            setRevising(false)
+            setOpen(true)
+          }}
           sx={{ alignSelf: 'flex-start' }}
         >
           {'Ask to upgrade'}
@@ -151,20 +217,27 @@ export function StaffOrgUpgradeProposal(props: StaffOrgUpgradeProposalProps) {
         maxWidth="sm"
         fullWidth
       >
-        <DialogTitle>{'Ask to upgrade'}</DialogTitle>
+        <DialogTitle>{revising ? 'Change proposal' : 'Ask to upgrade'}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
             <DialogContentText>
-              {"The owner is emailed, and the workspace's billing managers see " +
-                'the plan, with its add-ons, cadence and coupon, on the org ' +
-                'home and on Billing, preselected, until a subscription is ' +
-                'live. A sales-trial comp clears itself when they subscribe. ' +
-                'For a workspace that already subscribes, propose another plan ' +
-                'or cadence: it stands until they switch to it, its coupon ' +
-                'replaces their current discount on the switch, and add-ons ' +
-                'are bought from Billing’s add-ons card as usual.'}
+              {revising
+                ? 'No email is sent unless you turn it on below. The owner sees ' +
+                  'the changed plan, add-ons, cadence, coupon, build fee and note ' +
+                  'on the org home and on Billing the next time they load, whether ' +
+                  'or not they have accepted the hand-off yet, and the button in ' +
+                  'the email they already have opens this bundle instead of the ' +
+                  'old one. Once they subscribe, the plan is changed from Billing.'
+                : ASK_TO_UPGRADE_HELP}
             </DialogContentText>
             <StaffBundleFields value={draft} onChange={setDraft} disabled={busy} />
+            <StaffBuildFeeFields
+              orgId={orgId}
+              draft={draft}
+              onChange={setDraft}
+              disabled={busy}
+              subscriptionLive={subscriptionLive}
+            />
             <TextField
               size="small"
               label="Note to the owner (optional)"
@@ -175,14 +248,47 @@ export function StaffOrgUpgradeProposal(props: StaffOrgUpgradeProposalProps) {
               multiline
               minRows={2}
             />
+            {revising ? (
+              <FormControlLabel
+                sx={{ m: 0 }}
+                control={
+                  <Switch
+                    size="small"
+                    checked={notify}
+                    disabled={busy}
+                    onChange={(event) => setNotify(event.target.checked)}
+                  />
+                }
+                label={
+                  <Typography variant="body2">
+                    {'Email the current owner about the change'}
+                    <Typography component="span" variant="body2" color="text.secondary">
+                      {' · until an invited owner accepts, that is still whoever handed it off'}
+                    </Typography>
+                  </Typography>
+                }
+              />
+            ) : null}
           </Stack>
         </DialogContent>
         <DialogActions>
           <Button disabled={busy} onClick={() => setOpen(false)}>
             {'Cancel'}
           </Button>
-          <Button variant="contained" disabled={busy} onClick={() => void propose()}>
-            {busy ? 'Sending…' : 'Propose plan'}
+          <Button
+            variant="contained"
+            disabled={busy || (!subscriptionLive && !!buildFeeDraftProblem(draft.buildFee))}
+            onClick={() => void (revising ? revise() : propose())}
+          >
+            {revising
+              ? busy
+                ? 'Saving…'
+                : notify
+                  ? 'Save and email'
+                  : 'Save, no email'
+              : busy
+                ? 'Sending…'
+                : 'Propose plan'}
           </Button>
         </DialogActions>
       </Dialog>

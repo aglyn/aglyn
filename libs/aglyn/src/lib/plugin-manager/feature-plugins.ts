@@ -330,6 +330,13 @@ export interface ConsolePluginPageProps {
    * answer without reaching for the console-app release-flag hooks (which
    * live in `scope:app` and are off-limits to a `scope:lib` plugin).
    */
+  /**
+   * The verdict for ANY release flag the page names (AGL-4252), staff bypass
+   * applied as for the console dock's widgets: for a plugin with a second
+   * flag of its own beside the one its nav item names, such as the events
+   * calendar's v2. Absent outside the console shell; read absent as off.
+   */
+  releaseVerdict?: (key: string) => ConsoleReleaseVerdict
   releaseFlag?: {
     /**
      * The rollout verdict for this ORG — staff bypass deliberately NOT
@@ -943,6 +950,21 @@ export const CONSOLE_WIDGET_SLOTS = {
    * on any other zone.
    */
   hostStarterPicker: 'hostStarterPicker',
+  /**
+   * One question a plugin asks in "Create site" (AGL-4061), among the site's
+   * name and address, before the site exists. Props:
+   * {@link ConsoleHostCreateQuestionsZoneProps}. Commerce asks whether the
+   * store charges sales tax.
+   *
+   * Drawn only where the plugin runs for the workspace, which is where it
+   * runs on a site created in it. The widget creates and writes nothing: it
+   * hands its answer to the shell with `answer`, the create sends it, and the
+   * plugin's handler on `core.site-create-answers`
+   * (`plugin-site-create-answers.ts`) applies it once the site exists. Every
+   * question is optional: nothing is chosen for anyone, and a site created
+   * with no answer is created as before.
+   */
+  hostCreateQuestions: 'hostCreateQuestions',
   /**
    * The host setup Theme section, between the Theme picker and the editor
    * (AGL-2938). Props: {@link ConsoleHostThemeZoneProps} — the
@@ -1799,6 +1821,30 @@ export interface ConsoleArtifactPublishZoneProps {
   artifact: ConsolePublishableArtifact | null
   /** Closes it, however it was closed — cancelled, published, or refused. */
   onClose: () => void
+}
+
+/** What the `hostCreateQuestions` zone hands each widget (AGL-4061). */
+export interface ConsoleHostCreateQuestionsZoneProps {
+  /** The org the site will belong to; `undefined` while it resolves. */
+  orgId: string | undefined
+  /**
+   * Hands the shell this plugin's answer, under its own plugin id: `null`
+   * when unanswered. The last call wins. With `problem`, the answer cannot
+   * be saved as it is (a rate still being typed): the shell keeps it, so the
+   * question can be drawn again with it, and refuses the create with that
+   * sentence instead of making the site without the answer.
+   */
+  answer: (pluginId: string, value: unknown, problem?: string | null) => void
+  /**
+   * What this plugin last handed over, or `undefined`. The guided start
+   * leaves its Start step, where the fields are, for the style cards, and
+   * draws them again on the way back, so a question drawn again starts from
+   * its answer rather than from nothing. Leaving the step keeps the answer:
+   * the create sends it from the next step.
+   */
+  answered?: (pluginId: string) => unknown
+  /** The create is under way: the question is held as it is. */
+  disabled?: boolean
 }
 
 /** What the `hostStarterPicker` zone hands each widget (AGL-4049). */

@@ -92,6 +92,62 @@ introduce a price or an entitlement the account owner has not chosen.
 
 ---
 
+## 2026-12-14 — Starter and Pro can be bought at the yearly price paid monthly, on a 12-month commitment (AGL-4286)
+
+A third way to pay for Starter and Pro, beside monthly and yearly: the yearly rate (`basePriceAnnualMonthlyUsd`), charged each month, on a 12-month commitment. No charged price changes and `PLAN_PRICING` is untouched; the option is a new monthly Stripe price per plan at one twelfth of the yearly one (`aglyn_{plan}_{version}_yearly_monthly`, env `STRIPE_PRICE_{PLAN}_YEARLY_MONTHLY`), on the plan's existing product. The term is `BillingTerm = 'month' | 'year' | 'yearMonthly'` (`billing-term.ts`). (1) The customer agrees to the commitment on a required tick-box at the confirm step, and the checkout and the plan switch refuse to start one without it; who agreed, when and to which wording is recorded on the subscription. (2) Cancelling inside the term stops the renewal, not the payments: Stripe's `cancel_at` is set to the term end, the plan stays on and bills monthly until then, and it can be resumed before that date. In the term's last month a cancel is an ordinary period-end cancel. (3) Inside the term a step down to a smaller plan, or a move to plain monthly, waits until the term's last month; an upgrade, and a move to yearly paid once, are allowed at any time. (4) The term renews for another 12 months unless cancelled first. (5) Add-ons and metered usage bill at their ordinary monthly prices. (6) Sold on Starter and Pro only. (7) Behind the per-workspace release flag `release_yearly_paid_monthly`, off by default until the Terms of Service that describe the commitment are published; a subscription already on the option is honoured whatever the flag says.
+
+- **Decided by:** the account owner, 2026-12-14, in the session chat: asked whether to add the option after a walk-through of how other platforms hold a customer to an annual plan billed monthly, and answered to build all of it.
+- **Scope:** pricing, packaging, policy
+- **Evidence:** `libs/aglyn/src/lib/app-utils/billing-term.ts`; `apps/console/utils/server/subscription-commitment.ts`; `/api/billing/checkout`, `/api/billing/subscription`, `/api/billing/webhook`; `apps/console/utils/purchase-confirm-quote.ts`; `apps/console/utils/subscription-period-notice.ts`; `planPriceIdForTerm` in `libs/tenant/data/admin/src/lib/server/billing-addons.ts`; `tools/scripts/setup-stripe.mjs`; `tools/scripts/lib/pricing-drift.mjs`; `apps/console/specs/subscription-yearly-paid-monthly.spec.ts`, `apps/console/specs/checkout-yearly-paid-monthly.spec.ts`; `docs/PRICING_SURFACES.md`; AGL-4286.
+
+---
+
+## 2026-11-30 — Custom contracts' self-serve additions and usage billing: no default usage ceiling, usage billed monthly even on yearly deals, below-floor rates warned not refused, usage rates negotiable or cost + 30% (AGL-4233)
+
+A Custom deal can carry a rate card at `org.entitlements.contract` (`OrgContractTerms`): its additions sell self-serve at the deal's rates (the public Pro rates unless negotiated), and usage past the contract can bill automatically. The six defaults the build left open are set. (1) No monthly usage ceiling by default: usage bills uncapped unless staff set a ceiling for the deal, which then returns the hard caps once the month reaches it and alerts staff (`usageCeilingMonthlyUsd` is `null` by default). (2) Usage billing starts the calendar month after it is turned on. (3) A yearly contract's usage is invoiced monthly, on its own invoice, not at renewal: it rides a separate monthly subscription on the same customer carrying only the monthly metered price (`ensureContractUsageSubscription`); a monthly contract keeps the metered item on its plan subscription. (4) A negotiated rate below cost + 30% at full use is warned, not refused: the save names the shortfall with the figures and succeeds when staff acknowledge it, recording who and when (`belowFloorAcknowledged`, and in the audit entry); a customer addition is rated with each acknowledged rate at its floor, so it is never held for review on account of a rate staff accepted. (5) Page views, media storage and form submissions past the contract are on or off per deal at cost + 30% by default, and staff may instead set a negotiated per-unit rate for any of them (`pageViewsUsdPer1k`, `mediaStorageGbMonthlyUsd`, `extraFormSubmissionsUsdPer1k`), subject to the same warning; the rollup and the customer's Billing estimate both use it. (6) Additions on an invoice-paid deal are usable as soon as confirmed, prorated onto the next invoice. A Custom deal without a rate card is unchanged.
+
+- **Decided by:** the account owner, 2026-11-30, in the session chat, each of the six defaults asked separately.
+- **Scope:** pricing
+- **Evidence:** PR #2758 commits `f43bc353b7`, `2e5e7f8dad`, `22fb41a03a`, `bf7b052418`; `libs/aglyn/src/lib/app-utils/contract-terms.ts`; `readOrgContract`, `contractUsageBill`, `contractInfraBilledRatesUsd` and `CONTRACT_INFRA_RATE_KEYS` in `libs/aglyn/src/lib/app-utils/plan-entitlements.ts`; `checkContractRates`, `settleContractRateCheck` and `contractAdditionFloor` in `libs/aglyn/src/lib/app-utils/full-use-cost.ts`; `apps/console/utils/server/contract-billing.ts`; `apps/console/utils/server/metered-backfill.ts`; `/api/admin/enterprise-contract`, `/api/admin/enterprise-billing`, `/api/billing/addons`, `/api/billing/report-usage`; `apps/console/utils/usage-metering.ts`; `apps/console/components/staff-org-contract-card.component.tsx`; `apps/console/components/billing/billing-metered-estimate.component.tsx`; `docs/PRICING_SURFACES.md`; AGL-4233.
+
+---
+
+## 2026-11-26 — Phone is a $15 a month add-on on Starter and Pro: one number, unlimited calls within the US and Canada, unlimited voicemail with transcription, 300 texts included and texts past them at cost + 30% (AGL-4251)
+
+Phone gives a workspace a business number (its own Twilio subaccount) with calls forwarded to the team's cells, voicemail and two-way texts. It is one org-wide add-on, `seatAddons.phone` (0 or 1), at `PHONE_ADDON_MONTHLY_USD` = $15 ($180 a year), on Starter and Pro only (`planSellsPhone`). One unit switches on `features.phone` and adds 300 to `phoneTextsPerMonth`; texts past it are an infrastructure meter at cost + 30% kept after card fees (`perPhoneText`: $0.0113 cost, $0.016 billed), withheld while `release_phone` is off for the workspace. Calls within the US and Canada and voicemail with transcription are unlimited: `phoneMinutesPerMonth` is unlimited, minutes are counted for the cost model only (`ORG_COGS_UNIT_RATES_USD.perPhoneMinute` $0.025) and never billed. Fair use in code: US and Canadian numbers only, and a per-workspace hourly ceiling on calls and texts placed. Nothing is sold until the flag is on for a workspace and `STRIPE_PRICE_PHONE` is set.
+
+- **Decided by:** the account owner, 2026-11-26, in the session chat: the $15 add-on with a Twilio subaccount per workspace when approving the day's feature plans, then the included pool set to match the ShopDigits Shopify app's (one number, unlimited US and Canada calls, unlimited voicemail and transcription; texts unstated, so the 300 pool stays).
+- **Scope:** pricing, packaging
+- **Evidence:** `PHONE_ADDON_MONTHLY_USD`, `planSellsPhone` and `ORG_COGS_UNIT_RATES_USD` in `libs/aglyn/src/lib/app-utils/plan-entitlements.ts`; `ADDON_KINDS` in `libs/aglyn/src/lib/app-utils/bundle-intent.ts`; `METERED_UNIT_RATES_USD` and `METERED_BILLED_RATES_USD` in `apps/console/utils/usage-metering.ts`; `libs/plugins/phone/src/lib/declarations.ts`, `usage-axes.ts`, `plan-entitlements.ts` and `constants/usage.ts`; `tools/scripts/setup-stripe.mjs`; AGL-4251.
+
+---
+
+## 2026-11-24 — The retired plans (Business, Scale, Advanced, Agency) are removed from the product (AGL-4245)
+
+Pricing v4 (2026-11-03, AGL-4126) stopped selling Business, Scale, Advanced and Agency but kept their entitlement and price rows so a workspace still stored on one resolved as before. None is: a read-only production check on 2026-11-24 found no workspace on a retired plan by stored plan, staff comp, pending upgrade or pending downgrade, no release flag targeting one, no active Stripe price for one, and the only two subscriptions ever on one already canceled. The 24 retired Stripe products were archived the same day. So the four plan ids are removed from the product outright: `OrgPlan` is `free`, `starter`, `pro` and `enterprise` (Custom), and every entitlement row, price row, label, support tier, plugin band, guard pin and Firestore rules list that existed only for them is deleted. There is no data migration. One read-time safety net remains, `normalizeStoredPlan`: a stored plan, a comp or a Stripe `metadata.plan` that still names a removed id reads as Pro, the plan every one of their features moved into, and anything else unknown keeps reading as Free; staff can no longer store or comp one. Nothing a current customer pays or receives changes.
+
+- **Decided by:** the account owner, 2026-11-24, in the session chat: the retired plans are removed from the product outright, leaving Free, Starter, Pro and Custom.
+- **Scope:** pricing, packaging
+- **Evidence:** `OrgPlan` in `libs/aglyn/src/lib/foundation/definitions/org-billing.types.ts`; `PLAN_ENTITLEMENTS`, `PLAN_PRICING`, `PLAN_LABELS`, `PLAN_LADDER` and `normalizeStoredPlan` in `libs/aglyn/src/lib/app-utils/plan-entitlements.ts`; the plugin plan tables; the `LOCKED` pins in `tools/scripts/check-pricing-drift.mjs`; the CRM suite lists in `cloud/firebase-firestore.rules`; AGL-4245.
+
+---
+
+## 2026-11-24 — Per-sale platform fees come down: Starter 1% physical / 3% services and digital, Pro 0% / 1%, Custom unchanged at 0% (AGL-4245)
+
+| Plan | Physical goods | Services and digital |
+| -- | -- | -- |
+| Starter | 2% → **1%** | 5% → **3%** |
+| Pro | 0.5% → **0%** | 3% → **1%** |
+| Custom | 0% (unchanged) | 0% (unchanged) |
+
+Stores now take payments on their own Stripe account, and Stripe bills the store for them, so the platform pays no Connect account or payout fees on those sales and Pro's 0.5% physical fee no longer covers any cost. Lowering every rung makes selling on Aglyn cheaper next to other site builders while the fee stays the usage price of the selling features. Free stays 0% / 0%, and a Free workspace given commerce by a per-org override is still charged Starter's rates, now 1% / 3%. A sale that still runs through the platform's account (a destination charge) keeps its floor: its application fee is never below what Stripe charges the platform for it (`saleApplicationFeeCents`), so a 0% rate never runs at a loss. The retired plans (Business 0% / 2%, Scale 0% / 1%, Advanced and Agency 0% / 0%) are not changed. These are price decreases, so `/pricing`, the calculator and the comparison pages are republished once billing carries them, after the owner approves the before → after rows.
+
+- **Decided by:** the account owner, 2026-11-24, in the session chat: Pro's physical fee 0.5% → 0% for stores on their own Stripe account, Pro services and digital 3% → 1%, and Starter lowered as well, to 1% physical and 3% services and digital.
+- **Scope:** pricing
+- **Evidence:** `PLAN_ENTITLEMENTS.starter` and `PLAN_ENTITLEMENTS.pro` (`transactionFeePhysicalPct`, `transactionFeeDigitalPct`) in `libs/aglyn/src/lib/app-utils/plan-entitlements.ts`; the `LOCKED.ladder` pin in `tools/scripts/check-pricing-drift.mjs`; `tools/marketing/pricing-copy/tables.json`; the docs and console copy that quote the rates; AGL-4245.
+
+---
+
 ## 2026-11-16 — Overage audit corrections: Starter email billed past 1,000 from November 2026, Free email capped at 300 a month, Free keeps 100 people for the CRM, API billed by size, Starter's extra site $25, Starter CRM records stop at Pro's band, retired API overage $0.50 (AGL-4227)
 
 After an audit of every overage line against cost and the upgrade path (the rule: overage above cost, and upgrading cheaper at heavy use):

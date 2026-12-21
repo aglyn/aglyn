@@ -135,6 +135,27 @@ describe('quick add', () => {
       ITEMS.pop()
     }
   })
+
+  /*
+   * A product sold only by subscription (AGL-4280) is subscribed to from its
+   * page: the cart bills once, so the card never adds it.
+   */
+  it('sends the shopper to the product page to subscribe to a subscription-only product', async () => {
+    expect(
+      quickAddAction({ variantCount: 1, defaultVariantId: 'v', soldOut: false, subscriptionOnly: true }),
+    ).toBe('subscribe')
+    ITEMS.push(item('Monthly Program', { subscriptionOnly: true }))
+    try {
+      render(<ProductGrid cardStyle="photo" quickAdd />)
+      await screen.findByText('Monthly Program')
+      expect(screen.queryByRole('button', { name: 'Add Monthly Program to cart' })).toBeNull()
+      const links = screen.getAllByText('Subscribe').map((link) => link.closest('a')?.getAttribute('href'))
+      expect(links).toContain('/products/monthly-program')
+      expect(fetchMock.mock.calls.some((call) => call[0] === '/api/commerce/cart')).toBe(false)
+    } finally {
+      ITEMS.pop()
+    }
+  })
 })
 
 describe('a shop page opened from a link', () => {

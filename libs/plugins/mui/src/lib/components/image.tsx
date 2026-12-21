@@ -310,6 +310,12 @@ export interface ImageProps extends LightboxAppearanceProps {
   /** External URL, used only when no `screenId` is set. */
   href?: string
   /**
+   * Opens the link in a new tab (AGL-4261), as a Link Container's does.
+   * External destinations only: a link to one of the site's own pages stays
+   * in the tab, so the visitor keeps their history. Nothing without a link.
+   */
+  newTab?: boolean | string
+  /**
    * Authored node styles, handed over by the renderer rather than typed into
    * an attribute — recomposed below so the author's Styles-panel values are
    * merged rather than replaced (AGL-1240).
@@ -349,6 +355,7 @@ const Image = forwardRef<HTMLElement, ImageProps>((allProps, ref) => {
     radius,
     screenId,
     href: externalHref,
+    newTab,
     lightbox,
     lightboxCaption,
     lightboxGallery,
@@ -374,10 +381,11 @@ const Image = forwardRef<HTMLElement, ImageProps>((allProps, ref) => {
   // URL as fallback; suppressed in the besigner canvas like Screen Link.
   // Shared with every other linking element since AGL-1335, so a `Link`
   // component prop bound here behaves as it does on a Button.
-  const { href: linkHref, suppressNavigation } = Aglyn.useLinkTarget(
-    screenId,
-    externalHref,
-  )
+  const {
+    href: linkHref,
+    suppressNavigation,
+    leavesSite,
+  } = Aglyn.useLinkTarget(screenId, externalHref)
   /**
    * Eagerness (AGL-2486). An explicit author choice always wins — including
    * an explicit `lazy`, so someone who deliberately deferred the top image
@@ -501,6 +509,11 @@ const Image = forwardRef<HTMLElement, ImageProps>((allProps, ref) => {
       <AppLink
         componentVariant="naked"
         href={linkHref}
+        // A new tab only for a destination off the site (AGL-4261), and
+        // never with a live `window.opener` back into this page.
+        {...(leavesSite && Aglyn.readYesNoValue(newTab) === true
+          ? { target: '_blank', rel: 'noopener noreferrer' }
+          : {})}
         style={{ display: 'block' }}
       >
         {element}
@@ -899,6 +912,15 @@ export const schema: Aglyn.ComponentSchema<ImageProps> = {
       label: 'External URL',
       // A bare `#fragment` saves and goes nowhere (AGL-2867).
       resolveProps: Aglyn.bareFragmentLinkFieldProps,
+    },
+    {
+      name: 'newTab',
+      description:
+        'Open in a new tab. Applies to external URLs only — a link to one ' +
+        'of your own pages stays in the tab so the visitor keeps their ' +
+        'history. Does nothing while the image has no link.',
+      component: Aglyn.FieldComponentType.SWITCH,
+      label: 'Open in a new tab',
     },
   ],
 }

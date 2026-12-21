@@ -57,7 +57,7 @@ import type { HostActivityActor } from '@aglyn/aglyn/app-utils/activity-presente
 import { planContactMerge } from '../model/contact-merge'
 import { contactFacetHolders, repointContactReportsTo } from './contact-reports-to'
 import { sweepDealContactRoles } from './deal-contact-roles'
-import { CRM_COLLECTIONS } from '@aglyn/aglyn/app-utils/crm'
+import { CRM_COLLECTIONS, normalizeCrmActivityParticipantIds } from '@aglyn/aglyn/app-utils/crm'
 import { personKey } from '@aglyn/aglyn/app-utils/person-key'
 import { FieldValue } from 'firebase-admin/firestore'
 import { settleCompanyContactsCounts } from '@aglyn/tenant-data-admin/server/contact-company-link'
@@ -146,6 +146,44 @@ async function repointContactId(
 }
 
 /**
+ * Every call or meeting that named the merged record among the others on it
+ * (`participantIds`) names the survivor instead, once, and not at all when
+ * the survivor is that entry's own **Name**. Run after the `contactId`
+ * re-point, so each entry is judged by the Name it ends up with.
+ */
+async function repointParticipants(
+  firestore: FirebaseFirestore.Firestore,
+  collection: FirebaseFirestore.CollectionReference,
+  from: string,
+  to: string,
+): Promise<number> {
+  let moved = 0
+  for (let pass = 0; pass < REPOINT_PASSES; pass += 1) {
+    const page = await collection
+      .where('participantIds', 'array-contains', from)
+      .limit(REPOINT_PAGE)
+      .get()
+    if (page.empty) break
+    const batch = firestore.batch()
+    for (const row of page.docs) {
+      const listed: unknown = row.get('participantIds')
+      const next = normalizeCrmActivityParticipantIds(
+        (Array.isArray(listed) ? listed : []).map((id) => (id === from ? to : id)),
+        row.get('contactId') as string | undefined,
+      )
+      batch.update(row.ref, {
+        participantIds: next.length ? next : FieldValue.delete(),
+        updatedAt: FieldValue.serverTimestamp(),
+      })
+    }
+    await batch.commit()
+    moved += page.size
+    if (page.size < REPOINT_PAGE) break
+  }
+  return moved
+}
+
+/**
  * The leads converted into the merged contact, restamped at the survivor.
  *
  * A lead lives at `orgs/{orgId}/leads/{personKey(email)}` (AGL-3275), so there
@@ -223,6 +261,13 @@ export async function mergeContacts(
       survivorId,
     ),
   ])
+  // Others on a call: after the Name moved, so each entry is judged by its own.
+  const participating = await repointParticipants(
+    firestore,
+    orgRef.collection(CRM_COLLECTIONS.activities),
+    mergedId,
+    survivorId,
+  )
   const leads = await repointLeads(
     orgRef,
     contactEmails(mergedData),
@@ -359,6 +404,6 @@ export async function mergeContacts(
     mergedId,
     mergedEmail,
     emails: plan.emails,
-    repointed: { deals, tasks, activities, leads },
+    repointed: { deals, tasks, activities: activities + participating, leads },
   }
 }

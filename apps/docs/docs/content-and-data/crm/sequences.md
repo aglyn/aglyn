@@ -312,8 +312,8 @@ enrollment — and, beside them, whole domains:
   the same way and count against the mailbox's bounce rule.
 
 Every address at a listed domain is refused in **Check people** and again
-before each send, with the domain named. Take a domain off with its
-**Remove** button; both changes are written to your organization's activity.
+before each send, with the domain named. Take a domain off with **Remove**
+in the ⋮ menu at the end of its row; both changes are written to your organization's activity.
 Domains of public mailbox providers are never added automatically.
 
 The listed domains are a table, alphabetical, a page at a time. Its toolbar's

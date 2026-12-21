@@ -139,8 +139,7 @@ private struct AglynToastModifier: ViewModifier {
     content.overlay(alignment: .bottom) {
       if let toast {
         AglynNotice(toast.message, tone: toast.tone) { self.toast = nil }
-          .background(AglynColor.paper, in: RoundedRectangle(cornerRadius: AglynRadius.control, style: .continuous))
-          .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+          .aglynFloating()
           .frame(maxWidth: 560)
           .padding(AglynSpace.two)
           .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -161,6 +160,13 @@ private struct AglynToastModifier: ViewModifier {
 }
 
 extension View {
+  /// A notice that floats over scrolling content (a toast, a screen's bottom banners): paper behind its tint and a soft
+  /// shadow, so what scrolls under it never shows through the text.
+  public func aglynFloating() -> some View {
+    background(AglynColor.paper, in: RoundedRectangle(cornerRadius: AglynRadius.control, style: .continuous))
+      .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+  }
+
   /// Shows `toast` over the bottom of the view until it times out or is dismissed.
   public func aglynToast(_ toast: Binding<AglynToast?>) -> some View {
     modifier(AglynToastModifier(toast: toast))

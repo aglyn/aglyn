@@ -19,6 +19,7 @@
 
 import { useConfirmationContext, useLoading } from '@aglyn/shared-ui-jsx'
 import BillingCardFormComponent from '@aglyn/shared-ui-jsx/stripe/billing-card-form.component'
+import { creditCardFeeNotice } from '@aglyn/aglyn/app-utils/credit-card-fee'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import {
   Button,
@@ -44,7 +45,7 @@ export interface BillingPaymentMethodsCardProps {
  *
  * ## The card number never touches us
  *
- * "Add new card" asks the server for a SetupIntent and mounts it in Stripe
+ * "Add payment method" asks the server for a SetupIntent and mounts it in Stripe
  * Elements, INLINE in this card. Every field is its own cross-origin iframe on
  * Stripe's domain, so the PAN, CVC and expiry are typed into Stripe's document
  * and posted to Stripe; they are never in our DOM, never in a request to our
@@ -69,6 +70,11 @@ function describeMethod(method: BillingPaymentMethod): string {
   // Not card-only. Link and the wallet methods have no `.card` at all and
   // identify by email; rendering them through a card-shaped template is what
   // once printed a Link method as "No payment method" (AGL-940).
+  // A bank account reads as its bank, never as `US_BANK_ACCOUNT`.
+  if (method.type === 'us_bank_account') {
+    const bank = method.bankName ?? 'Bank account'
+    return method.last4 ? `${bank} •••• ${method.last4}` : bank
+  }
   if (method.last4) {
     const brand = method.brand ?? method.type ?? 'Card'
     return `${brand.toUpperCase()} •••• ${method.last4}`
@@ -92,6 +98,7 @@ export default function BillingPaymentMethodsCardComponent({
   const { confirm } = useConfirmationContext()
   const [setupClientSecret, setSetupClientSecret] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const cardFeeNotice = creditCardFeeNotice()
 
   /**
    * Ask the route for a SetupIntent and mount its client secret.
@@ -130,7 +137,7 @@ export default function BillingPaymentMethodsCardComponent({
       setupIntentId,
     })
     if (outcome.ok) {
-      enqueueSnackbar('Card saved.', { variant: 'success', persist: false })
+      enqueueSnackbar('Payment method saved.', { variant: 'success', persist: false })
     }
   }
 
@@ -218,7 +225,11 @@ export default function BillingPaymentMethodsCardComponent({
                         ) : null}
                       </Stack>
                     }
-                    secondary={describeExpiry(method)}
+                    secondary={
+                      cardFeeNotice && method.type === 'card' && method.funding === 'credit'
+                        ? [describeExpiry(method), 'Adds a credit card fee'].filter(Boolean).join(' · ')
+                        : describeExpiry(method)
+                    }
                     slotProps={{ primary: { component: 'div' } }}
                   />
                   {canManage ? (
@@ -247,6 +258,14 @@ export default function BillingPaymentMethodsCardComponent({
             </List>
           )}
 
+          {/* Where a payment method is chosen, the fee is said before any
+              charge, with the ways to pay that carry none. Null while off. */}
+          {cardFeeNotice ? (
+            <Typography variant="caption" color="text.secondary">
+              {cardFeeNotice}
+            </Typography>
+          ) : null}
+
           {/*
             Offered with or without a subscription. A card needs a Stripe
             CUSTOMER, not a plan — and someone putting one on file before they
@@ -259,11 +278,26 @@ export default function BillingPaymentMethodsCardComponent({
                 Stripe's fields, inline. Nothing opens over the page and the
                 customer stays exactly where they were.
               */
-              <BillingCardFormComponent
-                clientSecret={setupClientSecret}
-                onConfirmed={cardConfirmed}
-                onCancel={() => setSetupClientSecret(null)}
-              />
+              <Stack spacing={1}>
+                {/* Says why the form opens on a bank account. Left out once
+                    the card fee is on: its notice above already names the
+                    ways to pay without a fee. */}
+                {cardFeeNotice ? null : (
+                  <Typography variant="body2" color="text.secondary">
+                    {
+                      'We recommend a bank account. You connect it by signing in to your bank, and it is ready to use right away.'
+                    }
+                  </Typography>
+                )}
+                <BillingCardFormComponent
+                  clientSecret={setupClientSecret}
+                  // A bank account first: it costs a fraction of a card to
+                  // charge, so it is the tab the form opens on.
+                  paymentMethodOrder={['us_bank_account', 'card']}
+                  onConfirmed={cardConfirmed}
+                  onCancel={() => setSetupClientSecret(null)}
+                />
+              </Stack>
             ) : (
               <Stack direction="row" spacing={1}>
                 <Button
@@ -272,7 +306,7 @@ export default function BillingPaymentMethodsCardComponent({
                   disabled={busy}
                   onClick={openCardForm}
                 >
-                  {'Add new card'}
+                  {'Add payment method'}
                 </Button>
               </Stack>
             )

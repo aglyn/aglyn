@@ -55,6 +55,26 @@ class WorkspaceStoreTest {
   }
 
   @Test
+  fun aSitesPictureIsItsOwnFaviconThenTheMirrorsThenNone() {
+    // The console's HostIcon: `seo.favicon || favicon`.
+    assertEquals("media:h/own", siteIcon("media:h/own", "media:h/old"))
+    assertEquals("media:h/old", siteIcon(null, "media:h/old"))
+    assertEquals("media:h/old", siteIcon(" ", "media:h/old"))
+    assertEquals(null, siteIcon("", " "))
+    assertEquals(null, siteIcon(null, null))
+    assertEquals("media:h/own", hostFavicon(mapOf("seo" to mapOf("favicon" to "media:h/own"))))
+    assertEquals(null, hostFavicon(mapOf("seo" to mapOf("favicon" to ""))))
+    assertEquals(null, hostFavicon(mapOf("favicon" to "media:h/own")))
+    assertEquals(null, hostFavicon(null))
+    // Only the shown site, and only its own document's value, is applied.
+    val state = WorkspaceState(orgs = orgs, sites = sites, org = orgs[0], site = sites[0], ready = true)
+    assertEquals("media:h/own", state.withShownHostFavicon("s1" to "media:h/own").site?.favicon)
+    assertEquals(null, state.withShownHostFavicon("s2" to "media:h/own").site?.favicon)
+    assertEquals(null, state.withShownHostFavicon(null).site?.favicon)
+    assertEquals(null, WorkspaceState().withShownHostFavicon("s1" to "x").site)
+  }
+
+  @Test
   fun aSiteCarriesItsFaviconAndAWorkspaceDocumentItsLogos() {
     // The membership row mirrors the host's `seo.favicon` as `favicon`, the console's HostIcon reads it there.
     assertEquals(

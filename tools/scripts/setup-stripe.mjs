@@ -244,6 +244,18 @@ for (const {
     productId: base.product,
   })
   env[`STRIPE_PRICE_${plan.toUpperCase()}_YEARLY`] = yearly.id
+  // The yearly rate charged monthly on a 12-month commitment (AGL-4286): a
+  // MONTHLY price at one twelfth of the yearly one, on the same product, so
+  // a coupon limited to the plan reaches it. Only the base price has this
+  // variant; its add-ons and metered item are the ordinary monthly prices.
+  const yearlyMonthly = await ensurePrice({
+    lookupKey: `aglyn_${plan}_${version}_yearly_monthly`,
+    productName: name,
+    usd: yearlyUsd / 12,
+    planMetadata: plan,
+    productId: base.product,
+  })
+  env[`STRIPE_PRICE_${plan.toUpperCase()}_YEARLY_MONTHLY`] = yearlyMonthly.id
   // Per-plan add-ons (AGL-68/112/132): env names match
   // apps/console/utils/server/billing-addons.ts.
   const addons = [
@@ -466,6 +478,18 @@ const siteCareAddon = await ensureAddonPair({
 })
 env['STRIPE_PRICE_SITE_CARE'] = siteCareAddon.monthly.id
 env['STRIPE_PRICE_SITE_CARE_YEARLY'] = siteCareAddon.yearly.id
+
+// Aglyn Phone (AGL-4251): the business-number add-on, $15 a month flat on
+// Starter and Pro, capped at quantity 1 by the console. Minutes and texts past
+// its pool bill on the metered usage line, not on this price.
+const phoneAddon = await ensureAddonPair({
+  lookupBase: 'aglyn_phone_addon',
+  productName: 'Aglyn Phone',
+  usd: 15,
+  planMetadata: 'addon',
+})
+env['STRIPE_PRICE_PHONE'] = phoneAddon.monthly.id
+env['STRIPE_PRICE_PHONE_YEARLY'] = phoneAddon.yearly.id
 
 // Aglyn AI credits by the block (AGL-4144), mirroring `ai-credit-blocks.ts`
 // in libs/aglyn/src/lib/app-utils: 5,000 credits for $10 a month, bought in

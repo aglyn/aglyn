@@ -53,6 +53,7 @@ import {
   type PosPaymentOutcome,
 } from './pos-sale'
 import { posPaymentCashierId } from './pos-sale-stamp'
+import { posTaxStep } from './pos-tax-step'
 import { printPosSaleReceipt } from './pos-print'
 import {
   POS_CURRENCY,
@@ -154,6 +155,9 @@ export const posPaymentHandler: PluginApiHandler = async (req, res) => {
         smsReceipts: pluginSmsAvailable(),
         // Store credit other plugins keep — rewards (AGL-3640) — offered here.
         credits: await offeredCheckoutCredits({ hostId, channel: 'pos' }),
+        // Whether the store has decided sales tax, and whether this person
+        // may (AGL-4061): the notice above Charge, before any sale is refused.
+        ...(await posTaxStep(staff)),
       })
     }
     if (!orderId) return res.status(400).json({ error: 'Missing orderId' })

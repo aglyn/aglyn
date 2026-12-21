@@ -34,13 +34,19 @@ import {
 import { nameSearchKey } from '@aglyn/aglyn/app-utils/name-search'
 import { HubSections, type HubSection } from '@aglyn/shared-ui-next/components/hub-tabs'
 import { AppLink, CardDisplay, MdiIcon, useConfirmationContext } from '@aglyn/shared-ui-jsx'
-import { mdiArrowLeft } from '@aglyn/shared-data-mdi'
+import {
+  mdiArrowLeft,
+  mdiDeleteOutline,
+  mdiEyeOutline,
+  mdiPencilOutline,
+} from '@aglyn/shared-data-mdi'
 import ListFilterChips from '@aglyn/shared-ui-jsx/components/list-filter-chips.component'
 import { ListPagination } from '@aglyn/shared-ui-jsx/components/list-pagination.component'
 import ListQueryNotices, {
   listQueryRefusals,
 } from '@aglyn/shared-ui-jsx/components/list-query-notices.component'
 import {
+  ListRowActions,
   ListTable,
   listActionsColumn,
 } from '@aglyn/shared-ui-jsx/components/list-table.component'
@@ -1109,12 +1115,19 @@ export function HostDatasetsCard(props: HostDatasetsCardProps) {
    * where the Data page is routed, in the View record dialog elsewhere.
    */
   const datasetHref = basePath && selected?.$id ? `${basePath}/${selected.$id}` : null
+  /** A record's own page, where the Data page is routed; `undefined` elsewhere. */
+  const recordHref = useCallback(
+    (id: string) =>
+      datasetHref ? `${datasetHref}/records/${encodeURIComponent(id)}` : undefined,
+    [datasetHref],
+  )
   const openRecord = useCallback(
     (id: string) => {
-      if (datasetHref) router.push(`${datasetHref}/records/${encodeURIComponent(id)}`)
+      const href = recordHref(id)
+      if (href) router.push(href)
       else setViewerId(id)
     },
-    [datasetHref, router],
+    [recordHref, router],
   )
   const viewerRecord = useMemo(
     () =>
@@ -1469,11 +1482,29 @@ export function HostDatasetsCard(props: HostDatasetsCardProps) {
     })
   }, [transfer, selected, filteringRecords, recordClauses, gridFilter.searchWords])
 
+  /**
+   * The name a record's ⋮ menu reads ("More actions for …"): its first plain
+   * value, as its first column shows it, else its ID.
+   */
+  const recordRowLabel = useCallback(
+    (record: any): string => {
+      for (const fieldId of fields) {
+        const field = model.fields[fieldId]
+        if (!field || field.type === 'reference' || field.customType === DATASET_ICON_FIELD_TYPE) continue
+        const text = formatDatasetValue(field, record.values?.[fieldId]).trim()
+        if (text) return text
+      }
+      return `record ${record.$id}`
+    },
+    [fields, model],
+  )
+
   /*
    * One column per schema field, filterable as far as `datasetRecordFilter`
-   * declares it. The row OPENS the record, read-only (`onOpen`); the actions
-   * column holds the keyboard's way in (`View`, a real button) beside Edit
-   * and Delete, and a press anywhere in it never opens the row.
+   * declares it. The row OPENS the record, read-only (`onOpen`), and a
+   * modified or middle click opens its page in a new tab where it has one
+   * (`openHref`). Every action, View first, sits in one ⋮ menu per row; a
+   * press on the ⋮ never opens the row.
    */
   const recordGridColumns = useMemo(
     () =>
@@ -1518,30 +1549,38 @@ export function HostDatasetsCard(props: HostDatasetsCardProps) {
           }),
           listActionsColumn(
             (record: any) => (
-              <Stack
-                direction="row"
-                sx={{ height: '100%', alignItems: 'center', justifyContent: 'flex-end' }}
-              >
-                <Button size="small" onClick={() => openRecord(record.$id)}>
-                  {'View'}
-                </Button>
-                <BlockedControl blocked={blocked.writes} reason={blocked.writesReason}>
-                  <Button size="small" onClick={handleOpenRecord(record)}>
-                    {'Edit'}
-                  </Button>
-                </BlockedControl>
-                <BlockedControl blocked={blocked.writes} reason={blocked.writesReason}>
-                  <Button
-                    size="small"
-                    color="error"
-                    onClick={handleDeleteRecord(record)}
-                  >
-                    {'Delete'}
-                  </Button>
-                </BlockedControl>
-              </Stack>
+              <ListRowActions
+                label={recordRowLabel(record)}
+                items={[
+                  {
+                    key: 'view',
+                    label: 'View',
+                    icon: { path: mdiEyeOutline.path },
+                    // What the row click does. Not a link: a "View" link must
+                    // open a new tab, and this one opens the record here.
+                    onClick: () => openRecord(record.$id),
+                  },
+                  {
+                    key: 'edit',
+                    label: 'Edit',
+                    icon: { path: mdiPencilOutline.path },
+                    disabled: blocked.writes,
+                    disabledReason: blocked.writes ? blocked.writesReason : undefined,
+                    onClick: handleOpenRecord(record),
+                  },
+                  {
+                    key: 'delete',
+                    label: 'Delete',
+                    icon: { path: mdiDeleteOutline.path },
+                    destructive: true,
+                    disabled: blocked.writes,
+                    disabledReason: blocked.writes ? blocked.writesReason : undefined,
+                    onClick: handleDeleteRecord(record),
+                  },
+                ]}
+              />
             ),
-            { width: 220 },
+            { width: 64 },
           ),
         ] as Parameters<typeof listFilterGridColumns>[0],
         recordFilter.fields,
@@ -1555,6 +1594,7 @@ export function HostDatasetsCard(props: HostDatasetsCardProps) {
       handleOpenRecord,
       handleDeleteRecord,
       openRecord,
+      recordRowLabel,
       recordFilter,
       blocked.writes,
       blocked.writesReason,
@@ -1913,13 +1953,14 @@ export function HostDatasetsCard(props: HostDatasetsCardProps) {
           />
           <ListTable
             aria-label="Records"
-            // Edit and Delete stay in reach when the columns scroll sideways
+            // The ⋮ menu stays in reach when the columns scroll sideways
             // in the panel beside the rail (AGL-4047).
             pinActions
             rows={recordColumnSort.rows}
             columnSort={recordColumnSort}
             columns={recordGridColumns}
             onOpen={(id) => openRecord(id)}
+            openHref={(id) => recordHref(id)}
             // One page of the walk, turned by the footer below: the grid
             // neither slices nor filters it.
             hideFooter

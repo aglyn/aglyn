@@ -151,6 +151,16 @@ const INDIRECT_SURFACES: Record<string, { via: string; renderedIn: string; label
     label: 'metered.label',
   },
   /*
+   * The Phone add-on's texts pool (AGL-4251): a metered band exactly like
+   * form submissions, drawn on the Billing estimate under the label it
+   * declares, for a workspace with Phone.
+   */
+  phoneTextsPerMonth: {
+    via: 'libs/aglyn/src/lib/plugin-manager/first-party-plugins.generated.ts',
+    renderedIn: 'apps/console/components/billing/billing-metered-estimate.component.tsx',
+    label: 'metered.label',
+  },
+  /*
    * Metered twice over — the "Team seats" meter on the billing page and
    * `4 of 5 manager seats used` on the org members card — but never by this
    * name. `checkSeatQuota(org, 'managers', …)` is the only way anything asks
@@ -206,6 +216,11 @@ const SURFACE_EXCLUSIONS: Record<string, string> = {
   // the records meter that already has its odometer, named where it bites.
   maxCrmRecords:
     'a ceiling over the CRM records band, whose meter is the CRM records row; named in the refusal (`crmRecordsRefusalMessage`) and the billing docs',
+  // AGL-4251. Calls within the US and Canada are unlimited with the Phone
+  // add-on, so there is no ceiling to show: the band exists only so the usage
+  // sweep counts minutes for the cost model.
+  phoneMinutesPerMonth:
+    'unlimited with the Phone add-on; a counted band for the cost model only, with no ceiling a customer operates against',
 }
 
 /**

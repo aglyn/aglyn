@@ -204,6 +204,10 @@ describe('/api/admin/org-usage authorization (AGL-939)', () => {
         // priced meters as well as on the table's meter line below.
         workflowRuns: 87,
         actionRuns: 219,
+        // Phone's two meters (AGL-4251), unrecorded on this rollup, read as
+        // the cost model reads them.
+        phoneMinutes: 0,
+        phoneTexts: 0,
         // AGL-2321 — the history a rate gets derived from. Asserted as a
         // whole object rather than field by field, so a projection that ADDS
         // a field without a reader, or silently drops one, both fail here.
@@ -212,7 +216,7 @@ describe('/api/admin/org-usage authorization (AGL-939)', () => {
           emailSendsOverage: 321,
           // The workflows plugin's runs, counted by their host counter and
           // served under the band's id.
-          counted: { workflowRuns: 87 },
+          counted: { phoneMinutes: 0, workflowRuns: 87 },
           actionRuns: 219,
           billableCostUsd: 3.0625,
           apiOverageUsd: 6.5,
@@ -220,6 +224,7 @@ describe('/api/admin/org-usage authorization (AGL-939)', () => {
           // its verdict pair is served under the band's id.
           meteredVerdicts: {
             formSubmissions: { billed: false, withheldUsd: 4.25 },
+            phoneTexts: { billed: null, withheldUsd: 0 },
           },
           contactsOverageBilled: true,
           contactsOverageUsd: 7.75,
@@ -268,11 +273,14 @@ describe('/api/admin/org-usage authorization (AGL-939)', () => {
     expect(payload.months[0].recorded).toEqual({
       emailSends: 0,
       emailSendsOverage: 0,
-      counted: { workflowRuns: 0 },
+      counted: { phoneMinutes: 0, workflowRuns: 0 },
       actionRuns: 0,
       billableCostUsd: 0,
       apiOverageUsd: 0,
-      meteredVerdicts: { formSubmissions: { billed: null, withheldUsd: 0 } },
+      meteredVerdicts: {
+        formSubmissions: { billed: null, withheldUsd: 0 },
+        phoneTexts: { billed: null, withheldUsd: 0 },
+      },
       contactsOverageBilled: null,
       contactsOverageUsd: 0,
       contactsOverageWithheldUsd: 0,

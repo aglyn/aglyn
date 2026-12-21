@@ -16,6 +16,7 @@
  */
 
 import { holdsSiteKey, siteKeyRefusal } from '@aglyn/aglyn/app-utils/host-permissions'
+import { contentEditStamp } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import {
   COLLECTIONS_MAX_PER_HOST,
   createResourceUid,
@@ -303,7 +304,7 @@ async function writeTemplatePointers(options: {
   for (const screenId of demote) {
     batch.update(hostRef.collection('screens').doc(screenId), {
       kind: SCREEN_KIND_TEMPLATE,
-      updatedAt: Timestamp.now(),
+      ...contentEditStamp({ uid: actor.uid }, Timestamp.now()),
     })
   }
   await batch.commit()

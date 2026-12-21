@@ -15,11 +15,9 @@
  * limitations under the License.
  */
 
-import {
-  REPEAT_MAX_RECORDS,
-  type RepeatableDataset,
-  visibleToHost,
-} from '@aglyn/aglyn/server'
+import { type RepeatableDataset, visibleToHost } from '@aglyn/aglyn/server'
+import { parseRepeatReadKey } from '@aglyn/aglyn/app-utils/expand-repeatables'
+import type { RepeatQueryWhere } from '@aglyn/aglyn/app-utils/repeat-query'
 import type {
   RepeatRowsAnswer,
   RepeatRowsRequest,
@@ -30,7 +28,10 @@ import {
   tenantDataTag,
   withRenderCache,
 } from '@aglyn/tenant-data-admin/render-cache'
-import { repeatRecordsFromPages } from './repeat-record-pages'
+import {
+  repeatReadBound,
+  repeatRecordsFromPages,
+} from './repeat-record-pages'
 import { goneSitesOfRecords } from './gone-site-photos.server'
 import { datasetRecordWithoutGonePhotos } from '../model/dataset-image-field'
 import { FieldPath } from 'firebase-admin/firestore'
@@ -56,11 +57,14 @@ const DATASETS_TTL_SECONDS = PUBLISHED_SITE_DATA_TTL_SECONDS
  * (`plugin-manager/repeat-rows.ts`), registered from
  * `registerDataServerDeclarations` and read by the tenant composition.
  *
- * `keys` are the page's repeat keys (`repeatKeys`), each a dataset id or
- * a display name — editors type the friendly name into the Repeat attribute.
- * The map answers under every key exactly as written, and under every loaded
- * dataset's id, which is how a reference hop (AGL-180) finds its target.
- * Records are editor-ordered and capped at the repeat bound.
+ * `keys` are the page's repeat keys (`repeatReadKeys`), each a dataset id or
+ * a display name — editors type the friendly name into the Repeat attribute —
+ * optionally carrying the repeat's filter (`repeatReadKey`). The map answers
+ * under every key exactly as written, and under every dataset loaded WITHOUT
+ * a filter by its id, which is how a reference hop (AGL-180) finds its
+ * target: a hop reads the whole window, never another repeat's filtered rows.
+ * Records are editor-ordered and capped at the repeat bound, a filtered
+ * key's after its filter.
  *
  * Only the datasets the page names are read. A site may see thousands of
  * datasets, and a read of "the site's datasets" can only ever be a bounded
@@ -121,17 +125,25 @@ async function readDatasets(
       !snapshot?.get('deletedAt') &&
       (!orgScoped || visibleToHost(snapshot?.get('visibleTo'), hostId))
 
+    // One read per dataset and filter: two keys naming one dataset (its id
+    // and its name) with the same filter share it.
     const loads = new Map<string, Promise<RepeatableDataset>>()
-    const load = (snapshot: FirebaseFirestore.DocumentSnapshot) => {
-      let dataset = loads.get(snapshot.id)
+    const load = (
+      snapshot: FirebaseFirestore.DocumentSnapshot,
+      where?: RepeatQueryWhere,
+    ) => {
+      const loadKey = where
+        ? `${snapshot.id}\n${where.fieldId} ${where.op} ${where.value}`
+        : snapshot.id
+      let dataset = loads.get(loadKey)
       if (!dataset) {
         const model = effectiveDatasetModel(snapshot.data() as HostDataset)
         const binding = bindings.find((one) => one.datasetId === snapshot.id)
-        dataset = readRepeatRecords(snapshot.ref).then((records) => ({
+        dataset = readRepeatRecords(snapshot.ref, where).then((records) => ({
           records: withRecordPageUrls(records, binding, model),
           model: repeatRowsModelOf(model),
         }))
-        loads.set(snapshot.id, dataset)
+        loads.set(loadKey, dataset)
       }
       return dataset
     }
@@ -151,11 +163,12 @@ async function readDatasets(
     const resolved = await Promise.all(
       keys.map(async (key) => {
         try {
-          const snapshot = await resolveKey(key)
+          const { key: datasetKey, where } = parseRepeatReadKey(key)
+          const snapshot = await resolveKey(datasetKey)
           if (!snapshot) return undefined
-          const dataset = await load(snapshot)
+          const dataset = await load(snapshot, where)
           datasets[key] = dataset
-          datasets[snapshot.id] = dataset
+          if (!where) datasets[snapshot.id] = dataset
           return dataset
         } catch (error) {
           console.error(error)
@@ -234,27 +247,24 @@ async function withoutGonePhotos(
  * ordered, and the rest of that page is exactly the first unordered records.
  * Two bounded reads, never a walk of the collection; which rows win, and in
  * what order, is {@link repeatRecordsFromPages}, the rule the besigner's
- * canvas preview reads through as well (AGL-3111).
+ * canvas preview reads through as well (AGL-3111). A repeat with a filter
+ * reads deeper ({@link repeatReadBound}) and is filtered before the window.
  */
 async function readRepeatRecords(
   datasetRef: FirebaseFirestore.DocumentReference,
+  where?: RepeatQueryWhere,
 ): Promise<Array<Record<string, unknown>>> {
+  const bound = repeatReadBound(where)
   const recordsRef = datasetRef.collection('records')
   const page = (snapshot: FirebaseFirestore.QuerySnapshot) =>
     snapshot.docs.map((doc) => ({
       id: doc.id,
       data: doc.data() as HostDatasetRecord,
     }))
-  const byOrder = await recordsRef
-    .orderBy('order')
-    .limit(REPEAT_MAX_RECORDS)
-    .get()
+  const byOrder = await recordsRef.orderBy('order').limit(bound).get()
   const byId =
-    byOrder.docs.length < REPEAT_MAX_RECORDS
-      ? await recordsRef
-          .orderBy(FieldPath.documentId())
-          .limit(REPEAT_MAX_RECORDS)
-          .get()
+    byOrder.docs.length < bound
+      ? await recordsRef.orderBy(FieldPath.documentId()).limit(bound).get()
       : undefined
-  return repeatRecordsFromPages(page(byOrder), byId ? page(byId) : [])
+  return repeatRecordsFromPages(page(byOrder), byId ? page(byId) : [], where)
 }

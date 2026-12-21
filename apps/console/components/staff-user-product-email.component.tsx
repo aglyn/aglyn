@@ -173,7 +173,7 @@ export default function StaffUserProductEmail({
   return (
     <Stack spacing={0.5}>
       <Typography variant="caption" color="text.secondary">
-        {`Product updates, their answer: ${describeAnswer(answer)}`}
+        {`Marketing emails, their answer: ${describeAnswer(answer)}`}
       </Typography>
       <Stack
         useFlexGap

@@ -42,7 +42,8 @@ public func registerWorkflowsNative(_ r: NativePluginRegistrar) {
     OrgAutomationEditorScreen(context: ctx, params: params)
   }
   r.quickAction("workflows.open", title: "Automation", icon: "bolt", order: 400, screen: automationScreen)
-  r.deepLink("workflows.page", path: "/automation", screen: automationScreen)
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 }
 
 /// The plugin's spec screens (Resources/workflows.screens.json): the staff pages' read-only cards.

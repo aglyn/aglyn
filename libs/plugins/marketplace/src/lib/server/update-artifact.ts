@@ -19,6 +19,7 @@
 // create stamps (AGL-3321), which the install specs' closed-world barrel
 // mocks have no reason to stage.
 import { artifactCreateListKeys } from '@aglyn/aglyn/app-utils/artifact-list-keys'
+import { contentEditStamp, isTrackedContentPath } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import {
   installedEntryId,
   THEME_LIBRARY_COLLECTION,
@@ -491,6 +492,11 @@ export const updateArtifactHandler: PluginApiHandler = async (req, res) => {
 
     // ---- apply ----
     const now = firebaseAdmin.firestore.FieldValue.serverTimestamp()
+    /** The time stamp of a write; a component also records who took the update. */
+    const stamped = (ref: FirebaseFirestore.DocumentReference) =>
+      isTrackedContentPath(ref.path)
+        ? contentEditStamp({ uid: decoded.uid, via: 'system:marketplace-update' }, now)
+        : { updatedAt: now }
 
     if (mode === 'merge') {
       if (!plan) {
@@ -565,7 +571,7 @@ export const updateArtifactHandler: PluginApiHandler = async (req, res) => {
                         },
                       }),
                 }),
-            updatedAt: now,
+            ...stamped(target.ref),
           },
           { merge: true },
         )
@@ -657,7 +663,7 @@ export const updateArtifactHandler: PluginApiHandler = async (req, res) => {
     })
     const batch = firestore.batch()
     if (target.detach) {
-      batch.set(target.ref, { ...target.detach, updatedAt: now }, { merge: true })
+      batch.set(target.ref, { ...target.detach, ...stamped(target.ref) }, { merge: true })
     }
     const collectionRef = target.ref.parent
     const freshRef = collectionRef.doc(createResourceUid())
@@ -710,7 +716,7 @@ export const updateArtifactHandler: PluginApiHandler = async (req, res) => {
         source: { type: 'marketplace' },
       }),
       createdAt: now,
-      updatedAt: now,
+      ...stamped(freshRef),
     })
     await batch.commit()
     // Per-version tally (AGL-1036). Still a move, not a second install: the

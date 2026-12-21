@@ -120,7 +120,9 @@ export const REPEAT_NODE_CAPABILITY: NodeCapability = {
       description:
         'Optional "field op value" filter, e.g. "price <= 20", ' +
         '"tier == plus", or "tags contains red". Ops: == != > >= < <= ' +
-        `contains. Applies to the first ${REPEAT_MAX_RECORDS} records.`,
+        'contains. Join several with &&, e.g. ' +
+        '"company == {{item.company}} && slug != {{item.slug}}". ' +
+        `Applies to the first ${REPEAT_MAX_RECORDS} records.`,
       docsAnchor: '#bound-what-renders',
     },
     {

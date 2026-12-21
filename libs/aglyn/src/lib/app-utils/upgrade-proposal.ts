@@ -26,6 +26,7 @@
  * stands, what it may name, and where the button under it goes.
  */
 
+import { parseBillingTerm, subscriptionBillingTerm } from './billing-term'
 import type {
   AglynOrgBilling,
   OrgPlan,
@@ -43,6 +44,7 @@ import {
   onboardingDestination,
   type OnboardingPlanIntent,
 } from './onboarding-deep-link'
+import { readBuildFee } from './build-fee'
 import { isLiveSubscriptionStatus } from './org-billing-doc'
 import { PLAN_LABELS, SELF_SERVE_PLANS } from './plan-entitlements'
 
@@ -87,6 +89,9 @@ export function readUpgradeProposal(
   }
   const note = normalizeUpgradeProposalNote(raw.note)
   const bundle = normalizeUpgradeProposalBundle(raw.plan, raw)
+  // A build fee rides only a proposal that starts a subscription (AGL-4244):
+  // a subscriber's first invoice is behind it.
+  const buildFee = raw.forSubscriber === true ? null : readBuildFee(raw.buildFee)
   return {
     plan: raw.plan,
     proposedBy: typeof raw.proposedBy === 'string' ? raw.proposedBy : '',
@@ -94,6 +99,11 @@ export function readUpgradeProposal(
     ...(note ? { note } : {}),
     ...bundle,
     ...(raw.forSubscriber === true ? { forSubscriber: true } : {}),
+    ...(buildFee ? { buildFee } : {}),
+    ...(Number.isFinite(raw.revisedAt) && Number(raw.revisedAt) > 0
+      ? { revisedAt: Number(raw.revisedAt) }
+      : {}),
+    ...(typeof raw.revisedBy === 'string' && raw.revisedBy ? { revisedBy: raw.revisedBy } : {}),
   }
 }
 
@@ -129,8 +139,7 @@ export function normalizeUpgradeProposalBundle(
 ): Pick<OrgUpgradeProposal, 'addons' | 'interval' | 'coupon'> {
   const parsed = parseBundleAddons(input?.addons)
   const addons: BundleAddons = fitBundleAddonsToPlan(parsed.addons, plan).addons
-  const interval =
-    input?.interval === 'year' || input?.interval === 'month' ? input.interval : undefined
+  const interval = parseBillingTerm(input?.interval) ?? undefined
   const coupon = normalizeBundleCoupon(input?.coupon)
   return {
     ...(hasBundleAddons(addons) ? { addons } : {}),
@@ -161,7 +170,9 @@ export function standingUpgradeProposal(
   if (!proposal?.forSubscriber) return null
   const current = {
     plan: org?.plan,
-    interval: (org?.subscription as { interval?: unknown } | undefined)?.interval,
+    // The TERM, not Stripe's interval: `month` and `yearMonthly` both recur
+    // monthly, and a proposal for one is not answered by the other (AGL-4286).
+    interval: org?.subscription ? subscriptionBillingTerm(org.subscription) : undefined,
   }
   return upgradeProposalAnsweredBy(proposal, current) ? null : proposal
 }
@@ -178,9 +189,7 @@ type ProposalBundle = Pick<OrgUpgradeProposal, 'plan'> &
 export function upgradeProposalIntent(proposal: ProposalBundle): OnboardingPlanIntent {
   const addons = fitBundleAddonsToPlan(proposal.addons, proposal.plan).addons
   const coupon = normalizeBundleCoupon(proposal.coupon)
-  const interval = proposal.interval === 'year' || proposal.interval === 'month'
-    ? proposal.interval
-    : null
+  const interval = parseBillingTerm(proposal.interval)
   return {
     plan: proposal.plan,
     interval: interval ?? 'month',
@@ -202,12 +211,20 @@ export function upgradeProposalIntent(proposal: ProposalBundle): OnboardingPlanI
  * who opened Billing from the menu still meets the plan, cadence, add-ons and
  * code staff proposed, and the code is tried on the first quote as the link
  * would try it, so a coupon on a hand-off never has to be typed.
+ *
+ * A proposal staff CHANGED after it was sent (AGL-4278) turns that around.
+ * The email that proposed it is already in the owner's inbox with the old
+ * plan and add-ons written into its button, and a changed proposal is newer
+ * than every such link, so it is priced instead. A staff bundle link
+ * (`bundle=`) is its own record with its own fee and keeps winning, as it
+ * does on the server (`resolveDueBuildFee`).
  */
 export function billingPlanIntent(
   linkIntent: OnboardingPlanIntent | null,
-  proposal: ProposalBundle | null | undefined,
+  proposal: (ProposalBundle & Pick<OrgUpgradeProposal, 'revisedAt'>) | null | undefined,
+  options: { staffBundleLink?: boolean } = {},
 ): OnboardingPlanIntent | null {
-  if (linkIntent) return linkIntent
+  if (linkIntent && (options.staffBundleLink || !proposal?.revisedAt)) return linkIntent
   return proposal ? upgradeProposalIntent(proposal) : null
 }
 

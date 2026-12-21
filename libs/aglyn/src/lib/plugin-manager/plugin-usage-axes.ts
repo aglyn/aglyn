@@ -126,6 +126,13 @@ export interface PluginUsageBandDeclaration {
   fallbackFields?: readonly string[]
   /** The resolved entitlement holding what the plan includes. */
   entitlement: string
+  /**
+   * The entitlement FEATURE an org needs before the band can be used at all
+   * (AGL-4251: `phone`, which only the Phone add-on switches on). A plan
+   * without it costs the band at nothing in its full-use cost, whatever the
+   * quota reads, because nothing it sells can reach the band.
+   */
+  feature?: string
   /** The entitlement is per SITE and the org-wide band is it × `hostLimit`. */
   perHost?: boolean
   /**

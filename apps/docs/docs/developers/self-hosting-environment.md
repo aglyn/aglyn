@@ -412,6 +412,7 @@ the signing secrets, and **Product catalog** → each price → its price id.
 | `STRIPE_WEBHOOK_URL` | Optional | Runtime | The endpoint URL the billing health check expects to find registered in your Stripe account. **Default is Aglyn's URL**, so a self-host operator who leaves it unset gets a permanent `endpoint-missing` red on `/api/health/billing`. Must match the URL exactly as Stripe stores it. |
 | `STRIPE_LIVEMODE` | Optional | Runtime | Overrides whether this deployment considers itself the live one. Normally inferred from the key prefix. Exactly `true` or `false` — anything else, `1` included, falls through to inference. |
 | `STRIPE_TERMINAL_LIVE_ENABLED` | Optional | Runtime | Exactly `true` turns on Stripe Terminal card readers for **live** register payments, once Terminal is activated for live payments on your platform Stripe account. With a test key (`sk_test_…`) Stripe's simulated reader works without it. Unset, the register and its settings hide every card-reader control and the server refuses a card-present payment. |
+| `TAP_TO_PAY_LAUNCH_IMAGE_URL` | Optional | Runtime | The `https` address of Apple's Tap to Pay on iPhone image for the launch email, hosted by you. Unset, the email is sent without it. Console only. |
 | `AGLYN_PLATFORM_ORG_ID` | Optional | Runtime | The id of the organization that runs this deployment. With the marketplace fee waived for it, that organization sells without a payout account: there is nobody to pay, so a sale makes no transfer. Leave it unset if you do not sell on your own marketplace. Never client-readable. |
 
 :::danger Localhost with live keys
@@ -511,9 +512,15 @@ Base plan, one per plan per interval, for the two paid plans sold, Starter and
 Pro:
 
 ```
-STRIPE_PRICE_STARTER          STRIPE_PRICE_STARTER_YEARLY
-STRIPE_PRICE_PRO              STRIPE_PRICE_PRO_YEARLY
+STRIPE_PRICE_STARTER          STRIPE_PRICE_STARTER_YEARLY          STRIPE_PRICE_STARTER_YEARLY_MONTHLY
+STRIPE_PRICE_PRO              STRIPE_PRICE_PRO_YEARLY              STRIPE_PRICE_PRO_YEARLY_MONTHLY
 ```
+
+The `_YEARLY_MONTHLY` pair is the yearly rate charged each month on a 12-month
+commitment: a monthly price at one twelfth of the yearly one. It is optional.
+Leave it empty and that way to pay is not sold; monthly and yearly are
+unaffected. It also stays hidden until the `release_yearly_paid_monthly` release
+flag is on.
 
 There is deliberately no `STRIPE_PRICE_ENTERPRISE`: Custom is quoted per deal and
 is not self-serve. `free` has nothing to sell. The plans that are no longer sold
@@ -593,6 +600,8 @@ immediately, so enabling it cannot reach backwards and retro-bill. Format is
 | `BILL_EMAIL_SEND_OVERAGE_FROM` | Optional | Runtime | First month email past the plan's included band is charged, as `YYYY-MM`. Unset, the overage is measured, shown on the billing page and priced into the cost model, but never reaches an invoice. Not retroactive: no month before the one named here is ever charged, however late it is set. |
 | `AI_OVERAGE_INVOICED_FROM` | Optional | Runtime | First month AI credits past a plan's included band are charged to the card on file **as they accrue**, as `YYYY-MM`, instead of being metered onto the renewal invoice. Unset, AI overage bills exactly as every other metered line does and nothing charges mid-period. Setting it also turns on the guards that bound what a workspace may owe — a card requirement, a monthly limit that rises with payment history, a pause on a failed charge, and a refusal once accrued-but-unpaid overage reaches its limit. The two move together on purpose: a workspace refused for unpaid overage needs an invoice it can pay, and before this month there is none. Not retroactive, and one month bills through exactly one channel. |
 | `STRIPE_PRODUCT_AI_OVERAGE` | Optional | Runtime | The Stripe product the AI overage line is billed against; `setup-stripe.mjs` creates it and prints the id. It carries the tax code automatic tax computes the line from. Required once `AI_OVERAGE_INVOICED_FROM` names a month; without it nothing is charged and the reason is logged. |
+| `STRIPE_PRODUCT_WEBSITE_BUILD` | Optional | Runtime, console | The Stripe product a one-time website build fee from a hand-off proposal or bundle link is billed against. Its tax code is checked before the fee is added. Unset, the platform finds its own "Website build" product by metadata, or creates it once. |
+| `STRIPE_PRODUCT_CREDIT_CARD_FEE` | Optional | Runtime, console | The Stripe product the credit card fee line on a plan invoice is billed against. It must carry tax code `txcd_10103001`, the same as every plan. Unset, the platform finds its own "Credit card fee" product by metadata, or creates it once. The fee itself stays off until its start day is set in code. |
 
 ---
 
@@ -1619,7 +1628,7 @@ Three separate mechanisms, and missing any of them is quiet rather than loud.
 | `AGLYN_JOB_RUNNER_URL` | Feature *(cloud functions)* | Runtime | The tenant origin the every-minute beat POSTs: `https://sites.example.com/api/plugins/run-jobs`. **No default, deliberately.** |
 | `AGLYN_CONSOLE_URL` | Feature *(cloud functions)* | Runtime | The origin that **serves** your console — never one that redirects to it, because a redirect drops the POST body and the `x-cron-secret` header. It drives the fifteen-minute console sweeps and the every-minute AI jobs beat. **No default, deliberately.** |
 | `AGLYN_ALLOW_UNCONFIGURED_FUNCTIONS` | Optional | Deploy | Set to `1` to let `firebase deploy --only functions` proceed when no dotenv in `cloud/functions` sets `AGLYN_CONSOLE_URL` and `AGLYN_JOB_RUNNER_URL`. Unset — the default — the predeploy check refuses, because a deploy without them replaces each function's env and its scheduled jobs then skip every run. Set it only for a deploy that intentionally carries no scheduled jobs. |
-| `CRM_DIGEST_TIME_ZONE` | Optional | Runtime | The zone `/api/crm/daily-digest` reads "today" in when it counts overdue and due-today tasks. Default `America/Chicago`, which is why the schedule below fires at 13:00 UTC; an IANA name (`Europe/London`). A value the runtime does not know falls back to the default with a warning. Schedule the route for 08:00 in whatever zone you set. |
+| `CRM_DIGEST_TIME_ZONE` | Optional | Runtime | The time zone for a person who has neither chosen one in **Send my daily emails and notifications at** nor had one recorded from their browser or device. Default `America/Chicago`; an IANA name (`Europe/London`). A value the runtime does not know falls back to the default with a warning. The CRM task reminders print a task's time in it. |
 
 What `CRON_SECRET` being unset silently switches off:
 
@@ -1659,7 +1668,9 @@ origin, except the last, which targets your tenant origin.
 | `0 7 * * *` | `/api/billing/report-usage?month=current` | Current-month usage |
 | `0 8 * * *` | `/api/billing/usage-alerts` | Budget warnings, auto-lock sweep |
 | `0 * 1-2 * *` | `/api/billing/usage-email` | Monthly usage summaries |
-| `0 13 * * *` | `/api/crm/daily-digest` | Daily CRM digest — 08:00 in `CRM_DIGEST_TIME_ZONE`; move the hour with the zone |
+| `5 * * * *` | `/api/crm/daily-digest` | Daily CRM digest — hourly; each member is sent theirs at the hour they chose, in their own time zone (6:00 AM until they choose), once per local day |
+| `10 * * * *` | `/api/admin/weekly-summary` | Weekly summary — hourly; each person is sent last week's on their own Monday at their chosen hour, once per week |
+| `0 * * * *` | `/api/admin/ai-insights-digest` | Weekly insights — hourly; made Monday from 06:00 UTC, delivered to each person at their chosen hour |
 | `0 * * * *` | `/api/crm/task-reminders` | CRM task reminders — each open task's reminder, within the hour after its time; the message reads the time in `CRM_DIGEST_TIME_ZONE` |
 | `0 5 * * 1` | `/api/admin/firestore-export` | Weekly export |
 | `30 5 * * 1` | `/api/admin/reap-plugin-artifacts` | Orphaned artifact reaping |

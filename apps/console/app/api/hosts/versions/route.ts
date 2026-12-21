@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { contentEditStamp, withoutVersionPublishStamp } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { holdsSiteKey, siteKeyRefusal } from '@aglyn/aglyn/app-utils/host-permissions'
 import {
   checkEntitlement,
@@ -319,7 +320,8 @@ async function handler(request: Request): Promise<Response> {
     if (packed) payload['nodes'] = Buffer.from(packed)
 
     await versionsRef.doc(id).create({
-      ...payload,
+      // A copied version has not been published by anyone yet.
+      ...withoutVersionPublishStamp(payload),
       // Stamped server-side, like every other create route: a client clock is
       // not a fact about when the version was made.
       createdAt: Timestamp.now(),
@@ -328,6 +330,7 @@ async function handler(request: Request): Promise<Response> {
       // stamp: an artifact that does not record its creator cannot be
       // attributed later without guessing.
       createdBy: decoded.uid,
+      ...contentEditStamp({ uid: decoded.uid }, Timestamp.now()),
     })
     /*==========================================
      * THE COUNT THAT GATES THE ENTITLEMENT ALSO NAMES THE EVENT (AGL-118).

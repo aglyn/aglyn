@@ -232,6 +232,22 @@ const POLICIES: Array<{
     writers: ['apps/console/app/api/_lib/site-package-ledger.ts'],
     stamp: 'expiresAt: packageLedgerExpiry(',
   },
+  // AGL-4265: the WooCommerce connector. A store app's hashed key slides with
+  // use like its connection (365 days idle); the request and webhook-delivery
+  // log at `hosts/{hostId}/wooRequests` is kept 30 days.
+  {
+    collectionGroup: 'wooCredentials',
+    writers: ['libs/tenant/data/admin/src/lib/server/woo-connect-store.ts'],
+    stamp: 'expiresAt: at(now + WOO_CONNECTION_IDLE_TTL_MS)',
+  },
+  {
+    collectionGroup: 'wooRequests',
+    writers: [
+      'libs/plugins/commerce/src/lib/server/woo/woo-route.ts',
+      'libs/plugins/commerce/src/lib/server/woo/woo-webhooks.ts',
+    ],
+    stamp: 'expiresAt: firebaseAdmin.firestore.Timestamp.fromMillis(',
+  },
   // AGL-4225: connector sign-in. Codes (5 minutes), access tokens (1 hour),
   // refresh tokens and connections (90 days, sliding), and client
   // registrations (91 days, pushed on by every token issued). Every reader

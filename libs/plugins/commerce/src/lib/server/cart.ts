@@ -23,7 +23,17 @@ import { firebaseAdmin } from '@aglyn/tenant-data-admin'
 import { isDocumentId } from '@aglyn/tenant-data-admin/server/document-id'
 import { cartCookieName, mintCartId, readCartId } from './cart-cookie'
 import { readStoreDay } from './store-day'
+import { storeOnlineOrdersPaused } from './online-orders-paused'
+import { LINE_EXTENSION_REFUSED_MESSAGE, resolveLineExtensions } from './line-extensions'
 import { planCheckoutShippingWithCarriers } from './carrier-shipping'
+import {
+  checkoutAmountMinor,
+  checkoutVariantMinor,
+  loadFxRates,
+  resolveCheckoutCurrency,
+  storeCurrencyContextFrom,
+  type CheckoutCurrency,
+} from './currency'
 
 export interface ResolvedCartLine extends CommerceModel.CartLine {
   name: string
@@ -37,6 +47,11 @@ export interface ResolvedCartLine extends CommerceModel.CartLine {
    * (AGL-4100): its add-ons no longer answer the product's choices.
    */
   problem?: string
+  /**
+   * What the line's extensions show (AGL-4289), each answered by the plugin
+   * that keeps it: a shopper's design with its summary and preview.
+   */
+  details?: CommerceModel.LineExtensionView[]
 }
 
 /**
@@ -84,6 +99,10 @@ export const cartHandler: PluginApiHandler = async (req, res) => {
   const firestore = firebaseAdmin.app().firestore()
   const hostRef = firestore.collection('hosts').doc(hostId)
 
+  // The shopper's currency (AGL-4248), asked by a storefront showing another
+  // than the store's: the cart prices in it exactly as checkout will charge.
+  const requestedCurrency = String((isPost ? body.currency : req.query.currency) ?? '').trim()
+
   try {
     if (!cartId) {
       if (!isPost) return res.status(200).json({ lines: [], count: 0 })
@@ -106,11 +125,22 @@ export const cartHandler: PluginApiHandler = async (req, res) => {
       // The add-ons chosen on the product's page (AGL-4100), ids only: part
       // of the line's identity, priced from the product, never from here.
       const requestedModifiers = CommerceModel.modifierSelectionFrom(body.modifiers)
+      // Records other plugins keep about the line (AGL-4289), references only.
+      // A request that names one we cannot keep is refused rather than
+      // trimmed: a shopper never buys a line without the design they made.
+      const requestedExtensions = CommerceModel.lineExtensionsFrom(body.extensions)
+      if (
+        CommerceModel.requestNamesLineExtensions(body.extensions) &&
+        requestedExtensions.length === 0
+      ) {
+        return res.status(400).json({ error: LINE_EXTENSION_REFUSED_MESSAGE })
+      }
       const line: CommerceModel.CartLine = {
         productId: String(body.productId ?? ''),
         ...(body.variantId ? { variantId: String(body.variantId) } : {}),
         ...(useDayKey ? { useDayKey } : {}),
         ...(requestedModifiers.length ? { modifiers: requestedModifiers } : {}),
+        ...(requestedExtensions.length ? { extensions: requestedExtensions } : {}),
         // Clamped at the door as well as in the model (AGL-2285): the route
         // used `Math.round(Number(...))` alone, which yields `NaN` for
         // `{"quantity":"x"}` and slipped past `upsertCartLine`'s `<= 0` guard.
@@ -134,6 +164,15 @@ export const cartHandler: PluginApiHandler = async (req, res) => {
       } else if (action === 'remove') {
         cart.lines = CommerceModel.removeCartLine(cart, line)
       } else {
+        // The store has paused online orders: nothing new goes in a basket.
+        // A line already held stays removable, and `set` may lower it.
+        const growing =
+          line.quantity > 0 &&
+          (action === 'add' ||
+            !cart.lines.some((held) => CommerceModel.cartLineKey(held) === CommerceModel.cartLineKey(line)))
+        if (growing && (await storeOnlineOrdersPaused(hostRef))) {
+          return res.status(409).json(CommerceModel.ONLINE_ORDERS_PAUSED_BODY)
+        }
         // A product sold in person only (AGL-4060) never enters a basket: it
         // answers as no product at all, as its page does. A line already in
         // the cart stays removable and resolves as unavailable below.
@@ -148,6 +187,13 @@ export const cartHandler: PluginApiHandler = async (req, res) => {
             (held) => CommerceModel.cartLineKey(held) === CommerceModel.cartLineKey(line),
           )
           const product = productSnapshot.exists ? CommerceModel.liftLegacyProduct(productSnapshot.data() as any) : null
+          // A subscription-only product (AGL-4280) never enters a basket: the
+          // cart bills every line once, so it would charge one month and
+          // start no subscription. Its page subscribes. A line already held
+          // stays removable (`remove`, or `set` to 0, never reach here).
+          if (product && CommerceModel.soldBySubscriptionOnly(product)) {
+            return res.status(400).json({ error: CommerceModel.subscriptionNotInCartMessage(product.name) })
+          }
           if (useDayKey && (action === 'add' || isNewLine)) {
             const variantId = line.variantId ?? product?.variants[0]?.id
             if (!product || !CommerceModel.productAsksUseDate(product, variantId)) {
@@ -170,6 +216,12 @@ export const cartHandler: PluginApiHandler = async (req, res) => {
             const selection = CommerceModel.modifierSelectionOf(chosen.modifiers)
             if (selection.length) line.modifiers = selection
             else delete line.modifiers
+            // Each extension answers for THIS product on this site, or the
+            // line does not go in (AGL-4289).
+            if (line.extensions?.length) {
+              const details = await resolveLineExtensions(hostId, line)
+              if (!details) return res.status(400).json({ error: LINE_EXTENSION_REFUSED_MESSAGE })
+            }
           }
         }
         cart.lines = CommerceModel.upsertCartLine(
@@ -214,7 +266,19 @@ export const cartHandler: PluginApiHandler = async (req, res) => {
         snapshot.exists ? CommerceModel.liftLegacyProduct(snapshot.data() as any) : null,
       ]),
     )
-    const lines: ResolvedCartLine[] = cart.lines.map((line) => {
+    // What each line's extensions show, asked of their owners (AGL-4289).
+    // A line whose record no longer resolves is unavailable, with what to do.
+    const lineDetails = await Promise.all(
+      cart.lines.map((line) =>
+        line.extensions?.length ? resolveLineExtensions(hostId, line) : Promise.resolve([]),
+      ),
+    )
+    const currency = requestedCurrency ? await cartCurrency(hostRef, requestedCurrency) : undefined
+    // Each line in the store currency as well, for what the store's own
+    // rules (free shipping over, zones) are written in.
+    const baseUnitCents = new Map<CommerceModel.CartLine, number>()
+    const lines: ResolvedCartLine[] = cart.lines.map((line, lineIndex) => {
+      const details = lineDetails[lineIndex]
       const product = productsById.get(line.productId)
       if (!product || !CommerceModel.productListedOnline(product)) {
         return {
@@ -255,19 +319,37 @@ export const cartHandler: PluginApiHandler = async (req, res) => {
         }
       }
       const label = CommerceModel.lineLabelWithModifiers(variantLabel, chosen.modifiers)
+      if (!details) {
+        return {
+          ...line,
+          name: product.name,
+          ...(label ? { variantLabel: label } : {}),
+          unitAmountCents: 0,
+          unavailable: true,
+          problem: LINE_EXTENSION_REFUSED_MESSAGE,
+        }
+      }
+      const preview = details.find((detail) => detail.previewUrl)?.previewUrl
+      const baseCents = Math.round(Number(variant.priceUsd) * 100) + chosen.extraCents
+      baseUnitCents.set(line, baseCents)
       return {
         ...line,
         name: product.name,
         ...(label ? { variantLabel: label } : {}),
-        unitAmountCents: Math.round(Number(variant.priceUsd) * 100) + chosen.extraCents,
-        ...(variant.imageUrl || product.mediaUrls?.[0] || product.imageUrl
+        unitAmountCents: currency?.foreign
+          ? cartUnitMinor(currency, product, variant, chosen.modifiers)
+          : baseCents,
+        // A line's own picture first (AGL-4289): the shopper's design.
+        ...(preview || variant.imageUrl || product.mediaUrls?.[0] || product.imageUrl
           ? {
               imageUrl:
+                preview ??
                 variant.imageUrl ??
                 product.mediaUrls?.[0] ??
                 product.imageUrl,
             }
           : {}),
+        ...(details.length ? { details } : {}),
         ...(CommerceModel.canPurchase(product, variant.id, line.quantity)
           ? {}
           : { unavailable: true }),
@@ -276,6 +358,13 @@ export const cartHandler: PluginApiHandler = async (req, res) => {
     const subtotalCents = lines
       .filter((line) => !line.unavailable)
       .reduce((sum, line) => sum + line.unitAmountCents * line.quantity, 0)
+    const baseSubtotalCents = currency?.foreign
+      ? cart.lines.reduce(
+          (sum, line, index) =>
+            lines[index]?.unavailable ? sum : sum + (baseUnitCents.get(line) ?? 0) * line.quantity,
+          0,
+        )
+      : subtotalCents
     // Card reader hardware the platform's own store sells (AGL-4038): the
     // cart asks for the terms of sale before checkout. Read from the
     // environment first, so no other store reads anything more.
@@ -289,17 +378,19 @@ export const cartHandler: PluginApiHandler = async (req, res) => {
       hostRef,
       lines,
       productsById,
-      subtotalCents,
+      subtotalCents: baseSubtotalCents,
     })
     return res.status(200).json({
       lines,
       count: CommerceModel.cartCount(cart),
       subtotalCents,
+      // The currency every amount above is in, when the storefront asked.
+      ...(currency ? { currency: currency.code } : {}),
       ...(hardwareTerms ? { hardwareTerms: true } : {}),
       ...(askShippingCountry
         ? {
             needsShippingCountry: true,
-            shippingCountries: [...CommerceModel.CHECKOUT_SHIPPING_COUNTRIES],
+            shippingCountries: [...askShippingCountry],
           }
         : {}),
     })
@@ -307,6 +398,51 @@ export const cartHandler: PluginApiHandler = async (req, res) => {
     console.error(error)
     return res.status(500).json({ error: 'Cart unavailable' })
   }
+}
+
+/**
+ * The currency a cart prices in (AGL-4248): the one the storefront asked for
+ * when the store sells in it and fresh rates cover it, else the store's,
+ * resolved exactly as checkout resolves it.
+ */
+async function cartCurrency(
+  hostRef: FirebaseFirestore.DocumentReference,
+  requested: string,
+): Promise<CheckoutCurrency | undefined> {
+  try {
+    const [storeSnap, rates] = await Promise.all([
+      hostRef.collection('settings').doc('store').get(),
+      loadFxRates(),
+    ])
+    return resolveCheckoutCurrency(
+      storeCurrencyContextFrom(storeSnap.data() as Record<string, unknown> | undefined, rates),
+      requested,
+    )
+  } catch (error) {
+    // The cart still shows, in the store currency, and says so by omission.
+    console.error('commerce: cart currency unavailable', error)
+    return undefined
+  }
+}
+
+/**
+ * One unit of a line in the checkout currency, as checkout charges it: the
+ * variant's price there (its fixed price wins), plus each add-on converted
+ * on its own (an add-on's fixed amount wins).
+ */
+export function cartUnitMinor(
+  currency: CheckoutCurrency,
+  product: { modifierGroups?: unknown },
+  variant: { priceUsd?: number; fixedPrices?: Record<string, number> },
+  modifiers: readonly CommerceModel.OrderLineModifier[],
+): number {
+  const groups = CommerceModel.productModifierGroups(product)
+  return modifiers.reduce((sum, modifier) => {
+    const option = groups
+      .find((group) => group.id === modifier.groupId)
+      ?.options.find((entry) => entry.id === modifier.optionId)
+    return sum + checkoutAmountMinor(currency, modifier.priceCents, option?.fixedPriceCents)
+  }, checkoutVariantMinor(currency, variant))
 }
 
 /**
@@ -326,7 +462,7 @@ async function shippingCountryNeeded(input: {
   lines: ResolvedCartLine[]
   productsById: Map<string, CommerceModel.HostProduct | null>
   subtotalCents: number
-}): Promise<boolean> {
+}): Promise<readonly string[] | false> {
   let physical = false
   let totalGrams = 0
   for (const line of input.lines) {
@@ -350,7 +486,7 @@ async function shippingCountryNeeded(input: {
       cart: { subtotalCents: input.subtotalCents, totalGrams },
       destination: {},
     })
-    return plan.refusal === 'destination-required'
+    return plan.refusal === 'destination-required' ? plan.countries : false
   } catch {
     // The cart still shows; checkout asks, as it always has.
     return false

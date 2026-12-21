@@ -94,7 +94,7 @@ sign.
 
 ## Share it before riders arrive {#share-it-before-riders-arrive}
 
-On the **Waivers** card, select **Share** beside a waiver:
+On the **Waivers** card, open the **⋮** menu on a waiver's row and select **Share**:
 
 - **Copy link** gives you a link to send in a confirmation, a text or a post.
 - **Download QR code** gives you a code to print for the gate, the window or your
@@ -158,7 +158,7 @@ has a different waiver chosen.
 For riders who didn't sign ahead:
 
 1. Open **Waivers** on the tablet at the window.
-2. Select **Sign at window** beside the waiver.
+2. Open the **⋮** menu on the waiver's row and select **Sign at window**.
 3. Hand the tablet over. The rider signs exactly as they would on their phone, but
    their email is optional.
 4. When the screen says **Signed**, take the tablet back. **Next signer** clears the

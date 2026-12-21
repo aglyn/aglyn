@@ -472,22 +472,6 @@
             "label": "Pro"
           },
           {
-            "value": "business",
-            "label": "Business"
-          },
-          {
-            "value": "scale",
-            "label": "Scale"
-          },
-          {
-            "value": "advanced",
-            "label": "Advanced"
-          },
-          {
-            "value": "agency",
-            "label": "Agency"
-          },
-          {
             "value": "enterprise",
             "label": "Custom"
           }
@@ -864,13 +848,31 @@
           "items": "data.billing.invoices",
           "primary": "{item.number|item.id}",
           "secondary": "{item.periodStart:date}",
+          "tertiary": [
+            {
+              "text": "Refunded −{item.refundedCents:cents/item.currency}",
+              "when": "item.refundedCents > 0"
+            }
+          ],
           "trailing": "{item.amountDueCents:cents/item.currency}",
           "badges": [
             {
+              "text": "Refunded",
+              "tone": "error",
+              "when": "item.refundedCents > 0 && item.paidCents <= 0 || item.refundedCents > 0 && item.refundedCents >= @item.paidCents"
+            },
+            {
+              "text": "Partly refunded · {item.refundedCents:cents/item.currency}",
+              "tone": "warning",
+              "when": "item.refundedCents > 0 && item.paidCents > 0 && item.refundedCents < @item.paidCents"
+            },
+            {
               "text": "{item.status:title}",
+              "when": "!item.refundedCents",
               "tones": {
                 "Paid": "success",
                 "Open": "warning",
+                "Uncollectible": "error",
                 "*": "neutral"
               }
             }
@@ -882,9 +884,48 @@
               "icon": "doc.richtext|description",
               "when": "item.hostedInvoiceUrl",
               "link": "{item.hostedInvoiceUrl}"
+            },
+            {
+              "id": "refundReceipt",
+              "label": "Refund receipt",
+              "icon": "doc.plaintext|receipt",
+              "when": "item.receiptUrl && item.refundedCents > 0",
+              "link": "{item.receiptUrl}"
             }
           ],
           "empty": "No invoices."
+        },
+        {
+          "type": "list",
+          "title": "Refunds",
+          "when": "data.billing.invoices.*.refundedCents > 0",
+          "items": "data.billing.invoices",
+          "flatten": "refunds",
+          "primary": "Refund · {item.$parent.number|item.$parent.id}",
+          "secondary": "{item.created:date}",
+          "trailing": "−{item.amountCents:cents/item.currency}",
+          "icon": "arrow.uturn.backward.circle|undo",
+          "badges": [
+            {
+              "text": "Refund",
+              "tone": "info",
+              "when": "item.status == succeeded"
+            },
+            {
+              "text": "Refund pending",
+              "tone": "warning",
+              "when": "item.status != succeeded"
+            }
+          ],
+          "actions": [
+            {
+              "id": "refundReceipt",
+              "label": "Refund receipt",
+              "icon": "doc.plaintext|receipt",
+              "when": "item.receiptUrl",
+              "link": "{item.receiptUrl}"
+            }
+          ]
         },
         {
           "type": "list",
@@ -8206,22 +8247,6 @@
             "label": "Pro"
           },
           {
-            "value": "business",
-            "label": "Business"
-          },
-          {
-            "value": "scale",
-            "label": "Scale"
-          },
-          {
-            "value": "advanced",
-            "label": "Advanced"
-          },
-          {
-            "value": "agency",
-            "label": "Agency"
-          },
-          {
             "value": "enterprise",
             "label": "Custom"
           }
@@ -9237,7 +9262,7 @@
           {
             "key": "domain-transfer-in-failed",
             "name": "Domain transfer in failed",
-            "description": "Sent when a domain the workspace paid to move here could not be transferred, and the charge was refunded.",
+            "description": "Sent when a domain the workspace paid to move here could not be transferred: the hold on its card was released, or the charge refunded.",
             "deliveredBy": "resend",
             "editable": true
           },
@@ -9301,6 +9326,13 @@
             "key": "pos-cellular-turned-off-unpaid",
             "name": "4G turned off: charge unpaid",
             "description": "Sent to the people who manage a workspace’s billing when its monthly charge for 4G on S710 readers is still unpaid after the grace period, and 4G has been turned off for its stores.",
+            "deliveredBy": "resend",
+            "editable": true
+          },
+          {
+            "key": "tap-to-pay-iphone-launch",
+            "name": "Tap to Pay on iPhone: launch",
+            "description": "Sent once, on the day Tap to Pay on iPhone is released in Aglyn POS, to the people who can use it: the owner and admins of a workspace whose US store can take card payments at a register, and the members who have run its register. Apple’s Launch email, in Apple’s approved words. Staff send it from the launch command (docs/TAP_TO_PAY_LAUNCH.md); it is never sent on its own.",
             "deliveredBy": "resend",
             "editable": true
           }
@@ -9395,6 +9427,11 @@
               "name": "proposal.note",
               "description": "A line from the team, or nothing when none was written",
               "sample": "Great meeting you at the booth."
+            },
+            {
+              "name": "proposal.buildFee",
+              "description": "The one-time website build fee charged with the first payment, with how it is taxed, or nothing when no fee was set",
+              "sample": "Website build, $350 one time, charged with your first payment. Sales tax is added from your billing address, and Billing shows the total due today before you pay."
             },
             {
               "name": "billingUrl",
@@ -9531,6 +9568,11 @@
               "name": "proposal.summary",
               "description": "The plan with the add-ons, cadence and coupon proposed with it, or nothing when only a plan was proposed",
               "sample": "Starter with Site Care, billed yearly, code BOOTH25"
+            },
+            {
+              "name": "proposal.buildFee",
+              "description": "The one-time website build fee charged with the first payment, with how it is taxed, or nothing when no fee was set",
+              "sample": "Website build, $350 one time, charged with your first payment. Sales tax is added from your billing address, and Billing shows the total due today before you pay."
             },
             {
               "name": "billingUrl",
@@ -16214,6 +16256,48 @@
               "description": "Where the recipient should go for help",
               "sample": "https://app.aglyn.com/support"
             }
+          ],
+          "tap-to-pay-iphone-launch": [
+            {
+              "name": "org.name",
+              "description": "The workspace whose store can take Tap to Pay on iPhone",
+              "sample": "Test Org"
+            },
+            {
+              "name": "ttp.ctaUrl",
+              "description": "Where the button opens: the store’s Point of sale page, which opens Card readers in Aglyn POS",
+              "sample": "https://app.aglyn.com/[orgSlug]/hosts/[host]/products/pos?setUp=tapToPay"
+            },
+            {
+              "name": "ttp.heroHtml",
+              "description": "Apple’s Launch email image from its hosted address (blank when none is configured)",
+              "sample": "<!-- Apple’s Launch email image, when its hosted address is configured -->"
+            },
+            {
+              "name": "ttp.visualDisclaimer",
+              "description": "Apple’s Contactless Indicator disclaimer, sent with Apple’s image only",
+              "sample": "The Contactless Indicator mark, consisting of four graduating arcs, is a trademark owned by and used with permission of EMVCo, LLC."
+            },
+            {
+              "name": "preferencesUrl",
+              "description": "The product email switch in account settings",
+              "sample": "https://app.aglyn.com/manage/user/emails"
+            },
+            {
+              "name": "brand.productName",
+              "description": "The sender's product name — the org's own on white-label",
+              "sample": "Aglyn"
+            },
+            {
+              "name": "brand.fromName",
+              "description": "Sender display name the mail is delivered under",
+              "sample": "Aglyn"
+            },
+            {
+              "name": "brand.supportUrl",
+              "description": "Where the recipient should go for help",
+              "sample": "https://app.aglyn.com/support"
+            }
           ]
         }
       },
@@ -22648,22 +22732,6 @@
                   "label": "Pro"
                 },
                 {
-                  "value": "business",
-                  "label": "Business"
-                },
-                {
-                  "value": "scale",
-                  "label": "Scale"
-                },
-                {
-                  "value": "advanced",
-                  "label": "Advanced"
-                },
-                {
-                  "value": "agency",
-                  "label": "Agency"
-                },
-                {
                   "value": "enterprise",
                   "label": "Custom"
                 }
@@ -22694,22 +22762,6 @@
                 {
                   "value": "pro",
                   "label": "Pro"
-                },
-                {
-                  "value": "business",
-                  "label": "Business"
-                },
-                {
-                  "value": "scale",
-                  "label": "Scale"
-                },
-                {
-                  "value": "advanced",
-                  "label": "Advanced"
-                },
-                {
-                  "value": "agency",
-                  "label": "Agency"
                 },
                 {
                   "value": "enterprise",
@@ -22988,6 +23040,20 @@
               "label": "Limit: AI credits / mo",
               "kind": "number",
               "initial": "{item.entitlements.assistCreditsPerMonth}",
+              "help": "Empty inherits the plan default. 0 is a real limit of none."
+            },
+            {
+              "key": "quota.phoneMinutesPerMonth",
+              "label": "Limit: Phone min / mo (with Phone)",
+              "kind": "number",
+              "initial": "{item.entitlements.phoneMinutesPerMonth}",
+              "help": "Empty inherits the plan default. 0 is a real limit of none."
+            },
+            {
+              "key": "quota.phoneTextsPerMonth",
+              "label": "Limit: Phone texts / mo",
+              "kind": "number",
+              "initial": "{item.entitlements.phoneTextsPerMonth}",
               "help": "Empty inherits the plan default. 0 is a real limit of none."
             },
             {
@@ -23798,6 +23864,26 @@
               ]
             },
             {
+              "key": "feature.phone",
+              "label": "Feature: Phone",
+              "kind": "select",
+              "initial": "{item.entitlements.features.phone}",
+              "options": [
+                {
+                  "value": "",
+                  "label": "Inherit the plan"
+                },
+                {
+                  "value": "true",
+                  "label": "On"
+                },
+                {
+                  "value": "false",
+                  "label": "Off"
+                }
+              ]
+            },
+            {
               "key": "release.release_member_accounts",
               "label": "Early access: User Accounts",
               "kind": "select",
@@ -24150,6 +24236,28 @@
               "help": "Super staff only. Off by default for everyone: no."
             },
             {
+              "key": "release.release_phone",
+              "label": "Early access: Phone",
+              "kind": "select",
+              "initial": "{item.releaseFlags.release_phone}",
+              "when": "staff.super",
+              "options": [
+                {
+                  "value": "",
+                  "label": "Inherit the plan"
+                },
+                {
+                  "value": "true",
+                  "label": "On"
+                },
+                {
+                  "value": "false",
+                  "label": "Off"
+                }
+              ],
+              "help": "Super staff only. Off by default for everyone: yes."
+            },
+            {
               "key": "release.release_addon_store",
               "label": "Early access: Add-on store",
               "kind": "select",
@@ -24462,6 +24570,72 @@
               "label": "Early access: YouTube thumbnails as video posters",
               "kind": "select",
               "initial": "{item.releaseFlags.release_video_embed_posters}",
+              "when": "staff.super",
+              "options": [
+                {
+                  "value": "",
+                  "label": "Inherit the plan"
+                },
+                {
+                  "value": "true",
+                  "label": "On"
+                },
+                {
+                  "value": "false",
+                  "label": "Off"
+                }
+              ],
+              "help": "Super staff only. Off by default for everyone: yes."
+            },
+            {
+              "key": "release.release_events_calendar_v2",
+              "label": "Early access: Events calendar v2",
+              "kind": "select",
+              "initial": "{item.releaseFlags.release_events_calendar_v2}",
+              "when": "staff.super",
+              "options": [
+                {
+                  "value": "",
+                  "label": "Inherit the plan"
+                },
+                {
+                  "value": "true",
+                  "label": "On"
+                },
+                {
+                  "value": "false",
+                  "label": "Off"
+                }
+              ],
+              "help": "Super staff only. Off by default for everyone: yes."
+            },
+            {
+              "key": "release.release_ai_site_chat",
+              "label": "Early access: Aglyn AI chat on published sites",
+              "kind": "select",
+              "initial": "{item.releaseFlags.release_ai_site_chat}",
+              "when": "staff.super",
+              "options": [
+                {
+                  "value": "",
+                  "label": "Inherit the plan"
+                },
+                {
+                  "value": "true",
+                  "label": "On"
+                },
+                {
+                  "value": "false",
+                  "label": "Off"
+                }
+              ],
+              "help": "Super staff only. Off by default for everyone: yes."
+            },
+            {
+              "key": "release.release_yearly_paid_monthly",
+              "label": "Early access: Yearly plans paid monthly",
+              "kind": "select",
+              "initial": "{item.releaseFlags.release_yearly_paid_monthly}",
               "when": "staff.super",
               "options": [
                 {

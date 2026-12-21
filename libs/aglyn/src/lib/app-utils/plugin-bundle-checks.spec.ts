@@ -101,6 +101,22 @@ export function register() { return [core.components, core.loadRealmPlugins, mui
     ])
   })
 
+  it('lets a bundle with console pages read the console-only MUI pieces (AGL-4288)', () => {
+    const source = `const host = globalThis.__AGLYN_PLUGIN_HOST__;
+var mui = host["mui"];
+export function register() { return [mui.Dialog, mui.Tabs] }
+`
+    const siteOnly = checkPluginBundle(source, { declaredContributions: { site: { components: [] } } })
+    expect(siteOnly.ok).toBe(false)
+    const withConsole = checkPluginBundle(source, {
+      declaredContributions: { site: { components: [] }, console: { routes: ['/x'], shell: true } },
+    })
+    expect(withConsole.ok).toBe(true)
+    expect(withConsole.problems).toContainEqual(
+      expect.objectContaining({ level: 'warning', message: expect.stringContaining('only the console holds') }),
+    )
+  })
+
   it('warns when core is handed around as a namespace value', () => {
     const result = checkPluginBundle(`const host = globalThis.__AGLYN_PLUGIN_HOST__;
 var M = host["aglyn"];

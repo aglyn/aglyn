@@ -367,7 +367,7 @@ To take everything the workspace holds rather than only its people, use
 
 ## Product updates
 
-Aglyn emails you about product updates only if you said so. There are three
+Aglyn emails you product updates and marketing offers only if you said so. There are three
 places to say it, and one record behind all of them:
 
 - an optional checkbox on the sign-up form — unticked until you tick it, and

@@ -63,6 +63,7 @@ import {
   aiSettlePlanLayouts,
   aiSettlePlanLayoutsInSections,
   aiSettlePlanRefs,
+  aiSettlePlanLayoutRegionWords,
   aiSettlePlanSeo,
   aiSettlePlanUndeclaredUses,
   aiSettlePlanUnknownIds,
@@ -731,6 +732,9 @@ export function aiDoctrinePlanCheck(
     // A plan past the datasets this job may make keeps the most useful
     // (AGL-3616), once a form's dataset is one it can write to and no page
     // lists it.
+    // A layout's region words that describe a region ("nav links to
+    // Home") are read as it, and words that name none are left off
+    // (AGL-4284), first, so rule 2 reads region names.
     // A section that places its page's one layout has it taken out, and a
     // page that names none is put in it (AGL-3807), right after the refs.
     // A page section that is a layout region (header, navigation, footer) is
@@ -760,7 +764,7 @@ export function aiDoctrinePlanCheck(
                 aiSettlePlanGalleries(
                   aiSettlePlanLayoutRegionSections(
                     aiSettlePlanLayoutsInSections(
-                      aiSettlePlanUnknownIds(aiSettlePlanRefs(aiSettlePlanSeo(settle ? settle(parsed.plan) : parsed.plan), inventory), inventory),
+                      aiSettlePlanUnknownIds(aiSettlePlanRefs(aiSettlePlanSeo(aiSettlePlanLayoutRegionWords(settle ? settle(parsed.plan) : parsed.plan)), inventory), inventory),
                       inventory,
                     ),
                     inventory,

@@ -196,9 +196,19 @@ describe('Do not contact domains (AGL-3244)', () => {
     mockListed = { status: 'ready', data: [entry()] }
     mockApi.changeDoNotContactDomain.mockResolvedValue({ ok: true, changed: true, domain: 'kcorp.example', domains: [] })
     render(<OutreachDoNotContactDomainsCard orgId="org-1" />)
-    fireEvent.click(screen.getByRole('button', { name: DO_NOT_CONTACT_DOMAIN_LABELS.remove('kcorp.example') }))
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for kcorp.example' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
     await waitFor(() => expect(mockApi.changeDoNotContactDomain).toHaveBeenCalledWith('remove', 'kcorp.example'))
     expect(mockEnqueueSnackbar).toHaveBeenCalledWith('kcorp.example is off the do-not-contact list.', { variant: 'success' })
+  })
+
+  it('gives each row one ⋮ menu holding Remove, and no inline button', async () => {
+    mockListed = { status: 'ready', data: [entry()] }
+    render(<OutreachDoNotContactDomainsCard orgId="org-1" />)
+    expect(screen.getAllByRole('button', { name: /^More actions for / })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: DO_NOT_CONTACT_DOMAIN_LABELS.remove('kcorp.example') })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for kcorp.example' }))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Remove'])
   })
 
   it('says the route’s own sentence when a change is refused', async () => {

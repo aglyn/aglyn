@@ -81,6 +81,8 @@ export async function GET(request: Request): Promise<Response> {
       // Cached at the edge per host, like the other per-host SEO files, and
       // revalidated on publish through the existing path.
       'Cache-Control': 's-maxage=3600, stale-while-revalidate',
+      // Read by browsers installing the site, never a search result.
+      'X-Robots-Tag': 'noindex',
     },
   })
 }

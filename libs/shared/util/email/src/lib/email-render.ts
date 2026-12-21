@@ -58,6 +58,7 @@ import {
   type EmailPalette,
 } from './email-palette'
 import { resolveEmailMediaSrc } from './email-media-src'
+import { emailFontStack } from './email-fonts'
 
 export interface EmailRenderProduct {
   name: string
@@ -174,6 +175,19 @@ export interface EmailRenderOptions {
    * console or the site it comes from (AGL-3897). Absent, mixed case at 600.
    */
   buttonText?: EmailButtonText
+  /**
+   * The theme's body font, as a CSS stack (`"Barlow", sans-serif`): the
+   * site's `typography.fontFamily`. Written with the web-safe faces of the
+   * same kind behind it ({@link emailFontStack}), since most inboxes load no
+   * web font. Absent, Helvetica and Arial, as before.
+   */
+  fontFamily?: string
+  /**
+   * The theme's heading font, as a CSS stack: the family the site sets its
+   * headings in. Headings, subheadings and eyebrows take it; absent, they
+   * take {@link fontFamily}.
+   */
+  headingFontFamily?: string
 }
 
 /** A button label's type, from a theme's `typography.button`. */
@@ -236,17 +250,19 @@ export interface EmailChrome {
 
 /**
  * The theme an email is drawn in (AGL-3370): its palette, which resolves
- * every color an author picked and colors what they did not, and its button
- * radius. Spread into {@link EmailRenderOptions}.
+ * every color an author picked and colors what they did not, its button
+ * radius and label type, and its fonts. Spread into {@link EmailRenderOptions}.
  */
-export type EmailTheme = Pick<EmailRenderOptions, 'palette' | 'buttonRadius' | 'buttonText'>
+export type EmailTheme = Pick<
+  EmailRenderOptions,
+  'palette' | 'buttonRadius' | 'buttonText' | 'fontFamily' | 'headingFontFamily'
+>
 
 export interface RenderedEmail {
   html: string
   text: string
 }
 
-const FONT = 'Helvetica, Arial, sans-serif'
 
 /**
  * The colours the chrome is drawn in (AGL-3322), named once.
@@ -315,6 +331,9 @@ const TEXT_PADDING: Record<string, string> = {
 /** A details value longer than this reads as a paragraph under its label rather than beside it. */
 const DETAIL_INLINE_MAX = 48
 
+/** The styles set in the theme's heading font. */
+const HEADING_VARIANTS: ReadonlySet<string> = new Set(['heading', 'subheading', 'eyebrow'])
+
 /** The styles whose words are secondary, drawn in the theme's muted text color unless a color is set. */
 const MUTED_TEXT_STYLES: ReadonlySet<string> = new Set(['caption'])
 
@@ -361,7 +380,13 @@ export function renderEmailHtml(options: EmailRenderOptions): RenderedEmail {
     palette,
     buttonRadius,
     buttonText,
+    fontFamily,
+    headingFontFamily,
   } = options
+  /** The site's body type over the web-safe faces; Helvetica and Arial with no theme. */
+  const FONT = emailFontStack(fontFamily)
+  /** The site's heading type, for headings, subheadings and eyebrows. */
+  const HEADING_FONT = headingFontFamily ? emailFontStack(headingFontFamily) : FONT
   const radius =
     Number.isFinite(buttonRadius) && Number(buttonRadius) >= 0
       ? Math.min(Number(buttonRadius), 48)
@@ -655,7 +680,7 @@ export function renderEmailHtml(options: EmailRenderOptions): RenderedEmail {
           return row(detailsHtml(text, style, props.color ? color : themeColor('text.primary')), TEXT_PADDING['details'])
         }
         return row(
-          `<div style="font-family:${FONT};${style};color:${color};text-align:${align};">` +
+          `<div style="font-family:${HEADING_VARIANTS.has(variant) ? HEADING_FONT : FONT};${style};color:${color};text-align:${align};">` +
             linkifyEscapedText(escapeEmailHtml(text), accent.link).replace(/\n/g, '<br />') +
             `</div>`,
           TEXT_PADDING[variant] ?? TEXT_PADDING['body'],

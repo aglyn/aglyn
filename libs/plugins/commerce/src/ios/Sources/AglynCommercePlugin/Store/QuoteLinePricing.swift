@@ -26,6 +26,7 @@ func modifierGroupRequired(_ group: ProductModifierGroup) -> Bool { group.min > 
 /// An add-on as the editor's menu names it: `Back wall (+$150.00)`; a free one is its name alone
 /// (`quoteModifierOptionLabel`).
 func quoteModifierOptionLabel(_ option: ProductModifierOption, variantID: String?) -> String {
+  if option.isQuoted { return "\(option.name) (priced in your quote)" }
   let cents = modifierOptionPriceCents(option, variantID: variantID)
   return cents != 0 ? "\(option.name) (+\(formatOrderMoney(cents)))" : option.name
 }
@@ -49,13 +50,14 @@ func priceQuoteCatalogLine(
   if !included, !(price.map { $0.isFinite && $0 >= 0 } ?? false) {
     return .refused("Set a price for \(name) before quoting it.")
   }
-  switch resolveLineModifiers(name, productModifierGroups(product), modifiers, variantID: variant.id) {
+  // A choice priced in the quote rides the line's label; staff price it on a line of its own.
+  switch resolveLineModifiers(name, productModifierGroups(product), modifiers, variantID: variant.id, allowQuoted: true) {
   case .refused(let error): return .refused(error)
   case .ok(let chosen, let extraCents):
     // Firestore hands a map's keys back sorted, so the values are read in key order, as the register reads them.
     let options = variant.options ?? [:]
     let variantLabel = options.isEmpty ? nil : options.keys.sorted().compactMap { options[$0] }.joined(separator: " / ")
-    let label = lineLabelWithModifiers(variantLabel, chosen.map(\.name))
+    let label = lineLabelWithModifiers(variantLabel, chosen.map(\.lineText))
     let unitCents = included ? 0 : ((price ?? 0) * 100 + 0.5).rounded(.down) + Double(extraCents)
     return .ok(
       OrderLineItem(
@@ -65,7 +67,8 @@ func priceQuoteCatalogLine(
           ? nil
           : chosen.map {
             OrderLineModifier(
-              group: $0.group, groupId: $0.groupID, name: $0.name, optionId: $0.optionID, priceCents: Double($0.priceCents))
+              group: $0.group, groupId: $0.groupID, name: $0.name, nameOnOrder: $0.nameOnOrder ? true : nil,
+              optionId: $0.optionID, priceCents: Double($0.priceCents), text: $0.text)
           },
         name: name, productId: productID, productType: product.type ?? .physical, quantity: quantity,
         sku: variant.sku?.isEmpty == false ? variant.sku : nil, taxExempt: product.taxExempt == true ? true : nil,

@@ -47,6 +47,14 @@ import {
   writeGuardedBySeed,
 } from '@aglyn/tenant-feature-instance'
 import { ListPagination } from '@aglyn/shared-ui-jsx/components/list-pagination.component'
+import { OpenableListRow } from '@aglyn/shared-ui-jsx/components/openable-list-row.component'
+import type { RowActionsMenuItem } from '@aglyn/shared-ui-jsx/components/row-actions-menu.component'
+import {
+  mdiDeleteOutline,
+  mdiPencilOutline,
+  mdiToggleSwitchOffOutline,
+  mdiToggleSwitchOutline,
+} from '@aglyn/shared-data-mdi'
 import { pluginDocsHelp } from '@aglyn/aglyn'
 import {
   heldSaveLabel,
@@ -55,12 +63,21 @@ import {
   useHeldSave,
 } from '@aglyn/tenant-feature-instance/hooks/use-seed-edits'
 import { useSeedDraft } from '@aglyn/tenant-feature-instance/hooks/use-seed-draft'
+import { useTypedNumberText } from './use-typed-number-text'
 import TransferHeaderActions from '../../transfer/transfer-header-actions.component'
 import { COMMERCE_DISCOUNTS_TRANSFER } from '../../transfer/transfer-keys'
 
 export interface DiscountsCardProps {
   hostId: string
 }
+
+/** The draft's decimal boxes, read the way each stores what was typed. */
+const discountPct = (raw: string) => Math.min(100, Math.max(0, Number(raw) || 0))
+const amountOffCents = (raw: string) => Math.round((Number(raw) || 0) * 100)
+const minSubtotalCents = (raw: string) =>
+  raw.trim() === '' ? undefined : Math.round((Number(raw) || 0) * 100)
+const centsAsDollars = (cents: number | null | undefined) =>
+  cents != null ? String(cents / 100) : ''
 
 /**
  * Discounts hub (AGL-305): code and automatic promotions with value,
@@ -72,6 +89,8 @@ export function DiscountsCard(props: DiscountsCardProps) {
   const { hostId } = props
   const firestore = useFirestore()
   const { enqueueSnackbar } = useSnackbar()
+  // What was typed in the decimal boxes, so `12.` keeps its dot (AGL-4311).
+  const typedNumbers = useTypedNumberText()
   const {
     status: discountsStatus,
     /**
@@ -277,6 +296,37 @@ export function DiscountsCard(props: DiscountsCardProps) {
     return `${value}${extras ? ` · ${extras}` : ''}`
   }
 
+  /** Every action a discount row offers, in its ⋮ menu. */
+  const discountRowActions = (discount: any): RowActionsMenuItem[] => [
+    {
+      key: 'edit',
+      label: 'Edit',
+      icon: { path: mdiPencilOutline.path },
+      onClick: () => setDraft({ id: discount.$id, ...discount }),
+    },
+    discount.enabled === false
+      ? {
+          key: 'enable',
+          label: 'Enable',
+          icon: { path: mdiToggleSwitchOutline.path },
+          onClick: () => void handleToggle(discount),
+        }
+      : {
+          key: 'disable',
+          label: 'Disable',
+          icon: { path: mdiToggleSwitchOffOutline.path },
+          onClick: () => void handleToggle(discount),
+        },
+    {
+      key: 'delete',
+      label: 'Delete',
+      icon: { path: mdiDeleteOutline.path },
+      destructive: true,
+      onClick: () =>
+        void deleteDoc(doc(firestore, 'hosts', hostId, 'discounts', discount.$id)),
+    },
+  ]
+
   // A press while Save is held is kept, and saves once confirmed (AGL-4047).
   const held = useHeldSave(handleSave, {
     checking,
@@ -302,11 +352,11 @@ export function DiscountsCard(props: DiscountsCardProps) {
           </Typography>
         ) : (
           discounts.map((discount: any) => (
-            <Stack
+            <OpenableListRow
               key={discount.$id}
-              direction="row"
-              spacing={1}
-              sx={{ alignItems: 'center' }}
+              label={discount.code || discount.name || 'Automatic'}
+              onOpen={() => setDraft({ id: discount.$id, ...discount })}
+              items={discountRowActions(discount)}
             >
               <Chip
                 label={discount.code || discount.name || 'Automatic'}
@@ -314,31 +364,11 @@ export function DiscountsCard(props: DiscountsCardProps) {
                 variant="outlined"
                 color={discount.code ? 'primary' : 'info'}
               />
-              <Typography variant="body2" sx={{ flex: 1 }} noWrap>
+              <Typography variant="body2" sx={{ flex: 1, minWidth: 0 }} noWrap>
                 {describe(discount)}
                 {discount.enabled === false ? ' · disabled' : ''}
               </Typography>
-              <Button size="small" onClick={() => void handleToggle(discount)}>
-                {discount.enabled === false ? 'Enable' : 'Disable'}
-              </Button>
-              <Button
-                size="small"
-                onClick={() => setDraft({ id: discount.$id, ...discount })}
-              >
-                {'Edit'}
-              </Button>
-              <Button
-                size="small"
-                color="error"
-                onClick={() =>
-                  deleteDoc(
-                    doc(firestore, 'hosts', hostId, 'discounts', discount.$id),
-                  )
-                }
-              >
-                {'Delete'}
-              </Button>
-            </Stack>
+            </OpenableListRow>
           ))
         )}
         {discounts.length === 0 && page === 0 ? null : (
@@ -419,43 +449,32 @@ export function DiscountsCard(props: DiscountsCardProps) {
             {draft?.kind === 'percent' ? (
               <TextField
                 label="%"
-                value={draft?.valuePct ?? ''}
-                onChange={(event) =>
+                value={typedNumbers.show('pct', draft?.valuePct, discountPct)}
+                onChange={(event) => {
+                  typedNumbers.type('pct', event.target.value)
                   setDraft((prev) =>
                     prev
-                      ? {
-                          ...prev,
-                          valuePct: Math.min(
-                            100,
-                            Math.max(0, Number(event.target.value) || 0),
-                          ),
-                        }
+                      ? { ...prev, valuePct: discountPct(event.target.value) }
                       : prev,
                   )
-                }
+                }}
                 size="small"
                 sx={{ width: 90 }}
-                slotProps={{ htmlInput: { inputMode: 'numeric' } }}
+                slotProps={{ htmlInput: { inputMode: 'decimal' } }}
               />
             ) : null}
             {draft?.kind === 'fixed' ? (
               <TextField
                 label="$ off"
-                value={
-                  draft?.valueCents != null ? draft.valueCents / 100 : ''
-                }
-                onChange={(event) =>
+                value={typedNumbers.show('off', draft?.valueCents, amountOffCents, centsAsDollars)}
+                onChange={(event) => {
+                  typedNumbers.type('off', event.target.value)
                   setDraft((prev) =>
                     prev
-                      ? {
-                          ...prev,
-                          valueCents: Math.round(
-                            (Number(event.target.value) || 0) * 100,
-                          ),
-                        }
+                      ? { ...prev, valueCents: amountOffCents(event.target.value) }
                       : prev,
                   )
-                }
+                }}
                 size="small"
                 sx={{ width: 110 }}
                 slotProps={{ htmlInput: { inputMode: 'decimal' } }}
@@ -466,22 +485,12 @@ export function DiscountsCard(props: DiscountsCardProps) {
             <TextField
               label="Min subtotal ($)"
               placeholder="None"
-              value={
-                draft?.minSubtotalCents != null
-                  ? draft.minSubtotalCents / 100
-                  : ''
-              }
+              value={typedNumbers.show('min', draft?.minSubtotalCents, minSubtotalCents, centsAsDollars)}
               onChange={(event) => {
-                const raw = event.target.value.trim()
+                typedNumbers.type('min', event.target.value)
                 setDraft((prev) =>
                   prev
-                    ? {
-                        ...prev,
-                        minSubtotalCents:
-                          raw === ''
-                            ? undefined
-                            : Math.round((Number(raw) || 0) * 100),
-                      }
+                    ? { ...prev, minSubtotalCents: minSubtotalCents(event.target.value) }
                     : prev,
                 )
               }}

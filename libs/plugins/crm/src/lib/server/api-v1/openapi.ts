@@ -378,10 +378,10 @@ export const CRM_API_V1_DESCRIPTIONS: Readonly<Record<string, ApiV1ResourceDescr
   activities: {
     tag: 'Activities',
     docsPage: 'activities',
-    description: 'Logged interactions. Append-only: no PATCH.',
+    description: 'Logged interactions. Append-only, except that a call or a meeting takes its recording, its transcript and who else was on it afterwards (PATCH).',
     schemaName: 'Activity',
     required: ['id', 'object', 'kind', 'at'],
-    writable: ['kind', 'body', 'at', 'byUid', 'contactId', 'companyId', 'dealId', 'outcome', 'durationMinutes', 'direction', 'consentSiteId'],
+    writable: ['kind', 'body', 'at', 'byUid', 'contactId', 'companyId', 'dealId', 'outcome', 'durationMinutes', 'direction', 'mediaIds', 'transcript', 'participantIds', 'consentSiteId'],
     writeOnly: {
       consentSiteId: stringField('The site the activity is logged on behalf of.'),
     },
@@ -399,6 +399,9 @@ export const CRM_API_V1_DESCRIPTIONS: Readonly<Record<string, ApiV1ResourceDescr
       outcome: nullableField(stringField('Outcome label.')),
       durationMinutes: nullableField(integerField('Duration, for calls and meetings.')),
       direction: nullableField(stringField('Which way it went: `inbound`, `outbound` or `internal` for a call, `inbound` or `outbound` for an email.')),
+      mediaIds: stringListField('A call’s or a meeting’s recordings: media library files by id, at most 5. Upload the audio first with Upload a file to the media library (`private: true`, `purpose: "callRecording"`).'),
+      transcript: nullableField(stringField('What was said, as text, for a call or a meeting; at most 200,000 characters. Searchable with the body.')),
+      participantIds: stringListField('Everyone else on a call or a meeting: contact ids besides `contactId`, at most 10. The activity shows on each of their timelines, and once on the company’s and the deal’s.'),
       siteId: nullableField(stringField('Site the record originated on.')),
       ...RECORD_STAMPS,
     },
@@ -406,8 +409,36 @@ export const CRM_API_V1_DESCRIPTIONS: Readonly<Record<string, ApiV1ResourceDescr
       { path: '/v1/activities', method: 'get', operationId: 'listActivities', summary: 'List activities', description: 'Lists the calls, emails, meetings and notes logged in the CRM. Filter by kind, contact or deal.', list: true, returns: 'Activity', entitlement: 'crm', filters: [UPDATED_AFTER_PARAM, queryParam('kind', 'Activity kind.'), queryParam('contactId', 'Associated contact.'), queryParam('dealId', 'Associated deal.')] },
       { path: '/v1/activities', method: 'post', operationId: 'createActivity', summary: 'Log an activity', description: 'Records a call, email, meeting or note against a contact, company or deal. Needs the activity’s text in `body`. Returns the logged activity. Logging an email records it; it does not send one.', accepts: 'ActivityWrite', returns: 'Activity', entitlement: 'crm', creates: true },
       { path: '/v1/activities/{activityId}', method: 'get', operationId: 'getActivity', summary: 'Get an activity', description: 'Returns one logged activity. Needs `activityId` from List activities.', returns: 'Activity', entitlement: 'crm', pathParams: [{ name: 'activityId', description: 'Activity id.' }] },
+      { path: '/v1/activities/{activityId}', method: 'patch', operationId: 'updateActivity', summary: 'Attach a recording, transcript or participants to an activity', description: 'Attaches a call’s or a meeting’s recording (`mediaIds`), its `transcript` and everyone else on it (`participantIds`) after it was logged; nothing else about the activity changes, and `null` or `[]` removes them. Needs `activityId` from List activities. Upload the audio first with Upload a file to the media library. Returns the activity.', accepts: 'ActivityRecordingWrite', returns: 'Activity', entitlement: 'crm', pathParams: [{ name: 'activityId', description: 'Activity id.' }] },
       { path: '/v1/activities/{activityId}', method: 'delete', operationId: 'deleteActivity', summary: 'Delete an activity', description: 'Deletes a logged activity permanently. Needs `activityId` from List activities.', returns: 'Deleted', entitlement: 'crm', pathParams: [{ name: 'activityId', description: 'Activity id.' }] },
     ],
+    components: {
+      ActivityRecordingWrite: {
+        type: 'object',
+        description:
+          'What a call or a meeting takes after it was logged. Any other member is a `400`.',
+        properties: {
+          mediaIds: {
+            type: ['array', 'null'],
+            items: { type: 'string' },
+            maxItems: 5,
+            description: 'Media library files by id, at most 5. `null` or `[]` removes them.',
+          },
+          transcript: {
+            type: ['string', 'null'],
+            maxLength: 200000,
+            description: 'What was said, as text. `null` or an empty string removes it.',
+          },
+          participantIds: {
+            type: ['array', 'null'],
+            items: { type: 'string' },
+            maxItems: 10,
+            description: 'Everyone else on the call, as contact ids besides `contactId`, at most 10. `null` or `[]` is nobody else.',
+          },
+        },
+        additionalProperties: false,
+      },
+    },
   },
   leads: {
     tag: 'Leads',
@@ -479,7 +510,8 @@ export const CRM_API_V1_DESCRIPTIONS: Readonly<Record<string, ApiV1ResourceDescr
     ops: [
       { path: '/v1/leads', method: 'get', operationId: 'listLeads', summary: 'List a site’s leads', description: 'Lists the leads one site has captured, not yet converted into contacts. Needs `siteId` from List sites. Filter by status or owner.', list: true, returns: 'Lead', entitlement: 'crm', filters: [UPDATED_AFTER_PARAM, LEAD_SITE_PARAM, queryParam('status', 'Lead status.'), queryParam('ownerUid', 'Owning user.')] },
       // openWorld: after saving, the address’s mail domain is looked up (DNS) to flag addresses that would bounce.
-      { path: '/v1/leads', method: 'post', operationId: 'createLead', summary: 'Add a lead to a site', accepts: 'LeadWrite', returns: 'Lead', entitlement: 'crm', creates: true, description: 'Adds a lead to one site. Needs `siteId` from List sites and the lead’s `email`. One email is one lead per site: adding an address the site already holds updates that lead. No contact is created until the lead is converted. Returns the lead.', idempotent: true, openWorld: true, bodyRequires: ['siteId', 'email'] },
+      // destructive: adding an address the site already holds updates that lead, so it can overwrite what was there.
+      { path: '/v1/leads', method: 'post', operationId: 'createLead', summary: 'Add a lead to a site', accepts: 'LeadWrite', returns: 'Lead', entitlement: 'crm', creates: true, description: 'Adds a lead to one site. Needs `siteId` from List sites and the lead’s `email`. One email is one lead per site: adding an address the site already holds updates that lead. No contact is created until the lead is converted. Returns the lead.', idempotent: true, openWorld: true, destructive: true, bodyRequires: ['siteId', 'email'] },
       { path: '/v1/leads/{leadId}', method: 'get', operationId: 'getLead', summary: 'Get a lead', description: 'Returns one lead. Needs `siteId` from List sites and `leadId` from List a site’s leads.', returns: 'Lead', entitlement: 'crm', pathParams: [{ name: 'leadId', description: 'Lead id.' }], filters: [LEAD_SITE_PARAM] },
       { path: '/v1/leads/{leadId}', method: 'patch', operationId: 'updateLead', summary: 'Update a lead', description: 'Changes a lead, including its status; fields not sent stay as they are. Needs `siteId` from List sites and `leadId` from List a site’s leads. Returns the updated lead.', accepts: 'LeadWrite', returns: 'Lead', entitlement: 'crm', pathParams: [{ name: 'leadId', description: 'Lead id.' }], filters: [LEAD_SITE_PARAM] },
       // openWorld: the contact it creates has its mail domain looked up (DNS) to flag addresses that would bounce.

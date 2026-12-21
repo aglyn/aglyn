@@ -19,6 +19,7 @@
 import { CardDisplay } from '@aglyn/shared-ui-jsx'
 import ListFilterChips from '@aglyn/shared-ui-jsx/components/list-filter-chips.component'
 import {
+  ListRowActions,
   ListTable,
   listActionsColumn,
 } from '@aglyn/shared-ui-jsx/components/list-table.component'
@@ -35,6 +36,7 @@ import {
   planListQuery,
 } from '@aglyn/shared-ui-jsx/const/list-query-plan'
 import { nameSearchNormalizers } from '@aglyn/aglyn/app-utils/name-search'
+import { mdiEmailCheckOutline } from '@aglyn/shared-data-mdi'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import { useUser } from '@aglyn/tenant-feature-instance'
 import { authorizedFetch } from '@aglyn/shared-util-http/authorized-token'
@@ -315,9 +317,9 @@ export default function StaffEmailSuppressionsCard() {
           listActionsColumn(
             (row: PlatformSuppression) => {
               const address = row.email ?? ''
-              // A released entry suppresses nothing, so there is nothing to lift.
-              if (row.releasedAt) return null
-              return releasing === address ? (
+              // The Why box a release asks for stays in the row while it is
+              // open; otherwise the row's one action sits in its ⋮ menu.
+              return releasing === address && !row.releasedAt ? (
                 <Stack
                   direction="row"
                   spacing={1}
@@ -351,20 +353,32 @@ export default function StaffEmailSuppressionsCard() {
                   </Button>
                 </Stack>
               ) : (
-                <Button
-                  size="small"
-                  color="error"
-                  disabled={!address}
-                  onClick={() => {
-                    setReleasing(address)
-                    setNote('')
-                  }}
-                >
-                  {'Release'}
-                </Button>
+                <ListRowActions
+                  label={address || 'this entry'}
+                  items={[
+                    {
+                      key: 'release',
+                      label: 'Release',
+                      icon: { path: mdiEmailCheckOutline.path },
+                      destructive: true,
+                      // A released entry suppresses nothing, so there is
+                      // nothing to lift.
+                      disabled: Boolean(row.releasedAt) || !address,
+                      disabledReason: row.releasedAt
+                        ? 'Already released'
+                        : !address
+                          ? 'No address was recorded'
+                          : undefined,
+                      onClick: () => {
+                        setReleasing(address)
+                        setNote('')
+                      },
+                    },
+                  ]}
+                />
               )
             },
-            { width: releasing ? 380 : 110 },
+            { width: releasing ? 380 : 64 },
           ),
         ],
         SUPPRESSION_FILTER_FIELDS,

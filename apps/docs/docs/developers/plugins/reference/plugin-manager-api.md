@@ -242,6 +242,7 @@ idempotency key means the same thing on every resource whoever serves it.
 | `registerSiteRuntime({runtimeId, Component})` | Components rendered on every published page (overlay engines, experiment runners); they read back the props their server enricher wrote. |
 | `registerSiteRedirectResolver(fn)` | Runs before route resolution; first non-null redirect wins. |
 | `registerSitePageResolver(fn)` | Composes plugin-owned pages (commerce PDP/PLP). |
+| `registerSiteEditContextResolver(fn)` | Tells the admin edit bar what a page your resolver composes is: `{ templateScreenId, collectionName, entry, entryNoun?, recordEditPath }`. The bar links the template's Besigner (when there is one) and the record's editor at `recordEditPath`, a path under the site's console dashboard. First answer wins; a resolver that throws is skipped. |
 | `registerSitePageEnricher(fn)` | Contributes page-prop slices to every page that renders nodes — published pages, collection routes, designed auth pages and a resolver's own page alike; a resolver's keys win, and `pageData` merges per plugin. Gated screens (password-protected, members-only) enrich behind the gate and deliver the slice with their nodes. The designed 404 body sets `pathUnknown` — it is cached per host, so contribute only what does not depend on a path and never substitute one. Maintenance, lockdown and bandwidth-containment notices are not enriched. **Enricher errors are isolated** — a broken plugin drops its slice, never the page. |
 | `registerRepeatRowReader(sourceId, reader, { pluginId })` (`plugin-manager/repeat-rows`) | Answers the rows a published page repeats an element over: the composition calls `readRepeatRows({ hostId, keys })` with the keys its tree repeats over and renders what comes back, naming no collection itself. Register from your `serverDeclarations` entry, loading the reader with `import()` inside the function, and declare the same source in `plugins.config.json` (`"repeatSource": { "id": … }`, one plugin at most). A declared source with no registered reader is **refused, not emptied**: the app's declarations step runs once more and the render then throws, so a broken boot keeps the last good page instead of emptying every list. A key your reader cannot answer is left out, and that element renders no copies — never its raw `{{item.*}}` template. Each answer is `{ records, model? }`: the rows' value maps in display order, each with its `$id`, and `model.references`, which maps a reference field's id to the key its target rows are answered under — the one thing a `{{item.ref.field}}` hop reads, so answer the target's rows under that key too. The editor's canvas preview is the separate `registerRepeatSource` (`app-utils/repeat-sources`); give that source an `entityKind` naming the entity picker kind its keys are, and the insert-token menu inside a repeat offers `{{item.<field>}}` for each field the picker reports for that entity (`entityFields`). A source whose keys are no entity names its fields with `fields(key)` instead (`{ id, label }[]`), and `offered: false` draws its key field only on an element that already carries one. **Two sources, routed by key (AGL-4212):** a node's `repeatConnection` is looked up as `connection:<value>`, and every such key goes to the plugin declaring `"connectionRepeatSource": { "id": … }` (the marketplace, which answers from the site's [connection records](manifest-and-envs.md#connection-repeat)); every other key goes to the `repeatSource` as before. Each has the declared/registered/refused rule on its own, and with no `connectionRepeatSource` declared a connection repeat renders no copies. |
 | `registerFormRecordTarget({ stamp, write }, { pluginId })` (`plugin-manager/submission-record-target`) | Makes your plugin the place a form's submissions are also filed as records. `stamp(nodes, hostId)` runs on the tree a page ships and marks each form you write for with whatever you will trust when it comes back — the submit route is public, so never trust the body alone; `write({ hostId, orgId, orgBilling, body, fields })` runs after the submission is stored and answers the `routing` note the Inbox shows (where it went, or why not). Register from `serverDeclarations` with the work behind `import()`, and declare `"formRecordTarget": { "id": … }` in `plugins.config.json` (one plugin at most). A declared target that is not registered fails loud: a page with a form throws at render, and a submission is kept with `routing.recordTargetUnavailable`. |
@@ -1102,6 +1103,36 @@ name; a plugin whose members it cannot name registers a detacher
 (`plugin-membership-detach`), which is handed the kind's field. The CRM
 clears its leads and each site's contact facet that way, and Outreach its
 sequences and enrollments.
+
+## Site addresses — `site-path-kinds`
+
+The records a plugin serves at `/{segment}/{slug}` on a published site, declared so
+the site's **Analytics** page can name each visited record. Pageviews are counted per
+address; a page the plugin composes from one template (commerce's `/products/{slug}`)
+would otherwise show only as that template.
+
+```ts
+registerSitePathKind({
+  segment: 'products',          // serves /products/{slug}
+  groupLabel: 'Products',       // the Pages table's grouping
+  noun: 'product',              // "Not a product on this site now"
+  collection: 'products',       // hosts/{hostId}/products
+  slugField: 'slug',            // default
+  titleField: 'name',           // default
+  accepts: (data) => true,      // filter a shared collection by kind
+  editHref: (context, id) => pluginRecordHref('product', context, id),
+})
+```
+
+| API | Semantics |
+| --- | --- |
+| `registerSitePathKind(kind, { pluginId? })` | One segment has one owner: another plugin claiming it throws naming both, and the incumbent keeps serving. A segment is one path segment. |
+| `listSitePathKinds()` | Every declared kind, with its owner. |
+| `registerSiteBuiltInPage({ path, title }, { pluginId? })` / `listSiteBuiltInPages()` | A page the plugin serves at one fixed address (`order-status`), named on the Analytics page as a built-in page. One owner per address. |
+
+Declarative, so the console reads the records itself: one `where(slugField, 'in', …)`
+per thirty VISITED slugs, never the whole collection. Register it from your console
+declarations, where the shell loads it before any page renders.
 
 ## Record addresses — `plugin-record-routes`
 

@@ -29,6 +29,7 @@ import { computeTaxCents, resolveTaxRate, type TaxSettings } from './commerce-ta
 import { storefrontTaxDecision, type StorefrontTaxMode } from './commerce-tax-decision'
 import { allocateCentsByWeight } from './commerce-tax-engine'
 import {
+  cleanWriteIn,
   lineLabelWithModifiers,
   modifierOptionPriceCents,
   resolveLineModifiers,
@@ -364,10 +365,11 @@ export interface QuoteStoreSettings {
  * server prices the line; a free one is its name alone.
  */
 export function quoteModifierOptionLabel(
-  option: Pick<ProductModifierOption, 'name' | 'priceCents' | 'priceCentsByVariant'>,
+  option: Pick<ProductModifierOption, 'name' | 'priceCents' | 'priceCentsByVariant' | 'quoted'>,
   variantId: string | null | undefined,
   money: (cents: number) => string,
 ): string {
+  if (option.quoted === true) return `${option.name} (priced in your quote)`
   const cents = modifierOptionPriceCents(option, variantId)
   return cents ? `${option.name} (+${money(cents)})` : option.name
 }
@@ -770,7 +772,8 @@ function parseLine(raw: unknown, index: number): QuoteLineRequest | string {
     const modifiers = Array.isArray(source['modifiers'])
       ? (source['modifiers'] as unknown[]).slice(0, 200).map((entry) => {
           const pick = (entry ?? {}) as Record<string, unknown>
-          return { groupId: clean(pick['groupId']), optionId: clean(pick['optionId']) }
+          const text = cleanWriteIn(pick['text'])
+          return { groupId: clean(pick['groupId']), optionId: clean(pick['optionId']), ...(text ? { text } : {}) }
         })
       : []
     return {
@@ -919,7 +922,8 @@ export function priceQuoteCatalogLine(
   if (!request.included && !variantHasPrice(variant)) {
     return { ok: false, error: `Set a price for ${product.name} before quoting it.` }
   }
-  const chosen = resolveLineModifiers(product, request.modifiers, variant.id)
+  // A choice priced in the quote rides the line's label; staff price it on a line of its own.
+  const chosen = resolveLineModifiers(product, request.modifiers, variant.id, { allowQuoted: true })
   if (!chosen.ok) return { ok: false, error: chosen.error ?? `Check the choices on ${product.name}.` }
   const variantLabel = lineLabelWithModifiers(variantOptionsLabel(variant.options), chosen.modifiers)
   return {
@@ -978,7 +982,13 @@ export function quoteLineRequestFromLine(line: OrderLineItem): QuoteLineRequest 
     ...(line.variantId ? { variantId: line.variantId } : {}),
     quantity: line.quantity,
     ...(line.modifiers?.length
-      ? { modifiers: line.modifiers.map(({ groupId, optionId }) => ({ groupId, optionId })) }
+      ? {
+          modifiers: line.modifiers.map(({ groupId, optionId, text }) => ({
+            groupId,
+            optionId,
+            ...(text ? { text } : {}),
+          })),
+        }
       : {}),
     ...(line.included ? { included: true } : {}),
     ...(line.description ? { description: line.description } : {}),

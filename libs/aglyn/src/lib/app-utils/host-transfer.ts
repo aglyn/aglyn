@@ -32,6 +32,10 @@ export interface HostTransferHold {
     | 'site-limit'
     | 'sending-domain'
     | 'in-flight'
+    /** A plugin's resource cannot move, e.g. its id is taken in the destination (AGL-4260). */
+    | 'resource-conflict'
+    /** A plugin could not say what moves with the site, so nothing may run on a guess. */
+    | 'resource-unknown'
   message: string
 }
 
@@ -45,9 +49,30 @@ export interface HostTransferPlan {
   toOrgName: string | null
   /** Refusals. The transfer runs only when this is empty. */
   holds: HostTransferHold[]
+  /** What goes with the site, in plain words, for the dialog's "Moves with it" list (AGL-4260). */
+  moves: string[]
   /** What is true after the transfer that a staffer should say out loud. */
   warnings: string[]
   facts: {
+    /** Files in the site's own library (`hosts/{hostId}/media`): they move, ids and addresses intact. */
+    siteMediaMoving: number
+    /**
+     * Files in the OLD organization's library that the site's pages name
+     * (`media:org:{from}/…`). They stay there and keep rendering.
+     */
+    workspaceMediaUsed: Array<{ id: string; name: string }>
+    /** What each plugin moves with the site and leaves behind (datasets, AGL-4260). */
+    siteResources: Array<{
+      pluginId: string
+      noun: readonly [string, string]
+      itemNoun: readonly [string, string]
+      moving: Array<{ id: string; name: string; items: number | null }>
+      staying: Array<{ id: string; name: string; sharedWith: 'sites' | 'all'; pages: string[] }>
+    }>
+    /** The site's import jobs, kept under the old organization as its history. */
+    importJobsStaying: number
+    /** The old organization's live API keys and app connections, which stop reaching the site. */
+    connectionsStaying: number
     /** Media in the old organization's library scoped to this site. */
     mediaStaying: number
     /** Plugin documents the site owns that stay as the old organization's history. */

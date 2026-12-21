@@ -188,6 +188,33 @@ function labelFor(merge) {
   return label
 }
 
+/**
+ * What a promotion merge brings in that production was ALREADY serving.
+ *
+ * `sha^1..sha` is right only while every promotion lands as a merge commit.
+ * v1.48.0 was squashed, so production's history no longer contains main's,
+ * and the next promotion's range reached back through everything v1.48.0 had
+ * shipped: the v1.48.1 entry drafted v1.48.0's eleven changes (AGL-4286).
+ *
+ * The point where the two lines agree is still findable. The newest commit on
+ * the incoming side whose TREE is the tree production served before this merge
+ * holds exactly what was live, however it got there, so everything reachable
+ * from it is excluded. With merge-commit promotions no such commit exists
+ * outside `sha^1`'s own history and this returns nothing.
+ */
+function alreadyServed(sha) {
+  const servedTree = gitQuiet('rev-parse', `${sha}^1^{tree}`)
+  if (!servedTree || !gitQuiet('rev-parse', '--verify', '--quiet', `${sha}^2`)) return []
+  const lines = (gitQuiet('log', '--first-parent', '--format=%H %T', `${sha}^1..${sha}^2`) ?? '')
+    .split('\n')
+    .filter(Boolean)
+  for (const line of lines) {
+    const [commit, tree] = line.split(' ')
+    if (tree === servedTree) return [`^${commit}`]
+  }
+  return []
+}
+
 /** The last `count` promotion merges on production's first-parent line. */
 function recentMerges(ref, count) {
   const separator = String.fromCharCode(1)
@@ -212,10 +239,11 @@ function recentMerges(ref, count) {
     const tags = (gitQuiet('tag', '--points-at', sha) ?? '')
       .split('\n')
       .filter(Boolean)
+    const range = [`${sha}^1..${sha}`, ...alreadyServed(sha)]
     const commits = git(
       'log',
       '--no-merges',
-      `${sha}^1..${sha}`,
+      ...range,
       `--format=%H${separator}%s${separator}%b${record}`,
     )
       .split(record)
@@ -230,7 +258,7 @@ function recentMerges(ref, count) {
     const pullRequests = git(
       'log',
       '--merges',
-      `${sha}^1..${sha}`,
+      ...range,
       `--format=%s${separator}%b${record}`,
     )
       .split(record)

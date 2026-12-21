@@ -69,6 +69,11 @@
 // The leaf module, not the server barrel: specs stage that barrel as a
 // closed world, and the list keys every create stamps (AGL-3321) are
 // nothing they have reason to name.
+import {
+  contentEditStamp,
+  withoutParentPublishStamp,
+  withoutVersionPublishStamp,
+} from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { artifactCreateListKeys } from '@aglyn/aglyn/app-utils/artifact-list-keys'
 import {
   billableScreenIds,
@@ -574,7 +579,8 @@ async function copy(
     const packed = encodeStoredNodes(rebound(doc['nodes']))
     if (packed) doc['nodes'] = Buffer.from(packed)
     tx.create(collectionRef.doc(id), {
-      ...doc,
+      // A copy has not been published by anyone yet.
+      ...withoutParentPublishStamp(doc),
       ...(recipe.stamps ?? {}),
       // The keys the copy's list finds it by (AGL-3321), from the copy's own
       // name and stamps — see `artifactCreateListKeys`.
@@ -591,20 +597,20 @@ async function copy(
         : {}),
       ...(versionData && versionId ? { versionId } : {}),
       createdAt: Timestamp.now(),
-      updatedAt: Timestamp.now(),
       createdBy: uid,
+      ...contentEditStamp({ uid }, Timestamp.now()),
     })
     if (versionData && versionId && recipe.versionParentField) {
       const versionNodes = encodeStoredNodes(rebound(versionData['nodes']))
       tx.create(collectionRef.doc(id).collection('versions').doc(versionId), {
-        ...versionData,
+        ...withoutVersionPublishStamp(versionData),
         ...(versionNodes ? { nodes: Buffer.from(versionNodes) } : {}),
         [recipe.versionParentField]: id,
         hostId,
         displayName: duplicateVersionNote(sourceName, sourceVersionNumber),
         createdAt: Timestamp.now(),
-        updatedAt: Timestamp.now(),
         createdBy: uid,
+        ...contentEditStamp({ uid }, Timestamp.now()),
       })
     }
     return {

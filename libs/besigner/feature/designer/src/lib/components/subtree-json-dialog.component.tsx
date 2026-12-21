@@ -94,11 +94,35 @@ const withRootIdentity = (
   value: unknown,
   node: Aglyn.NodeSchema<any>,
 ): NestedNode => {
-  const parsed = structuredClone(value) as NestedNode
+  // A JSON copy: the value is JSON (the editor's, or a conversion's).
+  const parsed = JSON.parse(JSON.stringify(value)) as NestedNode
   // The root keeps its identity — the parent's child list references it.
   parsed.$id = node.$id
   parsed['parentId'] = node.parentId
   return parsed
+}
+
+/**
+ * Put `value` (a nested subtree) in place of `node` and its children, as one
+ * undoable step: the root keeps its id and its place in the parent, missing
+ * ids are minted. Shared by Edit JSON and the element menu's "Convert to
+ * elements".
+ */
+export function replaceSubtree(node: Aglyn.NodeSchema<any>, value: unknown): void {
+  const parsed = withRootIdentity(value, node)
+  mintMissingIds(parsed)
+
+  // Full-map rebuild: drop the old subtree's descendants, splice in the
+  // new flat nodes, and apply as one undoable replacement.
+  const map = {
+    ...(toJS(canvas.toJSON().nodes) as Record<string, Aglyn.NodeSchema<any>>),
+  }
+  for (const staleId of collectSubtreeIds(map, node.$id)) {
+    delete map[staleId]
+  }
+  const flat = (canvas.constructor as any).denormalizeNodes([parsed], node.parentId!, {})
+  Object.assign(map, flat)
+  canvas.applyNodes(map as any)
 }
 
 /**
@@ -127,27 +151,7 @@ export function SubtreeJsonDialog(props: SubtreeJsonDialogProps) {
   const handleSave = useCallback(
     (_event: unknown, value: unknown) => {
       if (!node) return
-      const parsed = withRootIdentity(value, node)
-      mintMissingIds(parsed)
-
-      // Full-map rebuild: drop the old subtree's descendants, splice in the
-      // new flat nodes, and apply as one undoable replacement.
-      const map = {
-        ...(toJS(canvas.toJSON().nodes) as Record<
-          string,
-          Aglyn.NodeSchema<any>
-        >),
-      }
-      for (const staleId of collectSubtreeIds(map, node.$id)) {
-        delete map[staleId]
-      }
-      const flat = (canvas.constructor as any).denormalizeNodes(
-        [parsed],
-        node.parentId!,
-        {},
-      )
-      Object.assign(map, flat)
-      canvas.applyNodes(map as any)
+      replaceSubtree(node, value)
     },
     [node],
   )

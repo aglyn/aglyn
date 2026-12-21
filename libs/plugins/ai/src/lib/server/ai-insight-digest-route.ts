@@ -45,11 +45,12 @@ import {
  * The weekly insights' scheduled route (AGL-2915):
  * `POST /api/admin/ai-insights-digest`.
  *
- * Cloud Scheduler calls it at 06:00 and 14:00 UTC through
+ * Cloud Scheduler calls it every hour (AGL-4308) through
  * `consoleAiInsightsDigest` in `cloud/functions`, on the console's
- * `CRON_SECRET`: 501 while the secret is unset, 401 without it. Monday's
- * first run makes the week's digests, which the AI jobs beat then writes, and
- * every run after it delivers what is written — see `ai-insight-digest.ts`.
+ * `CRON_SECRET`: 501 while the secret is unset, 401 without it. Monday from
+ * 06:00 UTC makes the week's digests, which the AI jobs beat then writes, and
+ * every run delivers what is written to the people whose own hour has come —
+ * see `ai-insight-digest.ts`.
  * `/api/admin/` is the path because the console's edge lets the cron secret's
  * header through there. It stamps `ai-insights-digest` for
  * `/api/health/crons` on every authorized call.

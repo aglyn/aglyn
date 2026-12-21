@@ -515,7 +515,9 @@ struct SiteOverview: View {
           Label("You are working on this site", systemImage: "checkmark.circle.fill")
             .foregroundStyle(AglynColor.info)
         }
-        if let domain, let url = URL(string: "https://\(domain)/") {
+        if domain != nil,
+          let url = SiteLiveURL.home(subdomain: subdomain, cname: custom, consoleOrigin: context.api.origin)
+        {
           Button {
             // In preview or maintenance the site is entered as the team (the console's `SiteVisitButton`, AGL-4086).
             let (team, api, open) = (SiteVisit.entersAsTeam(doc.data), context.api, openURL)
@@ -598,6 +600,10 @@ struct CreateSiteSheet: View {
   /// "Start in preview" (AGL-4086): only the team sees the site until it is made public. Off for a starter site, as the
   /// console's default (`sitePreviewStartsOn`).
   @State private var startInPreview = sitePreviewStartsOn("starter")
+  /// The plugins' questions (AGL-4061): each widget's answer, by its plugin, sent with the create. None is required.
+  @State private var answers: [String: JSONValue] = [:]
+  /// An answer that cannot be saved as it stands, by plugin: the create is refused with its sentence (AGL-4061).
+  @State private var answerProblems: [String: String] = [:]
 
   private var usingStarters: Bool { startersOffered == true && pickerShown != false }
 
@@ -736,6 +742,7 @@ struct CreateSiteSheet: View {
       }
     } below: {
       brandSection
+      if !context.slotWidgets(CreateQuestionsZone.slot).isEmpty { questionsSection }
       if usingStarters {
         starterSection
       } else if startersOffered == false || pickerShown == false {
@@ -750,8 +757,13 @@ struct CreateSiteSheet: View {
 
   /// What the pick needs next, held at the foot of the sheet so it is beside whichever row was tapped, however long the list.
   private func pickNote(_ note: SiteStarterPickNote) -> some View {
-    AglynNotice(
-      note.message, tone: note.webAction == nil ? .success : .info, actionTitle: note.webAction, action: note.webAction.map { _ in leaveForTheWeb })
+    VStack(alignment: .leading, spacing: AglynSpace.one) {
+      AglynNotice(
+        note.message, tone: note.webAction == nil && !note.storeLine ? .success : .info, actionTitle: note.webAction,
+        action: note.webAction.map { _ in leaveForTheWeb })
+      // A store build's paid pick: the one store line (the owner's decision of 2026-11-19).
+      if note.storeLine { AglynStoreBillingLine() }
+    }
       .padding(AglynSpace.two)
       .background(AglynColor.paper)
       .overlay(alignment: .top) { Divider() }
@@ -796,6 +808,19 @@ struct CreateSiteSheet: View {
         .textCase(nil).accessibilityAddTraits(.isHeader)
     } footer: {
       Text(SiteBrandFiles.hint)
+    }
+  }
+
+  /// The console's `hostCreateQuestions` zone (AGL-4061): one question per plugin that asks one, each answer optional.
+  private var questionsSection: some View {
+    Section {
+      SlotWidgets(context: context, slot: CreateQuestionsZone.slot)
+        .environment(
+          \.createQuestionsZone,
+          CreateQuestionsZone(
+            orgID: orgID, disabled: runner.busy,
+            answer: { pluginID, value in answers[pluginID] = value },
+            problem: { pluginID, problem in answerProblems[pluginID] = problem }))
     }
   }
 
@@ -874,7 +899,9 @@ struct CreateSiteSheet: View {
 
   /// Why Create site is off, in the console's words (`CreateHostDialog`), until a pick it can create from.
   private var starterStillNeeded: String? {
-    switch (siteStarterPickBlock(pick), starterMode) {
+    // A store build (the owner's decision of 2026-11-19) does not ask anyone to buy the starter.
+    if siteStarterPickBlock(pick) == .purchase, !StoreBilling.buying { return "This starter is paid, so a site cannot be created from it here." }
+    return switch (siteStarterPickBlock(pick), starterMode) {
     case (.some(.none), .base): "Choose a starter to create your site."
     case (.some(.none), .ai): "Choose an AI starter to continue."
     case (.some(.purchase), .base): "Buy this starter to create your site from it."
@@ -911,9 +938,16 @@ struct CreateSiteSheet: View {
       guard let style else { return }
       start = .style(style)
     }
-    let (name, subdomain, files, preview) = (name, subdomain, brandFiles, startInPreview)
+    // A question answered in a way that cannot be saved: said, rather than the site made without the answer given.
+    if let problem = answerProblems.values.sorted().first {
+      runner.error = problem
+      return
+    }
+    let (name, subdomain, files, preview, answers) = (name, subdomain, brandFiles, startInPreview, answers)
     runner.run {
-      switch try await createSite(context.api, orgID: orgID, name: name, subdomain: subdomain, start: start, preview: preview) {
+      switch try await createSite(
+        context.api, orgID: orgID, name: name, subdomain: subdomain, start: start, preview: preview, answers: answers)
+      {
       case .created(let hostID, _):
         // The logo, dark logo and favicon go in now the site has a library. A file that does not make it never costs
         // the site: it is said once, here, before the site opens.
@@ -942,13 +976,16 @@ enum CreateSiteBlock: Equatable {
   case role
   case limit(Int)
 
-  var message: String {
+  var message: String { message(buying: StoreBilling.buying) }
+
+  /// A store build (the owner's decision of 2026-11-19) does not send the reader to Billing to buy more sites.
+  func message(buying: Bool) -> String {
     switch self {
     case .role:
       permissionRefusalText(ContractValues.shared.orgRoleGrants, key: "hosts.create")
     case .limit(let limit):
-      "Your plan includes \(limit == 1 ? "one site" : "\(limit) sites"), and this workspace is using all of them. "
-        + "Upgrade or add extra sites from Billing."
+      "Your plan includes \(limit == 1 ? "one site" : "\(limit) sites"), and this workspace is using all of them."
+        + (buying ? " Upgrade or add extra sites from Billing." : "")
     }
   }
 }

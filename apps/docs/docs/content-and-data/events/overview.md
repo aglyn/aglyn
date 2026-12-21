@@ -30,6 +30,10 @@ Until it's enabled the Events page explains the add-on, and the Event List eleme
 renders nothing on your site.
 :::
 
+A month and week calendar, categories, repeating events and tickets are part of the
+new events calendar. **The new events calendar is rolling out**, so your workspace may
+not have it yet; see [Calendar, categories and repeating events](./calendar.md).
+
 ## Manage events
 
 The console **Events** page lists your site's events, newest start first. It has no
@@ -138,7 +142,10 @@ category) — drop it on any page in the Besigner and set:
 - **Show** — *Upcoming* (default) or *Past events*.
 - **Max items** — how many to render (default 10).
 
-Upcoming lists the next events by start time; past lists the most recent first. The
+Upcoming lists the next events by start time, with an event that is under way first;
+past lists the most recent first. A [repeating event](calendar.md#repeating-events) is
+listed once, on its next date (or, under *Past events*, the last date it has finished),
+so a weekly practice stays on the list until its last week. The
 list is served through the public events API and cached briefly at the CDN, so a newly
 published event can take about a minute to appear.
 

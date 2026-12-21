@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { createHash } from 'node:crypto'
 import {
   claimAttempt,
   isCustomPricedPlan,
@@ -26,9 +27,8 @@ import {
   type OrgPlan,
 } from '@aglyn/aglyn/server'
 // By its own module, not the server barrel route specs stub with a partial
-// object: a retired plan (pricing v4) is refused by name.
+// object.
 import {
-  isRetiredPlan,
   PLAN_LABELS,
 } from '@aglyn/aglyn/app-utils/plan-entitlements'
 import {
@@ -41,10 +41,22 @@ import {
   resolveOrgMembership,
 } from '@aglyn/tenant-data-admin'
 import {
+  COMMITMENT_DEFAULT_MESSAGE,
+  commitmentOfferedTo,
+} from '../../../../utils/server/subscription-commitment'
+import {
   INTERNAL_TRAFFIC_PARAM,
   INTERNAL_TRAFFIC_VALUE,
 } from '../../../../utils/internal-traffic'
 import { configuredPriceFault } from '../../../../utils/stripe-price-fault'
+import {
+  COMMITMENT_MONTHS,
+  COMMITMENT_TERMS_VERSION,
+  billingTermInterval,
+  commitmentDefaultOutstanding,
+  parseBillingTerm,
+  type BillingTerm,
+} from '@aglyn/aglyn/app-utils/billing-term'
 import {
   ADDON_KINDS,
   addonMaxForPlan,
@@ -52,6 +64,7 @@ import {
   addonPriceId,
   addonUnitUsd,
   meteredPriceId,
+  planPriceIdForTerm,
   type AddonKind,
 } from '@aglyn/tenant-data-admin/server/billing-addons'
 import {
@@ -60,6 +73,31 @@ import {
   type BundleAddons,
 } from '@aglyn/aglyn/app-utils/bundle-intent'
 import { invalidIdTokenResponse } from '../../_lib/invalid-id-token-response'
+import {
+  attachBuildFeeInvoice,
+  buildFeeLineParams,
+  buildFeeProduct,
+  resolveDueBuildFee,
+  type DueBuildFee,
+} from '@aglyn/tenant-data-admin/server/build-fees'
+import {
+  BUILD_FEE_METADATA,
+  buildFeeSourceKey,
+} from '@aglyn/aglyn/app-utils/build-fee'
+import {
+  CREDIT_CARD_FEE,
+  creditCardFeeCents,
+  creditCardFeeIsOn,
+  creditCardFeePercent,
+  creditCardFeeRateCap,
+} from '@aglyn/aglyn/app-utils/credit-card-fee'
+import {
+  creditCardFeeLineParams,
+  creditCardFeeProduct,
+  payInvoiceWithCardSurcharge,
+  payerMayOweCreditCardFee,
+  readCreditCardFeePayer,
+} from '@aglyn/tenant-data-admin/server/credit-card-fee'
 import {
   describeDiscountFullUse,
   orgDiscountFullUse,
@@ -80,10 +118,10 @@ import {
 
 /**
  * The plans checkout sells, by price (pricing v4, AGL-4126): Starter and Pro.
- * Business, Scale, Advanced and Agency are retired and never sold again, so
- * their `STRIPE_PRICE_*` env (and the per-plan add-on env beside it, which
- * `billing-addons.ts` derives from `SELF_SERVE_PLANS`) is no longer read; a
- * request naming one finds no price and is refused.
+ * The plans v4 retired were removed outright (AGL-4245), so their
+ * `STRIPE_PRICE_*` env (and the per-plan add-on env beside it, which
+ * `billing-addons.ts` derives from `SELF_SERVE_PLANS`) is not read; a request
+ * naming one finds no price.
  */
 const PRICE_ENV: Record<string, string | undefined> = {
   starter: process.env.STRIPE_PRICE_STARTER,
@@ -206,13 +244,14 @@ function promotionCodeFullUseMetadata(
   interval: 'month' | 'year',
   addons: BundleAddons,
   promo: ResolvedPromotionCode,
+  billingTerm: BillingTerm = interval,
 ): Record<string, string> {
   if (!promo.id) return {}
   try {
     const assessed = orgDiscountFullUse(
       {
         plan,
-        subscription: { status: 'active', interval },
+        subscription: { status: 'active', interval, billingTerm },
         seatAddons: { ...addons },
       } as never,
       {
@@ -263,6 +302,208 @@ function requestedAddons(body: any): {
   return { addons, dropped: parsed.dropped }
 }
 
+/** The metadata key that records what a checkout subscription was created to sell. */
+const CHECKOUT_FINGERPRINT_KEY = 'checkout_fingerprint'
+
+/**
+ * What a subscription create would sell, as one short value: its items and
+ * quantities, its promotion code and its one-time build fee line.
+ *
+ * Read off the create's own params rather than rebuilt from the request, so
+ * it changes exactly when the subscription Stripe would make changes, and a
+ * new kind of line is covered without anyone remembering to add it here.
+ */
+function checkoutFingerprint(subParams: URLSearchParams): string {
+  const selling = [...subParams.entries()]
+    .filter(([key]) =>
+      key.startsWith('items[') ||
+      key.startsWith('discounts[') ||
+      key.startsWith('add_invoice_items['),
+    )
+    .map(([key, value]) => `${key}=${value}`)
+    .sort()
+    .join('&')
+  return createHash('sha256').update(selling).digest('hex').slice(0, 32)
+}
+
+/**
+ * A subscription create's params as an `invoices/upcoming` query: the same
+ * customer, items, discounts and one-time lines, so a figure read off the
+ * preview is a figure of the invoice the create will make.
+ */
+function previewParamsFor(subParams: URLSearchParams): URLSearchParams {
+  const preview = new URLSearchParams()
+  for (const [key, value] of subParams.entries()) {
+    if (key === 'customer' || key === 'automatic_tax[enabled]' || key.startsWith('discounts[')) {
+      preview.append(key, value)
+    } else if (key.startsWith('items[')) {
+      preview.append(`subscription_details[items]${key.slice('items'.length)}`, value)
+    } else if (key.startsWith('add_invoice_items[')) {
+      preview.append(`invoice_items${key.slice('add_invoice_items'.length)}`, value)
+    }
+  }
+  return preview
+}
+
+/** The next free index of a `prefix[n]` list in `params`. */
+function nextListIndex(params: URLSearchParams, prefix: string): number {
+  let next = 0
+  for (const key of params.keys()) {
+    if (!key.startsWith(`${prefix}[`)) continue
+    const index = Number(key.slice(prefix.length + 1, key.indexOf(']', prefix.length)))
+    if (Number.isInteger(index) && index >= next) next = index + 1
+  }
+  return next
+}
+
+/** `invoices/upcoming` for `params`, or null when Stripe refuses. */
+async function fetchUpcomingInvoice(secretKey: string, params: URLSearchParams): Promise<any | null> {
+  const response = await fetch(`https://api.stripe.com/v1/invoices/upcoming?${params.toString()}`, {
+    headers: { Authorization: `Bearer ${secretKey}`, 'Stripe-Version': STRIPE_API_VERSION },
+  })
+  const invoice = await response.json()
+  if (!response.ok) {
+    console.error('[billing/checkout] preview failed', invoice?.error?.code)
+    return null
+  }
+  return invoice
+}
+
+/**
+ * The credit card fee the first invoice carries, or null for none: the fee
+ * is off, the method is not a credit card, the address rules it out, or the
+ * figures could not be read (a fee is never charged on a guess).
+ *
+ * `invoice` is the first invoice WITHOUT the fee, read only once the payer
+ * is known to owe one, so a bank or debit payer costs no extra Stripe call.
+ */
+async function firstInvoiceCardFee(
+  secretKey: string,
+  paymentMethodId: string | null,
+  customer: unknown,
+  invoice: () => Promise<any | null>,
+): Promise<{ amountCents: number; productId: string; percent: number } | null> {
+  if (!creditCardFeeIsOn()) return null
+  const payer = await readCreditCardFeePayer(paymentMethodId, customer, { secretKey })
+  if (!payerMayOweCreditCardFee(payer) || creditCardFeeRateCap(payer.country, payer.state) <= 0) return null
+  const product = await creditCardFeeProduct({ secretKey })
+  if ('error' in product) {
+    console.error('[billing/checkout] credit card fee product unavailable', product.error)
+    return null
+  }
+  const figures = await invoice()
+  if (!figures) return null
+  const base = Number(figures.total_excluding_tax ?? figures.subtotal ?? 0)
+  const amountCents = creditCardFeeCents({ amountCents: base, ...payer })
+  return amountCents > 0
+    ? { amountCents, productId: product.productId, percent: creditCardFeePercent(amountCents, base) }
+    : null
+}
+
+/** The PaymentIntent states a new payment method can still be confirmed from. */
+const RETRYABLE_INTENT_STATUSES = new Set([
+  'requires_payment_method',
+  'requires_confirmation',
+  'requires_action',
+])
+
+/**
+ * What to do with the subscriptions an earlier checkout left `incomplete`.
+ *
+ * - `reuse`: one of them sells exactly what this request sells, and its first
+ *   invoice can still be paid. Pay that invoice instead of making another.
+ * - `create`: nothing to reuse. Create as before; any leftover that sells
+ *   something else has been cancelled.
+ * - `busy`: a leftover's first payment is still processing (a bank debit). A
+ *   new subscription now could charge the customer twice.
+ */
+type LeftoverOutcome =
+  | { kind: 'reuse'; subscription: any }
+  | { kind: 'create' }
+  | { kind: 'busy' }
+
+/**
+ * Settle the `incomplete` subscriptions a declined or abandoned checkout left
+ * on this customer, before this one creates anything.
+ *
+ * WHY: `payment_behavior: default_incomplete` FINALIZES the first invoice
+ * when the subscription is created, before any card is charged, and Stripe
+ * Tax bills its fee on every finalized invoice, paid or not. A declined card
+ * left that subscription and invoice behind; the Billing page asks for
+ * another card, and the next click ran this route again and created a SECOND
+ * subscription and invoice. The tax fee was paid on both, and the first sat
+ * `incomplete` until Stripe expired it 23 hours later. Paying the invoice
+ * that already exists is what a retry is.
+ *
+ * Only a leftover stamped with THIS checkout's fingerprint is reused, so a
+ * customer who changed plan, add-ons, code or fee between attempts gets what
+ * they chose now, never what they chose before. A leftover without the stamp
+ * predates it and is cancelled like any other mismatch.
+ *
+ * A lookup Stripe refuses is not a reason to refuse the purchase: the answer
+ * is `create`, which is exactly what this route did before.
+ */
+async function settleLeftoverSubscriptions(options: {
+  secretKey: string
+  customerId: string
+  orgId: string
+  fingerprint: string
+  stripeVersion: string
+  idempotencyKey: string | null
+}): Promise<LeftoverOutcome> {
+  const { secretKey, customerId, orgId, fingerprint, stripeVersion, idempotencyKey } = options
+  const query = new URLSearchParams({
+    customer: customerId,
+    status: 'incomplete',
+    limit: '10',
+    'expand[]': 'data.latest_invoice.payment_intent',
+  })
+  const listed = await fetch(`https://api.stripe.com/v1/subscriptions?${query.toString()}`, {
+    headers: { Authorization: `Bearer ${secretKey}`, 'Stripe-Version': stripeVersion },
+  })
+  const page = await listed.json().catch(() => null)
+  if (!listed.ok || !Array.isArray(page?.data)) {
+    console.warn('[billing/checkout] incomplete subscription lookup failed', page?.error?.code)
+    return { kind: 'create' }
+  }
+  // The customer is this workspace's, but a subscription another org's
+  // metadata names is not this checkout's to touch.
+  const leftovers = (page.data as any[]).filter(
+    (sub) => sub?.status === 'incomplete' && (!sub?.metadata?.orgId || sub.metadata.orgId === orgId),
+  )
+  const intentStatus = (sub: any) => String(sub?.latest_invoice?.payment_intent?.status ?? '')
+  const reusable = leftovers.find(
+    (sub) =>
+      sub?.metadata?.[CHECKOUT_FINGERPRINT_KEY] === fingerprint &&
+      sub?.latest_invoice?.status === 'open' &&
+      RETRYABLE_INTENT_STATUSES.has(intentStatus(sub)),
+  )
+  if (leftovers.some((sub) => sub !== reusable && intentStatus(sub) === 'processing')) {
+    return { kind: 'busy' }
+  }
+  for (const sub of leftovers) {
+    if (sub === reusable) continue
+    const cancelled = await fetch(
+      `https://api.stripe.com/v1/subscriptions/${encodeURIComponent(String(sub.id))}`,
+      {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+          'Stripe-Version': stripeVersion,
+          ...(idempotencyKey ? { 'Idempotency-Key': `${idempotencyKey}-cancel-${sub.id}` } : {}),
+        },
+      },
+    )
+    if (!cancelled.ok) {
+      // Left to Stripe's own 23-hour expiry rather than blocking a purchase
+      // the customer can make right now.
+      const body = await cancelled.json().catch(() => null)
+      console.warn('[billing/checkout] leftover subscription not cancelled', sub.id, body?.error?.code)
+    }
+  }
+  return reusable ? { kind: 'reuse', subscription: reusable } : { kind: 'create' }
+}
+
 /**
  * Creates a Stripe Checkout session for a plan upgrade. Uses Stripe's REST
  * API directly (no SDK dependency); degrades to 501 when Stripe isn't
@@ -286,20 +527,6 @@ async function handler(request: Request): Promise<Response> {
   if (isCustomPricedPlan(plan as OrgPlan)) {
     return Response.json(
       { error: `${PLAN_LABELS.enterprise} is custom-priced — contact sales.` },
-      { status: 400 },
-    )
-  }
-  // A retired plan (pricing v4, AGL-4126) is refused for what it is, for the
-  // reason Enterprise is above: it has no price any more, and falling through
-  // would answer the "billing is not configured" 501.
-  if (isRetiredPlan(plan)) {
-    return Response.json(
-      {
-        error:
-          `${PLAN_LABELS[plan as OrgPlan]} is no longer offered — choose ` +
-          `${PLAN_LABELS.starter} or ${PLAN_LABELS.pro}.`,
-        code: 'plan_retired',
-      },
       { status: 400 },
     )
   }
@@ -332,10 +559,48 @@ async function handler(request: Request): Promise<Response> {
       { status: 400 },
     )
   }
-  // Billing interval (AGL-269): 'year' maps to the *_YEARLY price ids.
-  const interval = body?.interval === 'year' ? 'year' : 'month'
+  // Billing term (AGL-269, AGL-4286): `year` maps to the *_YEARLY price ids,
+  // `yearMonthly` to the *_YEARLY_MONTHLY ones (the yearly rate, charged
+  // monthly on a 12-month commitment). `interval` is how often Stripe
+  // charges, which is what every add-on and the metered item recur on.
+  const billingTerm: BillingTerm = parseBillingTerm(body?.interval) ?? 'month'
+  const interval = billingTermInterval(billingTerm)
   const priceId =
-    interval === 'year' ? YEARLY_PRICE_ENV[plan] : PRICE_ENV[plan]
+    billingTerm === 'yearMonthly'
+      ? planPriceIdForTerm(plan as OrgPlan, 'yearMonthly')
+      : interval === 'year'
+        ? YEARLY_PRICE_ENV[plan]
+        : PRICE_ENV[plan]
+  if (secretKey && !priceId && billingTerm === 'yearMonthly') {
+    return Response.json(
+      {
+        error:
+          'Billing is not configured for yearly plans paid monthly: ' +
+          `STRIPE_PRICE_${plan.toUpperCase()}_YEARLY_MONTHLY is unset.`,
+        code: 'commitment_price_unset',
+      },
+      { status: 501 },
+    )
+  }
+  // The customer agrees to twelve monthly payments before a commitment is
+  // sold (AGL-4286). The page shows the sentence and a checkbox; a request
+  // without the acceptance is refused here, so no other caller can start a
+  // commitment nobody agreed to. A preview charges nothing and needs none.
+  if (
+    billingTerm === 'yearMonthly' &&
+    body?.action !== 'preview' &&
+    body?.commitmentAccepted !== true
+  ) {
+    return Response.json(
+      {
+        error:
+          `This plan is a ${COMMITMENT_MONTHS}-month commitment paid monthly. ` +
+          'Confirm that you agree to it to continue.',
+        code: 'commitment_not_accepted',
+      },
+      { status: 400 },
+    )
+  }
   if (!secretKey || !priceId) {
     return Response.json({
       error:
@@ -504,6 +769,15 @@ async function handler(request: Request): Promise<Response> {
     ) {
       return Response.json({ error: 'billing.manage required' }, { status: 403 })
     }
+    // Release gate (AGL-4286): a yearly plan paid monthly is sold only to a
+    // workspace the flag is on for, the same audience Billing shows the
+    // option to (staff included). 404, as for any released-off feature.
+    if (
+      billingTerm === 'yearMonthly' &&
+      !(await commitmentOfferedTo(orgId, decoded['staff'] === true))
+    ) {
+      return Response.json({ error: 'Not available' }, { status: 404 })
+    }
 
     // The org's commercial record, read ONCE and used for two decisions
     // (AGL-941, AGL-1697): whether it may open a checkout at all, and which
@@ -513,6 +787,18 @@ async function handler(request: Request): Promise<Response> {
     // subscribe, and only that.
     const billing = await readOrgBilling(orgId)
     const existingCustomerId = billing.stripeCustomerId as string | undefined
+    // A commitment that ended early for non-payment is not started again by
+    // the customer while its term is still running (AGL-4286). Staff can.
+    if (
+      billingTerm === 'yearMonthly' &&
+      decoded['staff'] !== true &&
+      commitmentDefaultOutstanding(billing.subscription, Date.now())
+    ) {
+      return Response.json(
+        { error: COMMITMENT_DEFAULT_MESSAGE, code: 'commitment_default_outstanding' },
+        { status: 409 },
+      )
+    }
 
     // One workspace, one subscription (AGL-1697). This route opens a
     // `mode: subscription` session and never asked whether the org already
@@ -551,6 +837,49 @@ async function handler(request: Request): Promise<Response> {
         },
         { status: 409 },
       )
+    }
+
+    // ── The website build fee (AGL-4244) ──
+    //
+    // A one-time fee staff set on the upgrade proposal or on the bundle link
+    // the owner opened, read from Firestore and never from this request: the
+    // body names at most WHICH link, and a link for another workspace or one
+    // already paid names no fee. Charged once, on the first invoice of the
+    // subscription this route makes, priced against a product whose tax code
+    // is checked, so Stripe Tax adds sales tax on top exactly as it does for
+    // the plan. Resolved here, above the preview, so the quote, the confirm
+    // and the charge all carry the same fee.
+    const firestore = firebaseAdmin.app().firestore()
+    const dueBuildFee: DueBuildFee | null = await resolveDueBuildFee(
+      firestore,
+      {
+        orgId,
+        bundleLinkId: typeof body?.bundleLinkId === 'string' ? body.bundleLinkId : null,
+      },
+      { secretKey },
+    )
+    const buildFeeLine = dueBuildFee
+      ? { amountCents: dueBuildFee.fee.amountCents, label: dueBuildFee.fee.label }
+      : null
+    // On every answer only when there is a fee, so a quote without one reads
+    // exactly as it did before.
+    const buildFeeAnswer = buildFeeLine ? { buildFee: buildFeeLine } : {}
+    let buildFeeProductId: string | null = null
+    if (dueBuildFee) {
+      const product = await buildFeeProduct({ secretKey })
+      if ('error' in product) {
+        console.error('[billing/checkout] build fee product unavailable', product.error)
+        return Response.json(
+          {
+            error:
+              'The website build fee cannot be priced just now, so nothing has been ' +
+              'charged. Try again in a moment.',
+            code: 'build_fee_unpriced',
+          },
+          { status: 502 },
+        )
+      }
+      buildFeeProductId = product.ok ? product.productId : null
     }
 
     // ── The purchase, built out of the pieces the customer already has ──
@@ -625,7 +954,7 @@ async function handler(request: Request): Promise<Response> {
         : {}
       if (!existingCustomerId) {
         return Response.json(
-          { needsBillingDetails: true, ...promotionTerms },
+          { needsBillingDetails: true, ...promotionTerms, ...buildFeeAnswer },
           { status: 200 },
         )
       }
@@ -648,7 +977,7 @@ async function handler(request: Request): Promise<Response> {
       const quoteCustomerRecord = await quoteCustomer.json()
       if (!quoteCustomerRecord?.address?.country) {
         return Response.json(
-          { needsBillingAddress: true, ...promotionTerms },
+          { needsBillingAddress: true, ...promotionTerms, ...buildFeeAnswer },
           { status: 200 },
         )
       }
@@ -675,26 +1004,66 @@ async function handler(request: Request): Promise<Response> {
         preview.set(`subscription_details[items][${at}][quantity]`, String(line.quantity))
       }
       if (promo.id) preview.set('discounts[0][promotion_code]', promo.id)
-      const upcoming = await fetch(
-        `https://api.stripe.com/v1/invoices/upcoming?${preview.toString()}`,
-        {
-          headers: {
-            Authorization: `Bearer ${secretKey}`,
-            'Stripe-Version': STRIPE_API_VERSION,
-          },
-        },
-      )
-      const invoice = await upcoming.json()
-      if (!upcoming.ok) {
-        console.error('[billing/checkout] preview failed', invoice?.error?.code)
+      // The build fee on the same quote (AGL-4244), as the one-time line the
+      // first invoice will carry, so the total shown is the total charged.
+      if (dueBuildFee && buildFeeProductId) {
+        for (const [key, value] of Object.entries(
+          buildFeeLineParams('invoice_items[0]', dueBuildFee.fee, buildFeeProductId),
+        )) {
+          preview.set(key, value)
+        }
+      }
+      let invoice = await fetchUpcomingInvoice(secretKey, preview)
+      if (!invoice) {
         return Response.json(
           { error: 'We could not price that plan just now.' },
           { status: 502 },
         )
       }
+      // The credit card fee, quoted BEFORE the purchase on the same figures
+      // the purchase reads, as its own line inside the total. The networks
+      // require it shown before payment, with a way to pay otherwise.
+      const quotedPaymentMethod =
+        typeof quoteCustomerRecord?.invoice_settings?.default_payment_method === 'string'
+          ? quoteCustomerRecord.invoice_settings.default_payment_method
+          : (quoteCustomerRecord?.invoice_settings?.default_payment_method?.id ?? null)
+      const quotedCardFee = await firstInvoiceCardFee(
+        secretKey,
+        quotedPaymentMethod,
+        quoteCustomerRecord,
+        async () => invoice,
+      )
+      if (quotedCardFee) {
+        for (const [key, value] of Object.entries(
+          creditCardFeeLineParams(
+            `invoice_items[${nextListIndex(preview, 'invoice_items')}]`,
+            quotedCardFee.amountCents,
+            quotedCardFee.productId,
+          ),
+        )) {
+          preview.set(key, value)
+        }
+        const withFee = await fetchUpcomingInvoice(secretKey, preview)
+        if (!withFee) {
+          return Response.json(
+            { error: 'We could not price that plan just now.' },
+            { status: 502 },
+          )
+        }
+        invoice = withFee
+      }
       return Response.json(
         {
           preview: describeInvoiceAmounts(invoice),
+          ...(quotedCardFee
+            ? {
+                creditCardFee: {
+                  amountCents: quotedCardFee.amountCents,
+                  label: `${CREDIT_CARD_FEE.label} (${quotedCardFee.percent}%)`,
+                  percent: quotedCardFee.percent,
+                },
+              }
+            : {}),
           // Never read anywhere before this. `exempt` and `reverse` are why a
           // legitimately zero tax is zero, and without them the customer who
           // is specifically checking cannot tell it from a bug.
@@ -720,6 +1089,9 @@ async function handler(request: Request): Promise<Response> {
           // Whether the code reaches the plan's base price alone (AGL-4159),
           // so the card can say add-ons and usage still bill.
           promotionCodeBasePriceOnly: promo.id ? Boolean(promo.limitedToProducts) : null,
+          // The build fee inside the figures above (AGL-4244), so the card
+          // can show it as its own line, "one time".
+          ...buildFeeAnswer,
         },
         { status: 200 },
       )
@@ -855,6 +1227,17 @@ async function handler(request: Request): Promise<Response> {
       'metadata[actorEmail]': decoded.email ?? '',
       'metadata[actorAction]': 'subscribe',
     })
+    // The commitment and who agreed to it (AGL-4286), on the object the
+    // charges come from: it is what a payment dispute is answered with, and
+    // the webhook mirrors it to the org. `commitmentStartedAt` is stamped by
+    // the webhook from the subscription's own start, not from this clock.
+    if (billingTerm === 'yearMonthly') {
+      subParams.set('metadata[billingTerm]', 'yearMonthly')
+      subParams.set('metadata[commitmentMonths]', String(COMMITMENT_MONTHS))
+      subParams.set('metadata[commitmentAcceptedAt]', new Date().toISOString())
+      subParams.set('metadata[commitmentAcceptedBy]', decoded.uid)
+      subParams.set('metadata[commitmentTermsVersion]', COMMITMENT_TERMS_VERSION)
+    }
     // The SAME metered item the session attached, resolved the same way, so
     // the interval-matching rule (AGL-1340) holds identically: Stripe rejects
     // mixed `recurring.interval` on one subscription, and each interval has
@@ -918,6 +1301,19 @@ async function handler(request: Request): Promise<Response> {
       subParams.set(`metadata[${INTERNAL_TRAFFIC_PARAM}]`, INTERNAL_TRAFFIC_VALUE)
     }
     if (promo.id) subParams.set('discounts[0][promotion_code]', promo.id)
+    // The build fee on the FIRST invoice only (AGL-4244): `add_invoice_items`
+    // is a one-time line Stripe adds to the invoice this call creates and to
+    // no renewal. Its source rides the subscription's metadata, which the
+    // webhook's `invoice.paid` reads to record it paid.
+    if (dueBuildFee && buildFeeProductId) {
+      for (const [key, value] of Object.entries(
+        buildFeeLineParams('add_invoice_items[0]', dueBuildFee.fee, buildFeeProductId),
+      )) {
+        subParams.set(key, value)
+      }
+      subParams.set(`metadata[${BUILD_FEE_METADATA.cents}]`, String(dueBuildFee.fee.amountCents))
+      subParams.set(`metadata[${BUILD_FEE_METADATA.source}]`, buildFeeSourceKey(dueBuildFee.source))
+    }
     for (const [key, value] of Object.entries(
       promotionCodeFullUseMetadata(
         plan as OrgPlan,
@@ -928,25 +1324,88 @@ async function handler(request: Request): Promise<Response> {
           ...(siteCareWanted ? { siteCare: 1 } : {}),
         },
         promo,
+        billingTerm,
       ),
     )) {
       subParams.set(key, value)
     }
 
-    const created = await fetch('https://api.stripe.com/v1/subscriptions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${secretKey}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'Stripe-Version': STRIPE_API_VERSION,
-        // The same Stripe-side replay protection the session had, on the same
-        // claim key: a lost response cannot open a second subscription.
-        ...(claim.stripeKey ? { 'Idempotency-Key': claim.stripeKey } : {}),
-      },
-      body: subParams.toString(),
+    // The credit card fee on the FIRST invoice, the amount the quote showed:
+    // read off a preview of this very create, and added as one more
+    // one-time line before the fingerprint, so a retry on another payment
+    // method is a different sale. A fee that cannot be priced is left off,
+    // never guessed: the payer then pays the listed price.
+    const cardFee = await firstInvoiceCardFee(
+      secretKey,
+      defaultPaymentMethod,
+      customerRecord,
+      () => fetchUpcomingInvoice(secretKey, previewParamsFor(subParams)),
+    )
+    if (cardFee) {
+      for (const [key, value] of Object.entries(
+        creditCardFeeLineParams(
+          `add_invoice_items[${nextListIndex(subParams, 'add_invoice_items')}]`,
+          cardFee.amountCents,
+          cardFee.productId,
+        ),
+      )) {
+        subParams.set(key, value)
+      }
+      subParams.set('metadata[credit_card_fee_cents]', String(cardFee.amountCents))
+    }
+
+    // ── A retry pays the invoice the last attempt already made ──
+    //
+    // Stamped on every subscription this route creates, so the next attempt
+    // can tell whether a leftover `incomplete` one sells the same thing.
+    const fingerprint = checkoutFingerprint(subParams)
+    subParams.set(`metadata[${CHECKOUT_FINGERPRINT_KEY}]`, fingerprint)
+    const leftover = await settleLeftoverSubscriptions({
+      secretKey,
+      customerId: existingCustomerId,
+      orgId,
+      fingerprint,
+      stripeVersion: STRIPE_API_VERSION,
+      idempotencyKey: claim.stripeKey ?? null,
     })
-    const subscription = await created.json()
-    if (!created.ok) {
+    if (leftover.kind === 'busy') {
+      // Nothing was created or charged, so the key goes back for the next
+      // click once the earlier payment settles.
+      await claim.release()
+      claim = null
+      return Response.json(
+        {
+          error:
+            'An earlier payment for this workspace is still processing. ' +
+            'Wait for it to finish before subscribing again.',
+          code: 'payment_processing',
+        },
+        { status: 409 },
+      )
+    }
+    const reusing = leftover.kind === 'reuse'
+
+    const created = reusing
+      ? null
+      : await fetch('https://api.stripe.com/v1/subscriptions', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${secretKey}`,
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'Stripe-Version': STRIPE_API_VERSION,
+            // The same Stripe-side replay protection the session had, on the
+            // same claim key: a lost response cannot open a second
+            // subscription.
+            ...(claim.stripeKey ? { 'Idempotency-Key': claim.stripeKey } : {}),
+          },
+          body: subParams.toString(),
+        })
+    const subscription = created
+      ? await created.json()
+      : leftover.kind === 'reuse'
+        ? leftover.subscription
+        : null
+    if (created && !created.ok) {
       console.error('[billing/checkout] subscription failed', subscription?.error)
       // Stripe answered, so nothing needs reconciling — hand the key back and
       // let the same button work once the config or the network does.
@@ -959,6 +1418,7 @@ async function handler(request: Request): Promise<Response> {
         aiAddonItemIndex,
         siteCareItemIndex,
         otherAddonItems,
+        billingTerm,
       )
       if (missing) return Response.json({ error: missing }, { status: 501 })
       return Response.json(
@@ -968,6 +1428,16 @@ async function handler(request: Request): Promise<Response> {
     }
     const invoice = subscription?.latest_invoice ?? null
     let intent = invoice?.payment_intent ?? null
+    // The first invoice, stamped on the fee's source (AGL-4244), so a later
+    // checkout asks Stripe whether it was paid before it would charge again.
+    if (dueBuildFee && invoice?.id) {
+      await attachBuildFeeInvoice(firestore, {
+        orgId,
+        source: dueBuildFee.source,
+        invoiceId: String(invoice.id),
+        subscriptionId: String(subscription?.id ?? ''),
+      })
+    }
 
     // ── The confirm, SERVER-SIDE, and nothing works without it ──
     //
@@ -996,7 +1466,68 @@ async function handler(request: Request): Promise<Response> {
     // ⚠️ This still grants nothing. `succeeded` here means Stripe accepted the
     // charge, and the plan is mirrored onto the org by the webhook and by
     // nothing in this handler.
-    if (intent?.id && intent?.status === 'requires_confirmation') {
+    //
+    // A REUSED first invoice is confirmed from any state a new card can still
+    // pay it from, and with the card on file NOW: the one its intent holds is
+    // the card that was declined. Paying it saves that card as the
+    // subscription's default, as a first payment always has
+    // (`save_default_payment_method: on_subscription`).
+    //
+    // AN INVOICE CARRYING THE CREDIT CARD FEE is not confirmed this way.
+    // Stripe cannot flag a surcharge on an invoice's own payment, and Visa
+    // requires it flagged (Core Rules 5.5.1.7), so the invoice is paid by our
+    // own PaymentIntent with `amount_details[surcharge]` = the fee, attached
+    // to the invoice before it is confirmed; Stripe then cancels the
+    // invoice's own intent and the subscription activates exactly as below.
+    // A 3-D Secure challenge comes back as `requires_action` on OUR intent,
+    // which the page finishes the same way; a decline cancels our intent and
+    // is reported as `declined`, so the retry reuses this invoice.
+    const confirmBody = new URLSearchParams({ 'expand[]': 'payment_method' })
+    if (reusing) confirmBody.set('payment_method', defaultPaymentMethod)
+    const payable =
+      intent?.id &&
+      (intent?.status === 'requires_confirmation' ||
+        (reusing && RETRYABLE_INTENT_STATUSES.has(String(intent?.status))))
+    if (payable && cardFee && invoice?.id && defaultPaymentMethod) {
+      const customerId =
+        typeof invoice.customer === 'string' ? invoice.customer : String(invoice.customer?.id ?? '')
+      const surcharged = await payInvoiceWithCardSurcharge(
+        {
+          invoiceId: String(invoice.id),
+          customerId,
+          paymentMethodId: defaultPaymentMethod,
+          amountCents: Number(invoice.amount_remaining ?? invoice.amount_due ?? 0),
+          surchargeCents: cardFee.amountCents,
+          offSession: false,
+          idempotencyKey: claim.stripeKey ?? `aglyn-checkout-${String(invoice.id)}-${Date.now()}`,
+        },
+        { secretKey },
+      )
+      if (surcharged.kind === 'failed') {
+        console.error('[billing/checkout] surcharge payment failed', surcharged.error)
+        intent = { ...intent, status: 'requires_payment_method' }
+      } else if (surcharged.kind === 'declined') {
+        console.error('[billing/checkout] surcharge payment declined', surcharged.code)
+        intent = { ...intent, status: 'requires_payment_method' }
+      } else if (surcharged.kind === 'requires_action') {
+        intent = { id: surcharged.paymentIntentId, status: 'requires_action', client_secret: surcharged.clientSecret }
+      } else {
+        intent = { id: surcharged.paymentIntentId, status: 'succeeded' }
+        // Our own intent does not run `save_default_payment_method`, so a
+        // reused subscription is pointed at the card that just paid.
+        if (reusing && subscription?.id) {
+          await fetch(`https://api.stripe.com/v1/subscriptions/${encodeURIComponent(String(subscription.id))}`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${secretKey}`,
+              'Content-Type': 'application/x-www-form-urlencoded',
+              'Stripe-Version': STRIPE_API_VERSION,
+            },
+            body: new URLSearchParams({ default_payment_method: defaultPaymentMethod }).toString(),
+          }).catch((error) => console.error('[billing/checkout] default payment method not saved', error))
+        }
+      }
+    } else if (payable) {
       const confirmed = await fetch(
         `https://api.stripe.com/v1/payment_intents/${encodeURIComponent(
           String(intent.id),
@@ -1014,7 +1545,7 @@ async function handler(request: Request): Promise<Response> {
               ? { 'Idempotency-Key': `${claim.stripeKey}-confirm` }
               : {}),
           },
-          body: new URLSearchParams({ 'expand[]': 'payment_method' }).toString(),
+          body: confirmBody.toString(),
         },
       )
       const confirmedIntent = await confirmed.json()
@@ -1055,6 +1586,7 @@ async function handler(request: Request): Promise<Response> {
       // reason for some future caller to trust the wrong source.
       subscriptionStatus: String(subscription?.status ?? ''),
       invoice: describeInvoiceAmounts(invoice),
+      ...buildFeeAnswer,
       ...(requiresAction && intent?.client_secret
         ? { requiresAction: true, paymentClientSecret: intent.client_secret }
         : {}),

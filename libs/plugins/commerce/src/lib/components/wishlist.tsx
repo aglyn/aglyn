@@ -27,6 +27,8 @@ import Typography from '@mui/material/Typography'
 import { forwardRef, useCallback, useEffect, useState } from 'react'
 import { BUNDLE_ID } from '../constants/bundle-common'
 import { generatePresetId } from '../utils/generate-preset-id'
+import { useShopperCurrency } from './shopper-currency'
+import { gridImageSizes, storeImageSizing } from './store-image-sizing'
 
 // Component ids are persisted in screen documents; never rename.
 export const ID: Aglyn.ComponentId = 'wishlist'
@@ -104,6 +106,8 @@ interface CatalogItem {
   name: string
   slug: string
   priceUsd: number
+  /** The cheapest variant's own prices per currency (AGL-4248). */
+  fixedPrices?: Record<string, number>
   imageUrl?: string
   soldOut: boolean
   /** Listed before it has a price (AGL-3676). */
@@ -121,6 +125,8 @@ const Wishlist = forwardRef<HTMLDivElement, WishlistProps>((props, ref) => {
   const nodeSx = Array.isArray(props['sx']) ? props['sx'] : [props['sx']]
   const { hostId } = Aglyn.useSite()
   const siteFetch = Aglyn.useSiteFetch()
+  // In the shopper's currency (AGL-4248), like every other price on the store.
+  const shopper = useShopperCurrency()
   const [items, setItems] = useState<CatalogItem[] | null>(null)
 
   const refresh = useCallback(async () => {
@@ -221,6 +227,7 @@ const Wishlist = forwardRef<HTMLDivElement, WishlistProps>((props, ref) => {
                     image={imageUrl}
                     alt={item.name}
                     sx={{ height: 120, objectFit: 'cover' }}
+                    {...storeImageSizing(imageUrl, gridImageSizes(4, 2))}
                     // Deferred (AGL-2486), same reasoning as the product
                     // grid: one image per saved item, none of them the lead.
                     {...Aglyn.DEFERRED_IMAGE_ATTRIBUTES}
@@ -237,7 +244,7 @@ const Wishlist = forwardRef<HTMLDivElement, WishlistProps>((props, ref) => {
                       ? 'Sold out'
                       : item.priceComingSoon
                         ? 'Price coming soon'
-                        : `$${item.priceUsd}`}
+                        : shopper.formatVariant({ priceUsd: item.priceUsd, fixedPrices: item.fixedPrices })}
                   </Typography>
                 </CardContent>
               </CardActionArea>

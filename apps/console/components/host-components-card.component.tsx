@@ -66,7 +66,8 @@ import PageHoldChips from './page-holds/page-hold-chips.component'
 import usePageHolds from './page-holds/use-page-holds'
 import usePresenceSummary from '../hooks/use-presence-summary'
 import * as Aglyn from '@aglyn/aglyn'
-import { collection, doc, setDoc, updateDoc } from 'firebase/firestore'
+import { collection, doc, setDoc } from 'firebase/firestore'
+import { updateContentDoc } from '@aglyn/tenant-feature-instance/hooks/helpers/content-write-actor'
 import { ICON_VARIANT_SHOW_DETAIL } from '@aglyn/shared-data-enums'
 import { useRouter } from 'next/navigation'
 import ListTable, {
@@ -437,7 +438,7 @@ export function HostComponentsCard(props: HostComponentsCardProps) {
         listen: componentsListen,
       },
       async () => {
-        await updateDoc(
+        await updateContentDoc(
           doc(firestore, 'hosts', hostId, 'components', editor.id),
           {
             displayName: editor.name.trim(),
@@ -513,7 +514,7 @@ export function HostComponentsCard(props: HostComponentsCardProps) {
               nodes: Aglyn.decodeStoredNodes(definition.nodes) ?? {},
             },
           })
-          await updateDoc(
+          await updateContentDoc(
             doc(firestore, 'hosts', hostId, 'components', definition.$id),
             { versionId, updatedAt: Timestamp.now() },
           )
@@ -577,7 +578,7 @@ export function HostComponentsCard(props: HostComponentsCardProps) {
         .then(() => true)
         .catch(() => false)
       if (!confirmed) return
-      await updateDoc(
+      await updateContentDoc(
         doc(firestore, 'hosts', hostId, 'components', definition.$id),
         { deletedAt: Timestamp.now() },
       )

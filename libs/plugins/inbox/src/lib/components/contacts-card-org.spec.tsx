@@ -107,12 +107,13 @@ jest.mock('./inbox-attribution-zone', () => ({
 }))
 
 /** The organization's Inbox: the URL names the org and no site. */
+const mockPush = jest.fn()
 jest.mock('next/navigation', () => ({
   __esModule: true,
   useParams: () => ({ orgSlug: 'acme' }),
   usePathname: () => '/acme/inbox/contacts',
   useRouter: () => ({
-    push: jest.fn(),
+    push: mockPush,
     replace: jest.fn(),
     prefetch: jest.fn(),
   }),
@@ -216,6 +217,13 @@ describe('Members & leads on the organization’s Inbox', () => {
     expect(
       screen.getByRole('menuitem', { name: 'Open in CRM' }).getAttribute('href'),
     ).toBe('/acme/crm/leads/lead-ada')
+  })
+
+  it('opens a lead on the organization’s CRM page on a row click', () => {
+    mockPush.mockClear()
+    renderOrgCard()
+    fireEvent.click(within(grid()).getByText('ada@example.com'))
+    expect(mockPush).toHaveBeenCalledWith('/acme/crm/leads/lead-ada')
   })
 
   it('asks where a lead came from as the site whose capture made it', () => {

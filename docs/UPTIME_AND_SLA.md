@@ -1457,30 +1457,23 @@ Notes that keep these honest:
   rather than the exact bar** — the verdict compares the mark against the last
   fire already that old, so the phase of the clock against the schedule
   decides where the threshold lands. GitHub Actions rows carry 24h (weekly)
-  and 12h (the daily `site-care-reconcile`, AGL-4030) because GitHub delays
-  scheduled workflows routinely and a row that reds on ordinary lateness is
-  one people mute. The 12h is measured: that entry lands 3–4.5h late every
-  day, and this workflow's worst dispatch so far is 9h22m, which the old 6h
-  daily grace would have read as a dead job. The two Cloud Scheduler
+  because GitHub delays scheduled workflows routinely and a row that reds on
+  ordinary lateness is one people mute. No daily job stays on GitHub: the
+  last one, `site-care-reconcile`, carried 12h (AGL-4030) until GitHub was
+  firing it 7–11h late every day and dropped 2026-11-30 outright; it moved
+  to Cloud Scheduler with the daily 90 minutes on 2026-12-01. The two Cloud Scheduler
   rows added by AGL-1617 carry **45 minutes on a 15-minute schedule — red
   between 45 and 60 minutes of silence, three missed fires** — because Cloud
   Scheduler does not drift. That tightening is the point of the move: the 90
   minutes they used to carry was GitHub's drift budget, bought with six
   missed sends of a feature `/product/marketing` sells.
   **Clearing event:** the next invocation of that job; nothing latches.
-  **One schedule is outside the inventory on purpose (AGL-2619).** The daily
-  CRM digest — `0 13 * * *` → `/api/crm/daily-digest`, on GitHub Actions —
-  has no `SCHEDULED_JOBS` row, and `scheduled-crons-wiring.spec.ts` names it
-  in `UNWATCHED_BY_DECISION` with the reason: a NEW row reds this door
-  against **today's** fire time the moment the console build is live
-  (`job-never-reported`), before the job has run once, and this door is what
-  the monitors read. The route stamps `platformCronBeats/crm-daily-digest`
-  on every POST regardless, so adding the row is a two-place change — the
-  row in `health-report.ts`, the exemption deleted — the day after the
-  schedule first fires, with a beat already there to judge. Until then the
-  digest is watched only by the workflow's own non-200 check, which is
-  proportionate: it is a morning summary, and a dropped day is a day nobody
-  is reminded.
+  **Nothing is outside the inventory any more (AGL-4308).** The daily CRM
+  digest and the weekly summary, once excused on GitHub Actions, run hourly
+  on Cloud Scheduler (`consoleCrmDailyDigest` at :05, `consoleWeeklySummary`
+  at :10) with the dailies' ninety-minute grace, so each person is told at
+  their own hour in their own zone. Both routes beat on every POST, so their
+  rows judge a beat that was already there the day they joined.
   **⚠️ A SINGLE PROBE OF THIS ENDPOINT PROVES NOTHING.** It memoizes its
   Firestore read for two minutes **per lambda instance**, and a burst lands
   on many. During the 2026-08-24 incident 36 probes split cleanly — ~19

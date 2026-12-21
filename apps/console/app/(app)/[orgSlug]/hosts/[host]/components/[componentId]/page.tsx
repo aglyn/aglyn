@@ -51,7 +51,8 @@ import {
 } from '@aglyn/tenant-feature-instance'
 import RowActionsMenu from '@aglyn/shared-ui-jsx/components/row-actions-menu.component'
 import { ScrollTable } from '@aglyn/shared-ui-jsx/components/scroll-table.component'
-import { collection, doc, limit, query, setDoc, updateDoc } from 'firebase/firestore'
+import { collection, doc, limit, query, setDoc } from 'firebase/firestore'
+import { updateContentDoc } from '@aglyn/tenant-feature-instance/hooks/helpers/content-write-actor'
 import { useParams, useRouter } from 'next/navigation'
 import { useCallback, useState } from 'react'
 import ArtifactNotFound from '../../../../../../../components/artifact-not-found.component'
@@ -148,7 +149,7 @@ const ComponentDetails: NextPageWithLayout<Record<string, never>> = () => {
     try {
       // `updateDoc` on a converter-less ref: field-scoped writes stay field
       // scoped here, unlike the besigner's version docs (AGL-1250).
-      await updateDoc(doc(firestore, 'hosts', hostId, 'components', componentId), {
+      await updateContentDoc(doc(firestore, 'hosts', hostId, 'components', componentId), {
         ...(name != null
           ? {
               displayName: name.trim(),
@@ -247,7 +248,7 @@ const ComponentDetails: NextPageWithLayout<Record<string, never>> = () => {
                 : {}),
             },
           })
-          await updateDoc(
+          await updateContentDoc(
             doc(firestore, 'hosts', hostId, 'components', componentId),
             { versionId, updatedAt: timestamp },
           )

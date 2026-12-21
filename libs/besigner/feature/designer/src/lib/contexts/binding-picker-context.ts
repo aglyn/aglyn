@@ -77,6 +77,12 @@ export interface BindingPickerContextValue {
    * with. Optional — without it the tokens draw as written.
    */
   host?: import('@aglyn/aglyn').HostTokenSource | null
+  /**
+   * The id of the site being edited, so the canvas can READ its public data
+   * (`SiteContext.readHostId`): a Product element draws the real product the
+   * page will show rather than a sample. Never a way to write.
+   */
+  hostId?: string
 }
 
 export const BindingPickerContext = createContext<BindingPickerContextValue>(

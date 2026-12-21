@@ -41,6 +41,13 @@ const NewestSiteUsersCard = lazy(
 const SiteMemberPurchases = lazy(
   () => import('./components/console/site-member-purchases.component'),
 )
+/** "Do you charge sales tax?" in Create site (AGL-4061): loads only with that dialog. */
+// Apps linked through the WooCommerce connector, on the store's
+// Integrations page (`server/woo/woo-connections.ts`).
+const WooConnectionsCard = lazy(() => import('./components/console/woo-connections-card.component'))
+const NewStoreTaxQuestion = lazy(
+  () => import('./components/console/new-store-tax-question.component'),
+)
 import {
   COMMERCE_CONSOLE_SECTIONS,
   COMMERCE_RETIRED_SECTIONS,
@@ -55,6 +62,7 @@ import { registerCommerceReturnZones } from './components/console/return-zones'
 import { registerCommerceStoreZones } from './components/console/store-zones'
 import { registerCommercePosZones } from './components/console/pos-zones'
 import { registerCommerceTransferUi } from './transfer/register-transfer-ui'
+import { registerProductCatalogService } from './components/console/product-catalog-service'
 import { COMMERCE_SEARCH_SOURCES } from './model/commerce-search-sources'
 import { COMMERCE_CONFIG_SCHEMA } from './plugin-config'
 
@@ -97,6 +105,8 @@ export function registerCommerceConsole(): void {
   // step (AGL-3531); the server halves register from the console's server
   // declarations.
   registerCommerceTransferUi()
+  // The products another plugin's console page picks from (AGL-4291).
+  registerProductCatalogService()
   // Plugin-declared permissions (AGL-435): tier defaults ride every
   // resolved role set; custom roles override key-by-key.
   Aglyn.registerPluginPermissions(COMMERCE_PERMISSIONS)
@@ -175,6 +185,26 @@ export function registerCommerceConsole(): void {
         widgetId: 'commerce-quote-from-contact',
         title: 'Start a quote',
         Component: QuoteStartFromContact,
+      },
+      // "Do you charge sales tax?" among Create site's fields (AGL-4061),
+      // asked before the site exists, so the store is decided before its
+      // first sale. It hands its answer to the dialog and writes nothing; the
+      // create applies it (`declarations.console-server.ts`). Creating a site
+      // is the create's permission, as the starter picker's.
+      // The apps linked to the store through their WooCommerce connector,
+      // with Disconnect, on the store's Integrations page. Draws nothing
+      // until an app is linked.
+      {
+        slot: 'hostSettings',
+        widgetId: 'commerce-woo-connections',
+        title: 'Connected store apps',
+        Component: WooConnectionsCard,
+      },
+      {
+        slot: 'hostCreateQuestions',
+        widgetId: 'commerce-new-store-tax',
+        permission: 'hosts.create',
+        Component: NewStoreTaxQuestion,
       },
     ],
     navItems: [

@@ -27,20 +27,26 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.aglyn.core.ConsoleApiError
+import com.aglyn.core.HostedPageReturn
 import com.aglyn.hardware.CardCollector
 import com.aglyn.hardware.CardCollectorKind
 import com.aglyn.hardware.CardCollectorState
 import com.aglyn.hardware.DeviceReader
 import com.aglyn.hardware.ReaderDiscovery
 import com.aglyn.hardware.deviceReaders
+import com.aglyn.hardware.CardReaderSessionSource
 import com.aglyn.hardware.CardReaderSetupError
+import com.aglyn.hardware.DeviceReaderControls
 import com.aglyn.pluginhost.NativePluginContext
 import com.aglyn.ui.ActionDialog
 import com.aglyn.ui.OutlinedButton
@@ -58,6 +64,8 @@ import com.aglyn.ui.WithTooltip
 import com.aglyn.ui.space
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -73,10 +81,25 @@ fun CardReadersScreen(context: NativePluginContext) {
   var refresh by remember { mutableIntStateOf(0) }
   var readiness by remember { mutableStateOf<Load<TerminalReadiness>>(Load.Loading) }
   var pos by remember { mutableStateOf<PosContext?>(null) }
+  // Back from Stripe (AGL-4061): what Stripe said last, whether it is being asked now, the run that asks, whether a run is
+  // going (it may be waiting between asks), and whether the last one ran out while Stripe was still checking.
+  var paymentsStatus by remember { mutableStateOf<PaymentsSetupStatus?>(null) }
+  var checkingPayments by remember { mutableStateOf(false) }
+  var paymentsRecheck by remember { mutableIntStateOf(0) }
+  var paymentsRechecking by remember { mutableStateOf(false) }
+  var paymentsWaitedOut by remember { mutableStateOf(false) }
+  var settingUpPayments by remember { mutableStateOf(false) }
   LaunchedEffect(hostId, refresh) {
     readiness = Load.Loading
     readiness = try {
-      Load.Ready(CommerceTerminalConnection(context.api).readiness(hostId))
+      val value = CommerceTerminalConnection(context.api).readiness(hostId)
+      // Not ready, with a Stripe account: what was stored may be older than what Stripe says now, so Stripe is asked once
+      // (the row says Checking… meanwhile, never a stale Needed), and kept asking while it is still checking.
+      if (value.asksStripeOnOpen && !paymentsRechecking && !settingUpPayments) {
+        checkingPayments = true
+        paymentsRecheck++
+      }
+      Load.Ready(value)
     } catch (error: Throwable) {
       if (error is CancellationException) throw error
       Load.Failed(
@@ -96,6 +119,51 @@ fun CardReadersScreen(context: NativePluginContext) {
     }
   }
   val collector = context.peripherals.cardCollector
+  val maySetUpDevices = com.aglyn.pluginhost.rememberMemberPermissions(context).can(READER_ADDRESS_PERMISSION)
+  val uri = LocalUriHandler.current
+  val scope = rememberCoroutineScope()
+  var addingAddress by remember { mutableStateOf(false) }
+  var paymentsSetupError by remember { mutableStateOf<String?>(null) }
+  val window = LocalWindowInfo.current
+  val focused = window.isWindowFocused
+  // Stripe's answer, asked again whenever the owner may have just finished its form, and for as long as Stripe is still
+  // checking while the screen is on view in the foreground: leaving the screen or the app ends it, and coming back to the
+  // app starts it again.
+  LaunchedEffect(hostId, paymentsRecheck, focused) {
+    if (paymentsRecheck == 0 || !focused || settingUpPayments) {
+      checkingPayments = false
+      return@LaunchedEffect
+    }
+    val setup = PaymentsSetupApi(context.api, hostId)
+    val connection = CommerceTerminalConnection(context.api)
+    paymentsRechecking = true
+    paymentsWaitedOut = false
+    try {
+      val end = recheckPayments(
+        sync = { setup.sync() },
+        readiness = { connection.readiness(hostId) },
+        onChecking = { checkingPayments = it },
+        onStatus = { paymentsStatus = it },
+        onReadiness = { readiness = Load.Ready(it) },
+      )
+      paymentsWaitedOut = end == PaymentsRecheckEnd.WAITED_OUT
+    } finally {
+      paymentsRechecking = false
+    }
+  }
+  // The app back in the foreground with payments not ready: the owner may have finished Stripe's form elsewhere.
+  LaunchedEffect(hostId, window) {
+    snapshotFlow { window.isWindowFocused }.drop(1)
+      .filter { it && !settingUpPayments && (readiness as? Load.Ready)?.value?.merchantReady == false }
+      .collect { paymentsRecheck++ }
+  }
+  // Sales tax may have been decided elsewhere meanwhile (AGL-4061). Back from the Taxes screen this screen is drawn
+  // again, which reads the store again.
+  LaunchedEffect(hostId, window) {
+    snapshotFlow { window.isWindowFocused }.drop(1)
+      .filter { it && (readiness as? Load.Ready)?.value?.tax?.needsDeciding == true }
+      .collect { refresh++ }
+  }
   val device by (collector?.state ?: remember { MutableStateFlow<CardCollectorState?>(null) }).collectAsState()
 
   Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -110,8 +178,93 @@ fun CardReadersScreen(context: NativePluginContext) {
           is Load.Ready -> {
             val value = ready.value
             Check("Card payments offered here", value.available, if (value.testMode) "Test mode: no real cards are charged." else null)
-            Check("Payments set up", value.merchantReady, if (!value.merchantReady) "Finish payments setup before taking cards." else null)
+            val payments = PaymentsSetupLine.of(value.merchantReady, paymentsStatus, checkingPayments, paymentsWaitedOut)
+            AglynListItem(
+              title = "Payments set up",
+              supporting = payments.detail,
+              icon = AglynIcons.named(if (value.merchantReady) "check_circle" else "warning"),
+              trailing = { StatusChip(payments.chip, payments.tone) },
+              modifier = Modifier.testTag("payments-status"),
+            )
+            if (payments.offersCheckAgain) {
+              AglynListItem(
+                title = "Check again",
+                icon = AglynIcons.named("refresh"),
+                onClick = if (paymentsRechecking) null else { { paymentsRecheck++ } },
+                modifier = Modifier.testTag("payments-check-again"),
+              )
+            }
+            if (payments.offersSetUp) {
+              // As the Apple app's row: Stripe's onboarding, on this device, for the store's owner (the route refuses anyone else).
+              AglynListItem(
+                title = "Set up payments",
+                supporting = "With Stripe, on this device. Only the store’s owner can do this.",
+                icon = AglynIcons.named("credit_card"),
+                onClick = if (settingUpPayments) null else {
+                  {
+                    settingUpPayments = true
+                    paymentsSetupError = null
+                    scope.launch {
+                      // Stripe's page hands back to this app when it is done (AGL-4061), which closes the secure
+                      // browser tab; an expired link continues with a fresh one. However the tab closes, the store is
+                      // then asked about again, with Stripe.
+                      try {
+                        val setup = PaymentsSetupApi(context.api, hostId)
+                        var fresh = 0
+                        while (true) {
+                          val page = setup.setupPage(HostedPageReturn.returnToHere) ?: break
+                          HostedPageReturn.expect()
+                          uri.openUri(page)
+                          val back = HostedPageReturn.await(snapshotFlow { window.isWindowFocused })
+                          if (!HostedPageReturn.asksRefresh(back) || fresh >= PAYMENTS_SETUP_REFRESH_LIMIT) break
+                          fresh++
+                        }
+                        paymentsRecheck++
+                      } catch (failure: Throwable) {
+                        if (failure is CancellationException) throw failure
+                        paymentsSetupError = (failure as? ConsoleApiError)?.takeIf { it.status != 0 }?.message
+                          ?: "Payments setup could not start. Check the connection and try again."
+                      } finally {
+                        settingUpPayments = false
+                      }
+                    }
+                  }
+                },
+                modifier = Modifier.testTag("payments-set-up"),
+              )
+              paymentsSetupError?.let { NoticeBanner(it, StatusTone.ERROR) }
+            }
             Check("Store address for card readers", value.locationReady, if (!value.locationReady) "Add the address card readers are used at." else null)
+            if (offersReaderAddress(value.locationReady, maySetUpDevices)) {
+              // Its own row, as Set up payments above: a phone has no room for a button beside the sentence.
+              AglynListItem(
+                title = "Add address",
+                icon = AglynIcons.named("location_on"),
+                onClick = { addingAddress = true },
+                modifier = Modifier.testTag("reader-address-add"),
+              )
+            }
+            // Whether the store has decided sales tax (AGL-4061): beside the payments rows, read from the same answer,
+            // and never part of card readiness.
+            SalesTaxRow.of(value.tax)?.let { tax ->
+              AglynListItem(
+                title = "Sales tax",
+                supporting = tax.detail,
+                // The whole sentence: a refusal says what the owner has to change, and two lines cut it before it does.
+                supportingMaxLines = Int.MAX_VALUE,
+                icon = AglynIcons.named(if (tax.ready) "check_circle" else "warning"),
+                trailing = { StatusChip(tax.chip, tax.tone) },
+                modifier = Modifier.testTag("sales-tax-status"),
+              )
+              if (tax.decides) {
+                AglynListItem(
+                  title = DECIDE_SALES_TAX_LABEL,
+                  icon = AglynIcons.named("percent"),
+                  onClick = { context.navigate(COMMERCE_TAX_SCREEN) },
+                  modifier = Modifier.testTag("sales-tax-decide"),
+                )
+              }
+            }
           }
         }
       }
@@ -124,8 +277,97 @@ fun CardReadersScreen(context: NativePluginContext) {
         needsAddress = (readiness as? Load.Ready)?.value?.locationReady == false,
         onChanged = { refresh++ },
       )
+      // What the smart readers show while idle (the console card's `PosReaderSplashSetting`); nothing where readers are
+      // not offered.
+      ReaderSplashSection(context, hostId)
     }
   }
+
+  if (addingAddress) {
+    ReaderAddressDialog(
+      save = { address ->
+        val connection = CommerceTerminalConnection(context.api)
+        saveReaderAddress(address, { connection.registerLocation(hostId, it) }, collector?.deviceReaders, hostId, connection)
+      },
+      onDismiss = { addingAddress = false },
+      onSaved = {
+        addingAddress = false
+        refresh++
+      },
+    )
+  }
+}
+
+/**
+ * Saves the store's reader address, then has this device's reader read the store again, so its notice that asked for
+ * the address goes at once rather than at the next Find or Set up press.
+ */
+internal suspend fun saveReaderAddress(
+  address: ReaderAddress,
+  save: suspend (ReaderAddress) -> Unit,
+  controls: DeviceReaderControls?,
+  hostId: String,
+  sessions: CardReaderSessionSource,
+) {
+  save(address)
+  try {
+    controls?.storeSetupChanged(hostId, sessions)
+  } catch (error: Throwable) {
+    // The address is saved; the reader's own Find or Set up reads the store again.
+    if (error is CancellationException) throw error
+  }
+}
+
+/**
+ * The store's reader address on its own, for a store that takes cards on Tap to Pay or a Bluetooth reader and pairs
+ * no smart reader: the same fields and checks as the pairing's address, saved as the store's Terminal Location.
+ */
+@Composable
+private fun ReaderAddressDialog(save: suspend (ReaderAddress) -> Unit, onDismiss: () -> Unit, onSaved: () -> Unit) {
+  val scope = rememberCoroutineScope()
+  var address by remember { mutableStateOf(ReaderAddress("", "", "", "", "US")) }
+  var busy by remember { mutableStateOf(false) }
+  var error by remember { mutableStateOf<String?>(null) }
+  ActionDialog(
+    title = "Add address",
+    body = "Where the reader is used. Stripe sets card readers up for this address's country.",
+    icon = "location_on",
+    confirmLabel = "Save",
+    confirmEnabled = checkReaderAddress(address) == null,
+    busy = busy,
+    error = error,
+    onDismiss = { if (!busy) onDismiss() },
+    onConfirm = {
+      busy = true
+      error = null
+      scope.launch {
+        try {
+          save(address)
+          onSaved()
+        } catch (failure: Throwable) {
+          if (failure is CancellationException) throw failure
+          error = setupFailureMessage(failure)
+        } finally {
+          busy = false
+        }
+      }
+    },
+  ) {
+    ReaderAddressFields(address) { address = it }
+  }
+}
+
+/** The address fields the pairing and the store's address share. */
+@Composable
+private fun ReaderAddressFields(address: ReaderAddress, onChange: (ReaderAddress) -> Unit) {
+  OutlinedTextField(address.line1, { onChange(address.copy(line1 = it)) }, label = { Text("Street") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("reader-street"))
+  OutlinedTextField(address.city, { onChange(address.copy(city = it)) }, label = { Text("City") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("reader-city"))
+  // Two fields a row at most: three squeezed the labels onto two lines on a phone.
+  Row(horizontalArrangement = Arrangement.spacedBy(space(1f))) {
+    OutlinedTextField(address.state, { onChange(address.copy(state = it)) }, label = { Text("State") }, singleLine = true, modifier = Modifier.weight(1f).testTag("reader-state"))
+    OutlinedTextField(address.postalCode, { onChange(address.copy(postalCode = it)) }, label = { Text("Postal code") }, singleLine = true, modifier = Modifier.weight(1f).testTag("reader-postal"))
+  }
+  OutlinedTextField(address.country, { onChange(address.copy(country = it.take(2).uppercase())) }, label = { Text("Country") }, supportingText = { Text("Two letters, like US") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("reader-country"))
 }
 
 /**
@@ -347,13 +589,9 @@ private fun SmartReadersSection(
   if (pairing) {
     var code by remember { mutableStateOf("") }
     var label by remember { mutableStateOf("") }
-    var line1 by remember { mutableStateOf("") }
-    var city by remember { mutableStateOf("") }
-    var state by remember { mutableStateOf("") }
-    var postal by remember { mutableStateOf("") }
-    var country by remember { mutableStateOf("US") }
+    var typed by remember { mutableStateOf(ReaderAddress("", "", "", "", "US")) }
     var registerId by remember { mutableStateOf("") }
-    val address = if (needsAddress) ReaderAddress(line1, city, state, postal, country) else null
+    val address = if (needsAddress) typed else null
     val problem = checkReaderPairing(code, address)
     ActionDialog(
       title = "Pair a smart reader",
@@ -380,14 +618,7 @@ private fun SmartReadersSection(
       }
       if (needsAddress) {
         Text("Where the reader is used", style = MaterialTheme.typography.labelLarge)
-        OutlinedTextField(line1, { line1 = it }, label = { Text("Street") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(city, { city = it }, label = { Text("City") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        // Two fields a row at most: three squeezed the labels onto two lines on a phone.
-        Row(horizontalArrangement = Arrangement.spacedBy(space(1f))) {
-          OutlinedTextField(state, { state = it }, label = { Text("State") }, singleLine = true, modifier = Modifier.weight(1f))
-          OutlinedTextField(postal, { postal = it }, label = { Text("Postal code") }, singleLine = true, modifier = Modifier.weight(1f))
-        }
-        OutlinedTextField(country, { country = it.take(2).uppercase() }, label = { Text("Country") }, supportingText = { Text("Two letters, like US") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        ReaderAddressFields(typed) { typed = it }
       }
     }
   }

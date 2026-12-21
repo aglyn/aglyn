@@ -124,6 +124,37 @@ describe('the cart', () => {
     expect(fake.read(`hosts/${HOST_ID}/carts/${CART_ID}`)).toBeUndefined()
   })
 
+  it('refuses to add a product sold only by subscription, and stores nothing (AGL-4280)', async () => {
+    seedProduct('program', { name: 'Monthly program', subscription: { interval: 'month' } })
+    const result = await call(cartHandler, {
+      method: 'POST',
+      body: { hostId: HOST_ID, action: 'add', productId: 'program', quantity: 1 },
+    })
+    expect(result.status).toBe(400)
+    expect(result.body).toEqual({ error: '"Monthly program" is a subscription. Subscribe from its page.' })
+    expect(fake.read(`hosts/${HOST_ID}/carts/${CART_ID}`)).toBeUndefined()
+  })
+
+  it('adds a subscription product that also sells one time (AGL-4280)', async () => {
+    seedProduct('box', { subscription: { interval: 'month' }, subscriptionOptional: true })
+    const result = await call(cartHandler, {
+      method: 'POST',
+      body: { hostId: HOST_ID, action: 'add', productId: 'box', quantity: 1 },
+    })
+    expect(result.status).toBe(200)
+  })
+
+  it('lets a subscription-only line held from before be removed (AGL-4280)', async () => {
+    seedProduct('program', { subscription: { interval: 'month' } })
+    fake.seed(`hosts/${HOST_ID}/carts/${CART_ID}`, { lines: [{ productId: 'program', quantity: 1 }] })
+    const removed = await call(cartHandler, {
+      method: 'POST',
+      body: { hostId: HOST_ID, action: 'remove', productId: 'program' },
+    })
+    expect(removed.status).toBe(200)
+    expect(fake.read(`hosts/${HOST_ID}/carts/${CART_ID}`)?.['lines']).toEqual([])
+  })
+
   it('adds a product stored before the switch, which sells online', async () => {
     const result = await call(cartHandler, {
       method: 'POST',

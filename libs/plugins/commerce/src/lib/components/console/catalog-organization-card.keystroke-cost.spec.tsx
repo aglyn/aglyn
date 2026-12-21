@@ -174,11 +174,11 @@ describe('one keystroke in the categories & collections card (AGL-3423)', () => 
       ) as HTMLElement,
     )
 
-  /** The Edit button on the list row that reads `name`. */
+  /** The list row that reads `name`: a click on it opens its editor. */
   const edit = (name: string) =>
-    [...document.querySelectorAll('p')]
-      .find((row) => row.textContent?.startsWith(name))
-      ?.parentElement?.querySelector('button') as HTMLElement
+    [...document.querySelectorAll('p')].find((row) =>
+      row.textContent?.startsWith(name),
+    ) as HTMLElement
 
   it('redraws only the category Name typed into, and neither list', async () => {
     await click(within(document.body).getByRole('button', { name: 'Add category' }))
@@ -202,6 +202,15 @@ describe('one keystroke in the categories & collections card (AGL-3423)', () => 
     await click(edit('On sale'))
     const dialog = editor('Edit collection')
     await type(dialog.getByDisplayValue('sale'), 'sales')
+    expect(counter.rendered('InputBase')).toBeLessThanOrEqual(2)
+    expect(counter.rendered('ListPagination')).toBe(0)
+  })
+
+  it('keeps the dot in a price rule typed key by key, at the same cost (AGL-4311)', async () => {
+    await click(edit('On sale'))
+    const price = editor('Edit collection').getByDisplayValue('40')
+    // `type` asserts the box shows each value, `19.` included.
+    for (const value of ['1', '19', '19.', '19.9', '19.99']) await type(price, value)
     expect(counter.rendered('InputBase')).toBeLessThanOrEqual(2)
     expect(counter.rendered('ListPagination')).toBe(0)
   })

@@ -28,6 +28,7 @@ import {
   planListQuery,
 } from '@aglyn/shared-ui-jsx/const/list-query-plan'
 import { firebaseAdmin } from '@aglyn/tenant-data-admin'
+import { readMediaImageFacts } from '@aglyn/tenant-data-admin/server/media-image-facts'
 import { applyListQuery } from '@aglyn/tenant-data-admin/server/list-query'
 import {
   smartCollectionScope,
@@ -38,6 +39,7 @@ import {
   storefrontCatalogSort,
 } from '../constants/storefront-catalog-query'
 import * as CommerceModel from '../model'
+import { publicFixedPrices } from './product'
 
 export interface PublicCatalogItem {
   id: string
@@ -47,7 +49,20 @@ export interface PublicCatalogItem {
   priceUsd: number
   maxPriceUsd: number
   compareAtPriceUsd?: number
+  /**
+   * The cheapest priced variant's own prices per currency (AGL-4248), major
+   * units, so a card's "from" price matches its product page.
+   */
+  fixedPrices?: Record<string, number>
   imageUrl?: string
+  /**
+   * The photo's content hash, when its library document has one: the card
+   * renders the VERSIONED url the browser keeps for a year (AGL-3485). See
+   * `readMediaImageFacts`.
+   */
+  imageVersion?: string
+  /** The photo's own pixel width, so the `srcSet` stops at it (AGL-3486). */
+  imageWidth?: number
   soldOut: boolean
   tags?: string[]
   /**
@@ -69,6 +84,11 @@ export interface PublicCatalogItem {
    * than adding it, as the cart would refuse the line without the choice.
    */
   requiresChoices?: true
+  /**
+   * Sold only by subscription (AGL-4280): the cart bills once, so its card
+   * sends the shopper to its page to subscribe rather than adding it.
+   */
+  subscriptionOnly?: true
 }
 
 /**
@@ -388,6 +408,17 @@ async function readProductsById(
   return rows
 }
 
+/** The fixed prices of the variant a card's price is, when it has any. */
+function cheapestFixedPrices(
+  variants: readonly CommerceModel.ProductVariant[],
+  minPrice: number,
+): Record<string, number> | undefined {
+  const cheapest = variants.find(
+    (variant) => CommerceModel.variantHasPrice(variant) && Number(variant.priceUsd) === minPrice,
+  )
+  return publicFixedPrices(cheapest?.fixedPrices)
+}
+
 /** The card a grid renders for one product. */
 function toItem(row: CatalogRow): PublicCatalogItem {
   const { product } = row
@@ -403,6 +434,9 @@ function toItem(row: CatalogRow): PublicCatalogItem {
     ...(primary?.compareAtPriceUsd
       ? { compareAtPriceUsd: primary.compareAtPriceUsd }
       : {}),
+    ...(cheapestFixedPrices(product.variants, minPrice)
+      ? { fixedPrices: cheapestFixedPrices(product.variants, minPrice) }
+      : {}),
     ...(productCardImage(product) ? { imageUrl: productCardImage(product) } : {}),
     // The same verdict the In stock chip queries (`soldOut`), from the one
     // function every stock writer stores it through.
@@ -414,6 +448,7 @@ function toItem(row: CatalogRow): PublicCatalogItem {
     variantCount: product.variants.length,
     ...(product.variants.length === 1 && primary?.id ? { defaultVariantId: primary.id } : {}),
     ...(CommerceModel.websiteModifiersRequired(product) ? { requiresChoices: true as const } : {}),
+    ...(CommerceModel.soldBySubscriptionOnly(product) ? { subscriptionOnly: true as const } : {}),
   }
 }
 
@@ -513,16 +548,51 @@ export async function queryPublicCatalog(
   params: PublicCatalogQuery,
 ): Promise<PublicCatalogResult> {
   const { reads, ...question } = params
-  if (!reads) return runPublicCatalog(question)
+  if (!reads) return runPublicCatalog(question).then(withImageFacts(question.hostId))
   const key = JSON.stringify(question)
   reads.results ??= new Map()
   const shared = reads.results.get(key)
   if (shared) return shared
   // Stored BEFORE it is awaited, so grids running together under one
   // `Promise.all` share the one in-flight read rather than racing to store it.
-  const pending = runPublicCatalog(question, reads)
+  const pending = runPublicCatalog(question, reads).then(
+    withImageFacts(question.hostId),
+  )
   reads.results.set(key, pending)
   return pending
+}
+
+/**
+ * Each card's photo facts, from its library document, in one read for the
+ * page of results: the version and pixel width a page's own Image element is
+ * given by the composition. Without them every card named the stable URL,
+ * which the browser may keep for only a minute. A photo with no answer keeps
+ * the stable URL, as before.
+ */
+function withImageFacts(
+  hostId: string,
+): (result: PublicCatalogResult) => Promise<PublicCatalogResult> {
+  return async (result) => {
+    if (!result.items.some((item) => item.imageUrl)) return result
+    const facts = await readMediaImageFacts({
+      hostId,
+      values: result.items.map((item) => item.imageUrl),
+    })
+    if (!facts.size) return result
+    return {
+      ...result,
+      items: result.items.map((item) => {
+        const found = item.imageUrl ? facts.get(item.imageUrl) : undefined
+        return found
+          ? {
+              ...item,
+              ...(found.version ? { imageVersion: found.version } : {}),
+              ...(found.width ? { imageWidth: found.width } : {}),
+            }
+          : item
+      }),
+    }
+  }
 }
 
 async function runPublicCatalog(

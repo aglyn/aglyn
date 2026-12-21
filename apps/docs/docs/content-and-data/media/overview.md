@@ -49,6 +49,50 @@ uploads, editing and a storage meter — for assets more than one site uses, suc
 logo or brand photography. A site sees it on its **Organization (shared)** tab, limited
 to the assets [shared with that site](#who-an-asset-is-shared-with).
 
+### Which library a file belongs in {#which-library}
+
+- **This site's library:** anything only that website uses: product and collection
+  photos, page and section photos, team and review photos, downloads, each page's share
+  card and the site's default social card.
+- **The organization library:** what the whole workspace uses: the workspace logo, logo
+  files and icon, brand marks used in emails and at the register, CRM files such as call
+  recordings, and anything two or more sites use.
+
+When you are unsure, ask whether a second site or the CRM would ever use the file.
+
+### Move a file to the other library {#move-to-the-other-library}
+
+A file in the wrong library can move without breaking anything that uses it. On a
+site's **Media** page:
+
+1. Open the file's details, or select several files.
+2. Choose **Move to this site's library** (on the **Organization (shared)** tab) or
+   **Move to organization library** (on the **This site** tab).
+3. Aglyn checks every page, product and setting that uses the files and says what will
+   move. Choose **Move**.
+
+The file keeps its name, folder, alt text, tags and details; a folder with the same name
+is made in the other library if there is none. Every place that uses it is updated to its
+new address: pages, layouts, reusable components and email templates (every version,
+drafts included), content entries, products and their variants, collections and
+categories, SEO and share images, the site's settings and forms. The published site is
+refreshed, and the old address keeps working, so a page someone has open, an email that
+was already sent or a link someone copied still shows the file.
+
+When it is done, Aglyn says how many files moved and how many uses it updated. Files
+that could not move stay selected and are named, with the reason.
+
+**Moving to a site's library is refused** for a file that anything outside that site
+uses, because a site's library is that site's alone. Aglyn names what uses it: another
+site, the workspace's logo or settings, or the CRM. Change those first, or leave the
+file in the organization library. **Moving to the organization library is always
+allowed**; the file is shared with every site, and you can narrow that with
+[Shared with](#who-an-asset-is-shared-with) afterwards.
+
+You need permission to edit both the site and the workspace media library. Files are
+moved from a site's **Media** page, which names the site; the workspace **Media** page
+has no site to move a file to.
+
 ## Organize
 
 - Arrange media in a **folder hierarchy**. Folders appear as **cards in the grid
@@ -492,9 +536,10 @@ from another domain will render without those parts.
 
 ### Storage {#storage}
 
-Storage is one allowance for the whole workspace: your plan's storage per site, times
-the number of sites your plan allows, add-on sites included (the figures are on
-[the pricing page](https://aglyn.com/pricing)).
+Storage is one allowance for the whole workspace, not a limit on each site: 250 MB on
+Free, 2 GB on Starter and 15 GB on Pro (the figures are on
+[the pricing page](https://aglyn.com/pricing)). A site you add to your plan adds its
+share to the same allowance: 2 GB on Starter, 5 GB on Pro.
 Every site's library and the organization's shared library count toward it together,
 so room one library isn't using is there for the others.
 
@@ -559,12 +604,24 @@ Image optimization is automatic, with nothing to set:
 - Each image gets WebP copies at a range of widths, and pages ask for the smallest one
   that still fills the space the image is shown in. No copy is ever wider than the image
   you uploaded, and none is kept when it would be larger than the file it stands in for.
+- A visitor's browser keeps each image it has loaded, so moving from page to page, or
+  coming back another day, shows it straight away. This covers images on your pages and
+  product photos in your shop, on product pages and in related products alike. When you
+  replace an image, visitors see the new one once the page refreshes, within a day at most.
 - Photos are turned upright, and the details inside the file — camera, date and the GPS
   position a phone records — are left out of every copy a visitor receives.
 - An image larger than **2560 pixels** on its long edge is delivered at 2560, in its own
   format, so a phone photo pasted into a page does not cost visitors several megabytes.
-- Your original is kept exactly as you uploaded it. **Download file** always gives it
-  back byte for byte, and [File info](#file-info) still reads its details.
+- A JPEG, PNG or WebP is optimized when you upload it, so your library stores a lighter
+  file and your storage goes further: it is turned upright, kept to at most 2560 pixels
+  on its long edge, and compressed again in its own format (a PNG without losing a
+  single pixel, transparency included). Its title, caption, keywords, creator,
+  copyright, credit and camera stay in the file and show in
+  [File info](#file-info); its GPS position does not. When compressing again would not
+  make the file smaller, it is kept exactly as you uploaded it. GIFs, SVGs, video,
+  audio and documents are always kept exactly as uploaded. This is on by default and
+  can be turned off — see [Compress images on upload](#compress-images-on-upload).
+- **Download file** gives back the file your library stores.
 - Images already in your library pick up improvements to this on their own, the first
   time each one is viewed after the change.
 
@@ -696,7 +753,7 @@ someone added to particular sites can't change it.
 A new folder or file starts shared with **All sites**, so it appears everywhere the moment
 you create it — or with the site you were working in, if your workspace has been set to
 make new media site-scoped by default. That default is **Default sharing for new media**,
-at the top of the workspace's **Media** page, and it changes nothing that already exists. The site you were working in is the one whose **Media** tab you uploaded
+under **Settings** on the workspace's **Media** page, and it changes nothing that already exists. The site you were working in is the one whose **Media** tab you uploaded
 on, or the one you were editing when you opened the media picker. A folder or file
 created on the workspace **Media** page has no site to limit it to, so it starts on **All
 sites** either way. New datasets have a default of their own, **Default sharing for new
@@ -708,11 +765,39 @@ folder** there. Pick a choice and save to fix it.
 
 ### Default sharing for new media {#default-media-sharing}
 
-**Default sharing for new media**, at the top of the workspace's **Media** page, decides
+**Default sharing for new media** decides
 what a newly uploaded file or new folder is shared with: **All sites**, or only the site
-it was created in. It changes nothing that already exists. Setting it takes the
+it was created in. To find it, open the workspace's **Media** page and select
+**Settings** on the **Library** card. It changes nothing that already exists. Setting it takes the
 **Organization settings** permission, which workspace owners and admins hold by default;
 without it the control stays off.
+
+### Compress images on upload {#compress-images-on-upload}
+
+**Image compression** has one switch: **Compress images on upload**. To find it, open
+the workspace's **Media** page and select **Settings** on the **Library** card.
+
+- **On** (the default): JPEG, PNG and WebP images are resized to at most 2560 pixels on
+  their longest side and compressed when they are uploaded. Their title, caption,
+  keywords, creator, copyright, credit and camera are kept; their location is removed.
+- **Off**: files are stored exactly as uploaded, which uses more storage. A file stored
+  this way is still delivered upright, at most 2560 pixels wide and without its location,
+  from a copy made for visitors.
+
+It only affects images uploaded from now on, from any site's library, the workspace
+library, the media picker, the API and the AI.
+
+Someone with the **Upload images without compression** permission also sees a
+**Compress images** switch beside **Upload media** in every library and in the media
+picker. It starts from the workspace setting and changes only the uploads and
+replacements they make from that screen, so they can add one batch uncompressed without
+changing the setting. Without the permission there is no switch, and their uploads
+follow the workspace setting.
+
+Changing the workspace setting takes both **Organization settings** and **Upload images
+without compression**. Workspace owners and admins hold both by default; a custom role or
+a person's own permissions can grant or remove **Upload images without compression**
+([custom roles](../../workspace-and-billing/teams-and-roles/custom-roles.md#workspace-permissions)).
 
 In the media picker's **Organization (shared)** tab, a site sees only the assets it may
 use. An agency's internal artwork stays out of the client sites' pickers entirely.
@@ -806,7 +891,7 @@ its links expire. The product editor marks it **Hosted elsewhere**.
 Files a product sells as **digital downloads** work the same way. Adding one makes it private
 after the same check, and the download link in a buyer's receipt hands over a link to the file
 that works for **one hour**. A file that is still public is refused rather than handed out,
-and a refused download does not count against the order's download limit.
+and a refused download does not count against that file's download limit.
 
 ## Approved image hosts {#approved-image-hosts}
 
@@ -904,14 +989,17 @@ width the asset does not have is not an error and not a resize — the URL's pla
 is served instead, so a `?w=200` request answers with the full-size image. Check the
 drawer's [delivery line](#delivery-line) to see which widths a given file has.
 
-The plain URL, with no `?w=`, serves the image itself — except for a JPEG, PNG or WebP
-that is larger than 2560 pixels on its long edge, carries details such as a GPS position,
-or relies on a camera's rotation flag. Those are served as a copy in the same format:
-upright, at most 2560 pixels on the long edge, with the details removed. Only the
-original counts toward your storage; the copies are rebuilt from it whenever needed.
+The plain URL, with no `?w=`, serves the image itself. An image uploaded since originals
+are optimized at upload is already upright, at most 2560 pixels on its long edge and free
+of its GPS position, so that is what is served. An older JPEG, PNG or WebP — or one that
+compressing again could not make smaller — that is larger than 2560 pixels on its long
+edge, carries details such as a GPS position, or relies on a camera's rotation flag is
+served as a copy in the same format: upright, at most 2560 pixels on the long edge, with
+the details removed. Only the stored file counts toward your storage; the copies are
+rebuilt from it whenever needed.
 
 `?download=1` on the same URL makes the response save rather than open in a tab, and it
-always serves the original file exactly as uploaded. Both parameters are read after
+always serves the stored file. Both parameters are read after
 every access check, so neither widens what is served, and both are part of the cache
 key, so they cannot bleed into each other.
 

@@ -91,8 +91,13 @@ beforeEach(() => {
 
 describe('ShippingSettingsCard coverage (AGL-1791)', () => {
   it('names the destinations checkout turns away, and offers the fix', () => {
+    // Checkout collects the countries the zones name, so the gap is a zone
+    // nothing is priced on.
     listener.shipping = {
-      zones: [{ id: 'us', name: 'Domestic', countries: ['US'] }],
+      zones: [
+        { id: 'us', name: 'Domestic', countries: ['US'] },
+        { id: 'nz', name: 'New Zealand', countries: ['NZ'] },
+      ],
       rates: [
         {
           id: 'std',
@@ -106,12 +111,10 @@ describe('ShippingSettingsCard coverage (AGL-1791)', () => {
     render(<ShippingSettingsCard hostId="host-1" />)
 
     const warning = screen.getByRole('alert')
-    expect(warning.textContent).toContain('turns away 5 of the 6 destinations')
+    expect(warning.textContent).toContain('turns away 1 of the 2 destinations')
     // The countries by name, not by code: a merchant reading this page is
     // being told which orders they are losing.
-    expect(warning.textContent).toContain(
-      'Canada, United Kingdom, Australia, Germany, France',
-    )
+    expect(warning.textContent).toContain('No rate reaches New Zealand')
     // A warning with no action is noise, so the one-click fix rides on it.
     expect(
       screen.getByRole('button', { name: 'Add rest-of-world zone' }),
@@ -144,7 +147,7 @@ describe('ShippingSettingsCard coverage (AGL-1791)', () => {
     render(<ShippingSettingsCard hostId="host-1" />)
     expect(screen.queryByRole('alert')).toBeNull()
     expect(cardText()).toContain(
-      'Checkout can price shipping to every destination',
+      'Checkout can price shipping to every country it can collect an address for',
     )
     // One '*' zone asks the shopper nothing, so the extra-step note is wrong
     // here — and it is the note most likely to be shown unconditionally.
@@ -214,7 +217,10 @@ describe('ShippingSettingsCard coverage (AGL-1791)', () => {
     // The whole point of computing off `current`: a merchant widening a zone
     // sees the answer move under their hands, not after a round trip.
     listener.shipping = {
-      zones: [{ id: 'us', name: 'Domestic', countries: ['US'] }],
+      zones: [
+        { id: 'us', name: 'Domestic', countries: ['US'] },
+        { id: 'nz', name: 'New Zealand', countries: ['NZ'] },
+      ],
       rates: [
         {
           id: 'std',
@@ -226,11 +232,12 @@ describe('ShippingSettingsCard coverage (AGL-1791)', () => {
       ],
     }
     render(<ShippingSettingsCard hostId="host-1" />)
-    expect(screen.getByRole('alert').textContent).toContain('Canada')
+    expect(screen.getByRole('alert').textContent).toContain('New Zealand')
 
-    fireEvent.change(screen.getByLabelText('Countries'), {
-      target: { value: 'US, CA, GB, AU, DE, FR' },
-    })
+    // Add New Zealand to the priced zone through the country picker.
+    const picker = screen.getAllByLabelText('Countries')[0] as HTMLInputElement
+    fireEvent.change(picker, { target: { value: 'New Zea' } })
+    fireEvent.click(screen.getByRole('option', { name: 'New Zealand' }))
     expect(screen.queryByRole('alert')).toBeNull()
     expect(cardText()).toContain(
       'Checkout can price shipping to every destination',
@@ -239,7 +246,10 @@ describe('ShippingSettingsCard coverage (AGL-1791)', () => {
 
   it('adds a rest-of-world ZONE only, leaving the price to the merchant', () => {
     listener.shipping = {
-      zones: [{ id: 'us', name: 'Domestic', countries: ['US'] }],
+      zones: [
+        { id: 'us', name: 'Domestic', countries: ['US'] },
+        { id: 'nz', name: 'New Zealand', countries: ['NZ'] },
+      ],
       rates: [
         {
           id: 'std',
@@ -255,8 +265,9 @@ describe('ShippingSettingsCard coverage (AGL-1791)', () => {
       screen.getByRole('button', { name: 'Add rest-of-world zone' }),
     )
 
-    const zones = screen.getAllByLabelText('Countries') as HTMLInputElement[]
-    expect(zones.map((input) => input.value)).toEqual(['US', '*'])
+    // The new zone's picker holds the one Rest of world chip.
+    expect(screen.getAllByLabelText('Countries')).toHaveLength(3)
+    expect(screen.getAllByText('Rest of world')).toHaveLength(1)
     // A rate defaulted here would post at a price nobody chose, and a blank
     // flat rate resolves to FREE — so the warning correctly persists until
     // the merchant prices the new zone, and the button is gone.
@@ -332,5 +343,48 @@ describe('live carrier rates (AGL-3612)', () => {
     expect((screen.getByLabelText('USPS Priority Mail') as HTMLInputElement).checked).toBe(false)
     expect((screen.getByLabelText('Markup (%)') as HTMLInputElement).value).toBe('10')
     expect(cardText()).toContain('checkout can’t price without a quote')
+  })
+})
+
+describe('the dollar and percent boxes take decimals key by key (AGL-4311)', () => {
+  /** Types into a box one key at a time, each change building on what it shows. */
+  const typeKeys = (input: HTMLElement, keys: string) => {
+    const box = input as HTMLInputElement
+    fireEvent.change(box, { target: { value: '' } })
+    for (const key of keys) fireEvent.change(box, { target: { value: box.value + key } })
+    return box.value
+  }
+
+  it('keeps every typed figure and saves it in cents', async () => {
+    listener.shipping = {
+      zones: [{ id: 'us', name: 'Domestic', countries: ['US'] }],
+      rates: [
+        { id: 'free', zoneId: 'us', name: 'Standard', kind: 'free_over', amountCents: 799, freeOverCents: 5000, minSubtotalCents: 1000 },
+        { id: 'tiers', zoneId: 'us', name: 'By subtotal', kind: 'price_tiers', tiers: [{ upTo: 5000, amountCents: 500 }] },
+        { id: 'live', zoneId: 'us', name: 'Carrier', kind: 'carrier', carrier: { services: [], fallbackRateId: 'free' } },
+      ],
+    }
+    render(<ShippingSettingsCard hostId="host-1" />)
+    await act(async () => undefined)
+
+    const [flatPrice, tierPrice] = screen.getAllByLabelText('Price ($)')
+    // Mid-typing, the trailing dot stays on screen.
+    expect(typeKeys(flatPrice, '7.')).toBe('7.')
+    expect(typeKeys(flatPrice, '7.95')).toBe('7.95')
+    expect(typeKeys(screen.getByLabelText('Free at subtotal ($)'), '49.50')).toBe('49.50')
+    expect(typeKeys(screen.getByLabelText('Minimum order price ($)'), '10.25')).toBe('10.25')
+    expect(typeKeys(screen.getByLabelText('Maximum order price ($)'), '99.99')).toBe('99.99')
+    expect(typeKeys(screen.getByLabelText('Up to subtotal ($)'), '25.5')).toBe('25.5')
+    expect(typeKeys(tierPrice, '3.25')).toBe('3.25')
+    expect(typeKeys(screen.getByLabelText('Markup (%)'), '7.5')).toBe('7.5')
+    expect(typeKeys(screen.getByLabelText('Handling fee ($)'), '1.50')).toBe('1.50')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save shipping settings' }))
+    const { setDoc } = jest.requireMock('firebase/firestore') as { setDoc: jest.Mock }
+    await waitFor(() => expect(setDoc).toHaveBeenCalledTimes(1))
+    const [free, tiers, live] = setDoc.mock.calls[0][1].shipping.rates
+    expect(free).toMatchObject({ amountCents: 795, freeOverCents: 4950, minSubtotalCents: 1025, maxSubtotalCents: 9999 })
+    expect(tiers.tiers[0]).toEqual({ upTo: 2550, amountCents: 325 })
+    expect(live.carrier).toMatchObject({ markupPct: 7.5, handlingCents: 150 })
   })
 })

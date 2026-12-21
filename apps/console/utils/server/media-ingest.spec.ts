@@ -34,6 +34,13 @@ let mockOrgBilling: Record<string, unknown> = { plan: 'pro' }
 let mockUploadSiteError: { status: number; message: string } | null = null
 
 jest.mock('@aglyn/tenant-data-admin', () => ({
+  // The original optimizer as a pass-through: these cases are about other
+  // gates. `media-original-at-upload.spec.ts` covers its wiring.
+  optimizeMediaOriginal: async ({ buffer }: { buffer: Buffer }) => ({ buffer }),
+  optimizeStoredMediaOriginal: async () => null,
+  mediaOriginalWantsDisplayCopy: (from: unknown) => !from,
+  uploadedOriginalQuarantineKeys: () => null,
+  quarantinedUploadedOriginalRefusal: async () => null,
   __esModule: true,
   firebaseAdmin: {
     app: () => ({

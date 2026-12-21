@@ -21,7 +21,7 @@
  * its id. Over a doubled listener and a doubled document read.
  */
 
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { resetCrmRecordNameCache } from '../hooks/use-crm-record-names'
 
 type Row = Record<string, unknown> & { $id: string }
@@ -105,4 +105,27 @@ it('takes the caller’s name when it has one, and reads nothing', () => {
   picker({ value: 'co-old', valueLabel: 'Named by the caller' })
   expect(field('Company').value).toBe('Named by the caller')
   expect(mockReads).toEqual([])
+})
+
+it('empties the text after a pick when it adds to a list (AGL-4258)', () => {
+  mockWindow.push({ $id: 'c-1', name: 'Kevin Example' })
+  const picked: Array<string | null> = []
+  picker({ kind: 'contact', label: 'Also on the call', clearOnPick: true, onChange: (id) => picked.push(id) })
+  const input = field('Also on the call')
+  input.focus()
+  fireEvent.change(input, { target: { value: 'Kev' } })
+  expect(input.value).toBe('Kev')
+  fireEvent.click(screen.getByRole('option', { name: 'Kevin Example' }))
+  expect(picked).toEqual(['c-1'])
+  expect(input.value).toBe('')
+})
+
+it('leaves the picked name in a picker that holds its value', () => {
+  mockWindow.push({ $id: 'c-1', name: 'Kevin Example' })
+  picker({ kind: 'contact' })
+  const input = field('Contact')
+  input.focus()
+  fireEvent.change(input, { target: { value: 'Kev' } })
+  fireEvent.click(screen.getByRole('option', { name: 'Kevin Example' }))
+  expect(input.value).toBe('Kevin Example')
 })

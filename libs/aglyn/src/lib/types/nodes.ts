@@ -642,6 +642,20 @@ export interface ComponentSchema<P = any> {
   attributes?: AttributeSchema[]
 
   /**
+   * "Convert to elements" in the Besigner's element menu: a block that draws
+   * several visible parts offers to replace itself with the same layout built
+   * from separate elements, each selectable and styleable on the canvas.
+   * `build` gets the element in the nested form and returns the subtree to
+   * put in its place; the element keeps its id and position, and undo
+   * restores it.
+   */
+  convertTo?: {
+    /** The menu item's words, such as "Convert to elements". */
+    label: string
+    build: (node: ConvertibleNode) => ConvertibleNode
+  }
+
+  /**
    * Which groups of formatting the inline rich-text toolbar offers for this
    * component (AGL-2557). Read only where `flags.richTextEditable` is on.
    *
@@ -651,6 +665,14 @@ export interface ComponentSchema<P = any> {
    * it to that whatever an author pastes in.
    */
   richTextCommands?: RICH_TEXT_COMMANDS[]
+
+  /**
+   * The commands this element answers (AGL-4288), offered by the Interactions
+   * panel's "Run an element's command" step once an author picks the element:
+   * `{ id: 'next-view', label: 'Show the next side' }`. The component answers
+   * them through `subscribeElementCommands` on its root element.
+   */
+  commands?: ReadonlyArray<{ id: string; label: string }>
 
   /**
    * Feature flags
@@ -762,4 +784,14 @@ export interface ScreenSchema {
   createdAt?: ITimestamp
   updatedAt?: ITimestamp
   hostId?: HostUid
+}
+
+/** An element and its children in the nested form `convertTo.build` reads and returns. */
+export interface ConvertibleNode {
+  $id?: string | null
+  componentId: string
+  pluginId?: string
+  props?: Record<string, unknown>
+  sx?: Record<string, unknown>
+  nodes?: ConvertibleNode[]
 }

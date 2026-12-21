@@ -57,6 +57,7 @@ import { readOrgBilling } from '@aglyn/tenant-data-admin'
 import { addAdminAudit } from '@aglyn/tenant-data-admin/server/admin-audit-write'
 import { planFromPriceId } from '@aglyn/tenant-data-admin/server/billing-addons'
 import { FieldValue, type Firestore } from 'firebase-admin/firestore'
+import { cancelParams, subscriptionCommitment } from './subscription-commitment'
 import {
   STAFF_CANCELLATION_COMMENT_MARKER,
   type SubscriptionCancelWhen,
@@ -91,6 +92,10 @@ export interface StaffSubscriptionView {
   plan: string | null
   priceId: string | null
   interval: string | null
+  /** How the plan is paid for: `month`, `year` or `yearMonthly` (AGL-4286). */
+  billingTerm: string
+  /** When the current 12-month term ends, for a yearly plan paid monthly. */
+  commitmentEndsAt: string | null
   cancelAtPeriodEnd: boolean
   /** When a scheduled cancellation takes effect, if one is set. */
   cancelAt: string | null
@@ -189,6 +194,7 @@ export function describeSubscription(subscription: any): StaffSubscriptionView {
     priced.find((price) => planFromPriceId(price?.id)) ?? priced[0] ?? null
   const status = String(subscription?.status ?? 'unknown')
   const customer = subscription?.customer
+  const commitment = subscriptionCommitment(subscription ?? {})
   return {
     id: String(subscription?.id ?? ''),
     status,
@@ -196,6 +202,10 @@ export function describeSubscription(subscription: any): StaffSubscriptionView {
     priceId: planPrice?.id ? String(planPrice.id) : null,
     interval: planPrice?.recurring?.interval
       ? String(planPrice.recurring.interval)
+      : null,
+    billingTerm: commitment.term,
+    commitmentEndsAt: commitment.endsAtMs
+      ? new Date(commitment.endsAtMs).toISOString()
       : null,
     cancelAtPeriodEnd: subscription?.cancel_at_period_end === true,
     cancelAt: isoFromSeconds(subscription?.cancel_at),
@@ -311,7 +321,9 @@ function matchesIntent(
 ): boolean {
   if (!view) return false
   if (view.terminal) return true
-  return when === 'period_end' && view.cancelAtPeriodEnd
+  // A yearly plan paid monthly ends at its term end, which Stripe holds in
+  // `cancel_at` (AGL-4286); either field is the cancel having taken.
+  return when === 'period_end' && (view.cancelAtPeriodEnd || !!view.cancelAt)
 }
 
 /**
@@ -426,7 +438,10 @@ export async function cancelOrgSubscriptions(options: {
           'POST',
           `subscriptions/${encodeURIComponent(current.id)}`,
           {
-            cancel_at_period_end: 'true',
+            // "At period end" for a yearly plan paid monthly is the end of
+            // its 12-month term (AGL-4286), the same date the customer's own
+            // cancel sets. Staff end a commitment early with "now".
+            ...cancelParams(raw.body ?? {}),
             'cancellation_details[comment]': comment,
           },
         )

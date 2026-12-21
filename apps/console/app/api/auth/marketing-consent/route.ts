@@ -20,6 +20,7 @@ import {
   isPlatformMarketingConsentDecision,
   isPlatformMarketingConsoleSourceKind,
   PLATFORM_MARKETING_CONSENT_TEXT_VERSION,
+  isAcceptedPlatformMarketingConsentTextVersion,
   platformMarketingPromptDue,
 } from '@aglyn/aglyn/app-utils/platform-marketing-consent'
 import {
@@ -56,11 +57,14 @@ import { invalidIdTokenResponse } from '../../_lib/invalid-id-token-response'
  * the address they typed — and a typed address that bounces is suppressed
  * by the bounce, not by refusing the tick.
  *
- * The wording version is taken from THIS deploy's constant, never from the
- * body: a client that could name its own version could record agreement to
- * a sentence it never showed. The client sends the version it rendered so a
- * mismatch is caught, and a mismatch is refused rather than recorded under
- * the new wording.
+ * The client sends the wording version it rendered, and the answer is
+ * recorded under THAT version only when this deploy accepts it
+ * (`PLATFORM_MARKETING_CONSENT_ACCEPTED_TEXT_VERSIONS`): the current
+ * sentence, or an earlier one that installed apps still show (AGL-4271). A
+ * record therefore always names the sentence the person actually saw — an
+ * old app's Yes is never filed under newer wording. A version this deploy
+ * does not know is refused with `version-mismatch` rather than recorded, so
+ * a client cannot claim agreement to a sentence nobody ships.
  *
  * Verification does gate ONE thing (AGL-3305): whether a Yes also reopens the
  * list on the marketing site that the person left from one of its emails.
@@ -188,7 +192,7 @@ async function handler(request: Request): Promise<Response> {
       { status: 400 },
     )
   }
-  if (presented !== PLATFORM_MARKETING_CONSENT_TEXT_VERSION) {
+  if (!isAcceptedPlatformMarketingConsentTextVersion(presented)) {
     return Response.json(
       {
         error: 'The consent wording changed — please review it again.',
@@ -211,7 +215,8 @@ async function handler(request: Request): Promise<Response> {
       name: resolveIdpDisplayName(decoded) || null,
       decision,
       source,
-      textVersion: PLATFORM_MARKETING_CONSENT_TEXT_VERSION,
+      // The sentence this person was shown, not necessarily today's.
+      textVersion: presented,
       mailboxVerified,
     })
     return Response.json(
@@ -219,7 +224,7 @@ async function handler(request: Request): Promise<Response> {
         ok: true,
         decision,
         atMs: result.atMs,
-        textVersion: PLATFORM_MARKETING_CONSENT_TEXT_VERSION,
+        textVersion: presented,
         // Which half landed where. The person's document always did by this
         // line; the contact is the operator's and may be unconfigured.
         contact: result.contact.status,

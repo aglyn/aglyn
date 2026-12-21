@@ -125,50 +125,53 @@ function quoted(value: string | null | undefined): string | null {
   return text ? `"${text.replace(/"/g, '”')}"` : null
 }
 
-function withRoute(text: string, route: string | null): string {
-  return route ? `${text} (${route})` : text
+/**
+ * A route a person can read as an address: `/about`, never a pattern with a
+ * slot (`/projects/:slug`, `/docs/*`), which is the site's wiring rather than
+ * anything a visitor typed.
+ */
+function plainRoute(route: string | null): string | null {
+  const value = String(route ?? '').trim()
+  return value && !/[:*[\]]/.test(value) ? value : null
 }
 
 /**
  * The page in the owner's words, as the notice's `item.label` and every
- * console surface render it: `the "About" page (/about)`,
- * `the "Video detail" template (/videos/:slug)`,
- * `variant "B" of the "Pricing" page (/pricing)`.
+ * console surface render it: `the "About" page`,
+ * `the "Video detail" template`, `variant "B" of the "Pricing" page`.
+ * The route stays out of it:
+ * a notice is read by the site's owner, and a path in brackets (worse, a
+ * pattern like `/videos/:slug`) reads as internals. The real address a page
+ * was seen at goes beside it ({@link heldPageDetails}). A page with no name
+ * falls back to its plain route, its only name.
  */
 export function heldPageLabel(subject: HeldPageSubject): string {
   const name = quoted(subject.name)
   switch (subject.kind) {
     case 'list-template':
-      return withRoute(
-        name
-          ? `the ${name} list template`
-          : subject.collectionName
-            ? `the ${quoted(subject.collectionName)} list template`
-            : 'a collection list template',
-        subject.route,
-      )
+      return name
+        ? `the ${name} list template`
+        : subject.collectionName
+          ? `the ${quoted(subject.collectionName)} list template`
+          : 'a collection list template'
     case 'entry-template':
-      return withRoute(
-        name
-          ? `the ${name} template`
-          : subject.collectionName
-            ? `the ${quoted(subject.collectionName)} entry template`
-            : 'a collection entry template',
-        subject.route,
-      )
+      return name
+        ? `the ${name} template`
+        : subject.collectionName
+          ? `the ${quoted(subject.collectionName)} entry template`
+          : 'a collection entry template'
     case 'error-screen':
       return name ? `the ${name} error page` : 'an error page'
     case 'variant': {
-      const page = withRoute(name ? `the ${name} page` : 'a page', subject.route)
+      const route = plainRoute(subject.route)
+      const page = name ? `the ${name} page` : route ? `the page ${route}` : 'a page'
       const variant = quoted(subject.variantName)
       return variant ? `variant ${variant} of ${page}` : `an experiment variant of ${page}`
     }
-    default:
-      return name
-        ? withRoute(`the ${name} page`, subject.route)
-        : subject.route
-          ? `the page ${subject.route}`
-          : 'a page on your site'
+    default: {
+      const route = plainRoute(subject.route)
+      return name ? `the ${name} page` : route ? `the page ${route}` : 'a page on your site'
+    }
   }
 }
 

@@ -47,6 +47,8 @@ jest.mock('@aglyn/tenant-feature-instance/hooks/helpers/site-wide-change', () =>
 }))
 jest.mock('@aglyn/tenant-feature-instance', () => ({
   useUser: () => mockUser,
+  // The editor's product traffic card (AGL-4253) asks the plan; unknown, it draws nothing.
+  useOrgPlan: () => ({ org: null, ready: false }),
   useFirestore: () => mockFirestore,
   // The same rows on every render, as a live listener hands them on.
   useFirestoreCollection: (build: () => unknown) => ({
@@ -259,6 +261,16 @@ describe('one keystroke in the product editor (AGL-3423)', () => {
     expect(counter.rendered('InputBase')).toBeLessThanOrEqual(2)
     // Neither zone reads a SKU.
     expect(counter.rendered('ShellSlot')).toBe(0)
+  })
+
+  it('redraws only the price typed into, its dot kept (AGL-4311)', async () => {
+    await mount(lamp)
+    const price = within(dialog).getByDisplayValue('40')
+    await type(price, '40.')
+    expect(counter.rendered('Autocomplete')).toBe(0)
+    expect(counter.rendered('InputBase')).toBeLessThanOrEqual(2)
+    await type(price, '40.5')
+    expect(counter.rendered('InputBase')).toBeLessThanOrEqual(2)
   })
 
   it('redraws only the Download limit typed into, not the files or videos beside it', async () => {

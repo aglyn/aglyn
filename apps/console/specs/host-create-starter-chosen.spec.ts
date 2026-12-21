@@ -51,6 +51,8 @@ const mockClaim = jest.fn(async (_input: Record<string, unknown>) => ({
   starterChoice: { listingId: null, version: null, kind: 'trades', mode: 'base', start: 'starter' },
 }))
 const mockLook = jest.fn(async (_style: string): Promise<Record<string, unknown> | null> => null)
+const mockStyleStarter = jest.fn(async (_style: string): Promise<Record<string, unknown> | null> => null)
+const mockStyleRecords = jest.fn(async (_style: string, _site: Record<string, unknown>) => ({ products: 0, posts: 0 }))
 let mockLooksRegistered = true
 const mockGuidedStart = jest.fn(async () => true)
 const mockFlagOn = jest.fn(async (_flag: string, _orgId: string) => true)
@@ -62,7 +64,7 @@ const mockDescribe = jest.fn(async (..._args: unknown[]): Promise<Record<string,
 const mockAnnounceNewSite = jest.fn(async (_site: Record<string, unknown>) => undefined)
 let mockSourceRegistered = true
 let mockStaff = false
-let mockOrg: Record<string, unknown> = { plan: 'business', slug: 'acme' }
+let mockOrg: Record<string, unknown> = { plan: 'pro', slug: 'acme' }
 
 jest.mock('@aglyn/tenant-data-admin', () => ({
   __esModule: true,
@@ -98,7 +100,20 @@ jest.mock('../constants/plugins.declarations.server.generated', () => ({
   registerPluginServerDeclarations: () => mockRegisterDeclarations(),
 }))
 jest.mock('@aglyn/aglyn/plugin-manager/plugin-site-style-looks', () => ({
-  resolveSiteStyleLooks: () => (mockLooksRegistered ? { look: (style: string) => mockLook(style) } : null),
+  resolveSiteStyleLooks: () =>
+    mockLooksRegistered
+      ? {
+          look: (style: string) => mockLook(style),
+          starter: (style: string) => mockStyleStarter(style),
+          records: (style: string, site: Record<string, unknown>) => mockStyleRecords(style, site),
+        }
+      : null,
+}))
+const mockApplyAnswers = jest.fn(async (..._args: unknown[]) => [] as string[])
+jest.mock('@aglyn/aglyn/plugin-manager/plugin-site-create-answers', () => ({
+  readSiteCreateAnswers: jest.requireActual('@aglyn/aglyn/plugin-manager/plugin-site-create-answers')
+    .readSiteCreateAnswers,
+  applySiteCreateAnswers: (...args: unknown[]) => mockApplyAnswers(...args),
 }))
 jest.mock('@aglyn/aglyn/plugin-manager/plugin-site-starters', () => ({
   resolveSiteStarterSource: () =>
@@ -156,8 +171,10 @@ beforeEach(() => {
   mockSourceRegistered = true
   mockLooksRegistered = true
   mockLook.mockResolvedValue(null)
+  mockStyleStarter.mockResolvedValue(null)
+  mockStyleRecords.mockResolvedValue({ products: 0, posts: 0 })
   mockStaff = false
-  mockOrg = { plan: 'business', slug: 'acme' }
+  mockOrg = { plan: 'pro', slug: 'acme' }
 })
 
 /** A base starter of `pages` pages, the first its Home. */
@@ -196,6 +213,24 @@ describe('POST /api/hosts/create with the starter chosen (AGL-3761)', () => {
     const response = await create({ start: 'anything-else' })
     expect(mockClaim).toHaveBeenCalledWith(expect.objectContaining({ starter: true }))
     await expect(response.json()).resolves.toMatchObject({ guidedStart: false })
+  })
+})
+
+describe('POST /api/hosts/create with the plugins’ questions answered (AGL-4061)', () => {
+  it('hands the answers to the plugins once the site exists, with the new site’s plugins', async () => {
+    const response = await create({ start: 'starter', style: 'trades', answers: { commerce: { choice: 'none' } } })
+    expect(response.status).toBe(200)
+    expect(mockApplyAnswers).toHaveBeenCalledTimes(1)
+    const [answers, site, enabled] = mockApplyAnswers.mock.calls[0] as [unknown, unknown, string[]]
+    expect(answers).toEqual({ commerce: { choice: 'none' } })
+    expect(site).toEqual({ orgId: 'org-1', hostId: 'host-1', uid: 'user-1' })
+    expect(enabled).toContain('commerce')
+  })
+
+  it('asks nothing of the plugins with no answers, as before', async () => {
+    await create({ start: 'starter', style: 'trades' })
+    await create({ start: 'starter', style: 'trades', answers: 'commerce' })
+    expect(mockApplyAnswers).not.toHaveBeenCalled()
   })
 })
 
@@ -411,6 +446,58 @@ describe('POST /api/hosts/create with a style (AGL-4049)', () => {
     })
     // Staff hear which style it was.
     expect(mockAnnounceNewSite).toHaveBeenCalledWith(expect.objectContaining({ style: 'Home services & trades' }))
+  })
+
+  it('gives a site born with the starter the site its style pictures (2026-12-01)', async () => {
+    const SITE = { mode: 'base', facets: { kind: 'trades' }, theme: { kind: 'full', theme: {} }, screens: [{ slug: '/' }], layout: null }
+    mockLook.mockResolvedValue(LOOK)
+    mockStyleStarter.mockResolvedValue(SITE)
+    const response = await create({ start: 'starter', style: 'trades' })
+    expect(response.status).toBe(200)
+    expect(mockStyleStarter).toHaveBeenCalledWith('trades')
+    expect(mockClaim).toHaveBeenCalledWith(
+      expect.objectContaining({ starter: true, style: { id: 'trades', theme: LOOK, starter: SITE }, start: 'starter' }),
+    )
+    // Still recorded as the style, never as a listing.
+    await expect(response.json()).resolves.toMatchObject({
+      starterChoice: { listingId: null, kind: 'trades', mode: 'base', start: 'starter' },
+    })
+  })
+
+  it('writes the records a style site lists, for the site just created (2026-12-01)', async () => {
+    mockStyleStarter.mockResolvedValue({ mode: 'base', facets: { kind: 'store' }, theme: null, screens: [{ slug: '/' }], layout: null })
+    const response = await create({ start: 'starter', style: 'store' })
+    expect(response.status).toBe(200)
+    expect(mockStyleRecords).toHaveBeenCalledWith(
+      'store',
+      expect.objectContaining({ orgId: 'org-1', hostId: 'host-1', uid: 'user-1', siteName: 'Royal Styles', now: expect.any(Date) }),
+    )
+  })
+
+  it('still creates the site when its records cannot be written', async () => {
+    mockStyleStarter.mockResolvedValue({ mode: 'base', facets: { kind: 'blog' }, theme: null, screens: [{ slug: '/' }], layout: null })
+    mockStyleRecords.mockRejectedValue(new Error('firestore down'))
+    const response = await create({ start: 'starter', style: 'blog' })
+    expect(response.status).toBe(200)
+  })
+
+  it('writes no records for a site without its style site, or for a guided start', async () => {
+    await create({ start: 'starter', style: 'store' })
+    await create({ style: 'auto' })
+    expect(mockStyleRecords).not.toHaveBeenCalled()
+  })
+
+  it('creates the site in the style\'s look when its own site cannot be read', async () => {
+    mockLook.mockResolvedValue(LOOK)
+    mockStyleStarter.mockRejectedValue(new Error('chunk failed'))
+    const response = await create({ start: 'starter', style: 'trades' })
+    expect(response.status).toBe(200)
+    expect(mockClaim).toHaveBeenCalledWith(expect.objectContaining({ style: { id: 'trades', theme: LOOK } }))
+  })
+
+  it('asks no style site for a guided start, which builds its own pages', async () => {
+    await create({ style: 'auto' })
+    expect(mockStyleStarter).not.toHaveBeenCalled()
   })
 
   it('keeps the default theme and records the style when no plugin has looks', async () => {

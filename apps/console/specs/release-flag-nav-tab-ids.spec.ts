@@ -88,6 +88,11 @@ function declaredNavTabIds(): Set<string> {
     for (const file of sourceFiles(root)) {
       const source = readFileSync(file, 'utf8')
       for (const match of source.matchAll(pattern)) ids.add(match[1])
+      // A plugin that names its tab through a constant (AGL-4251's
+      // `PHONE_NAV_TAB_ID`) declares it all the same.
+      for (const match of source.matchAll(/\bconst [A-Z][A-Z0-9_]*NAV_TAB_ID\s*=\s*'(nav-tab-[a-z0-9-]+)'/g)) {
+        ids.add(match[1])
+      }
     }
   }
   return ids

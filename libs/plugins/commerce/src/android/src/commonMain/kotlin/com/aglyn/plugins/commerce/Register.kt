@@ -31,7 +31,9 @@ import com.aglyn.plugins.commerce.sales.SalesTrendWidget
 import com.aglyn.plugins.commerce.sales.TodaySalesWidget
 import com.aglyn.plugins.commerce.pos.COMMERCE_DISPLAY_SCREEN
 import com.aglyn.plugins.commerce.pos.COMMERCE_KIOSK_SCREEN
+import com.aglyn.plugins.commerce.pos.COMMERCE_HARDWARE_SCREEN
 import com.aglyn.plugins.commerce.pos.CardReadersScreen
+import com.aglyn.plugins.commerce.pos.PosHardwareScreen
 import com.aglyn.plugins.commerce.pos.PosCustomerDisplayScreen
 import com.aglyn.plugins.commerce.pos.PosKioskScreen
 import com.aglyn.plugins.commerce.pos.RegisterScreen
@@ -71,6 +73,16 @@ fun registerCommerceNative(r: NativePluginRegistrar) {
     icon = "credit_card",
     placement = PosPlacement.MENU,
   ) { context, _ -> CardReadersScreen(context) }
+  // The console's Hardware card and Card readers to set up (AGL-4038): buying card readers for this store, in both
+  // apps (the POS menu; the Aglyn app's Store › Settings). Physical goods paid on Stripe's page, never in-app purchase.
+  r.screen(
+    COMMERCE_HARDWARE_SCREEN,
+    title = "Hardware",
+    requiresSite = true,
+    apps = setOf(NativeApp.AGLYN, NativeApp.POS),
+    icon = "local_shipping",
+    placement = PosPlacement.MENU,
+  ) { context, _ -> PosHardwareScreen(context) }
 
   // A tablet set up as the screen facing the customer: no one signs in; a register's code pairs it.
   r.screen(
@@ -116,16 +128,8 @@ fun registerCommerceNative(r: NativePluginRegistrar) {
   }
   r.screen(COMMERCE_SCAN_SCREEN, title = "Scan stock", requiresSite = true, icon = "qr_code_scanner") { context, _ -> ScanScreen(context) }
   r.screen(COMMERCE_SALES_SCREEN, title = "Sales", requiresSite = true, icon = "insights") { context, _ -> SalesScreen(context) }
-  r.deepLink("commerce.orders-page", path = "/products/orders", screen = "commerce.orders")
-  r.deepLink("commerce.products-page", path = "/products", screen = "commerce.products")
-  // The console's own addresses for one order or quote (`?order=`, the Orders card and order notices; `?quote=`) and for
-  // the store pages the app has a screen for: returns, one return, shipping and customer notifications (AGL-4215).
-  r.deepLink("commerce.order-link", path = "/products/orders?order=:orderId", screen = COMMERCE_ORDER_SCREEN)
-  r.deepLink("commerce.quote-link", path = "/products/orders?quote=:quote", screen = COMMERCE_QUOTE_SCREEN)
-  r.deepLink("commerce.returns-page", path = "/products/returns", screen = "commerce.returns")
-  r.deepLink("commerce.return-link", path = "/products/returns?return=:returnId", screen = "commerce.return")
-  r.deepLink("commerce.shipping-page", path = "/products/shipping", screen = "commerce.shipping")
-  r.deepLink("commerce.notifications-page", path = "/products/notifications", screen = "commerce.notifications")
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 
   r.tab("commerce.orders-tab", title = "Orders", icon = "receipt", screen = COMMERCE_ORDERS_SCREEN, order = 100)
   r.tab("commerce.products-tab", title = "Products", icon = "inventory", screen = COMMERCE_PRODUCTS_SCREEN, order = 110)
@@ -139,6 +143,10 @@ fun registerCommerceNative(r: NativePluginRegistrar) {
   }
   r.widget("commerce.quote-from-contact", title = "Start a quote", order = 10, slot = com.aglyn.plugins.commerce.orders.CRM_RECORD_ACTIONS_ZONE) { context ->
     com.aglyn.plugins.commerce.orders.QuoteStartFromContactWidget(context)
+  }
+  // "Do you charge sales tax?" in Create site (AGL-4061), as the console's `hostCreateQuestions` zone asks it.
+  r.widget("commerce.new-store-tax", title = "Sales tax", order = 10, slot = com.aglyn.pluginhost.CreateQuestionsZone.SLOT) { _ ->
+    NewStoreTaxQuestionWidget()
   }
   r.widget("commerce.glance", title = "At a glance", order = 120, size = WidgetSize.FULL, requiresSite = true) { context -> GlanceWidget(context) }
   // The console's "Newest site users" (registered there under the `accounts` switch, which ships inside commerce).

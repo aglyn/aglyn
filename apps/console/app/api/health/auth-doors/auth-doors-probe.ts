@@ -101,13 +101,6 @@ import {
 export const PROBE_TTL_MS = HEALTH_PROBE_TTL_MS
 
 /**
- * Short enough that a hung provider cannot hold the health endpoint open past
- * a monitor's own timeout. A slow door is a shut door as far as a person
- * trying to sign in is concerned.
- */
-const CALL_TIMEOUT_MS = 6_000
-
-/**
  * An Identity Toolkit call is asked at most twice, and the two asks share a
  * budget that still fits the tightest monitor (GCP's uptime check times out
  * at 10 s). The first ask gets 5 s; a second ask after a timeout gets 2.5 s,
@@ -671,6 +664,44 @@ async function listRecentAccounts(): Promise<AccountListing> {
   // to `records: null`, which is degraded.
   if (!credentialPresent) return { configured: false, records: null }
   if (!token) return { configured: true, records: null }
+  const first = await listRecentAccountsOnce(
+    projectId as string,
+    token,
+    TOOLKIT_FIRST_ASK_TIMEOUT_MS,
+  )
+  if (first.records !== null || !first.askAgain) {
+    return { configured: true, records: first.records }
+  }
+  await new Promise((resolve) => setTimeout(resolve, TRANSIENT_RETRY_DELAY_MS))
+  const second = await listRecentAccountsOnce(
+    projectId as string,
+    token,
+    first.answered ? TOOLKIT_FIRST_ASK_TIMEOUT_MS : TOOLKIT_SECOND_ASK_TIMEOUT_MS,
+  )
+  return { configured: true, records: second.records }
+}
+
+/**
+ * One ask of the listing, saying whether a failure is worth a second ask.
+ *
+ * The listing is asked at most twice, under the same rule and the same budget
+ * as {@link callIdentityToolkit}. On 2026-12-07 at about 22:14Z one listing
+ * timed out from an instance where every Identity Toolkit call was slow (the
+ * other doors took 8.4 s and passed on their second ask). The same listing
+ * answered in 0.6 to 0.8 s from outside, yet the door read
+ * `accounts-unavailable` and went red. No answer and a 5xx are asked once
+ * more. A 4xx is the provider refusing the credential, which a second ask
+ * cannot change, so it is red at once.
+ */
+async function listRecentAccountsOnce(
+  projectId: string,
+  token: string,
+  timeoutMs: number,
+): Promise<{
+  records: ProbeAccountRecord[] | null
+  answered: boolean
+  askAgain: boolean
+}> {
   try {
     const response = await fetch(
       `${identityToolkitBase()}/v1/projects/${encodeURIComponent(
@@ -688,16 +719,18 @@ async function listRecentAccounts(): Promise<AccountListing> {
           order: 'DESC',
           limit: ACCOUNTS_QUERY_PAGE,
         }),
-        signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       },
     )
-    if (!response.ok) return { configured: true, records: null }
+    if (!response.ok) {
+      return { records: null, answered: true, askAgain: response.status >= 500 }
+    }
     const payload = (await response.json()) as {
       userInfo?: ProbeAccountRecord[]
     }
-    return { configured: true, records: payload?.userInfo ?? [] }
+    return { records: payload?.userInfo ?? [], answered: true, askAgain: false }
   } catch {
-    return { configured: true, records: null }
+    return { records: null, answered: false, askAgain: true }
   }
 }
 
@@ -787,8 +820,8 @@ async function readDeliveryTally(sample: readonly string[]): Promise<DeliveryTal
  * listing of accounts that already exist, and one delivery-log read per
  * sampled address.
  */
-export const verificationDeliveryProbe = memoizeWithTtl<AuthDoorCheck>(
-  DELIVERY_PROBE_TTL_MS,
+const askVerificationDelivery = memoizeWithTtl<AuthDoorCheck>(
+  PROBE_TTL_MS,
   async () => {
     const startedAt = Date.now()
     const feedConfigured = deliveryFeedConfigured()
@@ -821,6 +854,47 @@ export const verificationDeliveryProbe = memoizeWithTtl<AuthDoorCheck>(
     )
   },
 )
+
+/**
+ * The verdicts that say the probe could not SEE, as opposed to what it saw.
+ *
+ * They describe one failed read, never the day's mail, so they are not worth
+ * holding for the long TTL a graded window earns.
+ */
+const UNREADABLE_DELIVERY_CODES: ReadonlySet<string> = new Set([
+  'accounts-unavailable',
+  'delivery-log-unavailable',
+])
+
+let heldDeliveryVerdict: { at: number; value: AuthDoorCheck } | null = null
+
+/**
+ * The delivery arm, held for {@link DELIVERY_PROBE_TTL_MS} when it could read
+ * and for the siblings' {@link PROBE_TTL_MS} when it could not.
+ *
+ * Fifteen minutes is right for an answer graded over a day. It is wrong for
+ * "the listing did not answer", which says nothing about the day: on
+ * 2026-12-07 one timed-out listing was served as red for the whole fifteen
+ * minutes while the provider was answering every other caller. An unreadable
+ * verdict is still memoized, by the short memo underneath, so an outage of
+ * the listing costs one ask per instance per two minutes and never a stampede.
+ */
+export async function verificationDeliveryProbe(): Promise<AuthDoorCheck> {
+  const elapsed = heldDeliveryVerdict
+    ? Date.now() - heldDeliveryVerdict.at
+    : Infinity
+  // `elapsed >= 0` for the reason `memoizeWithTtl` gives: a backwards clock
+  // must not make an entry fresh forever.
+  if (heldDeliveryVerdict && elapsed >= 0 && elapsed < DELIVERY_PROBE_TTL_MS) {
+    return heldDeliveryVerdict.value
+  }
+  const value = await askVerificationDelivery()
+  const code = (value as { code?: string }).code
+  if (!code || !UNREADABLE_DELIVERY_CODES.has(code)) {
+    heldDeliveryVerdict = { at: Date.now(), value }
+  }
+  return value
+}
 
 export const googleOauthProbe = memoizeWithTtl<AuthDoorCheck>(PROBE_TTL_MS, async () => {
   const startedAt = Date.now()

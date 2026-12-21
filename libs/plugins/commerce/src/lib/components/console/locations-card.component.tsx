@@ -20,6 +20,14 @@ import * as Aglyn from '@aglyn/aglyn'
 import * as CommerceModel from '../../model'
 import { CardDisplay, useConfirmationContext } from '@aglyn/shared-ui-jsx'
 import QuotaReadoutComponent from '@aglyn/shared-ui-jsx/components/quota-readout.component'
+import { OpenableListRow } from '@aglyn/shared-ui-jsx/components/openable-list-row.component'
+import type { RowActionsMenuItem } from '@aglyn/shared-ui-jsx/components/row-actions-menu.component'
+import {
+  mdiDeleteOutline,
+  mdiMapMarkerOutline,
+  mdiStarOutline,
+  mdiStorefrontOutline,
+} from '@aglyn/shared-data-mdi'
 import { OpeningHoursPicker } from '@aglyn/shared-ui-jsx/components/weekly-hours-picker.component'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import {
@@ -277,6 +285,40 @@ export function LocationsCard(props: LocationsCardProps) {
     }
   }, [enqueueSnackbar, firestore, hostId, pickupDraft, pickupFor])
 
+  /**
+   * Every action a location row offers, in its ⋮ menu. A row click opens
+   * its address, the location's own details.
+   */
+  const locationRowActions = (location: any): RowActionsMenuItem[] => [
+    {
+      key: 'address',
+      label: location.postalAddress?.line1 ? 'Edit address' : 'Add address',
+      icon: { path: mdiMapMarkerOutline.path },
+      onClick: openAddress(location),
+    },
+    {
+      key: 'pickup',
+      label: 'Pickup',
+      icon: { path: mdiStorefrontOutline.path },
+      onClick: openPickup(location),
+    },
+    {
+      key: 'default',
+      label: 'Make default',
+      icon: { path: mdiStarOutline.path },
+      disabled: Boolean(location.isDefault),
+      disabledReason: location.isDefault ? 'Already the default' : undefined,
+      onClick: () => void handleMakeDefault(location)(),
+    },
+    {
+      key: 'remove',
+      label: 'Remove',
+      icon: { path: mdiDeleteOutline.path },
+      destructive: true,
+      onClick: () => void handleDelete(location)(),
+    },
+  ]
+
   return (
     <CardDisplay
       header={'Inventory locations'}
@@ -292,35 +334,22 @@ export function LocationsCard(props: LocationsCardProps) {
           </Typography>
         ) : (
           locations.map((location: any) => (
-            <Stack
+            <OpenableListRow
               key={location.$id}
-              direction="row"
-              spacing={1}
-              sx={{ alignItems: 'center' }}
+              label={location.name}
+              onOpen={openAddress(location)}
+              items={locationRowActions(location)}
             >
-              <Typography variant="body2" sx={{ flex: 1 }} noWrap>
+              <Typography variant="body2" sx={{ flex: 1, minWidth: 0 }} noWrap>
                 {location.name}
               </Typography>
               {CommerceModel.normalizePickupSettings(location.pickup).enabled ? (
                 <Chip label="Pickup" size="small" color="primary" variant="outlined" />
               ) : null}
-              <Button size="small" onClick={openPickup(location)}>
-                {'Pickup'}
-              </Button>
-              <Button size="small" onClick={openAddress(location)}>
-                {location.postalAddress?.line1 ? 'Edit address' : 'Add address'}
-              </Button>
               {location.isDefault ? (
                 <Chip label="Default" size="small" variant="outlined" />
-              ) : (
-                <Button size="small" onClick={handleMakeDefault(location)}>
-                  {'Make default'}
-                </Button>
-              )}
-              <Button size="small" color="error" onClick={handleDelete(location)}>
-                {'Remove'}
-              </Button>
-            </Stack>
+              ) : null}
+            </OpenableListRow>
           ))
         )}
         <Stack direction="row" spacing={1}>

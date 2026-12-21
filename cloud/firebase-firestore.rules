@@ -217,7 +217,9 @@ service cloud.firestore {
      * `display` (AGL-3486) records a display copy, and the CDN serves the
      * object it names under the type it records; `variantEncoderVersion` and
      * `variantRegeneration` decide when the CDN regenerates. All three are
-     * written by the server alone.
+     * written by the server alone. So is `optimizedFrom`, the record of what
+     * was uploaded when the stored original is the optimized file, and which
+     * decides that the asset needs no display copy.
      *
      * The rest — `cdnPath`, `contentHash`, `createdAt`, `sizeBytes`,
      * `svgSanitized`, `uploadedBy`, `url`, `variants`, `variantsError` — are
@@ -247,7 +249,7 @@ service cloud.firestore {
         'variantsError', 'svgSanitized', 'uploadedBy', 'createdAt',
         'video', 'poster', 'posterError', 'videoRenditions',
         'deliveryCopies', 'embeddedMetadata', 'variantEncoderVersion',
-        'display', 'variantRegeneration', 'visibleTo']);
+        'display', 'variantRegeneration', 'optimizedFrom', 'visibleTo']);
     }
     function mediaObjectFieldsUnchanged() {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
@@ -256,7 +258,7 @@ service cloud.firestore {
         'variantsError', 'svgSanitized', 'uploadedBy', 'createdAt',
         'video', 'poster', 'posterError', 'videoRenditions',
         'deliveryCopies', 'embeddedMetadata', 'variantEncoderVersion',
-        'display', 'variantRegeneration', 'visibleTo']);
+        'display', 'variantRegeneration', 'optimizedFrom', 'visibleTo']);
     }
 
     /**
@@ -288,11 +290,11 @@ service cloud.firestore {
       return crmSuiteOverride(org) == true ||
         (crmSuiteOverride(org) == null &&
           ((org.get('plan', 'free') in
-              ['starter', 'pro', 'business', 'scale', 'advanced', 'agency', 'enterprise'] &&
+              ['starter', 'pro', 'enterprise'] &&
             !(orgSubscriptionStatus(org) in
               ['canceled', 'unpaid', 'incomplete', 'incomplete_expired'])) ||
           (orgPlanComp(org) in
-              ['starter', 'pro', 'business', 'scale', 'advanced', 'agency', 'enterprise'] &&
+              ['starter', 'pro', 'enterprise'] &&
             orgSubscriptionStatus(org) in
               ['', 'canceled', 'unpaid', 'incomplete', 'incomplete_expired'])));
     }
@@ -721,6 +723,15 @@ service cloud.firestore {
              // through /api/orgs/settings, Admin SDK, so denying the direct
              // client write costs the product nothing.
              'defaultResourceScope', 'defaultMediaScope',
+             // AGL-4259. "Compress images on upload": `false` stores every later
+             // upload uncompressed, at the workspace's storage cost.
+             // `compressesImagesOnUpload` reads it in `libs/aglyn/src/lib/app-utils`,
+             // so it is a resolver input and server-owned by the AGL-3237
+             // argument. Its writer, /api/orgs/settings, asks the PERMISSION
+             // `org.uploadUncompressedMedia` (with `org.settings`), never a
+             // role; denying the direct client write is what makes that route
+             // the only door, for an owner as much as a member.
+             'compressImagesOnUpload',
              // AGL-2501. The SEARCH KEYS behind the staff organization list.
              // Derived from `name` by `nameSearchFields` on every writer, so
              // there is no state in which a client should set one — and a
@@ -791,8 +802,8 @@ service cloud.firestore {
        * whose `billing.view` an override revoked was refused by the console
        * and every route while Firestore still delivered the document. It read
        * the per-member layer only: a custom role deciding the key, which the
-       * page and the routes honour through `memberHasOrgPermission`, was not
-       * honoured here.
+       * page and the routes honor through `memberHasOrgPermission`, was not
+       * honored here.
        *
        * It asks the key alone now, through `memberKeyOrOverride` with the
        * key's default, the owner and admins: the member's `resolvedPermissions`
@@ -2772,6 +2783,13 @@ service cloud.firestore {
     match /oauthRefreshTokens/{tokenHash} {
       allow read, write: if false;
     }
+    // A store's WooCommerce-connector credentials: the consumer key's
+    // SHA-256 as the doc id and the secret's hash, minted by the store
+    // owner's approval and checked by the store's `/wp-json` route on the
+    // Admin SDK. No client reads or writes them.
+    match /wooCredentials/{keyHash} {
+      allow read, write: if false;
+    }
 
     // Outreach mailbox credentials (AGL-2974): the OAuth grant behind a rep's
     // connected mailbox, one document per mailbox. The document id is the
@@ -3330,6 +3348,31 @@ service cloud.firestore {
       return isVerified() &&
         hostSiteRoleKey(hostId, 'site.edit', ['admin', 'editor', 'author']);
     }
+
+    // WHO CHANGED A PAGE (`content-write-stamp`). A browser write to a
+    // screen, layout or component, or to a version or draft of one, names its
+    // writer: `updatedBy` is the signed-in uid and `updatedVia` is empty,
+    // because a browser is never an API key, an AI job or the platform. A
+    // write that leaves the stamp out is refused rather than stored
+    // unattributed, so no surface can skip it, and a merge cannot keep the
+    // previous writer's name because the field must equal THIS writer's.
+    // Staff tooling is exempt like everything else here; server writes use
+    // the Admin SDK and stamp through the same helpers.
+    //
+    // Until 2026-12-08 a write that leaves both fields untouched (or, for a
+    // new draft, absent) is still admitted: a console tab opened before the
+    // release runs code that does not stamp, and refusing it would fail that
+    // tab's save and publish until it reloads. A write that names a writer is
+    // held to its own uid from the start, so the grace admits no forgery.
+    function contentWriteStamped() {
+      let d = request.resource.data;
+      return (d.get('updatedBy', null) == request.auth.uid &&
+          d.get('updatedVia', null) == null) ||
+        (request.time < timestamp.date(2026, 12, 8) &&
+          (resource == null ? d.get('updatedBy', null) == null
+            : !d.diff(resource.data).affectedKeys()
+                .hasAny(['updatedBy', 'updatedVia'])));
+    }
     /**
      * May this member make content LIVE? (`author` excluded — that is the
      * entire role.)
@@ -3511,7 +3554,7 @@ service cloud.firestore {
      * AGL-1965 declined to make its arm expiry-aware on its own.
      *
      * `suspendedUntilMs` is an optional expiry, documented as one on both
-     * `organization.types.ts` and `platform.types.ts`, and honoured
+     * `organization.types.ts` and `platform.types.ts`, and honored
      * server-side by `isLockdownActive()` since AGL-1512: past it, the tenant
      * middleware stops rewriting to `/api/locked` and the 38
      * `lockdownRefusal()` sites stop refusing. Rules read only `suspendedAt`,
@@ -3970,6 +4013,7 @@ service cloud.firestore {
         allow create: if isStaff();
         allow update: if isStaff() ||
           (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+            contentWriteStamped() &&
             !request.resource.data.diff(resource.data).affectedKeys()
               .hasAny(['kind']) &&
             !(resource.data.get('deletedAt', null) != null &&
@@ -4001,7 +4045,10 @@ service cloud.firestore {
         // stops authoring.
         match /versions/{versionId}/draft/{draftId} {
           allow read: if isStaff() || isHostMember(hostId);
-          allow create, update, delete: if isStaff() ||
+          allow create, update: if isStaff() ||
+            (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+              contentWriteStamped());
+          allow delete: if isStaff() ||
             (canWriteHostContent(hostId) && !hostWritesFrozen(hostId));
         }
 
@@ -4011,7 +4058,8 @@ service cloud.firestore {
           // Saving the canvas is an UPDATE on a version document, and it is
           // the whole of what an author does — open to every content role.
           allow update: if isStaff() ||
-            (canWriteHostContent(hostId) && !hostWritesFrozen(hostId));
+            (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+              (sub != 'versions' || contentWriteStamped()));
           // DELETING a version is not. The live page serves whichever version
           // `versionId` points at, so deleting that document takes the page
           // down without ever touching a publish field — the freeze above,
@@ -4033,6 +4081,7 @@ service cloud.firestore {
         allow create: if isStaff();
         allow update: if isStaff() ||
           (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+            contentWriteStamped() &&
             (canPublishHostContent(hostId) ||
               !request.resource.data.diff(resource.data).affectedKeys()
                 .hasAny(['versionId', 'publishSchedule'])));
@@ -4042,7 +4091,10 @@ service cloud.firestore {
         // whose note explains it.
         match /versions/{versionId}/draft/{draftId} {
           allow read: if isStaff() || isHostMember(hostId);
-          allow create, update, delete: if isStaff() ||
+          allow create, update: if isStaff() ||
+            (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+              contentWriteStamped());
+          allow delete: if isStaff() ||
             (canWriteHostContent(hostId) && !hostWritesFrozen(hostId));
         }
 
@@ -4050,7 +4102,8 @@ service cloud.firestore {
           allow read: if isStaff() || isHostMember(hostId);
           allow create: if isStaff();
           allow update: if isStaff() ||
-            (canWriteHostContent(hostId) && !hostWritesFrozen(hostId));
+            (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+              (sub != 'versions' || contentWriteStamped()));
           allow delete: if isStaff() ||
             (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
               (canPublishHostContent(hostId) || sub != 'versions'));
@@ -4080,6 +4133,7 @@ service cloud.firestore {
         allow create: if isStaff();
         allow update: if isStaff() ||
           (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+            contentWriteStamped() &&
             (canPublishHostContent(hostId) ||
               !request.resource.data.diff(resource.data).affectedKeys()
                 .hasAny(['versionId', 'publishSchedule'])));
@@ -4089,7 +4143,10 @@ service cloud.firestore {
         // whose note explains it.
         match /versions/{versionId}/draft/{draftId} {
           allow read: if isStaff() || isHostMember(hostId);
-          allow create, update, delete: if isStaff() ||
+          allow create, update: if isStaff() ||
+            (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+              contentWriteStamped());
+          allow delete: if isStaff() ||
             (canWriteHostContent(hostId) && !hostWritesFrozen(hostId));
         }
 
@@ -4097,7 +4154,8 @@ service cloud.firestore {
           allow read: if isStaff() || isHostMember(hostId);
           allow create: if isStaff();
           allow update: if isStaff() ||
-            (canWriteHostContent(hostId) && !hostWritesFrozen(hostId));
+            (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
+              (sub != 'versions' || contentWriteStamped()));
           allow delete: if isStaff() ||
             (canWriteHostContent(hostId) && !hostWritesFrozen(hostId) &&
               (canPublishHostContent(hostId) || sub != 'versions'));
@@ -4390,6 +4448,11 @@ service cloud.firestore {
       // `reviewTokens` (the hashed review links) has no block and is named in
       // all four catch-all guards: a writer who could add a row could mint a
       // verified review, and a reader would see buyers' emails.
+      //
+      // `wooIds`, `wooMeta` and `wooRequests` (the store's WooCommerce
+      // connector: its integer ids, the meta an app wrote on products and
+      // orders, and its request log with callers' addresses) are named there
+      // too. Only the store's `/wp-json` route reads or writes them.
       match /reviews/{reviewId} {
         allow read: if isStaff() || isHostMember(hostId);
         allow update: if isStaff() ||
@@ -4427,6 +4490,12 @@ service cloud.firestore {
         // counts on the Admin SDK. A member gets the counts, never the visits.
         // A result is that route's cache, served by the route.
         //
+        // `pluginRecords` joins every guard (AGL-4291): a plugin's records on
+        // a site, a shopper's saved design among them, with the hash of the
+        // key that proves it is theirs. Only /api/plugin-storage reads or
+        // writes them, on the site and in the console, and it decides who may
+        // see and change each one.
+        //
         // `checkIns` and `checkInDays` join it, and every write list below
         // (AGL-4043): a check-in names a customer at the window (name, email,
         // phone) and records who checked them in and their wristband. Only
@@ -4439,6 +4508,8 @@ service cloud.firestore {
           subcollection != 'salesChannels' &&
           subcollection != 'pluginConnections' &&
           subcollection != 'reviewTokens' &&
+          subcollection != 'pluginRecords' &&
+          subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' &&
           (isStaff() || (isHostMember(hostId) &&
             !(subcollection in ['webhooks', 'orders', 'mediaTombstones', 'packageImports',
               'returns', 'orderWebhooks', 'orderWebhookSecrets', 'orderWebhookDeliveries', 'funnelJourneys', 'funnelResults',
@@ -4590,9 +4661,11 @@ service cloud.firestore {
           subcollection != 'posStaffPins' &&
           subcollection != 'salesChannels' &&
           subcollection != 'pluginConnections' &&
-          subcollection != 'reviewTokens' && (isStaff() ||
+          subcollection != 'reviewTokens' &&
+          subcollection != 'pluginRecords' &&
+          subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' && (isStaff() ||
           ((canWriteHostContent(hostId) && !hostWritesFrozen(hostId)) &&
-            !(subcollection in ['screens', 'layouts', 'variables',
+            !(subcollection in ['wooIds', 'wooMeta', 'wooRequests', 'screens', 'layouts', 'variables',
               'functions', 'workflows', 'services', 'redirects',
               'locations', 'products', 'components', 'registers', 'installs',
               'templates', 'collections', 'datasets', 'webhooks', 'orders',
@@ -4762,9 +4835,11 @@ service cloud.firestore {
           subcollection != 'posStaffPins' &&
           subcollection != 'salesChannels' &&
           subcollection != 'pluginConnections' &&
-          subcollection != 'reviewTokens' && (isStaff() ||
+          subcollection != 'reviewTokens' &&
+          subcollection != 'pluginRecords' &&
+          subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' && (isStaff() ||
           ((canWriteHostContent(hostId) && !hostWritesFrozen(hostId)) &&
-            !(subcollection in ['screens', 'layouts', 'components', 'installs',
+            !(subcollection in ['wooIds', 'wooMeta', 'wooRequests', 'screens', 'layouts', 'components', 'installs',
               'templates', 'collections', 'datasets', 'orders', 'registers',
               'webhooks', 'memberPosts', 'redirects', 'pluginSettings', 'forms',
               'formSubmissions',
@@ -4824,9 +4899,11 @@ service cloud.firestore {
           subcollection != 'posStaffPins' &&
           subcollection != 'salesChannels' &&
           subcollection != 'pluginConnections' &&
-          subcollection != 'reviewTokens' && (isStaff() ||
+          subcollection != 'reviewTokens' &&
+          subcollection != 'pluginRecords' &&
+          subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' && (isStaff() ||
           ((canWriteHostContent(hostId) && !hostWritesFrozen(hostId)) &&
-            !(subcollection in ['screens', 'layouts', 'components',
+            !(subcollection in ['wooIds', 'wooMeta', 'wooRequests', 'screens', 'layouts', 'components',
               'collections', 'datasets', 'orders', 'registers', 'webhooks',
               'counters', 'memberPosts', 'redirects', 'pluginSettings', 'forms',
               'analytics', 'screenAnalytics', 'pageReviews', 'members', 'mediaTombstones',
@@ -5201,8 +5278,28 @@ service cloud.firestore {
            t.get('appIcon', 'aglyn').size() <= 40 &&
            t.get('useWorkspaceBrand', true) is bool);
       }
+      // "Send my daily emails and notifications at" (AGL-4308,
+      // `app-utils/digest-schedule.ts`): a whole hour 0–23 and an IANA zone
+      // name, nothing else; and the profile zone a client records from the
+      // browser or device. Bounded strings, so neither can carry a payload.
+      function digestScheduleValid() {
+        let d = request.resource.data.get('digestSchedule', {});
+        return !prefTouched('digestSchedule') || !('digestSchedule' in request.resource.data) ||
+          (d is map &&
+           d.keys().hasOnly(['hour', 'timeZone']) &&
+           (!('hour' in d) || (d.hour is int && d.hour >= 0 && d.hour <= 23)) &&
+           (!('timeZone' in d) || (d.timeZone is string && d.timeZone.size() > 0 && d.timeZone.size() <= 64)));
+      }
+      function profileTimeZoneValid() {
+        return !prefTouched('timeZone') || !('timeZone' in request.resource.data) ||
+          (request.resource.data.timeZone is string &&
+           request.resource.data.timeZone.size() > 0 &&
+           request.resource.data.timeZone.size() <= 64);
+      }
       function accountPrefsValid() {
         return pinnedOrgsValid() &&
+          digestScheduleValid() &&
+          profileTimeZoneValid() &&
           prefListWithin('pinnedHosts', 500) &&
           prefListWithin('tabBars', 100) &&
           prefListWithin('recentOrgs', 8) &&
@@ -5890,7 +5987,7 @@ service cloud.firestore {
     //
     // Delete stays closed to everything, Admin SDK aside. Opting back in is
     // `revokedAt` on the existing document: the record is the evidence that
-    // the request was honoured while it was in force, and a deleted record
+    // the request was honored while it was in force, and a deleted record
     // cannot show that.
     match /contactSuppressions/{phoneKey} {
       allow read: if isStaff();
@@ -5907,7 +6004,7 @@ service cloud.firestore {
     //
     // Delete stays closed. Putting an address back in circulation is
     // `releasedAt` on the existing document, not a delete: the record is the
-    // evidence that the suppression was honoured while it stood.
+    // evidence that the suppression was honored while it stood.
     //
     // Note this is NOT `hosts/{hostId}/suppressions`, which is a merchant's
     // own list of their own unsubscribes and is governed by the host rules.

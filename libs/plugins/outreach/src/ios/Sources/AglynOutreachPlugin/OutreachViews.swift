@@ -201,6 +201,8 @@ struct SequenceDetail: View {
   let mailboxes: [MailboxRow]
   @Environment(\.dismiss) private var dismiss
   @State private var doc = ObservedDocument()
+  /// The sequence's link rollup (`reports/links`), one document whatever its size; absent until a click is counted.
+  @State private var links = ObservedDocument()
   @State private var enrollments = LiveQueryList(pageSize: 25, map: enrollmentRow)
   @State private var editing = false
   @State private var enrolling = false
@@ -237,28 +239,33 @@ struct SequenceDetail: View {
                 systemImage: step.kind == "email" ? "envelope" : "checklist")
             }
           }
+          let settings = row.data["settings"] as? [String: Any]
+          SequenceResults(
+            report: outreachSequenceReport(
+              row.data["stats"] as? [String: Any], trackClicks: settings?["trackClicks"] as? Bool == true,
+              countOpens: settings?["countOpens"] as? Bool == true),
+            links: sendLinkReport(links.document?.data), linksFailed: links.failed,
+            timeZone: mailboxes.first { $0.id == row.mailboxID }?.timeZone)
           Section("Enrollments") {
             if enrollments.rows.isEmpty { Text(enrollments.ready ? "Nobody is enrolled yet." : "Loading…").foregroundStyle(.secondary) }
+            // Each person opens their own page (AGL-4305), where Pause, Resume, Stop and Mark do-not-contact are, the last
+            // two asking first as the console does.
             ForEach(enrollments.rows) { enrollment in
-              AglynRow(
-                enrollment.name,
-                subtitle: [
-                  enrollment.email, "step \(enrollment.stepIndex + 1)", enrollment.nextDueAt.map { "next \(relativeTime($0))" }, enrollment.stopReason,
-                ].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
-                systemImage: "person"
-              ) {
-                HStack {
+              AglynPushLink {
+                EnrollmentDetail(context: context, api: api, orgID: orgID, sequenceID: sequenceID, enrollmentID: enrollment.id)
+              } label: {
+                AglynRow(
+                  enrollment.name,
+                  subtitle: [
+                    enrollment.email, "step \(enrollment.stepIndex + 1)", enrollment.nextDueAt.map { "next \(relativeTime($0))" },
+                    enrollment.stopReason.map { enrollmentStopReasonLabels[$0] ?? $0 },
+                  ].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
+                  systemImage: "person"
+                ) {
                   StatusChip(enrollmentStatusLabels[enrollment.status] ?? enrollment.status)
-                  Menu {
-                    if enrollment.status == "active" { Button("Pause") { act(enrollment.id, "pause") } }
-                    if enrollment.status == "paused" { Button("Resume") { act(enrollment.id, "resume") } }
-                    if ["active", "paused"].contains(enrollment.status) { Button("Stop", role: .destructive) { act(enrollment.id, "stop") } }
-                    Button("Do not contact", role: .destructive) { act(enrollment.id, "do_not_contact") }
-                  } label: {
-                    Image(systemName: "ellipsis.circle")
-                  }
                 }
               }
+              .accessibilityIdentifier("enrollment-\(enrollment.id)")
             }
             if enrollments.hasMore { Button("Show more") { enrollments.loadMore() } }
           }
@@ -310,18 +317,94 @@ struct SequenceDetail: View {
     .task(id: sequenceID) {
       let orgID = orgID, sequenceID = sequenceID
       doc.start(context.firestore, ["orgs", orgID, "outreachSequences", sequenceID])
+      links.start(context.firestore, ["orgs", orgID, "outreachSequences", sequenceID, "reports", "links"])
       enrollments.show(context.firestore) { enrollmentsQuery(orgID, sequenceID: sequenceID, status: "", search: "", limit: $0) }
     }
     .onDisappear {
       doc.stop()
+      links.stop()
       enrollments.stop()
     }
   }
 
-  private func act(_ enrollmentID: String, _ action: String) {
-    Task {
-      do { try await api.enrollmentAction(enrollmentID, action) } catch { notice = (problemText(error), .error) }
+}
+
+/// What a sequence measured (`OutreachSequenceReportCard`): its figures, each rate with the people it was taken over, the
+/// sentences saying what each figure is not, and the links followed.
+struct SequenceResults: View {
+  let report: OutreachSequenceReport
+  let links: LinkReport
+  let linksFailed: Bool
+  let timeZone: String?
+
+  var body: some View {
+    Section("Results") {
+      AglynWrapRow(spacing: AglynSpace.three, lineSpacing: AglynSpace.two) {
+        figure("Emails sent", count(report.sent))
+        figure("People emailed", report.people.map(count) ?? "—", hint: report.people == nil ? "Not counted for this sequence" : nil)
+        // Opens, only for a sequence whose emails have carried the tracking image (AGL-3395).
+        if report.openTracked {
+          figure("Opened", count(report.uniqueOpens), hint: report.opens == report.uniqueOpens ? nil : "\(count(report.opens)) opens in all")
+          if report.opensUnmeasured {
+            figure("Open rate", "Unmeasured", hint: "Only machines fetched the image")
+          } else {
+            figure("Open rate", rateValue(report.openRate), hint: rateHint(report.openRate))
+          }
+          if report.machineOpens > 0 {
+            figure(
+              "Machine opens", count(report.machineOpens),
+              hint: report.proxyOpens > 0 ? "Not in the rate · \(count(report.proxyOpens)) by mail proxies" : "Not in the rate")
+          }
+        }
+        figure("Clicked", count(report.uniqueClicks), hint: report.clicks == report.uniqueClicks ? nil : "\(count(report.clicks)) clicks in all")
+        figure("Click rate", rateValue(report.clickRate), hint: rateHint(report.clickRate))
+        if report.machineClicks > 0 { figure("Scanner clicks", count(report.machineClicks), hint: "Not in the rate") }
+      }
+      .padding(.vertical, AglynSpace.half)
+      .accessibilityIdentifier("sequence-results")
+      if let last = report.lastOpenAtMs {
+        Text("Last open \(formatOutreachTime(last, timeZone: timeZone))").font(AglynFont.subheadline).foregroundStyle(.secondary)
+      }
+      if let last = report.lastClickAtMs {
+        Text("Last click \(formatOutreachTime(last, timeZone: timeZone))").font(AglynFont.subheadline).foregroundStyle(.secondary)
+      }
+      ForEach(report.caveats, id: \.id) { AglynNotice($0.message, tone: .info) }
+      if linksFailed {
+        AglynNotice("The link report could not be loaded.", tone: .warning)
+      } else if !links.rows.isEmpty {
+        Text("Links followed").font(AglynFont.strongSubheadline)
+        ForEach(links.rows, id: \.url) { row in
+          LabeledContent {
+            Text(count(Double(row.clicks)))
+          } label: {
+            Text(row.url).font(AglynFont.subheadline).textSelection(.enabled)
+          }
+        }
+        Text(
+          "Two links to the same page are counted as one destination, whatever tracking parameters follow the address."
+            + (links.truncated ? " \(count(Double(links.overflowClicks))) more clicks went to destinations past the ones listed." : "")
+        )
+        .font(AglynFont.caption).foregroundStyle(.secondary)
+      }
     }
+  }
+
+  private func count(_ value: Double) -> String { Int(value).formatted() }
+
+  /// A rate with the denominator it was taken over beside it, never a bare percentage (`rateText`).
+  private func rateValue(_ rate: SendRate?) -> String { rate.map { String(format: "%.1f%%", $0.value * 100) } ?? "—" }
+
+  private func rateHint(_ rate: SendRate?) -> String? {
+    rate.map { "\(count($0.numerator)) of \(count($0.denominator)) \($0.denominatorLabel)" }
+  }
+
+  private func figure(_ label: String, _ value: String, hint: String? = nil) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Text(value).font(AglynFont.title2)
+      Text(label).font(AglynFont.subheadline)
+      if let hint { Text(hint).font(AglynFont.caption).foregroundStyle(.secondary) }
+    }
+    .accessibilityElement(children: .combine)
   }
 }
 
@@ -848,6 +931,286 @@ struct ComplianceSection: View {
       do {
         try await act()
         notice = (done, .success)
+      } catch {
+        notice = (problemText(error), .error)
+      }
+    }
+  }
+}
+
+// MARK: One person in a sequence (`enrollment-detail.tsx`, AGL-4305)
+
+/// `/outreach/sequences/{id}/enrollments/{eid}` on its own, behind the same three gates as the hub.
+struct OutreachEnrollmentScreen: View {
+  let context: NativePluginContext
+  let sequenceID: String
+  let enrollmentID: String
+  @State private var gate = OutreachGate()
+
+  var body: some View {
+    Group {
+      if !gate.ready {
+        List { SkeletonRows(count: 6) }.aglynListBackground()
+      } else if let orgID = context.orgID, gate.open(orgID: orgID) {
+        EnrollmentDetail(context: context, api: OutreachAPI(api: context.api, orgID: orgID), orgID: orgID, sequenceID: sequenceID, enrollmentID: enrollmentID)
+      } else {
+        AglynEmptyState("Not available", systemImage: "lock", message: "This workspace does not have this area.")
+      }
+    }
+    .task(id: context.orgID) { gate.start(context) }
+    .onChange(of: gate.member.document?.string("roleId")) { _, _ in gate.follow(context) }
+    .onDisappear { gate.stop() }
+  }
+}
+
+/// One person in a sequence: where they are, what they did (the Activity timeline), and Reply in thread, Curate next step,
+/// Pause, Resume, Stop or Mark do-not-contact (the last two asking first, with a Why), as the console's enrollment page.
+struct EnrollmentDetail: View {
+  let context: NativePluginContext
+  let api: OutreachAPI
+  let orgID: String
+  let sequenceID: String
+  let enrollmentID: String
+  @State private var enrollment = ObservedDocument()
+  @State private var sequence = ObservedDocument()
+  @State private var mailbox = ObservedDocument()
+  @State private var confirming: String?
+  @State private var why = ""
+  @State private var busy = false
+  @State private var notice: (String, AglynTone)?
+  @State private var detailsOpen = false
+  @State private var history = EnrollmentHistory()
+  @State private var replying = false
+  @State private var curating = false
+
+  var body: some View {
+    Group {
+      if !enrollment.ready || !sequence.ready {
+        List { SkeletonRows(count: 6) }.aglynListBackground()
+      } else if let doc = enrollment.document, let seq = sequence.document, doc.string("sequenceId") == sequenceID {
+        content(EnrollmentDetailModel(id: doc.id, data: doc.data), sequenceRow(seq))
+      } else {
+        AglynEmptyState(
+          "This person isn’t in this sequence", systemImage: "person.crop.circle.badge.questionmark",
+          message: "They may have been removed from the workspace, or the link names a different sequence.")
+      }
+    }
+    .task(id: enrollmentID) {
+      enrollment.start(context.firestore, ["orgs", orgID, "outreachEnrollments", enrollmentID])
+      sequence.start(context.firestore, ["orgs", orgID, "outreachSequences", sequenceID])
+      history.start(context, api: api, enrollmentID: enrollmentID)
+    }
+    .task(id: enrollment.document?.string("mailboxId") ?? sequence.document?.string("mailboxId") ?? "") {
+      let id = enrollment.document?.string("mailboxId").flatMap { $0.isEmpty ? nil : $0 } ?? sequence.document?.string("mailboxId")
+      if let id, !id.isEmpty { mailbox.start(context.firestore, ["orgs", orgID, "outreachMailboxes", id]) }
+    }
+    .onDisappear {
+      enrollment.stop()
+      sequence.stop()
+      mailbox.stop()
+      history.stop()
+    }
+  }
+
+  @ViewBuilder
+  private func content(_ person: EnrollmentDetailModel, _ seq: SequenceRow) -> some View {
+    let timeZone = mailbox.document?.string("timezone")
+    let time = { (ms: Double?) in formatOutreachTime(ms, timeZone: timeZone) }
+    let figures = person.figures
+    let settings = seq.data["settings"] as? [String: Any]
+    let stats = seq.data["stats"] as? [String: Any]
+    let trackClicks = settings?["trackClicks"] as? Bool == true || stats?["clickTracked"] as? Bool == true
+    let countOpens = settings?["countOpens"] as? Bool == true || stats?["openTracked"] as? Bool == true || figures.opens > 0 || figures.machineOpens > 0
+    let notTracked: String? = !trackClicks && figures.clicks == 0 && figures.scannerClicks == 0 ? "Not tracked" : nil
+    let dash = { (value: Int) in value > 0 ? enUSGrouped(value) : "—" }
+    let actions = enrollmentActions(person.data, steps: seq.steps)
+    let primary = enrollmentPrimaryAction(actions)
+    let opensInGmail = mailbox.document?.string("provider") != "microsoft"
+    let thread = person.data["gmailThreadId"] as? String ?? (person.data["gmailThreadIds"] as? [String])?.last
+    let timeline = outreachEnrollmentTimeline(
+      enrollment: person.data, steps: seq.steps, history: history.rows, memberName: history.memberName, formatTime: { time($0) },
+      gateway: history.gateway?["intel"]?["gateway"]?.stringValue)
+    Form {
+      if let notice { AglynNotice(notice.0, tone: notice.1) { self.notice = nil } }
+      Section {
+        VStack(alignment: .leading, spacing: 4) {
+          Text(person.name).font(AglynFont.title2).accessibilityAddTraits(.isHeader)
+          Text("\(person.contactName != nil ? "\(person.email) · " : "")In \(seq.name)").font(AglynFont.caption).foregroundStyle(.secondary)
+        }
+        let chips: [(String, AglynTone)] =
+          [
+            (person.target == "lead" ? "Lead" : "Contact", .neutral),
+            (enrollmentStatusLabels[person.status] ?? person.status, person.status == "active" ? .success : person.status == "paused" ? .warning : .neutral),
+            (person.currentStepLabel(seq.steps), .neutral),
+          ] + (person.curated ? [("Curated", .success)] : []) + (person.open && person.nextDueAtMs != nil ? [("Next send \(time(person.nextDueAtMs))", .neutral)] : [])
+        ScrollView(.horizontal, showsIndicators: false) {
+          HStack(spacing: AglynSpace.one) { ForEach(chips, id: \.0) { chip in StatusChip(chip.0, tone: chip.1) } }
+        }
+        .accessibilityIdentifier("enrollment-chips")
+        if person.held {
+          AglynNotice(person.stopDetail ?? "Their mail gateway refused this sender, so the next email is held. Resume to send it anyway.", tone: .warning)
+        }
+        if figures.anything {
+          LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), alignment: .topLeading)], alignment: .leading, spacing: AglynSpace.two) {
+            AglynFigureTile("Emails sent", value: dash(figures.emailsSent))
+            if countOpens {
+              AglynFigureTile("Opens", value: dash(figures.opens), caption: figures.machineOpens > 0 ? "\(enUSGrouped(figures.machineOpens)) by machines, not counted" : nil)
+            }
+            AglynFigureTile("Clicks", value: dash(figures.clicks), caption: notTracked)
+            AglynFigureTile(
+              "Links followed", value: figures.linksFollowed > 0 ? "\(figures.linksFollowed)\(figures.linksAtLeast ? "+" : "")" : "—",
+              caption: notTracked ?? (figures.linksAtLeast && figures.linksFollowed > 0 ? "Earlier clicks kept the last link only" : nil))
+            AglynFigureTile("Scanner clicks", value: dash(figures.scannerClicks), caption: notTracked ?? "Not counted")
+            AglynFigureTile("Replies", value: dash(figures.replies))
+            if figures.answers > 0 { AglynFigureTile("Answers sent", value: dash(figures.answers)) }
+          }
+          .accessibilityIdentifier("enrollment-figures")
+        } else {
+          Text(
+            person.status == "active" && person.nextDueAtMs != nil
+              ? "Nothing yet — step \(person.stepIndex + 1) sends \(time(person.nextDueAtMs))." : "Nothing yet."
+          )
+          .foregroundStyle(.secondary)
+        }
+        if !actions.isEmpty {
+          HStack {
+            if let primary { actionButton(person, primary) }
+            let rest = actions.filter { $0 != primary }
+            if !rest.isEmpty {
+              Menu {
+                ForEach(rest, id: \.self) { action in
+                  Button(enrollmentActionLabels[action] ?? action, role: ["stop", "do_not_contact"].contains(action) ? .destructive : nil) {
+                    choose(action)
+                  }
+                  .accessibilityIdentifier("enrollment-\(action)")
+                }
+              } label: {
+                Label("More", systemImage: "ellipsis.circle")
+              }
+              .disabled(busy)
+              .accessibilityIdentifier("enrollment-more")
+            }
+          }
+        }
+      } header: {
+        Text("Enrollment")
+      }
+      Section {
+        if history.rows == nil && history.problem == nil {
+          HStack(spacing: AglynSpace.two) {
+            ProgressView()
+            Text("Loading their history…").foregroundStyle(.secondary)
+          }
+        }
+        if let problem = history.problem { AglynNotice(problem, tone: .warning) }
+        ForEach(timeline) { entry in
+          TimelineRowView(entry: entry, timeZone: timeZone, mailboxEmail: mailbox.document?.string("email"), threadsOpenInGmail: opensInGmail)
+        }
+      } header: {
+        HStack {
+          VStack(alignment: .leading, spacing: 0) {
+            Text("Activity")
+            Text("Newest first").font(AglynFont.caption).textCase(nil)
+          }
+          Spacer()
+          if opensInGmail, let thread, let url = outreachGmailThreadURL(thread, mailboxEmail: mailbox.document?.string("email")) {
+            Link("Open thread in Gmail", destination: url).font(AglynFont.caption).textCase(nil)
+          }
+        }
+      }
+      .accessibilityIdentifier("enrollment-activity")
+      Section("Details") {
+        DisclosureGroup(detailsOpen ? "Hide" : "Show", isExpanded: $detailsOpen) {
+          PropertyRow("Personal line", person.personalLine ?? "—")
+          PropertyRow("Enrolled as", person.target == "lead" ? "Lead" : person.data["leadId"] as? String != nil ? "Contact, converted from a lead" : "Contact")
+          PropertyRow(
+            "Enrolled",
+            "\(time(person.createdAtMs))\((person.data["enrolledByUid"] as? String).flatMap { $0.isEmpty ? nil : " by \(history.memberName($0))" } ?? "")")
+          PropertyRow(
+            "Cold contact", person.cold ? "Yes — no inbound capture behind them, so the member confirmed the address before enrolling" : "No")
+          let attested = outreachAttestationLines(person.data, memberName: history.memberName, formatTime: { time($0) })
+          PropertyRow("Attestations", attested.isEmpty ? "—" : attested.map { "• \($0)" }.joined(separator: "\n"))
+          PropertyRow(
+            "Mailbox",
+            mailbox.document.map { doc in
+              let email = doc.string("email") ?? doc.id
+              let sendAs = doc.string("sendAs").flatMap { $0.isEmpty ? nil : $0 }
+              return sendAs.map { $0 != email ? "\($0) (\(email))" : $0 } ?? email
+            } ?? (person.mailboxID != nil ? "No longer connected" : "—"))
+          PropertyRow("Campaigns", outreachCampaignsFact(person.data, names: history.campaignNames))
+            .onAppear { history.readCampaigns(context, orgID: orgID, ids: person.data["campaignIds"] as? [String] ?? []) }
+          PropertyRow("Mail gateway", history.gateway.map { outreachGatewaySentence($0, timeZone: timeZone) } ?? history.gatewayUnread)
+          PropertyRow(
+            "Stop",
+            person.stopReason != nil
+              ? "\(person.stopLabel) · \(time(person.stoppedAtMs))\((person.data["stoppedByUid"] as? String).flatMap { $0.isEmpty ? nil : " · by \(history.memberName($0))" } ?? "")"
+              : "—")
+          PropertyRow("Created · updated", "\(time(person.createdAtMs)) · \(time(person.updatedAtMs))")
+          PropertyRow("Enrollment id", person.id)
+        }
+        .accessibilityIdentifier("enrollment-details")
+      }
+    }
+    .formStyle(.aglynGrouped)
+    .navigationTitle(person.name)
+    .aglynScreenTitle(person.name)
+    .alert(
+      enrollmentActionConfirms[confirming ?? ""]?.title ?? "",
+      isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } })
+    ) {
+      TextField("Why (optional)", text: $why).onChange(of: why) { _, text in if text.count > 200 { why = String(text.prefix(200)) } }
+      Button("Cancel", role: .cancel) { confirming = nil }
+      Button(enrollmentActionConfirms[confirming ?? ""]?.label ?? "", role: .destructive) {
+        guard let action = confirming else { return }
+        confirming = nil
+        let detail = why.trimmingCharacters(in: .whitespacesAndNewlines)
+        act(action, detail: detail.isEmpty ? nil : detail)
+      }
+    } message: {
+      Text(enrollmentActionConfirms[confirming ?? ""]?.body ?? "")
+    }
+    .sheet(isPresented: $replying) {
+      OutreachReplySheet(api: api, enrollmentID: enrollmentID, name: person.name, timeZone: timeZone) { notice = ($0, .success) }
+    }
+    .sheet(isPresented: $curating) {
+      let stepIndex = outreachNextEmailStepIndex(status: person.status, stepIndex: person.stepIndex, steps: seq.steps)
+      OutreachCurateSheet(
+        api: api, enrollmentID: enrollmentID, name: person.name, steps: seq.steps, stepIndex: stepIndex,
+        existing: stepIndex.flatMap { index in curatedOverrides(person.data).first { $0.0 == index }?.1 }
+      ) { notice = ($0, .success) }
+    }
+  }
+
+  @ViewBuilder
+  private func actionButton(_ person: EnrollmentDetailModel, _ action: String) -> some View {
+    let label = person.held && action == "resume" ? "Resume and send" : enrollmentActionLabels[action] ?? action
+    Button(label) { choose(action) }
+      .buttonStyle(.aglynProminent)
+      .disabled(busy)
+      .accessibilityIdentifier("enrollment-\(action)")
+  }
+
+  /// Runs one action: the reply composer, the curate sheet, its confirmation, or straight away.
+  private func choose(_ action: String) {
+    if action == "reply" {
+      replying = true
+    } else if action == "curate" {
+      curating = true
+    } else if enrollmentActionConfirms[action] != nil {
+      why = ""
+      confirming = action
+    } else {
+      act(action, detail: nil)
+    }
+  }
+
+  private func act(_ action: String, detail: String?) {
+    busy = true
+    Task {
+      defer { busy = false }
+      do {
+        let answer = try await api.enrollmentAction(enrollmentID, action, detail: detail)
+        notice = (enrollmentActionDone(action, changed: answer.changed, stoppedOthers: answer.stoppedOthers), .success)
       } catch {
         notice = (problemText(error), .error)
       }

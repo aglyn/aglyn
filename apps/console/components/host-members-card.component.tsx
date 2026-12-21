@@ -27,9 +27,16 @@ import ListQueryNotices, {
   listQueryRefusals,
 } from '@aglyn/shared-ui-jsx/components/list-query-notices.component'
 import {
+  ListRowActions,
   ListTable,
   listActionsColumn,
 } from '@aglyn/shared-ui-jsx/components/list-table.component'
+import type { RowActionsMenuItem } from '@aglyn/shared-ui-jsx/components/row-actions-menu.component'
+import {
+  mdiAccountKeyOutline,
+  mdiAccountRemoveOutline,
+  mdiOpenInApp,
+} from '@aglyn/shared-data-mdi'
 import QuotaReadoutComponent from '@aglyn/shared-ui-jsx/components/quota-readout.component'
 import {
   type ListFilterOption,
@@ -57,6 +64,7 @@ import {
   query,
   where,
 } from 'firebase/firestore'
+import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { permissionRefusalText } from '@aglyn/aglyn/app-utils/org-permissions'
 import { nameSearchNormalizers } from '@aglyn/aglyn/app-utils/name-search'
@@ -131,6 +139,10 @@ const OWNER_ROW_ID = '__owner__'
 const stopGridKeys = (event: { stopPropagation: () => void }) =>
   event.stopPropagation()
 
+/** A press on a cell's picker is the picker's: it never opens the row. */
+const stopRowClick = (event: { stopPropagation: () => void }) =>
+  event.stopPropagation()
+
 export interface HostMembersCardProps {
   hostId: string
 }
@@ -146,6 +158,7 @@ export function HostMembersCard(props: HostMembersCardProps) {
   const { hostId } = props
   const firestore = useFirestore()
   const orgSlug = useOrgSlug()
+  const router = useRouter()
   const { data: user } = useUser()
   const { enqueueSnackbar } = useSnackbar()
   const { confirm } = useConfirmationContext()
@@ -516,6 +529,61 @@ export function HostMembersCard(props: HostMembersCardProps) {
     ],
     [ownerShown, columnSort.rows],
   )
+  /*
+   * A row opens the member's page, as the address in its first cell does. An
+   * invited row has no account behind it yet, so it has no page to open.
+   */
+  const memberHref = useCallback(
+    (member: any): string | undefined =>
+      member.owner || member.status === 'invited'
+        ? undefined
+        : buildRoute(Route.MANAGE_TEAM_MEMBER, { orgSlug, uid: member.$id }),
+    [orgSlug],
+  )
+
+  /** A collaborator's ⋮ menu: every action the row has, the same set on every row. */
+  const memberRowActions = useCallback(
+    (member: any): RowActionsMenuItem[] => {
+      const invited = member.status === 'invited'
+      const href = memberHref(member)
+      return [
+        {
+          key: 'open',
+          label: 'Open',
+          icon: { path: mdiOpenInApp.path },
+          href,
+          disabled: !href,
+          disabledReason: href ? undefined : 'Opens once the invite is accepted',
+        },
+        {
+          // What this person may do on this site, every per-site key
+          // (AGL-4047). A pending invite has no member document to carry a
+          // toggle yet.
+          key: 'permissions',
+          label: 'Permissions',
+          icon: { path: mdiAccountKeyOutline.path },
+          onClick: () => setPermissionsFor(member),
+          disabled: invited || !canManageCollaborators,
+          disabledReason: invited
+            ? 'Permissions can be set once the invite is accepted'
+            : collaboratorsRefused
+              ? COLLABORATORS_REFUSAL
+              : undefined,
+        },
+        {
+          key: 'remove',
+          label: 'Remove',
+          icon: { path: mdiAccountRemoveOutline.path },
+          onClick: () => void handleRemove(member)(),
+          destructive: true,
+          disabled: busy || !canManageCollaborators,
+          disabledReason: collaboratorsRefused ? COLLABORATORS_REFUSAL : undefined,
+        },
+      ]
+    },
+    [memberHref, canManageCollaborators, collaboratorsRefused, busy, handleRemove],
+  )
+
   // `ListTable` draws the sort's rows, so it is handed the ones with the
   // owner on top — the order below it is still the hook's.
   const tableSort = useMemo(() => ({ ...columnSort, rows }), [columnSort, rows])
@@ -644,6 +712,7 @@ export function HostMembersCard(props: HostMembersCardProps) {
               ) : (
                 <Box
                   onKeyDown={stopGridKeys}
+                  onClick={stopRowClick}
                   sx={{ display: 'flex', alignItems: 'center', height: '100%' }}
                 >
                   <BlockedControl
@@ -669,48 +738,17 @@ export function HostMembersCard(props: HostMembersCardProps) {
               ),
           },
           ...pluginMemberColumns,
-          listActionsColumn((member: any) =>
-            member.owner ? (
-              '--'
-            ) : (
-              <>
-                {/* What this person may do on this site, every per-site
-                    key (AGL-4047). A pending invite has no member document
-                    to carry a toggle yet; the door reads only for people
-                    who manage this site or the workspace's members, and
-                    refuses in the words of its own key. */}
-                <BlockedControl
-                  blocked={member.status === 'invited' || collaboratorsRefused}
-                  reason={
-                    member.status === 'invited'
-                      ? 'Permissions can be set once the invite is accepted'
-                      : COLLABORATORS_REFUSAL
-                  }
-                >
-                  <Button
-                    size="small"
-                    disabled={!canManageCollaborators}
-                    onClick={() => setPermissionsFor(member)}
-                  >
-                    {'Permissions'}
-                  </Button>
-                </BlockedControl>
-                <BlockedControl
-                  blocked={collaboratorsRefused}
-                  reason={COLLABORATORS_REFUSAL}
-                >
-                  <Button
-                    size="small"
-                    color="error"
-                    disabled={busy || !canManageCollaborators}
-                    onClick={handleRemove(member)}
-                  >
-                    {'Remove'}
-                  </Button>
-                </BlockedControl>
-              </>
-            ),
-            { width: 200 },
+          listActionsColumn(
+            (member: any) =>
+              member.owner ? (
+                '--'
+              ) : (
+                <ListRowActions
+                  label={String(member.email || member.$id)}
+                  items={memberRowActions(member)}
+                />
+              ),
+            { width: 64 },
           ),
         ],
         HOST_MEMBER_FILTER_FIELDS,
@@ -725,10 +763,10 @@ export function HostMembersCard(props: HostMembersCardProps) {
       photoByUid,
       orgSlug,
       handleRoleChange,
-      handleRemove,
-      busy,
+      memberRowActions,
       canManageCollaborators,
       collaboratorsRefused,
+      busy,
       pluginMemberColumns,
     ],
   )
@@ -878,6 +916,12 @@ export function HostMembersCard(props: HostMembersCardProps) {
           aria-label="Site collaborators"
           rows={rows}
           columns={columns}
+          // A row opens the member's page; the ⋮ menu holds the rest.
+          onOpen={(_id, member) => {
+            const href = memberHref(member)
+            if (href) router.push(href)
+          }}
+          openHref={(_id, member) => memberHref(member)}
           // Every header orders the query; the owner's row stays on top.
           columnSort={tableSort}
           // A row holds a role picker, so it is as tall as what it holds.

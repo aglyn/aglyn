@@ -184,6 +184,12 @@ describe('native push delivery (AGL-3651)', () => {
     expect(appReceivesPush('aglyn-pos', undefined)).toBe(false)
   })
 
+  it('pushes Aglyn POS exactly one type: the Tap to Pay on iPhone launch (AGL-4061)', () => {
+    expect([...POS_PUSH_TYPES]).toEqual(['commerce.tapToPayLaunch'])
+    expect(appReceivesPush('aglyn-pos', 'commerce.tapToPayLaunch')).toBe(true)
+    expect(appReceivesPush('aglyn-pos', 'content.order')).toBe(false)
+  })
+
   it('prunes Expo, transport-less, malformed and stale rows, and never sends to them', async () => {
     const { db, deleted } = fakeDb({
       'uid-a': {

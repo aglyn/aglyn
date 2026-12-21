@@ -73,7 +73,7 @@ const renderPrompt = async () => {
 describe('PlatformMarketingConsentPrompt', () => {
   it('asks when the server says the prompt is due', async () => {
     await renderPrompt()
-    expect(await screen.findByText(/Want product updates from/)).toBeTruthy()
+    expect(await screen.findByText(/Want product updates and marketing offers from/)).toBeTruthy()
     // The versioned wording is what they are answering.
     expect(screen.getByText(/You can opt out any time/)).toBeTruthy()
   })
@@ -81,25 +81,25 @@ describe('PlatformMarketingConsentPrompt', () => {
   it('shows nothing when the server says it is not due', async () => {
     mockStatus = { ...mockStatus, decision: 'declined', promptDue: false }
     await renderPrompt()
-    expect(screen.queryByText(/Want product updates from/)).toBeNull()
+    expect(screen.queryByText(/Want product updates and marketing offers from/)).toBeNull()
   })
 
   it('shows nothing when the status could not be read — an unread record is not an empty one', async () => {
     mockStatus = null
     await renderPrompt()
-    expect(screen.queryByText(/Want product updates from/)).toBeNull()
+    expect(screen.queryByText(/Want product updates and marketing offers from/)).toBeNull()
   })
 
   it('shows nothing to a signed-out reader and sends nothing', async () => {
     mockUser = null
     await renderPrompt()
-    expect(screen.queryByText(/Want product updates from/)).toBeNull()
+    expect(screen.queryByText(/Want product updates and marketing offers from/)).toBeNull()
     expect(globalThis.fetch).not.toHaveBeenCalled()
   })
 
   it('"Yes" records a grant from the prompt door, then goes away', async () => {
     await renderPrompt()
-    await screen.findByText(/Want product updates from/)
+    await screen.findByText(/Want product updates and marketing offers from/)
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Yes, send them' }))
     })
@@ -110,17 +110,17 @@ describe('PlatformMarketingConsentPrompt', () => {
       textVersion: PLATFORM_MARKETING_CONSENT_TEXT_VERSION,
     })
     await waitFor(() =>
-      expect(screen.queryByText(/Want product updates from/)).toBeNull(),
+      expect(screen.queryByText(/Want product updates and marketing offers from/)).toBeNull(),
     )
     expect(mockEnqueue).toHaveBeenCalledWith(
-      expect.stringMatching(/product updates/),
+      expect.stringMatching(/product updates and marketing offers/),
       expect.objectContaining({ variant: 'success' }),
     )
   })
 
   it('"No thanks" records a refusal — an answer, never a dismissal', async () => {
     await renderPrompt()
-    await screen.findByText(/Want product updates from/)
+    await screen.findByText(/Want product updates and marketing offers from/)
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'No thanks' }))
     })
@@ -131,13 +131,13 @@ describe('PlatformMarketingConsentPrompt', () => {
       textVersion: PLATFORM_MARKETING_CONSENT_TEXT_VERSION,
     })
     await waitFor(() =>
-      expect(screen.queryByText(/Want product updates from/)).toBeNull(),
+      expect(screen.queryByText(/Want product updates and marketing offers from/)).toBeNull(),
     )
   })
 
   it('closing the card records a dismissal and no decision', async () => {
     await renderPrompt()
-    await screen.findByText(/Want product updates from/)
+    await screen.findByText(/Want product updates and marketing offers from/)
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
     })
@@ -146,7 +146,7 @@ describe('PlatformMarketingConsentPrompt', () => {
       expect.objectContaining({ decision: 'dismissed', source: 'console-prompt' }),
     )
     await waitFor(() =>
-      expect(screen.queryByText(/Want product updates from/)).toBeNull(),
+      expect(screen.queryByText(/Want product updates and marketing offers from/)).toBeNull(),
     )
   })
 
@@ -158,7 +158,7 @@ describe('PlatformMarketingConsentPrompt', () => {
           : { ok: true, json: async () => mockStatus, text: async () => '' },
     )
     await renderPrompt()
-    await screen.findByText(/Want product updates from/)
+    await screen.findByText(/Want product updates and marketing offers from/)
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Yes, send them' }))
     })
@@ -168,6 +168,6 @@ describe('PlatformMarketingConsentPrompt', () => {
         expect.objectContaining({ variant: 'warning' }),
       ),
     )
-    expect(screen.getByText(/Want product updates from/)).toBeTruthy()
+    expect(screen.getByText(/Want product updates and marketing offers from/)).toBeTruthy()
   })
 })

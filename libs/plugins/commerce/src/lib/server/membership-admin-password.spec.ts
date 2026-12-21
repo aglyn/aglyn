@@ -575,12 +575,13 @@ describe('the register gate on the console surface (AGL-3646)', () => {
 })
 
 describe('the storefront reads on the console surface, for Preview (AGL-4210)', () => {
-  const READS = ['commerce/product', 'commerce/catalog', 'commerce/related']
+  const READS = ['commerce/product', 'commerce/catalog', 'commerce/related', 'commerce/currency']
 
-  it('serves the public product, catalog and related reads where Preview runs', async () => {
+  it('serves the public product, catalog, related and currency reads on the console', async () => {
     // Preview renders a site on the console origin, whose dispatcher loads only
     // the `consoleApi` surface; registered for the tenant alone, every product
-    // block in Preview read a 404 and said "Product not found".
+    // block in Preview read a 404 and said "Product not found", and the
+    // Currencies card read no rates at all (AGL-4256).
     const { registerCommerceConsoleApi } = await import('../server')
     for (const path of READS) unregisterPluginApiRoute(path)
     registerCommerceConsoleApi()

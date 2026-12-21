@@ -202,8 +202,8 @@ public enum WorkspaceName {
 /// The marketing opt-in the sign-up form offers beside the terms (`PLATFORM_MARKETING_CONSENT_TEXT`): never
 /// pre-ticked, never required, and recorded under the wording's version.
 public enum MarketingConsent {
-  public static let textVersion = "2026-09-20"
-  public static func text(brand: String) -> String { "Send me product updates from \(brand). You can opt out any time." }
+  public static let textVersion = "2026-12-05"
+  public static func text(brand: String) -> String { "Send me product updates and marketing offers from \(brand). You can opt out any time." }
 }
 
 /// A sign-up's door, the `context` its acceptance is recorded under (`LegalAcceptanceContext`).
@@ -258,6 +258,35 @@ public enum FirstSiteWorkspace {
 
   /// What the console says when the workspace could not be made.
   public static let failed = "Your workspace could not be set up. Try again."
+}
+
+/// Create an organization's staff "Build for a client" switch (AGL-3952): the plan staff comp the workspace on, why, and
+/// the note that traces a booth build to its event and owner. The created workspace goes on to its one-screen build.
+public struct ClientComp: Equatable, Sendable {
+  public var plan = ClientCompWords.defaultPlan
+  public var reason = ClientCompWords.defaultReason
+  public var note = ""
+
+  public init(plan: String = ClientCompWords.defaultPlan, reason: String = ClientCompWords.defaultReason, note: String = "") {
+    (self.plan, self.reason, self.note) = (plan, reason, note)
+  }
+
+  /// The note is required on a birth comp: the server refuses it without one.
+  public var incomplete: Bool { note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+  /// What the switch sends.
+  public var body: JSONValue {
+    ["plan": .string(plan), "reason": .string(reason), "note": .string(note.trimmingCharacters(in: .whitespacesAndNewlines))]
+  }
+
+  /// "Capped at Starter's limits. The comp ends on its own when the client subscribes, and the Audit Log records it like
+  /// any comp."
+  public var caption: String {
+    "Capped at \(BundleWords.planLabels[plan] ?? plan)'s limits. The comp ends on its own when the client subscribes, and the Audit Log records it like any comp."
+  }
+
+  /// Where the created workspace goes on to: its one-screen build (`ORG_CLIENT_BUILD`).
+  public static func destination(orgSlug: String) -> String { "/\(orgSlug)/client-build" }
 }
 
 /// What `/api/orgs/create` answered.
@@ -406,10 +435,13 @@ public struct SignUpService: Sendable {
 
   /// Creates the workspace (`createSignUpWorkspace`). A 409 means the address was taken and nothing was created. `slug` is
   /// the Workspace URL the person typed (the console's Create an organization sends it); none lets the route make one.
-  public func createWorkspace(name: String, slug: String? = nil) async -> SignUpWorkspaceOutcome {
+  /// `clientComp` is the staff "Build for a client" switch (AGL-3952): sent only with it on; the route reads it off the
+  /// staff claim and refuses it from anyone else.
+  public func createWorkspace(name: String, slug: String? = nil, clientComp: ClientComp? = nil) async -> SignUpWorkspaceOutcome {
     do {
       var body: [String: JSONValue] = ["name": .string(name.trimmingCharacters(in: .whitespacesAndNewlines))]
       if let slug { body["slug"] = .string(slug.trimmingCharacters(in: .whitespacesAndNewlines)) }
+      if let clientComp { body["clientComp"] = clientComp.body }
       let answer = try await api.request("/api/orgs/create", method: .post, body: .object(body))
       return SignUpWorkspaceOutcome(slug: answer?["slug"]?.stringValue, orgID: answer?["orgId"]?.stringValue, error: nil)
     } catch let error as ConsoleAPIError {

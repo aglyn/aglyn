@@ -139,7 +139,7 @@ struct MediaFolderTile: View {
           .font(.system(size: compactPhone ? AglynMediaMetrics.phoneName : AglynMediaMetrics.name, weight: .semibold))
           .foregroundStyle(AglynColor.textPrimary)
           .lineLimit(1)
-        Text(count.map { $0 == 1 ? "1 file" : "\($0) files" } ?? " ")
+        Text(count.map(mediaFolderItemsCount) ?? " ")
           .font(.system(size: compactPhone ? AglynMediaMetrics.phoneCaption : AglynMediaMetrics.caption))
           .foregroundStyle(AglynColor.secondaryText)
           .lineLimit(1)
@@ -463,6 +463,8 @@ struct MediaBulkPanel: View {
   let canEdit: Bool
   let busy: Bool
   let move: (String?) -> Void
+  /// The move to the other library (its label, and what it does), on a site's media screen only.
+  var libraryMove: (label: String, run: () -> Void)? = nil
   let tag: (_ add: Bool) -> Void
   let delete: () -> Void
   let clear: () -> Void
@@ -510,6 +512,10 @@ struct MediaBulkPanel: View {
           }
           .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
           .accessibilityIdentifier("media-bulk-move")
+          if let libraryMove {
+            Button(action: libraryMove.run) { bulkLabel(libraryMove.label, systemImage: "arrow.left.arrow.right") }
+              .buttonStyle(.plain).accessibilityIdentifier("media-bulk-library-move")
+          }
           Button { tag(true) } label: { bulkLabel("Add tag…", systemImage: "tag") }
             .buttonStyle(.plain).accessibilityIdentifier("media-bulk-add-tag")
           Button { tag(false) } label: { bulkLabel("Remove tag…", systemImage: "tag.slash") }
@@ -572,6 +578,10 @@ struct MediaBulkTagSheet: View {
 
 /// "1 file", "3 files".
 func mediaFilesCount(_ count: Int) -> String { count == 1 ? "1 file" : "\(count) files" }
+
+/// A folder's count, as the console's folder card reads it: what is directly in it, its files and its subfolders, so a
+/// folder that only holds subfolders is not "0 files".
+func mediaFolderItemsCount(_ count: Int) -> String { count == 1 ? "1 item" : "\(count) items" }
 
 /// What a bulk delete says it did, naming the files (the console's `deletedMediaMessage`, AGL-1461): up to three by
 /// name, then how many more.

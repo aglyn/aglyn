@@ -35,6 +35,7 @@ jest.mock('firebase-admin/firestore', () => ({
     serverTimestamp: () => ({ __serverTimestamp: true }),
     delete: () => ({ __delete: true }),
     increment: (operand: number) => ({ __increment: operand }),
+    arrayRemove: (...elements: unknown[]) => ({ __arrayRemove: elements }),
   },
 }))
 
@@ -60,6 +61,8 @@ function applyPatch(existing: Record<string, any>, patch: Record<string, any>) {
     if (value && typeof value === 'object' && '__delete' in value) delete node[field]
     else if (value && typeof value === 'object' && '__increment' in value) {
       node[field] = Number(node[field] ?? 0) + Number(value.__increment)
+    } else if (value && typeof value === 'object' && '__arrayRemove' in value) {
+      node[field] = (node[field] ?? []).filter((item: unknown) => !value.__arrayRemove.includes(item))
     } else node[field] = value
   }
   return next
@@ -87,6 +90,9 @@ function docRef(path: string): any {
       docs.set(path, applyPatch(existing, value))
     },
     delete: async () => void docs.delete(path),
+    set: async (value: Record<string, any>) => {
+      docs.set(path, applyPatch(docs.get(path) ?? {}, value))
+    },
     collection: (name: string) => collectionRef(`${path}/${name}`),
   }
 }
@@ -119,6 +125,7 @@ const store: any = {
     return {
       delete: (ref: any) => void queued.push(() => ref.delete()),
       update: (ref: any, value: Record<string, any>) => void queued.push(() => ref.update(value)),
+      set: (ref: any, value: Record<string, any>) => void queued.push(() => ref.set(value)),
       commit: async () => {
         for (const write of queued) await write()
       },
@@ -131,7 +138,13 @@ const EMAIL = 'jane@example.com'
 const KEY = createHash('sha256').update(EMAIL).digest('hex')
 const TARGET = { orgId: ORG, email: EMAIL, key: KEY, dryRun: false, atMs: 1000 }
 
-const eraser = createCrmPersonEraser({ firestore: () => store })
+/** The bucket objects the eraser deleted, by path. */
+const deletedObjects: string[] = []
+const bucket = {
+  file: (path: string) => ({ delete: async () => void deletedObjects.push(path) }),
+}
+
+const eraser = createCrmPersonEraser({ firestore: () => store, bucket: () => bucket })
 
 /** What the erasure told the plugins it removed (AGL-3330). */
 const removed: Array<PluginEventPayloads['host.records.removed']> = []
@@ -180,6 +193,7 @@ function seed() {
 beforeEach(() => {
   docs.clear()
   removed.length = 0
+  deletedObjects.length = 0
   resetPluginEventHandlersForTests()
   registerPluginEventHandler('host.records.removed', (payload) => void removed.push(payload), {
     pluginId: 'forms',
@@ -237,6 +251,84 @@ describe('erase', () => {
     expect(docs.has(`orgs/${ORG}/crmActivities/a1`)).toBe(false)
     expect(docs.has(`orgs/${ORG}/crmActivities/a2`)).toBe(false)
     expect(report).toMatchObject({ deals: 1, tasks: 1, activities: 2 })
+  })
+
+  it('takes the person off somebody else’s call, and keeps the call and its recording (AGL-4258)', async () => {
+    docs.set(`orgs/${ORG}/crmActivities/a4`, {
+      kind: 'call',
+      body: 'Three-way call',
+      contactId: 'c9',
+      participantIds: ['c1', 'c7'],
+      mediaIds: ['rec4'],
+    })
+    docs.set(`orgs/${ORG}/media/rec4`, { fileName: 'call.m4a', mediaPurpose: 'callRecording' })
+    await erase()
+    expect(docs.get(`orgs/${ORG}/crmActivities/a4`)).toMatchObject({
+      contactId: 'c9',
+      participantIds: ['c7'],
+      mediaIds: ['rec4'],
+    })
+    expect(docs.has(`orgs/${ORG}/media/rec4`)).toBe(true)
+  })
+
+  it('keeps a recording on a call still filed on a company, and destroys one left to nobody with its transcript (AGL-4258)', async () => {
+    docs.set(`orgs/${ORG}/crmActivities/a5`, {
+      kind: 'meeting',
+      body: 'Site visit',
+      dealId: 'd2',
+      companyId: 'co1',
+      participantIds: ['c1'],
+      mediaIds: ['rec5'],
+    })
+    docs.set(`orgs/${ORG}/crmActivities/a6`, {
+      kind: 'call',
+      body: 'Voicemail back',
+      dealId: 'd2',
+      participantIds: ['c1'],
+      mediaIds: ['rec6'],
+      transcript: 'Hi, returning your call.',
+    })
+    docs.set(`orgs/${ORG}/media/rec5`, { fileName: 'visit.m4a', mediaPurpose: 'callRecording' })
+    docs.set(`orgs/${ORG}/media/rec6`, {
+      fileName: 'voicemail.m4a',
+      storagePath: `orgs/${ORG}/media/crm/calls/rec6`,
+      mediaPurpose: 'callRecording',
+    })
+    const report = await erase()
+    expect(docs.get(`orgs/${ORG}/crmActivities/a5`)).toMatchObject({ participantIds: [], mediaIds: ['rec5'] })
+    expect(docs.has(`orgs/${ORG}/media/rec5`)).toBe(true)
+    // Left on no Name, no other participant and no company: the recording and
+    // the transcript go, the entry stays on the deal.
+    expect(docs.get(`orgs/${ORG}/crmActivities/a6`)).toMatchObject({ body: 'Voicemail back', participantIds: [] })
+    expect(docs.get(`orgs/${ORG}/crmActivities/a6`)).not.toHaveProperty('mediaIds')
+    expect(docs.get(`orgs/${ORG}/crmActivities/a6`)).not.toHaveProperty('transcript')
+    expect(docs.has(`orgs/${ORG}/media/rec6`)).toBe(false)
+    expect(deletedObjects).toContain(`orgs/${ORG}/media/crm/calls/rec6`)
+    expect(report).toMatchObject({ recordings: 1 })
+  })
+
+  it('destroys the call recordings filed on the person’s activities, and keeps every other attached file', async () => {
+    docs.set(`orgs/${ORG}/crmActivities/a3`, {
+      kind: 'call',
+      body: 'Discovery call',
+      contactId: 'c1',
+      mediaIds: ['rec1', 'brochure'],
+    })
+    docs.set(`orgs/${ORG}/media/rec1`, {
+      fileName: 'call.m4a',
+      sizeBytes: 1200,
+      storagePath: `orgs/${ORG}/media/crm/calls/rec1`,
+      mediaPurpose: 'callRecording',
+    })
+    docs.set(`orgs/${ORG}/media/brochure`, { fileName: 'brochure.pdf', sizeBytes: 900 })
+    docs.set(`orgs/${ORG}/counters/media`, { bytes: 5000, count: 4 })
+    const report = await erase()
+    expect(docs.has(`orgs/${ORG}/media/rec1`)).toBe(false)
+    expect(deletedObjects).toContain(`orgs/${ORG}/media/crm/calls/rec1`)
+    expect(docs.has(`orgs/${ORG}/media/brochure`)).toBe(true)
+    expect(docs.get(`orgs/${ORG}/counters/media`)).toEqual({ bytes: 3800, count: 3 })
+    expect(docs.has(`orgs/${ORG}/crmActivities/a3`)).toBe(false)
+    expect(report).toMatchObject({ recordings: 1, activities: 3 })
   })
 
   it('takes the person off every deal’s contact roles, and its Primary with them (AGL-3521)', async () => {

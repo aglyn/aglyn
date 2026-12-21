@@ -184,6 +184,7 @@ function layoutInput(patch: Partial<AiDraftInput> = {}): AiDraftInput {
     org: STARTER_ORG,
     name: 'Site layout',
     nodes: LAYOUT_NODES,
+    actor: { uid: 'uid-1', via: 'ai-job:job-1' },
     now: NOW,
     ...patch,
   }
@@ -199,6 +200,7 @@ function templateInput(patch: Partial<AiDraftInput> = {}): AiDraftInput {
     name: 'Blog entry template',
     nodes: PAGE_NODES,
     slug: 'blog-entry-template',
+    actor: { uid: 'uid-1', via: 'ai-job:job-1' },
     now: NOW,
     ...patch,
   }
@@ -257,6 +259,7 @@ function formInput(patch: Partial<AiDraftInput> = {}): AiDraftInput {
       consentFieldName: 'marketingConsent',
       routing: { lead: true },
     },
+    actor: { uid: 'uid-1', via: 'ai-job:job-1' },
     now: NOW,
     ...patch,
   }
@@ -289,6 +292,7 @@ function componentInput(patch: Partial<AiDraftInput> = {}): AiDraftInput {
     nodes: COMPONENT_NODES,
     rootId: CANVAS_ROOT_ELEMENT_ID,
     props: COMPONENT_PROPS,
+    actor: { uid: 'uid-1', via: 'ai-job:job-1' },
     now: NOW,
     ...patch,
   }
@@ -455,16 +459,21 @@ describe('writeAiDraft — the create route’s document', () => {
       createdAt: NOW,
       updatedAt: NOW,
       createdBy: 'uid-1',
+      updatedBy: 'uid-1',
+      updatedVia: 'ai-job:job-1',
     })
     const version = mockDocs.get(`hosts/host-1/layouts/job-1/versions/${result.versionId}`) ?? {}
     expect(Object.keys(version).sort()).toEqual(
-      [...AI_DRAFT_VERSION_FIELDS, 'createdAt', 'updatedAt', 'createdBy'].sort(),
+      [...AI_DRAFT_VERSION_FIELDS, 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'updatedVia'].sort(),
     )
     expect(version).toMatchObject({
       layoutId: 'job-1',
       hostId: 'host-1',
       displayName: AI_DRAFT_VERSION_NAME,
       createdBy: 'uid-1',
+      // Who wrote it, as every write to a site's designed documents records.
+      updatedBy: 'uid-1',
+      updatedVia: 'ai-job:job-1',
     })
     // Stored as msgpack, the form every besigner save writes, and read back whole.
     expect(Buffer.isBuffer(version['nodes'])).toBe(true)
@@ -676,9 +685,11 @@ describe('writeAiDraft — a reusable component', () => {
       createdAt: NOW,
       updatedAt: NOW,
       createdBy: 'uid-1',
+      updatedBy: 'uid-1',
+      updatedVia: 'ai-job:job-1',
     })
     for (const key of Object.keys(component)) {
-      expect([key, [...AI_DRAFT_FIELDS.component, ...LIST_KEYS, 'createdAt', 'updatedAt', 'createdBy'].includes(key)]).toEqual([
+      expect([key, [...AI_DRAFT_FIELDS.component, ...LIST_KEYS, 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'updatedVia'].includes(key)]).toEqual([
         key,
         true,
       ])

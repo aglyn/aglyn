@@ -15,7 +15,11 @@
  * limitations under the License.
  */
 
-import { firebaseAdmin } from '@aglyn/tenant-data-admin'
+import {
+  firebaseAdmin,
+  isSsoExemptEmail,
+  ssoExemptEmails,
+} from '@aglyn/tenant-data-admin'
 
 // lockdown-423: exempt — pre-auth IdP discovery (email -> tenant); no session, no org action.
 // The SSO JIT route and the session mint carry the lockdown gate.
@@ -44,8 +48,18 @@ async function handler(request: Request): Promise<Response> {
     return Response.json({ error: 'Method not allowed' }, { status: 405 })
   }
   const url = new URL(request.url)
-  const domain = domainOf(url.searchParams.get('email') ?? url.searchParams.get('domain') ?? '')
+  const domain = domainOf(
+    url.searchParams.get('email') ?? url.searchParams.get('domain') ?? '',
+  )
   if (!domain || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) {
+    return Response.json({ ssoEnabled: false }, { status: 200 })
+  }
+  // An address the exemption list names cannot use the identity provider at
+  // all: the demo login an app store reviewer is given sits on the company
+  // domain and signs in with its password. The native apps route on this
+  // answer before they try a password, so answering by domain alone sent the
+  // reviewer to single sign-on and the sign-in failed (AGL-4275).
+  if (isSsoExemptEmail(url.searchParams.get('email'), ssoExemptEmails())) {
     return Response.json({ ssoEnabled: false }, { status: 200 })
   }
   try {

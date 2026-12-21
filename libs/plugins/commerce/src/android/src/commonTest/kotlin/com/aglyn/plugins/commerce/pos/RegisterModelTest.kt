@@ -86,4 +86,19 @@ class RegisterModelTest {
     testScheduler.runCurrent()
     assertTrue(register.online, "the console answered, so the register is not offline")
   }
+
+  /** A sale the route refuses to open says why, in its own words, and stays until it is closed (AGL-4061). */
+  @Test
+  fun aRefusedSaleSaysTheRoutesWordsAndStaysUntilClosed() = runTest {
+    val words = "This store has not set up sales tax yet, so we can’t take the order. The store owner can fix this in Products → Taxes."
+    val api = ScriptedSaleApi().apply { openFailure = refused(words, 409) }
+    val register = model(api, backgroundScope).also { it.selectRegister(PosRegister("r1", "Front", null)) }
+    val item = PosItem("p1", "Trail pass", null, listOf(PosVariant("default", null, 500, null, null, 5)), emptyList(), emptyList(), false, 500, 500)
+    assertTrue(register.add(item, item.variants.first()))
+    register.charge()
+    testScheduler.runCurrent()
+    assertEquals(Notice(NoticeTone.ERROR, words, staysUntilDismissed = true), register.toast)
+    assertEquals(null, register.checkout)
+    assertFalse(Notice(NoticeTone.WARNING, "Low stock: Mug").staysUntilDismissed, "a passing note still goes by itself")
+  }
 }

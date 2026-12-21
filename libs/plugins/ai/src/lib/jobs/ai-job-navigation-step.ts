@@ -18,6 +18,7 @@
 import { checkEntitlement } from '@aglyn/aglyn/app-utils/plan-entitlements'
 import { holdsSiteKey } from '@aglyn/aglyn/app-utils/host-permissions'
 import { orgPermissionLabel } from '@aglyn/aglyn/app-utils/org-permissions'
+import { contentEditStamp, withoutVersionPublishStamp } from '@aglyn/aglyn/app-utils/content-write-stamp'
 import { decodeStoredNodes, encodeStoredNodes } from '@aglyn/aglyn/app-utils/stored-nodes'
 import { getLockdownVerdict } from '@aglyn/tenant-data-admin/server/lockdown'
 import { resolveOrgIdForHost } from '@aglyn/tenant-data-admin/server/organizations'
@@ -252,15 +253,15 @@ export async function writeAiNavigation(
     if (!packed) return { ok: false, error: AI_EDIT_NO_NODES_COPY }
     // A copy of the version it started from — everything the editor stored —
     // with the changed menus, as the versions route copies one.
-    const copy = { ...(source.data() as Record<string, unknown>) }
+    const copy = withoutVersionPublishStamp({ ...(source.data() as Record<string, unknown>) })
     delete copy['aiEditJobId']
     tx.create(newRef, {
       ...copy,
       nodes: Buffer.from(packed),
       displayName: AI_NAVIGATION_VERSION_NAME,
       createdAt: input.now,
-      updatedAt: input.now,
       createdBy: input.uid,
+      ...contentEditStamp({ uid: input.uid, via: `ai-job:${input.aiJobId}` }, input.now),
       aiJobId: input.aiJobId,
     })
     return { ok: true, versionId: input.versionId, done: applied.done, notDone: applied.notDone }

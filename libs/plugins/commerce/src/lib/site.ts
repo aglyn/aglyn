@@ -19,6 +19,7 @@ import * as Aglyn from '@aglyn/aglyn'
 import { mdiStorefrontOutline } from '@aglyn/shared-data-mdi'
 import * as Account from './components/account'
 import * as Cart from './components/cart'
+import * as CurrencySelector from './components/currency-selector'
 import * as Gate from './components/gate'
 import * as GatedVideo from './components/gated-video'
 import * as MemberFeed from './components/member-feed'
@@ -28,6 +29,7 @@ import * as MemberSignup from './components/member-signup'
 import * as NewsletterSignup from './components/newsletter-signup'
 import * as OrderStatus from './components/order-status'
 import * as ProductDetail from './components/product-detail'
+import { PRODUCT_BLOCKS } from './components/product-blocks'
 import * as ReservationWidget from './components/reservation-widget'
 import * as ProductGrid from './components/product-grid'
 import * as ProductReviews from './components/product-reviews'
@@ -37,6 +39,8 @@ import * as RelatedProducts from './components/related-products'
 import * as ReturnRequest from './components/return-request'
 import * as Wishlist from './components/wishlist'
 import { BUNDLE_ID } from './constants/bundle-common'
+import { registerStorefrontProductService } from './components/storefront-product-service'
+import { registerCommerceEmbedHandoff } from './embed-handoff'
 
 /**
  * Commerce UI feature plugin (AGL-290): the storefront component set,
@@ -57,6 +61,9 @@ export const COMMERCE_BUNDLE: Aglyn.FeatureBundleEntry[] = [
     schema: ProductDetail.schema,
     presets: ProductDetail.presets,
   },
+  // A product page built from separate elements (12/2026): the Product and
+  // its pieces, each selectable and styleable on the canvas.
+  ...PRODUCT_BLOCKS,
   {
     component: Cart.default,
     schema: Cart.schema,
@@ -144,12 +151,26 @@ export const COMMERCE_BUNDLE: Aglyn.FeatureBundleEntry[] = [
     schema: ProductOptionsField.schema,
     presets: ProductOptionsField.presets,
   },
+  {
+    // Shoppers pick the currency prices show in (AGL-4248); hidden on a
+    // store that sells in one currency.
+    component: CurrencySelector.default,
+    schema: CurrencySelector.schema,
+    presets: CurrencySelector.presets,
+  },
 ]
 
 export function registerCommercePlugin(): void {
   // The canvas half only. The console registers the console half through its
   // own `console` surface, and a published page must never load console code
   // (AGL-3116): this runs on every page that places one of these elements.
+  // The embed hand-off's `cart.add` is registered first and on every call:
+  // the registry keeps the first one, and a page whose only element is an
+  // embed loads this entry for that action alone.
+  registerCommerceEmbedHandoff()
+  // Elements of other plugins placed inside a Product read it and attach
+  // their records to its line through this service (AGL-4289).
+  registerStorefrontProductService()
   if (Aglyn.plugins.getDependency(BUNDLE_ID)) return
   Aglyn.plugins.addDependency(
     Aglyn.defineUiFeatureBundle(

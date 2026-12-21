@@ -50,7 +50,15 @@ describe('commerce plugin', () => {
     // widget, and a new one that is not says so on its schema or turns this
     // red. See `auditChildContract` for why this is an inventory rather than
     // an exemption list.
-    expect(Aglyn.auditChildContract(COMMERCE_BUNDLE, ['gate', 'product-detail'])).toEqual([])
+    expect(
+      Aglyn.auditChildContract(COMMERCE_BUNDLE, [
+        'gate',
+        'product-detail',
+        'commerce-product',
+        'product-request-form',
+        'product-build-bar',
+      ]),
+    ).toEqual([])
   })
 
   it('keeps every container’s children through compose (AGL-1389)', () => {
@@ -145,9 +153,9 @@ describe('where a product is read (AGL-3080)', () => {
     const route = pluginRecordRoute('product')?.route
     expect(route?.list({ orgSlug: 'acme', host: 'shop' })).toBe('/acme/hosts/shop/products')
     // The catalog has no page per product, so a product's address is the
-    // catalog it is edited in.
+    // Catalog, opening that product's editor.
     expect(route?.record({ orgSlug: 'acme', host: 'shop' }, 'prod-1')).toBe(
-      '/acme/hosts/shop/products',
+      '/acme/hosts/shop/products/catalog?product=prod-1',
     )
     expect(route?.list({ orgSlug: 'acme', host: null })).toBeNull()
     expect(route?.record({ orgSlug: 'acme', host: null }, 'prod-1')).toBeNull()

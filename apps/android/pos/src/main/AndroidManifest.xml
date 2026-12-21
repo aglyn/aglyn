@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
   <uses-permission android:name="android.permission.INTERNET" />
+  <!-- The title bar's Offline indicator reads the default network (AGL-1056). -->
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <!-- No advertising ID and no ad attribution (AGL-4067): Firebase Analytics' library asks for these, and the app never
        uses them. -->
   <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
@@ -13,6 +15,9 @@
   <!-- Card readers: Tap to Pay needs NFC, Bluetooth readers need Bluetooth LE; neither is required to install. -->
   <uses-feature android:name="android.hardware.nfc" android:required="false" />
   <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+  <!-- The Stripe Terminal SDK's ACCESS_WIFI_STATE makes Google Play infer that Wi-Fi hardware is required; a register on
+       Ethernet or mobile data still works, so say it is optional and keep those devices in the store. -->
+  <uses-feature android:name="android.hardware.wifi" android:required="false" />
 
   <application
     android:name=".AglynPosApplication"
@@ -37,6 +42,14 @@
         <category android:name="android.intent.category.DEFAULT" />
         <category android:name="android.intent.category.BROWSABLE" />
         <data android:scheme="aglyn-pos" android:host="auth" android:path="/handoff" />
+      </intent-filter>
+      <!-- Stripe's payments set-up hands back here through the console's return route (AGL-4061), which closes its Custom
+           Tab; the screen that opened it checks the store again. Its own scheme, as the Aglyn app owns aglyn://. -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="aglyn-pos" android:host="payments" android:path="/setup" />
       </intent-filter>
     </activity>
     <service

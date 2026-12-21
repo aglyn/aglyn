@@ -96,7 +96,7 @@ jest.mock('@aglyn/shared-ui-jsx', () => ({
   }),
 }))
 
-const ORG = { plan: 'business' } as never
+const ORG = { plan: 'pro' } as never
 
 const FUTURE = Date.now() + 7 * 24 * 60 * 60_000
 
@@ -150,8 +150,11 @@ beforeEach(() => {
 const renderPage = () =>
   render(<BookingsConsolePage hostId="host-1" entitled org={ORG} />)
 
-const clickCancel = () =>
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+/** Cancel through the row's ⋮ menu. */
+const clickCancel = () => {
+  fireEvent.click(screen.getByRole('button', { name: /^More actions for / }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Cancel booking' }))
+}
 
 describe('cancelling a PAID booking (AGL-2315)', () => {
   it('refunds through the route instead of only marking it canceled', async () => {

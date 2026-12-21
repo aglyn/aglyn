@@ -90,6 +90,13 @@ export interface PluginMediaIngestRequest {
    * reads it back by its key, so one picture is stored once per site.
    */
   importedFrom?: Omit<AglynHostMediaImportSource, 'importedAt'>
+  /**
+   * Compress the picture before it is stored (AGL-4259). Absent follows the
+   * workspace's "Compress images on upload"; `false` is honored only when
+   * {@link uid} holds "Upload images without compression"
+   * (`org.uploadUncompressedMedia`), and is ignored otherwise.
+   */
+  optimize?: boolean
 }
 
 /** A stored asset, as a page names it. */
@@ -138,6 +145,31 @@ export interface PluginMediaIngest {
    * rather than risk a second copy.
    */
   findImportedPhoto?(input: { hostId: string; sourceKey: string }): Promise<PluginMediaAsset | null>
+  /**
+   * The id of the site library's top-level folder called `name`, created
+   * when there is none (AGL-4245): every picture a server process stores is
+   * filed in a folder, as an upload is. Checked as the member, as the
+   * library's own New folder is. `null` when it cannot be made, and the
+   * caller stores nothing rather than leave a file outside a folder.
+   * Optional: an implementation registered before it existed answers nothing.
+   */
+  ensureFolder?(input: { hostId: string; uid: string; name: string }): Promise<string | null>
+  /**
+   * Deletes the pictures an import job stored in the site's library
+   * (AGL-4245), the way the library's own Delete does (a tombstone it can be
+   * restored from). Only an asset that still carries its `sourceKey` and the
+   * job's id as `importedFrom` is touched, and only once the library's own
+   * "where is this used" scan finds it used nowhere: on no page, layout,
+   * component, product (its variants included) or other record. `removed`
+   * lists the ids that are gone (or were already), `kept` the ones still in
+   * use, with `usedBy` naming where. Optional, as above.
+   */
+  removeImportedPhotos?(input: {
+    hostId: string
+    uid: string
+    jobId: string
+    photos: ReadonlyArray<{ mediaId: string; sourceKey: string }>
+  }): Promise<{ removed: string[]; kept: string[]; usedBy: string[] }>
 }
 
 /** One implementation: the app that holds the media ingress. */

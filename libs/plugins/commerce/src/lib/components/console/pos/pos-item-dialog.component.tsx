@@ -35,6 +35,7 @@ import {
 } from '@mui/material'
 import { useEffect, useMemo, useState } from 'react'
 import * as CommerceModel from '../../../model'
+import { ProductWriteInField } from '../../product-add-ons'
 import { usd } from './pos-api'
 import { POS_TOUCH_PX } from './pos-product-grid.component'
 
@@ -216,6 +217,20 @@ export function PosItemDialog(props: PosItemDialogProps) {
             </Typography>
           ) : null}
           {groups.map((group) => {
+            // A write-in (write-ins): the cashier types the answer the customer gives.
+            if (CommerceModel.modifierGroupIsWriteIn(group)) {
+              return (
+                <ProductWriteInField
+                  key={group.id}
+                  group={group}
+                  groups={groups}
+                  variantId={variant?.id}
+                  value={modifiers}
+                  onChange={setModifiers}
+                  formatCents={money}
+                />
+              )
+            }
             const count = modifiers.filter((pick) => pick.groupId === group.id).length
             const rule = CommerceModel.modifierGroupRequired(group)
               ? group.max === 1
@@ -247,7 +262,9 @@ export function PosItemDialog(props: PosItemDialogProps) {
                         key={option.id}
                         label={
                           // A choice priced by variant shows its price on this one (AGL-4100).
-                          CommerceModel.modifierOptionPriceCents(option, variant?.id)
+                          CommerceModel.modifierOptionIsQuoted(option)
+                            ? `${option.name} (priced in a quote)`
+                            : CommerceModel.modifierOptionPriceCents(option, variant?.id)
                             ? `${option.name} +${money(CommerceModel.modifierOptionPriceCents(option, variant?.id))}`
                             : option.name
                         }
@@ -316,6 +333,9 @@ export function PosItemDialog(props: PosItemDialogProps) {
         >
           {missing
             ? `Choose ${missing.name.toLowerCase()}`
+            : CommerceModel.quotedPicks(groups, modifiers).length
+              ? // Priced in a quote: never rung up at $0.
+                'Priced in a quote'
             : `${props.onRemove ? 'Update' : 'Add'} · ${money(unitCents * quantity)}`}
         </Button>
       </DialogActions>

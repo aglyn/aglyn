@@ -40,7 +40,21 @@ import ListFilterChips from '@aglyn/shared-ui-jsx/components/list-filter-chips.c
 import ListQueryNotices, {
   listQueryRefusals,
 } from '@aglyn/shared-ui-jsx/components/list-query-notices.component'
-import ListTable from '@aglyn/shared-ui-jsx/components/list-table.component'
+import ListTable, {
+  ListRowActions,
+  listActionsColumn,
+} from '@aglyn/shared-ui-jsx/components/list-table.component'
+import { OpenableListRow } from '@aglyn/shared-ui-jsx/components/openable-list-row.component'
+import type { RowActionsMenuItem } from '@aglyn/shared-ui-jsx/components/row-actions-menu.component'
+import {
+  mdiAccountKeyOutline,
+  mdiAccountRemoveOutline,
+  mdiCancel,
+  mdiEmailOutline,
+  mdiOpenInApp,
+  mdiWeb,
+} from '@aglyn/shared-data-mdi'
+import { permissionRefusalText } from '@aglyn/aglyn/app-utils/org-permissions'
 import { listFilterGridColumns } from '@aglyn/shared-ui-jsx/const/list-grid-filter'
 import type { ListQueryRefusal } from '@aglyn/shared-ui-jsx/const/list-query-plan'
 import { useListColumnSort } from '@aglyn/shared-ui-jsx/hooks/use-list-column-sort'
@@ -63,6 +77,7 @@ import {
   Typography,
 } from '@mui/material'
 import type { GridColDef } from '@mui/x-data-grid'
+import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useFirestore, useUser } from '@aglyn/tenant-feature-instance'
 import { authorizedFetch } from '@aglyn/shared-util-http/authorized-token'
@@ -181,6 +196,13 @@ const MEMBER_SORTS: Readonly<Record<string, (row: MemberRow) => string | number>
 const stopGridKeys = (event: { stopPropagation: () => void }) =>
   event.stopPropagation()
 
+/** A press on a cell's own control is that control's: it never opens the row. */
+const stopRowClick = (event: { stopPropagation: () => void }) =>
+  event.stopPropagation()
+
+/** What a member who may not manage people is told. */
+const MEMBERS_REFUSAL = permissionRefusalText('members.manage')
+
 interface AccessDraft {
   uid: string
   label: string
@@ -200,6 +222,7 @@ export function OrgMembersCard() {
   const { data: user } = useUser()
   const firestore = useFirestore()
   const orgSlug = useOrgSlug()
+  const router = useRouter()
   const { currentOrg } = useOrgScope()
   const { enqueueSnackbar } = useSnackbar()
   const { confirm } = useConfirmationContext()
@@ -556,10 +579,125 @@ export function OrgMembersCard() {
 
   if (!currentOrg) return null
 
+  /** A member's page (AGL-364): where a row click and its Open go. */
+  const memberHref = (member: MemberRow) =>
+    buildRoute(Route.MANAGE_TEAM_MEMBER, { orgSlug, uid: member.$id })
+
+  /** The site access dialog, for a member limited to named sites. */
+  const openSiteAccess = (member: MemberRow) =>
+    setAccessDraft({
+      uid: member.$id,
+      label: member.displayName || member.email || member.$id,
+      role: (member.role ?? 'viewer') as OrgRole,
+      allHosts: member.allHosts === true,
+      hostAccess: { ...(member.hostAccess ?? {}) },
+    })
+
+  const removeMember = (member: MemberRow) =>
+    void confirm({
+      title: 'Remove member?',
+      description: `${member.email ?? member.$id} loses access to every site in this organization.`,
+    })
+      // confirm() resolves on accept and REJECTS on cancel — the catch is
+      // the cancel path.
+      .then(async () => {
+        const ok = await request('/api/orgs/members', 'POST', {
+          orgId,
+          action: 'remove',
+          uid: member.$id,
+        })
+        if (ok) await refresh()
+      })
+      .catch(() => {
+        // Cancelled — nothing to do.
+      })
+
+  /** A member's ⋮ menu: every action the row has, the same set on every row. */
+  const memberRowActions = (member: MemberRow): RowActionsMenuItem[] => {
+    const owner = member.role === 'owner'
+    const everySite = owner || member.role === 'admin'
+    const refusal = orgPermissions.loaded ? MEMBERS_REFUSAL : undefined
+    return [
+      {
+        key: 'open',
+        label: 'Open',
+        icon: { path: mdiOpenInApp.path },
+        href: memberHref(member),
+      },
+      {
+        key: 'access',
+        label: 'Site access',
+        icon: { path: mdiWeb.path },
+        onClick: () => openSiteAccess(member),
+        disabled: everySite || !canManage,
+        disabledReason: everySite
+          ? 'Owners and admins reach every site'
+          : refusal,
+      },
+      {
+        key: 'permissions',
+        label: 'Permissions',
+        icon: { path: mdiAccountKeyOutline.path },
+        onClick: () => setPermissionsFor(member),
+      },
+      {
+        key: 'remove',
+        label: 'Remove',
+        icon: { path: mdiAccountRemoveOutline.path },
+        onClick: () => removeMember(member),
+        destructive: true,
+        disabled: owner || !canManage,
+        disabledReason: owner ? 'The owner cannot be removed' : refusal,
+      },
+    ]
+  }
+
+  /** A pending invite's ⋮ menu. An invite has no page, so its row opens nothing. */
+  const inviteRowActions = (invite: any): RowActionsMenuItem[] => [
+    {
+      key: 'resend',
+      label: 'Resend',
+      icon: { path: mdiEmailOutline.path },
+      disabled: busy,
+      onClick: () => {
+        setBusy(true)
+        void request('/api/orgs/invites', 'POST', {
+          orgId,
+          action: 'resend',
+          inviteId: invite.$id,
+        })
+          .then((payload) => {
+            if (!payload) return
+            enqueueSnackbar(
+              payload.emailed
+                ? `Invite re-sent to ${invite.email}`
+                : `Couldn't email ${invite.email} — check email settings`,
+              {
+                variant: payload.emailed ? 'success' : 'warning',
+                persist: false,
+              },
+            )
+          })
+          .finally(() => setBusy(false))
+      },
+    },
+    {
+      key: 'revoke',
+      label: 'Revoke',
+      icon: { path: mdiCancel.path },
+      destructive: true,
+      onClick: () =>
+        void request('/api/orgs/invites', 'POST', {
+          orgId,
+          action: 'revoke',
+          inviteId: invite.$id,
+        }).then((ok) => ok && refresh()),
+    },
+  ]
+
   /*
-    The roster's columns. The editors inside a row are its own: the grid only
-    draws them, and a row click opens nothing, so a select or a button in a
-    cell is never mistaken for the row.
+    The roster's columns. A row click opens the member's page; the pickers and
+    buttons inside a cell are that cell's own and never open the row.
   */
   const memberColumns: GridColDef[] = [
     {
@@ -647,7 +785,7 @@ export function OrgMembersCard() {
         </Tooltip>
       ),
       renderCell: ({ row: member }: { row: MemberRow }) => (
-        <Box sx={{ py: 0.75 }} onKeyDown={stopGridKeys}>
+        <Box sx={{ py: 0.75 }} onKeyDown={stopGridKeys} onClick={stopRowClick}>
           <Stack spacing={0.5} sx={{ alignItems: 'flex-start' }}>
             {canManage && member.role !== 'owner' ? (
               <TextField
@@ -755,7 +893,7 @@ export function OrgMembersCard() {
       minWidth: 160,
       valueGetter: (_value, row: MemberRow) => row.accessKey,
       renderCell: ({ row: member }: { row: MemberRow }) => (
-        <Box sx={{ py: 0.75 }} onKeyDown={stopGridKeys}>
+        <Box sx={{ py: 0.75 }} onKeyDown={stopGridKeys} onClick={stopRowClick}>
           {/* Access, with the kind of user it MAKES them underneath
               (AGL-1114 lives here now, AGL-1125). The seat a member
               consumes follows from their reach, so the two belong in
@@ -768,16 +906,7 @@ export function OrgMembersCard() {
               <Button
                 size="small"
                 sx={{ minWidth: 0, px: 0.5 }}
-                onClick={() =>
-                  setAccessDraft({
-                    uid: member.$id,
-                    label:
-                      member.displayName || member.email || member.$id,
-                    role: (member.role ?? 'viewer') as OrgRole,
-                    allHosts: member.allHosts === true,
-                    hostAccess: { ...(member.hostAccess ?? {}) },
-                  })
-                }
+                onClick={() => openSiteAccess(member)}
               >
                 {member.allHosts
                   ? 'All sites'
@@ -839,7 +968,7 @@ export function OrgMembersCard() {
                   .filter(Boolean)
                   .join(' · ') || 'Role defaults'
         return (
-          <Box sx={{ py: 0.75 }} onKeyDown={stopGridKeys}>
+          <Box sx={{ py: 0.75 }} onKeyDown={stopGridKeys} onClick={stopRowClick}>
             <Tooltip
               title={
                 member.role === 'owner'
@@ -865,51 +994,12 @@ export function OrgMembersCard() {
     // Columns a plugin contributes, between Permissions and the actions
     // (AGL-2940).
     ...pluginMemberColumns,
-    {
-      field: 'actions',
-      headerName: '',
-      minWidth: 100,
-      align: 'right',
-      sortable: false,
-      filterable: false,
-      hideable: false,
-      disableColumnMenu: true,
-      renderCell: ({ row: member }: { row: MemberRow }) => (
-        <Box onKeyDown={stopGridKeys}>
-          {canManage && member.role !== 'owner' ? (
-            <Button
-              size="small"
-              color="error"
-              onClick={() =>
-                void confirm({
-                  title: 'Remove member?',
-                  description: `${member.email ?? member.$id} loses access to every site in this organization.`,
-                })
-                  // confirm() resolves on accept and REJECTS on
-                  // cancel — the catch is the cancel path.
-                  .then(async () => {
-                    const ok = await request(
-                      '/api/orgs/members',
-                      'POST',
-                      {
-                        orgId,
-                        action: 'remove',
-                        uid: member.$id,
-                      },
-                    )
-                    if (ok) await refresh()
-                  })
-                  .catch(() => {
-                    // Cancelled — nothing to do.
-                  })
-              }
-            >
-              {'Remove'}
-            </Button>
-          ) : null}
-        </Box>
+    listActionsColumn(
+      (member: MemberRow) => (
+        <ListRowActions label={member.name} items={memberRowActions(member)} />
       ),
-    },
+      { width: 64 },
+    ),
   ]
 
   return (
@@ -1057,6 +1147,9 @@ export function OrgMembersCard() {
         <ListTable
           aria-label="Organization members"
           rows={memberRows}
+          // A row opens the member's page; the ⋮ menu holds the rest.
+          onOpen={(_id, member: MemberRow) => router.push(memberHref(member))}
+          openHref={(_id, member: MemberRow) => memberHref(member)}
           // Every header sorts the whole roster (`columnSort`).
           columnSort={columnSort}
           loading={filtering && matched === null}
@@ -1083,11 +1176,10 @@ export function OrgMembersCard() {
           <Stack spacing={1}>
             <Typography variant="subtitle2">{'Pending invites'}</Typography>
             {invites.map((invite) => (
-              <Stack
+              <OpenableListRow
                 key={invite.$id}
-                direction="row"
-                spacing={1}
-                sx={{ alignItems: 'center' }}
+                label={String(invite.email ?? invite.$id)}
+                items={inviteRowActions(invite)}
               >
                 {/* An invite reserves the seat it will become (AGL-1114), so
                     it is labelled with the same vocabulary as the roster —
@@ -1126,7 +1218,9 @@ export function OrgMembersCard() {
                   label={invite.handoff ? 'new owner (handoff)' : invite.role}
                   size="small"
                 />
-                <Typography variant="body2">{invite.email}</Typography>
+                <Typography variant="body2" noWrap sx={{ minWidth: 0 }}>
+                  {invite.email}
+                </Typography>
                 {/* A join the workspace refused after the invitation went out
                     (AGL-4023): shown to the people who can fix it, never to
                     the invitee, who joins on their next visit once it is. */}
@@ -1135,48 +1229,9 @@ export function OrgMembersCard() {
                     <Chip size="small" color="warning" label={"Can't join yet"} />
                   </Tooltip>
                 ) : null}
-                <Button
-                  size="small"
-                  sx={{ ml: 'auto' }}
-                  disabled={busy}
-                  onClick={() => {
-                    setBusy(true)
-                    void request('/api/orgs/invites', 'POST', {
-                      orgId,
-                      action: 'resend',
-                      inviteId: invite.$id,
-                    })
-                      .then((payload) => {
-                        if (!payload) return
-                        enqueueSnackbar(
-                          payload.emailed
-                            ? `Invite re-sent to ${invite.email}`
-                            : `Couldn't email ${invite.email} — check email settings`,
-                          {
-                            variant: payload.emailed ? 'success' : 'warning',
-                            persist: false,
-                          },
-                        )
-                      })
-                      .finally(() => setBusy(false))
-                  }}
-                >
-                  {'Resend'}
-                </Button>
-                <Button
-                  size="small"
-                  color="error"
-                  onClick={() =>
-                    void request('/api/orgs/invites', 'POST', {
-                      orgId,
-                      action: 'revoke',
-                      inviteId: invite.$id,
-                    }).then((ok) => ok && refresh())
-                  }
-                >
-                  {'Revoke'}
-                </Button>
-              </Stack>
+                {/* Pushes the ⋮ menu to the row's end. */}
+                <Box sx={{ flex: 1 }} />
+              </OpenableListRow>
             ))}
           </Stack>
         ) : null}

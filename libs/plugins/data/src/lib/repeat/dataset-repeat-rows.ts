@@ -16,13 +16,17 @@
  */
 
 import {
-  REPEAT_MAX_RECORDS,
   type RepeatableDataset,
   scopeTokensForHost,
   visibleToHost,
 } from '@aglyn/aglyn'
+import { parseRepeatReadKey } from '@aglyn/aglyn/app-utils/expand-repeatables'
+import type { RepeatQueryWhere } from '@aglyn/aglyn/app-utils/repeat-query'
 import type { RepeatRowsAnswer } from '@aglyn/aglyn/app-utils/repeat-sources'
-import { repeatRecordsFromPages } from './repeat-record-pages'
+import {
+  repeatReadBound,
+  repeatRecordsFromPages,
+} from './repeat-record-pages'
 import {
   collection,
   doc,
@@ -52,7 +56,11 @@ export interface DatasetRepeatRowsRequest {
   scope: readonly [string, string]
   /** The site the canvas edits. */
   hostId: string
-  /** The dataset key exactly as the node stores it: an id or a display name. */
+  /**
+   * The dataset key exactly as the node stores it: an id or a display name,
+   * optionally carrying the repeat's filter (`repeatReadKey`), which is
+   * applied before the window as the page applies it.
+   */
   key: string
 }
 
@@ -78,7 +86,8 @@ export async function readDatasetRepeatRows(
   request: DatasetRepeatRowsRequest,
 ): Promise<RepeatRowsAnswer> {
   const { firestore, scope, hostId } = request
-  const key = request.key.trim()
+  const readKey = request.key.trim()
+  const { key, where: filter } = parseRepeatReadKey(readKey)
   if (!key) return { status: 'missing' }
   const datasets = collection(firestore, scope[0], scope[1], 'datasets')
   const usable = (snapshot: DocumentSnapshot | undefined) =>
@@ -111,18 +120,29 @@ export async function readDatasetRepeatRows(
   const load = async (
     snapshot: DocumentSnapshot,
     page?: ReturnType<typeof parseRecordPageBinding>,
+    filter?: RepeatQueryWhere,
   ): Promise<RepeatableDataset> => {
     const model = effectiveDatasetModel(snapshot.data() as HostDataset)
     return {
-      records: withRecordPageUrls(await readRepeatRows(snapshot.ref), page, model),
+      records: withRecordPageUrls(
+        await readRepeatRows(snapshot.ref, filter),
+        page,
+        model,
+      ),
       model: repeatRowsModelOf(model),
     }
   }
-  const rows = await load(dataset, await readRecordPageBinding(firestore, hostId, dataset.id))
-  const rowsByKey: Record<string, RepeatableDataset> = {
-    [key]: rows,
-    [dataset.id]: rows,
-  }
+  const rows = await load(
+    dataset,
+    await readRecordPageBinding(firestore, hostId, dataset.id),
+    filter,
+  )
+  // Filtered rows answer only under the key that asked for them: under the
+  // dataset's id they would stand in for its whole window, which a reference
+  // hop (and every other repeat over it) reads.
+  const rowsByKey: Record<string, RepeatableDataset> = filter
+    ? { [readKey]: rows }
+    : { [key]: rows, [dataset.id]: rows }
 
   const targets = new Set<string>()
   for (const targetId of Object.values(rows.model?.references ?? {})) {
@@ -176,24 +196,25 @@ async function readRecordPageBinding(
   }
 }
 
-/** Both bounded reads, the second only when the first came back short. */
+/**
+ * Both bounded reads, the second only when the first came back short; deeper,
+ * and filtered before the window, for a repeat with a filter.
+ */
 async function readRepeatRows(
   datasetRef: DocumentReference,
+  filter?: RepeatQueryWhere,
 ): Promise<Array<Record<string, unknown>>> {
+  const bound = repeatReadBound(filter)
   const records = collection(datasetRef, 'records')
   const page = (snapshot: QuerySnapshot) =>
     snapshot.docs.map((record) => ({
       id: record.id,
       data: record.data() as HostDatasetRecord,
     }))
-  const byOrder = await getDocs(
-    query(records, orderBy('order'), limit(REPEAT_MAX_RECORDS)),
-  )
+  const byOrder = await getDocs(query(records, orderBy('order'), limit(bound)))
   const byId =
-    byOrder.docs.length < REPEAT_MAX_RECORDS
-      ? await getDocs(
-          query(records, orderBy(documentId()), limit(REPEAT_MAX_RECORDS)),
-        )
+    byOrder.docs.length < bound
+      ? await getDocs(query(records, orderBy(documentId()), limit(bound)))
       : undefined
-  return repeatRecordsFromPages(page(byOrder), byId ? page(byId) : [])
+  return repeatRecordsFromPages(page(byOrder), byId ? page(byId) : [], filter)
 }

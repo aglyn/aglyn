@@ -184,7 +184,12 @@ async function handler(request: Request): Promise<Response> {
         await mediaRef.update({
           embeddedMetadata,
           // What the file says about itself joins the search (AGL-3339).
-          nameTokens: mediaNameTokens(snapshot.get('fileName'), embeddedMetadata, storedSha256),
+          nameTokens: mediaNameTokens(
+            snapshot.get('fileName'),
+            embeddedMetadata,
+            storedSha256,
+            snapshot.get('customMetadata'),
+          ),
         })
       }
       return Response.json({ embeddedMetadata }, { status: 200 })
@@ -365,7 +370,12 @@ async function handler(request: Request): Promise<Response> {
       contentSha256,
       embeddedMetadata: after,
       // The edited details are what the search finds now (AGL-3339).
-      nameTokens: mediaNameTokens(snapshot.get('fileName'), after, contentSha256),
+      nameTokens: mediaNameTokens(
+        snapshot.get('fileName'),
+        after,
+        contentSha256,
+        snapshot.get('customMetadata'),
+      ),
       // The provider's copies were made from the previous bytes (AGL-2824).
       ...(snapshot.get('deliveryCopies') !== undefined
         ? { deliveryCopies: remove }
