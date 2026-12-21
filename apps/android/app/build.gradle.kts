@@ -90,9 +90,15 @@ android {
       buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", quoted(setting("debugGoogleWebClientId", "")))
       // `-Paglyn.debugAccount=staff`: the seeded staff account (tools/scripts/seed-native/account.mjs), to see the staff
       // console, as the Apple apps' `-AglynDebugAccount staff`.
-      val debugStaff = setting("debugAccount", "") == "staff"
-      buildConfigField("String", "DEBUG_EMAIL", quoted(if (debugStaff) "mobile-staff@example.test" else "mobile-owner@example.test"))
-      buildConfigField("String", "DEBUG_PASSWORD", quoted(if (debugStaff) "seed-$emulatorProject-staff" else "seed-$emulatorProject-mobile"))
+      // `-Paglyn.debugAccount=first-site`: the seeded account with no workspace, for "Create your first site".
+      val debugAccount = setting("debugAccount", "").takeIf { it == "staff" || it == "first-site" } ?: "owner"
+      val (debugEmail, debugPassword) = when (debugAccount) {
+        "staff" -> "mobile-staff@example.test" to "seed-$emulatorProject-staff"
+        "first-site" -> "mobile-first-site@example.test" to "seed-$emulatorProject-first-site"
+        else -> "mobile-owner@example.test" to "seed-$emulatorProject-mobile"
+      }
+      buildConfigField("String", "DEBUG_EMAIL", quoted(debugEmail))
+      buildConfigField("String", "DEBUG_PASSWORD", quoted(debugPassword))
     }
     release {
       isMinifyEnabled = true
