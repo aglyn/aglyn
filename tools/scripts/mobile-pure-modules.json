@@ -1318,6 +1318,10 @@
       "why": "A shopper's design read against its template (cleanDesign, zoneLettering, liveZones, designSummary): the apps' order line shows the console's lines (AGL-4305); imports only template.ts."
     },
     {
+      "path": "libs/plugins/design-studio/src/lib/model/lettering.ts",
+      "why": "How words sit in a design zone (AGL-4333): one layout for the live preview, the preview picture and the print file, which print-file.ts uses; imports only the listed model modules (design, template)."
+    },
+    {
       "path": "libs/plugins/design-studio/src/lib/model/print-file.ts",
       "why": "A design view's print SVG, the pack's file names and fonts (viewPrintSvg, nestSvg, safeFileName, designFonts): the apps build the console's print pack (AGL-4305); imports only the listed model modules."
     },
