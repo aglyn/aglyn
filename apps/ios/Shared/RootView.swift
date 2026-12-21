@@ -254,9 +254,15 @@ enum DebugLaunch {
       else { return }
       // `-AglynDebugAccount staff`: the seeded staff account
       // (tools/scripts/seed-native/account.mjs), to see the staff section.
-      if UserDefaults.standard.string(forKey: "AglynDebugAccount") == "staff" {
+      // `-AglynDebugAccount first-site`: the seeded account with no workspace, for "Create your first site".
+      switch UserDefaults.standard.string(forKey: "AglynDebugAccount") {
+      case "staff":
         email = "mobile-staff@example.test"
         password = "seed-\(config.firebase.projectID)-staff"
+      case "first-site":
+        email = "mobile-first-site@example.test"
+        password = "seed-\(config.firebase.projectID)-first-site"
+      default: break
       }
       if let current = model.auth?.user {
         guard current.email != email else { return }
