@@ -9,6 +9,18 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.56.0 — 2026-12-21
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.55.0...v1.56.0)
+
+### Added
+
+- **design-studio:** zones that move with a choice, mirrored numbers, shop lettering ([AGL-4333](https://linear.app/aglyn/issue/AGL-4333))
+
+### Fixed
+
+- **design-studio:** empty editor choices show their wording ([AGL-4333](https://linear.app/aglyn/issue/AGL-4333))
+
 ## v1.55.0 — 2026-12-18
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/1b51f6dcd...v1.55.0)
