@@ -85,6 +85,7 @@ function ShowWhenField(props: {
         size="small"
         label={and ? 'And only' : 'Show'}
         value={value?.option ?? ''}
+        slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
         onChange={(event) => {
           const option = event.target.value
           const picked = choices.find((entry) => entry.name === option)
@@ -261,6 +262,7 @@ function ZoneFields(props: {
             size="small"
             label="Its words"
             value={zone.mirrorOf ?? ''}
+            slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
             onChange={(event) => set({ mirrorOf: event.target.value || undefined })}
             helperText={zone.mirrorOf ? 'It prints the same words, font and colors, with no field of its own: a number on the front that repeats the back’s.' : undefined}
           >
@@ -308,6 +310,7 @@ function ZoneFields(props: {
         size="small"
         label="Its spot"
         value={zone.placeByChoice?.option ?? ''}
+        slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
         onChange={(event) => {
           const option = event.target.value
           set({ placeByChoice: option ? { option, places: {} } : undefined })
@@ -324,7 +327,7 @@ function ZoneFields(props: {
       </TextField>
       {zone.placeByChoice && (
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-          <TextField select size="small" label="Placing it for" value={placingFor ?? ''} onChange={(event) => onPlacingFor(event.target.value || null)} sx={{ flex: 1 }}>
+          <TextField select size="small" label="Placing it for" value={placingFor ?? ''} slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }} onChange={(event) => onPlacingFor(event.target.value || null)} sx={{ flex: 1 }}>
             <MenuItem value="">Its own spot</MenuItem>
             {(placeChoice?.values ?? Object.keys(zone.placeByChoice.places)).map((value) => (
               <MenuItem key={value} value={value}>
