@@ -382,9 +382,16 @@ async function reap(db, auth, { uid, orgId, slug }, { settle = true } = {}) {
   const missed = []
   const orgRef = orgId ? db.collection('orgs').doc(orgId) : null
   const userRef = uid ? db.collection('users').doc(uid) : null
+  // The account screen's review of the workspace (AGL-4336): the fifteen-
+  // minute `security-holds` tick judges every new workspace and records
+  // `accountScreenReviews/{orgId}` with the owner's uid and sign-in IPs. A
+  // walk's workspace is judged whenever a tick lands inside its life, and
+  // nothing else would ever delete that record.
+  const reviewRef = orgId ? db.collection('accountScreenReviews').doc(orgId) : null
   const deleteTrees = async () => {
     if (orgRef) await db.recursiveDelete(orgRef)
     if (userRef) await db.recursiveDelete(userRef)
+    if (reviewRef) await reviewRef.delete()
   }
   try {
     await deleteTrees()
@@ -406,6 +413,9 @@ async function reap(db, auth, { uid, orgId, slug }, { settle = true } = {}) {
     for (const sub of await ref.listCollections()) missed.push(sub.path)
   }
   if (userRef && (await userRef.get()).exists) missed.push(`users/${uid}`)
+  if (reviewRef && (await reviewRef.get()).exists) {
+    missed.push(`accountScreenReviews/${orgId}`)
+  }
   if (slug && (await db.collection('orgSlugs').doc(slug).get()).exists) {
     missed.push(`orgSlugs/${slug}`)
   }
