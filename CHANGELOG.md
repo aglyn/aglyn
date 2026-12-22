@@ -9,6 +9,14 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.57.0 — 2026-12-22
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.56.0...v1.57.0)
+
+### Added
+
+- **commerce:** a product choice can start picked ([AGL-4335](https://linear.app/aglyn/issue/AGL-4335))
+
 ## v1.56.0 — 2026-12-21
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.55.0...v1.56.0)
