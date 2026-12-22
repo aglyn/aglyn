@@ -17,6 +17,10 @@ content on the marketing site and is written separately.
 
 - **commerce:** a product choice can start picked ([AGL-4335](https://linear.app/aglyn/issue/AGL-4335))
 
+### Fixed
+
+- **erasure:** an erased workspace leaves no notifications in anyone's inbox, and the signup canary reaps its account-screen review ([AGL-4336](https://linear.app/aglyn/issue/AGL-4336))
+
 ## v1.56.0 — 2026-12-21
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.55.0...v1.56.0)
