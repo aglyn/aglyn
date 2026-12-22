@@ -106,6 +106,12 @@ export interface ProductModifierOption {
    * Display only; checked at save with the card's other fields.
    */
   badge?: string
+  /**
+   * Picked when the product's page opens (AGL-4335): "Print my name on the
+   * back" starts ticked, and the shopper can untick it. Choice groups only,
+   * and no more of a group's choices than it allows.
+   */
+  startsPicked?: boolean
 }
 
 /** A group offered only once one of these choices in an earlier group is picked. */
@@ -334,6 +340,12 @@ export function modifierGroupsProblem(groups: unknown): string | null {
       if (!modifierPriceIsValid(price)) {
         return `“${option.name}” needs a price of $0 to $1,000`
       }
+      if (option.startsPicked != null && typeof option.startsPicked !== 'boolean') {
+        return `“${option.name}” is picked to start or not`
+      }
+      if (option.startsPicked === true && group.kind === 'text') {
+        return `“${group.name}” is a write-in, so nothing in it can be picked to start`
+      }
       if (option.quoted != null && typeof option.quoted !== 'boolean') {
         return `“${option.name}” is priced in a quote or not`
       }
@@ -369,6 +381,9 @@ export function modifierGroupsProblem(groups: unknown): string | null {
       return `“${group.name}” allows 1 to ${options.length} choices`
     }
     if (min > max) return `“${group.name}” requires more choices than it allows`
+    if (options.filter((option) => option?.startsPicked === true).length > max) {
+      return `“${group.name}” allows ${max} ${max === 1 ? 'choice' : 'choices'}, so pick no more than that to start`
+    }
   }
   return null
 }
@@ -440,6 +455,22 @@ export function withoutHiddenPicks<P extends Pick<ModifierSelection, 'groupId' |
     if (!modifierGroupShown(group, groups, kept)) kept = kept.filter((pick) => pick.groupId !== group.id)
   }
   return kept
+}
+
+/**
+ * The picks a product's page opens with (AGL-4335): each choice marked
+ * "Picked to start", up to its group's limit, leaving out any in a group
+ * that those picks do not offer.
+ */
+export function startingModifierPicks(groups: readonly ProductModifierGroup[] | null | undefined): ModifierSelection[] {
+  if (!groups?.length) return []
+  const picks: ModifierSelection[] = []
+  for (const group of groups) {
+    if (modifierGroupIsWriteIn(group)) continue
+    const starting = (group.options ?? []).filter((option) => option.startsPicked === true).slice(0, Math.max(1, group.max))
+    for (const option of starting) picks.push({ groupId: group.id, optionId: option.id })
+  }
+  return withoutHiddenPicks(groups, picks)
 }
 
 /** The words that say what a hidden group goes with: "Wall print goes with Full wall or Half wall." */
