@@ -61,6 +61,7 @@ import {
   AI_EDIT_NO_SITE_COPY,
   AI_EDIT_NO_VERSIONS_DRAFT_COPY,
   AI_EDIT_NOTHING_COPY,
+  AI_EDIT_TOO_BIG_COPY,
   AI_EDIT_SEO_LEFT_OUT,
   AI_EDIT_STALE_COPY,
   AI_EDIT_TARGET_KIND_COPY,
@@ -659,6 +660,14 @@ describe('the answer', () => {
     const outcome = await runStep()
     expect(outcome.failure).toBe(AI_EDIT_NOTHING_COPY)
     expect(outcome.usage).not.toEqual(AI_JOB_ZERO_USAGE)
+    expect(docs.has(DRAFT)).toBe(false)
+  })
+
+  it('says the change was too large, not unclear, when the answer was cut off at its ceiling (AGL-4337)', async () => {
+    seed()
+    mockRunAiRequest.mockResolvedValue({ ...completion({ summary: 'x' }), stopReason: 'max_tokens' })
+    const outcome = await runStep()
+    expect(outcome.failure).toBe(AI_EDIT_TOO_BIG_COPY)
     expect(docs.has(DRAFT)).toBe(false)
   })
 
