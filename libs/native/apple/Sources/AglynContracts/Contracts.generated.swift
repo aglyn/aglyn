@@ -5508,8 +5508,9 @@ public struct ProductModifierOption: Codable, Hashable, Sendable {
   public var priceCents: Double
   public var priceCentsByVariant: [String: Double]?
   public var quoted: Bool?
+  public var startsPicked: Bool?
 
-  public init(badge: String? = nil, fixedPriceCents: [String: Double]? = nil, id: String, imageUrl: String? = nil, includes: [String]? = nil, name: String, note: String? = nil, priceCents: Double, priceCentsByVariant: [String: Double]? = nil, quoted: Bool? = nil) {
+  public init(badge: String? = nil, fixedPriceCents: [String: Double]? = nil, id: String, imageUrl: String? = nil, includes: [String]? = nil, name: String, note: String? = nil, priceCents: Double, priceCentsByVariant: [String: Double]? = nil, quoted: Bool? = nil, startsPicked: Bool? = nil) {
     self.badge = badge
     self.fixedPriceCents = fixedPriceCents
     self.id = id
@@ -5520,6 +5521,7 @@ public struct ProductModifierOption: Codable, Hashable, Sendable {
     self.priceCents = priceCents
     self.priceCentsByVariant = priceCentsByVariant
     self.quoted = quoted
+    self.startsPicked = startsPicked
   }
 }
 
