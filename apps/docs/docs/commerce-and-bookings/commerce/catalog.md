@@ -142,6 +142,12 @@ product's options:
 - The price under the name is the size's price plus the add-ons picked, and a
   **Total** line multiplies it by the quantity as the customer chooses.
 
+To have a choice already picked when the page opens, turn on **Picked to
+start** beside it in **Add-ons**. Use it for the answer most customers give,
+like "Print my name on the back": it starts ticked, and the customer can untick
+it. A group that takes one choice can have one picked to start, so turning it on
+for one choice turns it off for the others. Write-ins can't be picked to start.
+
 The cart and checkout price the add-ons again from the product, and the order,
 the receipt and your order emails name them after the size, like
 “10x20 / Aluminum frame, Back wall”. The same canopy with other add-ons is its
