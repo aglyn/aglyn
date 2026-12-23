@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   TRANSFER_ID_FIELD,
   buildMatchLookup,
@@ -683,7 +684,8 @@ export function createBookingsTransferResource(
           : []
         const rows: Array<Record<string, unknown>> = []
         for (const snapshot of snapshots) {
-          if (snapshot.exists)
+          // A new site's sample bookings (AGL-4285) are never exported.
+          if (snapshot.exists && !isSampleRecord(snapshot.data()))
             rows.push(
               await bookingRow(
                 snapshot.id,
@@ -712,7 +714,7 @@ export function createBookingsTransferResource(
       const docs = snapshot.docs.slice(0, size)
       const rows: Array<Record<string, unknown>> = []
       for (const doc of docs)
-        rows.push(await bookingRow(doc.id, doc.data(), fieldIds, page))
+        if (!isSampleRecord(doc.data())) rows.push(await bookingRow(doc.id, doc.data(), fieldIds, page))
       const last = docs[docs.length - 1]
       const next =
         snapshot.docs.length > size && last

@@ -17,6 +17,7 @@
 'use client'
 
 import { TransferResumeImport } from '@aglyn/aglyn/app-utils/transfer-resume-import'
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { checkQuota, pluginDocsHelp, useTransferLauncher } from '@aglyn/aglyn'
 import { type ConsolePluginPageProps } from '@aglyn/aglyn'
 import { TENANT_APEX } from '@aglyn/aglyn/app-utils/tenant-apex'
@@ -39,6 +40,7 @@ import {
   Stack,
   Switch,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material'
 import {
@@ -100,6 +102,8 @@ interface RedirectDraft {
    * rule, which is also where the row's switch reads from.
    */
   enabled: boolean
+  /** A new site's sample redirect (AGL-4285): its save makes it the owner's. */
+  sample?: boolean
 }
 
 /**
@@ -133,6 +137,7 @@ function redirectDraftOf(redirect: any): RedirectDraft {
     // Read exactly as the switch beside it does (AGL-1372): an edit must not
     // be a way to turn a rule back on.
     enabled: redirect.enabled !== false,
+    ...(isSampleRecord(redirect) ? { sample: true } : {}),
   }
 }
 
@@ -231,7 +236,10 @@ export function RedirectsConsolePage(props: ConsolePluginPageProps) {
    * Re-run when the LIVE set read here changes, which covers an add and a
    * delete alike.
    */
-  const [enforcedCount, setEnforcedCount] = useState<number | null>(null)
+  const [serverCount, setServerCount] = useState<number | null>(null)
+  // A new site's sample redirect (AGL-4285) takes no slot, as the create route counts.
+  const sampleRedirectCount = redirects.filter((redirect: any) => isSampleRecord(redirect)).length
+  const enforcedCount = serverCount == null ? null : Math.max(0, serverCount - sampleRedirectCount)
   const liveRedirectDocCount = (redirectDocs ?? []).filter(
     (redirect: any) => !redirect.deletedAt,
   ).length
@@ -258,7 +266,7 @@ export function RedirectsConsolePage(props: ConsolePluginPageProps) {
   useEffect(() => {
     let active = true
     void countRedirects().then((count) => {
-      if (active && count != null) setEnforcedCount(count)
+      if (active && count != null) setServerCount(count)
     })
     return () => {
       active = false
@@ -537,7 +545,13 @@ export function RedirectsConsolePage(props: ConsolePluginPageProps) {
           async () => {
             await setDoc(
               doc(firestore, 'hosts', hostId, 'redirects', draft.id),
-              { ...fields, ...approval, updatedAt: Timestamp.now() },
+              {
+                ...fields,
+                ...approval,
+                updatedAt: Timestamp.now(),
+                // A sample saved is the owner's rule now (AGL-4285).
+                ...(draft.sample ? { sample: deleteField() } : {}),
+              },
               { merge: true },
             )
           },
@@ -623,7 +637,13 @@ export function RedirectsConsolePage(props: ConsolePluginPageProps) {
       try {
         await updateDoc(
           doc(firestore, 'hosts', hostId, 'redirects', redirect.$id),
-          { enabled: event.target.checked, updatedAt: Timestamp.now() },
+          {
+            enabled: event.target.checked,
+            updatedAt: Timestamp.now(),
+            // Switching a new site's sample on (AGL-4285) makes it the
+            // owner's rule, so it fires; until then it never does.
+            ...(isSampleRecord(redirect) ? { sample: deleteField() } : {}),
+          },
         )
         announceRuleChange(redirect.source)
       } catch (error: any) {
@@ -734,6 +754,11 @@ export function RedirectsConsolePage(props: ConsolePluginPageProps) {
               onChange={handleToggle(redirect)}
             />
             <Chip size="small" label={redirect.statusCode ?? 302} />
+            {isSampleRecord(redirect) ? (
+              <Tooltip title={SAMPLE_DATA_NOTE}>
+                <Chip size="small" label="Sample" color="info" variant="outlined" />
+              </Tooltip>
+            ) : null}
             {(redirect.kind ?? 'exact') !== 'exact' ? (
               <Chip
                 size="small"

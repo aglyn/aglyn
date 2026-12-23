@@ -78,7 +78,8 @@ async function readVariables(options: {
       .get()
     for (const docSnapshot of snapshot.docs) {
       const data = docSnapshot.data() as Aglyn.HostVariable
-      if (data?.name && !((data as any).deletedAt)) {
+      // A new site's sample (AGL-4285) never reaches the live site.
+      if (data?.name && !((data as any).deletedAt) && (data as any).sample !== true) {
         variables[docSnapshot.id] = data
       }
     }
@@ -115,7 +116,7 @@ async function readFunctions(options: {
       .get()
     for (const docSnapshot of snapshot.docs) {
       const data = docSnapshot.data() as Aglyn.HostFunction
-      if (data?.name && !(data as any).deletedAt) {
+      if (data?.name && !(data as any).deletedAt && (data as any).sample !== true) {
         // Plain evaluator fields only: doc timestamps aren't
         // JSON-serializable and definitions embed into page props.
         const definition = {

@@ -49,6 +49,7 @@ import type {
 } from '@aglyn/aglyn/plugin-manager/plugin-transfer-resources'
 import type { ListFilterClause } from '@aglyn/shared-ui-jsx/const/list-grid-filter'
 import { checkQuota, ensureDeclaredCustomFieldTypes, memberCanSee } from '@aglyn/aglyn/server'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   dataStorageRefusal,
   firebaseAdmin,
@@ -192,6 +193,8 @@ interface LoadedDataset {
   orgRef: FirebaseFirestore.DocumentReference
   ref: FirebaseFirestore.DocumentReference
   records: FirebaseFirestore.CollectionReference
+  /** A new site's sample dataset (AGL-4285): it exports no rows. */
+  sample: boolean
 }
 
 /**
@@ -236,6 +239,7 @@ async function readDataset(deps: DatasetTransferDeps, ctx: TransferResourceConte
     orgRef,
     ref,
     records: ref.collection('records'),
+    sample: isSampleRecord(data),
   }
 }
 
@@ -349,6 +353,8 @@ export async function countDatasetRecords(
 ): Promise<number> {
   const dataset = await datasetFor(deps, ctx)
   assertScope(dataset, options)
+  // A new site's sample dataset (AGL-4285) is never in an export.
+  if (dataset.sample) return 0
   if (options.ids) {
     let total = 0
     for (const slice of chunked(options.ids, IN_MAX)) {
@@ -369,6 +375,8 @@ export async function readDatasetPage(
   const dataset = await datasetFor(deps, ctx)
   assertScope(dataset, options)
   const size = Math.max(1, Math.min(options?.pageSize ?? PAGE_ROWS, PAGE_ROWS))
+  // A new site's sample dataset (AGL-4285) is never in an export.
+  if (dataset.sample) return { rows: [], next: null }
   if (options?.ids) {
     // The selection, in the order it was made; the cursor is how far through it.
     const offset = Math.max(0, Number(cursor ?? 0) || 0)

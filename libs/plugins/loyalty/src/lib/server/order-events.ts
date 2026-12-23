@@ -16,6 +16,7 @@
  */
 
 import type { PluginDomainEventEnvelope } from '@aglyn/aglyn/plugin-manager/plugin-domain-events'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import type { OrderEventOrder, OrderEventRefund } from '@aglyn/plugins-commerce/contracts'
 import { LOYALTY_CREDIT_PROVIDER_ID } from '../constants/bundle-common'
 import { cumulativeTarget, earnedPoints, normalizeLoyaltyEmail } from '../model/loyalty-math'
@@ -123,9 +124,11 @@ export async function earnForOrder(envelope: PluginDomainEventEnvelope<LoyaltyOr
     const earnRef = loyaltyRefs.ledger(scope.orgId, scope.hostId, `earn__${order.id}`)
     const referralRef = loyaltyRefs.ledger(scope.orgId, scope.hostId, `referral__${order.id}`)
     const [earnSnapshot, referralSnapshot] = await Promise.all([transaction.get(earnRef), transaction.get(referralRef)])
-    const plan = program.enabled && email && !earnSnapshot.exists
+    const read = program.enabled && email && !earnSnapshot.exists
       ? await readMemberForWrite(transaction, scope, { email, name: order.customerName, nowMs })
       : null
+    // A new site's sample member (AGL-4285) earns nothing on a real order.
+    const plan = read && !read.sample ? read : null
     const referrerRef =
       referral && !connected && !referralSnapshot.exists && program.referrerRewardCents > 0
         ? loyaltyRefs.member(scope.orgId, scope.hostId, referral.referrerKey)
@@ -171,7 +174,13 @@ export async function earnForOrder(envelope: PluginDomainEventEnvelope<LoyaltyOr
     }
 
     let referrer: StoredLoyaltyMember | null = null
-    if (referral && referrerRef && referrerSnapshot?.exists && referral.referrerKey !== referral.refereeKey) {
+    if (
+      referral &&
+      referrerRef &&
+      referrerSnapshot?.exists &&
+      !isSampleRecord(referrerSnapshot.data()) &&
+      referral.referrerKey !== referral.refereeKey
+    ) {
       const current = normalizeStoredMember(scope, referral.referrerKey, referrerSnapshot.data())
       referrer = { ...current, creditCents: current.creditCents + program.referrerRewardCents, updatedAtMs: nowMs }
       transaction.set(referrerRef, referrer)

@@ -1114,7 +1114,7 @@ async function liveCount(
   quotaKey: string,
 ): Promise<number> {
   if (!Number.isFinite(checkQuota(org, quotaKey as any, 0).limit)) return 0
-  return countLiveDocuments(collectionRef, (aggregate) => tx.get(aggregate))
+  return countLiveDocuments(collectionRef, (aggregate) => tx.get(aggregate), { leaveOutSamples: true })
 }
 
 /**

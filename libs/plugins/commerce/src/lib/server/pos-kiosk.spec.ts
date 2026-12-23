@@ -545,6 +545,12 @@ describe('what the kiosk reads', () => {
       expect((await reads({})).body.categories).toEqual([{ id: 'drinks', name: 'Drinks' }])
     })
 
+    it('never shows a new site’s sample category as a chip (AGL-4285)', async () => {
+      fakeDocs.set('hosts/host-1/productCategories/drinks', { name: 'Drinks' })
+      fakeDocs.set('hosts/host-1/productCategories/sample-category-merch', { name: 'Sample: Merch', sample: true })
+      expect((await reads({})).body.categories).toEqual([{ id: 'drinks', name: 'Drinks' }])
+    })
+
     it('a page of products the kiosk does not sell does not cost the store the ones after it', async () => {
       stock('Aaa', POS_KIOSK_CATALOG_LIMIT + 10, { offerOnKiosk: false })
       stock('Zzz', 5)

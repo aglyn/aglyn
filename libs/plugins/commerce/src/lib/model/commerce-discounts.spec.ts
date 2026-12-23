@@ -316,3 +316,16 @@ describe('product-scoped discount pricing', () => {
     expect(resolved?.discountCents).toBe(0)
   })
 })
+
+describe('a new site’s sample discount (AGL-4285)', () => {
+  const sample = { $id: 'sample-discount-welcome', code: 'SAMPLE10', kind: 'percent', valuePct: 10, sample: true } as HostDiscount & { $id: string }
+
+  it('never applies, even switched on: its code reads as unknown', () => {
+    expect(resolveDiscount([{ ...sample, enabled: true }], { code: 'sample10', subtotalCents: 5000, productIds: [], nowMs: NOW })).toBeNull()
+  })
+
+  it('is never an automatic promotion either', () => {
+    const automatic = { ...sample, code: undefined, name: 'Sample: 10% off', enabled: true }
+    expect(resolveDiscount([automatic], { subtotalCents: 5000, productIds: [], nowMs: NOW })).toBeNull()
+  })
+})

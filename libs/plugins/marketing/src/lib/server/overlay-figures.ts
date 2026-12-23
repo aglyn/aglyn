@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   PLUGIN_FIGURE_MAX_ROWS,
   registerPluginFigureReader,
@@ -78,7 +79,7 @@ export function overlayFigureReader(firestore: () => Firestore): PluginFigureRea
         .collection('hosts')
         .doc(request.hostId)
         .collection('overlays')
-        .select('kind', 'name', 'enabled', 'startAtMs', 'endAtMs', 'order', 'stats')
+        .select('kind', 'name', 'enabled', 'startAtMs', 'endAtMs', 'order', 'stats', 'sample')
         .limit(OVERLAY_FIGURES_READ_LIMIT + 1)
         .get()
       const nowMs = request.now.getTime()
@@ -86,6 +87,8 @@ export function overlayFigureReader(firestore: () => Firestore): PluginFigureRea
         .slice(0, OVERLAY_FIGURES_READ_LIMIT)
         .map((doc) => ({ overlay: (doc.data() ?? {}) as Partial<HostOverlay> }))
         .filter(({ overlay }) => overlay.kind === 'bar' || overlay.kind === 'popup')
+        // A new site's sample bar (AGL-4285) never counts.
+        .filter(({ overlay }) => !isSampleRecord(overlay as { sample?: unknown }))
         // The list's own order, so a row reads as the Overlays page lists it.
         .sort((a, b) => compareOverlayPrecedence(a.overlay, b.overlay))
       let views = 0

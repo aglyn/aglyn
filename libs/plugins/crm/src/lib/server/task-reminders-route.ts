@@ -57,6 +57,7 @@ import {
 } from '@aglyn/tenant-data-admin/server/render-system-email'
 import { isCronAuthorized, isCronDryRun } from '@aglyn/tenant-data-admin/server/cron-auth'
 import { writeCronBeat } from '@aglyn/aglyn/app-utils/health-report'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { brandSupportLine } from '@aglyn/aglyn/app-utils/brand-support-line'
 import { platformConsoleOrigin as consoleOrigin } from '@aglyn/aglyn/app-utils/platform-brand'
 import { digestTimeZone } from './daily-digest-route'
@@ -235,13 +236,15 @@ async function orgIdsWithDueReminders(firestore: Firestore, nowMs: number): Prom
       .where('status', '==', 'open')
       .where('remindAtMs', '<=', nowMs)
       .orderBy('remindAtMs', 'desc')
-      .select('status', 'remindAtMs', 'reminderSentAtMs')
+      .select('status', 'remindAtMs', 'reminderSentAtMs', 'sample')
       .limit(DUE_TASK_PAGE)
     if (after) query = query.startAfter(after)
     const page = await query.get()
     for (const doc of page.docs) {
       const org = doc.ref.parent.parent
       if (org?.parent.id !== 'orgs') continue
+      // A sample task (AGL-4285) owes nobody a reminder, so it brings no org into the sweep.
+      if (isSampleRecord(doc.data())) continue
       if (crmTaskReminderDue(doc.data() as Parameters<typeof crmTaskReminderDue>[0], nowMs)) {
         orgIds.add(org.id)
       }
@@ -286,6 +289,8 @@ async function remindOrg(ctx: SweepContext, orgDoc: Snapshot): Promise<OrgReport
   const due: DueTask[] = []
   for (const doc of page.docs) {
     const data = doc.data() as Record<string, unknown>
+    // A new site's sample task (AGL-4285) never reminds anybody.
+    if (isSampleRecord(data)) continue
     if (!crmTaskReminderDue(data as Parameters<typeof crmTaskReminderDue>[0], nowMs)) continue
     due.push({
       ref: doc.ref,

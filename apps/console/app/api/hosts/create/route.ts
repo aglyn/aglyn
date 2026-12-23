@@ -67,6 +67,7 @@ import {
   readSiteCreateAnswers,
 } from '@aglyn/aglyn/plugin-manager/plugin-site-create-answers'
 import { resolveHostEnabledPlugins } from '@aglyn/aglyn/plugin-manager/enabled-plugins'
+import { seedNewSiteSampleData } from '@aglyn/tenant-data-admin/server/sample-data'
 import { sitePreviewForCreate } from '@aglyn/aglyn/app-utils/site-preview'
 import {
   readSiteStarterChoice,
@@ -550,6 +551,21 @@ async function handler(request: Request): Promise<Response> {
           enabledPlugins: [...NEW_SITE_ENABLED_PLUGINS],
         }),
         (pluginId, error) => console.error('[hosts/create] answer failed', pluginId, error),
+      )
+    }
+    // Sample data for every feature the site runs (AGL-4285): a few marked
+    // records per plugin, so no screen starts empty. On unless the create
+    // asked for none. Never fails the create; the samples send, charge and
+    // count nothing, and one action on the site removes them.
+    if (body?.sampleData !== false) {
+      await registerPluginServerDeclarations().catch((error: unknown) => {
+        console.error('[hosts/create] plugin declarations failed', error)
+      })
+      await seedNewSiteSampleData(
+        { orgId: orgMembership.orgId, hostId, uid: decoded.uid, siteName: displayName, now: new Date() },
+        resolveHostEnabledPlugins(org as { enabledPlugins?: string[] } | null, {
+          enabledPlugins: [...NEW_SITE_ENABLED_PLUGINS],
+        }),
       )
     }
     // The site's own first entry (AGL-118). Provisioning is exactly the class

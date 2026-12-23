@@ -17,6 +17,7 @@
 'use client'
 
 import { TransferResumeImport } from '@aglyn/aglyn/app-utils/transfer-resume-import'
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   createResourceUid,
   MEDIA_ALT_MAX_LENGTH,
@@ -51,6 +52,7 @@ import {
   DialogTitle,
   Stack,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material'
 import {
@@ -113,6 +115,8 @@ interface EventDraft {
   categoryIds: string[]
   repeat: RepeatDraft
   ticket: TicketDraft
+  /** A new site's sample event (AGL-4285): its save makes it the owner's. */
+  sample?: boolean
 }
 
 /** The flag the editor's v2 boxes and the categories card follow. */
@@ -143,6 +147,8 @@ interface EventRecord {
   /** `deleted` is written by the delete, beside `deletedAt`. */
   status?: 'draft' | 'published' | 'deleted'
   deletedAt?: unknown
+  /** A new site's sample event (AGL-4285): never on the live calendar; saving it makes it the owner's. */
+  sample?: boolean
 }
 
 /**
@@ -253,6 +259,7 @@ function eventDraftOf(event: EventRecord): EventDraft {
     categoryIds: Array.isArray(event.categoryIds) ? event.categoryIds : [],
     repeat: repeatDraftOf(event.recurrence),
     ticket: ticketDraftOf(event.ticket),
+    ...(isSampleRecord(event) ? { sample: true } : {}),
   }
 }
 
@@ -419,6 +426,9 @@ export function EventsConsolePage(props: ConsolePluginPageProps) {
               ),
               updatedAt: Timestamp.now(),
               ...(draft.id ? {} : { createdAt: Timestamp.now() }),
+              // A sample saved is the owner's event now (AGL-4285): the live
+              // calendar shows it once it is published.
+              ...(draft.id && draft.sample ? { sample: deleteField() } : {}),
             },
             { merge: true },
           )
@@ -510,6 +520,11 @@ export function EventsConsolePage(props: ConsolePluginPageProps) {
                   label={event.status ?? 'draft'}
                   color={event.status === 'published' ? 'success' : 'default'}
                 />
+                {isSampleRecord(event) ? (
+                  <Tooltip title={SAMPLE_DATA_NOTE}>
+                    <Chip size="small" label="Sample" color="info" variant="outlined" />
+                  </Tooltip>
+                ) : null}
                 <Stack sx={{ flex: 1, minWidth: 0 }}>
                   <Typography variant="body2" noWrap>
                     {event.title}

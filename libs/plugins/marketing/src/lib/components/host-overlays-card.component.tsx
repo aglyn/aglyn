@@ -16,6 +16,7 @@
  */
 'use client'
 
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   type AglynOrgBilling,
   checkEntitlement,
@@ -59,6 +60,7 @@ import {
   TableHead,
   TableRow,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material'
 import { collection, doc, limit, orderBy, query } from 'firebase/firestore'
@@ -620,7 +622,17 @@ export function HostOverlaysCard(props: HostOverlaysCardProps) {
               <TableBody>
                 {overlays.map((overlay) => (
                   <TableRow key={overlay.$id}>
-                    <TableCell>{overlayDisplayName(overlay)}</TableCell>
+                    <TableCell>
+                      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                        <span>{overlayDisplayName(overlay)}</span>
+                        {/* A new site's sample (AGL-4285). */}
+                        {isSampleRecord(overlay as { sample?: unknown }) ? (
+                          <Tooltip title={SAMPLE_DATA_NOTE}>
+                            <Chip label="Sample" size="small" color="info" variant="outlined" sx={{ flexShrink: 0 }} />
+                          </Tooltip>
+                        ) : null}
+                      </Stack>
+                    </TableCell>
                     <TableCell>
                       {overlay.kind === 'bar' ? 'Bar' : 'Popup'}
                     </TableCell>

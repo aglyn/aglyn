@@ -122,6 +122,13 @@ jest.mock('@aglyn/shared-ui-jsx', () => {
   }
 })
 
+// The sample-data banner's permission read resolves the host's workspace
+// through the services provider this smoke test does not mount.
+jest.mock('../hooks/use-permissions-on-host', () => {
+  const permissions = { loaded: false, granted: {} }
+  return { usePermissionsOnHost: () => permissions }
+})
+
 describe('Index', () => {
   it('should render successfully', () => {
     const { baseElement } = render(<Index />)

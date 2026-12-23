@@ -107,7 +107,8 @@ async function runUpcoming(request: SiteChatToolRequest): Promise<SiteChatToolAn
     .limit(EVENTS_SCAN)
     .get()
   const events = snapshot.docs
-    .filter((doc) => !doc.get('deletedAt'))
+    // A new site's sample events (AGL-4285) are never offered to visitors.
+    .filter((doc) => !doc.get('deletedAt') && doc.get('sample') !== true)
     .map((doc) => ({
       title: str(doc.get('title')),
       startsAtMs: Number(doc.get('startsAtMs') ?? 0),

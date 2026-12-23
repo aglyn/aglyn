@@ -93,6 +93,7 @@ import {
 } from '@aglyn/tenant-data-admin'
 import { isRefusedIdToken } from '@aglyn/tenant-data-admin/server/id-token-refusal'
 import { emitHostEvent } from '@aglyn/tenant-runtime'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { ORG_CONTACT_HOLDER_ID } from '@aglyn/aglyn/app-utils/contacts'
 import { holdsStampedSiteKey } from '@aglyn/aglyn/app-utils/host-permissions'
 import { crmDefaultScopeOf } from '@aglyn/aglyn/app-utils/crm'
@@ -393,8 +394,9 @@ export const contactStageHandler: PluginApiHandler = async (req, res) => {
     // The stage is what the Contacts list filters by (AGL-3321).
     await restampCrmListFieldsAt(snapshot.ref, 'contacts')
     // Awaited, not floated: a serverless response ending cancels in-flight
-    // work, and the event is the reason this route exists. A clear has none.
-    if (!clearing) {
+    // work, and the event is the reason this route exists. A clear has none,
+    // and nor has a new site's sample contact (AGL-4285): no automation hears it.
+    if (!clearing && !isSampleRecord(snapshot.data())) {
       await emitHostEvent(
         hostId,
         'contactStageChanged',

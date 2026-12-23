@@ -370,6 +370,12 @@ describe('the export reads', () => {
     await expect(hooks.count?.(ctx(), { scopeTokens: ['host:h9'] })).rejects.toMatchObject({ code: 'notFound' })
     expect((await hooks.readPage(ctx(), null, ids, { scopeTokens: ['org'] })).rows).toHaveLength(3)
   })
+
+  it('nothing from a new site’s sample dataset (AGL-4285), and counts none', async () => {
+    store.set(DS, { ...store.get(DS), sample: true })
+    expect(await readAll({})).toEqual([])
+    expect(await hooks.count?.(ctx(), {})).toBe(0)
+  })
 })
 
 describe('a row finds its record', () => {

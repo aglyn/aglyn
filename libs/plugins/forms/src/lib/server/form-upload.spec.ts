@@ -120,6 +120,14 @@ describe('a ticket', () => {
     for (const { calls } of [missing, retired, notFiles]) expect(calls).toEqual([])
   })
 
+  it('is refused for a new site’s sample form nobody has opened or published (AGL-4285)', async () => {
+    const unclaimed = setup({ sample: true })
+    expect((await unclaimed.post({ action: 'ticket', file: FILE })).status).toBe(404)
+    expect(unclaimed.calls).toEqual([])
+    const published = setup({ sample: true, versionId: 'v1' })
+    expect((await published.post({ action: 'ticket', file: FILE })).status).toBe(200)
+  })
+
   it('is refused for a key that is not one, before anything is read', async () => {
     const { calls, post } = setup()
     expect((await post({ action: 'ticket', key: 'short', file: FILE })).status).toBe(400)

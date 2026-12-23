@@ -17,6 +17,7 @@
 
 import { funnelWatches, type WatchedFunnel } from '../model/drop-off'
 import { normalizeFunnelDefinition } from '../model/funnel-definition'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { FUNNELS_COLLECTION, FUNNELS_MAX_PER_SITE, isFunnelDraft } from '../model/funnels.types'
 
 /**
@@ -53,8 +54,9 @@ export async function funnelHostState(
     const rows = await hostRef.collection(FUNNELS_COLLECTION).limit(FUNNELS_MAX_PER_SITE).get()
     for (const row of rows.docs) {
       const data = row.data() ?? {}
-      // A draft follows nobody up until a person activates it (AGL-3616).
-      if (isFunnelDraft(data)) continue
+      // A draft follows nobody up until a person activates it (AGL-3616), and
+      // a new site's sample funnel never does (AGL-4285).
+      if (isFunnelDraft(data) || isSampleRecord(data)) continue
       const normalized = normalizeFunnelDefinition(data)
       if ('error' in normalized) continue
       const watches = funnelWatches(data['dropOffWatches'], normalized.funnel.steps.length)

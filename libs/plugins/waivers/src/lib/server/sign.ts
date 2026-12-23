@@ -18,6 +18,7 @@
 import { createHash } from 'crypto'
 import { HOST_TOKENS } from '@aglyn/aglyn/app-utils/host-tokens'
 import recordCapturedContact from '@aglyn/aglyn/plugin-manager/record-captured-contact'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   WAIVERS_CONTACT_SOURCE,
   waiverPaperPhotoPath,
@@ -121,6 +122,10 @@ export async function readSignableWaiver(
   const snapshot = await waiversRefs.waiver(orgId, id).get()
   const waiver = snapshot.exists ? ({ ...(snapshot.data() as WaiverTemplate), id } as WaiverTemplate) : null
   if (!waiver || waiver.hostId !== hostId) return { ok: false, status: 404, error: 'This waiver is not available.' }
+  // A new site's sample waiver (AGL-4285) never takes a signature, whatever its status says.
+  if (isSampleRecord(waiver as { sample?: unknown })) {
+    return { ok: false, status: 404, error: 'This waiver is not taking signatures right now.' }
+  }
   if (waiver.status !== 'published' && !(options.allowDraft && waiver.status === 'draft')) {
     return { ok: false, status: 404, error: 'This waiver is not taking signatures right now.' }
   }

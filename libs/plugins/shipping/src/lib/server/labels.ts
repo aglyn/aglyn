@@ -525,6 +525,15 @@ export async function buyLabel(
   const labelId = labelIdFor(actor.orgId, input.recordId, attemptKey)
   const ref = labelsRef(actor.orgId).doc(labelId)
   const record = await readRecord(actor.hostId, input.recordId)
+  // No money moved for a test-mode order, a new site's sample order among
+  // them (AGL-4285, AGL-3634): nothing real is bought for it. A label on the
+  // platform's own test account costs nothing and is still bought.
+  if (record.testMode === true && !config.testMode) {
+    throw new ShippingFlowError(
+      'This order took no real payment (a test or sample order), so no live label is bought for it.',
+      409,
+    )
+  }
   if (hold.kind === 'outbound') {
     // An outside fulfiller may have taken lines since the quote (AGL-3634).
     const { record: free, heldBy } = await withoutHeldUnits(record)

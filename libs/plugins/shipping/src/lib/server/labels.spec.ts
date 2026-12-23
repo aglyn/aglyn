@@ -127,6 +127,8 @@ const stripeFetch = (async (url: string, init: RequestInit = {}) => {
 /** The seller: one order with two lines that ship. */
 const writes: PluginShipmentWrite[] = []
 const tracking: PluginTrackingUpdate[] = []
+/** Whether the seller says order-1 took no real payment (a test or sample order). */
+let recordTestMode = false
 const SELLER: PluginShipmentRecords = {
   read: async (hostId, recordId) =>
     recordId === 'order-1'
@@ -144,6 +146,7 @@ const SELLER: PluginShipmentRecords = {
             { lineIndex: 1, name: 'Wick', quantity: 1, quantityUnshipped: 1, unitValueCents: 500, weightGrams: 20 },
           ],
           shipments: [],
+          ...(recordTestMode ? { testMode: true } : {}),
         }
       : null,
   recordShipment: async (write) => {
@@ -184,6 +187,7 @@ beforeEach(async () => {
   writes.length = 0
   tracking.length = 0
   debitFails = false
+  recordTestMode = false
   billingDoc = {}
   process.env['SHIPPO_API_TOKEN'] = 'shippo_live_platform'
   process.env['SHIPPING_TOKEN_KEY'] = TOKEN_KEY
@@ -326,6 +330,16 @@ describe('buying a label', () => {
       buyLabel(actor(), config(), { recordId: 'order-1', shipmentId: quote.shipmentId, rateId: 'rate_forged', attemptKey: 'attempt-0005' }),
     ).rejects.toMatchObject({ status: 400 })
     expect(shippoCalls.filter((call) => call.url.endsWith('/transactions'))).toHaveLength(0)
+  })
+
+  it('buys no live label for an order that took no real payment, a new site’s sample among them (AGL-4285)', async () => {
+    const quote = await quoteAndConsent()
+    recordTestMode = true
+    await expect(
+      buyLabel(actor(), config(), { recordId: 'order-1', shipmentId: quote.shipmentId, rateId: 'rate_cheap', attemptKey: 'attempt-sample' }),
+    ).rejects.toMatchObject({ status: 409 })
+    expect(shippoCalls.filter((call) => call.url.endsWith('/transactions'))).toHaveLength(0)
+    expect(stripeCalls).toHaveLength(0)
   })
 
   it('refuses before buying when the label cannot be paid for', async () => {

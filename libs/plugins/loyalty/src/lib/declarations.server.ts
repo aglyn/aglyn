@@ -18,6 +18,7 @@
 import { registerPluginCheckoutCredit } from '@aglyn/aglyn/plugin-manager/plugin-checkout-credits'
 import { subscribePluginDomainEvent } from '@aglyn/aglyn/plugin-manager/plugin-domain-events'
 import { registerPluginPersonEraser } from '@aglyn/aglyn/plugin-manager/plugin-person-erasure'
+import { registerLazyPluginSampleData } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { ORDER_CANCELLED_EVENT, ORDER_PAID_EVENT, ORDER_REFUNDED_EVENT } from '@aglyn/plugins-commerce/contracts'
 import { LOYALTY_CREDIT_KEY, LOYALTY_PLUGIN_ID } from './constants/bundle-common'
 import { canonicalLoyaltyCode } from './model/loyalty-math'
@@ -32,7 +33,9 @@ import { canonicalLoyaltyCode } from './model/loyalty-math'
  * - commerce's order events, by its contract tokens (AGL-3980): `order.paid`
  *   earns, and `order.refunded` / `order.cancelled` take earned points back
  *   and give spent rewards back;
- * - the person eraser, so erasing a customer erases their membership.
+ * - the person eraser, so erasing a customer erases their membership;
+ * - a new site's sample data (AGL-4285): a program left off, two members and
+ *   their points, and their removal.
  *
  * Every body reaches its server module through a dynamic import, so nothing
  * here loads the data layer in an app's boot. Recognizing a code is pure.
@@ -80,6 +83,11 @@ export function registerLoyaltyServerDeclarations(): void {
     const { eraseLoyaltyPerson } = await import('./server/person-eraser')
     return eraseLoyaltyPerson(request)
   }, owner)
+  registerLazyPluginSampleData(
+    'A rewards program, members and points',
+    async () => (await import('./server/sample-data')).loyaltySampleDataProvider(),
+    owner,
+  )
 }
 
 registerLoyaltyServerDeclarations()

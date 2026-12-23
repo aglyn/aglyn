@@ -94,6 +94,7 @@ function collectionRef(path: string): Record<string, unknown> {
     // The live count's second aggregate (AGL-3918): Firestore's `!=` matches
     // a document that HAS the field with another value.
     where: (field: string, op: string, value: unknown) => {
+      if (op === '==') return { count: () => countOf(path, (data) => data[field] === value) }
       if (op !== '!=') throw new Error(`the double does not evaluate ${op}`)
       return { count: () => countOf(path, (data) => data[field] !== undefined && data[field] !== value) }
     },

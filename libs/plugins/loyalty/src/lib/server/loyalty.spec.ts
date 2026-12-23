@@ -363,6 +363,29 @@ describe('the rewards credit, at the register', () => {
   })
 })
 
+describe('a new site’s sample members (AGL-4285)', () => {
+  it('earn nothing on a real order, and are never found, held or spent at a checkout or a register', async () => {
+    const key = await seedMember('jordan@sample.example.com', { points: 500, creditCents: 300, sample: true })
+    await earnForOrder(envelope({ order: order({ customerEmail: 'jordan@sample.example.com' }) }))
+    expect(member('jordan@sample.example.com')).toMatchObject({ points: 500, ordersCount: 0, sample: true })
+    expect(ledger('earn__cs_test_1')).toBeUndefined()
+    expect(sent).toHaveLength(0)
+
+    await expect(
+      resolveLoyaltyCredit({ hostId: HOST, code: 'RW-AAAA-BBBB-CCCC', channel: 'online', customerEmail: null, staff: false }),
+    ).resolves.toMatchObject({ ok: false })
+    await expect(
+      resolveLoyaltyCredit({ hostId: HOST, reference: `m:${key}`, channel: 'pos', customerEmail: null, staff: true }),
+    ).resolves.toMatchObject({ ok: false })
+    await expect(lookupLoyaltyCredit({ hostId: HOST, query: 'jordan' })).resolves.toEqual([])
+    await expect(
+      holdLoyaltyCredit({ hostId: HOST, reference: `m:${key}`, holdKey: 'h1', maxCents: 100, currency: 'usd', customerEmail: null, nowMs: Date.now() }),
+    ).resolves.not.toMatchObject({ ok: true })
+    expect((await settle(`m:${key}`, 'cs_test_2', 100)).taken).toBe(-1)
+    expect(member('jordan@sample.example.com')).toMatchObject({ points: 500, creditCents: 300, holds: {} })
+  })
+})
+
 describe('referrals', () => {
   beforeEach(async () => {
     await setProgram({ referralsEnabled: true, refereeRewardCents: 1_000, referrerRewardCents: 1_500 })

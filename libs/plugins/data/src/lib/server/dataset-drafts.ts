@@ -57,6 +57,7 @@ import {
   RECORD_PAGE_ADDRESS_MAX,
   uniqueRecordAddresses,
 } from '../record-pages/record-pages'
+import { countHeldDatasets } from './held-datasets'
 
 /**
  * A DATASET ANOTHER PLUGIN ASKS FOR (AGL-3616).
@@ -460,7 +461,8 @@ export function createDatasetDraftWriter(deps: DatasetDraftWriterDeps = {}): Plu
     refusal: async (context) => {
       const refused = await early(context)
       if (refused) return refused
-      const used = (await firestore().collection('orgs').doc(context.orgId).collection('datasets').count().get()).data().count
+      // A new site's sample dataset (AGL-4285) never uses the allowance.
+      const used = await countHeldDatasets(firestore().collection('orgs').doc(context.orgId).collection('datasets'))
       const quota = checkDatasetQuota(context.org as never, Number(used) || 0)
       return quota.allowed ? null : { status: 403, error: datasetDraftLimitRefusal(quota) }
     },
@@ -546,7 +548,7 @@ export function createDatasetDraftWriter(deps: DatasetDraftWriterDeps = {}): Plu
         const existing = await tx.get(datasetRef)
         // Asked again under the same id: the dataset it already wrote.
         if (existing.exists) return { ok: true, replayed: true, ...recordOf(existing) }
-        const live = (await tx.get(datasets.count())).data().count
+        const live = await countHeldDatasets(datasets, (aggregate) => tx.get(aggregate))
         const quota = checkDatasetQuota(request.org as never, Number(live) || 0)
         if (!quota.allowed) return { ok: false, status: 403, error: datasetDraftLimitRefusal(quota) }
         tx.create(datasetRef, {

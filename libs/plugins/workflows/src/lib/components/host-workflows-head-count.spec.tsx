@@ -98,6 +98,8 @@ jest.mock('@aglyn/tenant-feature-instance', () => ({
 const limitSpy = jest.fn((value: number) => value)
 /** The suffix the mocked `query` gives the tombstone aggregate's target. */
 const TOMBSTONES = ':tombstones'
+/** The suffix it gives the sample aggregate (AGL-4285), which counts none here. */
+const SAMPLES = ':samples'
 const countSpy = jest.fn(async (name: string) => {
   // A server aggregate is a NETWORK round-trip: its answer cannot land in
   // the same drain as the mount that asked for it. Resolving it there was
@@ -116,6 +118,7 @@ const countSpy = jest.fn(async (name: string) => {
   if (aggregate.count == null) {
     throw Object.assign(new Error('denied'), { code: 'permission-denied' })
   }
+  if (name.endsWith(SAMPLES)) return { data: () => ({ count: 0 }), name } as any
   const count = name.endsWith(TOMBSTONES) ? aggregate.tombstones : aggregate.count
   return { data: () => ({ count }), name } as any
 })
@@ -129,7 +132,9 @@ jest.mock('firebase/firestore', () => ({
   query: (name: string, ...constraints: Array<{ where?: string }>) =>
     constraints.some((constraint) => constraint?.where === 'deletedAt')
       ? `${name}${TOMBSTONES}`
-      : name,
+      : constraints.some((constraint) => constraint?.where === 'sample')
+        ? `${name}${SAMPLES}`
+        : name,
   where: (field: string) => ({ where: field }),
   limit: (value: number) => limitSpy(value),
   doc: () => ({}),
@@ -210,7 +215,7 @@ beforeEach(() => {
  * fallback of 100 is also the value the FIRST render used.
  */
 const countAnswered = async () => {
-  await waitFor(() => expect(countSpy).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(countSpy).toHaveBeenCalledTimes(3))
   await act(async () => {
     await Promise.all(
       countSpy.mock.results.map((result) => result.value.catch(() => undefined)),
@@ -265,7 +270,7 @@ describe('the workflows cap is a server aggregate (AGL-1716)', () => {
       [...new Set(limitSpy.mock.calls.map(([value]) => value))].sort(),
     ).toEqual([101])
     // Two aggregates, once: every workflow, and the deleted ones (AGL-3918).
-    expect(countSpy).toHaveBeenCalledTimes(2)
+    expect(countSpy).toHaveBeenCalledTimes(3)
     expect(countSpy).toHaveBeenCalledWith('workflows')
     expect(countSpy).toHaveBeenCalledWith(`workflows${TOMBSTONES}`)
   })

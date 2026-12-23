@@ -559,6 +559,24 @@ describe('POST /api/crm/task-reminders (AGL-2659)', () => {
     expect(mockSent).toHaveLength(2)
   })
 
+  it('never reminds anybody of a sample task, and leaves it unstamped (AGL-4285)', async () => {
+    seed('orgs/org-a/crmTasks/t-sample', {
+      status: 'open',
+      kind: 'call',
+      hostId: 'site-a',
+      title: 'Sample: Call Marcus',
+      dueAtMs: NOW - HOUR,
+      remindAtMs: NOW - HOUR,
+      assigneeUid: 'ann',
+      sample: true,
+    })
+    const body = await (await post()).json()
+    expect(body.orgs['org-a'].members.ann).toEqual({ tasks: 2, notified: 2, emailed: true })
+    expect(mockNotified.some((entry) => String(entry.payload.body).includes('Sample:'))).toBe(false)
+    expect(mockSent.some((mail) => String(mail.text).includes('Sample:'))).toBe(false)
+    expect('reminderSentAtMs' in (taskAt('t-sample') ?? {})).toBe(false)
+  })
+
   it('skips a member who muted the operational category — mail included — and stamps the reminder', async () => {
     seed('users/ann', { notificationPrefs: { content: false } })
     const body = await (await post()).json()

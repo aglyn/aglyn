@@ -29,6 +29,7 @@ import {
   type LoyaltySyncStatus,
 } from '../model/loyalty-connectors'
 import type { StoredLoyaltyMember } from '../model/loyalty-member'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { loyaltyVendorFor } from './connector-config'
 import {
   noteLoyaltyConnection,
@@ -438,7 +439,8 @@ export async function refreshConnectedMember(
 ): Promise<StoredLoyaltyMember | null> {
   const memberRef = loyaltyRefs.member(scope.orgId, scope.hostId, memberKey)
   const current = await memberRef.get()
-  if (!current.exists) return null
+  // A new site's sample member (AGL-4285) is never looked up at the merchant's account.
+  if (!current.exists || isSampleRecord(current.data())) return null
   const email = String(current.get('email') ?? '')
   const open = await openLoyaltyConnection(scope.orgId, scope.hostId)
   if (!open || !email)

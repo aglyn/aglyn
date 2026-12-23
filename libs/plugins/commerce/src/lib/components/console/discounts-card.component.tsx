@@ -17,6 +17,7 @@
 'use client'
 
 import * as Aglyn from '@aglyn/aglyn'
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import * as CommerceModel from '../../model'
 import { CardDisplay } from '@aglyn/shared-ui-jsx'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
@@ -30,11 +31,13 @@ import {
   MenuItem,
   Stack,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material'
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   setDoc,
   updateDoc,
@@ -170,7 +173,8 @@ export function DiscountsCard(props: DiscountsCardProps) {
      * reader can tell it from a field the card meant to write.
      */
     const seeded = draft as typeof draft & { $id?: string }
-    const { id, $id: _syntheticId, ...data } = seeded
+    // `sample` comes off too: a sample discount saved is the owner's (AGL-4285).
+    const { id, $id: _syntheticId, sample: wasSample, ...data } = seeded as typeof seeded & { sample?: unknown }
     const code = data.code?.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '')
     /**
      * Refuse an EDIT whose seed the server never confirmed (AGL-1358).
@@ -205,6 +209,9 @@ export function DiscountsCard(props: DiscountsCardProps) {
             ...(code ? { code } : { code: null }),
             enabled: data.enabled !== false,
             redemptions: data.redemptions ?? 0,
+            // Saved, a new site's sample discount (AGL-4285) is the owner's,
+            // and checkout reads it from now on.
+            ...(id && wasSample === true ? { sample: deleteField() } : {}),
           },
           { merge: true },
         )
@@ -244,7 +251,9 @@ export function DiscountsCard(props: DiscountsCardProps) {
       try {
         await updateDoc(
           doc(firestore, 'hosts', hostId, 'discounts', discount.$id),
-          { enabled },
+          // Switching on a new site's sample discount (AGL-4285) makes it the
+          // owner's: checkout never reads one still marked.
+          isSampleRecord(discount) ? { enabled, sample: deleteField() } : { enabled },
         )
         enqueueSnackbar(enabled ? 'Discount enabled' : 'Discount disabled', {
           variant: 'success',
@@ -368,6 +377,12 @@ export function DiscountsCard(props: DiscountsCardProps) {
                 {describe(discount)}
                 {discount.enabled === false ? ' · disabled' : ''}
               </Typography>
+              {/* A new site's sample discount (AGL-4285). */}
+              {isSampleRecord(discount) ? (
+                <Tooltip title={SAMPLE_DATA_NOTE}>
+                  <Chip label="Sample" size="small" color="info" variant="outlined" />
+                </Tooltip>
+              ) : null}
             </OpenableListRow>
           ))
         )}

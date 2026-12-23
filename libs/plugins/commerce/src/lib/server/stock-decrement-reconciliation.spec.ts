@@ -572,6 +572,22 @@ describe('the reconciler sees it', () => {
     expect((await reconcile()).missing).toEqual([])
   })
 
+  it('passes a new site’s sample order over (AGL-4285)', async () => {
+    const order = {
+      status: 'paid',
+      channel: 'online',
+      createdAtMs: LONG_AGO,
+      lineItems: [
+        { productId: 'product-1', variantId: 'large', name: 'Monthly box', quantity: 2, unitAmountCents: 1500, productType: 'physical' },
+      ],
+    }
+    setDoc(`hosts/${HOST}/orders/sample-order-S-1001`, { ...order, sample: true })
+    expect((await reconcile()).missing).toEqual([])
+    // The same order, not a sample, is the divergence the pass exists for.
+    setDoc(`hosts/${HOST}/orders/sample-order-S-1001`, order)
+    expect((await reconcile()).missing.map((row) => row.orderId)).toEqual(['sample-order-S-1001'])
+  })
+
   it('flags the line the ledger is silent about and not its paid sibling', async () => {
     setDoc(`hosts/${HOST}/products/product-4`, {
       name: 'Mug',

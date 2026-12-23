@@ -132,7 +132,7 @@ class Query {
     readonly after: string | null = null,
   ) {}
   where(field: string, op: string, value: unknown) {
-    if (!['in', '!='].includes(op)) throw new Error(`unmodelled operator ${op}`)
+    if (!['in', '!=', '=='].includes(op)) throw new Error(`unmodelled operator ${op}`)
     return new Query(this.path, [...this.filters, { field, op, value }], this.max, this.after)
   }
   orderBy(field: unknown) {
@@ -156,7 +156,9 @@ class Query {
         this.filters.every(({ field, op, value }) =>
           op === 'in'
             ? (value as unknown[]).includes(data[field])
-            : data[field] !== undefined && data[field] !== null && data[field] !== value,
+            : op === '=='
+              ? data[field] === value
+              : data[field] !== undefined && data[field] !== null && data[field] !== value,
         ),
       )
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
@@ -801,6 +803,22 @@ describe('export', () => {
     const rest = await resource.readPage(ctx(), selected.next, ['id'], { ids: ['r4', 'r3', 'r1'], pageSize: 2 })
     expect(rest).toEqual({ rows: [{ id: 'r1' }], next: null })
     expect(await resource.count?.(ctx(), { ids: ['r4', 'r3', 'r1'] })).toBe(2)
+  })
+
+  it('leaves out a new site’s sample redirect (AGL-4285), read whole or by id, and counts none', async () => {
+    docs.set(`${RULES}/sample-redirect-old-contact`, {
+      source: '/sample-old-contact',
+      destination: '/contact',
+      statusCode: 301,
+      enabled: false,
+      sample: true,
+    })
+    const page = await resource.readPage(ctx(), null, ['id'])
+    expect(page.rows.map((row) => row['id'])).toEqual(['r1', 'r2', 'r4'])
+    expect(await resource.count?.(ctx(), {})).toBe(3)
+    const selected = await resource.readPage(ctx(), null, ['id'], { ids: ['sample-redirect-old-contact', 'r1'] })
+    expect(selected.rows).toEqual([{ id: 'r1' }])
+    expect(await resource.count?.(ctx(), { ids: ['sample-redirect-old-contact', 'r1'] })).toBe(1)
   })
 
   it('reads a file it exported back in as unchanged', async () => {

@@ -17,6 +17,7 @@
 
 import { randomUUID } from 'crypto'
 import { logHostActivity } from '@aglyn/tenant-data-admin'
+import { SAMPLE_RECORD_FIELD, SAMPLE_RECORD_REFUSAL, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   formatLoyaltyCents,
   formatPoints,
@@ -80,22 +81,32 @@ export async function programTotals(orgId: string, hostId: string, program: Loya
   if (totalsOverride) return totalsOverride(orgId, hostId, program)
   try {
     const { AggregateField } = await import('firebase-admin/firestore')
-    const snapshot = await loyaltyRefs
-      .members(orgId)
-      .where('hostId', '==', hostId)
-      .aggregate({
-        members: AggregateField.count(),
-        points: AggregateField.sum('points'),
-        credit: AggregateField.sum('creditCents'),
-      })
-      .get()
-    const data = snapshot.data()
-    const points = Math.max(0, Math.trunc(Number(data.points) || 0))
+    const sums = {
+      members: AggregateField.count(),
+      points: AggregateField.sum('points'),
+      credit: AggregateField.sum('creditCents'),
+    }
+    const members = loyaltyRefs.members(orgId).where('hostId', '==', hostId)
+    const [all, samples] = await Promise.all([
+      members.aggregate(sums).get(),
+      // A new site's sample members (AGL-4285) owe nothing: their points and
+      // credit are never a figure. Unreadable, they take nothing off.
+      members
+        .where(SAMPLE_RECORD_FIELD, '==', true)
+        .aggregate(sums)
+        .get()
+        .then((snapshot) => snapshot.data())
+        .catch(() => ({ members: 0, points: 0, credit: 0 })),
+    ])
+    const data = all.data()
+    const less = (field: 'members' | 'points' | 'credit') =>
+      Math.trunc(Number(data[field]) || 0) - Math.trunc(Number(samples[field]) || 0)
+    const points = Math.max(0, less('points'))
     return {
-      members: Number(data.members) || 0,
+      members: Math.max(0, less('members')),
       outstandingPoints: points,
       outstandingPointsCents: pointsValueCents(points, program),
-      outstandingCreditCents: Math.max(0, Math.trunc(Number(data.credit) || 0)),
+      outstandingCreditCents: Math.max(0, less('credit')),
     }
   } catch (error) {
     console.error('[loyalty] totals unavailable', hostId, error)
@@ -248,10 +259,19 @@ export async function memberRoute(request: Request): Promise<Response> {
       const ref = loyaltyRefs.member(scope.orgId, scope.hostId, memberId)
       const snapshot = await transaction.get(ref)
       if (!snapshot.exists) return { error: [404, 'No such member'] }
-      plan = { ref, memberKey: memberId, created: false, codeWrites: [], member: normalizeStoredMember(scope, memberId, snapshot.data()) }
+      plan = {
+        ref,
+        memberKey: memberId,
+        created: false,
+        codeWrites: [],
+        member: normalizeStoredMember(scope, memberId, snapshot.data()),
+        sample: isSampleRecord(snapshot.data()),
+      }
     } else {
       plan = await readMemberForWrite(transaction, scope, { email, name: String(body['name'] ?? ''), nowMs })
     }
+    // A new site's sample member (AGL-4285) is never given or charged anything.
+    if (plan.sample) return { error: [409, SAMPLE_RECORD_REFUSAL] }
     if (prior.exists) return { member: plan.member, replay: true }
     if (plan.member.creditCents + creditCents < 0) {
       return { error: [409, `This member has ${formatLoyaltyCents(Math.max(0, plan.member.creditCents))} of store credit to take away.`] }

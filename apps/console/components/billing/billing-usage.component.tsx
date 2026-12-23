@@ -57,7 +57,24 @@ import {
   doc,
   getCountFromServer,
   getDoc,
+  query,
+  where,
+  type CollectionReference,
 } from 'firebase/firestore'
+
+/**
+ * A collection's count less a new site's sample records (AGL-4285), which
+ * never use a plan's room. The sample count is one equality aggregate; if it
+ * cannot be read, the whole count stands.
+ */
+async function countWithoutSamples(ref: CollectionReference): Promise<{ data(): { count: number } }> {
+  const [all, samples] = await Promise.all([
+    getCountFromServer(ref),
+    getCountFromServer(query(ref, where('sample', '==', true))).catch(() => null),
+  ])
+  const count = Math.max(0, all.data().count - (samples?.data().count ?? 0))
+  return { data: () => ({ count }) }
+}
 import { getLiveCountFromServer } from '@aglyn/aglyn/app-utils/live-document-count.client'
 import { useEffect, useState } from 'react'
 import {
@@ -230,7 +247,7 @@ function HostUsageMeters(props: {
       // aggregation, so it stays one billed read however large the catalog
       // is — and it counts definitions, never submissions, which are metered
       // on their own axis against an org-wide band.
-      getCountFromServer(
+      countWithoutSamples(
         collection(firestore, 'hosts', host.$id, 'forms'),
       ).catch(() => null),
       // Media bytes counter maintained by the media library (AGL-72).
@@ -542,7 +559,7 @@ export function BillingUsageComponent(props: BillingUsageProps) {
         setPendingSeats(counts.pendingManagerSeats)
       }
     })
-    void getCountFromServer(collection(firestore, 'orgs', orgId, 'contacts'))
+    void countWithoutSamples(collection(firestore, 'orgs', orgId, 'contacts'))
       .then((snapshot) => {
         if (active) setContactsCount(snapshot.data().count)
       })
@@ -552,21 +569,21 @@ export function BillingUsageComponent(props: BillingUsageProps) {
     // The band's other two parts (AGL-2611): the same one-billed-read
     // aggregate each, never a listing — a deals list is small, a company
     // list can be tens of thousands, and the band is enforced on the sum.
-    void getCountFromServer(collection(firestore, 'orgs', orgId, 'companies'))
+    void countWithoutSamples(collection(firestore, 'orgs', orgId, 'companies'))
       .then((snapshot) => {
         if (active) setCompaniesCount(snapshot.data().count)
       })
       .catch(() => {
         // Meter keeps its "not yet metered" state on failure.
       })
-    void getCountFromServer(collection(firestore, 'orgs', orgId, 'leads'))
+    void countWithoutSamples(collection(firestore, 'orgs', orgId, 'leads'))
       .then((snapshot) => {
         if (active) setLeadsCount(snapshot.data().count)
       })
       .catch(() => {
         if (active) setLeadsCount(0)
       })
-    void getCountFromServer(collection(firestore, 'orgs', orgId, 'deals'))
+    void countWithoutSamples(collection(firestore, 'orgs', orgId, 'deals'))
       .then((snapshot) => {
         if (active) setDealsCount(snapshot.data().count)
       })
@@ -574,7 +591,7 @@ export function BillingUsageComponent(props: BillingUsageProps) {
         // Meter keeps its "not yet metered" state on failure.
       })
     for (const capacity of orgCapacities) {
-      void getCountFromServer(
+      void countWithoutSamples(
         collection(firestore, 'orgs', orgId, capacity.collection),
       )
         .then((snapshot) => {

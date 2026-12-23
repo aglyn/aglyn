@@ -363,6 +363,15 @@ describe('a cleared stage', () => {
 })
 
 describe('the write', () => {
+  it('moves a sample contact’s stage and announces it to no automation (AGL-4285)', async () => {
+    mockContacts['con-1']['sample'] = true
+    const { status, payload } = await post(MOVE)
+    expect(status).toBe(200)
+    expect(payload).toMatchObject({ ok: true, changed: true, lifecycleStage: 'customer' })
+    expect(mockUpdate).toHaveBeenCalledTimes(1)
+    expect(mockEmit).not.toHaveBeenCalled()
+  })
+
   it("moves the stage in this site's facet by dotted path, then announces the stage it replaced", async () => {
     const { status, payload } = await post(MOVE)
     expect(status).toBe(200)

@@ -145,11 +145,14 @@ export function isBookingReminderDue(
     email?: string
     reminderSentAt?: unknown
     startsAtMs?: number
+    /** A new site's sample (AGL-4285): never owed a reminder. */
+    sample?: unknown
   },
   nowMs: number,
 ): boolean {
   const startsAtMs = Number(booking.startsAtMs ?? 0)
   return (
+    booking.sample !== true &&
     booking.status !== 'canceled' &&
     !booking.reminderSentAt &&
     Boolean(booking.email) &&

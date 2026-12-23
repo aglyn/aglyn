@@ -195,6 +195,8 @@ describe('runSingleActionOutcome', () => {
     ['missing', () => undefined, 'scrollDepth'],
     ['missing', () => seedAction({ deletedAt: 'ts' }), 'scrollDepth'],
     ['disabled', () => seedAction({ enabled: false }), 'scrollDepth'],
+    // A sample never runs, even switched on (AGL-4285).
+    ['disabled', () => seedAction({ enabled: true, sample: true }), 'scrollDepth'],
     ['event', () => seedAction(), 'elementClick'],
     [
       'conditions',

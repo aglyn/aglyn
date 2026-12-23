@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { validateProductForSave } from '../model/product-card-rules'
 import * as Aglyn from '@aglyn/aglyn/server'
 import { countLiveDocuments } from '@aglyn/aglyn/app-utils/live-document-count'
@@ -217,7 +218,8 @@ export async function readProductsPage(
   const page = await readSourcePage(firestore, productSource(firestore, ctx), cursor, options, pageSize)
   const names = fieldIds.includes(PRODUCT_FIELD.categories) ? await readCategoryNames(firestore, ctx) : new Map()
   const rows = page.docs
-    .filter((doc) => isLive(doc.data()))
+    // A new site's sample products (AGL-4285) are never exported.
+    .filter((doc) => isLive(doc.data()) && !isSampleRecord(doc.data()))
     .flatMap((doc) => productExportRows(doc.id, liftLegacyProduct(doc.data() as ProductDoc), fieldIds, names))
   return { rows, next: page.next }
 }
@@ -232,7 +234,7 @@ export async function countProductRows(
   let rows = 0
   await eachSourceDoc(firestore, productSource(firestore, ctx), options, (doc) => {
     const data = doc.data() as ProductDoc | undefined
-    if (isLive(data)) rows += productExportRowCount(liftLegacyProduct(data as ProductDoc))
+    if (isLive(data) && !isSampleRecord(data)) rows += productExportRowCount(liftLegacyProduct(data as ProductDoc))
   })
   return rows
 }
@@ -411,7 +413,7 @@ export async function planProducts(
   }
   const owner = await getOrgForHost(ctx.hostId as string)
   const org = owner?.org ?? null
-  const used = await countLiveDocuments(products)
+  const used = await countLiveDocuments(products, undefined, { leaveOutSamples: true })
   const maxCreates = Aglyn.checkEntitlement(org as never, 'commerce')
     ? Aglyn.checkQuota(org as never, 'productsPerHost', used).remaining
     : 0
@@ -647,7 +649,7 @@ export async function applyProducts(
           const existing = await tx.get(ref)
           // A retry after the write landed and before its row was recorded.
           if (existing.exists) return false
-          const used = await countLiveDocuments(products, (aggregate) => tx.get(aggregate))
+          const used = await countLiveDocuments(products, (aggregate) => tx.get(aggregate), { leaveOutSamples: true })
           const quota = Aglyn.checkQuota(org as never, 'productsPerHost', Number(used) || 0)
           if (!quota.allowed) {
             throw new RowRefusal('planLimit', `Your plan includes ${quota.limit} products — upgrade in Billing for more.`)

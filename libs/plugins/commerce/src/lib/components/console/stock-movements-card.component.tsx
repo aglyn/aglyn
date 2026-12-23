@@ -16,6 +16,7 @@
  */
 'use client'
 
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { CardDisplay } from '@aglyn/shared-ui-jsx'
 import ListFilterChips from '@aglyn/shared-ui-jsx/components/list-filter-chips.component'
 import { ListPagination } from '@aglyn/shared-ui-jsx/components/list-pagination.component'
@@ -29,7 +30,7 @@ import { listFilterGridColumns } from '@aglyn/shared-ui-jsx/const/list-grid-filt
 import type { ListQuerySort } from '@aglyn/shared-ui-jsx/const/list-query-plan'
 import { useListColumnSort } from '@aglyn/shared-ui-jsx/hooks/use-list-column-sort'
 import { useListGridFilter } from '@aglyn/shared-ui-jsx/hooks/use-list-grid-filter'
-import { Stack, Typography } from '@mui/material'
+import { Chip, Stack, Tooltip, Typography } from '@mui/material'
 import type { GridColDef } from '@mui/x-data-grid'
 import { collection } from 'firebase/firestore'
 import { useMemo, useState } from 'react'
@@ -245,6 +246,12 @@ export function StockMovementsCard(props: StockMovementsCardProps) {
                   <Typography variant="caption" color="text.secondary">
                     {` · ${row.variantId}`}
                   </Typography>
+                ) : null}
+                {/* A new site's sample stock history (AGL-4285). */}
+                {isSampleRecord(row as { sample?: unknown }) ? (
+                  <Tooltip title={SAMPLE_DATA_NOTE}>
+                    <Chip label="Sample" size="small" color="info" variant="outlined" sx={{ ml: 1 }} />
+                  </Tooltip>
                 ) : null}
               </span>
             ),
