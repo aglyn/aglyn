@@ -19,6 +19,11 @@ content on the marketing site and is written separately.
 - **sample-data:** a new site starts with sample records for each feature it runs, all removed with one action ([AGL-4285](https://linear.app/aglyn/issue/AGL-4285))
 - **domains:** email setup, other nameservers, NS records and a line on what public lookups show ([AGL-4317](https://linear.app/aglyn/issue/AGL-4317))
 - **domains:** the Domains list makes a pending transfer obvious ([AGL-4328](https://linear.app/aglyn/issue/AGL-4328))
+- **content:** a collection can hold events, with event search data and upcoming or past lists ([AGL-4292](https://linear.app/aglyn/issue/AGL-4292))
+- **content:** event lists stay short, with a See all link and Load more ([AGL-4292](https://linear.app/aglyn/issue/AGL-4292))
+- **content:** a button, link or the announcement bar can follow the next event ([AGL-4292](https://linear.app/aglyn/issue/AGL-4292))
+- **content:** an entry can carry its own share image ([AGL-4292](https://linear.app/aglyn/issue/AGL-4292))
+- **content:** a collection can have its own entry fields, and entry lists sort by any of them ([AGL-4292](https://linear.app/aglyn/issue/AGL-4292))
 
 ## v1.57.2 — 2026-12-23
 
