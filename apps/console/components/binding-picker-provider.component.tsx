@@ -23,6 +23,8 @@ import {
 } from '@aglyn/aglyn'
 import { describeHostTokens } from '@aglyn/aglyn/app-utils/host-tokens'
 import { isEventSchemaType } from '@aglyn/aglyn/app-utils/collection-event'
+import { normalizeCollectionFieldDefinitions } from '@aglyn/aglyn/app-utils/collection-fields'
+import { hostCollectionKind } from '@aglyn/aglyn/app-utils/collection-kind'
 import {
   NEXT_EVENT_FIELDS,
   nextEventToken,
@@ -212,12 +214,46 @@ export function BindingPickerProvider(props: BindingPickerProviderProps) {
           : 'Not set on this site — renders as nothing',
       })
     }
+    /*
+      Each content collection's own entry fields (AGL-4292 follow-up), from
+      its settings: `{{entry.<name>}}` in its entry template and its cards,
+      and the Collection Entries block's Sort by.
+    */
+    const collectionFields: Record<
+      string,
+      ReturnType<typeof normalizeCollectionFieldDefinitions>
+    > = {}
+    for (const entry of collectionDocs ?? []) {
+      if (entry.deletedAt || !entry.slug) continue
+      if (hostCollectionKind(entry) !== 'content') continue
+      const fields = normalizeCollectionFieldDefinitions(entry.fields)
+      if (!fields.length) continue
+      collectionFields[String(entry.slug)] = fields
+      const name = entry.displayName || entry.name || entry.slug
+      for (const field of fields) {
+        options.push({
+          group: `Entry fields: ${name}`,
+          groupHint: `Resolves in ${name} entries: its entry pages and Collection Entries blocks`,
+          label: field.label,
+          token: `{{entry.${field.name}}}`,
+          preview: `A ${field.type} field of ${name}`,
+        })
+      }
+    }
     // "The next event" of each event collection (AGL-4292).
     for (const entry of collectionDocs ?? []) {
       if (entry.deletedAt || !entry.slug || !isEventSchemaType(entry.schemaType)) {
         continue
       }
-      for (const { field, label } of NEXT_EVENT_FIELDS) {
+      const nextFields = [
+        ...NEXT_EVENT_FIELDS,
+        // Its own fields too (AGL-4292 follow-up): `{{next.races.raceClass}}`.
+        ...(collectionFields[String(entry.slug)] ?? []).map((field) => ({
+          field: field.name,
+          label: field.label,
+        })),
+      ]
+      for (const { field, label } of nextFields) {
         options.push({
           group: `Next event: ${entry.name || entry.slug}`,
           groupHint:
@@ -246,6 +282,7 @@ export function BindingPickerProvider(props: BindingPickerProviderProps) {
       ...(owner ? { componentPropsOwner: owner } : {}),
       host: hostDoc,
       hostId,
+      collectionFields,
     }
   }, [variableDocs, functionDocs, connections, hostDoc, collectionDocs, hostId, componentProps, owner])
 

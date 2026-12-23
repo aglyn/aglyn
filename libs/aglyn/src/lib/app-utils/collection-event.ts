@@ -46,6 +46,9 @@
  * offset in the JSON-LD.
  */
 
+import {
+  COLLECTION_EVENT_SHOW_OPTIONS,
+} from './collection-element-options'
 import { isSupportedTimeZone } from './collection-entry-date'
 
 /** The `schemaType` values that make a collection an event collection. */
@@ -382,20 +385,6 @@ export function zonedIsoString(
 
 /* ── Lists ──────────────────────────────────────────────────────────────── */
 
-/**
- * What a Collection Entries block shows of an event collection.
- *
- * `all` keeps the collection's own order, newest first — the default, and
- * what every block authored before this keeps doing. Every value is truthy:
- * a Besigner select cannot persist `''`, so an author who tried another
- * mode would have no way back (AGL-1453).
- */
-export const COLLECTION_EVENT_SHOW_OPTIONS = [
-  { value: 'all', label: 'All entries' },
-  { value: 'upcoming', label: 'Upcoming events, soonest first' },
-  { value: 'past', label: 'Past events, most recent first' },
-  { value: 'next', label: 'Next upcoming event only' },
-] as const
 export type CollectionEventShow =
   (typeof COLLECTION_EVENT_SHOW_OPTIONS)[number]['value']
 

@@ -36,6 +36,8 @@ export * from './video-object'
 // same reason, and server-only for the same one — only the route emits it.
 export * from './faq-page'
 export * from './collection-delete'
+export * from './collection-component-ids'
+export * from './collection-element-options'
 export * from './collection-entries'
 export * from './collection-kind'
 export * from './collection-slug'
@@ -52,6 +54,8 @@ export * from './content-schema-type'
 // the `{{entry.event*}}` tokens the Collection Entries expansion reads.
 export * from './collection-event'
 export * from './collection-event-json-ld'
+// A collection's own entry fields and Sort by (AGL-4292 follow-up).
+export * from './collection-fields'
 export * from './next-event-tokens'
 export * from './content-author-profile'
 export * from './url-slug'

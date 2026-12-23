@@ -36,6 +36,12 @@ import {
   selectEventEntries,
 } from './collection-event'
 import {
+  type CollectionEntryFieldValue,
+  type CollectionFieldDefinition,
+  collectionEntryFieldTokens,
+  sortCollectionEntries,
+} from './collection-fields'
+import {
   COLLECTION_AFTER_ROUTE_SEGMENT,
   COLLECTION_BEFORE_ROUTE_SEGMENT,
   COLLECTION_CATEGORY_ROUTE_SEGMENT,
@@ -43,88 +49,33 @@ import {
   collectionCategorySlug,
   collectionListUrl,
 } from './collection-list-url'
+import {
+  COLLECTION_CATEGORIES_COMPONENT_ID,
+  COLLECTION_ENTRIES_COMPONENT_ID,
+  COLLECTION_ENTRY_AUTHOR_COMPONENT_ID,
+  COLLECTION_ENTRY_META_COMPONENT_ID,
+  COLLECTION_RELATED_COMPONENT_ID,
+  COLLECTION_SEARCH_COMPONENT_ID,
+} from './collection-component-ids'
+import {
+  COLLECTION_ALL_PILL_DEFAULT,
+  COLLECTION_ALL_PILL_NONE,
+  COLLECTION_EVENT_LIST_DEFAULT_LIMIT,
+  COLLECTION_RELATED_DEFAULT_LIMIT,
+  COLLECTION_RELATED_MAX,
+} from './collection-element-options'
 import { resolveNamedTokens } from './resolve-named-tokens'
 
+export * from './collection-component-ids'
+export * from './collection-element-options'
 export * from './collection-entry-date'
 export * from './collection-list-url'
-
-/**
- * Persisted component id of the "Collection entries" repeater block
- * (plugins-mui). Like `layoutSlot`, the id lives here so the tenant compose
- * pipeline can find the block without importing the component bundle.
- */
-export const COLLECTION_ENTRIES_COMPONENT_ID = 'collectionEntries'
-
-/** Persisted component id of the markdown "Entry body" block (plugins-mui). */
-export const COLLECTION_ENTRY_BODY_COMPONENT_ID = 'collectionEntryBody'
-
-/**
- * Persisted component id of the "Related posts" block (plugins-mui,
- * AGL-582). The compose pipeline stamps the related entries onto the node,
- * so the id lives here like the entries/body blocks.
- */
-export const COLLECTION_RELATED_COMPONENT_ID = 'collectionRelated'
-
-/** Persisted component id of the share-bar block (plugins-mui, AGL-582). */
-export const COLLECTION_SHARE_COMPONENT_ID = 'collectionShare'
-
-/** Persisted component id of the entry-meta block (plugins-mui, AGL-582). */
-export const COLLECTION_ENTRY_META_COMPONENT_ID = 'collectionEntryMeta'
-
-/**
- * Persisted component id of the author card that closes an article
- * (plugins-mui, AGL-2486).
- *
- * Entry Meta prints the byline — a NAME, on one line, beside the date. The
- * author record it now resolves against carries a portrait, a bio, a job
- * title and a url, and none of those have anywhere to render: a template that
- * wanted the card the article frame draws had to type the name and the blurb
- * as literal text, which then said "The Aglyn Team" under a post somebody
- * else wrote and went stale the moment the author record was edited. The id
- * lives here, with the other collection blocks, so the compose pipeline can
- * fill the card without importing the bundle.
- */
-export const COLLECTION_ENTRY_AUTHOR_COMPONENT_ID = 'collectionEntryAuthor'
-
-/**
- * Persisted component id of the "Category Pills" block (plugins-mui,
- * AGL-1321). Like the entries repeater, the id lives here so the tenant
- * compose pipeline can stamp the block's links without importing the bundle.
- */
-export const COLLECTION_CATEGORIES_COMPONENT_ID = 'collectionCategories'
-
-/**
- * Persisted component id of the standalone "Collection Search" block
- * (plugins-mui, AGL-1516).
- *
- * The Collection Entries block grew its own search box first, and it renders
- * INSIDE that block — first child of the block's own stack. Figma 494:1220
- * puts the field in the listing's toolbar row instead, beside the RSS button
- * with the category pills opposite it, and no amount of authoring can lift a
- * block's own child out of it. The pills cannot move the other way either:
- * every child of an entries block is cloned once per entry.
- *
- * So the field became a block an author can put where the frame draws it.
- * Suggestion-panel only, by construction rather than by omission — a
- * standalone box has no clones to hide, so `filter` is a thing it genuinely
- * cannot do, and the one behaviour it does have is the toolbar behaviour the
- * frame asks for.
- */
-export const COLLECTION_SEARCH_COMPONENT_ID = 'collectionSearch'
 
 /** Namespaces cloned template ids per container/entry (cf. `rep__`). */
 export const COLLECTION_ENTRIES_NODE_ID_PREFIX = 'centry__'
 
 /** Hard bound on entries a single block renders, before `entriesLimit`. */
 export const COLLECTION_ENTRIES_MAX = 100
-
-/**
- * How many events an Upcoming or Past list shows when its Entries limit is
- * blank (AGL-4292). Event lists sit in footers, menus and sidebars, where a
- * season of 30 races must not become 30 rows; a full schedule page sets its
- * own limit, pages, or turns on Load more.
- */
-export const COLLECTION_EVENT_LIST_DEFAULT_LIMIT = 5
 
 /**
  * Hard bound on the entries one READ of a collection returns (AGL-1516) — the
@@ -246,10 +197,6 @@ export function collectionEntriesPageWindow<T>(
   const start = Math.max(0, (page - 1) * Math.floor(perPage) - windowStart)
   return entries.slice(start, start + Math.floor(perPage))
 }
-
-/** Default/most related posts a Related posts block renders (AGL-582). */
-export const COLLECTION_RELATED_DEFAULT_LIMIT = 3
-export const COLLECTION_RELATED_MAX = 12
 
 /** Most categories a collection's taxonomy holds (AGL-582). */
 export const COLLECTION_CATEGORIES_MAX = 50
@@ -437,12 +384,24 @@ export interface CollectionEntryRecord {
    * article.
    */
   event?: CollectionEntryEvent | null
+  /**
+   * The values of the collection's own fields (AGL-4292 follow-up), keyed by
+   * field name: `{{entry.<name>}}`. Read through
+   * `normalizeCollectionEntryFields`. Absent when the collection declares
+   * none.
+   */
+  fields?: Record<string, CollectionEntryFieldValue>
 }
 
 /** A collection's published entries, keyed for expansion by its slug. */
 export interface CollectionEntriesSource {
   slug: string
   entries: CollectionEntryRecord[]
+  /**
+   * The fields the collection declares (AGL-4292 follow-up), so every
+   * `{{entry.<name>}}` is present on every card and the list can sort by one.
+   */
+  fieldDefinitions?: CollectionFieldDefinition[]
   /** The collection's category taxonomy (AGL-582), for name resolution. */
   categories?: CollectionCategory[]
   /**
@@ -626,6 +585,12 @@ export function collectionEntryTokens(
   categories?: CollectionCategory[],
   /** The site's zone (AGL-3237); UTC when a site has not named one. */
   timeZone?: string,
+  /**
+   * The collection's own fields (AGL-4292 follow-up). With them every
+   * declared field has a token, blank when the entry left it empty; without
+   * them only the values the entry stores.
+   */
+  fieldDefinitions?: readonly CollectionFieldDefinition[],
 ): Record<string, string> {
   const meta = collectionEntryMetaValues(
     entry,
@@ -702,6 +667,9 @@ export function collectionEntryTokens(
     // free text. Every key is present and blank on an entry that is not an
     // event, so a shared template never prints literal braces.
     ...collectionEventTokens(entry.event, timeZone),
+    // The collection's own fields (AGL-4292 follow-up). Spread first-come:
+    // a field name can never shadow a built-in (`collectionFieldNameProblem`).
+    ...collectionEntryFieldTokens(entry.fields, fieldDefinitions),
   }
 }
 
@@ -1021,29 +989,6 @@ export interface CollectionCategoryLink {
   /** The pill for the listing currently being rendered. */
   active: boolean
 }
-
-/** Label the unfiltered pill carries when the author never named one. */
-export const COLLECTION_ALL_PILL_DEFAULT = 'All'
-
-/**
- * The value that persists "no All pill" (AGL-1336).
- *
- * The attribute documented "clear it to omit that pill" and could not do it:
- * the attributes form strips an emptied text field's KEY (ddf maps an
- * emptied field to its `clearedValue`, final-form's default parse turns
- * `''` into `undefined`, and `updateNodeProps` replaces the props object),
- * so the absent key took {@link COLLECTION_ALL_PILL_DEFAULT} and the pill
- * came straight back. `''` is therefore not a value this field can hold —
- * the same AGL-1191 trap that made the App Bar's "Default" unpersistable.
- *
- * So the field carries this as its `clearedValue`: clearing the box writes
- * the word `none`, which survives the round trip and is honoured here.
- * Deliberately a readable word rather than a magic character — an author who
- * reopens the panel sees `none` in the All-label box and can read what it
- * did. Removing the prop entirely (the ✕ affordance) still means "unset",
- * and restores the default.
- */
-export const COLLECTION_ALL_PILL_NONE = 'none'
 
 /**
  * What the unfiltered pill should be labelled, or `''` to omit it — the ONE
@@ -1382,6 +1327,21 @@ export function expandCollectionEntries<
             ),
           )
         : dated
+    /*
+      Sort by (AGL-4292 follow-up): any built-in or custom field, ascending or
+      descending. Entries missing the value go last either way. Only over a
+      WHOLE read: a windowed source (a listing page past the cached bound)
+      holds one page of the collection's own order, and sorting inside it
+      would show a sorted page of an unsorted list.
+    */
+    const sortBy = String((container.props as any)?.sortBy ?? '').trim()
+    const sorted =
+      sortBy && !(Number(source.windowStart) > 0)
+        ? sortCollectionEntries(filtered, sortBy, (container.props as any)?.sortDirection, {
+            definitions: source.fieldDefinitions,
+            categoryName: (entry) => resolveEntryCategoryName(entry, source.categories),
+          })
+        : filtered
     // Whether the READ behind `source.entries` reached its own bound
     // (AGL-1516). Taken off the raw set, never off `filtered`: a block-level
     // category filter legitimately narrows a complete read, and a narrowed
@@ -1403,10 +1363,10 @@ export function expandCollectionEntries<
     const windowed = suppressedBeyondFirstPage
       ? []
       : perPage
-        ? filtered.slice(pageStart, pageStart + perPage)
+        ? sorted.slice(pageStart, pageStart + perPage)
         : loadMore
-          ? filtered.slice(0, COLLECTION_ENTRIES_MAX)
-          : filtered.slice(0, limit)
+          ? sorted.slice(0, COLLECTION_ENTRIES_MAX)
+          : sorted.slice(0, limit)
     // What the component needs to page in place and to link to the whole list
     // (AGL-4292). Stamped only when the author turned each on, so an untouched
     // block's node stays byte-identical.
@@ -1484,6 +1444,7 @@ export function expandCollectionEntries<
             source.slug,
             source.categories,
             timeZone,
+            source.fieldDefinitions,
           ),
         ),
       )
@@ -1927,38 +1888,6 @@ function reformattableEntryDate(
     authored === ENTRY_DATE_BINDING &&
     dateFormat !== COLLECTION_ENTRY_DATE_FORMAT_DEFAULT
   )
-}
-
-/**
- * The ONE matcher configuration behind every entry search in the product
- * (AGL-1516/AGL-1525) — the block's toolbar box, its suggestion panel, and
- * the site-wide results page the panel links to.
- *
- * Shared rather than copied because the two halves are joined by a link the
- * reader clicks: the panel's "View all results" hands its query to /search,
- * and if the results page matched more strictly it would answer a visible
- * suggestion with "no results". A typo the panel forgave — "platfrom" — is
- * exactly the query most likely to make that trip.
- *
- * The shape is the icon picker's (use-mdi-icons-fuzzy), tuned once for prose
- * and MEASURED before shipping: the title names the post and the excerpt
- * merely describes it, so they are weighted 0.7/0.3; the default location
- * scoring buries a legitimate mid-sentence hit in a sentence-long excerpt,
- * and the default 0.6 threshold matches "media" against every post on letter
- * soup, so location is ignored and the threshold tightened to 0.3.
- *
- * A plain object, not a Fuse instance: `libs/aglyn` is dependency-light by
- * design, and each consumer already imports Fuse from the vendor bundle.
- */
-export const COLLECTION_SEARCH_FUSE_OPTIONS = {
-  keys: [
-    { name: 'title', weight: 0.7 },
-    { name: 'excerpt', weight: 0.3 },
-  ],
-  includeScore: true,
-  shouldSort: true,
-  ignoreLocation: true,
-  threshold: 0.3,
 }
 
 /**

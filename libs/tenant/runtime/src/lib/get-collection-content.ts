@@ -28,6 +28,10 @@ import {
   entryMatchesCategoryRoute,
   hostCollectionKind,
   normalizeCollectionEntryEvent,
+  normalizeCollectionEntryFields,
+  normalizeCollectionFieldDefinitions,
+  type CollectionEntryFieldValue,
+  type CollectionFieldDefinition,
   normalizeContentAuthor,
   normalizeContentSchemaType,
   resolveCollectionCategoryBySlug,
@@ -169,6 +173,30 @@ export interface CollectionEntrySummary {
    * date — every article.
    */
   event?: CollectionEntryEvent
+  /**
+   * The collection's own fields (AGL-4292 follow-up), keyed by name. Mapped
+   * raw here and narrowed to the declared fields by
+   * {@link applyCollectionFieldDefinitions} wherever the collection doc is
+   * in hand.
+   */
+  fields?: Record<string, CollectionEntryFieldValue>
+}
+
+/**
+ * Narrow each entry's `fields` to the fields the collection declares, each
+ * as its type stores it (AGL-4292 follow-up). A collection that declares
+ * none drops whatever the entries still hold, so a deleted field stops
+ * rendering without its values having to be erased.
+ */
+function applyCollectionFieldDefinitions(
+  entries: readonly CollectionEntrySummary[],
+  definitions: readonly CollectionFieldDefinition[],
+): void {
+  for (const entry of entries) {
+    const fields = normalizeCollectionEntryFields(entry.fields, definitions)
+    if (Object.keys(fields).length) entry.fields = fields
+    else delete entry.fields
+  }
 }
 
 /** Entry-doc fields shared by the list and single-entry mappers (AGL-582). */
@@ -192,6 +220,7 @@ function mapEntryFields(
   | 'tags'
   | 'updatedAt'
   | 'event'
+  | 'fields'
 > {
   const coverVideoDuration = collectionEntryVideoDurationSeconds(
     value['coverVideoDuration'],
@@ -200,8 +229,10 @@ function mapEntryFields(
   // malformed stored date can reach neither a list's Upcoming/Past cut nor
   // the page's JSON-LD.
   const event = normalizeCollectionEntryEvent(value['event'])
+  const fields = normalizeCollectionEntryFields(value['fields'])
   return {
     ...(event ? { event } : {}),
+    ...(Object.keys(fields).length ? { fields } : {}),
     excerpt: value['excerpt'] ?? '',
     // The byline was DECLARED on `CollectionEntrySummary` (AGL-686) and
     // mapped by nobody, so `entry.authorName` was `undefined` on every entry
@@ -318,6 +349,11 @@ function mapCollectionDoc(
     excludeEntriesFromSearch:
       collectionDoc.get('excludeEntriesFromSearch') === true,
     categories: mapCollectionCategories(collectionDoc.get('categories')),
+    // The collection's own entry fields (AGL-4292 follow-up), sanitized at
+    // the same hop as the categories.
+    fieldDefinitions: normalizeCollectionFieldDefinitions(
+      collectionDoc.get('fields'),
+    ),
   }
 }
 
@@ -661,6 +697,8 @@ export interface CollectionContent {
      * `id`; `name` is the renameable display label.
      */
     categories?: CollectionCategory[]
+    /** The collection's own entry fields (AGL-4292 follow-up). */
+    fieldDefinitions?: CollectionFieldDefinition[]
   } | null
   entries: CollectionEntrySummary[]
   entry: CollectionEntrySummary | null
@@ -855,6 +893,10 @@ const LIVE_ENTRY_FIELDS = [
   // The event map (AGL-4292): a date-driven list cuts Upcoming from Past on
   // it, so a listing read without it would show every event as neither.
   'event',
+  // The collection's own fields (AGL-4292 follow-up): every card binds them
+  // and Sort by orders on them, so a listing read without them renders every
+  // `{{entry.<name>}}` blank.
+  'fields',
 ] as const
 
 /**
@@ -1324,8 +1366,10 @@ async function readPublishedCollectionSource(
     // (AGL-2486). This result is the cached one, which is what keeps the extra
     // read amortized across every page of the site that carries the block.
     await attachEntryAuthors(options.hostId, entries)
+    const collection = mapCollectionDoc(collectionDoc, options.collectionSlug)
+    applyCollectionFieldDefinitions(entries, collection?.fieldDefinitions ?? [])
     return {
-      collection: mapCollectionDoc(collectionDoc, options.collectionSlug),
+      collection,
       entries,
       categories: mapCollectionCategories(collectionDoc.get('categories')),
       reachedBound,
@@ -1734,6 +1778,10 @@ export async function getCollectionContent(options: {
           : null,
       }
       await attachEntryAuthors(hostId, [data.entry])
+      applyCollectionFieldDefinitions(
+        [data.entry],
+        data.collection?.fieldDefinitions ?? [],
+      )
     }
   } catch (error) {
     console.error(error)

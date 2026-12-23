@@ -34,4 +34,4 @@
  * so copy can tell the two cases apart.
  */
 export const NEXT_EVENT_TOKEN_PATTERN =
-  /\{\{\s*next\.([a-z0-9][a-z0-9_-]*)\.([A-Za-z]+)\s*\}\}/g
+  /\{\{\s*next\.([a-z0-9][a-z0-9_-]*)\.([A-Za-z][A-Za-z0-9]*)\s*\}\}/g

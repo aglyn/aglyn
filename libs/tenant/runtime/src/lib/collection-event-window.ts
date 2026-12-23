@@ -88,6 +88,7 @@ export async function readNextEventTokenValues(options: {
   if (!slugs.length) return {}
   const now = options.now ?? Date.now()
   const sources: Record<string, Aglyn.CollectionEntryRecord[]> = {}
+  const definitions: Record<string, Aglyn.CollectionFieldDefinition[]> = {}
   await Promise.all(
     slugs.map(async (slug) => {
       try {
@@ -96,6 +97,7 @@ export async function readNextEventTokenValues(options: {
           collectionSlug: slug,
         })
         sources[slug] = source.entries
+        definitions[slug] = source.collection?.fieldDefinitions ?? []
       } catch (error) {
         console.error('[next-event] could not read collection', slug, error)
         sources[slug] = []
@@ -104,7 +106,13 @@ export async function readNextEventTokenValues(options: {
   )
   const values: Aglyn.NextEventTokenValues = {}
   for (const slug of slugs) {
-    values[slug] = Aglyn.nextEventValues(slug, sources[slug], now, options.timeZone)
+    values[slug] = Aglyn.nextEventValues(
+      slug,
+      sources[slug],
+      now,
+      options.timeZone,
+      definitions[slug],
+    )
   }
   await holdUntil(Aglyn.nextEventTokensChangeAt(sources, now, options.timeZone), now)
   return values

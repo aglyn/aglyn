@@ -164,6 +164,7 @@ export async function composeCollectionTemplatePage(options: {
           collection.slug,
           collection.categories,
           options.timeZone,
+          collection.fieldDefinitions,
         ),
       }
     : collectionTokens(collection, content.category, content.pagination)
@@ -214,6 +215,9 @@ export async function composeCollectionTemplatePage(options: {
       ? { slug: collection.slug, entry, categories: collection.categories }
       : {
           slug: collection.slug,
+          ...(collection.fieldDefinitions?.length
+            ? { fieldDefinitions: collection.fieldDefinitions }
+            : {}),
           // Already filtered to the routed category (AGL-1321) — the block
           // repeats what the ROUTE resolved, so a designer-pinned
           // `filterCategory` on the block narrows it further rather than
@@ -363,6 +367,9 @@ export async function composeCollectionFallbackPage(options: {
             slug: collection.slug,
             entries: content.entries,
             categories: collection.categories,
+            ...(collection.fieldDefinitions?.length
+              ? { fieldDefinitions: collection.fieldDefinitions }
+              : {}),
             ...(content.pagination?.page
               ? { page: content.pagination.page }
               : {}),
