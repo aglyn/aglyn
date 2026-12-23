@@ -74,4 +74,31 @@ class MarketplaceTest {
     kotlin.test.assertEquals("SEO", listingCategoryLabel("seo"))
     kotlin.test.assertEquals("Commerce", listingCategoryLabel("commerce"))
   }
+
+  /** A publisher's grid is browse narrowed to them: each audience scope paired with their id (AGL-4305). */
+  @Test
+  fun aPublishersGridIsBrowseNarrowedToThem() {
+    val query = browseQuery("org1", null, "", BrowseSort.NEWEST, publisherId = "p1")
+    assertEquals(listOf(FirestoreFilter("browseAudience", FilterOp.ARRAY_CONTAINS_ANY, listOf("*|p1", "org1|p1"))), query.filters)
+  }
+
+  /** A publisher's page reads the console's profile card: https links only, in its order, and a real support address. */
+  @Test
+  fun aPublisherProfileReadsTheConsolesCard() {
+    val profile = PublisherProfile.from(
+      "p1",
+      mapOf(
+        "handle" to "studio", "bio" to "",
+        "website" to "https://studio.test", "githubUrl" to "http://insecure.test", "xUrl" to "https://x.test/studio",
+        "supportUrl" to "https://" + "a".repeat(500), "supportEmail" to "help@studio.test",
+      ),
+    )
+    assertEquals("@studio", profile.title)
+    assertEquals(null, profile.bio)
+    assertEquals(listOf("Website", "X"), profile.links.map { it.label })
+    assertEquals("help@studio.test", profile.supportEmail)
+    assertEquals("Studio", PublisherProfile.from("p1", mapOf("displayName" to "Studio")).title)
+    assertEquals(null, PublisherProfile.from("p1", mapOf("supportEmail" to "not an email")).supportEmail)
+    assertEquals("Publisher", PublisherProfile.from("", emptyMap()).title)
+  }
 }

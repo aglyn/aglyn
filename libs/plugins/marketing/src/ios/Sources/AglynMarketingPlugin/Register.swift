@@ -27,12 +27,8 @@ public func registerMarketingNative(_ r: NativePluginRegistrar) {
   // The site dashboard's "Last campaign" card (the console's `email-campaign-glance`).
   r.widget("marketing.last-campaign", title: "Last campaign", order: 80, size: .half, requiresSite: true) { LastCampaignCard(context: $0) }
   r.quickAction("marketing.open", title: "Marketing", icon: "megaphone", order: 66, screen: MarketingSection.overview.screen, requiresSite: true)
-  r.deepLink("marketing.page", path: "/marketing", screen: MarketingSection.overview.screen)
-  for section in MarketingSection.allCases {
-    r.deepLink("marketing.\(section.rawValue)-page", path: "/marketing/\(section.rawValue)", screen: section.screen)
-  }
-  r.deepLink("marketing.campaign-page", path: "/marketing/campaigns/:campaign", screen: MarketingSection.campaigns.screen)
-  r.deepLink("marketing.inbox-campaigns-page", path: "/inbox/campaigns", screen: MarketingSection.campaigns.screen)
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 }
 
 /// The plugin's spec screens (Resources/marketing.screens.json): the staff pages' read-only cards.

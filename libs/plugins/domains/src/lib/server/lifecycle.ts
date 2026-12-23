@@ -35,10 +35,10 @@ import {
   updateRegistration,
 } from './db'
 import type { DomainsActor } from './gates'
-import { PURCHASE_REFUSAL_COPY } from './purchase-refusals'
 import type { RegistrantContact, RegistrarDriver } from './registrar'
 import { offerFor } from './search'
 import type { DomainChargeResult } from './stripe'
+import type { TransferPreflight } from './transfer-preflight'
 
 /*
  * THE LIFE OF A BOUGHT DOMAIN, unattended (AGL-3962).
@@ -117,6 +117,8 @@ export type DomainAlertKind =
   | 'renewalUnpaid'
   | 'disputed'
   | 'transferStuck'
+  | 'transferFailed'
+  | 'holdCaptureFailed'
   | 'swapRollbackFailed'
 
 export interface LifecycleEffects {
@@ -129,8 +131,26 @@ export interface LifecycleEffects {
     domain: string
     kind: 'domain-purchase' | 'domain-renewal' | 'domain-transfer'
     attemptKey: string
+    /**
+     * Authorize the card and take nothing yet (AGL-4316): the result names
+     * the hold, which {@link capture} takes or {@link release} lets go.
+     */
+    hold?: boolean
   }): Promise<DomainChargeResult>
   refund(invoiceId: string, reason: string): Promise<{ ok: boolean; refundedCents: number }>
+  /** Takes the money a hold kept, marking its invoice paid. */
+  capture(hold: { invoiceId: string; holdId: string }): Promise<{ ok: boolean; paidCents: number }>
+  /**
+   * Cancels a hold (no fee) and voids its invoice. `captured`: the money was
+   * already taken, so it is refunded instead.
+   */
+  release(hold: { invoiceId: string; holdId: string }): Promise<'released' | 'captured' | 'failed'>
+  /**
+   * What the public record says about a transfer before any charge (AGL-4316):
+   * DNSSEC on, a transfer lock, or under 60 days since its last move. Absent,
+   * nothing is checked.
+   */
+  transferCheck?(domain: string): Promise<TransferPreflight>
   /**
    * Core's `connectHostCustomDomain`, with its www twin — or, when `twin` is
    * given (null for none), with that one: putting a site's own domain back
@@ -158,12 +178,6 @@ export interface LifecycleEffects {
     merge: Record<string, string>,
   ): Promise<void>
   alert(kind: DomainAlertKind, registration: DomainRegistrationDoc, detail: string): Promise<void>
-  /**
-   * Core's `consumePurchaseGatePreclearance` (AGL-3955): spends the staff
-   * preclearance that stood in for the payment history. True exactly once
-   * per id; false (never a throw) for one spent, expired or unknown.
-   */
-  consumePreclearance(preclearanceId: string): Promise<boolean>
   /** Waits between polls of a fresh order; a spec passes a no-op. */
   sleep(ms: number): Promise<void>
 }
@@ -188,7 +202,6 @@ export type PurchaseOutcome =
         | 'registration-failed'
         | 'registrar-unavailable'
         | 'no-product'
-        | 'no-payment-history'
       error: string
       /** For `price-changed`: what it costs now. */
       firstYearCents?: number
@@ -254,8 +267,6 @@ const REFUSAL_COPY = {
   'registrar-unavailable':
     'The registrar didn’t answer just now. Nothing was charged. Try again in a minute.',
   'no-product': 'Buying domains isn’t set up on this deployment yet.',
-  // A preclearance that would not spend leaves the gate it stood in for.
-  'no-payment-history': PURCHASE_REFUSAL_COPY['no-payment-history'],
 } as const
 
 function refused(
@@ -295,11 +306,6 @@ export async function purchaseDomain(
     domain: string
     expectedFirstYearCents: number
     contact: RegistrantContact
-    /**
-     * The staff preclearance `purchaseClearance` found standing in for the
-     * 72 h payment history (AGL-3955), spent below; absent otherwise.
-     */
-    preclearanceId?: string | null
     /**
      * Buy the name into the workspace, connected to no site (AGL-4040):
      * from the Domains page, or for a site that already has a domain.
@@ -382,28 +388,6 @@ export async function purchaseDomain(
     return registration
   })
   if (!held) return refused('taken', 409)
-
-  // The preclearance, when one stood in for the payment history: spent now,
-  // with the name held and nothing charged, so one waiver buys one name and
-  // a second purchase racing on the same waiver is refused before its card
-  // is touched. A waiver that will not spend is no waiver: the gate refuses
-  // as it would have, and the hold is let go as a decline lets it go.
-  if (input.preclearanceId) {
-    const spent = await effects.consumePreclearance(input.preclearanceId).catch(() => false)
-    if (spent !== true) {
-      await updateRegistration(
-        domain,
-        { status: 'declined', failure: 'no-payment-history' },
-        { event: 'preclearance-refused' },
-      )
-      return refused('no-payment-history', 409)
-    }
-    // Which waiver bought the name, for staff reading its history. The waiver
-    // is spent either way, so a failed note never costs the purchase.
-    await updateRegistration(domain, {}, { event: 'precleared', detail: input.preclearanceId }).catch(
-      () => null,
-    )
-  }
 
   // The charge.
   if (offer.firstYearCents > 0) {
@@ -492,8 +476,37 @@ async function refundAndClose(
     failure: failureSentence(reason),
   },
 ): Promise<DomainRegistrationDoc> {
+  // Read again before the money moves: a registration someone already closed
+  // (staff by hand, or another pass) is left as it is, never refunded twice
+  // or emailed twice (AGL-4314).
+  const current = await readRegistration(registration.domain)
+  if (current && current.status !== registration.status) return current
   let refundedCents = 0
-  if (registration.purchaseInvoiceId) {
+  const hold = (current ?? registration).purchaseHold
+  // Released on an earlier pass whose close did not land: nothing to undo.
+  let released = hold?.state === 'released'
+  if (hold?.state === 'held' && registration.purchaseInvoiceId) {
+    // A transfer the registrar never took (AGL-4316): the hold is let go and
+    // nothing was charged, so Stripe keeps no fee.
+    const letGo = await effects.release({ invoiceId: registration.purchaseInvoiceId, holdId: hold.id })
+    if (letGo === 'failed') {
+      await effects.alert('refundFailed', registration, `hold-release-failed:${reason}`)
+      const kept = await updateRegistration(
+        registration.domain,
+        { failure: `hold-release-failed:${reason}` },
+        { event: 'hold-release-failed', detail: reason },
+      )
+      return kept ?? registration
+    }
+    released = letGo === 'released'
+  }
+  if (released && hold?.state === 'held') {
+    await updateRegistration(
+      registration.domain,
+      { purchaseHold: { ...hold, state: 'released' } },
+      { event: 'hold-released', detail: formatUsdCents(hold.cents) },
+    )
+  } else if (!released && registration.purchaseInvoiceId) {
     const refund = await effects.refund(registration.purchaseInvoiceId, reason)
     if (!refund.ok) {
       // The money is still taken: staff are told now, and the registration
@@ -512,13 +525,19 @@ async function refundAndClose(
     (await updateRegistration(
       registration.domain,
       { status: 'refunded', failure: reason },
-      { event: 'refunded', detail: formatUsdCents(refundedCents) },
+      { event: released ? 'closed-uncharged' : 'refunded', detail: formatUsdCents(refundedCents) },
     )) ?? registration
-  const charged = refundedCents || (registration.purchaseInvoiceId ? registration.firstYearCents : 0)
+  // Staff hear of every failed transfer in, beside the owner (AGL-4314).
+  if (tell.kind === 'transferInFailed') await effects.alert('transferFailed', closed, reason)
+  const charged = released
+    ? 0
+    : refundedCents || (registration.purchaseInvoiceId ? registration.firstYearCents : 0)
   await effects.email(tell.kind, closed, {
     'domain.refund': charged
       ? `We refunded ${formatUsdCents(charged)} to the card it was charged to. A refund usually reaches the card within 5 to 10 business days.`
-      : 'You were not charged for it.',
+      : released
+        ? 'You were not charged for it. We only held the amount on your card, and that hold has been released; your bank usually drops it within a few days.'
+        : 'You were not charged for it.',
     'domain.failure': tell.failure,
   })
   return closed
@@ -1207,11 +1226,12 @@ export type TransferInOutcome =
         | 'declined'
         | 'requires-action'
         | 'no-product'
-        | 'no-payment-history'
         | 'registrar-unavailable'
         | 'already-here'
         | 'renew-instead'
         | 'dnssec'
+        | 'locked'
+        | 'too-new'
         | 'not-transferable'
         | 'transfer-refused'
       error: string
@@ -1223,6 +1243,11 @@ export type TransferInOutcome =
 export const RENEW_INSTEAD =
   'That domain is already yours here and has expired. Open it on the Domains page and press Renew now to keep it.'
 
+const TRANSFER_ORDER_FAILURE_COPY_LOCKED =
+  'The domain is still locked at your current registrar. Unlock it there, then start the transfer again.'
+const TRANSFER_ORDER_FAILURE_COPY_TOO_NEW =
+  'The domain can’t move yet. Domains registered or moved in the last 60 days stay put until that time has passed.'
+
 const TRANSFER_COPY: Record<Extract<TransferInOutcome, { ok: 'refused' }>['code'], string> = {
   'not-offered': 'That name can’t be moved here. Only the endings we sell can be transferred in.',
   'needs-extra-contact':
@@ -1232,7 +1257,6 @@ const TRANSFER_COPY: Record<Extract<TransferInOutcome, { ok: 'refused' }>['code'
   declined: REFUSAL_COPY.declined,
   'requires-action': REFUSAL_COPY['requires-action'],
   'no-product': REFUSAL_COPY['no-product'],
-  'no-payment-history': REFUSAL_COPY['no-payment-history'],
   'registrar-unavailable':
     'The registrar didn’t answer just now. Nothing was charged. Try again in a minute.',
   'already-here':
@@ -1244,23 +1268,37 @@ const TRANSFER_COPY: Record<Extract<TransferInOutcome, { ok: 'refused' }>['code'
     'The registrar can’t take that domain right now. Domains registered or moved in the last 60 days can’t move yet.',
   'transfer-refused':
     'The registrar didn’t accept the transfer. Check that the domain is unlocked at your current registrar and that the transfer code is the latest one, then try again.',
+  // The same sentences a failed transfer's order is closed with (AGL-4314),
+  // said before the card is touched (AGL-4316).
+  locked: TRANSFER_ORDER_FAILURE_COPY_LOCKED,
+  'too-new': TRANSFER_ORDER_FAILURE_COPY_TOO_NEW,
+}
+
+/** A pre-flight refusal (AGL-4316), as the sentence the page shows. */
+export function transferPreflightSentence(
+  refusal: Extract<TransferPreflight, { ok: 'no' }>,
+): string {
+  if (refusal.code === 'too-new') return transferOrderFailureSentence('cannot-transfer-in-until', refusal.days)
+  return TRANSFER_COPY[refusal.code]
 }
 
 function transferRefused(
   code: Extract<TransferInOutcome, { ok: 'refused' }>['code'],
   status: number,
-  extra: { priceCents?: number; refund?: 'refunded' | 'pending' } = {},
+  extra: { priceCents?: number; refund?: 'refunded' | 'pending' | 'released'; error?: string } = {},
 ): TransferInOutcome {
-  const { refund, ...rest } = extra
+  const { refund, error, ...rest } = extra
   // A refusal after the charge says what became of the money, and only what
   // is true: a refund Stripe would not make yet is still on its way.
   const suffix =
-    refund === 'refunded'
-      ? ' The charge was refunded.'
-      : refund === 'pending'
-        ? ' The charge is being refunded, and we’ll email you when it’s done.'
-        : ''
-  return { ok: 'refused', status, code, error: `${TRANSFER_COPY[code]}${suffix}`, ...rest }
+    refund === 'released'
+      ? ' Nothing was charged: the hold on your card was released.'
+      : refund === 'refunded'
+        ? ' The charge was refunded.'
+        : refund === 'pending'
+          ? ' The charge is being refunded, and we’ll email you when it’s done.'
+          : ''
+  return { ok: 'refused', status, code, error: `${error ?? TRANSFER_COPY[code]}${suffix}`, ...rest }
 }
 
 /** The registrar's refusal of a transfer, as the outcome the page names. */
@@ -1292,15 +1330,64 @@ export function transferFailureSentence(state: string): string {
 }
 
 /**
+ * Why the registrar failed a transfer's ORDER, by the error code its order
+ * names (AGL-4314), as the sentence the owner's email opens with. Each says
+ * what to do next. The codes are Vercel's own, read from its registrar API:
+ * the line codes first, then the order-level ones.
+ */
+export const TRANSFER_ORDER_FAILURE_COPY: Record<string, string> = {
+  'incorrect-auth-code':
+    'The transfer code didn’t match the one your current registrar holds. Get a fresh transfer code from your current registrar, copy it exactly, and start the transfer again.',
+  'client-transfer-prohibited': TRANSFER_ORDER_FAILURE_COPY_LOCKED,
+  'cannot-transfer-in-until': TRANSFER_ORDER_FAILURE_COPY_TOO_NEW,
+  'account-transfer-required':
+    'That domain is already in an account at our registrar, so it can’t be transferred in. Contact support with the domain name.',
+  'price-change':
+    'The registrar changed its price before the transfer went through. Check the new price and start the transfer again.',
+  'price-mismatch':
+    'The registrar changed its price before the transfer went through. Check the new price and start the transfer again.',
+  'unavailable-legal':
+    'The registry doesn’t allow this domain to move for legal reasons, so it stayed at your current registrar.',
+  'invalid-contact':
+    'The registrar didn’t accept the contact details on the transfer. Check your registrant details and start the transfer again.',
+  'claims-notice-required':
+    'This domain matches a registered trademark, and the registry asks for a trademark notice we can’t take here. Contact support with the domain name.',
+  'claims-required':
+    'This domain matches a registered trademark, and the registry asks for a trademark notice we can’t take here. Contact support with the domain name.',
+  'unsupported-language-code':
+    'The registry couldn’t accept the domain’s language setting. Contact support with the domain name.',
+  'incorrect-language-code':
+    'The registry couldn’t accept the domain’s language setting. Contact support with the domain name.',
+  'retry-later':
+    'The registrar couldn’t take the transfer just now, so the domain stayed at your current registrar. Start the transfer again in a little while.',
+  'tld-outage':
+    'The registry for that ending was down, so the domain stayed at your current registrar. Start the transfer again in a little while.',
+}
+
+export function transferOrderFailureSentence(code: string, days?: number): string {
+  const sentence = TRANSFER_ORDER_FAILURE_COPY[code]
+  if (!sentence) {
+    return `${transferFailureSentence('failed')} You can start the transfer again.`
+  }
+  if (code === 'cannot-transfer-in-until' && typeof days === 'number' && days > 0) {
+    const whole = Math.ceil(days)
+    return `${sentence} Start the transfer again in ${whole} day${whole === 1 ? '' : 's'}.`
+  }
+  return sentence
+}
+
+/**
  * The price to move `domain` here, in cents: the renewal formula on the
  * registrar's transfer price (AGL-4040). Never throws.
  */
 export async function transferInQuote(
   driver: RegistrarDriver,
   domain: string,
+  check?: (domain: string) => Promise<TransferPreflight>,
 ): Promise<
   | { ok: 'yes'; priceCents: number; renewalCents: number; costUsd: number; renewalCostUsd: number }
   | { ok: 'no'; code: 'not-offered' | 'needs-extra-contact' | 'registrar-unavailable' | 'already-here' }
+  | Extract<TransferPreflight, { ok: 'no' }>
 > {
   const name = domain.trim().toLowerCase()
   if (!isOfferedName(name)) return { ok: 'no', code: 'not-offered' }
@@ -1312,6 +1399,12 @@ export async function transferInQuote(
   // here). That name is not in our account, so it is still a transfer.
   if (held.ok === 'no' && held.code !== 'forbidden') return { ok: 'no', code: 'registrar-unavailable' }
   if (held.ok === 'yes' && held.value.owned) return { ok: 'no', code: 'already-here' }
+  // What the registry already shows the registrar would refuse is said now,
+  // before any charge (AGL-4316). A check that could not answer says nothing.
+  if (check) {
+    const preflight = await check(name).catch(() => ({ ok: 'yes' }) as const)
+    if (preflight.ok === 'no') return preflight
+  }
   const standard = await driver.standardContact(name)
   if (standard.ok === 'no') return { ok: 'no', code: 'registrar-unavailable' }
   if (!standard.value) return { ok: 'no', code: 'needs-extra-contact' }
@@ -1346,13 +1439,15 @@ export async function startTransferIn(
     authCode: string
     contact: RegistrantContact
     expectedPriceCents: number
-    preclearanceId?: string | null
   },
 ): Promise<TransferInOutcome> {
   const domain = input.domain.trim().toLowerCase()
   const contact = cleanContact(input.contact)
-  const quote = await transferInQuote(effects.driver, domain)
+  const quote = await transferInQuote(effects.driver, domain, effects.transferCheck)
   if (quote.ok === 'no') {
+    if (quote.code === 'dnssec' || quote.code === 'locked' || quote.code === 'too-new') {
+      return transferRefused(quote.code, 409, { error: transferPreflightSentence(quote) })
+    }
     return transferRefused(quote.code, quote.code === 'registrar-unavailable' ? 503 : 409)
   }
   if (quote.priceCents !== input.expectedPriceCents) {
@@ -1415,21 +1510,6 @@ export async function startTransferIn(
     return transferRefused(held, 409)
   }
 
-  if (input.preclearanceId) {
-    const spent = await effects.consumePreclearance(input.preclearanceId).catch(() => false)
-    if (spent !== true) {
-      await updateRegistration(
-        domain,
-        { status: 'declined', failure: 'no-payment-history' },
-        { event: 'preclearance-refused' },
-      )
-      return transferRefused('no-payment-history', 409)
-    }
-    await updateRegistration(domain, {}, { event: 'precleared', detail: input.preclearanceId }).catch(
-      () => null,
-    )
-  }
-
   if (quote.priceCents > 0) {
     const charged = await effects.charge({
       orgId: actor.orgId,
@@ -1438,6 +1518,9 @@ export async function startTransferIn(
       domain,
       kind: 'domain-transfer',
       attemptKey: `${domain}-transfer-${attemptId}`,
+      // Held, not charged, until the registrar accepts the transfer: one it
+      // refuses on submit then costs nothing to let go (AGL-4316).
+      hold: true,
     })
     if (!charged.ok) {
       await updateRegistration(
@@ -1448,13 +1531,19 @@ export async function startTransferIn(
       if (charged.code === 'no-product') return transferRefused('no-product', 503)
       return transferRefused(charged.code === 'requires-action' ? 'requires-action' : 'declined', 402)
     }
+    const heldCents = charged.heldCents ?? quote.priceCents
     await updateRegistration(
       domain,
       {
         purchaseInvoiceId: charged.invoiceId,
         invoiceIds: charged.invoiceId ? [charged.invoiceId] : [],
+        ...(charged.holdId
+          ? { purchaseHold: { id: charged.holdId, state: 'held' as const, cents: heldCents } }
+          : {}),
       },
-      { event: 'charged', detail: formatUsdCents(charged.paidCents) },
+      charged.holdId
+        ? { event: 'card-held', detail: formatUsdCents(heldCents) }
+        : { event: 'charged', detail: formatUsdCents(charged.paidCents) },
     )
   }
 
@@ -1495,7 +1584,12 @@ export async function startTransferIn(
       kind: 'transferInFailed',
       failure: TRANSFER_COPY[code],
     })
-    const refund = closed.status === 'refunded' ? 'refunded' : 'pending'
+    const refund =
+      closed.purchaseHold?.state === 'released'
+        ? 'released'
+        : closed.status === 'refunded'
+          ? 'refunded'
+          : 'pending'
     // The registrar's own price moved: the dialog is told the new one.
     if (code === 'price-changed') {
       const again = await transferInQuote(effects.driver, domain)
@@ -1521,7 +1615,36 @@ export async function startTransferIn(
       },
       { event: 'transfer-requested', detail: started.value.orderId },
     )) ?? held
-  return { ok: 'transferring', registration: moving }
+  // The registrar took it: now the money is taken (AGL-4316).
+  return { ok: 'transferring', registration: await captureHold(effects, moving) }
+}
+
+/**
+ * Captures a transfer's card hold once the registrar has the transfer. A
+ * capture Stripe refuses leaves the hold `held` for the next pass to try
+ * again, and staff are told: the registrar is charging us meanwhile.
+ */
+async function captureHold(
+  effects: LifecycleEffects,
+  registration: DomainRegistrationDoc,
+): Promise<DomainRegistrationDoc> {
+  const hold = registration.purchaseHold
+  if (hold?.state !== 'held' || !registration.purchaseInvoiceId) return registration
+  const captured = await effects.capture({ invoiceId: registration.purchaseInvoiceId, holdId: hold.id })
+  if (!captured.ok) {
+    await effects.alert('holdCaptureFailed', registration, hold.id)
+    return (
+      (await updateRegistration(registration.domain, {}, { event: 'capture-failed', detail: hold.id })) ??
+      registration
+    )
+  }
+  return (
+    (await updateRegistration(
+      registration.domain,
+      { purchaseHold: { ...hold, state: 'captured' } },
+      { event: 'charged', detail: formatUsdCents(captured.paidCents) },
+    )) ?? registration
+  )
 }
 
 /**
@@ -1540,6 +1663,30 @@ export async function advanceTransferIn(
     startedAtMs: registration.createdAtMs,
   }
   const read = await effects.driver.transferStatus(registration.domain)
+  // The transfer's ORDER says at once when the registrar gave up on it — a
+  // wrong transfer code, a locked domain — while the transfer endpoint then
+  // knows of no transfer at all. So whenever that endpoint has no final
+  // answer, the order is read before anything waits (AGL-4314).
+  if (read.ok === 'no' || read.value.status === 'pending') {
+    const orderId = [transfer.orderId, registration.orderId].find(
+      (id): id is string => typeof id === 'string' && id !== '' && id !== 'unknown',
+    )
+    if (orderId) {
+      const order = await effects.driver.order(orderId)
+      if (order.ok === 'yes' && order.value.status === 'failed') {
+        const code = order.value.failure ?? 'failed'
+        return refundAndClose(effects, registration, `transfer-order-${code}`, {
+          kind: 'transferInFailed',
+          failure: transferOrderFailureSentence(code, order.value.failureDays),
+        })
+      }
+    }
+  }
+  // A hold the registrar has the transfer for is captured now: one Stripe
+  // refused at the start, or a start whose answer was lost (AGL-4316).
+  if (registration.purchaseHold?.state === 'held' && read.ok === 'yes' && read.value.status !== 'failed') {
+    registration = await captureHold(effects, registration)
+  }
   // The registrar will not say how the transfer stands (it knows of no
   // transfer, say): whether the name is now in our account answers it, and
   // past the deadline a transfer nobody can find is refunded.
@@ -1610,6 +1757,8 @@ async function finishTransferIn(
   state: string,
   registrarExpiresAtMs: number | null,
 ): Promise<DomainRegistrationDoc> {
+  // An arrived name is paid for: a hold still open is taken (AGL-4316).
+  registration = await captureHold(effects, registration)
   const nowMs = effects.now()
   const expiresAtMs = registrarExpiresAtMs || nowMs + 365 * DAY_MS
   // A domain is often already connected to one of the workspace's sites by

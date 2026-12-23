@@ -23,7 +23,8 @@ public func registerRedirectsNative(_ r: NativePluginRegistrar) {
   r.quickAction(
     "redirects.open", title: "Redirects", icon: RedirectsSymbols.rule, order: 900, screen: redirectsListScreen,
     requiresSite: true)
-  r.deepLink("redirects.page", path: "/redirects", screen: redirectsListScreen)
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 }
 
 enum RedirectsSymbols {

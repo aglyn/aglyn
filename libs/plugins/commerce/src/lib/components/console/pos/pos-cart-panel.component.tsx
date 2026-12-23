@@ -22,6 +22,7 @@ import { Box, Button, ButtonBase, IconButton, Stack, TextField, Typography } fro
 import type { ModifierSelection, StockShortfall } from '../../../model'
 import { POS_TOUCH_PX } from './pos-product-grid.component'
 import { usd } from './pos-api'
+import { useTypedNumberText } from '../use-typed-number-text'
 
 export interface RegisterLine {
   productId: string
@@ -55,12 +56,17 @@ export interface PosCartPanelProps {
   discountBlocked?: string
 }
 
+/** The basket discount as its box stores what was typed. */
+const discountPct = (raw: string) => Math.min(100, Math.max(0, Number(raw) || 0))
+
 /**
  * The basket (AGL-3607): lines with large quantity steppers, the stock
  * warning under any line the shelf cannot cover (AGL-2357, said and never
  * enforced), the cashier's discount and the customer the sale is for.
  */
 export function PosCartPanel(props: PosCartPanelProps) {
+  // What was typed, so `12.` keeps its dot (AGL-4311).
+  const typedNumbers = useTypedNumberText()
   const { lines, locked } = props
   return (
     <Stack spacing={1} sx={{ minHeight: 0 }}>
@@ -140,13 +146,16 @@ export function PosCartPanel(props: PosCartPanelProps) {
         <BlockedControl blocked={Boolean(props.discountBlocked)} reason={props.discountBlocked ?? ''}>
           <TextField
             label="Discount %"
-            value={props.discountPct || ''}
-            onChange={(event) =>
-              props.onDiscountPct(Math.min(100, Math.max(0, Number(event.target.value) || 0)))
-            }
+            value={typedNumbers.show('discount', props.discountPct, discountPct, (pct) =>
+              pct ? String(pct) : '',
+            )}
+            onChange={(event) => {
+              typedNumbers.type('discount', event.target.value)
+              props.onDiscountPct(discountPct(event.target.value))
+            }}
             disabled={locked}
             sx={{ width: 120 }}
-            slotProps={{ htmlInput: { inputMode: 'numeric' } }}
+            slotProps={{ htmlInput: { inputMode: 'decimal' } }}
           />
         </BlockedControl>
       </Stack>

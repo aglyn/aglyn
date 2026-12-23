@@ -412,7 +412,6 @@ the signing secrets, and **Product catalog** → each price → its price id.
 | `STRIPE_WEBHOOK_URL` | Optional | Runtime | The endpoint URL the billing health check expects to find registered in your Stripe account. **Default is Aglyn's URL**, so a self-host operator who leaves it unset gets a permanent `endpoint-missing` red on `/api/health/billing`. Must match the URL exactly as Stripe stores it. |
 | `STRIPE_LIVEMODE` | Optional | Runtime | Overrides whether this deployment considers itself the live one. Normally inferred from the key prefix. Exactly `true` or `false` — anything else, `1` included, falls through to inference. |
 | `STRIPE_TERMINAL_LIVE_ENABLED` | Optional | Runtime | Exactly `true` turns on Stripe Terminal card readers for **live** register payments, once Terminal is activated for live payments on your platform Stripe account. With a test key (`sk_test_…`) Stripe's simulated reader works without it. Unset, the register and its settings hide every card-reader control and the server refuses a card-present payment. |
-| `TAP_TO_PAY_IPHONE_RELEASED` | Optional | Runtime | Exactly `true` once Tap to Pay on iPhone is released in your Aglyn POS build. Until then staff can dry-run the launch email and push (`/api/commerce/admin/tap-to-pay-launch`) but a send is refused. Console only. |
 | `TAP_TO_PAY_LAUNCH_IMAGE_URL` | Optional | Runtime | The `https` address of Apple's Tap to Pay on iPhone image for the launch email, hosted by you. Unset, the email is sent without it. Console only. |
 | `AGLYN_PLATFORM_ORG_ID` | Optional | Runtime | The id of the organization that runs this deployment. With the marketplace fee waived for it, that organization sells without a payout account: there is nobody to pay, so a sale makes no transfer. Leave it unset if you do not sell on your own marketplace. Never client-readable. |
 
@@ -1629,7 +1628,7 @@ Three separate mechanisms, and missing any of them is quiet rather than loud.
 | `AGLYN_JOB_RUNNER_URL` | Feature *(cloud functions)* | Runtime | The tenant origin the every-minute beat POSTs: `https://sites.example.com/api/plugins/run-jobs`. **No default, deliberately.** |
 | `AGLYN_CONSOLE_URL` | Feature *(cloud functions)* | Runtime | The origin that **serves** your console — never one that redirects to it, because a redirect drops the POST body and the `x-cron-secret` header. It drives the fifteen-minute console sweeps and the every-minute AI jobs beat. **No default, deliberately.** |
 | `AGLYN_ALLOW_UNCONFIGURED_FUNCTIONS` | Optional | Deploy | Set to `1` to let `firebase deploy --only functions` proceed when no dotenv in `cloud/functions` sets `AGLYN_CONSOLE_URL` and `AGLYN_JOB_RUNNER_URL`. Unset — the default — the predeploy check refuses, because a deploy without them replaces each function's env and its scheduled jobs then skip every run. Set it only for a deploy that intentionally carries no scheduled jobs. |
-| `CRM_DIGEST_TIME_ZONE` | Optional | Runtime | The zone `/api/crm/daily-digest` reads "today" in when it counts overdue and due-today tasks. Default `America/Chicago`, which is why the schedule below fires at 13:00 UTC; an IANA name (`Europe/London`). A value the runtime does not know falls back to the default with a warning. Schedule the route for 08:00 in whatever zone you set. |
+| `CRM_DIGEST_TIME_ZONE` | Optional | Runtime | The time zone for a person who has neither chosen one in **Send my daily emails and notifications at** nor had one recorded from their browser or device. Default `America/Chicago`; an IANA name (`Europe/London`). A value the runtime does not know falls back to the default with a warning. The CRM task reminders print a task's time in it. |
 
 What `CRON_SECRET` being unset silently switches off:
 
@@ -1646,7 +1645,7 @@ What `CRON_SECRET` being unset silently switches off:
   month has not been totalled.
 - **Usage budget alerts** and the **monthly usage summary email**.
 - **Booking reminders, abandoned-cart mail and restock mail.**
-- **The weekly Firestore export**, which is the restore point independent of
+- **The daily Firestore export**, which is the restore point independent of
   managed backups.
 - **Orphaned plugin-artifact reaping**, which then accumulates unbounded.
 - **Pending custom-domain completion**, so a domain whose DNS has settled stays
@@ -1666,12 +1665,14 @@ origin, except the last, which targets your tenant origin.
 | `0 2 * * *` | `/api/billing/report-usage` | Meters the closed month into Stripe |
 | `0 3 * * *` | `/api/admin/audit-archive` | Archives audit rows |
 | `0 4 * * *` | `/api/admin/run-erasures` | Executes due erasure requests |
+| `0 5 * * *` | `/api/admin/firestore-export` | Daily Firestore export |
 | `0 7 * * *` | `/api/billing/report-usage?month=current` | Current-month usage |
 | `0 8 * * *` | `/api/billing/usage-alerts` | Budget warnings, auto-lock sweep |
 | `0 * 1-2 * *` | `/api/billing/usage-email` | Monthly usage summaries |
-| `0 13 * * *` | `/api/crm/daily-digest` | Daily CRM digest — 08:00 in `CRM_DIGEST_TIME_ZONE`; move the hour with the zone |
+| `5 * * * *` | `/api/crm/daily-digest` | Daily CRM digest — hourly; each member is sent theirs at the hour they chose, in their own time zone (6:00 AM until they choose), once per local day |
+| `10 * * * *` | `/api/admin/weekly-summary` | Weekly summary — hourly; each person is sent last week's on their own Monday at their chosen hour, once per week |
+| `0 * * * *` | `/api/admin/ai-insights-digest` | Weekly insights — hourly; made Monday from 06:00 UTC, delivered to each person at their chosen hour |
 | `0 * * * *` | `/api/crm/task-reminders` | CRM task reminders — each open task's reminder, within the hour after its time; the message reads the time in `CRM_DIGEST_TIME_ZONE` |
-| `0 5 * * 1` | `/api/admin/firestore-export` | Weekly export |
 | `30 5 * * 1` | `/api/admin/reap-plugin-artifacts` | Orphaned artifact reaping |
 | `0 6 * * 1` | `/api/admin/reverify-plugin-versions` | Re-checks published plugin verdicts |
 | `30 6 * * 1` | `/api/admin/backfill-scope` | Scope drift backfill |

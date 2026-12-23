@@ -80,6 +80,20 @@ export async function writeShareCards(opts: {
       missing.push(pathname)
       return
     }
+    const target = cardPath(pathname)
+    const drawCard = async () => {
+      const svg = await satori(cardTree(cardContent(meta, pathname), logoDataUri) as never, {
+        width: CARD_WIDTH,
+        height: CARD_HEIGHT,
+        fonts,
+      })
+      const jpeg = await sharp(Buffer.from(svg))
+        .flatten({ background: CARD_COLOURS.ground })
+        .jpeg({ quality: 86, mozjpeg: true })
+        .toBuffer()
+      await mkdir(dirname(join(outDir, target)), { recursive: true })
+      await writeFile(join(outDir, target), jpeg)
+    }
     if (!needsCard(meta.image, cardUrl(origin, pathname))) {
       kept += 1
       // A picture of our own, served from this build: say its size too.
@@ -92,26 +106,26 @@ export async function writeShareCards(opts: {
           missing.push(`${pathname} (its image ${meta.image} is not in the build)`)
           return
         }
+        // The rendered head names this page's card address for a moment
+        // while its scripts load, before the page's own picture takes over.
+        // Serve the same picture there, so that moment never shares bare.
+        await mkdir(dirname(join(outDir, target)), { recursive: true })
+        await sharp(local)
+          .flatten({ background: CARD_COLOURS.ground })
+          .jpeg({ quality: 86, mozjpeg: true })
+          .toFile(join(outDir, target))
         const type = `image/${info.format}`
         await writeFile(
           file,
           describeOwnImage(html, { width: info.width, height: info.height, type }, cardAlt(meta, siteTitle)),
         )
+      } else {
+        // A picture served from elsewhere: the card address gets a drawn card.
+        await drawCard()
       }
       return
     }
-    const target = cardPath(pathname)
-    const svg = await satori(cardTree(cardContent(meta, pathname), logoDataUri) as never, {
-      width: CARD_WIDTH,
-      height: CARD_HEIGHT,
-      fonts,
-    })
-    const jpeg = await sharp(Buffer.from(svg))
-      .flatten({ background: CARD_COLOURS.ground })
-      .jpeg({ quality: 86, mozjpeg: true })
-      .toBuffer()
-    await mkdir(dirname(join(outDir, target)), { recursive: true })
-    await writeFile(join(outDir, target), jpeg)
+    await drawCard()
     await writeFile(file, applyCard(html, `${origin}/${target}`, cardAlt(meta, siteTitle)))
     written += 1
   }

@@ -54,6 +54,10 @@
       "why": "Reached by crm.ts: a contact's shape and its holder facets."
     },
     {
+      "path": "libs/aglyn/src/lib/app-utils/container-membership.ts",
+      "why": "Reached by dynamic-list-rule.ts: the campaign ids a rule names are normalized as a stored membership (normalizeContainerIds); imports contacts.ts, listed."
+    },
+    {
       "path": "libs/aglyn/src/lib/app-utils/content-authors.ts",
       "why": "Reached by business-profile: pure helpers it reads (AGL-3668)."
     },
@@ -84,6 +88,10 @@
     {
       "path": "libs/aglyn/src/lib/app-utils/duplicate-resource.ts",
       "why": "The activity code a copy writes and the words a reader sees for it (DUPLICATE_ACTIVITY_ACTION_LABELS): the Activity lists name a duplicate in words; no imports."
+    },
+    {
+      "path": "libs/aglyn/src/lib/app-utils/dynamic-list-rule.ts",
+      "why": "An audience's rule (normalizeDynamicListRule, the custom-field operators, the saved-view translation), replayed by the native audience filters (AGL-4305); imports plugin-contact-capture, container-membership, contacts and crm, all listed."
     },
     {
       "path": "libs/aglyn/src/lib/app-utils/element-animation.ts",
@@ -184,6 +192,10 @@
     {
       "path": "libs/aglyn/src/lib/app-utils/native-store-billing.ts",
       "why": "The line a native store build shows where a buying control is left out (the owner's decision of 2026-11-19): the web billing link's label and the no-link sentence, one wording for both apps; no imports at all."
+    },
+    {
+      "path": "libs/aglyn/src/lib/app-utils/native-links.ts",
+      "why": "The console paths the native apps answer, as one table both apps register from, and the port of their link matcher the console's link-coverage spec runs (AGL-4305); no imports at all."
     },
     {
       "path": "libs/aglyn/src/lib/app-utils/native-nav.ts",
@@ -290,8 +302,16 @@
       "why": "Reached by seo-audit: the listing fields' lengths (AGL-3668)."
     },
     {
+      "path": "libs/aglyn/src/lib/app-utils/seo-locale.ts",
+      "why": "Reached by ai-build-plan: a site's language code; no imports."
+    },
+    {
       "path": "libs/aglyn/src/lib/app-utils/seo-title-variables.ts",
       "why": "The default SEO title pattern the native SEO setup shows (AGL-3668)."
+    },
+    {
+      "path": "libs/aglyn/src/lib/app-utils/site-font-pairings.ts",
+      "why": "Reached by ai-site-kinds: the font pairings, plain data; no imports."
     },
     {
       "path": "libs/aglyn/src/lib/app-utils/site-journey-steps.ts",
@@ -304,6 +324,14 @@
     {
       "path": "libs/aglyn/src/lib/app-utils/site-live-url.ts",
       "why": "Where a site's pages are live as the console reaches them (siteLiveUrlForSlug): the native Visit site and Open live page follow the console's origin rules, so a local or preview console opens its own tenant, never production (AGL-4086). Imports tenant-apex only."
+    },
+    {
+      "path": "libs/aglyn/src/lib/app-utils/site-starter.ts",
+      "why": "Reached by ai-site-kinds: the starter site's theme bases; type-only shared-data-types import beside screen-slug, listed."
+    },
+    {
+      "path": "libs/aglyn/src/lib/app-utils/site-styles.ts",
+      "why": "Reached by ai-site-start: the Pick for me style id (SITE_STYLE_AUTO); no imports."
     },
     {
       "path": "libs/aglyn/src/lib/app-utils/site-wide-outbox.ts",
@@ -406,12 +434,60 @@
       "why": "The AI activity codes and their words and sentences (AI_ACTIVITY_ACTION_LABELS, AI_ACTIVITY_ACTION_SENTENCES), so the native activity rows name an AI row as the console does (AGL-4011); imports only platform-brand."
     },
     {
+      "path": "libs/plugins/ai/src/lib/model/ai-build-plan.ts",
+      "why": "Reached by ai-site-job: the build plan's shape and rules; imports seo-locale (listed) and types only otherwise."
+    },
+    {
+      "path": "libs/plugins/ai/src/lib/model/ai-credit-estimate.ts",
+      "why": "Reached by ai-site-job: the measured credit tables and how a range is quoted; no imports."
+    },
+    {
       "path": "libs/plugins/ai/src/lib/model/ai-insight-ask.ts",
       "why": "The words and bounds of \"Ask AI about these numbers\" and its dialog (the windows, the placeholders, every label), so the native tile and dialog say what the console says (AGL-4011); no imports."
     },
     {
+      "path": "libs/plugins/ai/src/lib/model/ai-job-creations.ts",
+      "why": "Reached by ai-site-job: which kinds a job creates; type-only imports."
+    },
+    {
+      "path": "libs/plugins/ai/src/lib/model/ai-page-job.ts",
+      "why": "Reached by ai-site-job: the page job's create kinds; imports ai-build-plan, listed, and types only otherwise."
+    },
+    {
       "path": "libs/plugins/ai/src/lib/model/ai-permissions.ts",
       "why": "The AI plugin's org catalog keys and their role defaults, assembled into the contracts' ORG_ROLE_GRANTS (AGL-3950); type-only imports."
+    },
+    {
+      "path": "libs/plugins/ai/src/lib/model/ai-site-details.ts",
+      "why": "Reached by ai-site-start: the guided start's optional business details and their rules; imports local-business, listed."
+    },
+    {
+      "path": "libs/plugins/ai/src/lib/model/ai-site-inspiration.ts",
+      "why": "Reached by ai-site-start: the sites-you-like rules; no imports."
+    },
+    {
+      "path": "libs/plugins/ai/src/lib/model/ai-site-job.ts",
+      "why": "Reached by ai-site-start: the site job's page bands, submissions, input limits and credit ranges the native guided start quotes (AGL-4305); every import listed."
+    },
+    {
+      "path": "libs/plugins/ai/src/lib/model/ai-site-kinds.ts",
+      "why": "Reached by ai-site-start: the 21 kinds of site (AI_SITE_KINDS, emitted as a contract value) and the local classifier aiSiteKindFor; imports site-font-pairings and site-starter, both listed."
+    },
+    {
+      "path": "libs/plugins/ai/src/lib/model/ai-site-start-steps.ts",
+      "why": "The guided start's steps, their labels and fields and each step's reasons not to go forward, replayed natively (AGL-4305); imports ai-site-job and ai-site-start, both listed."
+    },
+    {
+      "path": "libs/plugins/ai/src/lib/model/ai-site-start.ts",
+      "why": "The guided AI start's answers, the client build's answers from its intake, and the brief and inputs they become, replayed by the native guided start a client build opens (AGL-4305); type-only import of client-build, every other import listed."
+    },
+    {
+      "path": "libs/plugins/ai/src/lib/model/ai-site-starter-look.ts",
+      "why": "Reached by ai-site-start: an AI starter's look; imports site-starter and ai-site-kinds, both listed."
+    },
+    {
+      "path": "libs/plugins/ai/src/lib/plan-entitlements.ts",
+      "why": "Reached by ai-site-job: the AI plugin's plan entitlements and the Free taste's monthly credits; type-only imports."
     },
     {
       "path": "libs/plugins/bookings/src/lib/model/bookings-permissions.ts",
@@ -608,6 +684,10 @@
     {
       "path": "libs/plugins/commerce/src/lib/model/plugin-permissions.ts",
       "why": "The commerce plugin's permission keys (managePos) and their tier defaults, assembled into the contracts' ORG_ROLE_GRANTS (AGL-4047); type-only imports."
+    },
+    {
+      "path": "libs/plugins/commerce/src/lib/model/pos-reader-splash.ts",
+      "why": "The card readers' start-up screen: its screen sizes, the artwork check a picked image must pass and the status the store route answers, so the native Card readers screen refuses the same images with the same words (AGL-4305); no imports."
     },
     {
       "path": "libs/plugins/commerce/src/lib/model/workspace-site-permissions.ts",
@@ -1074,6 +1154,22 @@
       "why": "The Phone plugin's constants: its id, add-on key, feature, nav tab id and permission keys with their tier defaults, assembled into the contracts' ORG_ROLE_GRANTS (AGL-4251); imports only a type."
     },
     {
+      "path": "libs/plugins/phone/src/lib/native-nav.ts",
+      "why": "Where the Phone hub sits for the native apps and the console links it answers (AGL-4305), assembled into the nav manifest and link table by generate:native-contracts; imports only the core's plain nav module."
+    },
+    {
+      "path": "libs/plugins/phone/src/lib/model/phone.types.ts",
+      "why": "Phone's stored shapes (threads, messages, calls, settings, compliance), read by its pure rules; no imports (AGL-4305)."
+    },
+    {
+      "path": "libs/plugins/phone/src/lib/model/phone-rules.ts",
+      "why": "Phone's pure rules: how a number reads, saved-reply placeholders and the texting registration's missing fields, replayed by the native Phone screens (AGL-4305); imports the listed contact.types and phone.types."
+    },
+    {
+      "path": "libs/plugins/phone/src/lib/model/phone-call-words.ts",
+      "why": "How a call reads in the Inbox and the call log, replayed by the native Phone screens (AGL-4305); imports only a type."
+    },
+    {
       "path": "libs/plugins/waivers/src/lib/native-nav.ts",
       "why": "Where this plugin's console tab sits for the native apps (AGL-4042), assembled into the nav manifest by generate:native-contracts; imports only the core's plain nav module."
     },
@@ -1204,6 +1300,38 @@
     {
       "path": "libs/plugins/fonts/src/lib/picker/site-sample-text.ts",
       "why": "The words a font preview is drawn in (the site's name, search title and description), replayed by the native font picker (AGL-3668); no imports."
+    },
+    {
+      "path": "libs/plugins/marketing/src/lib/model/email-record.ts",
+      "why": "Who an email went to and when (emailAudienceLabel, emailSendTimeMs), read by the template report the native template page replays (AGL-4305); no imports."
+    },
+    {
+      "path": "libs/plugins/marketing/src/lib/model/template-report.ts",
+      "why": "One email template's report over the emails sent from it (templateReport), replayed by the native template page (AGL-4305); imports send-report.ts and email-record.ts, both listed."
+    },
+    {
+      "path": "libs/plugins/design-studio/src/lib/model/template.ts",
+      "why": "The Design Studio's templates (cleanDesignTemplate, showsFor, the views' artwork): the apps' Design Studio page saves the shape the console saves and replays these (AGL-4305); no imports."
+    },
+    {
+      "path": "libs/plugins/design-studio/src/lib/model/design.ts",
+      "why": "A shopper's design read against its template (cleanDesign, zoneLettering, liveZones, designSummary): the apps' order line shows the console's lines (AGL-4305); imports only template.ts."
+    },
+    {
+      "path": "libs/plugins/design-studio/src/lib/model/lettering.ts",
+      "why": "How words sit in a design zone (AGL-4333): one layout for the live preview, the preview picture and the print file, which print-file.ts uses; imports only the listed model modules (design, template)."
+    },
+    {
+      "path": "libs/plugins/design-studio/src/lib/model/print-file.ts",
+      "why": "A design view's print SVG, the pack's file names and fonts (viewPrintSvg, nestSvg, safeFileName, designFonts): the apps build the console's print pack (AGL-4305); imports only the listed model modules."
+    },
+    {
+      "path": "libs/plugins/design-studio/src/lib/model/recolor.ts",
+      "why": "Coloring an SVG's named parts (recolorSvg) for the print file and the editor's artwork (AGL-4305); no imports."
+    },
+    {
+      "path": "libs/plugins/design-studio/src/lib/model/zip.ts",
+      "why": "The print pack's zip (crc32, zipStored), replayed by the apps' own zip writer (AGL-4305); no imports."
     }
   ]
 }

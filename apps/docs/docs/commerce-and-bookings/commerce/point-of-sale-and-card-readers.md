@@ -43,6 +43,8 @@ A second register, $89 a month, is only for when another station needs its own s
 
 **To open it:** sign in at `app.aglyn.com`, open your site and click **POS** in the tabs along the top. Or sign in to the Aglyn POS app on your phone or tablet.
 
+**The first time:** the page asks you to add your register. Click **Add a register**, type a name such as **Front counter** in **New register**, click **Add**, and go back to **POS**.
+
 :::tip[Card payments need payments set up first]
 
 Cash works from day one. Card payments, at the counter or online, start working once your payments and sales tax are set up: see [Set up payments with Stripe](/commerce-and-bookings/commerce/turn-on-payments-and-sales-tax).
@@ -84,7 +86,7 @@ Prices are before tax. **We check and set up each reader before it ships**. **Yo
 1. Tap a product on **★ Quick keys**, pick a category, or type in the search box. A product with options asks for them first.
 2. Tap **Charge**. The tax is added and the balance due shows.
 3. Choose how they pay:
-   - **Cash**: enter what they handed you, or tap **Exact**. The register shows the change.
+   - **Cash**: enter what they handed you, or tap **Exact**. The register shows the change. Tap **Take cash**.
    - **Card reader**: sends the amount to your reader, and the customer taps, inserts or swipes there.
    - **Card (QR)**: shows a code the customer scans to pay on their own phone.
 

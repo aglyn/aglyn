@@ -28,6 +28,12 @@ public func registerAINative(_ registrar: NativePluginRegistrar) {
     "ai.site-memory", title: "What Aglyn AI learned", icon: "brain", order: 100, size: .full, requiresSite: true,
     slot: "hostBusinessProfile"
   ) { AiSiteMemoryCard(context: $0) }
+  // Build for a client's build step draws this in the console's `hostFirstRun` zone (AGL-4305): the guided start, opened
+  // on its review and filled in from the client's details. It reads its site from the zone, not the context.
+  registrar.widget(
+    "ai.site-start", title: "Start this site with AI", icon: "sparkles", order: 10, size: .full, requiresSite: false,
+    slot: HostFirstRunZone.slot
+  ) { AiSiteStartWidget(context: $0) }
   // Create with AI: the brief and the job it starts, and the entry in each list's create zone (the console's
   // `hostScreens`, `hostTemplates`, `hostLayouts`, `hostForms` and `hostComponents` widgets).
   registrar.screen(aiCreateScreen, title: "Create with AI", requiresSite: true, icon: "sparkles") { context, params in

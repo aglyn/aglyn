@@ -99,6 +99,7 @@ import { ProductRegisterFields, ProductSellOnlineField } from './product-registe
 import { ProductAddOnsFields } from './product-add-ons-fields.component'
 import { ProductFixedPricesFields } from './product-fixed-prices-fields.component'
 import { useCurrencySetup } from './use-currency-setup'
+import { numberOrBlank, useTypedNumberText } from './use-typed-number-text'
 import { ProductBuilderFields } from './product-builder-fields.component'
 import { ProductKioskOfferField } from './product-kiosk-offer-field.component'
 
@@ -605,20 +606,29 @@ const ProductVariantRow = memo(function ProductVariantRow(props: {
 }) {
   const { index, variant, stockApplies, onField } = props
   const label = comboLabel(variant.options)
+  // What was typed in the decimal cells, so `38.` keeps its dot (AGL-4311).
+  const typed = useTypedNumberText()
+  const typeNumber = typed.type
   // One handler per cell, each keeping its identity while the row's does.
   const set = useMemo(() => {
     const cell =
       (field: keyof CommerceModel.ProductVariant) => (event: FieldChange) =>
         onField(index, field, event.target.value)
+    const decimalCell =
+      (field: 'priceUsd' | 'compareAtPriceUsd' | 'weightGrams') =>
+      (event: FieldChange) => {
+        typeNumber(field, event.target.value)
+        onField(index, field, event.target.value)
+      }
     return {
-      priceUsd: cell('priceUsd'),
-      compareAtPriceUsd: cell('compareAtPriceUsd'),
+      priceUsd: decimalCell('priceUsd'),
+      compareAtPriceUsd: decimalCell('compareAtPriceUsd'),
       sku: cell('sku'),
       barcode: cell('barcode'),
       inventory: cell('inventory'),
-      weightGrams: cell('weightGrams'),
+      weightGrams: decimalCell('weightGrams'),
     }
-  }, [index, onField])
+  }, [index, onField, typeNumber])
   const stockInput = useMemo(
     () => ({
       htmlInput: {
@@ -648,7 +658,7 @@ const ProductVariantRow = memo(function ProductVariantRow(props: {
       <TableCell sx={{ whiteSpace: 'nowrap' }}>{label}</TableCell>
       <TableCell>
         <MemoTextField
-          value={variant.priceUsd ?? ''}
+          value={typed.show('priceUsd', variant.priceUsd, numberOrBlank)}
           onChange={set.priceUsd}
           size="small"
           sx={PRICE_CELL}
@@ -663,7 +673,7 @@ const ProductVariantRow = memo(function ProductVariantRow(props: {
       </TableCell>
       <TableCell>
         <MemoTextField
-          value={variant.compareAtPriceUsd ?? ''}
+          value={typed.show('compareAtPriceUsd', variant.compareAtPriceUsd, numberOrBlank)}
           onChange={set.compareAtPriceUsd}
           size="small"
           sx={PRICE_CELL}
@@ -700,7 +710,7 @@ const ProductVariantRow = memo(function ProductVariantRow(props: {
       </TableCell>
       <TableCell>
         <MemoTextField
-          value={variant.weightGrams ?? ''}
+          value={typed.show('weightGrams', variant.weightGrams, numberOrBlank)}
           onChange={set.weightGrams}
           size="small"
           sx={PRICE_CELL}

@@ -47,12 +47,10 @@ import { type CrmLeadFields, type CrmTask, crmLeadStatus } from '@aglyn/aglyn/ap
 /**
  * The zone the digest's "today" is read in when nothing else names one.
  *
- * The schedule fires at 13:00 UTC, which is 08:00 here, so the window this
- * zone draws is the morning the mail arrives in for the people the product
- * is built with. A member elsewhere reads a window that is at most a few
- * hours off their own, which is what a morning summary can tolerate and a
- * "due at 9:00" reminder could not — that reminder is the assignment
- * notification's job, not this one's.
+ * Since AGL-4308 each member is digested at their own hour in their own
+ * zone — the one they chose, else the one their browser or device recorded
+ * (`digest-schedule.ts`). This is the zone for a member with neither, and
+ * the zone the task reminders print times in.
  */
 export const CRM_DIGEST_DEFAULT_TIME_ZONE = 'America/Chicago'
 

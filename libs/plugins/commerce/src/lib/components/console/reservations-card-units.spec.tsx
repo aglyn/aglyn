@@ -237,6 +237,29 @@ describe('the resource editor', () => {
         .disabled,
     ).toBe(true)
   })
+
+  it('takes a nightly rate and a weekend multiplier with decimals key by key (AGL-4311)', async () => {
+    const typeKeys = (input: HTMLInputElement, keys: string) => {
+      fireEvent.change(input, { target: { value: '' } })
+      for (const key of keys) fireEvent.change(input, { target: { value: input.value + key } })
+    }
+    collections['resources'] = [cabin]
+    render(<ReservationsCard hostId="host-1" />)
+    openEditor()
+    const nightly = screen.getByLabelText('Nightly rate ($)') as HTMLInputElement
+    const weekend = screen.getByLabelText('Weekend ×') as HTMLInputElement
+    typeKeys(nightly, '89.')
+    expect(nightly.value).toBe('89.')
+    typeKeys(nightly, '89.95')
+    typeKeys(weekend, '1.25')
+    expect([nightly.value, weekend.value]).toEqual(['89.95', '1.25'])
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(setDoc).toHaveBeenCalledTimes(1))
+    const [, payload] = (setDoc as jest.Mock).mock.calls[0]
+    expect(payload.nightlyRateUsd).toBe(89.95)
+    expect(payload.weekendMultiplier).toBe(1.25)
+  })
 })
 
 describe('when the widget says "Only N left" (AGL-4044)', () => {

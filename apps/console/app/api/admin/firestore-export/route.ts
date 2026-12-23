@@ -25,7 +25,7 @@ import { firebaseAdmin, raiseOperatorAlert } from '@aglyn/tenant-data-admin'
 import { addAdminAudit } from '@aglyn/tenant-data-admin/server/admin-audit-write'
 
 /**
- * Scheduled Firestore GCS export (AGL-1843): invoke weekly from the scheduler
+ * Scheduled Firestore GCS export (AGL-1843): invoke daily from the scheduler
  * with `x-cron-secret` (same contract as audit-archive and friends).
  *
  * This exists because the Google-managed backups proved unreliable: every

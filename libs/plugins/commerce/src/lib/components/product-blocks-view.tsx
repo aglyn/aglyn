@@ -516,6 +516,12 @@ export interface ProductChoicesProps {
   only?: string
   /** Number the steps and show the row of steps above them (cards); on unless false. */
   numbered?: boolean
+  /** Cards: fill each picture's frame (`cover`, the default) or show the whole picture (`contain`). */
+  pictureFit?: 'cover' | 'contain'
+  /** Cards: a price on each option's card; on unless false. */
+  showPrices?: boolean
+  /** Cards: a button per first word of the names ("Nova", "Strike"), each card named by the rest. */
+  groupByFirstWord?: boolean
 }
 
 /** Whether a step's name is the one asked for, ignoring case and spaces. */
@@ -525,14 +531,17 @@ function sameStep(name: string, wanted: string): boolean {
 }
 
 export const ProductChoices = forwardRef<HTMLDivElement, PieceProps<ProductChoicesProps>>((props, ref) => {
-  const { style, only, numbered, sx: _sx, children: _children, ...rest } = props
+  const { style, only, numbered, pictureFit, showPrices, groupByFirstWord, sx: _sx, children: _children, ...rest } = props
   const piece = usePiece(ref, props, rest, 'Choices', { width: '100%', height: 160 })
   const canvas = useOnCanvas()
   if ('early' in piece) return <>{piece.early}</>
   const { s } = piece
   const wanted = String(only ?? '').trim()
   const options = s.presentedOptions.filter((option) => !wanted || sameStep(option.name, wanted))
-  const groups = (s.showAddOns ? s.addOnGroups : []).filter((group) => !wanted || sameStep(group.name, wanted))
+  // Every group, so a step on its own still knows the picks it depends on.
+  const allGroups = s.showAddOns ? s.addOnGroups : []
+  const groups = allGroups.filter((group) => !wanted || sameStep(group.name, wanted))
+  const onlyGroupIds = wanted ? groups.map((group) => group.id) : undefined
   const choosable = options.filter((option) => option.mode === 'select')
   const fixed = options.filter((option) => option.mode === 'text')
   const sx = nodeSxOf(props)
@@ -544,6 +553,12 @@ export const ProductChoices = forwardRef<HTMLDivElement, PieceProps<ProductChoic
         sx={sx}
         text={wanted ? `Choices: this product has no step named “${wanted}”.` : 'Choices: this product has none to make.'}
       />
+    ) : null
+  }
+  // A step on its own whose choice is not picked yet takes no room on the page.
+  if (!choosable.length && !fixed.length && !groups.some((group) => CommerceModel.modifierGroupShown(group, allGroups, s.addOns))) {
+    return canvas ? (
+      <CanvasHint ref={ref} rest={rest} sx={sx} text={`Choices: “${groups[0].name}” shows once the choice it goes with is picked.`} />
     ) : null
   }
   const disabled = Boolean(s.variant?.soldOut)
@@ -584,7 +599,8 @@ export const ProductChoices = forwardRef<HTMLDivElement, PieceProps<ProductChoic
             ))}
             {groups.length ? (
               <ProductAddOns
-                groups={groups}
+                groups={allGroups}
+                onlyGroupIds={onlyGroupIds}
                 variantId={s.variant?.id}
                 value={s.addOns}
                 onChange={s.setAddOns}
@@ -600,16 +616,13 @@ export const ProductChoices = forwardRef<HTMLDivElement, PieceProps<ProductChoic
             variants={s.view.variants}
             selections={s.variant?.options ?? s.selections}
             onSelect={onSelect}
-            groups={groups}
+            groups={allGroups}
+            onlyGroupIds={onlyGroupIds}
             variantId={s.variant?.id}
             value={s.addOns}
             onChange={(next) => {
-              // A pick in one step keeps the picks of the steps shown elsewhere.
-              const others = wanted
-                ? s.addOns.filter((pick) => !groups.some((group) => group.id === pick.groupId))
-                : []
               s.setActiveImage(null)
-              s.setAddOns([...others, ...next])
+              s.setAddOns(next)
             }}
             formatCents={s.shopper.formatBaseCents}
             formatAddOn={s.shopper.formatAddOn}
@@ -617,6 +630,9 @@ export const ProductChoices = forwardRef<HTMLDivElement, PieceProps<ProductChoic
             unpricedLabel={PRICE_COMING_SOON_LABEL}
             disabled={disabled}
             steps={numbered !== false}
+            pictureFit={pictureFit === 'contain' ? 'contain' : 'cover'}
+            showPrices={showPrices !== false}
+            groupByFirstWord={groupByFirstWord === true}
           />
         )}
       </Suspense>

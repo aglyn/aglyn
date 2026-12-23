@@ -119,6 +119,7 @@ changes, because every rule is by tag.
 | `plugins-ai` | `@aglyn/plugins-ai` | `libs/plugins/ai` | `scope:plugin` `type:feature` | yes | `.`, `./*` |
 | `plugins-bookings` | `@aglyn/plugins-bookings` | `libs/plugins/bookings` | `scope:plugin` `type:feature` | yes | `.`, `./*` |
 | `plugins-calculator` | `@aglyn/plugins-calculator` | `libs/plugins/calculator` | `scope:plugin` `type:feature` | no — the source of the Calculators marketplace bundle, installed from the marketplace | `.`, `./*` |
+| `plugins-design-studio` | `@aglyn/plugins-design-studio` | `libs/plugins/design-studio` | `scope:plugin` `type:feature` | no — the source of the Design Studio marketplace bundle, installed from the marketplace | `.`, `./*` |
 | `plugins-commerce` | `@aglyn/plugins-commerce` | `libs/plugins/commerce` | `scope:plugin` `type:feature` | yes | `.`, `./*` |
 | `plugins-crm` | `@aglyn/plugins-crm` | `libs/plugins/crm` | `scope:plugin` `type:feature` | yes | `.`, `./*` |
 | `plugins-data` | `@aglyn/plugins-data` | `libs/plugins/data` | `scope:plugin` `type:feature` | yes | `.`, `./*` |
@@ -560,7 +561,7 @@ service, used by fifteen plugins.
 - **Core never imports a contract.** Rule 3 is unchanged: `libs/aglyn`,
   `libs/tenant/**`, the apps and the rest of core import no plugin, contracts
   included. When core needs something from a plugin, core defines the seam
-  (`core.purchase-gate-preclearance`, `core.domain-search`) and the plugin
+  (`core.domain-search`, for one) and the plugin
   provides it.
 
 ## `package.json` per lib

@@ -95,8 +95,8 @@ import kotlinx.coroutines.launch
 /** The slot the AI panel's widget is drawn in (its plugin's, e.g. Assist). */
 internal const val ASSIST_PANEL_SLOT = "assistPanel"
 
-/** Areas whose screens draw their own section chips (the CRM, Emails, Marketing and Marketplace hubs): no tabs over them. */
-internal val SELF_SECTIONED_ROWS = setOf("crm", "emails", "marketing", "marketplace", "orders")
+/** Areas whose screens draw their own section chips (the CRM, Emails, Marketing, Marketplace, Sequences and Phone hubs): no tabs over them. */
+internal val SELF_SECTIONED_ROWS = setOf("crm", "emails", "marketing", "marketplace", "orders", "sequences", "phone")
 
 /** Room the window leaves at the top for its own controls (the Mac's traffic lights over a transparent title bar). */
 val LocalTitleBarInset = androidx.compose.runtime.staticCompositionLocalOf { 0.dp }
@@ -217,6 +217,16 @@ internal fun SignedInShell(
       services.authFlow.landingLink = null
       context.openLink(link)
     }
+  }
+
+  // A first site's workspace has arrived: Sites, with Create site open (the console's `?create=site`).
+  val createSiteIn = services.authFlow.createSiteOnArrival
+  LaunchedEffect(createSiteIn, workspace.org?.id) {
+    val wanted = createSiteIn ?: return@LaunchedEffect
+    val org = workspace.org?.id ?: return@LaunchedEffect
+    if (wanted.isNotEmpty() && wanted != org) return@LaunchedEffect
+    services.authFlow.createSiteOnArrival = null
+    context.navigate(com.aglyn.site.sites.SITE_SITES_SCREEN, mapOf("new" to "1"))
   }
 
   // The token's claims gate the staff section; read from the token itself, as the console does.
@@ -878,6 +888,7 @@ private fun titleFor(services: ShellServices, navigator: ShellNavigator, route: 
   is Route.Screen -> named ?: services.registry.screen(route.screenId)?.title ?: "Not found"
   is Route.Besigner -> "Besigner"
   Route.Analytics -> "Analytics"
+  is Route.NotInApp -> "Not in the app"
   Route.Switcher -> "Switch workspace or site"
   Route.NotificationSettings -> "Notifications"
   Route.ThemeSettings -> "Theme"
@@ -919,6 +930,7 @@ private fun ShellBody(
     is Route.Screen -> PluginScreenHost(services, context, route.screenId, route.params, workspace.site != null, onPickSite) { navigator.back() }
     is Route.Besigner -> services.besigner(route.path, { navigator.back() }) { link -> navigator.back(); context.openLink(link) }
     Route.Analytics -> AnalyticsScreen(services, context, navigator::openWeb)
+    is Route.NotInApp -> NotInAppScreen()
     Route.Switcher -> SwitcherScreen(services.workspace, workspace, services.api.origin) { navigator.back() }
     Route.NotificationSettings -> NotificationSettingsScreen(services, uid)
     Route.ThemeSettings -> ThemeSettingsScreen(services, workspace, onWorkspaceColor)

@@ -25,18 +25,18 @@
  * marketing CTAs and the upgrade proposal already speak — so it works without
  * any record at all.
  *
- * The RECORD is for two things the URL cannot carry honestly:
+ * The RECORD is for what the URL cannot carry honestly: the chosen domain
+ * and its price, which the Billing page shows as a line of its own and the
+ * owner then buys on the site's Custom Domain page, and a build fee
+ * (AGL-4244). Read from the record, never from the URL, so an edited link
+ * cannot show a name or a price nobody quoted. The staff member who minted it
+ * is named on the `billing.bundle-link-minted` audit row; the link is for one
+ * workspace and its domain line lives 24 hours.
  *
- * - the chosen domain and its price, which the Billing page shows as a line
- *   of its own and the owner then buys on the site's Custom Domain page. Read
- *   from the record, never from the URL, so an edited link cannot show a name
- *   or a price nobody quoted.
- * - the staff accountability that lets the link stand in for the domains
- *   plugin's 72-hour paid-invoice gate, once (Zach, 2026-10-19). A staff
- *   member met the owner and is named on the `billing.bundle-link-minted`
- *   audit row; the link is for one workspace, lives 24 hours and is spent by
- *   the first purchase it pre-clears. The plugin asks through
- *   `core.purchase-gate-preclearance` and never reads this collection.
+ * Links minted before AGL-4313 also stood in for the domains plugin's
+ * 72-hour paid-invoice gate, once (`preclearsDomainGate`, `usedAt`). That
+ * gate is gone, so nothing reads or spends them that way any more; a link a
+ * purchase spent back then (`usedAt` set) still reads as no longer live.
  *
  * Documents live in the top-level `bundleLinks` collection, keyed by an
  * unguessable id and carrying the workspace. Only the Admin SDK reads or
@@ -69,17 +69,13 @@ import {
   ORG_BILLING_DOC_ID,
   ORG_BILLING_SUBCOLLECTION,
 } from '@aglyn/aglyn/app-utils/org-billing-doc'
-import type {
-  PurchaseGatePreclearance,
-  PurchaseGatePreclearanceInput,
-} from '@aglyn/aglyn/plugin-manager/purchase-gate-preclearance'
 import { FieldValue } from 'firebase-admin/firestore'
 import { setAdminAudit } from './admin-audit-write'
 import firebaseAdmin from './firebase-admin'
 
 export const BUNDLE_LINKS_COLLECTION = 'bundleLinks'
 
-/** How long a link pre-clears, from its minting. */
+/** How long a link's domain line lives, from its minting. */
 export const BUNDLE_LINK_TTL_MS = 24 * 60 * 60 * 1000
 
 /** The query param that names the record, on a link that carries a domain. */
@@ -115,12 +111,13 @@ export interface BundleLinkDoc {
   workspaceId: string
   createdAt: number
   expiresAt: number
-  /** When a purchase spent the link's preclearance; null until then. */
+  /**
+   * When a purchase spent the link's payment-gate preclearance, on a link
+   * minted before AGL-4313; null on every link minted since.
+   */
   usedAt: number | null
-  /** Which gate the purchase that spent it waived. */
+  /** Which gate the purchase that spent it waived (pre-AGL-4313 links). */
   usedFor?: string
-  /** A staff-minted link stands in for the domains plugin's invoice-age gate, once. */
-  preclearsDomainGate: true
   intent: {
     plan: OrgPlan
     addons?: BundleAddons
@@ -278,7 +275,6 @@ export async function mintBundleLink(options: MintBundleLinkOptions): Promise<Mi
     createdAt: now,
     expiresAt: now + BUNDLE_LINK_TTL_MS,
     usedAt: null,
-    preclearsDomainGate: true,
     intent,
     ...(domain ? { domain } : {}),
     ...(buildFee ? { buildFee } : {}),
@@ -296,7 +292,6 @@ export async function mintBundleLink(options: MintBundleLinkOptions): Promise<Mi
       domain,
       buildFee,
       expiresAt: doc.expiresAt,
-      preclearsDomainGate: true,
     },
     at: FieldValue.serverTimestamp(),
   })
@@ -317,65 +312,14 @@ export async function mintBundleLink(options: MintBundleLinkOptions): Promise<Mi
   }
 }
 
-/** Whether a stored link still pre-clears: unused, unexpired, and flagged. */
+/** Whether a stored link's domain line still shows: unspent and unexpired. */
 export function bundleLinkIsLive(doc: Partial<BundleLinkDoc> | undefined, now: number): boolean {
   return (
     !!doc &&
-    doc.preclearsDomainGate === true &&
     (doc.usedAt === null || doc.usedAt === undefined) &&
     typeof doc.expiresAt === 'number' &&
     doc.expiresAt > now
   )
-}
-
-/**
- * The workspace's live link, or null. Read by the workspace alone (a
- * single-field equality, no composite index) and narrowed here: a workspace
- * holds a handful of links at most, each gone in a day.
- */
-async function liveLinkFor(orgId: string, now: number): Promise<{ id: string } | null> {
-  const snapshot = await firestore()
-    .collection(BUNDLE_LINKS_COLLECTION)
-    .where('workspaceId', '==', orgId)
-    .limit(50)
-    .get()
-  const live = snapshot.docs
-    .filter((doc) => bundleLinkIsLive(doc.data() as Partial<BundleLinkDoc>, now))
-    .sort((a, b) => Number(b.get('createdAt') ?? 0) - Number(a.get('createdAt') ?? 0))
-  return live[0] ? { id: live[0].id } : null
-}
-
-/**
- * The bundle links' answer to `core.purchase-gate-preclearance`.
- *
- * `check` reads only. `consume` marks the link used in a transaction that
- * writes only when nothing has, so two purchases racing on one link spend it
- * once: the second reads `usedAt` set and answers false.
- */
-export function bundleLinkPreclearance(options: { now?: () => number } = {}): PurchaseGatePreclearance {
-  const clock = options.now ?? (() => Date.now())
-  return {
-    async check(input: PurchaseGatePreclearanceInput) {
-      const orgId = String(input?.orgId ?? '').trim()
-      if (!orgId || input?.gate !== 'domain-payment-history') return null
-      const live = await liveLinkFor(orgId, clock())
-      return live ? { preclearanceId: live.id } : null
-    },
-    async consume(preclearanceId: string) {
-      const id = String(preclearanceId ?? '').trim()
-      if (!id || id.includes('/')) return false
-      const db = firestore()
-      const ref = db.collection(BUNDLE_LINKS_COLLECTION).doc(id)
-      return db.runTransaction(async (tx) => {
-        const snapshot = await tx.get(ref)
-        if (!snapshot.exists) return false
-        const now = clock()
-        if (!bundleLinkIsLive(snapshot.data() as Partial<BundleLinkDoc>, now)) return false
-        tx.update(ref, { usedAt: now, usedFor: 'domain-payment-history' })
-        return true
-      })
-    },
-  }
 }
 
 /** A link's build fee as Billing shows it, while it is still due (AGL-4244). */

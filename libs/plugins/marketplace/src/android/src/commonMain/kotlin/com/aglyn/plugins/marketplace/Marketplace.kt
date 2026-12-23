@@ -208,18 +208,23 @@ fun ratingLabel(listing: ListingRow): String =
 /** One of the three browse orders (`BROWSE_SORTS`). */
 enum class BrowseSort(val key: String, val label: String) { NEWEST("newest", "Newest"), INSTALLED("installed", "Most installed"), RATED("rated", "Highest rated") }
 
-fun browseRequest(viewerOrgId: String?, category: String?, search: String, sort: BrowseSort): ListQueryRequest = ListQueryRequest(
-  base = browseBase(viewerOrgId),
+fun browseRequest(viewerOrgId: String?, category: String?, search: String, sort: BrowseSort, publisherId: String? = null): ListQueryRequest = ListQueryRequest(
+  base = browseBase(viewerOrgId, publisherId),
   clauses = listOfNotNull(category?.let { ListFilterRequest("category", "equals", it) }),
   search = search.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.ifEmpty { null },
   sort = Contracts.browseSorts[sort.key],
 )
 
-fun browseQuery(viewerOrgId: String?, category: String?, search: String, sort: BrowseSort, after: List<Any?>? = null) =
-  planListQuery(Contracts.marketplaceBrowseQuery, browseRequest(viewerOrgId, category, search, sort)).toFirestoreQuery(LISTINGS, BROWSE_PAGE_SIZE, after)
+fun browseQuery(viewerOrgId: String?, category: String?, search: String, sort: BrowseSort, after: List<Any?>? = null, publisherId: String? = null) =
+  planListQuery(Contracts.marketplaceBrowseQuery, browseRequest(viewerOrgId, category, search, sort, publisherId)).toFirestoreQuery(LISTINGS, BROWSE_PAGE_SIZE, after)
 
-/** Browse's shelf, a page at a time. */
-class BrowseModel(private val viewerOrgId: String?, private val firestore: FirestoreReader, private val scope: CoroutineScope) {
+/** Browse's shelf, a page at a time; on a publisher's page ([publisherId]), only what they have shared. */
+class BrowseModel(
+  private val viewerOrgId: String?,
+  private val firestore: FirestoreReader,
+  private val scope: CoroutineScope,
+  private val publisherId: String? = null,
+) {
   var search by mutableStateOf("")
     private set
   var category by mutableStateOf<String?>(null)
@@ -247,7 +252,7 @@ class BrowseModel(private val viewerOrgId: String?, private val firestore: Fires
       if (debounce) delay(300)
       if (!keep) rows = Load.Loading
       rows = try {
-        val page = firestore.page(browseQuery(viewerOrgId, category, search, sort))
+        val page = firestore.page(browseQuery(viewerOrgId, category, search, sort, publisherId = publisherId))
         cursor = page.nextCursor
         hasMore = page.nextCursor != null
         Load.Ready(page.docs.map(ListingRow::from))
@@ -266,7 +271,7 @@ class BrowseModel(private val viewerOrgId: String?, private val firestore: Fires
     val shown = (rows as? Load.Ready)?.value ?: return
     if (job?.isActive == true) return
     job = scope.launch {
-      runCatching { firestore.page(browseQuery(viewerOrgId, category, search, sort, after)) }.onSuccess { page ->
+      runCatching { firestore.page(browseQuery(viewerOrgId, category, search, sort, after, publisherId)) }.onSuccess { page ->
         cursor = page.nextCursor
         hasMore = page.nextCursor != null
         rows = Load.Ready(shown + page.docs.map(ListingRow::from).filter { row -> shown.none { it.id == row.id } })
@@ -457,3 +462,46 @@ fun licencesQuery(orgId: String) = planListQuery(
 /** A listing category as a person reads it: `seo` is "SEO", the rest start with a capital. */
 fun listingCategoryLabel(category: String): String =
   if (category.equals("seo", ignoreCase = true)) "SEO" else category.replace('-', ' ').replaceFirstChar { it.uppercase() }
+
+/* ---- A publisher's page (AGL-4305) ---- */
+
+/** A publisher's page (`/marketplace/publisher/{handle}`). */
+const val MARKETPLACE_PUBLISHER_SCREEN = "marketplace.publisher"
+
+/** One of a publisher's links, as the console's profile card draws it. */
+data class PublisherLink(val key: String, val label: String, val url: String)
+
+/** A publisher's profile as their page reads it (`PublisherProfilePage`): name, handle, bio, logo and links. */
+data class PublisherProfile(
+  val id: String,
+  val handle: String?,
+  val displayName: String?,
+  val bio: String?,
+  val avatarUrl: String?,
+  /** Website, Support, GitHub, X and LinkedIn, in that order, each only when it is an https address under 500 characters. */
+  val links: List<PublisherLink>,
+  /** The support address, only when it reads as an email address. */
+  val supportEmail: String?,
+) {
+  /** The page's heading: their name, else `@handle`, else "Publisher". */
+  val title: String get() = displayName ?: handle?.let { "@$it" } ?: "Publisher"
+
+  companion object {
+    private val EMAIL = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+
+    fun from(id: String, data: Map<String, Any?>): PublisherProfile {
+      fun text(key: String) = (data[key] as? String)?.ifEmpty { null }
+      fun safe(key: String) = (data[key] as? String)?.takeIf { it.length <= 500 && it.lowercase().startsWith("https://") }
+      return PublisherProfile(
+        id = id,
+        handle = text("handle"),
+        displayName = text("displayName"),
+        bio = text("bio"),
+        avatarUrl = (data["avatarUrl"] as? String)?.takeIf { it.length <= 500 },
+        links = listOf("website" to "Website", "supportUrl" to "Support", "githubUrl" to "GitHub", "xUrl" to "X", "linkedinUrl" to "LinkedIn")
+          .mapNotNull { (key, label) -> safe(key)?.let { PublisherLink(key, label, it) } },
+        supportEmail = (data["supportEmail"] as? String)?.takeIf { EMAIL.matches(it) },
+      )
+    }
+  }
+}

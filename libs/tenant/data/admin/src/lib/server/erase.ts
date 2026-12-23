@@ -197,6 +197,49 @@ async function eraseHostNotifications(hostId: string): Promise<number> {
 }
 
 /**
+ * Every in-app notification about the WORKSPACE, in every inbox (AGL-4336).
+ *
+ * The workspace twin of {@link eraseHostNotifications}. A workspace notice —
+ * "Invited … to <workspace>", "… took over <workspace>" — names it in `orgId`
+ * and links into it (`/{slug}/team`), and carries no `hostId`, so the site
+ * sweep never sees it and the inbox outlives the workspace with a link to a
+ * 404. The 2026-12-21 orphan audit found two, both for a workspace
+ * `run-erasures` had erased. A collection-group query for the same reason as
+ * the site's: the handoff notice lands in a former owner's inbox, and a
+ * former member is on no roster this erasure can walk.
+ *
+ * Needs the `notifications.orgId` COLLECTION_GROUP override in
+ * `cloud/firebase-firestore.indexes.json`. `null` when the query could not
+ * run (that index missing), so an audit row never reads "none found" for a
+ * sweep that never looked.
+ */
+async function eraseOrgNotifications(
+  orgId: string,
+  dryRun = false,
+): Promise<number | null> {
+  if (!orgId) return 0
+  try {
+    const firestore = firebaseAdmin.app().firestore()
+    const rows = await firestore
+      .collectionGroup('notifications')
+      .where('orgId', '==', orgId)
+      .get()
+    if (dryRun) return rows.size
+    for (let index = 0; index < rows.docs.length; index += 400) {
+      const batch = firestore.batch()
+      for (const doc of rows.docs.slice(index, index + 400)) {
+        batch.delete(doc.ref)
+      }
+      await batch.commit()
+    }
+    return rows.size
+  } catch (error) {
+    console.error(`eraseOrg: notification cleanup failed for ${orgId}`, error)
+    return null
+  }
+}
+
+/**
  * Destroy the org documents that belong to the site (AGL-3273).
  *
  * Some plugin storage is the organization's and names the site each document
@@ -1306,6 +1349,12 @@ export interface EraseOrgResult {
    */
   hostMemberships?: number | null
   /**
+   * In-app notifications naming the workspace, taken from every inbox
+   * (AGL-4336). `null` means the sweep could not run, as for
+   * `hostMemberships`.
+   */
+  notifications?: number | null
+  /**
    * Support threads destroyed, each with its `messages` subtree (AGL-1971) —
    * the highest-PII-density collection outside the org path.
    */
@@ -1678,6 +1727,9 @@ export async function eraseOrg(
     // membership it would start from is already gone. Collection-group —
     // see the note on the function, and the index it owes.
     progress.hostMemberships = await eraseOrgHostMemberships(orgId, dryRun)
+    // The workspace's own notices in every inbox (AGL-4336). Each site's
+    // went with its `eraseHost` above; these name only the workspace.
+    progress.notifications = await eraseOrgNotifications(orgId, dryRun)
 
     // The org subtree, then every slug reservation it has ever held — the
     // current one and each rename tombstone (AGL-1448), with the matching

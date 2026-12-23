@@ -114,6 +114,15 @@ export const WAIVERS_CONTACT_SOURCE_DECLARATION = {
 } as const
 
 /**
+ * The capture doors this plugin hands the native apps' contracts
+ * (`NATIVE_CONTACT_SOURCE_LABELS`, AGL-4305), so a signer's source reads
+ * "Waiver signed" there too, not `waiver`.
+ */
+export const NATIVE_CONTACT_SOURCES = [
+  { source: WAIVERS_CONTACT_SOURCE_DECLARATION.source, label: WAIVERS_CONTACT_SOURCE_DECLARATION.label },
+] as const
+
+/**
  * The register's check-in zone this plugin fills (AGL-4043 hosts it in the
  * commerce plugin), named by id only: a plugin never imports another.
  */

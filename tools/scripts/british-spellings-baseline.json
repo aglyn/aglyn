@@ -17,5 +17,6 @@
   "libs/plugins/marketplace/src/lib/components/marketplace-hub.component.tsx": 2,
   "libs/plugins/marketplace/src/lib/components/plugin-review-detail.component.tsx": 1,
   "libs/plugins/marketplace/src/lib/model/marketplace-section-ids.ts": 1,
-  "libs/plugins/marketplace/src/lib/model/plugin-review-checklist.ts": 1
+  "libs/plugins/marketplace/src/lib/model/plugin-review-checklist.ts": 1,
+  "libs/plugins/marketplace/src/lib/native-nav.ts": 2
 }

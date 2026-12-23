@@ -72,10 +72,12 @@ jest.mock('../utils/realm-plugin-host.client', () => ({
   realmRegistry: {},
 }))
 
+import { renderHook } from '@testing-library/react'
 import {
   loadOrgRealmPlugins,
   prefetchOrgRealmInstalls,
   resetOrgRealmInstallsForTests,
+  useLoadedRealmPluginIds,
 } from '../utils/realm-plugins.client'
 
 /** Fills one console zone and draws nothing on the shell. */
@@ -267,5 +269,18 @@ describe('the shell prefetches the install list (AGL-3660)', () => {
     prefetchOrgRealmInstalls(MOCK_ORG_ID, MOCK_USER)
 
     expect(mockFetches).toBe(0)
+  })
+})
+
+describe('a loaded install is on the workspace’s plugin set under every id it answers to (AGL-4291)', () => {
+  it('lists the identity, manifest id and listing id of what loaded, for that workspace only', async () => {
+    mockInstalls = [{ ...SITE_INSTALL, identity: 'aglyn.calculator', contributes: { console: { shell: true } } }, ZONE_INSTALL]
+
+    await load({ at: 'shell' })
+
+    const { result } = renderHook(() => useLoadedRealmPluginIds(MOCK_ORG_ID))
+    expect([...result.current].sort()).toEqual(['aglyn.calculator', 'calculator', 'listing-calc'])
+    expect(renderHook(() => useLoadedRealmPluginIds('org-2')).result.current).toEqual([])
+    expect(renderHook(() => useLoadedRealmPluginIds(null)).result.current).toEqual([])
   })
 })

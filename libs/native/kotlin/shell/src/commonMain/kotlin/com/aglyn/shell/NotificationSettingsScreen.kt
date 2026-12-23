@@ -56,7 +56,14 @@ import com.aglyn.core.FirestoreQuery
 import com.aglyn.core.Live
 import com.aglyn.core.NOTIFICATION_SETTINGS_FIELD
 import com.aglyn.core.NoPush
+import com.aglyn.core.DigestSendTime
+import com.aglyn.core.digestHourLabel
+import com.aglyn.core.digestSendLabel
+import com.aglyn.core.digestSendTime
+import com.aglyn.core.digestSendTimeWrite
 import com.aglyn.core.digestWrite
+import com.aglyn.core.nextDigestSendMs
+import com.aglyn.core.nowMillis
 import com.aglyn.core.legacyNotificationPrefsOf
 import com.aglyn.core.notificationAnswerWrite
 import com.aglyn.core.notificationTypeResetWrite
@@ -70,6 +77,8 @@ import com.aglyn.ui.EmptyState
 import com.aglyn.ui.EmptyTone
 import com.aglyn.ui.NoticeBanner
 import com.aglyn.ui.SectionCard
+import com.aglyn.ui.SelectField
+import com.aglyn.ui.SelectOption
 import com.aglyn.ui.SkeletonList
 import com.aglyn.ui.StatusTone
 import com.aglyn.ui.SwitchRow
@@ -212,6 +221,13 @@ internal fun NotificationSettingsScreen(
           onAnswer = { s, key, types, channel, value ->
             write(answerKey(s, key, types, channel), value, notificationAnswerWrite(settings, s, key, types, channel, value))
           },
+        )
+
+        val stored = digestSendTime(data, catalog.digestSchedule)
+        SendTimeCard(
+          catalog = catalog,
+          time = (pending["schedule"] as? DigestSendTime) ?: stored,
+          onChange = { time -> write("schedule", time, digestSendTimeWrite(catalog.digestSchedule, time)) },
         )
 
         DigestsCard(
@@ -474,6 +490,43 @@ private fun TriStateRow(label: String, tag: String, value: Boolean?, onChange: (
       selected = triKey(value),
       onSelect = { onChange(triValue(it)) },
       modifier = Modifier.weight(1f).testTag("tri-$tag"),
+    )
+  }
+}
+
+/**
+ * "Send my daily emails and notifications at" (AGL-4308): the hour and the
+ * zone every daily and weekly digest, email and push, goes out at. The same
+ * `users/{uid}.digestSchedule` the console's and the iOS app's settings write.
+ */
+@Composable
+private fun SendTimeCard(catalog: NotificationCatalog, time: DigestSendTime, onChange: (DigestSendTime) -> Unit) {
+  val spec = catalog.digestSchedule
+  val zones = remember(time.timeZone) {
+    val choices = Contracts.timeZoneChoices
+    if (time.timeZone in choices) choices else listOf(time.timeZone) + choices
+  }
+  val next = remember(time) { digestSendLabel(nextDigestSendMs(nowMillis(), time), time.timeZone) }
+  SectionCard(spec.label, Modifier.fillMaxWidth().testTag("notification-send-time")) {
+    SelectField(
+      label = "Time",
+      options = (0..23).map { SelectOption(it.toString(), digestHourLabel(it)) },
+      selected = time.hour.toString(),
+      onSelect = { value -> value?.toIntOrNull()?.let { onChange(time.copy(hour = it)) } },
+      modifier = Modifier.fillMaxWidth().testTag("digest-schedule-hour"),
+    )
+    SelectField(
+      label = "Time zone",
+      options = zones.map { SelectOption(it, it.replace('_', ' ')) },
+      selected = time.timeZone,
+      onSelect = { value -> value?.let { onChange(time.copy(timeZone = it)) } },
+      modifier = Modifier.fillMaxWidth().testTag("digest-schedule-zone"),
+    )
+    Text(
+      "${spec.description} Next: $next.",
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.testTag("digest-schedule-next"),
     )
   }
 }

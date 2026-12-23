@@ -21,6 +21,7 @@
 import {
   ADVERTISING_EVENTS_ATTRIBUTE,
   ADVERTISING_TAG_ATTRIBUTE,
+  PLATFORM_ADVERTISING_EVENTS_ATTRIBUTE,
   advertisingEventId,
   merchantAdvertisingTagsResident,
   sendAdvertisingEvent,
@@ -129,6 +130,87 @@ describe('sendAdvertisingEvent', () => {
       'AddToCart',
       expect.objectContaining({ content_ids: ['prod-1'] }),
       expect.objectContaining({ eventID: expect.stringMatching(/^add_to_cart\./) }),
+    )
+  })
+})
+
+/**
+ * Aglyn's OWN tags (AGL-4307): our Meta pixel, marked by the gate with the
+ * third mark, hears Aglyn's sign-ups and leads and nothing else, with no
+ * parameters at all.
+ */
+function mountOurs(vendor: string): void {
+  const script = document.createElement('script')
+  script.setAttribute(ADVERTISING_TAG_ATTRIBUTE, vendor)
+  script.setAttribute(PLATFORM_ADVERTISING_EVENTS_ATTRIBUTE, '1')
+  document.head.appendChild(script)
+}
+
+describe("Aglyn's own pixel (AGL-4307)", () => {
+  it('a sign-up reaches our pixel as CompleteRegistration, with no parameters', () => {
+    mountOurs('meta')
+    const scope = window as unknown as Scope
+    expect(
+      sendAdvertisingEvent('sign_up', { method: 'password', utm_source: 'meta', utm_campaign: 'rt-demo' }),
+    ).toEqual(['meta'])
+    expect(scope.fbq).toHaveBeenCalledTimes(1)
+    expect(scope.fbq).toHaveBeenCalledWith(
+      'track',
+      'CompleteRegistration',
+      {},
+      { eventID: expect.stringMatching(/^sign_up\./) },
+    )
+  })
+
+  it('a lead reaches our pixel as Lead under the id its form minted, with no parameters', () => {
+    mountOurs('meta')
+    expect(
+      sendAdvertisingEvent('generate_lead', { form_name: 'Contact', form_location: '/contact' }, { eventId: 'lead.abc' }),
+    ).toEqual(['meta'])
+    expect((window as unknown as Scope).fbq).toHaveBeenCalledWith('track', 'Lead', {}, { eventID: 'lead.abc' })
+  })
+
+  it('reaches NOTHING when our pixel is not mounted — the visitor did not grant', () => {
+    expect(sendAdvertisingEvent('sign_up', { method: 'password' })).toEqual([])
+    expect(sendAdvertisingEvent('generate_lead', { form_name: 'Contact' })).toEqual([])
+    expect((window as unknown as Scope).fbq).not.toHaveBeenCalled()
+  })
+
+  it('reaches nothing on a tag of ours that carries only the first mark', () => {
+    mount('meta', false)
+    expect(sendAdvertisingEvent('sign_up', { method: 'password' })).toEqual([])
+    expect((window as unknown as Scope).fbq).not.toHaveBeenCalled()
+  })
+
+  it('our pixel hears only those two: no purchase, cart or product view', () => {
+    mountOurs('meta')
+    expect(sendAdvertisingEvent('purchase', purchase)).toEqual([])
+    expect(sendAdvertisingEvent('add_to_cart', { currency: 'USD', value: 5, items: [] })).toEqual([])
+    expect(sendAdvertisingEvent('view_item', { items: [{ item_id: 'prod-1' }] })).toEqual([])
+    expect(sendAdvertisingEvent('login', { method: 'password' })).toEqual([])
+    expect((window as unknown as Scope).fbq).not.toHaveBeenCalled()
+  })
+
+  it('a site owner’s pixel still never hears a sign-up — merchant sites are unchanged', () => {
+    mount('meta')
+    expect(sendAdvertisingEvent('sign_up', { method: 'password' })).toEqual([])
+    expect((window as unknown as Scope).fbq).not.toHaveBeenCalled()
+    expect(merchantAdvertisingTagsResident()).toBe(true)
+  })
+
+  it('our marked pixel is not mistaken for a site owner’s', () => {
+    mountOurs('meta')
+    expect(merchantAdvertisingTagsResident()).toBe(false)
+  })
+
+  it('trackEvent delivers a sign-up to our pixel and drops its parameters', () => {
+    mountOurs('meta')
+    trackEvent('sign_up', { method: 'google_popup' })
+    expect((window as unknown as Scope).fbq).toHaveBeenCalledWith(
+      'track',
+      'CompleteRegistration',
+      {},
+      expect.objectContaining({ eventID: expect.stringMatching(/^sign_up\./) }),
     )
   })
 })

@@ -15,13 +15,16 @@ class RegisterTest {
         "workflows.staffSiteAutomations", "workflows.staffOrgAutomations", "workflows.staffAutomation",
       ),
       "quickActions" to listOf("workflows.open"),
-      "deepLinks" to listOf("workflows.page"),
+      "deepLinks" to listOf("workflows.page", "workflows.section-page"),
     )
     val result = registry.load(listOf(NativePluginManifestEntry("workflows", declared, ::registerWorkflowsNative)))
     assertEquals(listOf("workflows"), result.loaded, result.failed.toString())
     assertEquals(false, registry.screen(AUTOMATION_SCREEN)!!.requiresSite)
     assertEquals(true, registry.screen(WORKFLOW_SCREEN)!!.requiresSite)
-    assertEquals("/automation", registry.deepLinks().single().path)
+    assertEquals(
+      listOf("/automation", "/automation/:section(automations|workflows|actions|webhooks)"),
+      registry.deepLinks().map { it.path },
+    )
   }
 
   /** The staff pages' read-only Automations cards (AGL-3379): the staff site's and the staff organization's zones. */

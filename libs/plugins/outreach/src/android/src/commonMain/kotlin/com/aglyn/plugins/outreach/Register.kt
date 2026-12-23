@@ -17,8 +17,13 @@ fun registerOutreachNative(r: NativePluginRegistrar) {
       OutreachHubScreen(context, section, params["sequence"] ?: params["id"])
     }
   }
+  // One person in a sequence, as a link to `/outreach/sequences/{id}/enrollments/{eid}` opens it (AGL-4305).
+  r.screen(OUTREACH_ENROLLMENT_SCREEN, title = "Enrollment", requiresSite = false, icon = "person") { context, params ->
+    OutreachEnrollmentScreen(context, params["sequence"].orEmpty(), params["enrollment"].orEmpty())
+  }
+  // "Reply in thread from <mailbox>" in a contact's or a lead's header, as the console's `crmRecordEmailActions` zone has it.
+  r.widget("outreach.record-reply", title = "Reply in thread", order = 10, slot = CRM_RECORD_EMAIL_ACTIONS_ZONE) { context -> OutreachRecordReplyWidget(context) }
   r.widget("outreach.glance", title = "Sequences", order = 76, size = WidgetSize.HALF) { context -> OutreachGlanceWidget(context) }
-  r.deepLink("outreach.page", path = "/outreach", screen = OUTREACH_SEQUENCES_SCREEN)
-  for (section in OutreachSection.entries) r.deepLink("outreach.${section.key}-page", path = "/outreach/${section.key}", screen = section.screen)
-  r.deepLink("outreach.sequence-page", path = "/outreach/sequences/:sequence", screen = OUTREACH_SEQUENCES_SCREEN)
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 }

@@ -5123,6 +5123,16 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
         numbered: {
           type: 'boolean',
         },
+        pictureFit: {
+          type: 'string',
+          enum: ['cover', 'contain'],
+        },
+        showPrices: {
+          type: 'boolean',
+        },
+        groupByFirstWord: {
+          type: 'boolean',
+        },
       },
       required: [],
       additionalProperties: false,
@@ -5134,6 +5144,9 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
       style: 'select',
       only: 'text-field',
       numbered: 'switch',
+      pictureFit: 'select',
+      showPrices: 'switch',
+      groupByFirstWord: 'switch',
     },
     textLimits: {
       only: 200,

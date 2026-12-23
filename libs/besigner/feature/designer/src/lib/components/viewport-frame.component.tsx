@@ -80,6 +80,7 @@ import InlineMarkdownEditorComponent from './inline-markdown-editor.component'
 import InlineTextEditorComponent from './inline-text-editor.component'
 import TableEdgeControlsComponent from './table-edge-controls.component'
 import LayoutPartMenu, {
+  findComponentInstance,
   findLayoutPart,
   layoutPartMenu,
 } from './layout-part-menu.component'
@@ -351,6 +352,11 @@ const LayoutChromeLeaf = forwardRef<any, any>((props, ref) => {
 })
 LayoutChromeLeaf.displayName = 'LayoutChromeLeaf'
 
+/** How far a press may travel and still be a click, not a drag. */
+const INSTANCE_MENU_DRAG_SLOP_PX = 5
+/** How long an instance's menu waits for a second click (a double-click). */
+const INSTANCE_MENU_DELAY_MS = 280
+
 const SiteContainer = observer(
   forwardRef<any, SiteShadowDomProps>((props, ref) => {
     const { ...rest } = props
@@ -360,18 +366,71 @@ const SiteContainer = observer(
     // component does, and the listener below has to follow it there.
     const [paper, setPaper] = useState<HTMLElement | null>(null)
     useEffect(() => {
-      if (!paper || !chromeCanvas) return
+      if (!paper) return
+      // Where the last press began, so a drag that ends on the canvas is
+      // not read as a click on what it dropped onto. Capture phase: a leaf
+      // consumes its own presses before they bubble this far.
+      let pressAt: { x: number; y: number } | null = null
+      let instanceTimer: ReturnType<typeof setTimeout> | undefined
+      const cancelInstanceMenu = () => clearTimeout(instanceTimer)
+      const onPress = (event: PointerEvent) => {
+        cancelInstanceMenu()
+        pressAt = { x: event.clientX, y: event.clientY }
+      }
       // Native, like every canvas listener: React never sees an event from
       // inside the closed shadow root.
       const onClick = (event: MouseEvent) => {
         const part = findLayoutPart(event.target, chromeCanvas)
-        if (!part) return
-        // A link in the layout's nav would otherwise navigate the editor.
+        if (part) {
+          // A link in the layout's nav would otherwise navigate the editor.
+          event.preventDefault()
+          layoutPartMenu.open(part, { left: event.clientX, top: event.clientY })
+          return
+        }
+        // A reusable component instance: its own menu, once the click has
+        // selected it. Only a plain single click — a modifier click is a
+        // multi-select, a second click is the double-click that edits the
+        // instance's text, and a press that travelled was a drag.
+        if (
+          event.detail > 1 ||
+          event.shiftKey ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.altKey ||
+          Besigner.pick.isPicking() ||
+          (pressAt &&
+            Math.hypot(event.clientX - pressAt.x, event.clientY - pressAt.y) >
+              INSTANCE_MENU_DRAG_SLOP_PX)
+        ) {
+          return
+        }
+        const instanceId = findComponentInstance(
+          event.target,
+          canvas,
+          chromeCanvas,
+        )
+        if (!instanceId) return
         event.preventDefault()
-        layoutPartMenu.open(part, { left: event.clientX, top: event.clientY })
+        const at = { left: event.clientX, top: event.clientY }
+        cancelInstanceMenu()
+        // Held for a double-click's span, so the second click of one can
+        // still reach the instance's text edit with no menu in its way.
+        instanceTimer = setTimeout(() => {
+          const node = canvas.getNode(instanceId)
+          if (node && Besigner.focus.isNodeSelected(node)) {
+            layoutPartMenu.openInstance(instanceId, at)
+          }
+        }, INSTANCE_MENU_DELAY_MS)
       }
+      paper.addEventListener('pointerdown', onPress, true)
       paper.addEventListener('click', onClick)
-      return () => paper.removeEventListener('click', onClick)
+      paper.addEventListener('dblclick', cancelInstanceMenu)
+      return () => {
+        cancelInstanceMenu()
+        paper.removeEventListener('pointerdown', onPress, true)
+        paper.removeEventListener('click', onClick)
+        paper.removeEventListener('dblclick', cancelInstanceMenu)
+      }
     }, [paper, chromeCanvas])
     return (
       <SiteShadowDom

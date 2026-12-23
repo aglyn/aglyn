@@ -49,6 +49,18 @@
     "ai.job.output": "Created {target} with Aglyn AI",
     "ai.seo.applied": "Applied Aglyn AI search fixes to {target}"
   },
+  "AI_FREE_SITE_MAX_SECTIONS": 8,
+  "AI_FREE_SITE_WORST_CASE_CREDITS": {
+    "form": 29,
+    "layout": 23,
+    "listing": 1,
+    "look": 2,
+    "page": 43,
+    "plan": 5,
+    "post": 4,
+    "retry": 64,
+    "section": 4
+  },
   "AI_INSIGHT_CARD_COPY": {
     "action": "Ask a question",
     "site": "Ask a question about this site’s traffic, sales, bookings, automation runs and pipeline. Every answer shows the figures it is built from.",
@@ -92,6 +104,2107 @@
     14,
     30,
     90
+  ],
+  "AI_JOB_AUTO_CONFIRM_INPUT": "autoConfirm",
+  "AI_MEASURED_PAGE_SECTIONS": 5,
+  "AI_MEASURED_PAID_SITE_CREDITS": {
+    "email": {
+      "median": 49,
+      "p90": 51
+    },
+    "form": {
+      "median": 32,
+      "p90": 39
+    },
+    "layout": {
+      "median": 29,
+      "p90": 29
+    },
+    "page": {
+      "median": 27,
+      "p90": 47
+    },
+    "plan": {
+      "median": 81,
+      "p90": 86
+    },
+    "products": {
+      "median": 64,
+      "p90": 66
+    },
+    "theme": {
+      "median": 1,
+      "p90": 1
+    }
+  },
+  "AI_MEASURED_PASS_CREDITS": {
+    "median": 50,
+    "p90": 65
+  },
+  "AI_MEASURED_UNIT_CREDITS": {
+    "form": {
+      "median": 29,
+      "p90": 31
+    },
+    "layout": {
+      "median": 23,
+      "p90": 24
+    },
+    "page": {
+      "median": 28,
+      "p90": 38
+    },
+    "plan": {
+      "median": 4,
+      "p90": 70
+    },
+    "theme": {
+      "median": 1,
+      "p90": 2
+    }
+  },
+  "AI_SITE_DETAIL_MAX_CHARS": {
+    "country": 80,
+    "email": 254,
+    "founded": 4,
+    "hours": 600,
+    "languages": 120,
+    "phone": 32,
+    "postalCode": 20,
+    "priceRange": 100,
+    "region": 80,
+    "serviceArea": 400,
+    "social": 1200,
+    "street": 120,
+    "tagline": 120
+  },
+  "AI_SITE_FREE_PAGES_NOTE": "Paid plans can generate more pages.",
+  "AI_SITE_FREE_POSTS": 1,
+  "AI_SITE_INPUT_MAX_CHARS": 120,
+  "AI_SITE_KINDS": [
+    {
+      "blurb": "Say what you do, why choose you, and how to reach you",
+      "design": "Clear and confident: say plainly what the business does and for whom, draw what it offers as cards or a ruled list, and let a photo carry a section that describes the place or the work. Mix plain and soft bands with one brand band where the page most needs it. The first section opens beside a photo of the work or on a card over it: an eyebrow, a heading that says what the business does, one line and one or two buttons.",
+      "hints": [
+        "business",
+        "company",
+        "service",
+        "local",
+        "pet",
+        "dog",
+        "cleaning",
+        "customers"
+      ],
+      "icon": "briefcase",
+      "id": "business",
+      "keywords": [
+        "cleaning service",
+        "cleaning company",
+        "house cleaning",
+        "cleaner",
+        "janitorial",
+        "maid",
+        "groomer",
+        "grooming",
+        "dog walker",
+        "dog walking",
+        "pet sitter",
+        "pet sitting",
+        "dog trainer",
+        "dog training",
+        "staffing",
+        "print shop",
+        "printing",
+        "courier",
+        "laundromat",
+        "dry cleaner",
+        "tailor",
+        "alterations",
+        "car wash",
+        "detailing",
+        "small business"
+      ],
+      "label": "Business & services",
+      "look": {
+        "bases": [
+          "starter",
+          "material3",
+          "fluent",
+          "minimal",
+          "ant-design"
+        ],
+        "buttons": "rounded",
+        "chroma": "balanced",
+        "corners": [
+          "soft",
+          "round"
+        ],
+        "density": "regular",
+        "fonts": [
+          "jakarta",
+          "manrope",
+          "outfit",
+          "inter",
+          "bricolage",
+          "fraunces"
+        ],
+        "grounds": [
+          "white",
+          "cool",
+          "warm",
+          "tinted"
+        ],
+        "headerAligns": [
+          "start",
+          "start",
+          "center"
+        ],
+        "headingScale": 1,
+        "hues": [
+          [
+            0,
+            360
+          ]
+        ]
+      },
+      "pages": "Home, Services, About and Contact are typical; a pricing or booking page where the brief asks for one.",
+      "starter": "business"
+    },
+    {
+      "blurb": "Roofers, plumbers, towing, landscaping: bold, direct, built on trust",
+      "design": "Direct and high-contrast: a big promise and a call-to-action button in the first section, services as a tight grid, trust only as the brief gives it (licensed, insured, years, guarantees), and short, practical copy. Use a dark band and a brand band. The first section opens over a full-bleed photo of the work, or beside one: a short promise as the heading, one practical line and the quote button first.",
+      "hints": [
+        "repair",
+        "auto",
+        "garage",
+        "painting",
+        "painter",
+        "pool",
+        "moving",
+        "trade",
+        "trades",
+        "homeowner",
+        "pest",
+        "installation",
+        "emergency"
+      ],
+      "icon": "wrench",
+      "id": "trades",
+      "keywords": [
+        "roofer",
+        "roofing",
+        "plumber",
+        "plumbing",
+        "electrician",
+        "electrical",
+        "hvac",
+        "heating and cooling",
+        "towing",
+        "tow truck",
+        "roadside assistance",
+        "landscaping",
+        "landscaper",
+        "lawn care",
+        "contractor",
+        "general contractor",
+        "construction",
+        "handyman",
+        "house painter",
+        "house painting",
+        "movers",
+        "moving company",
+        "exterminator",
+        "pest control",
+        "remodeling",
+        "renovation",
+        "mechanic",
+        "auto repair",
+        "auto body",
+        "locksmith",
+        "flooring",
+        "fencing",
+        "pool cleaning",
+        "pool service",
+        "welder",
+        "welding",
+        "carpenter",
+        "carpentry",
+        "masonry",
+        "concrete",
+        "drywall",
+        "gutter",
+        "siding",
+        "garage door",
+        "tree service",
+        "arborist",
+        "junk removal",
+        "septic",
+        "pressure washing",
+        "power washing",
+        "appliance repair"
+      ],
+      "label": "Home services & trades",
+      "look": {
+        "bases": [
+          "bootstrap",
+          "carbon",
+          "material-ui",
+          "fluent",
+          "starter"
+        ],
+        "buttons": "square",
+        "chroma": "vivid",
+        "corners": [
+          "sharp",
+          "soft"
+        ],
+        "density": "compact",
+        "fonts": [
+          "oswald",
+          "archivo",
+          "barlow",
+          "manrope"
+        ],
+        "grounds": [
+          "white",
+          "cool"
+        ],
+        "headerAligns": [
+          "start"
+        ],
+        "headingScale": 1.05,
+        "hues": [
+          [
+            4,
+            18
+          ],
+          [
+            20,
+            38
+          ],
+          [
+            42,
+            56
+          ],
+          [
+            128,
+            158
+          ],
+          [
+            195,
+            212
+          ],
+          [
+            214,
+            240
+          ]
+        ]
+      },
+      "pages": "Home, Services, About or Why us, and a Quote or Contact page with the form.",
+      "starter": "business"
+    },
+    {
+      "blurb": "Law firms, accountants, advisers: calm, established, credible",
+      "design": "Measured and credible: generous space, calm statements, practice areas with short plain explanations, and an unhurried tone with no hard sell. Prefer plain and soft bands, at most one dark band. The first section opens on a card over a photo of the office or the people, or as large type above a wide photo: a calm heading and one plain line.",
+      "hints": [
+        "firm",
+        "practice",
+        "clients",
+        "compliance"
+      ],
+      "icon": "scale",
+      "id": "professional",
+      "keywords": [
+        "law",
+        "law firm",
+        "lawyer",
+        "attorney",
+        "legal",
+        "paralegal",
+        "accountant",
+        "accounting",
+        "cpa",
+        "tax",
+        "bookkeeping",
+        "bookkeeper",
+        "financial",
+        "financial advisor",
+        "wealth management",
+        "advisor",
+        "adviser",
+        "advisory",
+        "consulting",
+        "consultant",
+        "insurance",
+        "notary",
+        "mediator",
+        "mediation",
+        "estate planning"
+      ],
+      "label": "Law, finance & consulting",
+      "look": {
+        "bases": [
+          "carbon",
+          "fluent",
+          "minimal",
+          "starter"
+        ],
+        "buttons": "rounded",
+        "chroma": "muted",
+        "corners": [
+          "sharp",
+          "soft"
+        ],
+        "density": "airy",
+        "fonts": [
+          "baskerville",
+          "merriweather",
+          "editorial",
+          "plex",
+          "lora"
+        ],
+        "grounds": [
+          "white",
+          "warm",
+          "cool"
+        ],
+        "headerAligns": [
+          "start",
+          "start",
+          "center"
+        ],
+        "headingScale": 0.95,
+        "hues": [
+          [
+            210,
+            250
+          ],
+          [
+            340,
+            360
+          ],
+          [
+            0,
+            15
+          ],
+          [
+            150,
+            175
+          ]
+        ]
+      },
+      "pages": "Home, Practice areas or Services, About or Our team, and Contact with a consultation form.",
+      "starter": "business"
+    },
+    {
+      "blurb": "Therapists, clinics, dentists, coaches: warm, reassuring, clear",
+      "design": "Reassuring and gentle: warm words that name who it helps, soft cards, answers in plain language, and a low-pressure tone in every call to action. Prefer soft bands, avoid dark ones. The first section opens with half the band a photo of a calm room, or as a centered heading above a wide photo: a gentle heading and one warm line.",
+      "hints": [
+        "health",
+        "healing",
+        "coach",
+        "coaching",
+        "patient",
+        "care",
+        "practice",
+        "mental",
+        "anxiety"
+      ],
+      "icon": "heart",
+      "id": "wellness",
+      "keywords": [
+        "therapist",
+        "therapy",
+        "counselor",
+        "counseling",
+        "counselling",
+        "psychologist",
+        "psychiatrist",
+        "psychotherapy",
+        "dentist",
+        "dental",
+        "orthodontist",
+        "clinic",
+        "doctor",
+        "physician",
+        "pediatrician",
+        "optometrist",
+        "chiropractor",
+        "chiropractic",
+        "massage",
+        "wellness",
+        "nutrition",
+        "nutritionist",
+        "dietitian",
+        "acupuncture",
+        "physio",
+        "physiotherapy",
+        "physical therapy",
+        "mental health",
+        "medical",
+        "vet",
+        "veterinary",
+        "veterinarian",
+        "animal hospital",
+        "midwife",
+        "doula",
+        "naturopath",
+        "life coach",
+        "health coach",
+        "wellness coach",
+        "home care",
+        "senior care"
+      ],
+      "label": "Health & wellness",
+      "look": {
+        "bases": [
+          "material3",
+          "cupertino",
+          "starter",
+          "fluent"
+        ],
+        "buttons": "pill",
+        "chroma": "muted",
+        "corners": [
+          "round",
+          "pill"
+        ],
+        "density": "airy",
+        "fonts": [
+          "lora",
+          "fraunces",
+          "quicksand",
+          "dmserif",
+          "nunito"
+        ],
+        "grounds": [
+          "warm",
+          "tinted",
+          "white"
+        ],
+        "headerAligns": [
+          "center",
+          "start"
+        ],
+        "headingScale": 1,
+        "hues": [
+          [
+            150,
+            200
+          ],
+          [
+            250,
+            290
+          ],
+          [
+            20,
+            40
+          ],
+          [
+            90,
+            130
+          ]
+        ]
+      },
+      "pages": "Home, Services or Approach, About, and Book or Contact with the form.",
+      "starter": "business"
+    },
+    {
+      "blurb": "Warm, photo-led pages for food, drink and a place to visit",
+      "design": "Photo-led and inviting: large images of the food and the room, the menu as lines rather than cards where it fits, and warm, sensory copy. Use images generously and a warm brand band. The first section opens with the name or the promise centered over a full-bleed photo of the room or the food, or beside one filling half the band: a few words, one line, the menu and visit buttons.",
+      "hints": [
+        "food",
+        "kitchen",
+        "bar",
+        "tea",
+        "truck",
+        "breakfast",
+        "lunch",
+        "dinner",
+        "dining",
+        "menu",
+        "drinks",
+        "meal",
+        "wine",
+        "beer"
+      ],
+      "icon": "utensils",
+      "id": "restaurant",
+      "keywords": [
+        "restaurant",
+        "cafe",
+        "coffee",
+        "coffee shop",
+        "coffee house",
+        "bakery",
+        "baker",
+        "pastry",
+        "cake",
+        "cupcake",
+        "bistro",
+        "diner",
+        "pizzeria",
+        "pizza",
+        "catering",
+        "caterer",
+        "brewery",
+        "winery",
+        "wine bar",
+        "distillery",
+        "taproom",
+        "food truck",
+        "deli",
+        "chef",
+        "personal chef",
+        "tavern",
+        "pub",
+        "eatery",
+        "tea room",
+        "tea house",
+        "ice cream",
+        "creamery",
+        "donut",
+        "bagel",
+        "taqueria",
+        "sushi",
+        "bbq",
+        "barbecue",
+        "ramen",
+        "cocktail",
+        "juice bar",
+        "brunch"
+      ],
+      "label": "Restaurant & café",
+      "look": {
+        "bases": [
+          "material3",
+          "starter",
+          "cupertino"
+        ],
+        "buttons": "rounded",
+        "chroma": "balanced",
+        "corners": [
+          "soft",
+          "round"
+        ],
+        "density": "regular",
+        "fonts": [
+          "fraunces",
+          "editorial",
+          "dmserif",
+          "garamond",
+          "bricolage"
+        ],
+        "grounds": [
+          "warm",
+          "tinted"
+        ],
+        "headerAligns": [
+          "center",
+          "center",
+          "start"
+        ],
+        "headingScale": 1.1,
+        "hues": [
+          [
+            0,
+            45
+          ],
+          [
+            80,
+            150
+          ],
+          [
+            330,
+            360
+          ]
+        ]
+      },
+      "pages": "Home, Menu, About or Our story, and Visit or Reserve with the form.",
+      "starter": "business"
+    },
+    {
+      "blurb": "Product-first pages for things you sell",
+      "design": "A storefront, like a designer shop theme: a hero that sells, its picture the product itself and its first button Shop all; the bestsellers, which the platform lists with their photos, prices and add to cart; the range by collection as picture tiles; the brand story beside a photo; why buy here as three or four short items each with an icon (shipping, small batch, returns, only as the brief gives them); the store's customer reviews, which the platform shows once shoppers leave them; and a newsletter sign-up. Keep copy short and let images lead; never draw the products themselves as cards of your own, and never a band of text alone. The first section opens beside two pictures of the products, or one: what the shop sells in a short heading and its Shop all button first.",
+      "hints": [
+        "store",
+        "shop",
+        "market",
+        "product",
+        "sell",
+        "selling",
+        "buy",
+        "order",
+        "brand",
+        "handmade",
+        "goods",
+        "gifts",
+        "collection",
+        "shipping"
+      ],
+      "icon": "bag",
+      "id": "store",
+      "keywords": [
+        "online store",
+        "online shop",
+        "web shop",
+        "boutique",
+        "ecommerce",
+        "e-commerce",
+        "merch",
+        "merchandise",
+        "jewelry",
+        "jewellery",
+        "clothing",
+        "apparel",
+        "candle",
+        "soap",
+        "etsy",
+        "gift shop",
+        "bookstore",
+        "bookshop",
+        "florist",
+        "flower shop",
+        "plant shop",
+        "retail",
+        "wholesale",
+        "subscription box",
+        "thrift",
+        "sneakers"
+      ],
+      "label": "Online store",
+      "look": {
+        "bases": [
+          "minimal",
+          "cupertino",
+          "material3"
+        ],
+        "buttons": "pill",
+        "chroma": "balanced",
+        "corners": [
+          "soft",
+          "sharp",
+          "round"
+        ],
+        "density": "regular",
+        "fonts": [
+          "inter",
+          "outfit",
+          "manrope",
+          "dmserif",
+          "syne"
+        ],
+        "grounds": [
+          "white",
+          "warm"
+        ],
+        "headerAligns": [
+          "start"
+        ],
+        "headingScale": 1,
+        "hues": [
+          [
+            0,
+            360
+          ]
+        ]
+      },
+      "pages": "Home as a storefront: a hero, then sections named \"Bestsellers\", \"Shop by collection\" (3 or 4 items), the story, why buy here (3 or 4 items) and \"Customer reviews\", in the order given above, with \"Newsletter sign-up\" last. Shop at /shop: a short title section, then \"Product grid\" second (the platform lists the real products there, with sort, filters, photos, prices and the cart). About, and Contact. Plan no checkout or cart page.",
+      "starter": "physical-shop"
+    },
+    {
+      "blurb": "Minimal, image-led pages that put the work first",
+      "design": "Minimal and image-led: a large, short statement as the title, the work as image cards with one-line captions, and very few words elsewhere. Mostly plain bands, lots of space, big type, one accent color. The first section opens as large type above a wide picture of the work, or beside two pieces: a short statement and a line about the work.",
+      "hints": [
+        "art",
+        "maker",
+        "work",
+        "gallery",
+        "painter",
+        "paintings",
+        "commissions",
+        "writer",
+        "engineer",
+        "projects"
+      ],
+      "icon": "grid",
+      "id": "portfolio",
+      "keywords": [
+        "portfolio",
+        "illustrator",
+        "illustration",
+        "artist",
+        "visual artist",
+        "architect",
+        "architecture",
+        "software engineer",
+        "developer",
+        "copywriter",
+        "animator",
+        "freelance",
+        "freelancer",
+        "ceramics",
+        "ceramicist",
+        "potter",
+        "pottery",
+        "sculptor",
+        "sculpture",
+        "woodworker",
+        "woodworking",
+        "printmaker",
+        "textile artist"
+      ],
+      "label": "Portfolio",
+      "look": {
+        "bases": [
+          "minimal",
+          "cupertino",
+          "carbon"
+        ],
+        "buttons": "square",
+        "chroma": "neutral",
+        "corners": [
+          "sharp",
+          "soft"
+        ],
+        "density": "airy",
+        "fonts": [
+          "inter",
+          "grotesk",
+          "syne",
+          "instrument"
+        ],
+        "grounds": [
+          "white",
+          "warm"
+        ],
+        "headerAligns": [
+          "start",
+          "center"
+        ],
+        "headingScale": 1.3,
+        "hues": [
+          [
+            0,
+            360
+          ]
+        ]
+      },
+      "pages": "Home with selected work, Work or Projects, About, and Contact.",
+      "starter": "portfolio"
+    },
+    {
+      "blurb": "Bold type and case studies for creative teams",
+      "design": "Confident and editorial: oversized statements, case studies as large image cards with the outcome in a line, services as a short list, and a bold dark band where the page needs weight. The first section opens as an oversized statement above a wide picture of the work, or over a full-bleed one: a statement of a few words and a line about what the studio does.",
+      "hints": [
+        "agency",
+        "design",
+        "designer",
+        "creative",
+        "studio",
+        "digital",
+        "web",
+        "video",
+        "production",
+        "brand",
+        "campaign",
+        "case studies"
+      ],
+      "icon": "sparkle",
+      "id": "studio",
+      "keywords": [
+        "design studio",
+        "creative studio",
+        "creative agency",
+        "design agency",
+        "marketing agency",
+        "digital agency",
+        "ad agency",
+        "branding agency",
+        "branding",
+        "brand identity",
+        "marketing",
+        "digital marketing",
+        "advertising",
+        "web design",
+        "web designer",
+        "web development",
+        "graphic design",
+        "graphic designer",
+        "motion design",
+        "video production",
+        "production company",
+        "animation",
+        "seo"
+      ],
+      "label": "Design studio & agency",
+      "look": {
+        "bases": [
+          "minimal",
+          "carbon",
+          "cupertino"
+        ],
+        "buttons": "pill",
+        "chroma": "neutral",
+        "corners": [
+          "sharp",
+          "soft"
+        ],
+        "density": "airy",
+        "fonts": [
+          "syne",
+          "grotesk",
+          "bricolage",
+          "inter"
+        ],
+        "grounds": [
+          "white",
+          "cool"
+        ],
+        "headerAligns": [
+          "start"
+        ],
+        "headingScale": 1.3,
+        "hues": [
+          [
+            0,
+            360
+          ]
+        ]
+      },
+      "pages": "Home, Work or Case studies, Services, About, and Contact or Start a project.",
+      "starter": "portfolio"
+    },
+    {
+      "blurb": "Galleries first, words second",
+      "design": "Gallery-first: full images, galleries as image cards by subject, few words, packages only as the brief gives them. Many images, mostly plain bands and one dark band. The first section opens as large type above a wide photo, or with the words centered over a full-bleed one: a few words, and the booking button.",
+      "hints": [
+        "photo",
+        "gallery",
+        "shoot",
+        "sessions",
+        "prints",
+        "camera"
+      ],
+      "icon": "camera",
+      "id": "photography",
+      "keywords": [
+        "photographer",
+        "photography",
+        "videographer",
+        "videography",
+        "wedding photographer",
+        "wedding photography",
+        "portrait",
+        "headshot",
+        "photo studio",
+        "photo booth"
+      ],
+      "label": "Photography",
+      "look": {
+        "bases": [
+          "minimal",
+          "cupertino",
+          "carbon"
+        ],
+        "buttons": "square",
+        "chroma": "neutral",
+        "corners": [
+          "sharp"
+        ],
+        "density": "airy",
+        "fonts": [
+          "instrument",
+          "garamond",
+          "inter",
+          "grotesk"
+        ],
+        "grounds": [
+          "white",
+          "warm"
+        ],
+        "headerAligns": [
+          "center",
+          "start"
+        ],
+        "headingScale": 1.2,
+        "hues": [
+          [
+            0,
+            360
+          ]
+        ]
+      },
+      "pages": "Home, Galleries or Portfolio, About, and Book or Contact with the form.",
+      "starter": "portfolio"
+    },
+    {
+      "blurb": "Reading-first pages with a calm serif voice",
+      "design": "Reading-first: a narrow, calm measure, writing as cards with a title and a one-line summary, topics as a list, and a quiet, personal voice. Mostly plain bands. The first section opens as a centered masthead above the lead picture, or as large type above a wide one: the blog's name or promise and one line about what it covers.",
+      "hints": [
+        "writing",
+        "stories",
+        "reading",
+        "readers",
+        "articles",
+        "posts",
+        "recipes",
+        "reviews",
+        "guides",
+        "tips",
+        "writer",
+        "episodes",
+        "listeners"
+      ],
+      "icon": "book",
+      "id": "blog",
+      "keywords": [
+        "blog",
+        "blogger",
+        "food blog",
+        "travel blog",
+        "journal",
+        "magazine",
+        "newsletter",
+        "podcast",
+        "podcaster",
+        "essays",
+        "author",
+        "novelist",
+        "poet",
+        "poetry",
+        "publication",
+        "zine",
+        "columnist",
+        "substack"
+      ],
+      "label": "Blog & writing",
+      "look": {
+        "bases": [
+          "minimal",
+          "starter",
+          "cupertino"
+        ],
+        "buttons": "rounded",
+        "chroma": "muted",
+        "corners": [
+          "sharp",
+          "soft"
+        ],
+        "density": "airy",
+        "fonts": [
+          "reading",
+          "editorial",
+          "instrument",
+          "lora"
+        ],
+        "grounds": [
+          "white",
+          "warm"
+        ],
+        "headerAligns": [
+          "center",
+          "center",
+          "start"
+        ],
+        "headingScale": 1.05,
+        "hues": [
+          [
+            0,
+            360
+          ]
+        ]
+      },
+      "pages": "Home, Articles presenting the writing as cards, About, and Subscribe or Contact. Posts themselves are added in Data as a collection, so plan the articles page as an introduction and a few featured cards.",
+      "starter": "business"
+    },
+    {
+      "blurb": "Dates, places and the details guests need",
+      "design": "Celebratory and clear: the name and what it is in big type, when and where only as the brief gives them, the schedule as steps, and the details guests ask about as an FAQ. One brand band. The first section opens beside two pictures of the day, or with its name centered over a full-bleed photo: the name, what it is, and the main action.",
+      "hints": [
+        "event",
+        "party",
+        "meetup",
+        "retreat",
+        "workshop",
+        "planner",
+        "rsvp",
+        "tickets",
+        "celebration",
+        "guests",
+        "schedule",
+        "concert",
+        "fundraiser"
+      ],
+      "icon": "calendar",
+      "id": "events",
+      "keywords": [
+        "wedding",
+        "conference",
+        "festival",
+        "gala",
+        "summit",
+        "event venue",
+        "wedding venue",
+        "venue",
+        "event planner",
+        "wedding planner",
+        "event planning",
+        "reunion",
+        "trade show",
+        "expo",
+        "hackathon",
+        "convention",
+        "birthday party",
+        "banquet",
+        "party rentals"
+      ],
+      "label": "Events & weddings",
+      "look": {
+        "bases": [
+          "material3",
+          "cupertino",
+          "starter"
+        ],
+        "buttons": "pill",
+        "chroma": "balanced",
+        "corners": [
+          "soft",
+          "round"
+        ],
+        "density": "regular",
+        "fonts": [
+          "garamond",
+          "editorial",
+          "dmserif",
+          "anton",
+          "syne"
+        ],
+        "grounds": [
+          "warm",
+          "tinted",
+          "white"
+        ],
+        "headerAligns": [
+          "center",
+          "center",
+          "start"
+        ],
+        "headingScale": 1.2,
+        "hues": [
+          [
+            320,
+            360
+          ],
+          [
+            0,
+            30
+          ],
+          [
+            250,
+            290
+          ],
+          [
+            140,
+            170
+          ],
+          [
+            40,
+            55
+          ]
+        ]
+      },
+      "pages": "Home, Schedule or Details, Travel or Venue where the brief names one, and RSVP or Register with the form.",
+      "starter": "landing"
+    },
+    {
+      "blurb": "Gyms, trainers and studios with energy",
+      "design": "High-energy: punchy headlines, strong buttons, classes or programs as cards and short, motivating copy. Use a dark band and a brand band. The first section opens with half the band a photo of training and a loud headline in the other, or over a full-bleed photo: a punchy heading, one line and the join button.",
+      "hints": [
+        "training",
+        "team",
+        "workout",
+        "coach",
+        "coaching",
+        "studio",
+        "members",
+        "race",
+        "game",
+        "tournament"
+      ],
+      "icon": "bolt",
+      "id": "fitness",
+      "keywords": [
+        "gym",
+        "fitness",
+        "personal trainer",
+        "personal training",
+        "trainer",
+        "crossfit",
+        "boxing",
+        "kickboxing",
+        "martial arts",
+        "martial",
+        "karate",
+        "judo",
+        "jiu jitsu",
+        "taekwondo",
+        "mma",
+        "pilates",
+        "bootcamp",
+        "boot camp",
+        "sports",
+        "sport",
+        "running",
+        "runner",
+        "marathon",
+        "triathlon",
+        "cycling",
+        "climbing",
+        "bouldering",
+        "dance",
+        "swim",
+        "swimming",
+        "soccer",
+        "football",
+        "basketball",
+        "baseball",
+        "softball",
+        "volleyball",
+        "tennis",
+        "pickleball",
+        "golf",
+        "hockey",
+        "rugby",
+        "lacrosse",
+        "wrestling",
+        "gymnastics",
+        "athletics",
+        "athlete",
+        "strength training",
+        "weightlifting",
+        "powerlifting",
+        "health club",
+        "league"
+      ],
+      "label": "Fitness & sports",
+      "look": {
+        "bases": [
+          "bootstrap",
+          "material-ui",
+          "carbon",
+          "material3"
+        ],
+        "buttons": "caps",
+        "chroma": "vivid",
+        "corners": [
+          "sharp",
+          "soft"
+        ],
+        "density": "compact",
+        "fonts": [
+          "barlow",
+          "anton",
+          "archivo",
+          "outfit"
+        ],
+        "grounds": [
+          "white",
+          "cool"
+        ],
+        "headerAligns": [
+          "start"
+        ],
+        "headingScale": 1.15,
+        "hues": [
+          [
+            0,
+            30
+          ],
+          [
+            90,
+            140
+          ],
+          [
+            180,
+            210
+          ],
+          [
+            270,
+            300
+          ]
+        ]
+      },
+      "pages": "Home, Classes or Programs, About or Coaches, and Join or Contact with the form.",
+      "starter": "business"
+    },
+    {
+      "blurb": "Calm, spacious pages for classes and retreats",
+      "design": "Calm and spacious: quiet headlines, classes as soft cards, gentle copy and lots of space. Soft bands, no dark band. The first section opens as a quiet centered heading above a wide photo of the space, or beside one: a calm heading and one gentle line.",
+      "hints": [
+        "retreat",
+        "spa",
+        "calm",
+        "studio",
+        "healing",
+        "stillness"
+      ],
+      "icon": "leaf",
+      "id": "yoga",
+      "keywords": [
+        "yoga",
+        "meditation",
+        "mindfulness",
+        "breathwork",
+        "reiki",
+        "sound bath",
+        "sound healing",
+        "tai chi",
+        "qigong"
+      ],
+      "label": "Yoga & mindfulness",
+      "look": {
+        "bases": [
+          "material3",
+          "cupertino",
+          "starter",
+          "fluent"
+        ],
+        "buttons": "pill",
+        "chroma": "muted",
+        "corners": [
+          "round",
+          "pill"
+        ],
+        "density": "airy",
+        "fonts": [
+          "garamond",
+          "lora",
+          "quicksand",
+          "instrument",
+          "fraunces"
+        ],
+        "grounds": [
+          "warm",
+          "tinted"
+        ],
+        "headerAligns": [
+          "center",
+          "center",
+          "start"
+        ],
+        "headingScale": 1.05,
+        "hues": [
+          [
+            20,
+            50
+          ],
+          [
+            80,
+            150
+          ],
+          [
+            260,
+            300
+          ],
+          [
+            170,
+            200
+          ]
+        ]
+      },
+      "pages": "Home, Classes or Schedule, About, and Book or Contact with the form.",
+      "starter": "business"
+    },
+    {
+      "blurb": "Salons, barbers, spas and studios with style",
+      "design": "Stylish and image-led: striking images, services as a menu or cards, the look and feel of the place in pictures, and booking made obvious. One brand band. The first section opens beside two pictures of the work and the place, or with half the band one: a stylish heading, one line and the booking button.",
+      "hints": [
+        "studio",
+        "glam",
+        "appointments",
+        "cosmetics"
+      ],
+      "icon": "scissors",
+      "id": "beauty",
+      "keywords": [
+        "salon",
+        "hair salon",
+        "hair",
+        "hairdresser",
+        "hairstylist",
+        "barber",
+        "barbershop",
+        "nails",
+        "nail salon",
+        "beauty",
+        "makeup",
+        "lashes",
+        "brows",
+        "esthetician",
+        "aesthetician",
+        "skincare",
+        "skin care",
+        "facial",
+        "waxing",
+        "tattoo",
+        "piercing",
+        "stylist",
+        "spa",
+        "day spa",
+        "med spa",
+        "blowout"
+      ],
+      "label": "Beauty & salon",
+      "look": {
+        "bases": [
+          "material3",
+          "cupertino",
+          "minimal"
+        ],
+        "buttons": "pill",
+        "chroma": "balanced",
+        "corners": [
+          "round",
+          "pill",
+          "sharp"
+        ],
+        "density": "regular",
+        "fonts": [
+          "garamond",
+          "dmserif",
+          "instrument",
+          "outfit",
+          "syne"
+        ],
+        "grounds": [
+          "warm",
+          "tinted",
+          "white"
+        ],
+        "headerAligns": [
+          "center",
+          "start"
+        ],
+        "headingScale": 1.1,
+        "hues": [
+          [
+            320,
+            360
+          ],
+          [
+            0,
+            25
+          ],
+          [
+            270,
+            300
+          ],
+          [
+            20,
+            45
+          ]
+        ]
+      },
+      "pages": "Home, Services, About or The team, and Book or Contact with the form.",
+      "starter": "business"
+    },
+    {
+      "blurb": "Agents, brokers and property: polished and local",
+      "design": "Polished and local: image-led sections, the areas served by name only as the brief gives them, listings only as image cards the owner fills in, and confident, local copy. One dark band. The first section opens on a card over a full-bleed photo of a home, or under a scrim over one: a confident local heading, one line and the main action.",
+      "hints": [
+        "homes",
+        "house",
+        "buyers",
+        "sellers",
+        "vacation",
+        "cabin",
+        "neighborhoods",
+        "investors"
+      ],
+      "icon": "home",
+      "id": "realestate",
+      "keywords": [
+        "real estate",
+        "realtor",
+        "realty",
+        "brokerage",
+        "broker",
+        "property",
+        "property management",
+        "rentals",
+        "apartment",
+        "mortgage",
+        "airbnb",
+        "vacation rental",
+        "short term rental",
+        "listings",
+        "condo",
+        "home builder",
+        "homebuilder"
+      ],
+      "label": "Real estate",
+      "look": {
+        "bases": [
+          "fluent",
+          "minimal",
+          "carbon"
+        ],
+        "buttons": "rounded",
+        "chroma": "muted",
+        "corners": [
+          "soft",
+          "sharp"
+        ],
+        "density": "regular",
+        "fonts": [
+          "dmserif",
+          "manrope",
+          "editorial",
+          "outfit"
+        ],
+        "grounds": [
+          "white",
+          "warm",
+          "cool"
+        ],
+        "headerAligns": [
+          "start",
+          "start",
+          "center"
+        ],
+        "headingScale": 1.05,
+        "hues": [
+          [
+            200,
+            240
+          ],
+          [
+            150,
+            180
+          ],
+          [
+            20,
+            45
+          ],
+          [
+            0,
+            360
+          ]
+        ]
+      },
+      "pages": "Home, Buy or Listings, Sell, About, and Contact with the form.",
+      "starter": "business"
+    },
+    {
+      "blurb": "Tutors, schools and courses, clear and encouraging",
+      "design": "Clear and encouraging: who it is for and the result they get in plain words, courses or subjects as cards, steps where something happens in order, and an FAQ where people have questions. The first section opens beside a photo of learning, or with a round photo of the teacher over the words: who it is for and the result, in a heading and one line.",
+      "hints": [
+        "classes",
+        "students",
+        "learn",
+        "kids",
+        "training",
+        "camp",
+        "workshop",
+        "beginners"
+      ],
+      "icon": "school",
+      "id": "education",
+      "keywords": [
+        "course",
+        "online course",
+        "school",
+        "tutoring",
+        "tutor",
+        "teacher",
+        "teaching",
+        "lessons",
+        "academy",
+        "education",
+        "educational",
+        "learning",
+        "daycare",
+        "day care",
+        "preschool",
+        "kindergarten",
+        "music lessons",
+        "piano lessons",
+        "driving school",
+        "driving lessons",
+        "language school",
+        "coding bootcamp",
+        "curriculum",
+        "homeschool",
+        "montessori",
+        "summer camp"
+      ],
+      "label": "Courses & education",
+      "look": {
+        "bases": [
+          "material3",
+          "ant-design",
+          "material-ui"
+        ],
+        "buttons": "rounded",
+        "chroma": "balanced",
+        "corners": [
+          "round",
+          "soft"
+        ],
+        "density": "regular",
+        "fonts": [
+          "nunito",
+          "outfit",
+          "jakarta",
+          "lora",
+          "manrope"
+        ],
+        "grounds": [
+          "white",
+          "tinted",
+          "cool"
+        ],
+        "headerAligns": [
+          "start",
+          "start",
+          "center"
+        ],
+        "headingScale": 1,
+        "hues": [
+          [
+            200,
+            240
+          ],
+          [
+            140,
+            170
+          ],
+          [
+            30,
+            50
+          ],
+          [
+            260,
+            290
+          ]
+        ]
+      },
+      "pages": "Home, Courses or Lessons, About or Teachers, and Enroll or Contact with the form.",
+      "starter": "business"
+    },
+    {
+      "blurb": "A cause, its impact and how to help",
+      "design": "Mission-led: the cause in one strong line, what the organization does as cards, how to help as steps (volunteer, give, spread the word), and hopeful, concrete copy. A brand band for the call to help. The first section opens over a full-bleed photo of the people it serves, or beside two pictures: the cause in one strong line and the help button first.",
+      "hints": [
+        "community",
+        "club",
+        "group",
+        "troupe",
+        "circle",
+        "society",
+        "collective",
+        "members",
+        "neighbors",
+        "neighborhood",
+        "join",
+        "meetup",
+        "gathering",
+        "mission",
+        "cause",
+        "together",
+        "fellowship",
+        "faith",
+        "fundraiser",
+        "residents",
+        "families"
+      ],
+      "icon": "hands",
+      "id": "nonprofit",
+      "keywords": [
+        "nonprofit",
+        "non-profit",
+        "charity",
+        "charitable",
+        "foundation",
+        "church",
+        "parish",
+        "congregation",
+        "mosque",
+        "synagogue",
+        "temple",
+        "ministry",
+        "food bank",
+        "food pantry",
+        "pantry",
+        "shelter",
+        "animal shelter",
+        "animal rescue",
+        "rescue",
+        "volunteer",
+        "association",
+        "homeowners association",
+        "neighborhood association",
+        "hoa",
+        "pta",
+        "pto",
+        "parent teacher association",
+        "ngo",
+        "donate",
+        "donation",
+        "fundraising",
+        "mutual aid",
+        "community center",
+        "senior center",
+        "makerspace",
+        "hackerspace",
+        "guild",
+        "rotary",
+        "advocacy",
+        "coalition",
+        "civic",
+        "veterans"
+      ],
+      "label": "Nonprofit & community",
+      "look": {
+        "bases": [
+          "material3",
+          "fluent",
+          "starter"
+        ],
+        "buttons": "rounded",
+        "chroma": "balanced",
+        "corners": [
+          "soft",
+          "round"
+        ],
+        "density": "regular",
+        "fonts": [
+          "merriweather",
+          "lora",
+          "jakarta",
+          "fraunces",
+          "nunito"
+        ],
+        "grounds": [
+          "white",
+          "warm"
+        ],
+        "headerAligns": [
+          "start",
+          "start",
+          "center"
+        ],
+        "headingScale": 1.05,
+        "hues": [
+          [
+            130,
+            200
+          ],
+          [
+            20,
+            45
+          ],
+          [
+            200,
+            230
+          ],
+          [
+            340,
+            360
+          ]
+        ]
+      },
+      "pages": "Home, Our work or Programs, About, and Get involved or Contact with the form.",
+      "starter": "business"
+    },
+    {
+      "blurb": "Artists, bands and DJs, loud and visual",
+      "design": "Loud and visual: the name huge, image bands, a listen section where the platform places a music player for the artist’s own tracks, releases or shows as image cards only as the brief gives them, and a short bio. Dark bands are welcome. Never name or link songs by other artists. The first section opens with the name huge over a full-bleed photo, set at the start or centered: the name, one line and the listen or shows button.",
+      "hints": [
+        "folk",
+        "indie",
+        "bluegrass",
+        "punk",
+        "metal",
+        "record",
+        "concert",
+        "tour",
+        "song",
+        "shows",
+        "tracks",
+        "producer",
+        "fans",
+        "listen"
+      ],
+      "icon": "music",
+      "id": "music",
+      "keywords": [
+        "band",
+        "musician",
+        "music",
+        "dj",
+        "singer",
+        "songwriter",
+        "singer-songwriter",
+        "rapper",
+        "music producer",
+        "recording studio",
+        "record label",
+        "orchestra",
+        "choir",
+        "composer",
+        "jazz",
+        "ensemble",
+        "quartet",
+        "pianist",
+        "guitarist",
+        "drummer",
+        "violinist",
+        "tour dates",
+        "album",
+        "live music",
+        "music artist",
+        "folk band",
+        "rock band",
+        "punk band",
+        "metal band",
+        "country band",
+        "bluegrass band",
+        "cover band",
+        "wedding band",
+        "party band",
+        "duo",
+        "trio",
+        "hip hop",
+        "hip hop artist",
+        "rap",
+        "mixtape",
+        "ep",
+        "gig",
+        "discography",
+        "setlist",
+        "bandcamp"
+      ],
+      "label": "Music & bands",
+      "look": {
+        "bases": [
+          "carbon",
+          "minimal",
+          "material-ui"
+        ],
+        "buttons": "caps",
+        "chroma": "vivid",
+        "corners": [
+          "sharp"
+        ],
+        "density": "regular",
+        "fonts": [
+          "anton",
+          "syne",
+          "grotesk",
+          "archivo"
+        ],
+        "grounds": [
+          "white",
+          "cool",
+          "tinted"
+        ],
+        "headerAligns": [
+          "center",
+          "start"
+        ],
+        "headingScale": 1.3,
+        "hues": [
+          [
+            0,
+            360
+          ]
+        ]
+      },
+      "pages": "Home, Music or Shows, About, and Booking or Contact with the form.",
+      "starter": "landing"
+    },
+    {
+      "blurb": "A simple page about you and your work",
+      "design": "Simple and personal: who the person is in one line, what they do in plain words, experience or highlights as a list or steps, selected work as cards where the brief names some. Mostly plain bands. The first section opens with a round portrait over the words, or as a centered heading above a wide photo: who the person is in one line and what they do.",
+      "hints": [
+        "me",
+        "myself",
+        "profile",
+        "job",
+        "career",
+        "hire",
+        "recruiters"
+      ],
+      "icon": "person",
+      "id": "personal",
+      "keywords": [
+        "personal site",
+        "personal website",
+        "personal page",
+        "personal homepage",
+        "about me",
+        "resume",
+        "cv",
+        "online resume",
+        "job seeker",
+        "job search",
+        "candidate",
+        "speaker",
+        "public speaker",
+        "link in bio"
+      ],
+      "label": "Personal & resume",
+      "look": {
+        "bases": [
+          "minimal",
+          "cupertino",
+          "starter",
+          "fluent"
+        ],
+        "buttons": "rounded",
+        "chroma": "muted",
+        "corners": [
+          "soft",
+          "round"
+        ],
+        "density": "airy",
+        "fonts": [
+          "inter",
+          "instrument",
+          "manrope",
+          "lora",
+          "grotesk"
+        ],
+        "grounds": [
+          "white",
+          "warm",
+          "cool"
+        ],
+        "headerAligns": [
+          "center",
+          "start"
+        ],
+        "headingScale": 1.1,
+        "hues": [
+          [
+            0,
+            360
+          ]
+        ]
+      },
+      "pages": "Home, About or Experience, Work where the brief names some, and Contact.",
+      "starter": "portfolio"
+    },
+    {
+      "blurb": "One page that leads to one action",
+      "design": "One action: a strong promise and the call to action in the first section, benefits as cards, how it works as steps, objections answered as an FAQ, and the call to action repeated. A brand band where the page asks. The first section opens with the promise centered above a wide picture of the offer, or over a full-bleed photo: a strong promise, one line and the call to action.",
+      "hints": [
+        "product",
+        "launch",
+        "campaign",
+        "offer",
+        "users",
+        "download",
+        "platform",
+        "tool",
+        "beta"
+      ],
+      "icon": "rocket",
+      "id": "landing",
+      "keywords": [
+        "landing page",
+        "landing",
+        "app",
+        "mobile app",
+        "startup",
+        "saas",
+        "software",
+        "waitlist",
+        "wait list",
+        "ebook",
+        "webinar",
+        "lead magnet",
+        "product launch",
+        "signup page",
+        "sign-up page"
+      ],
+      "label": "Landing page",
+      "look": {
+        "bases": [
+          "material3",
+          "minimal",
+          "ant-design"
+        ],
+        "buttons": "pill",
+        "chroma": "vivid",
+        "corners": [
+          "round",
+          "soft"
+        ],
+        "density": "regular",
+        "fonts": [
+          "outfit",
+          "jakarta",
+          "manrope",
+          "bricolage",
+          "inter"
+        ],
+        "grounds": [
+          "white",
+          "cool",
+          "tinted"
+        ],
+        "headerAligns": [
+          "start",
+          "center"
+        ],
+        "headingScale": 1.15,
+        "hues": [
+          [
+            0,
+            360
+          ]
+        ]
+      },
+      "pages": "One long home page carries the story; a second page only for the form or details the brief asks for.",
+      "starter": "landing"
+    },
+    {
+      "blurb": "A placeholder that collects interest",
+      "design": "Short and striking: what is coming in one big line, two or three reasons to care, and a way to hear first through the form. Few sections, big type. The first section opens with one big line centered over a full-bleed photo, or on a card over one: what is coming and the sign-up button.",
+      "hints": [
+        "soon"
+      ],
+      "icon": "clock",
+      "id": "coming-soon",
+      "keywords": [
+        "coming soon",
+        "prelaunch",
+        "pre-launch",
+        "under construction",
+        "placeholder",
+        "opening soon",
+        "launching soon"
+      ],
+      "label": "Coming soon",
+      "look": {
+        "bases": [
+          "minimal",
+          "material3",
+          "cupertino"
+        ],
+        "buttons": "pill",
+        "chroma": "vivid",
+        "corners": [
+          "round",
+          "pill"
+        ],
+        "density": "airy",
+        "fonts": [
+          "syne",
+          "anton",
+          "outfit",
+          "instrument"
+        ],
+        "grounds": [
+          "white",
+          "tinted",
+          "cool"
+        ],
+        "headerAligns": [
+          "center"
+        ],
+        "headingScale": 1.3,
+        "hues": [
+          [
+            0,
+            360
+          ]
+        ]
+      },
+      "pages": "A home page that says what is coming and invites people to sign up; nothing else unless the brief asks.",
+      "starter": "landing"
+    }
+  ],
+  "AI_SITE_MAX_SECTIONS": 8,
+  "AI_SITE_NOMINAL_SECTIONS": 5,
+  "AI_SITE_PASS_CREDITS": 50,
+  "AI_SITE_SOCIAL_MAX": 6,
+  "AI_SITE_START_EXTRA_KEYS": [
+    "phone",
+    "email",
+    "tagline",
+    "founded",
+    "serviceArea",
+    "priceRange",
+    "languages",
+    "brand",
+    "street",
+    "city",
+    "region",
+    "postalCode",
+    "country",
+    "hours",
+    "social"
+  ],
+  "AI_SITE_START_MORE_FIELDS": {
+    "audience": [
+      "serviceArea",
+      "priceRange",
+      "languages"
+    ],
+    "choose": [],
+    "details": [
+      "street",
+      "city",
+      "region",
+      "postalCode",
+      "country",
+      "hours",
+      "social"
+    ],
+    "kind": [
+      "tagline",
+      "founded"
+    ],
+    "review": [],
+    "style": [
+      "brand"
+    ]
+  },
+  "AI_SITE_START_POSTS": 3,
+  "AI_SITE_START_STEP_LABELS": {
+    "audience": "Audience",
+    "choose": "Start",
+    "details": "Details",
+    "kind": "Your site",
+    "review": "Review",
+    "style": "Style"
+  },
+  "AI_SITE_START_STYLE_REQUIRED": "Choose a style, or Pick for me.",
+  "AI_SITE_START_TYPES": [
+    "a local service business",
+    "a restaurant or cafe",
+    "a professional practice",
+    "a trades business",
+    "a shop",
+    "a nonprofit",
+    "a personal portfolio",
+    "an event"
+  ],
+  "AI_SITE_SUBMISSION_CHOICES": [
+    {
+      "blurb": "Every message is one to read and reply to.",
+      "id": "inbox",
+      "label": "The Inbox"
+    },
+    {
+      "blurb": "Every message with an email address is also somebody to follow up.",
+      "id": "lead",
+      "label": "The Inbox, and CRM as a lead"
+    }
   ],
   "APP_APPEARANCES": [
     "system",
@@ -1840,6 +3953,17 @@
       }
     ]
   },
+  "CONTACT_SOURCE_LABELS": {
+    "account": "Account",
+    "api": "API",
+    "booking": "Booking",
+    "form": "Form",
+    "import": "Import",
+    "manual": "Added by hand",
+    "member": "Member",
+    "newsletter": "Newsletter",
+    "order": "Customer"
+  },
   "CONTENT_SCHEMA_TYPE_DEFAULT": "Article",
   "CONTENT_SCHEMA_TYPE_OPTIONS": [
     {
@@ -2400,6 +4524,9 @@
   },
   "DUPLICATE_NAME_MAX": 200,
   "DUPLICATE_NAME_PREFIX": "Copy of ",
+  "DYNAMIC_LIST_MAX_CUSTOM_CLAUSES": 20,
+  "DYNAMIC_LIST_MAX_GROUPS": 40,
+  "DYNAMIC_LIST_MAX_LIST_REFERENCES": 5,
   "EMAIL_BLOCK_STARTER_TREES_JSON": "{\"header\":{\"$id\":null,\"componentId\":\"emailSection\",\"pluginId\":\"email\",\"props\":{\"align\":\"center\",\"padding\":24,\"emailRole\":\"header\"},\"nodes\":[{\"$id\":null,\"componentId\":\"emailImage\",\"pluginId\":\"email\",\"props\":{\"alt\":\"Your company logo\",\"width\":160,\"align\":\"center\"}},{\"$id\":null,\"componentId\":\"emailText\",\"pluginId\":\"email\",\"props\":{\"children\":\"Your company\",\"variant\":\"subheading\",\"align\":\"center\"}}]},\"footer\":{\"$id\":null,\"componentId\":\"emailSection\",\"pluginId\":\"email\",\"props\":{\"align\":\"center\",\"padding\":24,\"emailRole\":\"footer\"},\"nodes\":[{\"$id\":null,\"componentId\":\"emailDivider\",\"pluginId\":\"email\",\"props\":{}},{\"$id\":null,\"componentId\":\"emailText\",\"pluginId\":\"email\",\"props\":{\"children\":\"Your company · 123 Main St, City\",\"variant\":\"caption\",\"align\":\"center\",\"color\":\"#6b6b6b\"}},{\"$id\":null,\"componentId\":\"emailText\",\"pluginId\":\"email\",\"props\":{\"children\":\"You're receiving this because you're a customer of Your company.\",\"variant\":\"caption\",\"align\":\"center\",\"color\":\"#6b6b6b\"}}]}}",
   "EMAIL_LIST_QUERY": {
     "fields": [
@@ -3348,6 +5475,7 @@
       "value": "true"
     }
   ],
+  "FREE_AI_TASTE_CREDITS_PER_MONTH": 300,
   "FULFILLMENT_CARRIER_CHOICES": [
     "USPS",
     "UPS",
@@ -4690,6 +6818,18 @@
     "evangelist",
     "other"
   ],
+  "NATIVE_CONTACT_SOURCE_LABELS": {
+    "account": "Account",
+    "api": "API",
+    "booking": "Booking",
+    "form": "Form",
+    "import": "Import",
+    "manual": "Added by hand",
+    "member": "Member",
+    "newsletter": "Newsletter",
+    "order": "Customer",
+    "waiver": "Waiver signed"
+  },
   "NATIVE_CREATE_PERMISSION_REASON": "Your role does not include this permission — ask an organization admin.",
   "NATIVE_CREATE_PLAN_REASON": "Your plan doesn't include this. See the plans in Billing.",
   "NATIVE_CREATE_SITE_ROLE_REASON": "Your access to this site does not include this — ask an organization admin.",
@@ -5053,6 +7193,1478 @@
     "xpf": 0,
     "yer": 0
   },
+  "NATIVE_DEEP_LINKS": [
+    {
+      "id": "site.sites-page",
+      "path": "/hosts",
+      "plugin": "site",
+      "screen": "site.sites"
+    },
+    {
+      "id": "site.pages-page",
+      "path": "/screens",
+      "plugin": "site",
+      "screen": "site.pages"
+    },
+    {
+      "id": "site.page-besigner-list",
+      "path": "/screens/list",
+      "plugin": "site",
+      "screen": "site.pages"
+    },
+    {
+      "id": "site.media-page",
+      "path": "/media",
+      "plugin": "site",
+      "screen": "site.media"
+    },
+    {
+      "id": "site.page-view",
+      "path": "/screens/:screenId/versions/:versionId/view",
+      "plugin": "site",
+      "screen": "site.pages"
+    },
+    {
+      "id": "site.page-page",
+      "path": "/screens/:screenId",
+      "plugin": "site",
+      "screen": "site.pages"
+    },
+    {
+      "id": "site.components-page",
+      "path": "/components",
+      "plugin": "site",
+      "screen": "site.components"
+    },
+    {
+      "id": "site.component-page",
+      "path": "/components/:id",
+      "plugin": "site",
+      "screen": "site.components"
+    },
+    {
+      "id": "site.layouts-page",
+      "path": "/layouts",
+      "plugin": "site",
+      "screen": "site.layouts"
+    },
+    {
+      "id": "site.layout-page",
+      "path": "/layouts/:id",
+      "plugin": "site",
+      "screen": "site.layouts"
+    },
+    {
+      "id": "site.templates-page",
+      "path": "/templates",
+      "plugin": "site",
+      "screen": "site.templates"
+    },
+    {
+      "id": "site.template-page",
+      "path": "/templates/:id",
+      "plugin": "site",
+      "screen": "site.templates"
+    },
+    {
+      "id": "site.layouts-list-page",
+      "path": "/layouts/list",
+      "plugin": "site",
+      "screen": "site.layouts"
+    },
+    {
+      "id": "site.setup-page",
+      "path": "/setup",
+      "plugin": "site",
+      "screen": "site.setup"
+    },
+    {
+      "id": "site.setup-section-page",
+      "path": "/setup/:section",
+      "plugin": "site",
+      "screen": "site.setup"
+    },
+    {
+      "id": "site.theme-page",
+      "path": "/theme",
+      "plugin": "site",
+      "screen": "site.theme"
+    },
+    {
+      "id": "site.content-page",
+      "path": "/content",
+      "plugin": "site",
+      "screen": "site.content"
+    },
+    {
+      "id": "site.collection-page",
+      "path": "/content/:collectionSlug",
+      "plugin": "site",
+      "screen": "site.content"
+    },
+    {
+      "id": "site.entry-page",
+      "path": "/content/:collectionSlug/entries/:entryId",
+      "plugin": "site",
+      "screen": "site.content"
+    },
+    {
+      "id": "site.client-build-page",
+      "path": "/client-build",
+      "plugin": "site",
+      "scope": "workspace",
+      "screen": "site.clientBuild"
+    },
+    {
+      "id": "bookings.page",
+      "path": "/bookings",
+      "plugin": "bookings",
+      "screen": "bookings.calendar"
+    },
+    {
+      "id": "commerce.orders-page",
+      "path": "/products/orders",
+      "plugin": "commerce",
+      "screen": "commerce.orders"
+    },
+    {
+      "id": "commerce.products-page",
+      "path": "/products",
+      "plugin": "commerce",
+      "screen": "commerce.products"
+    },
+    {
+      "id": "commerce.catalog-page",
+      "path": "/products/catalog",
+      "plugin": "commerce",
+      "screen": "commerce.products"
+    },
+    {
+      "id": "commerce.product-link",
+      "path": "/products/catalog?product=:productId",
+      "plugin": "commerce",
+      "screen": "commerce.product"
+    },
+    {
+      "id": "commerce.order-link",
+      "path": "/products/orders?order=:orderId",
+      "plugin": "commerce",
+      "screen": "commerce.order"
+    },
+    {
+      "id": "commerce.quote-link",
+      "path": "/products/orders?quote=:quote",
+      "plugin": "commerce",
+      "screen": "commerce.quote"
+    },
+    {
+      "id": "commerce.returns-page",
+      "path": "/products/returns",
+      "plugin": "commerce",
+      "screen": "commerce.returns"
+    },
+    {
+      "id": "commerce.return-link",
+      "path": "/products/returns?return=:returnId",
+      "plugin": "commerce",
+      "screen": "commerce.return"
+    },
+    {
+      "id": "commerce.shipping-page",
+      "path": "/products/shipping",
+      "plugin": "commerce",
+      "screen": "commerce.settingsShipping"
+    },
+    {
+      "id": "commerce.pos-page",
+      "path": "/products/pos",
+      "plugin": "commerce",
+      "screen": "commerce.hardware"
+    },
+    {
+      "id": "commerce.tap-to-pay-link",
+      "path": "/products/pos?setUp=:setUp",
+      "plugin": "commerce",
+      "screen": "commerce.card-readers"
+    },
+    {
+      "id": "commerce.notifications-page",
+      "path": "/products/notifications",
+      "plugin": "commerce",
+      "screen": "commerce.settingsNotifications"
+    },
+    {
+      "id": "commerce.analytics-page",
+      "path": "/products/analytics",
+      "plugin": "commerce",
+      "screen": "commerce.sales"
+    },
+    {
+      "id": "commerce.retired-settings-page",
+      "path": "/products/settings",
+      "plugin": "commerce",
+      "screen": "commerce.settingsPayments"
+    },
+    {
+      "id": "crm.page",
+      "path": "/crm",
+      "plugin": "crm",
+      "screen": "crm.contacts"
+    },
+    {
+      "id": "crm.legacy-contacts",
+      "path": "/contacts",
+      "plugin": "crm",
+      "screen": "crm.contacts"
+    },
+    {
+      "id": "crm.contacts-page",
+      "path": "/crm/contacts",
+      "plugin": "crm",
+      "screen": "crm.contacts"
+    },
+    {
+      "id": "crm.leads-page",
+      "path": "/crm/leads",
+      "plugin": "crm",
+      "screen": "crm.leads"
+    },
+    {
+      "id": "crm.companies-page",
+      "path": "/crm/companies",
+      "plugin": "crm",
+      "screen": "crm.companies"
+    },
+    {
+      "id": "crm.deals-page",
+      "path": "/crm/deals",
+      "plugin": "crm",
+      "screen": "crm.deals"
+    },
+    {
+      "id": "crm.tasks-page",
+      "path": "/crm/tasks",
+      "plugin": "crm",
+      "screen": "crm.tasks"
+    },
+    {
+      "id": "crm.reports-page",
+      "path": "/crm/reports",
+      "plugin": "crm",
+      "screen": "crm.reports"
+    },
+    {
+      "id": "crm.fields-page",
+      "path": "/crm/fields",
+      "plugin": "crm",
+      "screen": "crm.fields"
+    },
+    {
+      "id": "crm.settings-page",
+      "path": "/crm/settings",
+      "plugin": "crm",
+      "screen": "crm.settings"
+    },
+    {
+      "id": "crm.contact-page",
+      "path": "/crm/contacts/:contact",
+      "plugin": "crm",
+      "screen": "crm.contact"
+    },
+    {
+      "id": "crm.lead-page",
+      "path": "/crm/leads/:lead",
+      "plugin": "crm",
+      "screen": "crm.lead"
+    },
+    {
+      "id": "crm.company-page",
+      "path": "/crm/companies/:company",
+      "plugin": "crm",
+      "screen": "crm.company"
+    },
+    {
+      "id": "crm.deal-page",
+      "path": "/crm/deals/:deal",
+      "plugin": "crm",
+      "screen": "crm.deal"
+    },
+    {
+      "id": "crm.legacy-lead-page",
+      "path": "/crm/leads/:site/:lead",
+      "plugin": "crm",
+      "screen": "crm.lead"
+    },
+    {
+      "id": "data.page",
+      "path": "/data",
+      "plugin": "data",
+      "screen": "data.datasets"
+    },
+    {
+      "id": "data.dataset-page",
+      "path": "/data/:datasetId",
+      "plugin": "data",
+      "screen": "data.datasets"
+    },
+    {
+      "id": "data.record-page",
+      "path": "/data/:datasetId/records/:record",
+      "plugin": "data",
+      "screen": "data.records"
+    },
+    {
+      "id": "email.page",
+      "path": "/emails",
+      "plugin": "email",
+      "screen": "email.messages"
+    },
+    {
+      "id": "email.messages-page",
+      "path": "/emails/messages",
+      "plugin": "email",
+      "screen": "email.messages"
+    },
+    {
+      "id": "email.templates-page",
+      "path": "/emails/templates",
+      "plugin": "email",
+      "screen": "email.templates"
+    },
+    {
+      "id": "email.audiences-page",
+      "path": "/emails/audiences",
+      "plugin": "email",
+      "screen": "email.audiences"
+    },
+    {
+      "id": "email.topics-page",
+      "path": "/emails/topics",
+      "plugin": "email",
+      "screen": "email.topics"
+    },
+    {
+      "id": "email.sending-page",
+      "path": "/emails/sending",
+      "plugin": "email",
+      "screen": "email.sending"
+    },
+    {
+      "id": "email.suppressions-page",
+      "path": "/emails/suppressions",
+      "plugin": "email",
+      "screen": "email.suppressions"
+    },
+    {
+      "id": "email.message-page",
+      "path": "/emails/messages/:message",
+      "plugin": "email",
+      "screen": "email.messages"
+    },
+    {
+      "id": "email.list-page",
+      "path": "/emails/audiences/:list",
+      "plugin": "email",
+      "screen": "email.audiences"
+    },
+    {
+      "id": "email.message-edit-page",
+      "path": "/emails/messages/:message/:edit(edit)",
+      "plugin": "email",
+      "screen": "email.messages"
+    },
+    {
+      "id": "email.list-edit-page",
+      "path": "/emails/audiences/:list/:edit(edit)",
+      "plugin": "email",
+      "screen": "email.audiences"
+    },
+    {
+      "id": "email.template-page",
+      "path": "/emails/templates/:id",
+      "plugin": "email",
+      "screen": "email.template"
+    },
+    {
+      "id": "email.topic-page",
+      "path": "/emails/topics/:id",
+      "plugin": "email",
+      "screen": "email.topic"
+    },
+    {
+      "id": "email.sending-domain-page",
+      "path": "/emails/sending/:domain",
+      "plugin": "email",
+      "screen": "email.sending-domain"
+    },
+    {
+      "id": "email.consent-groups-page",
+      "path": "/emails/consent-groups",
+      "plugin": "email",
+      "screen": "email.consent-groups"
+    },
+    {
+      "id": "email.site-suppressions-page",
+      "path": "/emails/suppressions/:hostId",
+      "plugin": "email",
+      "scope": "workspace",
+      "screen": "email.suppressions"
+    },
+    {
+      "id": "events-calendar.page",
+      "path": "/events",
+      "plugin": "events-calendar",
+      "screen": "events-calendar.events"
+    },
+    {
+      "id": "forms.page",
+      "path": "/forms",
+      "plugin": "forms",
+      "screen": "forms.list"
+    },
+    {
+      "id": "forms.record",
+      "path": "/forms/:formId",
+      "plugin": "forms",
+      "screen": "forms.form"
+    },
+    {
+      "id": "funnels.page",
+      "path": "/funnels",
+      "plugin": "funnels",
+      "screen": "funnels.list"
+    },
+    {
+      "id": "inbox.page",
+      "path": "/inbox",
+      "plugin": "inbox",
+      "screen": "inbox.submissions"
+    },
+    {
+      "id": "inbox.submissions-page",
+      "path": "/inbox/submissions",
+      "plugin": "inbox",
+      "screen": "inbox.submissions"
+    },
+    {
+      "id": "inbox.people-page",
+      "path": "/inbox/contacts",
+      "plugin": "inbox",
+      "screen": "inbox.people"
+    },
+    {
+      "id": "inbox.campaigns-page",
+      "path": "/inbox/campaigns",
+      "plugin": "inbox",
+      "screen": "marketing.campaigns"
+    },
+    {
+      "id": "logic.page",
+      "path": "/logic",
+      "plugin": "logic",
+      "screen": "logic.page"
+    },
+    {
+      "id": "marketing.page",
+      "path": "/marketing",
+      "plugin": "marketing",
+      "screen": "marketing.overview"
+    },
+    {
+      "id": "marketing.overview-page",
+      "path": "/marketing/overview",
+      "plugin": "marketing",
+      "screen": "marketing.overview"
+    },
+    {
+      "id": "marketing.campaigns-page",
+      "path": "/marketing/campaigns",
+      "plugin": "marketing",
+      "screen": "marketing.campaigns"
+    },
+    {
+      "id": "marketing.conversions-page",
+      "path": "/marketing/conversions",
+      "plugin": "marketing",
+      "screen": "marketing.conversions"
+    },
+    {
+      "id": "marketing.overlays-page",
+      "path": "/marketing/overlays",
+      "plugin": "marketing",
+      "screen": "marketing.overlays"
+    },
+    {
+      "id": "marketing.experiments-page",
+      "path": "/marketing/experiments",
+      "plugin": "marketing",
+      "screen": "marketing.experiments"
+    },
+    {
+      "id": "marketing.campaign-page",
+      "path": "/marketing/campaigns/:campaign",
+      "plugin": "marketing",
+      "screen": "marketing.campaigns"
+    },
+    {
+      "id": "marketing.campaign-conversions-page",
+      "path": "/marketing/conversions/:campaign",
+      "plugin": "marketing",
+      "screen": "marketing.conversions"
+    },
+    {
+      "id": "marketplace.page",
+      "path": "/marketplace",
+      "plugin": "marketplace",
+      "screen": "marketplace.browse"
+    },
+    {
+      "id": "marketplace.browse-page",
+      "path": "/marketplace/browse",
+      "plugin": "marketplace",
+      "screen": "marketplace.browse"
+    },
+    {
+      "id": "marketplace.installed-page",
+      "path": "/marketplace/installed",
+      "plugin": "marketplace",
+      "screen": "marketplace.installed"
+    },
+    {
+      "id": "marketplace.licences-page",
+      "path": "/marketplace/licences",
+      "plugin": "marketplace",
+      "screen": "marketplace.licenses"
+    },
+    {
+      "id": "marketplace.sell-page",
+      "path": "/marketplace/:section(profile|listings|payouts|sales)",
+      "plugin": "marketplace",
+      "screen": "marketplace.sell"
+    },
+    {
+      "id": "marketplace.listing-page",
+      "path": "/marketplace/:listingId(!upload|publish|publisher)",
+      "plugin": "marketplace",
+      "screen": "marketplace.listing"
+    },
+    {
+      "id": "marketplace.publisher-page",
+      "path": "/marketplace/publisher/:publisher",
+      "plugin": "marketplace",
+      "screen": "marketplace.publisher"
+    },
+    {
+      "id": "marketplace.design-studio-page",
+      "path": "/design-studio",
+      "plugin": "marketplace",
+      "scope": "site",
+      "screen": "marketplace.design-studio"
+    },
+    {
+      "id": "outreach.page",
+      "path": "/outreach",
+      "plugin": "outreach",
+      "screen": "outreach.sequences"
+    },
+    {
+      "id": "outreach.sequences-page",
+      "path": "/outreach/sequences",
+      "plugin": "outreach",
+      "screen": "outreach.sequences"
+    },
+    {
+      "id": "outreach.mailboxes-page",
+      "path": "/outreach/mailboxes",
+      "plugin": "outreach",
+      "screen": "outreach.mailboxes"
+    },
+    {
+      "id": "outreach.compliance-page",
+      "path": "/outreach/compliance",
+      "plugin": "outreach",
+      "screen": "outreach.compliance"
+    },
+    {
+      "id": "outreach.sequence-page",
+      "path": "/outreach/sequences/:sequence",
+      "plugin": "outreach",
+      "screen": "outreach.sequences"
+    },
+    {
+      "id": "outreach.enrollment-page",
+      "path": "/outreach/sequences/:sequence/enrollments/:enrollment",
+      "plugin": "outreach",
+      "screen": "outreach.enrollment"
+    },
+    {
+      "id": "business-phone.page",
+      "path": "/business-phone",
+      "plugin": "business-phone",
+      "screen": "business-phone.inbox"
+    },
+    {
+      "id": "business-phone.inbox-page",
+      "path": "/business-phone/inbox",
+      "plugin": "business-phone",
+      "screen": "business-phone.inbox"
+    },
+    {
+      "id": "business-phone.calls-page",
+      "path": "/business-phone/calls",
+      "plugin": "business-phone",
+      "screen": "business-phone.calls"
+    },
+    {
+      "id": "business-phone.setup-page",
+      "path": "/business-phone/setup",
+      "plugin": "business-phone",
+      "screen": "business-phone.setup"
+    },
+    {
+      "id": "business-phone.settings-page",
+      "path": "/business-phone/settings",
+      "plugin": "business-phone",
+      "screen": "business-phone.settings"
+    },
+    {
+      "id": "redirects.page",
+      "path": "/redirects",
+      "plugin": "redirects",
+      "screen": "redirects.list"
+    },
+    {
+      "id": "workflows.page",
+      "path": "/automation",
+      "plugin": "workflows",
+      "screen": "workflows.automation"
+    },
+    {
+      "id": "workflows.section-page",
+      "path": "/automation/:section(automations|workflows|actions|webhooks)",
+      "plugin": "workflows",
+      "screen": "workflows.automation"
+    },
+    {
+      "id": "core.account.profile.link",
+      "path": "/manage/user",
+      "plugin": "core",
+      "screen": "core.account.profile",
+      "spec": true
+    },
+    {
+      "id": "core.account.profile.link2",
+      "path": "/manage/user/basic",
+      "plugin": "core",
+      "screen": "core.account.profile",
+      "spec": true
+    },
+    {
+      "id": "core.account.profile.link3",
+      "path": "/manage/user/profile",
+      "plugin": "core",
+      "screen": "core.account.profile",
+      "spec": true
+    },
+    {
+      "id": "core.account.emails.link",
+      "path": "/manage/user/emails",
+      "plugin": "core",
+      "screen": "core.account.emails",
+      "spec": true
+    },
+    {
+      "id": "core.account.security.link",
+      "path": "/manage/user/security",
+      "plugin": "core",
+      "screen": "core.account.security",
+      "spec": true
+    },
+    {
+      "id": "core.account.security.link2",
+      "path": "/manage/user/account",
+      "plugin": "core",
+      "screen": "core.account.security",
+      "spec": true
+    },
+    {
+      "id": "core.account.close.link",
+      "path": "/manage/user/close",
+      "plugin": "core",
+      "screen": "core.account.close",
+      "spec": true
+    },
+    {
+      "id": "core.support.link",
+      "path": "/support",
+      "plugin": "core",
+      "screen": "core.support",
+      "spec": true
+    },
+    {
+      "id": "core.support.link2",
+      "path": "/manage/report-issue",
+      "plugin": "core",
+      "screen": "core.support",
+      "spec": true
+    },
+    {
+      "id": "core.support.tickets.link",
+      "path": "/support/tickets",
+      "plugin": "core",
+      "screen": "core.support.tickets",
+      "spec": true
+    },
+    {
+      "id": "core.support.ticket.link",
+      "path": "/support/tickets/:ticketId",
+      "plugin": "core",
+      "screen": "core.support.ticket",
+      "spec": true
+    },
+    {
+      "id": "core.support.forum.link",
+      "path": "/support/forum",
+      "plugin": "core",
+      "screen": "core.support.forum",
+      "spec": true
+    },
+    {
+      "id": "core.support.thread.link",
+      "path": "/support/forum/:threadId",
+      "plugin": "core",
+      "screen": "core.support.thread",
+      "spec": true
+    },
+    {
+      "id": "core.billing.link",
+      "path": "/billing",
+      "plugin": "core",
+      "screen": "core.billing",
+      "spec": true
+    },
+    {
+      "id": "core.billing.link2",
+      "path": "/billing/plans",
+      "plugin": "core",
+      "screen": "core.billing",
+      "spec": true
+    },
+    {
+      "id": "core.billing.invoices.link",
+      "path": "/billing/invoices",
+      "plugin": "core",
+      "screen": "core.billing.invoices",
+      "spec": true
+    },
+    {
+      "id": "core.billing.usage.link",
+      "path": "/billing/usage",
+      "plugin": "core",
+      "screen": "core.billing.usage",
+      "spec": true
+    },
+    {
+      "id": "core.billing.settings.link",
+      "path": "/billing/settings",
+      "plugin": "core",
+      "screen": "core.billing.settings",
+      "spec": true
+    },
+    {
+      "id": "core.site.general.link",
+      "path": "/admin",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.general",
+      "spec": true
+    },
+    {
+      "id": "core.site.general.link2",
+      "path": "/admin/general",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.general",
+      "spec": true
+    },
+    {
+      "id": "core.site.domain.link",
+      "path": "/admin/domain",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.domain",
+      "spec": true
+    },
+    {
+      "id": "core.site.users.link",
+      "path": "/users",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.users",
+      "spec": true
+    },
+    {
+      "id": "core.site.member.link",
+      "path": "/users/:memberId",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.member",
+      "spec": true
+    },
+    {
+      "id": "core.site.security.link",
+      "path": "/admin/security",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.security",
+      "spec": true
+    },
+    {
+      "id": "core.site.errorPages.link",
+      "path": "/admin/error-pages",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.errorPages",
+      "spec": true
+    },
+    {
+      "id": "core.site.activity.link",
+      "path": "/admin/activity",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.activity",
+      "spec": true
+    },
+    {
+      "id": "core.site.backup.link",
+      "path": "/admin/backup",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.backup",
+      "spec": true
+    },
+    {
+      "id": "core.site.delete.link",
+      "path": "/admin/danger",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.delete",
+      "spec": true
+    },
+    {
+      "id": "core.site.plugins.link",
+      "path": "/admin/plugins",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.plugins",
+      "spec": true
+    },
+    {
+      "id": "core.site.plugin.link",
+      "path": "/admin/plugins/:pluginId",
+      "plugin": "core",
+      "scope": "site",
+      "screen": "core.site.plugin",
+      "spec": true
+    },
+    {
+      "id": "core.staff.overview.link",
+      "path": "/admin",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.overview",
+      "spec": true
+    },
+    {
+      "id": "core.staff.overview.link2",
+      "path": "/admin/overview",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.overview",
+      "spec": true
+    },
+    {
+      "id": "core.staff.orgs.link",
+      "path": "/admin/orgs",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.orgs",
+      "spec": true
+    },
+    {
+      "id": "core.staff.org.link",
+      "path": "/admin/orgs/:orgId",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.org",
+      "spec": true
+    },
+    {
+      "id": "core.staff.sites.link",
+      "path": "/admin/sites",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.sites",
+      "spec": true
+    },
+    {
+      "id": "core.staff.site.link",
+      "path": "/admin/sites/:hostId",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.site",
+      "spec": true
+    },
+    {
+      "id": "core.staff.site.link2",
+      "path": "/admin/orgs/:orgId/host/:hostId",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.site",
+      "spec": true
+    },
+    {
+      "id": "core.staff.users.link",
+      "path": "/admin/users",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.users",
+      "spec": true
+    },
+    {
+      "id": "core.staff.user.link",
+      "path": "/admin/users/:uid",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.user",
+      "spec": true
+    },
+    {
+      "id": "core.staff.support.link",
+      "path": "/admin/support",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.support",
+      "spec": true
+    },
+    {
+      "id": "core.staff.abuse.link",
+      "path": "/admin/abuse-reports",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.abuse",
+      "spec": true
+    },
+    {
+      "id": "core.staff.lockdown.link",
+      "path": "/admin/lockdown",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.lockdown",
+      "spec": true
+    },
+    {
+      "id": "core.staff.quarantine.link",
+      "path": "/admin/media-quarantine",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.quarantine",
+      "spec": true
+    },
+    {
+      "id": "core.staff.coupons.link",
+      "path": "/admin/coupons",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.coupons",
+      "spec": true
+    },
+    {
+      "id": "core.staff.revenue.link",
+      "path": "/admin/revenue",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.revenue",
+      "spec": true
+    },
+    {
+      "id": "core.staff.margin.link",
+      "path": "/admin/margin-utilization",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.margin",
+      "spec": true
+    },
+    {
+      "id": "core.staff.emails.link",
+      "path": "/admin/emails",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.emails",
+      "spec": true
+    },
+    {
+      "id": "core.staff.suppressions.link",
+      "path": "/admin/contact-suppressions",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.suppressions",
+      "spec": true
+    },
+    {
+      "id": "core.staff.flags.link",
+      "path": "/admin/flags",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.flags",
+      "spec": true
+    },
+    {
+      "id": "core.staff.health.link",
+      "path": "/admin/health",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.health",
+      "spec": true
+    },
+    {
+      "id": "core.staff.maintenance.link",
+      "path": "/admin/maintenance",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.maintenance",
+      "spec": true
+    },
+    {
+      "id": "core.staff.alerts.link",
+      "path": "/admin/operator-alerts",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.alerts",
+      "spec": true
+    },
+    {
+      "id": "core.staff.audit.link",
+      "path": "/admin/audit",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.audit",
+      "spec": true
+    },
+    {
+      "id": "core.staff.tax.link",
+      "path": "/admin/tax-return",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.tax",
+      "spec": true
+    },
+    {
+      "id": "core.staff.settings.link",
+      "path": "/admin/settings",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.settings",
+      "spec": true
+    },
+    {
+      "id": "core.staff.churn.link",
+      "path": "/admin/churn",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.churn",
+      "spec": true
+    },
+    {
+      "id": "core.staff.marketplaceReports.link",
+      "path": "/admin/marketplace-reports",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.marketplaceReports",
+      "spec": true
+    },
+    {
+      "id": "core.staff.pluginReviews.link",
+      "path": "/admin/plugin-reviews",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.pluginReviews",
+      "spec": true
+    },
+    {
+      "id": "core.staff.pluginReview.link",
+      "path": "/admin/plugin-reviews/:listingId",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.pluginReview",
+      "spec": true
+    },
+    {
+      "id": "core.staff.counterNotice.link",
+      "path": "/admin/abuse-reports/counter-notices/:noticeId",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.counterNotice",
+      "spec": true
+    },
+    {
+      "id": "core.staff.abuseReport.link",
+      "path": "/admin/abuse-reports/:reportId",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.abuseReport",
+      "spec": true
+    },
+    {
+      "id": "core.staff.emailSuppressions.link",
+      "path": "/admin/emails/suppressions",
+      "plugin": "core",
+      "scope": "staff",
+      "screen": "core.staff.emailSuppressions",
+      "spec": true
+    },
+    {
+      "id": "core.team.link",
+      "path": "/team",
+      "plugin": "core",
+      "screen": "core.team",
+      "spec": true
+    },
+    {
+      "id": "core.team.link2",
+      "path": "/team/members",
+      "plugin": "core",
+      "screen": "core.team",
+      "spec": true
+    },
+    {
+      "id": "core.team.member.link",
+      "path": "/team/:uid",
+      "plugin": "core",
+      "screen": "core.team.member",
+      "spec": true
+    },
+    {
+      "id": "core.team.roles.link",
+      "path": "/team/roles",
+      "plugin": "core",
+      "screen": "core.team.roles",
+      "spec": true
+    },
+    {
+      "id": "core.team.activity.link",
+      "path": "/team/activity",
+      "plugin": "core",
+      "screen": "core.team.activity",
+      "spec": true
+    },
+    {
+      "id": "core.settings.data.link",
+      "path": "/settings/data",
+      "plugin": "core",
+      "screen": "core.settings.data",
+      "spec": true
+    },
+    {
+      "id": "core.settings.link",
+      "path": "/settings",
+      "plugin": "core",
+      "screen": "core.settings",
+      "spec": true
+    },
+    {
+      "id": "core.settings.general.link",
+      "path": "/settings/general",
+      "plugin": "core",
+      "screen": "core.settings.general",
+      "spec": true
+    },
+    {
+      "id": "core.settings.profile.link",
+      "path": "/settings/profile",
+      "plugin": "core",
+      "screen": "core.settings.profile",
+      "spec": true
+    },
+    {
+      "id": "core.settings.branding.link",
+      "path": "/settings/branding",
+      "plugin": "core",
+      "screen": "core.settings.branding",
+      "spec": true
+    },
+    {
+      "id": "core.settings.apiKeys.link",
+      "path": "/settings/api-keys",
+      "plugin": "core",
+      "screen": "core.settings.apiKeys",
+      "spec": true
+    },
+    {
+      "id": "core.settings.sso.link",
+      "path": "/settings/sso",
+      "plugin": "core",
+      "screen": "core.settings.sso",
+      "spec": true
+    },
+    {
+      "id": "core.settings.holds.link",
+      "path": "/settings/holds",
+      "plugin": "core",
+      "screen": "core.settings.holds",
+      "spec": true
+    },
+    {
+      "id": "core.settings.privacy.link",
+      "path": "/settings/privacy",
+      "plugin": "core",
+      "screen": "core.settings.privacy",
+      "spec": true
+    },
+    {
+      "id": "core.settings.integrations.link",
+      "path": "/settings/integrations",
+      "plugin": "core",
+      "screen": "core.settings.integrations",
+      "spec": true
+    },
+    {
+      "id": "core.settings.ownership.link",
+      "path": "/settings/ownership",
+      "plugin": "core",
+      "screen": "core.settings.ownership",
+      "spec": true
+    },
+    {
+      "id": "core.settings.delete.link",
+      "path": "/settings/delete",
+      "plugin": "core",
+      "screen": "core.settings.delete",
+      "spec": true
+    },
+    {
+      "id": "core.plugins.link",
+      "path": "/plugins",
+      "plugin": "core",
+      "screen": "core.plugins",
+      "spec": true
+    },
+    {
+      "id": "core.plugins.link2",
+      "path": "/settings/plugins",
+      "plugin": "core",
+      "screen": "core.plugins",
+      "spec": true
+    },
+    {
+      "id": "core.plugin.link",
+      "path": "/plugins/:pluginId",
+      "plugin": "core",
+      "screen": "core.plugin",
+      "spec": true
+    },
+    {
+      "id": "accounting.books.link",
+      "path": "/accounting",
+      "plugin": "accounting",
+      "screen": "accounting.books",
+      "spec": true
+    },
+    {
+      "id": "accounting.books.link2",
+      "path": "/accounting/connection",
+      "plugin": "accounting",
+      "screen": "accounting.books",
+      "spec": true
+    },
+    {
+      "id": "accounting.activity.link",
+      "path": "/accounting/activity",
+      "plugin": "accounting",
+      "screen": "accounting.activity",
+      "spec": true
+    },
+    {
+      "id": "ai.jobs.link",
+      "path": "/ai-jobs",
+      "plugin": "ai",
+      "scope": "site",
+      "screen": "ai.jobs",
+      "spec": true
+    },
+    {
+      "id": "ai.job.link",
+      "path": "/ai-jobs/:jobId",
+      "plugin": "ai",
+      "scope": "site",
+      "screen": "ai.job",
+      "spec": true
+    },
+    {
+      "id": "ai.signals.link",
+      "path": "/admin/assist-signals",
+      "plugin": "ai",
+      "scope": "staff",
+      "screen": "ai.signals",
+      "spec": true
+    },
+    {
+      "id": "commerce.reservations.link",
+      "path": "/products/reservations",
+      "plugin": "commerce",
+      "scope": "site",
+      "screen": "commerce.reservations",
+      "spec": true
+    },
+    {
+      "id": "commerce.staffHardwareOrders.link",
+      "path": "/admin/hardware-orders",
+      "plugin": "commerce",
+      "scope": "staff",
+      "screen": "commerce.staffHardwareOrders",
+      "spec": true
+    },
+    {
+      "id": "commerce.staffReaderSplash.link",
+      "path": "/admin/reader-start-up-screen",
+      "plugin": "commerce",
+      "scope": "staff",
+      "screen": "commerce.staffReaderSplash",
+      "spec": true
+    },
+    {
+      "id": "commerce.subscriptions.link",
+      "path": "/products/subscriptions",
+      "plugin": "commerce",
+      "scope": "site",
+      "screen": "commerce.subscriptions",
+      "spec": true
+    },
+    {
+      "id": "commerce.subscription.link",
+      "path": "/products/subscriptions?subscription=:subscriptionId",
+      "plugin": "commerce",
+      "scope": "site",
+      "screen": "commerce.subscription",
+      "spec": true
+    },
+    {
+      "id": "commerce.promotions.link",
+      "path": "/products/promotions",
+      "plugin": "commerce",
+      "scope": "site",
+      "screen": "commerce.promotions",
+      "spec": true
+    },
+    {
+      "id": "commerce.settingsPayments.link",
+      "path": "/products/payments",
+      "plugin": "commerce",
+      "scope": "site",
+      "screen": "commerce.settingsPayments",
+      "spec": true
+    },
+    {
+      "id": "commerce.settingsCheckout.link",
+      "path": "/products/checkout",
+      "plugin": "commerce",
+      "scope": "site",
+      "screen": "commerce.settingsCheckout",
+      "spec": true
+    },
+    {
+      "id": "commerce.settingsTaxes.link",
+      "path": "/products/taxes",
+      "plugin": "commerce",
+      "scope": "site",
+      "screen": "commerce.settingsTaxes",
+      "spec": true
+    },
+    {
+      "id": "commerce.settingsChannels.link",
+      "path": "/products/channels",
+      "plugin": "commerce",
+      "scope": "site",
+      "screen": "commerce.settingsChannels",
+      "spec": true
+    },
+    {
+      "id": "commerce.settings.link",
+      "path": "/products/integrations",
+      "plugin": "commerce",
+      "scope": "site",
+      "screen": "commerce.settings",
+      "spec": true
+    },
+    {
+      "id": "domains.list.link",
+      "path": "/domains",
+      "plugin": "domains",
+      "screen": "domains.list",
+      "spec": true
+    },
+    {
+      "id": "domains.domain.link",
+      "path": "/domains/:domain",
+      "plugin": "domains",
+      "screen": "domains.domain",
+      "spec": true
+    },
+    {
+      "id": "marketplace.publishPlugin.link",
+      "path": "/marketplace/publish/plugin",
+      "plugin": "marketplace",
+      "screen": "marketplace.publishPlugin",
+      "spec": true
+    },
+    {
+      "id": "marketplace.publishPlugin.link2",
+      "path": "/marketplace/publish/plugin?listing=:listing",
+      "plugin": "marketplace",
+      "screen": "marketplace.publishPlugin",
+      "spec": true
+    },
+    {
+      "id": "marketplace.publish.link",
+      "path": "/marketplace/upload",
+      "plugin": "marketplace",
+      "scope": "site",
+      "screen": "marketplace.publish",
+      "spec": true
+    },
+    {
+      "id": "waivers.home.link",
+      "path": "/waivers",
+      "plugin": "waivers",
+      "scope": "site",
+      "screen": "waivers.home",
+      "spec": true
+    },
+    {
+      "id": "waivers.waiver.link",
+      "path": "/waivers/templates/:waiverId",
+      "plugin": "waivers",
+      "scope": "site",
+      "screen": "waivers.waiver",
+      "spec": true
+    },
+    {
+      "id": "waivers.waiver.link2",
+      "path": "/waivers/templates/new",
+      "plugin": "waivers",
+      "scope": "site",
+      "screen": "waivers.waiver",
+      "spec": true
+    },
+    {
+      "id": "waivers.sign.link",
+      "path": "/waivers/sign/:waiverId",
+      "plugin": "waivers",
+      "scope": "site",
+      "screen": "waivers.sign",
+      "spec": true
+    }
+  ],
   "NATIVE_EMAIL_STATE_STATUSES": [
     "ok",
     "undeliverable",
@@ -5317,13 +8929,6 @@
           "surface": "orgTab"
         },
         "where": "Help menu → Contact support (core.support)"
-      },
-      {
-        "console": {
-          "id": "/business-phone",
-          "surface": "orgPluginTab"
-        },
-        "where": "Not in the apps yet: Phone is on the web console only while it rolls out"
       },
       {
         "console": {
@@ -5609,6 +9214,16 @@
                   },
                   {
                     "console": {
+                      "id": "/emails/consent-groups",
+                      "surface": "orgPluginSection"
+                    },
+                    "docs": "/marketing-and-automation/email-campaigns/overview",
+                    "id": "consent-groups",
+                    "label": "Consent groups",
+                    "screen": "email.consent-groups"
+                  },
+                  {
+                    "console": {
                       "id": "/emails/suppressions",
                       "surface": "orgPluginSection"
                     },
@@ -5704,7 +9319,65 @@
                   "scope": "org"
                 },
                 "pluginId": "workflows",
-                "screen": "workflows.automation"
+                "screen": "workflows.automation",
+                "sections": [
+                  {
+                    "console": {
+                      "id": "/automation/automations",
+                      "surface": "orgPluginSection"
+                    },
+                    "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                    "id": "automations",
+                    "label": "Org automations",
+                    "params": {
+                      "scope": "org",
+                      "section": "automations"
+                    },
+                    "screen": "workflows.automation"
+                  },
+                  {
+                    "console": {
+                      "id": "/automation/workflows",
+                      "surface": "orgPluginSection"
+                    },
+                    "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                    "id": "workflows",
+                    "label": "Workflows",
+                    "params": {
+                      "scope": "org",
+                      "section": "workflows"
+                    },
+                    "screen": "workflows.automation"
+                  },
+                  {
+                    "console": {
+                      "id": "/automation/actions",
+                      "surface": "orgPluginSection"
+                    },
+                    "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                    "id": "actions",
+                    "label": "Actions",
+                    "params": {
+                      "scope": "org",
+                      "section": "actions"
+                    },
+                    "screen": "workflows.automation"
+                  },
+                  {
+                    "console": {
+                      "id": "/automation/webhooks",
+                      "surface": "orgPluginSection"
+                    },
+                    "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                    "id": "webhooks",
+                    "label": "Webhooks",
+                    "params": {
+                      "scope": "org",
+                      "section": "webhooks"
+                    },
+                    "screen": "workflows.automation"
+                  }
+                ]
               },
               {
                 "console": {
@@ -5723,7 +9396,29 @@
                   "accounting.manage"
                 ],
                 "pluginId": "accounting",
-                "screen": "accounting.books"
+                "screen": "accounting.books",
+                "sections": [
+                  {
+                    "console": {
+                      "id": "/accounting/connection",
+                      "surface": "orgPluginSection"
+                    },
+                    "docs": "/commerce-and-bookings/commerce/connect-quickbooks-online",
+                    "id": "connection",
+                    "label": "Connection",
+                    "screen": "accounting.books"
+                  },
+                  {
+                    "console": {
+                      "id": "/accounting/activity",
+                      "surface": "orgPluginSection"
+                    },
+                    "docs": "/commerce-and-bookings/commerce/connect-quickbooks-online",
+                    "id": "activity",
+                    "label": "Sync activity",
+                    "screen": "accounting.activity"
+                  }
+                ]
               },
               {
                 "console": {
@@ -5759,7 +9454,106 @@
                 ],
                 "pluginId": "outreach",
                 "requiresFeature": "outreach",
-                "screen": "outreach.sequences"
+                "screen": "outreach.sequences",
+                "sections": [
+                  {
+                    "console": {
+                      "id": "/outreach/sequences",
+                      "surface": "orgPluginSection"
+                    },
+                    "docs": "/content-and-data/crm/sequences",
+                    "id": "sequences",
+                    "label": "All sequences",
+                    "screen": "outreach.sequences"
+                  },
+                  {
+                    "console": {
+                      "id": "/outreach/mailboxes",
+                      "surface": "orgPluginSection"
+                    },
+                    "docs": "/content-and-data/crm/sequences",
+                    "id": "mailboxes",
+                    "label": "Mailboxes",
+                    "screen": "outreach.mailboxes"
+                  },
+                  {
+                    "console": {
+                      "id": "/outreach/compliance",
+                      "surface": "orgPluginSection"
+                    },
+                    "docs": "/content-and-data/crm/sequences",
+                    "id": "compliance",
+                    "label": "Compliance",
+                    "screen": "outreach.compliance"
+                  }
+                ]
+              },
+              {
+                "console": {
+                  "id": "/business-phone",
+                  "surface": "orgPluginTab"
+                },
+                "docs": "/content-and-data/crm/phone",
+                "icon": {
+                  "android": "call",
+                  "apple": "phone"
+                },
+                "id": "phone",
+                "keywords": [
+                  "texts",
+                  "calls",
+                  "voicemail",
+                  "business number"
+                ],
+                "label": "Phone",
+                "order": 82,
+                "permissions": [
+                  "phone.use"
+                ],
+                "pluginId": "business-phone",
+                "screen": "business-phone.inbox",
+                "sections": [
+                  {
+                    "console": {
+                      "id": "/business-phone/inbox",
+                      "surface": "orgPluginSection"
+                    },
+                    "docs": "/content-and-data/crm/phone",
+                    "id": "inbox",
+                    "label": "Inbox",
+                    "screen": "business-phone.inbox"
+                  },
+                  {
+                    "console": {
+                      "id": "/business-phone/calls",
+                      "surface": "orgPluginSection"
+                    },
+                    "docs": "/content-and-data/crm/phone",
+                    "id": "calls",
+                    "label": "Calls",
+                    "screen": "business-phone.calls"
+                  },
+                  {
+                    "console": {
+                      "id": "/business-phone/setup",
+                      "surface": "orgPluginSection"
+                    },
+                    "docs": "/content-and-data/crm/phone",
+                    "id": "setup",
+                    "label": "Setup",
+                    "screen": "business-phone.setup"
+                  },
+                  {
+                    "console": {
+                      "id": "/business-phone/settings",
+                      "surface": "orgPluginSection"
+                    },
+                    "docs": "/content-and-data/crm/phone",
+                    "id": "settings",
+                    "label": "Settings",
+                    "screen": "business-phone.settings"
+                  }
+                ]
               },
               {
                 "console": {
@@ -6567,6 +10361,16 @@
                   },
                   {
                     "console": {
+                      "id": "/emails/consent-groups",
+                      "surface": "hostPluginSection"
+                    },
+                    "docs": "/marketing-and-automation/email-campaigns/overview",
+                    "id": "consent-groups",
+                    "label": "Consent groups",
+                    "screen": "email.consent-groups"
+                  },
+                  {
+                    "console": {
                       "id": "/emails/suppressions",
                       "surface": "hostPluginSection"
                     },
@@ -6666,7 +10470,48 @@
                 "label": "Automation",
                 "order": 10,
                 "pluginId": "workflows",
-                "screen": "workflows.automation"
+                "screen": "workflows.automation",
+                "sections": [
+                  {
+                    "console": {
+                      "id": "/automation/workflows",
+                      "surface": "hostPluginSection"
+                    },
+                    "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                    "id": "workflows",
+                    "label": "Workflows",
+                    "params": {
+                      "section": "workflows"
+                    },
+                    "screen": "workflows.automation"
+                  },
+                  {
+                    "console": {
+                      "id": "/automation/actions",
+                      "surface": "hostPluginSection"
+                    },
+                    "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                    "id": "actions",
+                    "label": "Actions",
+                    "params": {
+                      "section": "actions"
+                    },
+                    "screen": "workflows.automation"
+                  },
+                  {
+                    "console": {
+                      "id": "/automation/webhooks",
+                      "surface": "hostPluginSection"
+                    },
+                    "docs": "/marketing-and-automation/workflows-and-actions/overview",
+                    "id": "webhooks",
+                    "label": "Webhooks",
+                    "params": {
+                      "section": "webhooks"
+                    },
+                    "screen": "workflows.automation"
+                  }
+                ]
               },
               {
                 "console": {
@@ -7689,6 +11534,7 @@
     "op": "equals",
     "value": "open"
   },
+  "OPENING_HOURS_MAX_ROWS": 14,
   "ORDER_CHANNEL_LABELS": {
     "draft": "Draft",
     "marketplace": "Marketplace",
@@ -10869,6 +14715,7 @@
     ]
   },
   "SITE_SLOGAN_MAX_LENGTH": 120,
+  "SITE_STYLE_AUTO": "auto",
   "SITE_TEMPLATE_SHELF_BASE": [
     {
       "op": "==",

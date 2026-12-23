@@ -469,6 +469,50 @@ describe('the editor’s rules, held strictly', () => {
     expect(result.fields).toEqual({ 'edits[0].props.children': 'is longer than 40 characters' })
   })
 
+  describe('text, kept as written (AGL-4303)', () => {
+    it('keeps an inserted element’s text byte for byte, spaces at its ends included', async () => {
+      const result = ok(
+        await edit([
+          {
+            op: 'insert',
+            parentId: 'services',
+            element: {
+              kind: 'muiStack',
+              children: [
+                { kind: 'muiTypography', props: { variant: 'body1', children: 'so your ' } },
+                { kind: 'muiTypography', props: { variant: 'body1', children: ' first website' } },
+              ],
+            },
+          },
+        ]),
+      )
+      const draft = treeAt(DRAFT)
+      const [, first, second] = result.created[0].ids
+      expect(draft[first]['props']['children']).toBe('so your ')
+      expect(draft[second]['props']['children']).toBe(' first website')
+    })
+
+    it('keeps an edit’s text byte for byte, spaces at both ends included', async () => {
+      ok(await edit([{ op: 'updateProps', elementId: 'heroTitle', props: { children: '  Friendly, fast plumbing ' } }]))
+      expect(treeAt(DRAFT)['heroTitle']['props']['children']).toBe('  Friendly, fast plumbing ')
+    })
+
+    it('takes the same text in an inserted heading as in an edit to a placed one', async () => {
+      const text = 'Same-day plumbing. '.repeat(30).slice(0, 500)
+      const result = ok(await edit([{ op: 'insert', parentId: 'services', element: { kind: 'muiTypography', props: { variant: 'h2', children: text } } }]))
+      expect(treeAt(DRAFT)[result.created[0].id]['props']['children']).toBe(text)
+      ok(await edit([{ op: 'updateProps', elementId: 'servicesTitle', props: { children: text } }]))
+      expect(treeAt(DRAFT)['servicesTitle']['props']['children']).toBe(text)
+      // Past the setting's own ceiling, both are refused alike.
+      clearMirror.mockClear()
+      const over = 'x'.repeat(2_001)
+      const inserted = await refusedEdit([{ op: 'insert', parentId: 'services', element: { kind: 'muiTypography', props: { variant: 'h2', children: over } } }])
+      expect(inserted.fields).toEqual({ 'edits[0].element.props.children': 'is longer than 2000 characters' })
+      const patched = await refusedEdit([{ op: 'updateProps', elementId: 'servicesTitle', props: { children: over } }])
+      expect(patched.fields).toEqual({ 'edits[0].props.children': 'is longer than 2000 characters' })
+    })
+  })
+
   it('names a value that is not already its type, rather than coercing it', async () => {
     const result = await refusedEdit([{ op: 'updateProps', elementId: 'heroImage', props: { lightbox: 'true' } }])
     expect(result.fields).toEqual({ 'edits[0].props.lightbox': 'is not a boolean' })

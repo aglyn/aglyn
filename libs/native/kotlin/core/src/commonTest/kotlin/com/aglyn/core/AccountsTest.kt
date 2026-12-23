@@ -161,4 +161,21 @@ class AccountsTest {
     assertEquals(listOf("h1", "h8"), store.state.value.pinnedHosts("o1"))
     assertTrue(!store.state.value.hostPinsFull("o1"))
   }
+
+  /** The profile time zone (AGL-4308): this device's zone is recorded once when the account has none, never over one. */
+  @Test
+  fun theDeviceZoneIsRecordedOnlyWhenTheAccountHasNone() = runTest(UnconfinedTestDispatcher()) {
+    val auth = SlotAuth("u1")
+    auth.signInWithEmail("a@example.test", "x")
+    val doc = UserDoc(emptyMap())
+    AccountPreferencesStore(backgroundScope, auth, doc, doc, InMemoryKeyValueStore(), deviceZone = { "Europe/Berlin" })
+    assertEquals(listOf(mapOf<String, Any?>("timeZone" to "Europe/Berlin")), doc.merges)
+    // Once a session: the next snapshot writes nothing more.
+    doc.doc.value = mapOf("recentOrgs" to listOf("o1"))
+    assertEquals(1, doc.merges.size)
+
+    val other = UserDoc(mapOf("timeZone" to "America/Denver"))
+    AccountPreferencesStore(backgroundScope, auth, other, other, InMemoryKeyValueStore(), deviceZone = { "Europe/Berlin" })
+    assertTrue(other.merges.isEmpty())
+  }
 }

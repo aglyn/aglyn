@@ -156,14 +156,15 @@ describe('scheduled-crons.yml wiring', () => {
   it('parses the workflow at all', () => {
     // A regex that silently matched nothing would make every assertion
     // below vacuously true — the exact shape this file exists to catch.
-    // Six schedules remain here — the five weeklies, and the daily CRM
-    // digest (AGL-2619), which is here on purpose; see
-    // `UNWATCHED_BY_DECISION` below. The DAILY entries moved to Cloud
-    // Scheduler after GitHub dropped a whole day of them, and the hourly
-    // usage-email sweep followed (AGL-3439); the `workflow_dispatch` list
-    // still carries them all, which is why its floor is higher.
-    expect(scheduled.length).toBeGreaterThanOrEqual(6)
-    expect(caseArms.size).toBeGreaterThanOrEqual(6)
+    // Four schedules remain here — the four weeklies. The DAILY entries
+    // moved to Cloud Scheduler after GitHub dropped a whole day of them, the
+    // hourly usage-email sweep followed (AGL-3439), the CRM digest and the
+    // weekly summary followed when they became hourly, per person (AGL-4308),
+    // and the Firestore export when it became daily (AGL-4339);
+    // the `workflow_dispatch` list still carries them all, which is why its
+    // floor is higher.
+    expect(scheduled.length).toBeGreaterThanOrEqual(4)
+    expect(caseArms.size).toBeGreaterThanOrEqual(4)
     expect(dispatchOptions.size).toBeGreaterThanOrEqual(10)
     // And every route parsed out of a `case` arm is a ROUTE, not a shell
     // word that still has its quoting on. A leftover quote makes the arm
@@ -252,34 +253,11 @@ describe('scheduled-crons.yml wiring', () => {
      * excused, and an entry for a job the inventory DOES watch fails, so a
      * stale exemption cannot shadow a real row.
      *
-     * The daily CRM digest (AGL-2619) is here because of what a new
-     * `SCHEDULED_JOBS` row does on the day it deploys: `cronJobsHealth`
-     * reads a job with no beat as `job-never-reported` once TODAY's fire
-     * time has passed, and 13:00 UTC has passed for most of every day — so
-     * `/api/health/crons` 503s the moment the console build is live, before
-     * the job has had one chance to run, and that door is what the uptime
-     * monitors read. The route stamps `platformCronBeats/crm-daily-digest`
-     * on every POST regardless, so the row can join the inventory the day
-     * after the schedule first fires, with a beat already there to judge.
-     * The digest itself is a morning summary: GitHub's drift is an hour of
-     * lateness a summary absorbs, and a dropped day is a day nobody is
-     * reminded, which is what every day was before the route existed.
+     * Empty since AGL-4308: the daily CRM digest and the weekly summary,
+     * the two jobs once excused here, run on Cloud Scheduler and are watched
+     * like every other.
      */
-    const UNWATCHED_BY_DECISION: ReadonlyMap<string, string> = new Map([
-      [
-        '0 13 * * * /api/crm/daily-digest',
-        'AGL-2619: a new inventory row reds /api/health/crons against today’s ' +
-          'fire time the moment it deploys; the route beats on every POST, so ' +
-          'add the row once a beat exists. Best-effort dispatch is acceptable ' +
-          'for a morning summary.',
-      ],
-      [
-        '0 13 * * 1 /api/admin/weekly-summary',
-        'AGL-3867: the same as the CRM digest above. A new inventory row reds ' +
-          '/api/health/crons before the first Monday fires; the route beats on ' +
-          'every POST, so the row is added once a beat exists.',
-      ],
-    ])
+    const UNWATCHED_BY_DECISION: ReadonlyMap<string, string> = new Map()
 
     it('watches EVERY schedule in the workflow, or says in writing why not', () => {
       const unwatched = scheduled

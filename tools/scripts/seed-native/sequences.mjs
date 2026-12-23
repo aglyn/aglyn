@@ -160,6 +160,24 @@ export async function seedSequences({ put, uid, orgId, hostId, now: date, nameSe
       lastSentAtMs: sentAtMs,
       createdAtMs: now - 10 * DAY,
       updatedAtMs: now - 5 * DAY,
+      // The one who replied has their reply on the thread (the sync job's `inboundMessages`), so Reply in thread opens
+      // on it with the composer (AGL-4305). Fake words; nothing is sent from here.
+      ...(status === 'replied'
+        ? {
+            inboundMessages: [
+              {
+                id: 'seed-reply-1',
+                threadId: null,
+                from: email,
+                fromName: contactName,
+                subject: 'Re: Lunch for the team?',
+                atMs: now - 5 * DAY,
+                kind: 'reply',
+                body: 'Thanks for reaching out. We do a team lunch most Fridays; can you send the catering menu?',
+              },
+            ],
+          }
+        : {}),
     })
   }
   return `outreach opened, 1 paused mailbox, ${sequences.length} sequences, ${people.length} people`

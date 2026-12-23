@@ -384,6 +384,12 @@ export interface StorefrontProductView {
   variantId: string | null
   /** The chosen variant's options by option name: `{ Color: 'Red', Size: 'L' }`. */
   options: Record<string, string>
+  /**
+   * The add-ons chosen, by group name, as the shopper reads them:
+   * `{ Walls: ['Full'], Extras: ['Flag', 'Weights'] }` (AGL-4291). A group
+   * with nothing chosen is absent.
+   */
+  addOns: Record<string, string[]>
   quantity: number
   /** The picture the product page shows for the choice. */
   imageUrl: string | null
@@ -416,5 +422,38 @@ export const STOREFRONT_PRODUCT_CONTRACT_ID = 'commerce.storefrontProduct'
 
 export const STOREFRONT_PRODUCT_CONTRACT = definePluginServiceContract<StorefrontProductService>(
   STOREFRONT_PRODUCT_CONTRACT_ID,
+  { multiple: false },
+)
+
+// ── Product catalog (AGL-4291) ───────────────────────────────────────────────
+//
+// The site's products as another plugin's CONSOLE page picks from them: a
+// name, a picture, the options a variant is chosen by and the add-on groups,
+// as a person reads them. Read only; nothing here carries a price, which
+// stays commerce's to set. A realm plugin resolves it by id.
+
+/** One product, as a picker shows it. */
+export interface ProductCatalogEntry {
+  id: string
+  name: string
+  imageUrl: string | null
+  /** The options a variant is chosen by: `{ name: 'Size', values: ['10x10', '10x20'] }`. */
+  options: Array<{ name: string; values: string[] }>
+  /** The add-on groups and their choices: `{ name: 'Walls', options: ['Half', 'Full'] }`. */
+  addOns: Array<{ name: string; options: string[] }>
+}
+
+export interface ProductCatalogService {
+  /**
+   * The site's products, newest first, archived and deleted left out. A React
+   * hook: `ready` is false while they load.
+   */
+  useProducts(hostId: string): { ready: boolean; products: ProductCatalogEntry[] }
+}
+
+export const PRODUCT_CATALOG_CONTRACT_ID = 'commerce.productCatalog'
+
+export const PRODUCT_CATALOG_CONTRACT = definePluginServiceContract<ProductCatalogService>(
+  PRODUCT_CATALOG_CONTRACT_ID,
   { multiple: false },
 )

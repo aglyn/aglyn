@@ -75,18 +75,14 @@ curl -sS https://app.aglyn.com/api/commerce/admin/tap-to-pay-launch \
 ```
 
 Read `stores` (eligible and why others are not), `email.due`, `push.due`, each
-`skipped` count, and the `sample` (addresses masked). `released` says whether
-the switch below is on.
+`skipped` count, and the `sample` (addresses masked).
 
 ## Launch day
 
 1. Confirm the Aglyn POS version with Tap to Pay on iPhone is **live** in the App
    Store.
-2. Set `TAP_TO_PAY_IPHONE_RELEASED=true` on the console's Vercel project
-   (Production) and redeploy. Without it every send answers 409 and sends
-   nothing.
-3. Dry run again and read it.
-4. Send both:
+2. Dry run again and read it.
+3. Send both:
 
 ```bash
 curl -sS -X POST https://app.aglyn.com/api/commerce/admin/tap-to-pay-launch \
@@ -94,11 +90,11 @@ curl -sS -X POST https://app.aglyn.com/api/commerce/admin/tap-to-pay-launch \
   -d '{"send":true,"reason":"Tap to Pay on iPhone released in Aglyn POS","channels":["email","push"]}'
 ```
 
-5. A run sends up to 200 per channel. Repeat the same command until
+4. A run sends up to 200 per channel. Repeat the same command until
    `remaining.email` and `remaining.push` are both 0; a repeat never sends to
    anyone twice. `email.deferred` (the send-rate governor) are tried again by
    the next run.
-6. Each send is recorded in the staff audit log (`tap-to-pay-launch.send`).
+5. Each send is recorded in the staff audit log (`tap-to-pay-launch.send`).
 
 Apple's rule is that both go out at launch. If the push cannot (`push.unconfigured`,
 or no Aglyn POS install is registered), send the email anyway and send the push

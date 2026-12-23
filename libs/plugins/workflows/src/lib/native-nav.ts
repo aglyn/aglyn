@@ -16,10 +16,12 @@
  */
 
 import {
+  nativeNavHubSection,
   nativeNavIcon,
   nativeNavRef,
   type NativeNavContribution,
 } from '@aglyn/aglyn/app-utils/native-nav'
+import type { NativeLinkRoute } from '@aglyn/aglyn/app-utils/native-links'
 
 /**
  * Automation in the native apps' navigation (AGL-3943): the rows this plugin
@@ -44,6 +46,17 @@ export const NATIVE_NAV_ROWS: readonly NativeNavContribution[] = [
       params: { scope: 'org' },
       pluginId: 'workflows',
       order: 60,
+      // The console's four sections (`WORKFLOWS_ORG_CONSOLE_SECTIONS`), each the hub on that section (AGL-4305).
+      sections: [
+        ['automations', 'Org automations'],
+        ['workflows', 'Workflows'],
+        ['actions', 'Actions'],
+        ['webhooks', 'Webhooks'],
+      ].map(([id, label]) =>
+        nativeNavHubSection('org', '/automation', id, label, 'workflows.automation', {
+          params: { scope: 'org', section: id },
+        }),
+      ),
       docs: '/marketing-and-automation/workflows-and-actions/overview',
       console: nativeNavRef('orgPluginTab', '/automation'),
     },
@@ -58,8 +71,34 @@ export const NATIVE_NAV_ROWS: readonly NativeNavContribution[] = [
       screen: 'workflows.automation',
       pluginId: 'workflows',
       order: 10,
+      // The console's three sections (`WORKFLOWS_CONSOLE_SECTIONS`), each the hub on that section (AGL-4305).
+      sections: [
+        ['workflows', 'Workflows'],
+        ['actions', 'Actions'],
+        ['webhooks', 'Webhooks'],
+      ].map(([id, label]) =>
+        nativeNavHubSection('host', '/automation', id, label, 'workflows.automation', { params: { section: id } }),
+      ),
       docs: '/marketing-and-automation/workflows-and-actions/overview',
       console: nativeNavRef('hostPluginTab', '/automation'),
     },
+  },
+]
+
+/**
+ * The console paths this plugin's screens answer in the apps (AGL-4305): both apps register exactly these from the
+ * generated table (`NATIVE_DEEP_LINKS`), and `apps/console/specs/native-link-coverage.spec.ts` holds every console URL to
+ * it. Each id is one `mobile.contributes.deepLinks` names in plugins.config.json.
+ */
+export const NATIVE_NAV_LINKS: readonly NativeLinkRoute[] = [
+  { plugin: 'workflows', id: 'workflows.page', path: '/automation', screen: 'workflows.automation' },
+  // A section of the hub, at either level: a site's workflows, actions and webhooks, and the workspace's four (the
+  // hub reads `section` by the console's ids, and in a workspace answers with the organization's sections). The
+  // `workflow`, `action` and `webhook` record routes land here too.
+  {
+    plugin: 'workflows',
+    id: 'workflows.section-page',
+    path: '/automation/:section(automations|workflows|actions|webhooks)',
+    screen: 'workflows.automation',
   },
 ]
