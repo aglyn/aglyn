@@ -54,6 +54,13 @@ export function domainsSubprocessors(): PluginSubprocessorsAnswer {
     ],
     uses: [
       {
+        host: 'data.iana.org',
+        reason:
+          'The domains plugin’s public-record check (`IANA_RDAP_BOOTSTRAP` in `libs/plugins/domains/src/lib/server/public-record.ts`) reads the same list so a domain’s page can say what public lookups show about who registered it (AGL-4318). The registry and registrar servers it names are then asked for that one domain’s public record; our code names none of them. Requests go through `readConfiguredPublicUrl`.',
+        dataReceived:
+          'Nothing further: a GET of a public file with no parameters. The registry and registrar servers receive only the domain name, which is already public; never an account, a site, a person or the registrant’s details, which are compared on our side.',
+      },
+      {
         host: 'api.vercel.com',
         reason:
           'The domains plugin’s registrar driver (`libs/plugins/domains/src/lib/server/registrar-vercel.ts`): searching names and prices, registering a name a customer buys, renewing it, its auto-renew setting, ICANN’s registrant verification status, and the transfer code a customer asks for. Reached only while `DOMAINS_REGISTRAR` is `vercel`.',

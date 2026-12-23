@@ -27,7 +27,7 @@
  */
 
 /** The record types the editor offers. */
-export const DNS_EDITABLE_TYPES = ['A', 'AAAA', 'ALIAS', 'CAA', 'CNAME', 'MX', 'SRV', 'TXT'] as const
+export const DNS_EDITABLE_TYPES = ['A', 'AAAA', 'ALIAS', 'CAA', 'CNAME', 'MX', 'NS', 'SRV', 'TXT'] as const
 export type DnsEditableType = (typeof DNS_EDITABLE_TYPES)[number]
 
 /** What each type is for, in a sentence the type picker shows. */
@@ -38,6 +38,7 @@ export const DNS_TYPE_HELP: Record<DnsEditableType, string> = {
   CAA: 'Says which certificate authorities may issue certificates for the domain.',
   CNAME: 'Makes a subdomain another name for a host name.',
   MX: 'Says which mail server receives email for the domain.',
+  NS: 'Hands a subdomain to another DNS provider, which then answers for it.',
   SRV: 'Says where a service, such as calling or chat, runs.',
   TXT: 'Holds text, usually a verification code from another service.',
 }
@@ -60,7 +61,7 @@ export interface DnsRecordInput {
   type: DnsEditableType
   /** The part before the domain: '' for the domain itself, `www`, `_dmarc`. */
   name: string
-  /** A, AAAA, ALIAS, CNAME, MX, TXT; the CAA value for CAA. */
+  /** A, AAAA, ALIAS, CNAME, MX, NS, TXT; the CAA value for CAA. */
   value: string
   ttl?: number | null
   /** MX, and SRV. */
@@ -137,7 +138,9 @@ export function invalidDnsRecordFields(input: Partial<DnsRecordInput>, domain: s
   if (name && (name.length > 253 || !name.split('.').every((label) => LABEL.test(label)))) {
     bad.push('name')
   }
-  if (type === 'CNAME' && !name) bad.push('name')
+  // A CNAME can't sit beside the domain's own records, and the domain's own
+  // nameservers are set by the nameserver action, never by an NS record.
+  if ((type === 'CNAME' || type === 'NS') && !name) bad.push('name')
   const value = String(input.value ?? '').trim()
   switch (type) {
     case 'A':
@@ -149,6 +152,7 @@ export function invalidDnsRecordFields(input: Partial<DnsRecordInput>, domain: s
     case 'ALIAS':
     case 'CNAME':
     case 'MX':
+    case 'NS':
     case 'SRV':
       if (!HOST.test(value.toLowerCase())) bad.push('value')
       break
@@ -195,6 +199,7 @@ export function toRegistrarRecord(input: DnsRecordInput, domain: string): Regist
       return { type: 'CAA', name, value: `0 ${input.caaTag} "${value}"`, ...ttl }
     case 'ALIAS':
     case 'CNAME':
+    case 'NS':
       return { type: input.type, name, value: value.toLowerCase(), ...ttl }
     default:
       return { type: input.type, name, value, ...ttl }
@@ -231,8 +236,11 @@ export function toRecordInput(record: DnsRecordView): DnsRecordInput | null {
   return { ...base, value: record.value }
 }
 
-/** Address records at the domain or `www`: what serves a connected site. */
-const SITE_ADDRESS_TYPES = new Set(['A', 'AAAA', 'ALIAS', 'CNAME'])
+/**
+ * Address records at the domain or `www`: what serves a connected site. An
+ * NS record at `www` would hand the site's address to another provider.
+ */
+const SITE_ADDRESS_TYPES = new Set(['A', 'AAAA', 'ALIAS', 'CNAME', 'NS'])
 
 /**
  * Whether a record is one Aglyn keeps for the name and must not be changed

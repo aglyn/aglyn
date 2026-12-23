@@ -18,6 +18,7 @@
 import { checkEntitlement } from '@aglyn/aglyn/app-utils/plan-entitlements'
 import { PLATFORM_BRAND_NAME } from '@aglyn/aglyn/app-utils/platform-brand'
 import { logHostActivity, memberHasOrgPermission, resolveOrgMembership } from '@aglyn/tenant-data-admin'
+import { readConfiguredPublicUrl } from '@aglyn/tenant-data-admin/server/configured-url-fetch'
 import { logOrgActivity } from '@aglyn/tenant-data-admin/server/organizations'
 import {
   invalidDnsRecordFields,
@@ -28,6 +29,8 @@ import {
   type DnsRecordInput,
   type DnsRecordView,
 } from '../model/dns-records'
+import { invalidEmailSetup, planEmailSetup, type EmailSetupRequest } from '../model/email-presets'
+import { nameserverListProblem, nameserverProblemCopy, normalizeNameservers, sameNameservers } from '../model/nameservers'
 import {
   HOLDING_STATUSES,
   nextRenewalAtMs,
@@ -61,6 +64,7 @@ import {
   transferPreflightSentence,
 } from './lifecycle'
 import { platformEffects } from './platform-effects'
+import { readPublicRecord } from './public-record'
 import type { RegistrantContact } from './registrar'
 import { searchDomains } from './search'
 import { domainProductId } from './stripe'
@@ -715,7 +719,33 @@ export async function contactRoute(request: Request): Promise<Response> {
     )
     return contactAnswer(next ?? registration)
   }
+  if (new URL(request.url).searchParams.get('publicRecord') === '1') {
+    return publicRecordAnswer(registration)
+  }
   return contactAnswer(registration)
+}
+
+/**
+ * What a public lookup shows about who the domain is registered to
+ * (AGL-4318), checked against the name and email this workspace gave.
+ * Only the domain name leaves the platform.
+ */
+async function publicRecordAnswer(registration: DomainRegistrationDoc): Promise<Response> {
+  if (registration.status !== 'active') {
+    return domainsJson({ publicRecord: { state: 'unknown', shows: [], checkedAtMs: Date.now() } })
+  }
+  // The registrar may still hold the details sent at registration while an
+  // edit waits for the renewal, so either showing counts.
+  const contact = registration.registrantContact
+  const registrants = [
+    ...(registration.registrant ? [registration.registrant] : []),
+    ...(contact ? [{ name: `${contact.firstName} ${contact.lastName}`.trim(), email: contact.email }] : []),
+  ]
+  const publicRecord = await readPublicRecord(registration.domain, registrants, {
+    read: (url, init, options) => readConfiguredPublicUrl(url, init, options),
+    now: () => Date.now(),
+  })
+  return domainsJson({ publicRecord })
 }
 
 function contactAnswer(registration: DomainRegistrationDoc): Response {
@@ -857,6 +887,110 @@ async function moveToOurNameservers(
   return domainsJson({ ok: true })
 }
 
+/**
+ * Writes an email provider's records in one go (AGL-4319): the new mail
+ * servers first, so mail always has somewhere to land, then the SPF policy
+ * and autodiscover the plan adds, and only then removes the old mail
+ * servers. A failure part-way says what was written, so nothing is left
+ * half-known.
+ */
+async function emailSetup(
+  actor: DomainsActor,
+  registration: DomainRegistrationDoc,
+  body: Record<string, unknown>,
+  siteConnected: boolean,
+): Promise<Response> {
+  const setup = {
+    provider: String(body['provider'] ?? ''),
+    mailServer: String(body['mailServer'] ?? ''),
+  } as EmailSetupRequest
+  const invalid = invalidEmailSetup(setup, registration.domain)
+  if (invalid.length) {
+    return domainsError(
+      400,
+      invalid.includes('provider')
+        ? 'Pick an email provider.'
+        : 'Enter the mail server address from your email provider’s setup page.',
+      { code: 'email-setup', fields: invalid },
+    )
+  }
+  const driver = platformEffects().driver
+  const listed = await driver.listDnsRecords(registration.domain)
+  if (listed.ok === 'no') return domainsError(503, DNS_UNAVAILABLE, { code: 'registrar-unavailable' })
+  const plan = planEmailSetup(setup, registration.domain, listed.value)
+  const managed = listed.value.filter(
+    (record) => plan.replace.some((old) => old.id === record.id) && isAglynManagedRecord(record, siteConnected),
+  )
+  if (managed.length || plan.add.some((record) => wouldReplaceSiteAddress(record, siteConnected))) {
+    return domainsError(409, MANAGED_REFUSAL, { code: 'managed' })
+  }
+  const written: string[] = []
+  const partial = (code: string) =>
+    domainsError(
+      503,
+      written.length
+        ? `Only part of the setup was saved (${written.join(', ')}). Check the records below and try again.`
+        : DNS_UNAVAILABLE,
+      { code, written },
+    )
+  for (const record of plan.add) {
+    const created = await driver.createDnsRecord(registration.domain, record)
+    if (created.ok === 'no') return partial(created.code)
+    written.push(`${record.type} added`)
+  }
+  for (const old of plan.replace) {
+    const deleted = await driver.deleteDnsRecord(registration.domain, old.id)
+    if (deleted.ok === 'no') return partial(deleted.code)
+    written.push('old mail server removed')
+  }
+  await updateRegistration(registration.domain, {}, { event: 'dns-email-setup', detail: setup.provider })
+  await logDomainActivity(actor, registration.domain, 'Set up email records', null)
+  return domainsJson({ ok: true, added: plan.add.length, replaced: plan.replace.length, kept: plan.kept })
+}
+
+/**
+ * Points a name at another DNS provider's nameservers (AGL-4320). Records
+ * kept here stop applying, and a site the name serves loads only once the
+ * new provider points at it; the owner was told both before confirming.
+ */
+async function moveToOtherNameservers(
+  actor: DomainsActor,
+  registration: DomainRegistrationDoc,
+  raw: unknown,
+  current: { nameservers: string[]; intended: string[] },
+): Promise<Response> {
+  const list = Array.isArray(raw) ? raw : []
+  const problem = nameserverListProblem(list, registration.domain)
+  if (problem) return domainsError(400, nameserverProblemCopy(problem), { code: problem.problem })
+  const names = normalizeNameservers(list)
+  if (current.intended.length && sameNameservers(names, current.intended)) {
+    return domainsError(409, `Those are ${PLATFORM_BRAND_NAME}’s nameservers. Use “Use ${PLATFORM_BRAND_NAME}’s nameservers” instead.`, {
+      code: 'ours-named',
+    })
+  }
+  if (sameNameservers(names, current.nameservers)) {
+    return domainsError(409, 'The domain already uses those nameservers.', { code: 'unchanged' })
+  }
+  const changed = await platformEffects().driver.setNameservers(registration.domain, names)
+  if (changed.ok === 'no') {
+    if (!changed.retryable) console.warn('domains: nameserver change refused', registration.domain, changed.code)
+    return domainsError(
+      changed.retryable ? 503 : 409,
+      changed.retryable
+        ? DNS_UNAVAILABLE
+        : 'The registrar didn’t accept those nameservers. Check them against your DNS provider’s setup page. Nothing was changed.',
+      { code: changed.code },
+    )
+  }
+  await updateRegistration(
+    registration.domain,
+    { nameserversResetAtMs: null },
+    { event: 'nameservers-changed', detail: names.join(',') },
+  )
+  await logDomainActivity(actor, registration.domain, `Pointed the DNS at ${names.join(', ')}`, null)
+  return domainsJson({ ok: true, nameservers: names })
+}
+
 const MANAGED_REFUSAL = `That record keeps your site reachable at this domain, with its security certificate, so ${PLATFORM_BRAND_NAME} keeps it. Disconnect the domain from its site first to change it.`
 
 /**
@@ -875,13 +1009,23 @@ async function dnsWriteRoute(request: Request): Promise<Response> {
     })
   }
   const action = String(gate.body['action'] ?? '')
-  if (action !== 'create' && action !== 'update' && action !== 'delete' && action !== 'use-our-nameservers') {
+  if (
+    action !== 'create' &&
+    action !== 'update' &&
+    action !== 'delete' &&
+    action !== 'use-our-nameservers' &&
+    action !== 'use-other-nameservers' &&
+    action !== 'email-setup'
+  ) {
     return domainsError(400, 'Unknown change.')
   }
   const driver = platformEffects().driver
   const nameservers = await driver.nameservers(registration.domain)
   if (nameservers.ok === 'no') return domainsError(503, DNS_UNAVAILABLE, { code: 'registrar-unavailable' })
   if (action === 'use-our-nameservers') return moveToOurNameservers(gate.actor, registration, nameservers.value.ours)
+  if (action === 'use-other-nameservers') {
+    return moveToOtherNameservers(gate.actor, registration, gate.body['nameservers'], nameservers.value)
+  }
   if (!nameservers.value.ours) {
     return domainsError(409, 'This domain uses another provider’s nameservers, so its records are edited there.', {
       code: 'not-our-nameservers',
@@ -889,6 +1033,7 @@ async function dnsWriteRoute(request: Request): Promise<Response> {
   }
   const siteConnected = await siteServesOrRefuse(registration)
   if (siteConnected instanceof Response) return siteConnected
+  if (action === 'email-setup') return emailSetup(gate.actor, registration, gate.body, siteConnected)
 
   let existing = null as null | { id: string; type: string; name: string; creator: string | null }
   if (action !== 'create') {
