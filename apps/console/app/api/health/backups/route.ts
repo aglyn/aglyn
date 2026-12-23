@@ -88,6 +88,13 @@ export const revalidate = 0
 const PROBE_TTL_MS = HEALTH_PROBE_TTL_MS
 
 /**
+ * How far back the export listing reads. Prefixes begin with the export's ISO
+ * timestamp, so `startOffset` skips the older ones: ninety daily exports are
+ * tens of thousands of objects, and this answer needs only the newest.
+ */
+const EXPORT_LISTING_DAYS = 14
+
+/**
  * A runaway guard on the export listing, not a size estimate. The bucket
  * needed its second page at about 5,900 objects (AGL-4338).
  */
@@ -173,12 +180,12 @@ const backupsProbe = memoizeWithTtl<BackupsCheck>(PROBE_TTL_MS, async () => {
  * The independent GCS exports, watched as a SEPARATE check (AGL-1843).
  *
  * Managed backups have been flipping `READY` → `NOT_AVAILABLE` at ~day 7, so
- * a weekly `exportDocuments` cron (`/api/admin/firestore-export`) writes a
+ * a daily `exportDocuments` cron (`/api/admin/firestore-export`) writes a
  * portable copy to a GCS bucket. This probe lists that bucket's completion
  * markers — `*.overall_export_metadata`, one per FINISHED export — so the
  * verdict knows the newest export's age and a managed-backup flip stops
- * meaning "one copy only". A metadata-only listing (name + timeCreated, read
- * to its last page), same memoisation, and the body
+ * meaning "one copy only". A metadata-only listing (name + timeCreated) of
+ * the last `EXPORT_LISTING_DAYS`, read to its last page, same memoisation, and the body
  * carries a count and an age — never the bucket name, because this is public.
  *
  * The listing needs `storage.objects.list` on the bucket; the service
@@ -210,10 +217,14 @@ const exportsProbe = memoizeWithTtl<ExportsCheck>(PROBE_TTL_MS, async () => {
     // unread page hides the NEWEST export and reads as `export-stale`.
     const markers: { timeCreated?: string }[] = []
     let pageToken: string | undefined
+    const startOffset = new Date(startedAt - EXPORT_LISTING_DAYS * 86_400_000)
+      .toISOString()
+      .slice(0, 10)
     for (let page = 0; page < MAX_EXPORT_LIST_PAGES; page += 1) {
       const response = await fetch(
         `https://storage.googleapis.com/storage/v1/b/${bucket}/o?` +
           'matchGlob=**.overall_export_metadata&fields=items(name,timeCreated),nextPageToken&maxResults=1000' +
+          `&startOffset=${startOffset}` +
           (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''),
         {
           headers: { Authorization: `Bearer ${token.access_token}` },

@@ -1127,9 +1127,9 @@ Notes that keep these honest:
   `NOT_AVAILABLE` on 2026-08-17 and both `READY` on 2026-08-24). What goes red
   is the fact that actually matters — no restore point inside the age budget.
   Since AGL-1843 the same endpoint carries a SECOND, separately-labeled check —
-  `exports` — watching the weekly Firestore GCS export
-  (`gs://aglyn-main-firestore-exports`, cron in `scheduled-crons.yml`): 503
-  when no completed export exists or the newest is older than 8 days
+  `exports` — watching the daily Firestore GCS export
+  (`gs://aglyn-main-firestore-exports`, `consoleFirestoreExport`): 503
+  when no completed export exists or the newest is older than 2 days
   (`exportsHealth`, also spec-covered). Separate checks on purpose: the body
   says WHICH recovery layer is degraded — `checks.backups` is Google's
   managed backups, `checks.exports` is our own portable copy — instead of
