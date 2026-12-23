@@ -106,6 +106,14 @@ export const AI_EDIT_NEEDS_VERSIONING_COPY =
 export const AI_EDIT_NOTHING_COPY =
   'No change could be made from that request. Say which part of the page to change, the way it reads on the page, and ask again.'
 
+/**
+ * The answer was cut off at the edit's output ceiling, so no change survived:
+ * the request asked for more than one edit can write, and rewording it the
+ * same size fails the same way (AGL-4337).
+ */
+export const AI_EDIT_TOO_BIG_COPY =
+  'That change is too large to make in one go, so nothing was saved. Ask for a few sections at a time.'
+
 /** The stored document moved under the change between the read and the write. */
 export const AI_EDIT_STALE_COPY =
   'The page changed while this edit was being written, so nothing was saved. Ask again.'

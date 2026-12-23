@@ -9,6 +9,15 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.57.1 — 2026-12-23
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/5c13f874f...v1.57.1)
+
+### Fixed
+
+- **health:** the backups check reads every page of the export listing ([AGL-4338](https://linear.app/aglyn/issue/AGL-4338))
+- **ai:** an edit cut off at its length limit says it was too large, not unclear ([AGL-4337](https://linear.app/aglyn/issue/AGL-4337))
+
 ## v1.57.0 — 2026-12-22
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.56.0...v1.57.0)
