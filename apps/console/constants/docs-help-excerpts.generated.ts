@@ -439,6 +439,7 @@ export const DOCS_HELP_SECTION_EXCERPTS: {
     '#entry-cover-image': 'The Cover image is the picture at the top of the entry and on its share card — choose one from your media library or paste an image URL, and describe it in the alt text screen readers announce.',
     '#entry-details': 'The Details card is the entry\'s record, read-only: its Entry ID, public Address, Collection, Byline, Category and tags, and the dates it was created, last updated, published and — when it is queued — scheduled for.',
     '#entry-featured-video': 'The Featured video is the film an entry is about, played in place of the cover image at the top of the entry.',
+    '#entry-fields': 'Give a collection fields of its own, like a class, a distance, a deadline or a sponsor logo.',
     '#entry-seo': 'The entry\'s SEO card sets the SEO title (up to 60 characters) and SEO description (up to 155) that search engines and share cards show.',
     '#entry-share-image': 'The Share image is the picture shown when the entry is shared on social media or in a message, in place of the cover.',
     '#entry-traffic': 'The Entry traffic card shows this entry\'s page views over the last 14 days, counted against its public address — a bar per day.',

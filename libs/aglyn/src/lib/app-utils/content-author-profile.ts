@@ -16,33 +16,14 @@
  */
 
 import type { AglynNodeSchema, NodeId } from '../foundation'
+import { CONTENT_AUTHOR_PROFILE_COMPONENT_ID } from './collection-component-ids'
 import {
   type ContentAuthorRecord,
   contentAuthorPageUrl,
   normalizeContentAuthorLinks,
 } from './content-authors'
 
-/**
- * The Author Profile block (AGL-2518) — who this page is about.
- *
- * ## Why not the Entry Author card
- *
- * `collectionEntryAuthor` is the card that CLOSES an article, and everything
- * about it is downstream of a routed entry: it fills from `entry.author`, it
- * renders nothing when there is no entry, and its shape is a byline footnote
- * — portrait, name, blurb, in a row.
- *
- * An author PAGE has no routed entry, and it is not a footnote: it is the
- * page's subject. It carries what the record actually holds, including the
- * two fields the article card has no room for — `jobTitle` and `worksFor` —
- * which are precisely the fields that say who a stranger is looking at.
- * Reusing one component for both would mean a block whose meaning depends on
- * which route it happens to be dropped on, and whose Show switches half apply.
- *
- * They share the link-row rendering, which is the part that would actually
- * drift.
- */
-export const CONTENT_AUTHOR_PROFILE_COMPONENT_ID = 'contentAuthorProfile'
+export { CONTENT_AUTHOR_PROFILE_COMPONENT_ID } from './collection-component-ids'
 
 /**
  * The `{{author.*}}` token map for an author page (AGL-2518).

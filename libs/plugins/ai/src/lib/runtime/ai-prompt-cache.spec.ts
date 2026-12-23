@@ -866,7 +866,8 @@ describe('the ledger: what each request caches, against its model’s minimum', 
     expect(measured()).toEqual({
       // Every request that carries the element palette is up 1 or 2 at
       // AGL-4292, whose Collection Entries element gains Load more, See all
-      // and their two labels.
+      // and their two labels, and up 10 or 11 more with its Sort by and Sort
+      // direction.
       // Every request that carries the document doctrine is up 24 at
       // AGL-4092, whose rule 14 says to leave a missing fact out and write the
       // sentence without it, never a bracket, unless the door's own
@@ -907,11 +908,11 @@ describe('the ledger: what each request caches, against its model’s minimum', 
       // 4 at AGL-3717, the Image's and the Image List's lightbox switch, and
       // 10 at AGL-3886, the List Item Text's secondary text color, which the
       // page section's catalog carries too.
-      layout: { prefixTokens: 4_453, minimum: 512, caches: true, toolsStable: true },
+      layout: { prefixTokens: 4_464, minimum: 512, caches: true, toolsStable: true },
       // Up 52 for the template step's watch-page rule: a template that plays
       // the entry's video leads with it, above the h1, with loadPlayer on.
-      template: { prefixTokens: 5_117, minimum: 512, caches: true, toolsStable: true },
-      component: { prefixTokens: 5_065, minimum: 512, caches: true, toolsStable: true },
+      template: { prefixTokens: 5_128, minimum: 512, caches: true, toolsStable: true },
+      component: { prefixTokens: 5_076, minimum: 512, caches: true, toolsStable: true },
       // 2,901 before AGL-3287 gave the email palette its Header and Footer,
       // which the catalog names as blocks to imitate. Up 74 at AGL-3676, which
       // says plainly that a subject line and a preheader carry no merge token.
@@ -929,7 +930,7 @@ describe('the ledger: what each request caches, against its model’s minimum', 
       // Up 50 at AGL-3942: the instructions say a placeholder is an example
       // answer, never a note in square brackets.
       form: { prefixTokens: 3_578, minimum: 512, caches: true, toolsStable: true },
-      'page-section': { prefixTokens: 4_623, minimum: 512, caches: true, toolsStable: true },
+      'page-section': { prefixTokens: 4_634, minimum: 512, caches: true, toolsStable: true },
       // The layout language (AGL-3660). Read four characters a token these
       // err low: the token counting endpoint puts the page's cached span at
       // 2,872 tokens and the frame's at 3,471 on the balanced tier, tools
@@ -998,8 +999,8 @@ describe('the ledger: what each request caches, against its model’s minimum', 
       // (read from the validator's own set) and how a look no single setting
       // makes is composed. An edit job could only guess at both, and a change
       // that needed a key it guessed wrong came back as nothing.
-      'edit-screen': { prefixTokens: 6_610, minimum: 512, caches: true, toolsStable: true },
-      'edit-layout': { prefixTokens: 6_598, minimum: 512, caches: true, toolsStable: true },
+      'edit-screen': { prefixTokens: 6_620, minimum: 512, caches: true, toolsStable: true },
+      'edit-layout': { prefixTokens: 6_608, minimum: 512, caches: true, toolsStable: true },
       // Both insight requests are up 60 or 61 at AGL-3663: a site's published
       // state comes only from its Site status table, never from its traffic.
       // Both up 25 at AGL-3834: so does which pages are published, never the
