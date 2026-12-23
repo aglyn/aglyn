@@ -188,11 +188,17 @@ Three settings on the **Choices** element change how the cards look:
   or **Show the whole picture** on a light tint, for things like a whole
   jersey or a sign.
 - **Show prices on cards**: turn it off when every choice costs the same and
-  the price shows elsewhere on the page.
+  the price shows elsewhere on the page. A choice that costs more still says
+  how much.
 - **Group by first word**: for choices named like *Nova Black Out* and
   *Strike Sapphire*. A button for each first word (*Nova*, *Strike*) sits
   over the cards of the one picked, and each card is named by the rest
   (*Black Out*). The order still reads the whole name.
+
+To place one step on its own, type its name in **Only this step**, and add one
+**Choices** element per step. A step that goes with an earlier choice, such as
+a youth size with a *Youth* fit, shows once that choice is picked, even when the
+choice is in another **Choices** element.
 
 Picture cards change only how the choices look. The cart and checkout price
 them the same way, and **Add to cart** and **Buy now** work as before.

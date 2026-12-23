@@ -435,7 +435,7 @@ export const PRODUCT_BLOCKS: Aglyn.FeatureBundleEntry[] = [
       {
         name: 'showPrices',
         label: 'Show prices on cards',
-        description: 'A price on each option’s card. Turn it off when every choice costs the same and the price shows elsewhere.',
+        description: 'A price on each option’s card. Turn it off when every choice costs the same and the price shows elsewhere; a choice that costs more still says how much.',
         component: Aglyn.FieldComponentType.SWITCH,
         initialValue: true,
       },
