@@ -355,7 +355,7 @@ export async function upsertSourcedProduct(
     const ref = products.doc(productId)
     await firestore.runTransaction(async (tx) => {
       // Live products only: a deleted one frees its slot, an archived one keeps it (AGL-3918).
-      const used = await countLiveDocuments(products, (aggregate) => tx.get(aggregate))
+      const used = await countLiveDocuments(products, (aggregate) => tx.get(aggregate), { leaveOutSamples: true })
       const quota = Aglyn.checkQuota(org as never, 'productsPerHost', Number(used) || 0)
       if (!quota.allowed) throw new WriteRefusal({ outcome: 'plan_limit', limit: Number(quota.limit) || 0 })
       tx.create(

@@ -76,6 +76,9 @@ jest.mock('firebase/firestore', () => ({
   collection: (_db: unknown, ...segments: string[]) => ({
     path: segments.join('/'),
   }),
+  // The sample aggregate (`sample == true`, AGL-4285): these have none.
+  query: (ref: { path: string }) => ({ path: `${ref.path}:samples` }),
+  where: () => undefined,
   getCountFromServer: async (ref: { path: string }) => {
     const leaf = ref.path.split('/').pop() ?? ''
     return { data: () => ({ count: COUNTS[leaf] ?? 0 }) }

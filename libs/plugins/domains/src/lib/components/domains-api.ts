@@ -130,6 +130,13 @@ export interface ContactAnswer {
   verification: { verified: boolean; verifyByMs: number | null; email: string | null } | null
 }
 
+/** What a public lookup (WHOIS) shows about the registrant (AGL-4318). */
+export interface PublicRecordView {
+  state: 'hidden' | 'shown' | 'unknown'
+  shows: ('name' | 'email')[]
+  checkedAtMs: number
+}
+
 export interface DnsAnswer {
   ours: boolean
   nameservers: string[]

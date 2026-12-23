@@ -73,8 +73,12 @@ let serverCount = 25
 let serverTombstones = 0
 /** The suffix the mocked `query` gives the tombstone aggregate's target. */
 const TOMBSTONES = ':tombstones'
+/** The suffix it gives the sample aggregate (AGL-4285), which counts none here. */
+const SAMPLES = ':samples'
 const countFor = (target: string) => ({
-  data: () => ({ count: target.endsWith(TOMBSTONES) ? serverTombstones : serverCount }),
+  data: () => ({
+    count: target.endsWith(SAMPLES) ? 0 : target.endsWith(TOMBSTONES) ? serverTombstones : serverCount,
+  }),
 })
 
 jest.mock('@aglyn/tenant-feature-instance', () => ({
@@ -111,7 +115,9 @@ jest.mock('firebase/firestore', () => ({
   query: (name: string, ...constraints: Array<{ field?: string; op?: string }>) =>
     constraints.some((constraint) => constraint?.field === 'deletedAt' && constraint.op === '!=')
       ? `${name}${TOMBSTONES}`
-      : name,
+      : constraints.some((constraint) => constraint?.field === 'sample' && constraint.op === '==')
+        ? `${name}${SAMPLES}`
+        : name,
   where: (field: string, op: string) => ({ field, op }),
   limit: () => undefined,
   doc: () => ({}),
@@ -166,7 +172,7 @@ const addRedirect = () =>
  * test, not test hygiene: it is the state in which the gate has an answer.
  */
 const countLanded = async () => {
-  await waitFor(() => expect(getCountFromServer).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(getCountFromServer).toHaveBeenCalledTimes(3))
   await waitFor(() => expect(screen.queryByText(/checking/i)).toBeNull())
 }
 

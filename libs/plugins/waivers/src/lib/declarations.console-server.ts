@@ -16,6 +16,7 @@
  */
 
 import { registerPluginConsoleCron } from '@aglyn/aglyn/plugin-manager/plugin-console-crons'
+import { registerLazyPluginSampleData } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { WAIVERS_PLUGIN_ID } from './constants/bundle-common'
 
 /** The retention job's id: its health row and its beat document. */
@@ -37,6 +38,13 @@ export function registerWaiversConsoleServerDeclarations(): void {
         'Deletes each signed waiver, with its drawn signature and paper photo, once the store’s retention period has run out, and applies a changed period to the waivers already signed. If it stops, signed waivers are kept past their period.',
       run: async (context) => (await import('./server/retention-job')).runWaiversRetentionJob(context),
     },
+    { pluginId: WAIVERS_PLUGIN_ID },
+  )
+  // A new site's sample waiver (AGL-4285), a draft, and its removal. Loaded
+  // with the first seed or removal.
+  registerLazyPluginSampleData(
+    'A waiver',
+    async () => (await import('./server/sample-data')).waiversSampleDataProvider(),
     { pluginId: WAIVERS_PLUGIN_ID },
   )
 }

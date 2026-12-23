@@ -323,6 +323,12 @@ describe('catalog handler params (AGL-561)', () => {
     ])
   })
 
+  it('never offers a new site’s sample category as a chip (AGL-4285)', async () => {
+    fake.seed(`${HOST}/productCategories/sample-category-merch`, { name: 'Sample: Merch', slug: 'sample-merch', order: 0, sample: true })
+    const faceted = await run({ facets: '1' })
+    expect(faceted.body.categories.map((category: { id: string }) => category.id)).not.toContain('sample-category-merch')
+  })
+
   // Price-range filter (AGL-564). Displayed prices in cents:
   // Blue Hat 3000, Red Scarf 2000, Ebook 500.
   it('filters by minPriceCents/maxPriceCents inclusively', async () => {

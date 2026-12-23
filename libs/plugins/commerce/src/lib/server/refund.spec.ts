@@ -594,6 +594,19 @@ beforeEach(() => {
 
 // ---------------------------------------------------------------------------
 
+describe('a new site\'s sample order (AGL-4285)', () => {
+  it('is refused before anything reaches Stripe', async () => {
+    docs.set('hosts/host-1/orders/order-1', { ...docs.get('hosts/host-1/orders/order-1'), sample: true })
+
+    const result = await post({}, { 'idempotency-key': 'attempt-sample' })
+
+    expect(result.status).toBe(409)
+    expect(refundCalls).toHaveLength(0)
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(storedOrder().refundedCents).toBeUndefined()
+  })
+})
+
 describe('refund idempotency and cap (AGL-1696)', () => {
   it('refunds an order once and records it', async () => {
     const result = await post({}, { 'idempotency-key': 'attempt-a' })

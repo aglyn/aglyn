@@ -17,6 +17,7 @@
 
 // The registry's own module, not the data layer's barrel: boot needs one
 // registry, not the whole server surface.
+import { registerLazyPluginSampleData } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   type ApiV1ResourceHandler,
   registerApiV1Resource,
@@ -178,6 +179,14 @@ export function registerCrmConsoleServerDeclarations(): void {
       rules: CRM_EMAIL_TEMPLATE_PACKAGE_RULES,
       planGate: crmTransferPlanGate('email templates'),
     },
+    { pluginId: BUNDLE_ID },
+  )
+  // A new site's sample contacts, companies, leads, deals, tasks and
+  // activities (AGL-4285), and their removal. Loaded with the first seed or
+  // removal.
+  registerLazyPluginSampleData(
+    'Contacts, companies, leads, deals and tasks',
+    async () => (await import('./server/sample-data')).crmSampleDataProvider(),
     { pluginId: BUNDLE_ID },
   )
   // The record system's share of a person erasure (AGL-2623, AGL-3080): it

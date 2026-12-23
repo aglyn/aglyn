@@ -73,6 +73,8 @@ import type {
   SingleActionOutcome,
   SingleActionSkip,
 } from '../engine/run-event-actions'
+import { SAMPLE_RECORD_REFUSAL } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
+import { isSampleAutomation } from '../engine/triggered-docs'
 import { actionTestRunPayload } from '../model/action-test-run'
 import type { HostAction } from '../model/host-actions'
 
@@ -240,6 +242,11 @@ export function createActionTestRunHandler(
       const stored = await hostRef.collection('actions').doc(actionId).get()
       if (!stored.exists || stored.get('deletedAt')) {
         return res.status(404).json({ error: 'That action no longer exists' })
+      }
+      // A sample never runs, a test run included (AGL-4285): its steps would
+      // send and count for real. Saving it in the editor makes it the owner's.
+      if (isSampleAutomation(stored)) {
+        return res.status(409).json({ error: SAMPLE_RECORD_REFUSAL })
       }
       const event = String(
         (stored.data() as HostAction | undefined)?.trigger?.event ?? '',

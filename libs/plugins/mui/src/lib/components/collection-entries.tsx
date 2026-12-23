@@ -18,8 +18,12 @@
 import * as Aglyn from '@aglyn/aglyn'
 import { mdiPostOutline } from '@aglyn/shared-data-mdi'
 import MuiStack, { type StackProps } from '@mui/material/Stack'
-import { forwardRef, use } from 'react'
+import { forwardRef, type ReactNode, use } from 'react'
 import { BUNDLE_ID } from '../constants/bundle-common'
+import {
+  type EntriesFooterProps,
+  useEntriesFooter,
+} from './collection-entries-footer'
 import {
   ENTRIES_SEARCH_ATTRIBUTE,
   loadCollectionSearch,
@@ -30,7 +34,16 @@ import {
 export const ENTRIES_ID: Aglyn.ComponentId =
   Aglyn.COLLECTION_ENTRIES_COMPONENT_ID
 
-export interface CollectionEntriesProps extends StackProps {
+export interface CollectionEntriesProps
+  extends StackProps,
+    EntriesFooterProps {
+  /** Show a "See all" link to the collection's list page (AGL-4292). */
+  seeAll?: boolean
+  /**
+   * Hold every entry and show Entries limit of them, with a Load more button
+   * that reveals that many more per press (AGL-4292).
+   */
+  loadMore?: boolean
   /**
    * Collection to repeat over (compose-time, AGL-551). Blank = the
    * collection routed by the current URL on list-template screens.
@@ -45,6 +58,22 @@ export interface CollectionEntriesProps extends StackProps {
   filterCategory?: string
   /** Only entries carrying this tag repeat (compose-time, AGL-582). */
   filterTag?: string
+  /**
+   * On an event collection (AGL-4292): all entries, the upcoming ones soonest
+   * first, the past ones latest first, or the next upcoming one alone —
+   * cut at render time by each event's end, so an event moves from Upcoming
+   * to Past on its own. Compose-time, like the filters above.
+   */
+  show?: Aglyn.CollectionEventShow
+  /**
+   * Order the list by one field (AGL-4292 follow-up): a built-in one
+   * (`publishedAt`, `title`, `eventStart`, `category`, `author`) or the name
+   * of one of the collection's own fields. Blank keeps the collection's own
+   * order. Compose-time, like the filters above.
+   */
+  sortBy?: string
+  /** `asc` (default) or `desc`, for {@link sortBy}. */
+  sortDirection?: Aglyn.CollectionSortDirection
   /**
    * Entries per page (compose-time, AGL-620). When set, the block renders one
    * page window instead of the top `entriesLimit`; the built-in collection
@@ -241,6 +270,9 @@ const CollectionEntries = forwardRef<HTMLDivElement, CollectionEntriesProps>(
       entriesLimit,
       filterCategory,
       filterTag,
+      show,
+      sortBy,
+      sortDirection,
       perPage,
       page,
       firstPageOnly,
@@ -250,17 +282,48 @@ const CollectionEntries = forwardRef<HTMLDivElement, CollectionEntriesProps>(
       searchIndex,
       searchTotal,
       searchCapped,
+      seeAll,
+      seeAllHref,
+      seeAllLabel,
+      loadMore,
+      loadMoreLabel,
+      loadMoreShown,
+      loadMoreGroup,
       children,
       ...rest
     } = props
     return (
       <MuiStack ref={ref} spacing={4} {...rest}>
-        {children}
+        <EntriesWithFooter
+          footer={{
+            seeAllHref,
+            seeAllLabel,
+            loadMoreLabel,
+            loadMoreShown,
+            loadMoreGroup,
+          }}
+        >
+          {children}
+        </EntriesWithFooter>
       </MuiStack>
     )
   },
 )
 CollectionEntries.displayName = 'AglynCollectionEntries'
+
+/** The entries Load more has revealed, then the footer (AGL-4292). */
+function EntriesWithFooter(props: {
+  footer: EntriesFooterProps
+  children?: ReactNode
+}) {
+  const { visible, footer } = useEntriesFooter(props.children, props.footer)
+  return (
+    <>
+      {visible}
+      {footer}
+    </>
+  )
+}
 
 export const collectionEntriesSchema: Aglyn.ComponentSchema<CollectionEntriesProps> =
   {
@@ -289,9 +352,93 @@ export const collectionEntriesSchema: Aglyn.ComponentSchema<CollectionEntriesPro
       {
         name: 'entriesLimit',
         label: 'Entries limit',
-        description: 'Maximum entries rendered (blank = all, capped at 100).',
+        description:
+          'Maximum entries shown. Blank shows every entry (up to 100), ' +
+          'except an Upcoming or Past events list, which shows ' +
+          `${Aglyn.COLLECTION_EVENT_LIST_DEFAULT_LIMIT} so a footer or menu ` +
+          'stays short.',
         component: Aglyn.FieldComponentType.TEXT_FIELD,
         type: 'number',
+      },
+      {
+        name: 'show',
+        label: 'Show',
+        description:
+          'For a collection that publishes events: every entry, the ' +
+          'upcoming events (soonest first), the past ones (most recent ' +
+          'first), or only the next upcoming event — for a "Next race" card, ' +
+          'button or bar. An event moves from upcoming to past on its own ' +
+          'when it ends.',
+        component: Aglyn.FieldComponentType.SELECT,
+        options: Aglyn.COLLECTION_EVENT_SHOW_OPTIONS.map((option) => ({
+          ...option,
+        })),
+      },
+      {
+        name: 'sortBy',
+        label: 'Sort by',
+        description:
+          'Order the entries by one field: a built-in one or one of the ' +
+          'collection’s own fields (set in the collection’s settings). ' +
+          'Entries with that field empty go last. Collection order is ' +
+          'newest first, or the order Show chose.',
+        component: Aglyn.FieldComponentType.SELECT,
+        options: [
+          { value: Aglyn.COLLECTION_SORT_OWN_ORDER, label: 'Collection order' },
+          ...Aglyn.COLLECTION_SORT_BUILT_IN_OPTIONS.map(({ value, label }) => ({
+            value,
+            label,
+          })),
+        ],
+        // The Besigner appends the collection's own fields to these.
+        collectionFieldOptions: true,
+      },
+      {
+        name: 'sortDirection',
+        label: 'Sort direction',
+        description:
+          'Ascending puts A, 1 and the earliest date first; descending ' +
+          'the reverse.',
+        component: Aglyn.FieldComponentType.SELECT,
+        options: Aglyn.COLLECTION_SORT_DIRECTION_OPTIONS.map((option) => ({
+          ...option,
+        })),
+        condition: {
+          and: [
+            { when: 'sortBy', isNotEmpty: true },
+            { when: 'sortBy', is: Aglyn.COLLECTION_SORT_OWN_ORDER, notMatch: true },
+          ],
+        },
+      },
+      {
+        name: 'seeAll',
+        label: 'Show a "See all" link',
+        description:
+          "Adds a link under the entries to the collection's list page. " +
+          'The link is built for you.',
+        component: Aglyn.FieldComponentType.SWITCH,
+      },
+      {
+        name: 'seeAllLabel',
+        label: '"See all" text',
+        description: 'Blank shows "See all".',
+        component: Aglyn.FieldComponentType.TEXT_FIELD,
+        condition: { when: 'seeAll', is: true },
+      },
+      {
+        name: 'loadMore',
+        label: 'Load more button',
+        description:
+          'Show Entries limit at first, with a button that shows that many ' +
+          'more each time it is pressed. For a full list on one page.',
+        component: Aglyn.FieldComponentType.SWITCH,
+      },
+      {
+        name: 'loadMoreLabel',
+        label: 'Load more text',
+        description: 'Blank shows "Load more".',
+        component: Aglyn.FieldComponentType.TEXT_FIELD,
+        condition: { when: 'loadMore', is: true },
       },
       {
         name: 'filterCategory',

@@ -106,6 +106,49 @@ describe('campaigns', () => {
   })
 })
 
+describe('a new site’s samples (AGL-4285)', () => {
+  it('never count in the campaigns table, even one marked sent', async () => {
+    const firestore = firestoreOf({
+      campaigns: [
+        { id: 'c1', data: { hostId: 'host-1', subject: 'Fall sale', sentAt: sentAt(1), stats: { sent: 100, delivered: 100, htmlPart: true } } },
+        { id: 'sample-email', data: { hostId: 'host-1', subject: 'Sample', sample: true, sentAt: sentAt(1), stats: { sent: 9, delivered: 9 } } },
+      ],
+    })
+    const read = await readerFor('marketing.campaigns', firestore).read({
+      orgId: 'org-1',
+      hostId: 'host-1',
+      days: 7,
+      now: NOW,
+      uid: null,
+      params: {},
+    })
+    if (read.ok === false) throw new Error(read.error)
+    expect(read.table.rows.map((row) => row['campaign'])).toEqual(['All campaigns', 'Fall sale'])
+  })
+
+  it('never count in the A/B tests table, even one running', async () => {
+    const firestore = firestoreOf({
+      experiments: [
+        {
+          id: 'sample-experiment',
+          data: { name: 'Sample', status: 'running', sample: true, variants: [{ id: 'a' }, { id: 'b' }] },
+          stats: [{ id: 'a', data: { exposures: 10, conversions: 1 } }],
+        },
+      ],
+    })
+    const read = await readerFor('marketing.experiments', firestore).read({
+      orgId: 'org-1',
+      hostId: 'host-1',
+      days: 0,
+      now: NOW,
+      uid: null,
+      params: {},
+    })
+    if (read.ok === false) throw new Error(read.error)
+    expect(read.table.rows).toEqual([])
+  })
+})
+
 describe('A/B tests', () => {
   it('reads each running or finished test’s variants against the first', async () => {
     const firestore = firestoreOf({

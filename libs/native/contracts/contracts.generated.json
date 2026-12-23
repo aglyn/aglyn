@@ -3985,6 +3985,16 @@
       "description": "A changelog note, a how-to, release notes — writing about how the product works.",
       "label": "Technical article",
       "value": "TechArticle"
+    },
+    {
+      "description": "A schedule of events — shows, classes, meetups. Entries get dates, a venue, prices and a registration link.",
+      "label": "Event",
+      "value": "Event"
+    },
+    {
+      "description": "A schedule of races, games or tournaments. Entries get dates, a venue, prices and a registration link.",
+      "label": "Sports event",
+      "value": "SportsEvent"
     }
   ],
   "CORE_SITE_ROLE_PRESETS": {

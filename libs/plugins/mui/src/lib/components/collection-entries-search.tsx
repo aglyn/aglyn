@@ -25,6 +25,10 @@ import { Children, forwardRef, useContext, useState } from 'react'
 import { toCount } from '../utils/to-count'
 // Types only: a value import of the plain block would copy it, and its
 // presets, into this chunk, whose parent is the element tier (AGL-4220).
+import {
+  type EntriesFooterProps,
+  useEntriesFooter,
+} from './collection-entries-footer'
 import type {
   CollectionEntriesProps,
   CollectionSearchMode,
@@ -132,6 +136,9 @@ export const SearchingEntries = forwardRef<
       entriesLimit,
       filterCategory,
       filterTag,
+      show,
+      sortBy,
+      sortDirection,
       perPage,
       page,
       firstPageOnly,
@@ -141,6 +148,15 @@ export const SearchingEntries = forwardRef<
       searchIndex,
       searchTotal,
       searchCapped,
+      // The footer (AGL-4292): See all only. Load more pages what a search
+      // must see whole, so this variant shows every entry it holds.
+      seeAll,
+      seeAllHref,
+      seeAllLabel,
+      loadMore,
+      loadMoreLabel,
+      loadMoreShown,
+      loadMoreGroup,
       children,
       ...props
     },
@@ -287,8 +303,13 @@ export const SearchingEntries = forwardRef<
         {field}
         {visible}
         {scopeNote}
+        <SeeAllFooter seeAllHref={seeAllHref} seeAllLabel={seeAllLabel} />
       </MuiStack>
     )
   },
 )
 SearchingEntries.displayName = 'AglynCollectionEntriesSearch'
+
+function SeeAllFooter(props: EntriesFooterProps) {
+  return useEntriesFooter(null, props).footer
+}

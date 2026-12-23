@@ -26,6 +26,7 @@ import {
 } from '@aglyn/aglyn/plugin-manager/plugin-transfer-resources'
 import { declarePluginDomainEvents } from '@aglyn/aglyn/plugin-manager/plugin-domain-events'
 import { registerApiV1SiteResource } from '@aglyn/tenant-data-admin/server/api-v1-resources'
+import { registerLazyPluginSampleData } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { BUNDLE_ID } from './constants/bundle-common'
 import { BOOKING_EVENT_DECLARATIONS } from './model/booking-events'
 import {
@@ -72,6 +73,13 @@ function bookingsTransferResource(): Promise<PluginTransferResource> {
  * own.
  */
 export function registerBookingsConsoleServerDeclarations(): void {
+  // A new site's sample service and bookings (AGL-4285), and their removal.
+  // Loaded with the first seed or removal.
+  registerLazyPluginSampleData(
+    'Bookings',
+    async () => (await import('./server/sample-data')).bookingsSampleDataProvider(),
+    { pluginId: BUNDLE_ID },
+  )
   // The booking events this plugin raises (AGL-3643), named for the pickers
   // and diagnostics that list what is declared; raising needs no declaration.
   declarePluginDomainEvents(BOOKING_EVENT_DECLARATIONS, { pluginId: BUNDLE_ID })

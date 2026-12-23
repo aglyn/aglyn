@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { samplesToDiscount } from '@aglyn/tenant-data-admin/server/sample-data'
 import { checkCrmRecordsQuota } from '@aglyn/aglyn/app-utils/plan-entitlements'
 import type {
   PluginUsageMeterContext,
@@ -60,14 +61,18 @@ export async function measureCrmRecords(
   const orgRef = firebaseAdmin.app().firestore().collection('orgs').doc(context.orgId)
   // Three aggregate counts, one per collection the band counts. Tasks and
   // activities are not counted, deliberately.
-  const [contactsSnap, companiesSnap, dealsSnap] = await Promise.all([
+  const [contactsSnap, companiesSnap, dealsSnap, sampleContacts, sampleCompanies, sampleDeals] = await Promise.all([
     orgRef.collection('contacts').count().get(),
     orgRef.collection('companies').count().get(),
     orgRef.collection('deals').count().get(),
+    // A new site's sample contacts, companies and deals (AGL-4285) are never billed.
+    samplesToDiscount(orgRef.collection('contacts')),
+    samplesToDiscount(orgRef.collection('companies')),
+    samplesToDiscount(orgRef.collection('deals')),
   ])
-  const contactsCountAtSweep = Number(contactsSnap.data().count ?? 0)
-  const companiesCountAtSweep = Number(companiesSnap.data().count ?? 0)
-  const dealsCountAtSweep = Number(dealsSnap.data().count ?? 0)
+  const contactsCountAtSweep = Math.max(0, Number(contactsSnap.data().count ?? 0) - sampleContacts)
+  const companiesCountAtSweep = Math.max(0, Number(companiesSnap.data().count ?? 0) - sampleCompanies)
+  const dealsCountAtSweep = Math.max(0, Number(dealsSnap.data().count ?? 0) - sampleDeals)
   // The band's own figure: the three summed, measured at the same instant, so
   // the total and its parts describe one moment.
   const crmRecordsCountAtSweep =

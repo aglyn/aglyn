@@ -23,6 +23,8 @@ import {
 } from '@aglyn/aglyn/plugin-manager/plugin-figures'
 import { figureCount, figureRow, figureStat } from '@aglyn/aglyn/app-utils/weekly-summary'
 import { scopedToHost } from '@aglyn/tenant-data-admin/server/organizations'
+import { SAMPLE_RECORD_FIELD } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
+import { visibleToHost } from '@aglyn/aglyn/app-utils/scope-tokens'
 import { Timestamp } from 'firebase-admin/firestore'
 import { BUNDLE_ID } from '../constants/bundle-common'
 
@@ -52,12 +54,46 @@ function scoped(collection: FirebaseFirestore.CollectionReference, hostId: strin
   return hostId ? scopedToHost(collection, hostId) : collection
 }
 
+/** A workspace holds a handful of samples; past this many, the rest are counted as people. */
+const SAMPLE_READ_CEILING = 50
+
+const millisOf = (value: unknown): number =>
+  value instanceof Timestamp ? value.toMillis() : Number(value)
+
+/**
+ * When each of a new site's samples (AGL-4285) the reader can see was first
+ * seen or added, for taking them off a count: a sample is never a new person.
+ * One read on the marker alone, narrowed in memory, so no composite index is
+ * asked of it; an unreadable answer takes nothing off.
+ */
+async function sampleTimes(
+  collection: FirebaseFirestore.CollectionReference,
+  hostId: string | null,
+  field: string,
+): Promise<number[]> {
+  try {
+    const snapshot = await collection.where(SAMPLE_RECORD_FIELD, '==', true).limit(SAMPLE_READ_CEILING).get()
+    return snapshot.docs
+      .map((doc) => doc.data() ?? {})
+      .filter((data) => !hostId || visibleToHost(data['visibleTo'] as string[] | undefined, hostId))
+      .map((data) => millisOf(data[field]))
+      .filter((ms) => Number.isFinite(ms))
+  } catch (error) {
+    console.warn('[crm] could not read the samples to leave out of the people figures', error)
+    return []
+  }
+}
+
+const within = (times: readonly number[], startMs: number, endMs: number): number =>
+  times.filter((ms) => ms >= startMs && ms < endMs).length
+
 async function countLeads(
   firestore: Firestore,
   orgId: string,
   hostId: string | null,
   startMs: number,
   endMs: number,
+  samples: Promise<number[]>,
 ): Promise<number> {
   const leads = firestore.collection('orgs').doc(orgId).collection('leads')
   const snapshot = await scoped(leads, hostId)
@@ -65,7 +101,7 @@ async function countLeads(
     .where('firstSeenAtMs', '<', endMs)
     .count()
     .get()
-  return snapshot.data().count
+  return Math.max(0, snapshot.data().count - within(await samples, startMs, endMs))
 }
 
 async function countContacts(
@@ -74,6 +110,7 @@ async function countContacts(
   hostId: string | null,
   startMs: number,
   endMs: number,
+  samples: Promise<number[]>,
 ): Promise<number> {
   const contacts = firestore.collection('orgs').doc(orgId).collection('contacts')
   const snapshot = await scoped(contacts, hostId)
@@ -81,7 +118,7 @@ async function countContacts(
     .where('createdAt', '<', Timestamp.fromMillis(endMs))
     .count()
     .get()
-  return snapshot.data().count
+  return Math.max(0, snapshot.data().count - within(await samples, startMs, endMs))
 }
 
 export function crmPeopleFigureReader(firestore: () => Firestore): PluginFigureReader {
@@ -118,11 +155,14 @@ export function crmPeopleFigureReader(firestore: () => Firestore): PluginFigureR
       }
       const db = firestore()
       const { current, previous } = pluginFigureWindows(request.now, request.days)
+      const org = db.collection('orgs').doc(request.orgId)
+      const sampleLeads = sampleTimes(org.collection('leads'), request.hostId, 'firstSeenAtMs')
+      const sampleContacts = sampleTimes(org.collection('contacts'), request.hostId, 'createdAt')
       const [leads, leadsBefore, contacts, contactsBefore] = await Promise.all([
-        countLeads(db, request.orgId, request.hostId, current.startMs, current.endMs),
-        countLeads(db, request.orgId, request.hostId, previous.startMs, previous.endMs),
-        countContacts(db, request.orgId, request.hostId, current.startMs, current.endMs),
-        countContacts(db, request.orgId, request.hostId, previous.startMs, previous.endMs),
+        countLeads(db, request.orgId, request.hostId, current.startMs, current.endMs, sampleLeads),
+        countLeads(db, request.orgId, request.hostId, previous.startMs, previous.endMs, sampleLeads),
+        countContacts(db, request.orgId, request.hostId, current.startMs, current.endMs, sampleContacts),
+        countContacts(db, request.orgId, request.hostId, previous.startMs, previous.endMs, sampleContacts),
       ])
       return {
         ok: true,

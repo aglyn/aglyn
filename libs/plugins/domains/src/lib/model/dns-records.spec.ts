@@ -70,7 +70,19 @@ describe('validation', () => {
     expect(invalidDnsRecordFields({ type: 'CAA', name: '', value: 'a b' }, DOMAIN)).toEqual(['value', 'caaTag'])
     expect(invalidDnsRecordFields({ type: 'TXT', name: 'bad name!', value: 'x' }, DOMAIN)).toEqual(['name'])
     expect(invalidDnsRecordFields({ type: 'TXT', name: '', value: 'x', ttl: 5 }, DOMAIN)).toEqual(['ttl'])
-    expect(invalidDnsRecordFields({ type: 'NS' as never, name: '', value: 'x' }, DOMAIN)).toEqual(['type'])
+    expect(invalidDnsRecordFields({ type: 'PTR' as never, name: '', value: 'x' }, DOMAIN)).toEqual(['type'])
+  })
+
+  it('takes an NS record only for a subdomain, pointing at a host name (AGL-4321)', () => {
+    expect(invalidDnsRecordFields({ type: 'NS', name: 'help', value: 'ns1.otherhost.example' }, DOMAIN)).toEqual([])
+    expect(invalidDnsRecordFields({ type: 'NS', name: '', value: 'ns1.otherhost.example' }, DOMAIN)).toEqual(['name'])
+    expect(invalidDnsRecordFields({ type: 'NS', name: '@', value: 'ns1.otherhost.example' }, DOMAIN)).toEqual(['name'])
+    expect(invalidDnsRecordFields({ type: 'NS', name: 'help', value: '1.2.3.4' }, DOMAIN)).toEqual(['value'])
+    expect(toRegistrarRecord({ type: 'NS', name: 'Help', value: 'NS1.OtherHost.example' }, DOMAIN)).toEqual({
+      type: 'NS',
+      name: 'help',
+      value: 'ns1.otherhost.example',
+    })
   })
 })
 
@@ -119,7 +131,13 @@ describe('what the registrar stores', () => {
       port: 5060,
       value: 'sip.example.com',
     })
-    expect(toRecordInput({ ...base, type: 'NS', value: 'ns1.vercel-dns.com' })).toBeNull()
+    expect(toRecordInput({ ...base, type: 'NS', name: 'help', value: 'ns1.otherhost.example' })).toEqual({
+      type: 'NS',
+      name: 'help',
+      ttl: 60,
+      value: 'ns1.otherhost.example',
+    })
+    expect(toRecordInput({ ...base, type: 'PTR', value: 'x.example.com' })).toBeNull()
   })
 })
 
@@ -137,6 +155,9 @@ describe('records Aglyn manages', () => {
     expect(wouldReplaceSiteAddress({ type: 'A', name: '', value: '1.2.3.4' }, true)).toBe(true)
     expect(wouldReplaceSiteAddress({ type: 'CNAME', name: 'www', value: 'x.com' }, true)).toBe(true)
     expect(wouldReplaceSiteAddress({ type: 'TXT', name: '', value: 'x' }, true)).toBe(false)
+    // Handing www to another provider would take the site's address with it.
+    expect(wouldReplaceSiteAddress({ type: 'NS', name: 'www', value: 'ns1.other.example' }, true)).toBe(true)
+    expect(wouldReplaceSiteAddress({ type: 'NS', name: 'help', value: 'ns1.other.example' }, true)).toBe(false)
     expect(wouldReplaceSiteAddress({ type: 'A', name: '', value: '1.2.3.4' }, false)).toBe(false)
   })
 

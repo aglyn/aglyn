@@ -31,6 +31,7 @@
  * trigger, never the caller's, and a payload the caller cannot unmark.
  */
 
+import { SAMPLE_RECORD_REFUSAL } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import type { PluginApiResponse } from '@aglyn/aglyn/server'
 import { planLabelGrantingFeature } from '@aglyn/aglyn/server'
 import type { SingleActionOutcome } from '../engine/run-event-actions'
@@ -298,6 +299,21 @@ describe('what it runs', () => {
       body: { error: 'That action no longer exists' },
     })
     expect((await testRun({ actionId: 'act-gone' })).status).toBe(404)
+    expect(runAction).not.toHaveBeenCalled()
+  })
+
+  it('refuses a sample with 409, switched on or not, and runs nothing (AGL-4285)', async () => {
+    store.set(`hosts/${SITE}/actions/act-sample`, {
+      name: 'Sample: offer at half way',
+      trigger: { event: 'scrollDepth', threshold: 50 },
+      steps: [{ type: 'siteAlert', message: 'Half way there' }],
+      enabled: true,
+      sample: true,
+    })
+    expect(await testRun({ actionId: 'act-sample' })).toMatchObject({
+      status: 409,
+      body: { error: SAMPLE_RECORD_REFUSAL },
+    })
     expect(runAction).not.toHaveBeenCalled()
   })
 

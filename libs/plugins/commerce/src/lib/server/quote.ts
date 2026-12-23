@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { SAMPLE_RECORD_REFUSAL, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { directSellerAccountForHost } from './seller-stripe-account'
 import { claimAttempt, type PluginApiHandler, type PluginApiRequest } from '@aglyn/aglyn/server'
 import { createResourceUid } from '@aglyn/aglyn/app-utils/create-resource-uid'
@@ -450,6 +451,15 @@ export async function handleQuote(deps: QuoteDeps, req: PluginApiRequest): Promi
     return refuse(403, commerceSitePermissionRefusal(key))
   }
   const actor = String(decoded.email || decoded.uid)
+
+  // A new site's sample quote (AGL-4285) is never emailed, replied to or
+  // given a pay link: refused before a mail, a link or a session is made.
+  if (SEND_ACTIONS.has(action)) {
+    const quoteId = String(body['quoteId'] ?? '')
+    if (DOC_ID.test(quoteId) && isSampleRecord((await hostRef.collection('orders').doc(quoteId).get()).data())) {
+      return refuse(409, SAMPLE_RECORD_REFUSAL)
+    }
+  }
 
   if (action === 'payments-readiness') {
     return { status: 200, body: { state: await ownerPaymentsReadiness(deps, hostId) } }

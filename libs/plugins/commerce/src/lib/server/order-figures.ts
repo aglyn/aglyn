@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   PLUGIN_FIGURE_MAX_ROWS,
   pluginFigureChange,
@@ -67,7 +68,10 @@ async function ordersBetween(
     .orderBy('createdAtMs', 'desc')
     .limit(ORDER_FIGURES_WINDOW_CEILING + 1)
     .get()
-  const orders = snapshot.docs.map((doc) => ({ ...(doc.data() ?? {}), $id: doc.id }) as OrderFigureSource)
+  const orders = snapshot.docs
+    // A new site's sample orders (AGL-4285) are never in its figures.
+    .filter((doc) => !isSampleRecord(doc.data()))
+    .map((doc) => ({ ...(doc.data() ?? {}), $id: doc.id }) as OrderFigureSource)
   return {
     orders: orders.slice(0, ORDER_FIGURES_WINDOW_CEILING),
     truncated: orders.length > ORDER_FIGURES_WINDOW_CEILING,

@@ -16,6 +16,7 @@
  */
 'use client'
 
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   type AglynOrgBilling,
   checkEntitlement,
@@ -59,6 +60,7 @@ import {
   TableHead,
   TableRow,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material'
 import { collection, doc, limit, orderBy, query } from 'firebase/firestore'
@@ -77,6 +79,7 @@ import {
 } from '@aglyn/tenant-feature-instance/hooks/use-seed-edits'
 import { useSeedDraft } from '@aglyn/tenant-feature-instance/hooks/use-seed-draft'
 import { writeSiteWideChange } from '@aglyn/tenant-feature-instance/hooks/helpers/site-wide-change'
+import AnnouncementBarFields from './announcement-bar-fields.component'
 import {
   overlayDisplayName,
   overlayEngagementLabel,
@@ -250,7 +253,6 @@ export function HostOverlaysCard(props: HostOverlaysCardProps) {
         (text) => text?.includes('{{'),
       ),
   })
-  const barTextShownAsTyped = copy.shownAsTyped(editor?.bar?.text)
   const headlineShownAsTyped = copy.shownAsTyped(editor?.popup?.headline)
   const bodyShownAsTyped = copy.shownAsTyped(editor?.popup?.body)
   const patch = (partial: Partial<OverlayDraft>) =>
@@ -620,7 +622,17 @@ export function HostOverlaysCard(props: HostOverlaysCardProps) {
               <TableBody>
                 {overlays.map((overlay) => (
                   <TableRow key={overlay.$id}>
-                    <TableCell>{overlayDisplayName(overlay)}</TableCell>
+                    <TableCell>
+                      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                        <span>{overlayDisplayName(overlay)}</span>
+                        {/* A new site's sample (AGL-4285). */}
+                        {isSampleRecord(overlay as { sample?: unknown }) ? (
+                          <Tooltip title={SAMPLE_DATA_NOTE}>
+                            <Chip label="Sample" size="small" color="info" variant="outlined" sx={{ flexShrink: 0 }} />
+                          </Tooltip>
+                        ) : null}
+                      </Stack>
+                    </TableCell>
                     <TableCell>
                       {overlay.kind === 'bar' ? 'Bar' : 'Popup'}
                     </TableCell>
@@ -735,44 +747,13 @@ export function HostOverlaysCard(props: HostOverlaysCardProps) {
               />
               {editor.kind === 'bar' ? (
                 <>
-                  <TextField
-                    size="small"
-                    label="Text"
+                  <AnnouncementBarFields
+                    hostId={hostId}
+                    value={editor.bar ?? {}}
+                    onChange={patchBar}
+                    copy={copy}
                     required
-                    value={copy.editable(editor.bar?.text)}
-                    onChange={(event) =>
-                      patchBar({ text: copy.stored(event.target.value) })
-                    }
-                    error={barTextShownAsTyped.length > 0}
-                    helperText={
-                      shownAsTypedHelperText(barTextShownAsTyped) ??
-                      OVERLAY_COPY_HELPER_TEXT
-                    }
                   />
-                  <TextField
-                    size="small"
-                    label="Link (optional)"
-                    value={editor.bar?.href ?? ''}
-                    onChange={(event) => patchBar({ href: event.target.value })}
-                  />
-                  <Stack direction="row" spacing={1}>
-                    <TextField
-                      size="small"
-                      label="Background color"
-                      value={editor.bar?.backgroundColor ?? ''}
-                      onChange={(event) =>
-                        patchBar({ backgroundColor: event.target.value })
-                      }
-                    />
-                    <TextField
-                      size="small"
-                      label="Text color"
-                      value={editor.bar?.textColor ?? ''}
-                      onChange={(event) =>
-                        patchBar({ textColor: event.target.value })
-                      }
-                    />
-                  </Stack>
                 </>
               ) : (
                 <>

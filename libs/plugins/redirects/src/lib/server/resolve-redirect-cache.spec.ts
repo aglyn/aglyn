@@ -221,6 +221,18 @@ describe('resolveRedirect caches its rule query (AGL-1440)', () => {
   })
 })
 
+describe('resolveRedirect never fires a new site’s sample redirect (AGL-4285)', () => {
+  it('skips a sample even switched on, and records no hit for it', async () => {
+    ruleDocs.length = 0
+    ruleDocs.push({
+      id: 'sample-redirect-old-contact',
+      data: { enabled: true, sample: true, source: '/old', destination: '/new', statusCode: 301 },
+    })
+    expect(await resolveRedirect(HOST, 'old')).toBeNull()
+    expect(writes).toEqual([])
+  })
+})
+
 describe('resolveRedirect screens a rule that leaves the site (AGL-3447)', () => {
   const SITE = { $id: 'host-1', subdomain: 'docs-center', name: 'Docs Center' }
 

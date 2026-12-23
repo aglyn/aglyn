@@ -47,8 +47,14 @@ import { TABLE_PAGE_SIZE_DEFAULT } from '@aglyn/shared-ui-jsx/const/table-pagina
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import { Timestamp } from '@aglyn/shared-util-timestamp'
 import {
+  isSampleRecord,
+  SAMPLE_DATA_NOTE,
+  SAMPLE_RECORD_FIELD,
+} from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
+import {
   Alert,
   Button,
+  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -59,10 +65,12 @@ import {
   Stack,
   Switch,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material'
 import {
   collection,
+  deleteField,
   doc,
   getDocs,
   limit,
@@ -590,6 +598,7 @@ export function HostFunctionsCard(props: HostFunctionsCardProps) {
          * while losing the protection; here the write is only reachable
          * through the verdict.
          */
+        const madeOwn = isSampleRecord(functions.find((row: any) => row.$id === draftId))
         const verdict = await writeGuardedBySeed(
           {
             subject: 'function',
@@ -605,7 +614,12 @@ export function HostFunctionsCard(props: HostFunctionsCardProps) {
               write: (batch) =>
                 batch.set(
                   doc(firestore, 'hosts', hostId, 'functions', draftId),
-                  { ...fields, updatedAt: Timestamp.now() },
+                  {
+                    ...fields,
+                    updatedAt: Timestamp.now(),
+                    // A sample the owner saves becomes theirs (AGL-4285).
+                    ...(madeOwn ? { [SAMPLE_RECORD_FIELD]: deleteField() } : {}),
+                  },
                   { merge: true },
                 ),
             })
@@ -641,6 +655,7 @@ export function HostFunctionsCard(props: HostFunctionsCardProps) {
     user,
     draft,
     nameTaken,
+    functions,
     firestore,
     hostId,
     createHostResource,
@@ -875,6 +890,11 @@ export function HostFunctionsCard(props: HostFunctionsCardProps) {
                   {`${(definition.parameters ?? []).map((p: any) => p.name).join(', ') || 'no parameters'} → ${definition.returnValue || '—'}`}
                 </Typography>
               </Stack>
+              {isSampleRecord(definition) ? (
+                <Tooltip title={SAMPLE_DATA_NOTE}>
+                  <Chip label="Sample" size="small" color="info" variant="outlined" />
+                </Tooltip>
+              ) : null}
               <Button
                 size="small"
                 disabled={usageLoading === definition.$id}

@@ -16,6 +16,7 @@
  */
 
 import { registerPluginConsoleCron } from '@aglyn/aglyn/plugin-manager/plugin-console-crons'
+import { registerLazyPluginSampleData } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { BUNDLE_ID } from './constants/bundle-common'
 
 /** The drop-off sweep's job id: its health row and its beat document. */
@@ -36,6 +37,13 @@ export function registerFunnelsConsoleServerDeclarations(): void {
         'Raises “Left a funnel” for each person who identified themselves on a site and stopped at a funnel step its automations watch. If it stops, no drop-off automation starts.',
       run: async (context) => (await import('./server/drop-off-job')).runFunnelsDropOffJob(context),
     },
+    { pluginId: BUNDLE_ID },
+  )
+  // A new site's sample funnel (AGL-4285), and its removal. Loaded with the
+  // first seed or removal.
+  registerLazyPluginSampleData(
+    'A funnel',
+    async () => (await import('./server/sample-data')).funnelsSampleDataProvider(),
     { pluginId: BUNDLE_ID },
   )
 }

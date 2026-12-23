@@ -19,9 +19,9 @@ Related: `docs/FIRESTORE_MANUAL_CONFIG.md` (how the protections were set up),
 | Point-in-time recovery | ENABLED, 7-day window (`versionRetentionPeriod: 604800s`) | Clone the DB at any minute-granularity timestamp in the last 7 days |
 | Scheduled backups | Weekly, Sunday, 98-day (14-week) retention | Restore a Sunday snapshot up to 14 weeks back — **only backups whose `state` is `READY`** |
 | Delete protection | ENABLED on `(default)` | Blocks accidental/hostile database deletion |
-| Independent GCS export | Weekly (Mondays 05:00 UTC), `gs://aglyn-main-firestore-exports`, 90-day lifecycle | A portable snapshot **not** subject to the managed-backup `NOT_AVAILABLE` flip; restorable by import into any database (Procedure D). Added 2026-08-17 (AGL-1843) |
+| Independent GCS export | Daily (05:00 UTC, weekly until AGL-4339), `gs://aglyn-main-firestore-exports`, 90-day lifecycle | A portable snapshot **not** subject to the managed-backup `NOT_AVAILABLE` flip; restorable by import into any database (Procedure D). Added 2026-08-17 (AGL-1843) |
 | Off-project copy | **NONE** (re-verified live 2026-08-19, AGL-1882) | Nothing survives loss of the `aglyn-main` project itself — the export bucket lives IN `aglyn-main` (see gaps) |
-| Cloud Storage copy | **Nightly, off-project** (built and verified live 2026-08-20, AGL-2422) | Three Storage Transfer jobs copy `gs://aglyn-main.appspot.com` (451 objects, 46.9 MiB — `orgs/`, the legacy `hosts/`, `adminAudit-archive/`, `erasures/`), `gs://aglyn-main-plugin-artifacts` (7 bundles) and the weekly Firestore export into the **`aglyn-dr`** project. First run of each matched its source byte for byte. Both destination buckets have object versioning with a 90-day noncurrent lifecycle, applied BEFORE the first object landed. `npm run check:backup-copies` proves completeness on every run; see "Who restores what, from where" |
+| Cloud Storage copy | **Nightly, off-project** (built and verified live 2026-08-20, AGL-2422) | Three Storage Transfer jobs copy `gs://aglyn-main.appspot.com` (451 objects, 46.9 MiB — `orgs/`, the legacy `hosts/`, `adminAudit-archive/`, `erasures/`), `gs://aglyn-main-plugin-artifacts` (7 bundles) and the daily Firestore export into the **`aglyn-dr`** project. First run of each matched its source byte for byte. Both destination buckets have object versioning with a 90-day noncurrent lifecycle, applied BEFORE the first object landed. `npm run check:backup-copies` proves completeness on every run; see "Who restores what, from where" |
 
 Run `npm run check:backup-copies` for the current answer to "where does every
 copy live" rather than trusting this table — it reads the live bucket
@@ -50,14 +50,14 @@ about was never broken, and **the effective restorable depth is the full
 retention window, not the single newest backup**. What the original
 observation got right is that a backup can be unusable at the moment you reach
 for it, which is reason enough for a second, independent copy — see "The
-weekly GCS export" below. The historical reading follows, kept because the
+daily GCS export" below. The historical reading follows, kept because the
 export was built on it: as of 2026-08-17 it appeared that **every backup this
 project had taken flipped `READY` → `state: NOT_AVAILABLE` at roughly one week
 old**, the flip window (~day 7) coinciding with the 7-day PITR
 `versionRetentionPeriod`; cause unestablished — the API exposes no reason
 field anywhere (list, describe, and raw REST all return only
 `name/database/databaseUid/snapshotTime/expireTime/state`). That is
-why the weekly GCS export exists (see "The weekly GCS export" below): a copy
+why the GCS export exists (see "The daily GCS export" below): a copy
 whose lifetime we control, watched by the same health endpoint. Before you
 rely on a backup, check:
 
@@ -187,7 +187,7 @@ user-facing recovery means copying the restored data back into `(default)`:
 
 ```bash
 # The export bucket exists since 2026-08-17 (AGL-1843) and the IAM is in
-# place — see "The weekly GCS export" below.
+# place — see "The daily GCS export" below.
 gcloud firestore export gs://aglyn-main-firestore-exports/recovery-<date> \
   --database=restore-<date> --project=aglyn-main
 gcloud firestore import gs://aglyn-main-firestore-exports/recovery-<date> \
@@ -232,7 +232,7 @@ export. A `--since` older than that prints `THIS ANSWER IS INCOMPLETE` and
 exits 1; read `adminAudit-archive/` before telling anyone the deletion
 instruction survived.
 
-## The weekly GCS export (AGL-1843) — what runs, how to run it by hand
+## The daily GCS export (AGL-1843) — what runs, how to run it by hand
 
 Set up 2026-08-17 because of the `NOT_AVAILABLE` flip: managed backups were
 the only restore points and they were dying at ~day 7. The export is a copy
@@ -242,7 +242,7 @@ whose lifetime we control.
 
 - Bucket `gs://aglyn-main-firestore-exports` — `US` multi-region (matches
   `nam5`), uniform bucket-level access, public-access prevention enforced,
-  lifecycle: delete objects at age 90 days (~13 weekly exports of depth).
+  lifecycle: delete objects at age 90 days (~90 daily exports of depth).
 - IAM: `firebase-adminsdk-fcgi3@aglyn-main.iam.gserviceaccount.com` holds
   project-level `roles/datastore.importExportAdmin` (granted 2026-08-17; its
   pre-existing project-level `roles/storage.admin` covers the bucket). The
@@ -250,11 +250,11 @@ whose lifetime we control.
   `service-543499566626@gcp-sa-firestore.iam.gserviceaccount.com` holds
   `roles/storage.admin` on the bucket — that agent, not the caller, writes
   the objects.
-- Trigger: `scheduled-crons.yml` POSTs `/api/admin/firestore-export`
-  (cron-secret auth) Mondays 05:00 UTC — the day after the Sunday managed
-  backup, so the two restore points are staggered. The route only STARTS the
+- Trigger: the `consoleFirestoreExport` Cloud Function POSTs
+  `/api/admin/firestore-export` (cron-secret auth) daily at 05:00 UTC, ahead
+  of the nightly off-project transfer at about 09:30 (AGL-4339). The route only STARTS the
   long-running export; `/api/health/backups` (`checks.exports`) watches that
-  the newest completed export stays under 8 days old, so a run that starts
+  the newest completed export stays under 2 days old, so a run that starts
   and never finishes still alerts.
 - First export ran 2026-08-17 end to end as the service account (REST
   `exportDocuments`): 2,166 documents / 4.3 MiB in **1m42s** (*measured*),
@@ -275,8 +275,9 @@ curl -X POST https://app.aglyn.com/api/admin/firestore-export \
   -H "x-cron-secret: $CRON_SECRET"
 ```
 
-Cost per run at today's size: one read per exported document (thousands of
-reads ≈ cents) + ~4 MiB stored. Noise against the $20/month budget.
+Cost, estimated 2026-12-22 at 105k documents and 270 MB per export: about $2 a
+month in reads and $1.30 in storage across both buckets at 90 days' depth. Both
+grow with the document count.
 
 ## Procedure D — restore from a GCS export (import leg NOT rehearsed)
 
@@ -490,7 +491,7 @@ dated so this never matters.
    teach the script to read the Storage archive.
 6. **Cloud Storage is copied by NOTHING — AGL-2422, found 2026-08-19 while
    auditing gap 1, premise re-measured against live GCP on 2026-08-20.** Every
-   procedure above restores *Firestore*. The weekly export calls
+   procedure above restores *Firestore*. The daily export calls
    `exportDocuments`, which touches no bucket contents, so these have no copy
    at all — not off-project, not in-project.
 
@@ -708,7 +709,7 @@ which of five artifacts is the right one.
 | --- | --- | --- | --- |
 | Firestore documents, damage < 7 days old | PITR clone of `(default)` | B, then C | The account owner (needs `datastore.owner`; no agent has it) |
 | Firestore documents, damage older than 7 days | Newest **READY** managed backup — check state first, they flip | A, then C | The account owner |
-| Firestore documents, backup flipped `NOT_AVAILABLE` | `gs://aglyn-main-firestore-exports/<prefix>` (weekly Monday) | D | The account owner |
+| Firestore documents, backup flipped `NOT_AVAILABLE` | `gs://aglyn-main-firestore-exports/<prefix>` (daily) | D | The account owner |
 | Firestore, whole `aglyn-main` project lost | **Nothing today.** Total loss | — | — (gap 1) |
 | Customer media, audit archive, plugin bundles | `gs://aglyn-dr-backup` in the **`aglyn-dr`** project — nightly Storage Transfer, versioned, 90-day noncurrent lifecycle | `gcloud storage rsync -r gs://aglyn-dr-backup/media/ gs://aglyn-main.appspot.com/` (and `plugin-artifacts/` likewise). A deletion is recoverable for 90 days from the surviving noncurrent generation, not 7 | Not yet rehearsed end to end — the copy is verified complete, the RESTORE direction is not |
 | Erasures resurrected by any import | `adminAudit` rows at/after the snapshot | `replay-erasures.mjs`, C step 4 / D step 4 | Any staff actor with a uid; **required**, not optional |

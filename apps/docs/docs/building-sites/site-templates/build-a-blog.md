@@ -134,6 +134,12 @@ text screen readers announce. It is previewed at the 1200×630 crop social netwo
 apply, and it outranks the site's default [social image](../seo/overview.md#social-cards)
 when the entry is shared.
 
+### Share image {#entry-share-image}
+
+The **Share image** is the picture shown when the entry is shared on social media or in a
+message, in place of the cover. Use it for a poster made for link previews, at 1200×630.
+Leave it unset and the entry shares its cover image.
+
 ### Featured video {#entry-featured-video}
 
 The **Featured video** is the film an entry is about, played in place of the cover image
@@ -147,6 +153,30 @@ long it runs — it fills in by itself for a library film. See
 The entry's **SEO** card sets the **SEO title** (up to 60 characters) and **SEO
 description** (up to 155) that search engines and share cards show. Leave either blank
 and the entry's own title and excerpt are used instead.
+
+### Entry fields {#entry-fields}
+
+Give a collection fields of its own, like a class, a distance, a deadline or a sponsor
+logo. Open the collection's settings and, under **Entry fields**, choose **Add field**
+for each one:
+
+| Setting | What it is |
+| --- | --- |
+| **Label** | What the entry editor calls it, like _Race class_ |
+| **Name** | What a page calls it, like `raceClass`. It is filled in from the label, and is fixed once saved |
+| **Type** | **Text**, **Number**, **Date**, **Link** or **Image** |
+
+Each entry of the collection then has an **Entry fields** card to fill them in. Show one
+on a page with `{{entry.<name>}}`, for example `{{entry.raceClass}}`: in the entry
+template, inside a **Collection Entries** block, or after `next.<collection>.` for
+[the next event](#next-event-anywhere). The field's **`{x}`** button lists them under
+**Entry fields: _your collection_**. A date shows as _Mar 6, 2027_. A field an entry
+leaves empty shows nothing.
+
+A **Collection Entries** block can [sort by](#sort-entries) any of these fields.
+
+Removing a field keeps what entries stored in it: add a field with the same name again
+and the values come back.
 
 ### Entry traffic {#entry-traffic}
 
@@ -741,6 +771,126 @@ found a video and says whether it indexed it.
 - **Video isn't on a watch page**, for your home page or a landing page that shows the
   same film: this is expected and needs no fix. Google indexes each video on one page,
   and that page is the film's entry in your video collection.
+
+## Run a schedule of events {#event-collections}
+
+A collection can hold your **events** instead of articles: races, shows, classes,
+meetups. Each event is one entry. You add an event by filling in one entry, and your
+pages, your schedule and search results update on their own.
+
+1. **Make it an event collection.** In **Collection settings**, set **Publishes as** to
+   **Event**, or **Sports event** for races, games and tournaments. A site whose
+   business type is **Gym, sports or fitness** publishes its events as sports events
+   either way.
+2. **Fill in each event.** The entry editor now has an **Event** card:
+   - **Start date** (required) and **Start time**. Leave the time blank for an all-day
+     event.
+   - **End date** and **End time**, for an event that runs over several days or ends at
+     a set time. Blank means it ends the day it starts.
+   - **Time zone**, where the event happens. Blank uses your site's time zone.
+   - **Status**: **Scheduled**, **Postponed** or **Canceled**. Search results show a
+     canceled or postponed event as one, so change it here rather than deleting the
+     entry.
+   - **Venue**: its name and address. A new event starts with your business address
+     from **Business details**; type over it when the event is somewhere else.
+     **Use business address** puts it back.
+   - **Prices**: one row per price, such as *Adult entry 20* and *Pit pass 10*.
+     **Currency** appears once you add a price.
+   - **Registration or tickets link**, where people sign up.
+3. **Publish the entry.**
+
+The entry's text, cover and title work as they do for any post, so the event's body is
+free text about it: the schedule, the classes, what to bring.
+
+### What search engines and AI assistants see {#event-seo}
+
+Every event page publishes the event's details for search results and AI answers: its
+dates and time zone, the venue and address, your business as the organizer, the prices,
+the status, the registration link and the cover image. That is what lets an event show
+in Google's event results and lets an assistant answer "when is the next race". The page
+also carries its own address as its canonical, a share card with the cover image, and a
+breadcrumb back to the collection. Your `/llms.txt` lists the upcoming events of each
+event collection with their dates.
+
+### Show upcoming and past events {#event-lists}
+
+Select a **Collection Entries** element and set **Show**:
+
+| Show | What it lists |
+| --- | --- |
+| **All entries** | Every entry, newest first, as before |
+| **Upcoming events, soonest first** | Events that have not ended yet |
+| **Past events, most recent first** | Events that are over |
+| **Next upcoming event only** | The one event coming up next |
+
+An **Upcoming** or **Past** list shows 5 events unless you set **Entries limit**, so a list
+in your footer, menu or sidebar stays short however many events you add. Two more settings
+on the same element:
+
+- **Show a "See all" link** adds a link under the list to your collection's own page. You
+  don't type the address. Change its words in **"See all" text**.
+- **Load more button** shows **Entries limit** events at first, and that many more each
+  time a visitor presses it. Use it for a full schedule on one page. For separate pages
+  instead, set **Entries per page** (see [Paginated page sets](#paginated-page-sets)).
+
+An event moves from upcoming to past on its own when it ends, with nothing to publish:
+your pages refresh themselves at that moment. Put one block on **Upcoming** and another on
+**Past** for a schedule page with results below it.
+
+**Next upcoming event only** is for a "Next race" card: put the card inside the block and
+bind it to the entry's fields.
+
+### Sort a list by any field {#sort-entries}
+
+Select a **Collection Entries** element and set **Sort by** to a built-in field
+(**Publish date**, **Title**, **Event start**, **Category** or **Author**) or to one of
+the collection's [own fields](#entry-fields), then choose **Sort direction**. Entries
+with that field empty go last either way. **Collection order** keeps the usual order:
+newest first, or the order **Show** chose.
+
+### Point any button or link at the next event {#next-event-anywhere}
+
+A button, link or line of text anywhere on your site can show the next event without a
+Collection Entries block: in your header, footer, a section or a reusable component.
+Select it, open the field's **`{x}`** button and look under **Next event: _your
+collection_**:
+
+| Field | Token |
+| --- | --- |
+| Event name | `{{next.races.title}}` |
+| Dates | `{{next.races.eventDates}}` |
+| Link to its page | `{{next.races.url}}` |
+| Venue, Price, Start time, Registration link | `{{next.races.eventVenue}}` and so on |
+
+Here `races` stands for your collection's address. Any entry field works after
+`next.<collection>.`. For example, a **Next race** button can say `{{next.races.title}}`
+and link to `{{next.races.url}}`. When that event ends, every button and link that names it
+moves to the following event on its own. You don't need to edit or publish anything. While
+nothing is coming up, these fields are blank.
+
+The [announcement bar](../../marketing-and-automation/marketing-overlays/overview.md#next-event-bar)
+can follow the next event too, with text to show while nothing is coming up.
+
+### Lay out an event page {#event-template}
+
+In your entry template, bind elements to the event's fields with the field's **`{x}`**
+button, under **Entry**:
+
+| Field | Token | Example |
+| --- | --- | --- |
+| Event dates | `{{entry.eventDates}}` | Sat, Mar 14, 2026, 9:00 AM – 5:00 PM |
+| Event start date | `{{entry.eventStartDate}}` | Sat, Mar 14, 2026 |
+| Event start time | `{{entry.eventStartTime}}` | 9:00 AM |
+| Event end date | `{{entry.eventEndDate}}` | Sun, Mar 15, 2026 |
+| Event end time | `{{entry.eventEndTime}}` | 5:00 PM |
+| Event venue | `{{entry.eventVenue}}` | Riverside Arena |
+| Event address | `{{entry.eventAddress}}` | 123 Main St, Springfield, IL 62701 |
+| Event prices | `{{entry.eventPrice}}` | Adult entry $20 · Pit pass $10 |
+| Event lowest price | `{{entry.eventPriceFrom}}` | $10 |
+| Event registration link | `{{entry.eventRegistrationUrl}}` | for a **Register** button |
+| Event status | `{{entry.eventStatus}}` | Scheduled |
+
+Each is blank on an entry that has no event details, so one template serves every entry.
 
 ## Tips
 

@@ -36,6 +36,7 @@ import {
   restampCrmListFieldsAt,
 } from '@aglyn/tenant-data-admin'
 import { FieldValue } from 'firebase-admin/firestore'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 
 /**
  * WHO A NEW RECORD BELONGS TO — the one place an owner is decided on the
@@ -222,8 +223,11 @@ export async function notifyRecordAssigned(input: {
   record: AssignedRecord
   /** How the person reads in the message: their name, else their address. */
   who: string
+  /** A new site's sample record (AGL-4285): handed over, never announced. */
+  sample?: boolean
 }): Promise<boolean> {
   if (!input.ownerUid || input.ownerUid === (input.actorUid ?? '')) return false
+  if (input.sample) return false
   const lead = input.record.kind === 'lead'
   /*
    * THE BODY SAYS WHAT HAPPENED, AND ON WHICH SITE (AGL-3432).
@@ -316,6 +320,7 @@ async function assignOwner(policy: Policy): Promise<OwnerAssignment> {
     const leadRef = leadKey ? orgRef.collection('leads').doc(leadKey) : null
 
     let contactName = ''
+    let sample = false
     const verdict = await firestore.runTransaction(
       async (tx): Promise<OwnerAssignment> => {
         /*
@@ -336,6 +341,9 @@ async function assignOwner(policy: Policy): Promise<OwnerAssignment> {
         const org = (orgSnapshot.data() ?? {}) as Record<string, unknown>
         const contact = (contactSnapshot.data() ?? {}) as Record<string, unknown>
         contactName = String(contact['name'] ?? '')
+        sample = isSampleRecord(contact)
+        // A new site's sample contact (AGL-4285) is never routed by the rules.
+        if (sample && policy.kind === 'capture') return { outcome: 'none', reason: 'no-rule' }
         const group = consentGroupForHost(org, input.hostId)
         const facet = readContactFacet(contact, group.groupId)
         const current = typeof facet.ownerUid === 'string' ? facet.ownerUid : ''
@@ -441,6 +449,7 @@ async function assignOwner(policy: Policy): Promise<OwnerAssignment> {
           ? { kind: 'lead', id: leadKey }
           : { kind: 'contact', id: input.contactId },
       who: contactName || input.email,
+      sample,
     })
     return { ...verdict, notified }
   } catch (error) {
@@ -549,6 +558,7 @@ export async function reassignLeadOwner(
     const leadRef = orgRef.collection('leads').doc(input.leadId)
     const membersRef = orgRef.collection('members')
     let who = ''
+    let sample = false
     const verdict = await firestore.runTransaction(
       async (tx): Promise<OwnerAssignment> => {
         const [orgSnapshot, leadSnapshot] = await Promise.all([
@@ -558,6 +568,7 @@ export async function reassignLeadOwner(
         if (!leadSnapshot.exists) return { outcome: 'none', reason: 'no-lead' }
         const lead = (leadSnapshot.data() ?? {}) as Record<string, unknown>
         who = String(lead['name'] ?? '') || String(lead['email'] ?? '')
+        sample = isSampleRecord(lead)
         const current = String(lead['ownerUid'] ?? '')
         const settings = readCrmAssignmentSettings(
           (orgSnapshot.data() ?? {}) as Record<string, unknown>,
@@ -595,6 +606,7 @@ export async function reassignLeadOwner(
       actorUid: input.actorUid,
       record: { kind: 'lead', id: input.leadId },
       who,
+      sample,
     })
     return { ...verdict, notified }
   } catch (error) {

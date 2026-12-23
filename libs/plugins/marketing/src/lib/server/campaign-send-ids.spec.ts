@@ -331,6 +331,7 @@ jest.mock('@aglyn/shared-util-email', () => ({
   },
 }))
 
+import { SAMPLE_RECORD_REFUSAL } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import type { PluginApiResponse } from '@aglyn/aglyn/server'
 import { nameSearchTokens } from '@aglyn/aglyn/app-utils/name-search'
 import { campaignSendHandler, performCampaignSend } from './campaign-send'
@@ -758,6 +759,69 @@ describe('the ordinary campaign still sends', () => {
  * to exist, it cannot escape on its own, and it cannot be used to rewrite an
  * email that has already gone out.
  *=========================================*/
+
+describe('a new site’s sample email (AGL-4285)', () => {
+  const sampleDraft = () =>
+    store.set('orgs/org-1/campaigns/sample-email-spring-news', {
+      hostId: HOST,
+      visibleTo: [`host:${HOST}`],
+      subject: 'Spring news',
+      body: 'Hello',
+      audience: 'leads',
+      status: 'draft',
+      sample: true,
+    })
+
+  it('is never sent now, and nothing is mailed', async () => {
+    sampleDraft()
+    const result = await post({ hostId: HOST, action: 'sendNow', campaignId: 'sample-email-spring-news' })
+    expect(result.status).toBe(409)
+    expect(result.body.error).toBe(SAMPLE_RECORD_REFUSAL)
+    expect(sent).toHaveLength(0)
+    expect(store.get('orgs/org-1/campaigns/sample-email-spring-news')?.['status']).toBe('draft')
+  })
+
+  it('is never put on the clock', async () => {
+    sampleDraft()
+    const result = await post({
+      hostId: HOST,
+      action: 'schedule',
+      campaignId: 'sample-email-spring-news',
+      subject: 'Spring news',
+      body: 'Hello',
+      audience: 'leads',
+      sendAtMs: Date.now() + 86_400_000,
+    })
+    expect(result.status).toBe(409)
+    expect(store.get('orgs/org-1/campaigns/sample-email-spring-news')?.['status']).toBe('draft')
+  })
+
+  it('is never sent from the composer under its id', async () => {
+    sampleDraft()
+    const result = await post({
+      hostId: HOST,
+      campaignId: 'sample-email-spring-news',
+      subject: 'Spring news',
+      body: 'Hello',
+      audience: 'leads',
+    })
+    expect(result.status).toBe(409)
+    expect(sent).toHaveLength(0)
+  })
+
+  it('leaves a sample person out of any audience', async () => {
+    store.set('orgs/org-1/leads/sample-lead', {
+      email: 'jordan.lee@sample.example.com',
+      name: 'Sample: Jordan Lee',
+      marketingConsentByHost: {
+        'host-1': { marketingConsent: true, marketingConsentAtMs: Date.UTC(2026, 7, 1) },
+      },
+    })
+    await send()
+    expect(sent.map((mail) => String(mail['to']))).not.toContain('jordan.lee@sample.example.com')
+    expect(sent.length).toBeGreaterThan(0)
+  })
+})
 
 describe('creating a draft', () => {
   it('writes ONE document and mails nothing', async () => {

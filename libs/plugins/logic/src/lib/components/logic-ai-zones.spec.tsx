@@ -65,15 +65,20 @@ jest.mock('firebase/firestore', () => ({
   collection: (_db: unknown, ...segments: string[]) => segments[segments.length - 1],
   // The tombstone aggregate (`deletedAt != null`) is told apart by its
   // filter, and this site has none deleted (AGL-3918).
+  // The sample aggregate (`sample == true`, AGL-4285) likewise: none here.
   query: (name: string, ...constraints: Array<{ field?: string; op?: string } | undefined>) =>
     constraints.some((constraint) => constraint?.field === 'deletedAt' && constraint.op === '!=')
       ? `${name}:tombstones`
-      : name,
+      : constraints.some((constraint) => constraint?.field === 'sample' && constraint.op === '==')
+        ? `${name}:samples`
+        : name,
   limit: () => undefined,
   where: (field: string, op: string) => ({ field, op }),
   doc: () => ({}),
   getCountFromServer: async (target: string) => ({
-    data: () => ({ count: String(target).endsWith(':tombstones') ? 0 : serverCount }),
+    data: () => ({
+      count: String(target).endsWith(':tombstones') || String(target).endsWith(':samples') ? 0 : serverCount,
+    }),
   }),
   setDoc: jest.fn().mockResolvedValue(undefined),
   updateDoc: jest.fn().mockResolvedValue(undefined),

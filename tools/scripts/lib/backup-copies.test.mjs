@@ -130,7 +130,7 @@ const offProjectCopy = (overrides = {}) => ({
   projectNumber: OTHER_NUMBER,
   location: 'US',
   completedExports: 4,
-  newestCompletedAt: '2026-08-17T05:00:00Z',
+  newestCompletedAt: '2026-08-19T05:00:00Z',
   ...overrides,
 })
 
@@ -166,7 +166,7 @@ test('GREEN: one fresh copy in another project satisfies the invariant', () => {
         projectNumber: PROD_NUMBER,
         location: 'US',
         completedExports: 13,
-        newestCompletedAt: '2026-08-17T05:00:00Z',
+        newestCompletedAt: '2026-08-19T05:00:00Z',
       },
       {
         role: 'offsite-mirror',
@@ -174,7 +174,7 @@ test('GREEN: one fresh copy in another project satisfies the invariant', () => {
         projectNumber: OTHER_NUMBER,
         location: 'US',
         completedExports: 4,
-        newestCompletedAt: '2026-08-17T05:00:00Z',
+        newestCompletedAt: '2026-08-19T05:00:00Z',
       },
     ],
   })

@@ -20,6 +20,7 @@ import {
   type ApiV1Context,
   usageBand,
 } from '@aglyn/tenant-data-admin/server/api-v1-kit'
+import { countHeldDatasets } from '../held-datasets'
 
 /**
  * The organization's datasets band on `GET /v1/usage` (AGL-2277, AGL-3080).
@@ -32,14 +33,8 @@ import {
 export async function datasetUsageFigures(
   ctx: ApiV1Context,
 ): Promise<Record<string, unknown>> {
-  const held = (
-    await ctx.firestore
-      .collection('orgs')
-      .doc(ctx.orgId)
-      .collection('datasets')
-      .count()
-      .get()
-  ).data().count
+  // A new site's sample dataset (AGL-4285) is never in the band.
+  const held = await countHeldDatasets(ctx.firestore.collection('orgs').doc(ctx.orgId).collection('datasets'))
   const quota = checkDatasetQuota(ctx.org, held)
   return { datasets: usageBand(held, quota.limit, quota.remaining, null) }
 }

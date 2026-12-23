@@ -16,6 +16,7 @@
  */
 'use client'
 
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { pluginDocsHelp } from '@aglyn/aglyn'
 import { pluginRecordHref } from '@aglyn/aglyn/plugin-manager/plugin-record-routes'
 import {
@@ -58,7 +59,7 @@ import {
   useFirestore,
   useFirestoreCollection,
 } from '@aglyn/tenant-feature-instance'
-import { Button, Chip, Stack, Typography } from '@mui/material'
+import { Button, Chip, Stack, Tooltip, Typography } from '@mui/material'
 import type { GridColDef } from '@mui/x-data-grid'
 import { useRouter } from 'next/navigation'
 import { useCallback, useMemo, useState } from 'react'
@@ -638,16 +639,24 @@ export function EmailsListCard(props: EmailsListCardProps) {
       minWidth: 220,
       valueGetter: (_value, row) => row.subject || 'Untitled email',
       renderCell: ({ row, value }) => (
-        <AppLink
-          href={emailHref(row)}
-          // The row's own handler would fire too and push the same route
-          // twice — one history entry per back press.
-          onClick={(event: { stopPropagation: () => void }) =>
-            event.stopPropagation()
-          }
-        >
-          {value}
-        </AppLink>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', height: '100%' }}>
+          <AppLink
+            href={emailHref(row)}
+            // The row's own handler would fire too and push the same route
+            // twice — one history entry per back press.
+            onClick={(event: { stopPropagation: () => void }) =>
+              event.stopPropagation()
+            }
+          >
+            {value}
+          </AppLink>
+          {/* A new site's sample (AGL-4285). */}
+          {isSampleRecord(row as { sample?: unknown }) ? (
+            <Tooltip title={SAMPLE_DATA_NOTE}>
+              <Chip label="Sample" size="small" color="info" variant="outlined" sx={{ flexShrink: 0 }} />
+            </Tooltip>
+          ) : null}
+        </Stack>
       ),
     },
     // Which site each row is sent as, on the org hub only.

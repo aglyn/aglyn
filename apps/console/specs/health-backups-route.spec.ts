@@ -336,14 +336,20 @@ describe('the export listing is read to its last page (AGL-4338)', () => {
     // two, and a 503 `export-stale` with a finished export behind it.
     exportsResponse = {
       status: 200,
-      body: { items: [{ timeCreated: days(8.1) }], nextPageToken: 'a/b=' },
+      body: { items: [{ timeCreated: days(2.5) }], nextPageToken: 'a/b=' },
     }
-    exportsPages = { 'a/b=': { status: 200, body: { items: [{ timeCreated: days(1.5) }] } } }
+    exportsPages = { 'a/b=': { status: 200, body: { items: [{ timeCreated: days(0.5) }] } } }
     const { status, exports } = await probe()
     expect(status).toBe(200)
     expect(exports['ok']).toBe(true)
     expect(exports['exportCount']).toBe(2)
     expect(fetched.some((url) => url.includes('nextPageToken'))).toBe(true)
+    // Only recent exports are listed, on every page.
+    const listings = fetched.filter((url) => url.includes('storage.googleapis.com'))
+    expect(listings).toHaveLength(2)
+    for (const url of listings) {
+      expect(new URL(url).searchParams.get('startOffset')).toBe(days(14).slice(0, 10))
+    }
   })
 
   it('stays red when every page is stale', async () => {

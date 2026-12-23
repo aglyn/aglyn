@@ -17,6 +17,7 @@
 
 import * as Aglyn from '@aglyn/aglyn/server'
 import type { SitePageEnricher } from '@aglyn/aglyn/server'
+import { resolveSiteTimeZone } from '@aglyn/aglyn/app-utils/collection-entry-date'
 import getVariables from '@aglyn/tenant-runtime/get-variables'
 import * as MarketingModel from '../model'
 import { OVERLAY_COPY_FIELDS, resolveOverlayCopy } from '../model/overlay-copy'
@@ -106,17 +107,64 @@ export const marketingSitePageEnricher: SitePageEnricher = async ({
   let overlayVariables:
     | Promise<Record<string, Aglyn.HostVariable>>
     | undefined
+  // "The next event" in overlay copy and links (AGL-4292): the next upcoming
+  // entry of the named collection, with this page held only until it ends.
+  const timeZone = resolveSiteTimeZone(
+    org as { timeZone?: string } | null,
+    host as { timeZone?: string } | null,
+  )
+  const nextEventValues = async (value: unknown) =>
+    Aglyn.nextEventTokenSlugs(value).size
+      ? (await import('@aglyn/tenant-runtime/collection-event-window'))
+          .readNextEventTokenValues({ hostId, value, timeZone })
+      : {}
   const overlayCopy = async (text: string): Promise<string> => {
     if (!text.includes('{{')) return text
+    const withEvents = Aglyn.resolveNextEventText(text, await nextEventValues(text))
     overlayVariables ??= getVariables({ hostId })
-    return resolveOverlayCopy(text, await overlayVariables, host)
+    return resolveOverlayCopy(withEvents, await overlayVariables, host)
+  }
+  const overlayLink = async (href: string | undefined): Promise<string> => {
+    const link = String(href ?? '').trim()
+    if (!link.includes('{{')) return link
+    return Aglyn.resolveNextEventText(link, await nextEventValues(link)).trim()
+  }
+  /**
+   * The bar's copy and link as this page shows them. A bar following an event
+   * collection reads its next event: an empty link goes to the event's page,
+   * and while nothing is coming up it says its fallback text, or is hidden
+   * when it has none.
+   */
+  const barCopy = async (
+    bar: Aglyn.HostAnnouncementBar,
+  ): Promise<{ text: string; href: string } | null> => {
+    const slug = String(bar.nextEventCollection ?? '').trim()
+    if (!slug) {
+      return bar.text
+        ? { text: await overlayCopy(bar.text), href: await overlayLink(bar.href) }
+        : null
+    }
+    const values = await nextEventValues(`{{next.${slug}.url}}`)
+    const next = values[slug]
+    if (!next) {
+      const fallback = String(bar.noEventText ?? '').trim()
+      return fallback
+        ? { text: await overlayCopy(fallback), href: await overlayLink(bar.noEventHref) }
+        : null
+    }
+    const text = bar.text
+      ? await overlayCopy(bar.text)
+      : [next.title, next.eventDates].filter(Boolean).join(' · ')
+    return text ? { text, href: (await overlayLink(bar.href)) || next.url } : null
   }
   let announcementBar: Record<string, unknown> | null = null
-  if (overlaysEntitled && barConfig?.enabled && barConfig.text) {
-    const text = await overlayCopy(barConfig.text)
+  const shownBar =
+    overlaysEntitled && barConfig?.enabled ? await barCopy(barConfig) : null
+  if (shownBar) {
+    const { text, href } = shownBar
     announcementBar = {
       text,
-      ...(barConfig.href ? { href: barConfig.href } : {}),
+      ...(href ? { href } : {}),
       ...(barConfig.backgroundColor
         ? { backgroundColor: barConfig.backgroundColor }
         : {}),
@@ -145,7 +193,9 @@ export const marketingSitePageEnricher: SitePageEnricher = async ({
         ? { imageAlt: popupConfig.imageAlt }
         : {}),
       ...(popupConfig.ctaLabel ? { ctaLabel: popupConfig.ctaLabel } : {}),
-      ...(popupConfig.ctaHref ? { ctaHref: popupConfig.ctaHref } : {}),
+      ...(popupConfig.ctaHref
+        ? { ctaHref: await overlayLink(popupConfig.ctaHref) }
+        : {}),
       trigger: popupConfig.trigger ?? 'delay',
       triggerValue: Number(popupConfig.triggerValue ?? 3),
       frequencyDays: Math.max(1, Number(popupConfig.frequencyDays ?? 7)),
@@ -208,6 +258,14 @@ export const marketingSitePageEnricher: SitePageEnricher = async ({
     return resolved as T
   }
 
+  /** A bar an automation shows, read as the page's own bar is (AGL-4292). */
+  const automationBar = async (bar: Aglyn.HostAnnouncementBar) => {
+    const shown = await barCopy(bar)
+    return shown
+      ? { bar: { ...bar, text: shown.text, ...(shown.href ? { href: shown.href } : {}) } }
+      : {}
+  }
+
   // Overlay payloads showOverlay steps reference (AGL-257).
   const automationOverlays: Record<string, any> = {}
   for (const automation of clientAutomations) {
@@ -223,7 +281,7 @@ export const marketingSitePageEnricher: SitePageEnricher = async ({
         if (overlay) {
           automationOverlays[step.overlayId] = {
             kind: overlay.kind,
-            ...(overlay.bar ? { bar: await withOverlayCopy(overlay.bar) } : {}),
+            ...(overlay.bar ? await automationBar(overlay.bar) : {}),
             ...(overlay.popup
               ? { popup: await withOverlayCopy(overlay.popup) }
               : {}),

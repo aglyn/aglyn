@@ -128,6 +128,8 @@ import {
   resolveOrgMembership,
 } from '@aglyn/tenant-data-admin'
 import { TransferEngineError } from '@aglyn/tenant-data-admin/server/transfer-jobs'
+import { countWithoutSamples } from '@aglyn/tenant-data-admin/server/sample-data'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { FieldValue, Timestamp } from 'firebase-admin/firestore'
 import {
   importedBasisReason,
@@ -1069,6 +1071,8 @@ export async function readListMemberPage(
     docs = snapshot.docs.map((one) => ({ id: one.id, data: one.data() as Record<string, unknown> }))
     next = snapshot.docs.length === size ? (snapshot.docs[snapshot.docs.length - 1]?.id ?? null) : null
   }
+  // A new site's sample members (AGL-4285) never leave in an export.
+  docs = docs.filter((doc) => !isSampleRecord(doc.data))
 
   const wantsContacts = fieldIds.some((fieldId) => contactFieldKey(fieldId) !== null)
   const contacts = wantsContacts
@@ -1096,8 +1100,8 @@ export async function countListMembers(
   if (options.scopeTokens) return 0
   const list = await listTargetFor(ctx, { write: false })
   if (options.ids) return countExisting(list.listRef.collection('members'), options.ids)
-  const counted = await memberQuery(list.listRef.collection('members'), options).count().get()
-  return Number(counted.data().count ?? 0)
+  // Less the samples the read leaves out (AGL-4285).
+  return countWithoutSamples(memberQuery(list.listRef.collection('members'), options))
 }
 
 /*==========================================

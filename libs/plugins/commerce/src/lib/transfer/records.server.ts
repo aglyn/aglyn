@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import * as Aglyn from '@aglyn/aglyn/server'
 import {
   buildMatchLookup,
@@ -155,7 +156,8 @@ async function readPage(
   const pageSize = Math.max(1, Math.min(500, options?.pageSize ?? 500))
   const page = await readSourcePage(firestore, sourceFor(spec, firestore, ctx), cursor, options, pageSize)
   const extra = await (spec.extra ?? noExtra)(firestore, ctx, page.docs, fieldIds)
-  const rows = page.docs.map((doc) => {
+  // A new site's sample orders and quotes (AGL-4285) are never exported.
+  const rows = page.docs.filter((doc) => !isSampleRecord(doc.data())).map((doc) => {
     const record = spec.record(doc.id, (doc.data() ?? {}) as Doc, extra)
     return Object.fromEntries(fieldIds.map((fieldId) => [fieldId, record[fieldId] ?? null]))
   })

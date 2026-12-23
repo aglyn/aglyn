@@ -107,6 +107,8 @@ function applyFilters(paths: string[], filters: MockFilter[]): string[] {
   return paths.filter((path) => {
     const id = path.split('/').pop() as string
     return filters.every((filter) => {
+      // A new site's samples are counted to be left out (AGL-4285).
+      if (filter.field === 'sample') return mockDocs.get(path)?.['sample'] === filter.value
       if (filter.field !== '__name__') return true
       const value = String(filter.value)
       if (filter.op === '>=') return id >= value

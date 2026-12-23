@@ -224,6 +224,12 @@ const LOAD_MORE_ALLOWED = [
   // window of datasets can reach every tab; a pager under a tab rail would
   // hide the open dataset's own tab whenever the reader turned it.
   'libs/plugins/data/src/lib/components/host-datasets-card.component.tsx',
+  // The Collection Entries element (AGL-4292): a list of cards on a PUBLISHED
+  // site, like the product grid, where the site's owner picks between Load
+  // more and Entries per page. It reveals entries the page already holds, so
+  // nothing is fetched. The second file only names the button in its settings.
+  'libs/plugins/mui/src/lib/components/collection-entries-footer.tsx',
+  'libs/plugins/mui/src/lib/components/collection-entries.tsx',
 ]
 
 /**

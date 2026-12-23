@@ -94,6 +94,10 @@
  */
 
 import {
+  SAMPLE_RECORD_REFUSAL,
+  isSampleRecord,
+} from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
+import {
   ASSIGNMENT_REFUSAL_MESSAGES,
   assignmentBasis,
   assignmentReadout,
@@ -269,6 +273,10 @@ export const inboxReplyHandler: PluginApiHandler = async (req, res) => {
     const submission = await submissionRef?.get()
     if (!submissionRef || !submission?.exists) {
       return res.status(404).json({ error: 'Unknown submission' })
+    }
+    // A new site's sample message (AGL-4285) is never answered by email.
+    if (isSampleRecord(submission.data() as { sample?: unknown } | undefined)) {
+      return res.status(409).json({ error: SAMPLE_RECORD_REFUSAL, reason: 'sample' })
     }
 
     const fields = (submission.get('fields') ?? {}) as Record<string, unknown>
@@ -521,6 +529,10 @@ async function resolveAssignmentContext(
   const submission = await submissionRef?.get()
   if (!submissionRef || !submission?.exists) {
     return { ok: false, status: 404, body: { error: 'Unknown submission' } }
+  }
+  // A new site's sample message (AGL-4285): its sender is nobody to enroll.
+  if (isSampleRecord(submission.data() as { sample?: unknown } | undefined)) {
+    return { ok: false, status: 409, body: { error: SAMPLE_RECORD_REFUSAL, reason: 'sample' } }
   }
   const recipient = replyRecipient(
     (submission.get('fields') ?? {}) as Record<string, unknown>,

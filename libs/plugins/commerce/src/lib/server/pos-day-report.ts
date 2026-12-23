@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { resolveSiteTimeZone } from '@aglyn/aglyn/app-utils/collection-entry-date'
 import type { PluginApiHandler, PluginApiRequest } from '@aglyn/aglyn/server'
 import {
@@ -131,6 +132,8 @@ export async function readPosDayReport(
   let truncated = salesSnapshot.docs.length > POS_DAY_REPORT_SALES_CEILING
   const sales = salesSnapshot.docs
     .slice(0, POS_DAY_REPORT_SALES_CEILING)
+    // A new site's sample register sale (AGL-4285) is never in the day's takings.
+    .filter((doc) => !isSampleRecord(doc.data()))
     .map((doc) => (doc.data() ?? {}) as PosDaySale)
 
   const perRegister = await Promise.all(
