@@ -9,6 +9,14 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.57.2 — 2026-12-23
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/6c559ba48...v1.57.2)
+
+### Fixed
+
+- **commerce:** a step on its own shows when another step's choice calls for it ([AGL-4340](https://linear.app/aglyn/issue/AGL-4340))
+
 ## v1.57.1 — 2026-12-23
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/5c13f874f...v1.57.1)
