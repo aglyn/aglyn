@@ -62,6 +62,7 @@ import {
   mdiToggleSwitchOffOutline,
   mdiToggleSwitchOutline,
 } from '@aglyn/shared-data-mdi'
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import { Timestamp } from '@aglyn/shared-util-timestamp'
 import {
@@ -740,6 +741,19 @@ export function BookingsConsolePage(props: ConsolePluginPageProps) {
                   <Typography variant="body2" noWrap>
                     {`${booking.serviceName} — ${booking.name}`}
                     {booking.status === 'canceled' ? ' (canceled)' : ''}
+                    {/* A new site's sample booking (AGL-4285). */}
+                    {isSampleRecord(booking) ? (
+                      <Tooltip title={SAMPLE_DATA_NOTE}>
+                        <Chip
+                          component="span"
+                          label="Sample"
+                          size="small"
+                          color="info"
+                          variant="outlined"
+                          sx={{ ml: 1, height: 18 }}
+                        />
+                      </Tooltip>
+                    ) : null}
                   </Typography>
                   <Typography variant="caption" color="text.secondary" noWrap>
                     {`${new Date(booking.startsAtMs).toLocaleString()} · ${

@@ -208,6 +208,10 @@ describe('AGL-2431 · the shared window predicate', () => {
     expect(isBookingReminderDue(dueBooking(), NOW)).toBe(true)
   })
 
+  it('never mails a new site\'s sample booking (AGL-4285)', () => {
+    expect(isBookingReminderDue({ ...dueBooking(), sample: true }, NOW)).toBe(false)
+  })
+
   it('includes both edges of the band', () => {
     // Exclusive edges would drop a booking that lands exactly on the
     // boundary the query itself includes (`>=` / `<=`), so the pass would

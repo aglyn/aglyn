@@ -19,6 +19,7 @@
 // one registry, not the whole server surface.
 import { registerPluginEmailStreams } from '@aglyn/aglyn/plugin-manager/plugin-email-streams'
 import { registerPluginPersonEraser } from '@aglyn/aglyn/plugin-manager/plugin-person-erasure'
+import { registerLazyPluginSampleData } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   registerPluginTransferResource,
   type TransferRecordsHooks,
@@ -147,4 +148,11 @@ export function registerEmailConsoleServerDeclarations(): void {
     { pluginId: BUNDLE_ID },
   )
   registerEmailTransferResources()
+  // A new site's sample email designs and list (AGL-4285), loaded with the
+  // first seed, removal or count.
+  registerLazyPluginSampleData(
+    'Email templates and a list',
+    async () => (await import('./server/sample-data')).emailSampleDataProvider(),
+    { pluginId: BUNDLE_ID },
+  )
 }

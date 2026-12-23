@@ -16,6 +16,7 @@
  */
 
 import * as Aglyn from '@aglyn/aglyn/server'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import * as MarketingModel from '../model'
 import { firebaseAdmin } from '@aglyn/tenant-data-admin'
 import {
@@ -74,10 +75,16 @@ async function readOverlays(
     .collection('overlays')
     .limit(50)
     .get()
-  return snapshot.docs.map((doc) => ({
-    $id: doc.id,
-    ...(doc.data() as MarketingModel.HostOverlay),
-  }))
+  return (
+    snapshot.docs
+      // A new site's sample bar (AGL-4285) never shows on the live site,
+      // even switched on.
+      .filter((doc) => !isSampleRecord(doc.data() as { sample?: unknown }))
+      .map((doc) => ({
+        $id: doc.id,
+        ...(doc.data() as MarketingModel.HostOverlay),
+      }))
+  )
 }
 
 export default getOverlays

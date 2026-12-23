@@ -124,6 +124,7 @@ import {
   DATASETS_WRITE_REFUSAL,
   useDatasetWritesBlocked,
 } from './use-dataset-writes-blocked'
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { DATASET_SAMPLE_RECORD_NOTE, datasetDisplayName, isSampleDatasetRecord, parseDatasetFieldEntries } from '../model/datasets'
 import { datasetTransferResourceKey } from '../transfer/dataset-transfer-key'
 import {
@@ -486,6 +487,8 @@ export function HostDatasetsCard(props: HostDatasetsCardProps) {
     listed ??
     (linked && !notSharedHere ? linked : undefined) ??
     (wantedId ? undefined : datasets[0])
+  /** What a sample row says: a new site's sample dataset (AGL-4285), or a site start's row to replace (AGL-4065). */
+  const sampleRecordNote = isSampleRecord(selected as { sample?: unknown } | undefined) ? SAMPLE_DATA_NOTE : DATASET_SAMPLE_RECORD_NOTE
   /** Which listener the open dataset came from, for the schema dialog's freshness guard. */
   const seed = listed || !linked
     ? { fromCache: datasetsFromCache, unreadable: datasetsStatus === 'error', listen: datasetsListen }
@@ -773,7 +776,11 @@ export function HostDatasetsCard(props: HostDatasetsCardProps) {
   // than the truth. Since AGL-2501 the record fallback is one PAGE, so it
   // understates by more — which moves it further in the safe direction and
   // changes nothing about which way it can be wrong.
-  const datasetCount = serverDatasetCount ?? datasets.length
+  // A new site's sample dataset (AGL-4285) never uses the allowance.
+  const datasetCount = Math.max(
+    0,
+    (serverDatasetCount ?? datasets.length) - datasets.filter((item: { sample?: unknown }) => isSampleRecord(item)).length,
+  )
   const recordCount =
     serverRecordCount && serverRecordCount.datasetId === countedDatasetId
       ? serverRecordCount.count
@@ -1538,7 +1545,7 @@ export function HostDatasetsCard(props: HostDatasetsCardProps) {
                     <Typography variant="body2" noWrap>
                       {shown(row)}
                     </Typography>
-                    <Tooltip title={DATASET_SAMPLE_RECORD_NOTE}>
+                    <Tooltip title={sampleRecordNote}>
                       <Chip label="Sample" size="small" variant="outlined" color="info" />
                     </Tooltip>
                   </Stack>
@@ -1590,6 +1597,7 @@ export function HostDatasetsCard(props: HostDatasetsCardProps) {
     [
       fields,
       model,
+      sampleRecordNote,
       referenceLabel,
       handleOpenRecord,
       handleDeleteRecord,
@@ -1652,7 +1660,8 @@ export function HostDatasetsCard(props: HostDatasetsCardProps) {
     const tab = (item: DatasetRailEntry, group?: string): HubSection => ({
       href: `${basePath}/${item.$id}`,
       label: datasetRailName(item),
-      secondary: datasetRailSecondary(item, { hostNames, grouped }),
+      // A new site's sample dataset (AGL-4285) says so on its tab.
+      secondary: `${isSampleRecord(item as { sample?: unknown }) ? 'Sample · ' : ''}${datasetRailSecondary(item, { hostNames, grouped })}`,
       ...(group ? { group } : {}),
     })
     if (!grouped) return datasets.map((item: DatasetRailEntry) => tab(item))
@@ -2129,7 +2138,7 @@ export function HostDatasetsCard(props: HostDatasetsCardProps) {
         <DialogContent
           sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}
         >
-          {editor?.sample ? <Alert severity="info">{DATASET_SAMPLE_RECORD_NOTE}</Alert> : null}
+          {editor?.sample ? <Alert severity="info">{sampleRecordNote}</Alert> : null}
           <DatasetRecordSiteContext.Provider value={recordSite}>
           {fields.map((fieldId, index) => {
             const field = model.fields[fieldId]

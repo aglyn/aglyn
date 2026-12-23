@@ -660,6 +660,18 @@ describe('the export', () => {
     ).rejects.toMatchObject({ status: 400 })
   })
 
+  it('leaves a new site’s sample members out (AGL-4285)', async () => {
+    store[`${MEMBERS_PATH}/sample-member-jordan`] = {
+      email: 'jordan.lee@sample.example.com',
+      name: 'Sample: Jordan Lee',
+      via: 'manual',
+      searchTokens: ['jordan'],
+      sample: true,
+    }
+    const page = await hooks.readPage(context(), null, ['email'], {})
+    expect(page.rows).toEqual([{ email: OPTED_IN }, { email: UNKNOWN }])
+  })
+
   it('reads nothing for a collaborator scoped to some sites', async () => {
     expect((await hooks.readPage(context(), null, ['email'], { scopeTokens: ['host:site-1'] })).rows).toEqual([])
     expect(await hooks.count?.(context(), { scopeTokens: ['host:site-1'] })).toBe(0)

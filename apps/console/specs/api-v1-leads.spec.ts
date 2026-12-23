@@ -1355,6 +1355,7 @@ describe('POST /v1/leads/{id}/convert', () => {
       actorUid: null,
       record: { kind: 'contact', id: contact.id },
       who: 'Ann Lee',
+      sample: false,
     })
     expect(mockDocs.get(`${LEADS}/lead-a`)?.ownerUid).toBe('u-rep')
     // A person chose, so the rules were not asked.

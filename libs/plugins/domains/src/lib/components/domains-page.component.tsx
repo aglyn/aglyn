@@ -95,17 +95,69 @@ export function domainStatus(row: WorkspaceDomainRow): {
   }
 }
 
-/** "Renews Oct 19, 2027", "Expires …", or nothing yet. */
+/** A transfer in takes up to about a week (the registry's five days, plus the registrar's). */
+const TRANSFER_DAYS = 7
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * "Renews Oct 19, 2027", "Expires …", or, for a name on its way here, that it
+ * is moving and about when it arrives (AGL-4328).
+ */
 export function renewsLine(row: WorkspaceDomainRow): string {
+  if (row.status === 'transferring-in') {
+    return row.transferStartedAtMs
+      ? `Moving here, by about ${formatDay(row.transferStartedAtMs + TRANSFER_DAYS * DAY_MS)}`
+      : 'Moving here'
+  }
+  if (row.status === 'charging' || row.status === 'registering') {
+    return row.origin === 'transfer-in' ? 'Starting transfer' : 'Registering'
+  }
   if (!row.expiresAtMs) return '—'
   if (row.status !== 'active') return `Expires ${formatDay(row.expiresAtMs)}`
   return `${row.autoRenew ? 'Renews' : 'Expires'} ${formatDay(row.expiresAtMs)}`
 }
 
+/** The price at renewal, blank for a name that never arrived (AGL-4328). */
+export function renewalPriceLine(row: WorkspaceDomainRow): string {
+  if (row.status === 'refunded' || row.status === 'declined') return '—'
+  return row.renewalCents ? `${formatMoney(row.renewalCents)} a year` : '—'
+}
+
+/** Names list-joined: "a.com", "a.com and b.com", "a.com, b.com and c.com". */
+function joinNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? ''
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+}
+
+/**
+ * The banner over the list while a name is on its way (AGL-4328): a toast is
+ * gone in seconds, and a transfer takes days.
+ */
+export function pendingBanner(rows: readonly WorkspaceDomainRow[]): string | null {
+  const moving = rows.filter(
+    (row) =>
+      row.status === 'transferring-in' ||
+      ((row.status === 'charging' || row.status === 'registering') && row.origin === 'transfer-in'),
+  )
+  const registering = rows.filter(
+    (row) => (row.status === 'charging' || row.status === 'registering') && row.origin !== 'transfer-in',
+  )
+  const lines: string[] = []
+  if (moving.length) {
+    const names = joinNames(moving.map((row) => row.domain))
+    lines.push(
+      `${names} ${moving.length === 1 ? 'is' : 'are'} moving here. It can take up to 5 to 7 days; approve it at your old registrar to finish sooner. We’ll email you when ${moving.length === 1 ? 'it arrives' : 'each arrives'}.`,
+    )
+  }
+  if (registering.length) {
+    lines.push(`${joinNames(registering.map((row) => row.domain))} ${registering.length === 1 ? 'is' : 'are'} being registered. This usually takes a minute.`)
+  }
+  return lines.length ? lines.join(' ') : null
+}
+
 const PAGE_SORTS = {
   domain: (row: Row) => row.domain,
   site: (row: Row) => (row.connected ? row.siteName : ''),
-  status: (row: Row) => domainStatus(row).label,
   expiresAtMs: (row: Row) => row.expiresAtMs ?? 0,
   autoRenew: (row: Row) => (row.autoRenew ? 1 : 0),
   renewalCents: (row: Row) => row.renewalCents,
@@ -113,7 +165,6 @@ const PAGE_SORTS = {
 const PAGE_HEADERS = {
   domain: 'Domain',
   site: 'Site',
-  status: 'Status',
   expiresAtMs: 'Expires or renews',
   autoRenew: 'Auto-renew',
   renewalCents: 'Price at renewal',
@@ -180,7 +231,24 @@ export default function DomainsPage(props: ConsolePluginPageProps) {
 
   const columns = useMemo<NonNullable<ListTableProps['columns']>>(
     () => [
-      { field: 'domain', headerName: 'Domain', flex: 1.2, minWidth: 180 },
+      {
+        // The status sits beside the name, where the eye lands (AGL-4328).
+        field: 'domain',
+        headerName: 'Domain',
+        flex: 1.6,
+        minWidth: 240,
+        renderCell: ({ row }: { row: Row }) => {
+          const status = domainStatus(row)
+          return (
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', height: '100%', minWidth: 0 }}>
+              <Typography variant="body2" noWrap>
+                {row.domain}
+              </Typography>
+              <Chip size="small" label={status.label} color={status.color} />
+            </Stack>
+          )
+        },
+      },
       {
         field: 'site',
         headerName: 'Site',
@@ -190,18 +258,9 @@ export default function DomainsPage(props: ConsolePluginPageProps) {
           row.connected ? row.siteName || 'A site' : 'Not connected',
       },
       {
-        field: 'status',
-        headerName: 'Status',
-        width: 150,
-        renderCell: ({ row }: { row: Row }) => {
-          const status = domainStatus(row)
-          return <Chip size="small" label={status.label} color={status.color} />
-        },
-      },
-      {
         field: 'expiresAtMs',
         headerName: 'Expires or renews',
-        width: 180,
+        width: 220,
         valueGetter: (_value: unknown, row: Row) => renewsLine(row),
       },
       {
@@ -215,14 +274,14 @@ export default function DomainsPage(props: ConsolePluginPageProps) {
         field: 'renewalCents',
         headerName: 'Price at renewal',
         width: 150,
-        valueGetter: (_value: unknown, row: Row) =>
-          row.renewalCents ? `${formatMoney(row.renewalCents)} a year` : '—',
+        valueGetter: (_value: unknown, row: Row) => renewalPriceLine(row),
       },
     ],
     [],
   )
 
   const help = pluginDocsHelp('manageDomains')
+  const banner = useMemo(() => pendingBanner(state?.rows ?? []), [state])
 
   if (!orgId) return null
   if (loadError && !state) return <Alert severity="warning">{loadError}</Alert>
@@ -292,6 +351,11 @@ export default function DomainsPage(props: ConsolePluginPageProps) {
           </PrerequisiteNotice>
         ) : state.refusal ? (
           <PrerequisiteNotice>{state.refusal.message}</PrerequisiteNotice>
+        ) : null}
+        {banner ? (
+          <Alert severity="info" role="status">
+            {banner}
+          </Alert>
         ) : null}
         <ListTable
           aria-label="Domains"

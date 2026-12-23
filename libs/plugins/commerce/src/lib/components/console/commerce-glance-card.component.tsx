@@ -24,7 +24,8 @@ import {
 } from '../../model'
 import { checkEntitlement, pluginDocsHelp } from '@aglyn/aglyn'
 import { AppLink, CardDisplay } from '@aglyn/shared-ui-jsx'
-import { Alert, Button, Chip, Divider, Stack, Typography } from '@mui/material'
+import { Alert, Button, Chip, Divider, Stack, Tooltip, Typography } from '@mui/material'
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { collection, limit, orderBy, query, where } from 'firebase/firestore'
 import { useMemo } from 'react'
 import {
@@ -152,7 +153,9 @@ export function CommerceGlanceCard(props: { hostId: string }) {
         order.status !== 'cancelled' &&
         // A rehearsal is not revenue — the same exclusion the
         // analytics card applies, from the same helper.
-        !orderIsTestMode(order),
+        !orderIsTestMode(order) &&
+        // A new site's sample order (AGL-4285) is never revenue.
+        (order as { sample?: unknown }).sample !== true,
     )
     // Net of what went back, rather than dropping the order. The legacy flat
     // `amountCents` is the fallback, matching every other money reader
@@ -313,14 +316,23 @@ export function CommerceGlanceCard(props: { hostId: string }) {
                     alignItems: 'center',
                   }}
                 >
-                  <Typography variant="body2" noWrap sx={{ minWidth: 0 }}>
-                    {/* `HostOrder`'s own fields. An order with no number yet
-                        (a checkout still settling) falls back to its id. */}
-                    {order.number != null
-                      ? formatOrderNumber(order)
-                      : order.$id.slice(0, 8)}
-                    {order.customerEmail ? ` · ${order.customerEmail}` : ''}
-                  </Typography>
+                  <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', minWidth: 0 }}>
+                    <Typography variant="body2" noWrap sx={{ minWidth: 0 }}>
+                      {/* `HostOrder`'s own fields. An order with no number yet
+                          (a checkout still settling) falls back to its id; a
+                          new site's sample takes its Orders-list label. */}
+                      {order.number != null || isSampleRecord(order)
+                        ? formatOrderNumber(order, order.$id)
+                        : order.$id.slice(0, 8)}
+                      {order.customerEmail ? ` · ${order.customerEmail}` : ''}
+                    </Typography>
+                    {/* A new site's sample order (AGL-4285). */}
+                    {isSampleRecord(order) ? (
+                      <Tooltip title={SAMPLE_DATA_NOTE}>
+                        <Chip label="Sample" size="small" color="info" variant="outlined" />
+                      </Tooltip>
+                    ) : null}
+                  </Stack>
                   <Stack
                     direction="row"
                     spacing={1}

@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { SAMPLE_RECORD_REFUSAL, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { directSellerAccountForHost, fetchOnSellerThenPlatform } from './seller-stripe-account'
 import * as Aglyn from '@aglyn/aglyn/server'
 import * as CommerceModel from '../model'
@@ -227,6 +228,11 @@ export const refundHandler: PluginApiHandler = async (req, res) => {
     const orderSnapshot = await orderRef.get()
     if (!orderSnapshot.exists) {
       return res.status(404).json({ error: 'Unknown order' })
+    }
+    // A new site's sample order (AGL-4285) took no payment and returns none:
+    // refused before anything reaches Stripe or the books.
+    if (isSampleRecord(orderSnapshot.data())) {
+      return res.status(409).json({ error: SAMPLE_RECORD_REFUSAL })
     }
     const order = CommerceModel.liftLegacyOrder(orderSnapshot.data() as any)
     if (registerStaff) {

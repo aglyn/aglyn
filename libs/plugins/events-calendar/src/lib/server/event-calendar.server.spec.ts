@@ -313,6 +313,27 @@ describe('events/occurrences', () => {
   })
 })
 
+describe('a new site’s sample events (AGL-4285)', () => {
+  const sample = {
+    id: 'sample-event-open-house',
+    data: { ...camp.data, title: 'Sample: Open house', sample: true },
+  }
+
+  it('are on no public read, even published: not the calendar, an event’s page or the feed', async () => {
+    eventDocs = [practice, camp, sample]
+    const out = await call(eventsOccurrencesHandler, {
+      hostId: 'host-1',
+      from: '2026-11-01',
+      to: '2026-12-01',
+    })
+    expect(out.body.occurrences.map((one: any) => one.eventId)).not.toContain(sample.id)
+    const feed = await call(eventsIcsHandler, { hostId: 'host-1' })
+    expect(feed.body).not.toContain('Sample: Open house')
+    const one = await call(eventsIcsHandler, { hostId: 'host-1', event: sample.id })
+    expect(one.status).toBe(404)
+  })
+})
+
 describe('rangeBound', () => {
   it('reads a day on the site clock or epoch ms', () => {
     expect(rangeBound('2026-11-05', ZONE)).toBe(at(2026, 11, 5, 0))

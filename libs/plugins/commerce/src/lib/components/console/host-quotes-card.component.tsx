@@ -17,6 +17,7 @@
 
 'use client'
 
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import * as CommerceModel from '../../model'
 import { posMoney } from '../../model/commerce-pos-ops'
 import { commerceSitePermissionRefusal } from '../../model/plugin-permissions'
@@ -31,7 +32,7 @@ import {
   useFirestoreCollection,
   useFirestoreDoc,
 } from '@aglyn/tenant-feature-instance'
-import { Button, Chip, Stack, Typography } from '@mui/material'
+import { Button, Chip, Stack, Tooltip, Typography } from '@mui/material'
 import type { GridColDef } from '@mui/x-data-grid'
 import { collection, doc, limit, query, where } from 'firebase/firestore'
 import { useSearchParams } from 'next/navigation'
@@ -163,9 +164,17 @@ export function HostQuotesCard(props: HostQuotesCardProps) {
         minWidth: 160,
         renderCell: ({ row }: { row: QuoteListRow }) => (
           <Stack sx={{ minWidth: 0 }}>
-            <Typography variant="body2" noWrap>
-              {CommerceModel.formatQuoteNumber(row, row.$id)}
-            </Typography>
+            <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', minWidth: 0 }}>
+              <Typography variant="body2" noWrap>
+                {CommerceModel.formatQuoteNumber(row, row.$id)}
+              </Typography>
+              {/* A new site's sample quote (AGL-4285). */}
+              {isSampleRecord(row as { sample?: unknown }) ? (
+                <Tooltip title={SAMPLE_DATA_NOTE}>
+                  <Chip label="Sample" size="small" color="info" variant="outlined" />
+                </Tooltip>
+              ) : null}
+            </Stack>
             <Typography variant="caption" color="text.secondary" noWrap>
               {row.proofOnly ? 'Proof only' : row.moreItems ? `${row.firstItem} and more` : row.firstItem}
             </Typography>

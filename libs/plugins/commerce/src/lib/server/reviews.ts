@@ -86,6 +86,8 @@ export async function readProductReviews(
     .limit(100)
     .get()
   const reviews = reviewsSnapshot.docs
+    // A new site's sample review (AGL-4285) never reaches a product page.
+    .filter((docSnapshot) => docSnapshot.get('sample') !== true)
     .map((docSnapshot) => ({
       id: docSnapshot.id,
       rating: Number(docSnapshot.get('rating') ?? 0),
@@ -210,7 +212,11 @@ export async function readStoreReviews(
     let query = approved.orderBy('createdAtMs', 'desc')
     if (after) query = query.startAfter(after)
     const snapshot = await query.limit(max).get()
-    docs.push(...snapshot.docs.filter((doc) => !hidden.has(String(doc.get('productId') ?? ''))))
+    docs.push(
+      ...snapshot.docs.filter(
+        (doc) => !hidden.has(String(doc.get('productId') ?? '')) && doc.get('sample') !== true,
+      ),
+    )
     if (snapshot.docs.length < max || !hidden.size) break
     after = snapshot.docs[snapshot.docs.length - 1]
   }

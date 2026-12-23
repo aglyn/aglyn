@@ -16,6 +16,7 @@
  */
 
 import { checkDatasetQuota } from '@aglyn/aglyn/app-utils/plan-entitlements'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { hostScopeToken, newResourceScopeFields } from '@aglyn/aglyn/app-utils/scope-tokens'
 import type {
   SiteBundleImportRequest,
@@ -117,7 +118,8 @@ export async function exportSiteDatasets({
 }: SiteBundleRequest): Promise<SiteBundleItem[]> {
   if (!orgId) return []
   const snapshot = await scopedToHost(datasetsOf(orgId), hostId).limit(limit).get()
-  const live = snapshot.docs.filter((doc) => !doc.get('deletedAt'))
+  // A new site's sample dataset (AGL-4285) is never in a backup.
+  const live = snapshot.docs.filter((doc) => !doc.get('deletedAt') && !isSampleRecord(doc.data()))
   return Promise.all(
     live.map(async (doc) => {
       const { visibleTo: _visibleTo, scopeMode: _scopeMode, scopeExcept: _scopeExcept, ...data } = doc.data()

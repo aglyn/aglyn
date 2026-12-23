@@ -16,6 +16,7 @@
  */
 'use client'
 
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   type AglynOrgBilling,
   checkEntitlement,
@@ -73,6 +74,7 @@ import {
   TableHead,
   TableRow,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material'
 import type { GridColDef } from '@mui/x-data-grid'
@@ -619,7 +621,23 @@ export function HostExperimentsCard(props: HostExperimentsCardProps) {
     },
   ]
   const experimentColumns: GridColDef<ExperimentDraft>[] = [
-    { field: 'name', headerName: 'Experiment', flex: 1, minWidth: 200 },
+    {
+      field: 'name',
+      headerName: 'Experiment',
+      flex: 1,
+      minWidth: 200,
+      renderCell: ({ row: experiment, value }) => (
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', height: '100%' }}>
+          <span>{value}</span>
+          {/* A new site's sample (AGL-4285). */}
+          {isSampleRecord(experiment as { sample?: unknown }) ? (
+            <Tooltip title={SAMPLE_DATA_NOTE}>
+              <Chip label="Sample" size="small" color="info" variant="outlined" sx={{ flexShrink: 0 }} />
+            </Tooltip>
+          ) : null}
+        </Stack>
+      ),
+    },
     {
       field: 'target',
       headerName: 'Tests',

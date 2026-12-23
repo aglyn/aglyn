@@ -80,6 +80,7 @@ const valueAt = (row: Row, field: string): unknown =>
 const matches = (row: Row, filters: Filter[]) =>
   filters.every(({ field, op, value }) => {
     const present = valueAt(row, field)
+    if (op === '==') return present === value
     if (op !== '!=') throw new Error(`the fake does not evaluate ${op}`)
     return present !== undefined && present !== value
   })

@@ -446,6 +446,20 @@ describe('export reads', () => {
     expect(await resource.count(CTX, {})).toBe(rows.length)
   })
 
+  it('leaves out a new site’s sample events (AGL-4285), read whole or by id, and counts none', async () => {
+    seed('sample-event-open-house', {
+      title: 'Sample: Open house',
+      startsAtMs: at('2026-12-20T19:00:00Z'),
+      sample: true,
+    })
+    const rows = (await readAll(['id'])).flat()
+    expect(rows.map((row) => row['id'])).not.toContain('sample-event-open-house')
+    expect(await resource.count(CTX, {})).toBe(rows.length)
+    const ids = ['sample-event-open-house', 'talk']
+    expect((await readAll(['id'], { ids })).flat()).toEqual([{ id: 'talk' }])
+    expect(await resource.count(CTX, { ids })).toBe(1)
+  })
+
   it('reads the selection by id in its order, skipping deleted and missing events', async () => {
     const ids = ['talk', 'gone', 'nope', 'yoga-1', 'gala']
     const pages = await readAll(['id', 'title'], { ids, pageSize: 2 })

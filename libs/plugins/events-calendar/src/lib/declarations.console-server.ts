@@ -18,6 +18,7 @@
 // The registry's own module, not the `@aglyn/aglyn/server` barrel: boot needs
 // one registry, not the whole server surface.
 import { registerPluginTransferResource } from '@aglyn/aglyn/plugin-manager/plugin-transfer-resources'
+import { registerLazyPluginSampleData } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   registerPluginResourceDraftWriter,
   type PluginResourceDraftWriter,
@@ -117,4 +118,11 @@ export function registerEventsCalendarConsoleServerDeclarations(): void {
   registerPluginResourceDraftWriter(EVENT_DRAFT_RESOURCE, lazyEventDraftWriter, { pluginId: BUNDLE_ID })
   // …and the operation an AI build plans for it, which that writer executes.
   registerEventAiCapability()
+  // A new site's sample events (AGL-4285), and their removal. Loaded with the
+  // first seed or removal.
+  registerLazyPluginSampleData(
+    'Events',
+    async () => (await import('./server/sample-data')).eventsSampleDataProvider(),
+    { pluginId: BUNDLE_ID },
+  )
 }

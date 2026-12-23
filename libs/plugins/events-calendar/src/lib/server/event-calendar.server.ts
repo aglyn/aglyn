@@ -18,6 +18,7 @@
 import { resolveSiteTimeZone } from '@aglyn/aglyn/app-utils/collection-entry-date'
 import { hostPublicOrigin } from '@aglyn/aglyn/app-utils/host-naming'
 import { resolvePluginSiteOffer } from '@aglyn/aglyn/plugin-manager/plugin-site-offers'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   checkEntitlement,
   resolveHostEnabledPlugins,
@@ -161,9 +162,12 @@ export async function readEventCategories(
   return sortEventCategories(categories)
 }
 
-/** Whether a stored event is one a visitor may see. */
+/**
+ * Whether a stored event is one a visitor may see: published, not deleted,
+ * and never a new site's sample (AGL-4285), whatever its status says.
+ */
 function isPublished(data: Data): boolean {
-  return data['status'] === 'published' && !data['deletedAt']
+  return data['status'] === 'published' && !data['deletedAt'] && !isSampleRecord(data)
 }
 
 /**

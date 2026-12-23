@@ -298,7 +298,7 @@ export async function saveProduct(input: ProductSaveInput): Promise<ProductSaveR
       if (existing.exists) return { ok: true, id: productId, replayed: true }
       const early = planRefusal(input.org as never)
       if (early) return { ok: false, status: early.status, code: 'plan', error: early.error }
-      const used = await countLiveDocuments(products, (aggregate) => tx.get(aggregate))
+      const used = await countLiveDocuments(products, (aggregate) => tx.get(aggregate), { leaveOutSamples: true })
       const room = roomRefusal(input.org as never, Number(used) || 0)
       if (room) return { ok: false, status: room.status, code: 'quota', error: room.error }
       tx.create(productRef, {
@@ -509,7 +509,7 @@ export function createProductDuplicateHandler(options: ProductsWriteDeps = {}): 
         if (existing.exists) return { status: 200, body: { ok: true, id: newProductId, replayed: true } }
         const early = planRefusal(door.org as never)
         if (early) return { status: early.status, body: { error: early.error } }
-        const used = await countLiveDocuments(products, (aggregate) => tx.get(aggregate))
+        const used = await countLiveDocuments(products, (aggregate) => tx.get(aggregate), { leaveOutSamples: true })
         const room = roomRefusal(door.org as never, Number(used) || 0)
         if (room) return { status: room.status, body: { error: room.error } }
         // The COPY's smart collections: its name differs from the source's.

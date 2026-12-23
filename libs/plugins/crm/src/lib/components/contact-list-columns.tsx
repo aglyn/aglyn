@@ -22,6 +22,7 @@ import {
   EMAIL_STATE_LABELS,
 } from '@aglyn/aglyn'
 import { labelContactSource } from '@aglyn/aglyn/plugin-manager/plugin-contact-capture'
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   hiddenFilterColumns,
   listFilterColumn,
@@ -120,6 +121,12 @@ export function contactListColumns(
             <Typography variant="body2" sx={{ lineHeight: 1.25 }}>
               {contactRecordLabel(row)}
             </Typography>
+            {/* A new site's sample contact (AGL-4285). */}
+            {isSampleRecord(row as { sample?: unknown }) ? (
+              <Tooltip title={SAMPLE_DATA_NOTE}>
+                <Chip size="small" variant="outlined" color="info" label="Sample" />
+              </Tooltip>
+            ) : null}
             {/* Seen on this site only through a share (AGL-3336). */}
             {row.shareChip && shareChipLabel ? (
               <Chip size="small" variant="outlined" color="info" label={shareChipLabel(row.shareChip)} />

@@ -38,9 +38,11 @@ import {
   MenuItem,
   Stack,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material'
 import { pluginRecordHref } from '@aglyn/aglyn/plugin-manager/plugin-record-routes'
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { collection, doc, limit, query } from 'firebase/firestore'
 import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -366,6 +368,10 @@ export function FunnelsCard({ hostId, orgId }: FunnelsCardProps) {
               {funnels.map((one) => (
                 <MenuItem key={one.$id} value={one.$id}>
                   {isFunnelDraft(one) ? `${one.name} (draft)` : one.name}
+                  {/* A new site's sample funnel (AGL-4285). */}
+                  {isSampleRecord(one as { sample?: unknown }) ? (
+                    <Chip label="Sample" size="small" color="info" variant="outlined" sx={{ ml: 1 }} />
+                  ) : null}
                 </MenuItem>
               ))}
             </TextField>
@@ -383,6 +389,11 @@ export function FunnelsCard({ hostId, orgId }: FunnelsCardProps) {
                 <MenuItem key={range} value={range}>{`Last ${range} days`}</MenuItem>
               ))}
             </TextField>
+            {isSampleRecord(selected as { sample?: unknown } | undefined) ? (
+              <Tooltip title={SAMPLE_DATA_NOTE}>
+                <Chip label="Sample" size="small" color="info" variant="outlined" />
+              </Tooltip>
+            ) : null}
             {selectedDraft ? (
               <Chip label="Draft" size="small" />
             ) : (

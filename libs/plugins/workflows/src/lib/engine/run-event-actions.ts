@@ -88,7 +88,7 @@ import {
 import { describeStepOutcome } from '../model/step-outcomes'
 import type { HostWebhook } from '../model/webhooks'
 import { eventRunSuspension } from './site-suspension'
-import { triggeredDocsForEvent } from './triggered-docs'
+import { isSampleAutomation, triggeredDocsForEvent } from './triggered-docs'
 import { resolveStepEmailMerge, stepEmailMergeContext } from './email-merge'
 import {
   recordRuns,
@@ -159,7 +159,9 @@ export function liveActionsForEvent(
   event: string,
 ): Promise<FirebaseFirestore.QueryDocumentSnapshot[]> {
   return triggeredDocsForEvent(hostRef.collection('actions'), event, {
-    keep: (doc) => !doc.get('deletedAt') && doc.get('enabled') !== false,
+    // A sample never runs, switched on or not (AGL-4285).
+    keep: (doc) =>
+      !doc.get('deletedAt') && doc.get('enabled') !== false && !isSampleAutomation(doc),
     max: MAX_TRIGGERED_ACTIONS,
     maxReads: MAX_TRIGGERED_ACTIONS * 4,
   })
@@ -1857,7 +1859,8 @@ export async function runSingleActionOutcome(
     const hostRef = firestore.collection('hosts').doc(hostId)
     const doc = await hostRef.collection('actions').doc(actionId).get()
     if (!doc.exists || doc.get('deletedAt')) return skipped('missing')
-    if (doc.get('enabled') === false) return skipped('disabled')
+    // A sample is off for good until the owner saves it as theirs (AGL-4285).
+    if (doc.get('enabled') === false || isSampleAutomation(doc)) return skipped('disabled')
     const action = doc.data() as HostAction
     // Only site-event actions may be dispatched externally — server
     // events flow through their own emitters.
@@ -2014,7 +2017,13 @@ export async function resumeFlowEnrollment(
    * merchant reaches for when a flow is doing something wrong. So the two
    * cases are deliberately different, and this is the one that stops.
    */
-  if (!doc?.exists || doc.get('deletedAt') || doc.get('enabled') === false) {
+  if (
+    !doc?.exists ||
+    doc.get('deletedAt') ||
+    doc.get('enabled') === false ||
+    // A sample never runs (AGL-4285), so no one is ever inside one.
+    isSampleAutomation(doc)
+  ) {
     return await stop('the automation was turned off or deleted')
   }
   const action = doc.data() as HostAction

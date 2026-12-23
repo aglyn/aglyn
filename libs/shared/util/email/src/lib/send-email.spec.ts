@@ -130,6 +130,30 @@ describe('sendEmail', () => {
   describe('recipients', () => {
     beforeEach(() => configure('re_test', FROM))
 
+    // A sample record's person (AGL-4285) is never mailed, whoever sends.
+    it('sends nothing when every recipient is a sample person', async () => {
+      const fetchMock = mockFetch({})
+
+      const result = await sendEmail({ to: 'jordan.lee@sample.example.com', subject: 'Hi' })
+
+      expect(result).toEqual({ sent: false, reason: 'no-recipient', detail: 'Sample data: nothing was sent.' })
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('drops sample people and mails the rest', async () => {
+      const fetchMock = mockFetch({})
+
+      await sendEmail({
+        to: ['jordan.lee@sample.example.com', 'a@example.com'],
+        bcc: 'Priya <priya.shah@sample.example.com>',
+        subject: 'Hi',
+      })
+
+      const body = lastBody(fetchMock)
+      expect(body.to).toEqual(['a@example.com'])
+      expect(body.bcc ?? []).toEqual([])
+    })
+
     it('normalizes a single address into an array', async () => {
       const fetchMock = mockFetch({})
       await sendEmail({ to: 'a@example.com', subject: 'Hi' })

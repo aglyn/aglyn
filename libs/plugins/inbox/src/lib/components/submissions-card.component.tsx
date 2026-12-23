@@ -72,6 +72,7 @@ import {
 } from '@aglyn/tenant-feature-instance'
 import { useListQuery } from '@aglyn/tenant-feature-instance/hooks/use-list-query'
 import { useListColumnSort } from '@aglyn/shared-ui-jsx/hooks/use-list-column-sort'
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import type { ListQuerySort } from '@aglyn/shared-ui-jsx/const/list-query-plan'
 import {
   Avatar,
@@ -640,6 +641,12 @@ export function SubmissionsCard({
                 <Typography variant="caption" color="text.secondary" noWrap>
                   {submission.formName ?? 'Form'}
                 </Typography>
+                {/* A new site's sample message (AGL-4285). */}
+                {isSampleRecord(submission) ? (
+                  <Tooltip title={SAMPLE_DATA_NOTE}>
+                    <Chip size="small" color="info" variant="outlined" label="Sample" />
+                  </Tooltip>
+                ) : null}
                 {/* A request (AGL-4098) says so in the list, as when it is open. */}
                 {submissionRequestLabel(submission.request) ? (
                   <Chip size="small" color="info" variant="outlined" label={submissionRequestLabel(submission.request)} />

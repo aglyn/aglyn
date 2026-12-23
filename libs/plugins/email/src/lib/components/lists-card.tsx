@@ -41,7 +41,8 @@ import { useListGridFilter } from '@aglyn/shared-ui-jsx/hooks/use-list-grid-filt
 import { CreateArtifactDrawer } from '@aglyn/shared-ui-jsx-forms'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import { Timestamp } from '@aglyn/shared-util-timestamp'
-import { Alert, Button, Chip, Stack, Typography } from '@mui/material'
+import { Alert, Button, Chip, Stack, Tooltip, Typography } from '@mui/material'
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import type { GridColDef } from '@mui/x-data-grid'
 import {
   collection,
@@ -342,16 +343,24 @@ export function OrgListsCard(props: OrgListsCardProps) {
       flex: 1,
       minWidth: 200,
       renderCell: ({ row }) => (
-        <AppLink
-          href={listHref(row)}
-          // The row's own handler would fire too and push the same route
-          // twice — one history entry per back press.
-          onClick={(event: { stopPropagation: () => void }) =>
-            event.stopPropagation()
-          }
-        >
-          {row.name}
-        </AppLink>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', height: '100%' }}>
+          <AppLink
+            href={listHref(row)}
+            // The row's own handler would fire too and push the same route
+            // twice — one history entry per back press.
+            onClick={(event: { stopPropagation: () => void }) =>
+              event.stopPropagation()
+            }
+          >
+            {row.name}
+          </AppLink>
+          {/* A new site's sample (AGL-4285). */}
+          {isSampleRecord(row as { sample?: unknown }) ? (
+            <Tooltip title={SAMPLE_DATA_NOTE}>
+              <Chip label="Sample" size="small" color="info" variant="outlined" />
+            </Tooltip>
+          ) : null}
+        </Stack>
       ),
     },
     {

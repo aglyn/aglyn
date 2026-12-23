@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { writeCronBeat, type PluginApiHandler } from '@aglyn/aglyn/server'
 import { firebaseAdmin } from '@aglyn/tenant-data-admin'
 import {
@@ -126,9 +127,18 @@ export const campaignProcessScheduledHandler: PluginApiHandler = async (
     let awaitingMigration = 0
     /** Due org sends that name no site, and so cannot be sent. */
     let unsited = 0
+    /** Due sends that are sample data, which never send. */
+    let samples = 0
     let attempted = 0
     for (const campaignDoc of due.docs) {
       if (attempted >= PROCESS_BATCH) break
+      // A new site's sample email (AGL-4285) is never sent, and never
+      // claimed: it is seeded as a draft and the route refuses to schedule
+      // one, so one found here is left exactly as it is.
+      if (isSampleRecord(campaignDoc.data() as { sample?: unknown })) {
+        samples += 1
+        continue
+      }
       const site = scheduledSendSite(
         campaignDoc.ref,
         (campaignDoc.data() ?? {}) as Record<string, unknown>,
@@ -291,6 +301,7 @@ export const campaignProcessScheduledHandler: PluginApiHandler = async (
       results,
       ...(awaitingMigration ? { awaitingMigration } : {}),
       ...(unsited ? { unsited } : {}),
+      ...(samples ? { samples } : {}),
     })
   } catch (error) {
     console.error(error)

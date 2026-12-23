@@ -26,6 +26,7 @@ import {
   VISITOR_UPLOAD_MAX_FILES,
 } from '@aglyn/aglyn/app-utils/visitor-upload'
 import { firebaseAdmin } from '@aglyn/tenant-data-admin/server/firebase-admin'
+import { isUnclaimedSampleForm } from '../model/sample-form'
 import {
   formFileFields,
   formFileScope,
@@ -151,7 +152,8 @@ export async function handleFormUpload(deps: FormUploadDeps, request: Request): 
 
   const firestore = deps.firestore()
   const formSnapshot = await firestore.collection('hosts').doc(hostId).collection('forms').doc(formId).get()
-  if (!formSnapshot.exists || isFormArchived(formSnapshot.data() as never)) {
+  // A new site's sample form (AGL-4285) never published takes no files either.
+  if (!formSnapshot.exists || isFormArchived(formSnapshot.data() as never) || isUnclaimedSampleForm(formSnapshot.data())) {
     return json({ error: 'This form is no longer accepting submissions.' }, 404)
   }
   const decls = Array.isArray(formSnapshot.get('fields')) ? (formSnapshot.get('fields') as FormFieldDecl[]) : []

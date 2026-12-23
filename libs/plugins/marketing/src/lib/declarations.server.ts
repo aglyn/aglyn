@@ -24,6 +24,7 @@ import {
 } from '@aglyn/aglyn/plugin-manager/plugin-conversion-credit'
 import { registerPluginSendTally } from '@aglyn/aglyn/plugin-manager/plugin-send-tallies'
 import { registerPluginRecordIndex } from '@aglyn/aglyn/plugin-manager/plugin-record-index'
+import { registerLazyPluginSampleData } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { registerPluginSiteBeacon } from '@aglyn/aglyn/plugin-manager/plugin-site-beacons'
 import { registerPluginTransferResource } from '@aglyn/aglyn/plugin-manager/plugin-transfer-resources'
 import { BUNDLE_ID } from './constants/bundle-common'
@@ -115,6 +116,13 @@ export function registerMarketingServerDeclarations(): void {
       list: async (request) => (await import('./server/email-send-record-index')).emailSendRecordIndex.list(request),
       get: async (request) => (await import('./server/email-send-record-index')).emailSendRecordIndex.get(request),
     },
+    { pluginId: BUNDLE_ID },
+  )
+  // A new site's sample campaign, bar and A/B test (AGL-4285), loaded with
+  // the first seed, removal or count.
+  registerLazyPluginSampleData(
+    'A draft campaign, a bar and an A/B test',
+    async () => (await import('./server/sample-data')).marketingSampleDataProvider(),
     { pluginId: BUNDLE_ID },
   )
 }

@@ -146,6 +146,8 @@ export interface HostReturn {
   timeline: ReturnTimelineEvent[]
   createdAtMs: number
   updatedAtMs: number
+  /** A new site's sample return (AGL-4285): its actions refuse, and it is never told to a buyer. */
+  sample?: boolean
 }
 
 /** The store's return policy, at `hosts/{hostId}/settings/store` `returns`. */

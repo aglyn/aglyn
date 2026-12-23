@@ -15,6 +15,8 @@
  * limitations under the License.
  */
 
+import { SAMPLE_RECORD_REFUSAL, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
+import { FieldValue } from 'firebase-admin/firestore'
 import { WAIVERS_PERMISSIONS } from '../constants/bundle-common'
 import {
   draftChangesText,
@@ -142,7 +144,8 @@ export async function templatesRoute(request: Request): Promise<Response> {
     const bumps = draftChangesText(current, draft)
     const version = bumps ? current.version + 1 : current.version
     const next = { ...waiverSnapshot(draft), version, updatedAtMs: nowMs, updatedBy: staff.uid, listedAtMs: nowMs }
-    transaction.update(ref, next)
+    // A sample saved is the owner's waiver now (AGL-4285): it may be published.
+    transaction.update(ref, isSampleRecord(snapshot.data()) ? { ...next, sample: FieldValue.delete() } : next)
     transaction.set(waiversRefs.title(staff.hostId, rawId), waiverTitleRow({ ...current, ...next }))
     if (bumps) {
       transaction.set(waiversRefs.versions(staff.orgId, rawId).doc(String(version)), {
@@ -185,6 +188,8 @@ export async function templateRoute(request: Request): Promise<Response> {
   const ref = waiversRefs.waiver(staff.orgId, waiverId)
   const snapshot = await ref.get()
   if (!snapshot.exists || snapshot.get('hostId') !== staff.hostId) return refuse(404, 'Unknown waiver')
+  // A new site's sample waiver (AGL-4285) is never published: saving an edit makes it the owner's first.
+  if (status === 'published' && isSampleRecord(snapshot.data())) return refuse(409, SAMPLE_RECORD_REFUSAL)
   const nowMs = Date.now()
   const batch = waiversDb().batch()
   batch.update(ref, {

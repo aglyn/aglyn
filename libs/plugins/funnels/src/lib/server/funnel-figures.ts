@@ -23,6 +23,7 @@ import {
   type PluginFigureReader,
 } from '@aglyn/aglyn/plugin-manager/plugin-figures'
 import { figureCount, figureHasColumn, WEEKLY_SUMMARY_TOP_ROWS } from '@aglyn/aglyn/app-utils/weekly-summary'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { BUNDLE_ID } from '../constants/bundle-common'
 import { computeFunnel } from '../model/funnel-compute'
 import { normalizeFunnelDefinition } from '../model/funnel-definition'
@@ -61,8 +62,9 @@ async function readFunnels(
     .get()
   const out: Array<{ id: string; funnel: FunnelDefinition }> = []
   for (const doc of snapshot.docs) {
-    // A draft is measured once a person activates it, not before (AGL-3616).
-    if (isFunnelDraft(doc.data())) continue
+    // A draft is measured once a person activates it, not before (AGL-3616);
+    // a new site's sample funnel never is (AGL-4285).
+    if (isFunnelDraft(doc.data()) || isSampleRecord(doc.data())) continue
     const normalized = normalizeFunnelDefinition(doc.data())
     if ('funnel' in normalized) out.push({ id: doc.id, funnel: normalized.funnel })
   }

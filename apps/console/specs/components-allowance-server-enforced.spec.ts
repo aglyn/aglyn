@@ -74,6 +74,8 @@ const componentsCollection = () => ({
   // `where('deletedAt', '!=', null)` matches a set, non-null `deletedAt`.
   count: () => countOf(() => true),
   where: (field: string, op: string, value: unknown) => {
+    // A new site's samples use no allowance (AGL-4285).
+    if (field === 'sample' && op === '==') return { count: () => countOf((row) => row['sample'] === value) }
     if (field !== 'deletedAt' || op !== '!=' || value !== null) {
       throw new Error(`unexpected filter ${field} ${op} ${String(value)}`)
     }

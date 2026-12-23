@@ -16,6 +16,9 @@ content on the marketing site and is written separately.
 ### Added
 
 - **backups:** the portable Firestore export runs daily ([AGL-4339](https://linear.app/aglyn/issue/AGL-4339))
+- **sample-data:** a new site starts with sample records for each feature it runs, all removed with one action ([AGL-4285](https://linear.app/aglyn/issue/AGL-4285))
+- **domains:** email setup, other nameservers, NS records and a line on what public lookups show ([AGL-4317](https://linear.app/aglyn/issue/AGL-4317))
+- **domains:** the Domains list makes a pending transfer obvious ([AGL-4328](https://linear.app/aglyn/issue/AGL-4328))
 
 ## v1.57.2 — 2026-12-23
 

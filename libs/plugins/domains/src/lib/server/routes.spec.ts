@@ -63,6 +63,10 @@ jest.mock('@aglyn/tenant-data-admin/server/id-token-refusal', () => ({
 jest.mock('./platform-effects', () => ({
   platformEffects: () => mockEffects.current,
 }))
+const mockReadPublicRecord = jest.fn()
+jest.mock('./public-record', () => ({
+  readPublicRecord: (...args: unknown[]) => mockReadPublicRecord(...args),
+}))
 
 import type { DomainRegistrationDoc } from '../model/registration'
 import { readRegistration, registrationRef } from './db'
@@ -436,6 +440,130 @@ describe('DNS records', () => {
       request('dns', { orgId: 'org-1', domain: 'testbakery.com', action: 'create', record: { type: 'A', name: '', value: 'x' } }),
     )
     expect(await answer.json()).toMatchObject({ code: 'record', fields: ['value'] })
+  })
+})
+
+describe('what public lookups show (AGL-4318)', () => {
+  const ask = () => contactRoute(request('contact', undefined, '?orgId=org-1&domain=testbakery.com&publicRecord=1'))
+
+  it('checks the details sent at registration and a pending edit', async () => {
+    await seed(
+      registration({
+        registrantContact: { firstName: 'Testbakery', lastName: 'LLC', email: 'hello@testbakery.com' } as never,
+      }),
+    )
+    mockReadPublicRecord.mockResolvedValue({ state: 'hidden', shows: [], checkedAtMs: 1 })
+    expect(await (await ask()).json()).toEqual({ publicRecord: { state: 'hidden', shows: [], checkedAtMs: 1 } })
+    expect(mockReadPublicRecord).toHaveBeenCalledWith(
+      'testbakery.com',
+      [
+        { name: 'Alex Test', email: 'alex@testbakery.com' },
+        { name: 'Testbakery LLC', email: 'hello@testbakery.com' },
+      ],
+      expect.anything(),
+    )
+  })
+
+  it('doesn’t look up a name that isn’t registered here yet', async () => {
+    mockReadPublicRecord.mockReset()
+    await seed(registration({ status: 'transferring-in' as never }))
+    expect((await (await ask()).json()).publicRecord.state).toBe('unknown')
+    expect(mockReadPublicRecord).not.toHaveBeenCalled()
+  })
+})
+
+describe('another provider’s nameservers (AGL-4320)', () => {
+  const move = (nameservers: unknown) =>
+    dnsRoute(
+      request('dns', { orgId: 'org-1', domain: 'testbakery.com', action: 'use-other-nameservers', nameservers }),
+    )
+
+  it('points the name at the list, for a workspace admin only, and records it', async () => {
+    await seed(registration({ nameserversResetAtMs: Date.now() }))
+    mockRole.current = 'editor'
+    expect((await move(['ns1.otherhost.example', 'ns2.otherhost.example'])).status).toBe(403)
+    mockRole.current = 'admin'
+    const answer = await move(['NS1.OtherHost.example.', 'ns2.otherhost.example'])
+    expect(answer.status).toBe(200)
+    expect(driver.setNameservers).toHaveBeenCalledWith('testbakery.com', ['ns1.otherhost.example', 'ns2.otherhost.example'])
+    const after = await readRegistration('testbakery.com')
+    expect(after?.history.at(-1)).toMatchObject({ event: 'nameservers-changed' })
+    expect(after?.nameserversResetAtMs ?? null).toBeNull()
+  })
+
+  it('refuses a short or malformed list, our own nameservers, and the current list', async () => {
+    await seed(registration())
+    expect(await (await move(['ns1.otherhost.example'])).json()).toMatchObject({ code: 'too-few' })
+    expect(await (await move(['ns1.testbakery.com', 'ns2.otherhost.example'])).json()).toMatchObject({
+      code: 'inside-domain',
+    })
+    expect(await (await move(['ns1.vercel-dns.com', 'ns1.vercel-dns.com'])).json()).toMatchObject({ code: 'too-few' })
+    driver.nameservers.mockResolvedValue(
+      yes({ ours: true, nameservers: ['ns1.vercel-dns.com', 'ns2.vercel-dns.com'], intended: ['ns1.vercel-dns.com', 'ns2.vercel-dns.com'] }),
+    )
+    expect(await (await move(['ns2.vercel-dns.com', 'ns1.vercel-dns.com'])).json()).toMatchObject({ code: 'ours-named' })
+    driver.nameservers.mockResolvedValue(
+      yes({ ours: false, nameservers: ['ns1.otherhost.example', 'ns2.otherhost.example'], intended: ['ns1.vercel-dns.com'] }),
+    )
+    expect(await (await move(['ns1.otherhost.example', 'ns2.otherhost.example'])).json()).toMatchObject({ code: 'unchanged' })
+    expect(driver.setNameservers).not.toHaveBeenCalled()
+  })
+
+  it('says nothing changed when the registrar refuses', async () => {
+    await seed(registration())
+    driver.setNameservers.mockResolvedValue({ ok: 'no', code: 'invalid_nameservers', retryable: false })
+    const answer = await move(['ns1.otherhost.example', 'ns2.otherhost.example'])
+    expect(answer.status).toBe(409)
+    expect((await answer.json()).error).toMatch(/Nothing was changed/)
+    expect((await readRegistration('testbakery.com'))?.history.length).toBe(0)
+  })
+})
+
+describe('one-click email setup (AGL-4319)', () => {
+  const setup = (extra: Record<string, unknown>) =>
+    dnsRoute(request('dns', { orgId: 'org-1', domain: 'testbakery.com', action: 'email-setup', ...extra }))
+
+  it('adds the new mail server before removing the old one, and logs it', async () => {
+    await seed(registration())
+    const answer = await setup({ provider: 'google-workspace' })
+    expect(answer.status).toBe(200)
+    expect(await answer.json()).toMatchObject({ ok: true, added: 2, replaced: 1 })
+    expect(driver.createDnsRecord.mock.calls.map(([, record]) => record)).toEqual([
+      { type: 'MX', name: '', value: 'smtp.google.com', mxPriority: 1 },
+      { type: 'TXT', name: '', value: 'v=spf1 include:_spf.google.com ~all' },
+    ])
+    expect(driver.deleteDnsRecord).toHaveBeenCalledWith('testbakery.com', 'rec_mx')
+    expect(driver.createDnsRecord.mock.invocationCallOrder.at(-1)).toBeLessThan(
+      driver.deleteDnsRecord.mock.invocationCallOrder[0] as number,
+    )
+    expect((await readRegistration('testbakery.com'))?.history.at(-1)).toMatchObject({
+      event: 'dns-email-setup',
+      detail: 'google-workspace',
+    })
+  })
+
+  it('asks for Microsoft 365’s mail server, and refuses an unknown provider', async () => {
+    await seed(registration())
+    expect(await (await setup({ provider: 'microsoft-365' })).json()).toMatchObject({ fields: ['mailServer'] })
+    expect(await (await setup({ provider: 'other' })).json()).toMatchObject({ fields: ['provider'] })
+    expect(driver.createDnsRecord).not.toHaveBeenCalled()
+  })
+
+  it('keeps the old mail server when the new one is refused, and says what was saved', async () => {
+    await seed(registration())
+    driver.createDnsRecord
+      .mockResolvedValueOnce(yes({ id: 'rec_new' }))
+      .mockResolvedValueOnce({ ok: 'no', code: 'http_503', retryable: true })
+    const answer = await setup({ provider: 'google-workspace' })
+    expect(answer.status).toBe(503)
+    expect(await answer.json()).toMatchObject({ written: ['MX added'] })
+    expect(driver.deleteDnsRecord).not.toHaveBeenCalled()
+  })
+
+  it('is refused for a name on another provider’s nameservers', async () => {
+    await seed(registration())
+    driver.nameservers.mockResolvedValue(yes({ ours: false, nameservers: ['ns1.otherhost.example'], intended: [] }))
+    expect(await (await setup({ provider: 'google-workspace' })).json()).toMatchObject({ code: 'not-our-nameservers' })
   })
 })
 

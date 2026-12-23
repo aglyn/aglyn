@@ -18,6 +18,7 @@
 'use client'
 
 import { pluginDocsHelp } from '@aglyn/aglyn/app-utils/docs-help'
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import { CardDisplay } from '@aglyn/shared-ui-jsx'
 import { BlockedControl } from '@aglyn/shared-ui-jsx/components/blocked-control.component'
 import {
@@ -26,7 +27,7 @@ import {
   listActionsColumn,
 } from '@aglyn/shared-ui-jsx/components/list-table.component'
 import { mdiDrawPen, mdiPencilOutline, mdiShareVariantOutline } from '@aglyn/shared-data-mdi'
-import { Alert, Button, Chip, Stack } from '@mui/material'
+import { Alert, Button, Chip, Stack, Tooltip } from '@mui/material'
 import type { GridColDef } from '@mui/x-data-grid'
 import { useMemo, useState } from 'react'
 import { WAIVER_STATUS_LABELS, validityLabel, type WaiverTemplate } from '../model/waiver'
@@ -69,12 +70,20 @@ export function WaiversListCard(props: WaiversListCardProps) {
         headerName: 'Status',
         minWidth: 120,
         renderCell: ({ row }: { row: WaiverTemplate }) => (
-          <Chip
-            size="small"
-            variant={row.status === 'published' ? 'filled' : 'outlined'}
-            color={row.status === 'published' ? 'success' : 'default'}
-            label={WAIVER_STATUS_LABELS[row.status]}
-          />
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', height: '100%' }}>
+            <Chip
+              size="small"
+              variant={row.status === 'published' ? 'filled' : 'outlined'}
+              color={row.status === 'published' ? 'success' : 'default'}
+              label={WAIVER_STATUS_LABELS[row.status]}
+            />
+            {/* A new site's sample waiver (AGL-4285). */}
+            {isSampleRecord(row as { sample?: unknown }) ? (
+              <Tooltip title={SAMPLE_DATA_NOTE}>
+                <Chip size="small" label="Sample" color="info" variant="outlined" />
+              </Tooltip>
+            ) : null}
+          </Stack>
         ),
       },
       { field: 'version', headerName: 'Version', type: 'number', minWidth: 90 },

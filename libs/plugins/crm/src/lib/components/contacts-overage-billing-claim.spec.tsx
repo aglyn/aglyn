@@ -158,7 +158,8 @@ jest.mock('firebase/firestore', () => ({
   ...jest.requireActual('firebase/firestore'),
   collection: (_db: unknown, ...segments: string[]) =>
     segments[segments.length - 1],
-  query: (name: string) => name,
+  // A query with a clause is the band's sample count (AGL-4285): none here.
+  query: (name: string, ...clauses: unknown[]) => (clauses.length ? `${name}?samples` : name),
   limit: () => undefined,
   doc: () => ({}),
   // The audience head-count is a server aggregate now (AGL-1706). Answering

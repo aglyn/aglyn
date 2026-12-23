@@ -17,6 +17,7 @@
 
 'use client'
 
+import { SAMPLE_DATA_NOTE, isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import * as CommerceModel from '../../model'
 import { CardDisplay } from '@aglyn/shared-ui-jsx'
 import ListFilterChips from '@aglyn/shared-ui-jsx/components/list-filter-chips.component'
@@ -646,9 +647,17 @@ export function HostOrdersCard(props: HostOrdersCardProps) {
           const extraItems = Math.max(0, (row.lineItems?.length ?? 0) - 1)
           return (
             <Stack sx={{ minWidth: 0 }}>
-              <Typography variant="body2" noWrap>
-                {row.orderLabel}
-              </Typography>
+              <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', minWidth: 0 }}>
+                <Typography variant="body2" noWrap>
+                  {row.orderLabel}
+                </Typography>
+                {/* A new site's sample order (AGL-4285). */}
+                {isSampleRecord(row) ? (
+                  <Tooltip title={SAMPLE_DATA_NOTE}>
+                    <Chip label="Sample" size="small" color="info" variant="outlined" />
+                  </Tooltip>
+                ) : null}
+              </Stack>
               <Typography variant="caption" color="text.secondary" noWrap>
                 {extraItems ? `${row.itemName} +${extraItems} more` : row.itemName}
               </Typography>

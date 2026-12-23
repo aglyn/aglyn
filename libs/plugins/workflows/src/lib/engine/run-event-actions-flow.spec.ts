@@ -308,6 +308,18 @@ describe('the fixture reaches the code under test', () => {
   })
 })
 
+describe('a sample automation (AGL-4285)', () => {
+  it('never runs on its event, even switched on, and enrolls nobody', async () => {
+    seedAction(WELCOME_STEPS, { enabled: true, sample: true })
+
+    await runEventActions(HOST_ID, 'formSubmission', { email: 'a@b.co' })
+
+    expect(sent).toEqual([])
+    expect(enrollments).toEqual({})
+    expect(mockActivity).toEqual([])
+  })
+})
+
 describe('a wait stops the run where it stands', () => {
   it('sends the first email, enrolls, and sends nothing else', async () => {
     seedAction(WELCOME_STEPS)
@@ -472,6 +484,22 @@ describe('a flow edited while somebody is waiting inside it', () => {
     expect(enrollments[id]).toBeUndefined()
     expect(mockActivity.at(-1)?.result).toBe('skipped')
     expect(mockActivity.at(-1)?.action).toContain('turned off or deleted')
+  })
+
+  it('STOPS the flow when the action is a sample, and sends nothing (AGL-4285)', async () => {
+    seedAction(WELCOME_STEPS)
+    await runEventActions(HOST_ID, 'formSubmission', { email: 'a@b.co' })
+    const [id, enrollment] = onlyEnrollment()
+    sent = []
+    mockActions['action-1'].sample = true
+
+    const ending = await resumeFlowEnrollment(enrollment, enrollmentRef(id), {
+      nowMs: NOW,
+    })
+
+    expect(ending).toBe('stopped')
+    expect(sent).toEqual([])
+    expect(enrollments[id]).toBeUndefined()
   })
 
   it('stops it when the action is deleted outright', async () => {

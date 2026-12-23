@@ -45,6 +45,7 @@ import {
 } from '@aglyn/shared-util-email'
 import { notifyPluginRecordWritten } from '@aglyn/aglyn/plugin-manager/plugin-record-written'
 import { FieldValue } from 'firebase-admin/firestore'
+import { samplesToDiscount } from './sample-data'
 
 /**
  * The CRM RECORDS band's measurement (AGL-2611): the three collections it
@@ -79,14 +80,20 @@ export async function countCrmRecords(
   orgRef: FirebaseFirestore.DocumentReference,
   contacts: FirebaseFirestore.CollectionReference = orgRef.collection('contacts'),
 ): Promise<CrmRecordsCount> {
-  const [contactsSnap, companiesSnap, dealsSnap] = await Promise.all([
+  const companies = orgRef.collection(CRM_COLLECTIONS.companies)
+  const deals = orgRef.collection(CRM_COLLECTIONS.deals)
+  const [contactsSnap, companiesSnap, dealsSnap, sampleContacts, sampleCompanies, sampleDeals] = await Promise.all([
     contacts.count().get(),
-    orgRef.collection(CRM_COLLECTIONS.companies).count().get(),
-    orgRef.collection(CRM_COLLECTIONS.deals).count().get(),
+    companies.count().get(),
+    deals.count().get(),
+    // A new site's sample records (AGL-4285) never use the band.
+    samplesToDiscount(contacts),
+    samplesToDiscount(companies),
+    samplesToDiscount(deals),
   ])
-  const contactsCount = aggregateCount(contactsSnap)
-  const companiesCount = aggregateCount(companiesSnap)
-  const dealsCount = aggregateCount(dealsSnap)
+  const contactsCount = Math.max(0, aggregateCount(contactsSnap) - sampleContacts)
+  const companiesCount = Math.max(0, aggregateCount(companiesSnap) - sampleCompanies)
+  const dealsCount = Math.max(0, aggregateCount(dealsSnap) - sampleDeals)
   return {
     contactsCount,
     companiesCount,

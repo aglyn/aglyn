@@ -20,6 +20,7 @@ import { holdsSiteKey, siteKeyRefusal } from '@aglyn/aglyn/app-utils/host-permis
 import { TENANT_APEX } from '@aglyn/aglyn/app-utils/tenant-apex'
 import { checkEntitlement, checkQuota } from '@aglyn/aglyn/app-utils/plan-entitlements'
 import { countLiveDocuments } from '@aglyn/aglyn/app-utils/live-document-count'
+import { isSampleRecord } from '@aglyn/aglyn/plugin-manager/plugin-sample-data'
 import {
   ACKNOWLEDGED_WARNING_CLASSES,
   TRANSFER_ID_FIELD,
@@ -645,8 +646,9 @@ export function createRedirectsTransferResource(deps: RedirectsTransferDeps): Pl
      */
     async count(ctx: TransferResourceContext, options: TransferReadOptions): Promise<number> {
       const hostId = requireHost(ctx)
-      if (options.ids) return (await readByIds(hostId, options.ids)).size
-      return countLiveDocuments(rulesOf(hostId))
+      // A new site's sample redirect (AGL-4285) is never exported, so never counted.
+      if (options.ids) return [...(await readByIds(hostId, options.ids)).values()].filter((data) => !isSampleRecord(data)).length
+      return countLiveDocuments(rulesOf(hostId), undefined, { leaveOutSamples: true })
     },
 
     async readPage(
@@ -665,7 +667,7 @@ export function createRedirectsTransferResource(deps: RedirectsTransferDeps): Pl
         const found = await readByIds(hostId, ids)
         const rows = ids.flatMap((id) => {
           const data = found.get(id)
-          return data ? [exportRow(id, data, fieldIds, hits)] : []
+          return data && !isSampleRecord(data) ? [exportRow(id, data, fieldIds, hits)] : []
         })
         return { rows, next: start + size < options.ids.length ? String(start + size) : null }
       }
@@ -676,7 +678,8 @@ export function createRedirectsTransferResource(deps: RedirectsTransferDeps): Pl
       const snapshot = await query.get()
       const rows = snapshot.docs.flatMap((doc) => {
         const data = doc.data() as StoredRule
-        return isLive(data) ? [exportRow(doc.id, data, fieldIds, hits)] : []
+        // A new site's sample redirect (AGL-4285) is never exported.
+        return isLive(data) && !isSampleRecord(data) ? [exportRow(doc.id, data, fieldIds, hits)] : []
       })
       const last = snapshot.docs[snapshot.docs.length - 1]
       return { rows, next: snapshot.docs.length === size && last ? last.id : null }
@@ -876,7 +879,8 @@ export function createRedirectsTransferResource(deps: RedirectsTransferDeps): Pl
 
       // The plan's counter counts the LIVE rules, as the create route counts
       // them: a deleted rule frees its slot, a disabled one keeps it (AGL-3918).
-      const remaining = Math.max(0, site.limit - live.length)
+      // A new site's sample redirect (AGL-4285) takes no slot, as the create route counts.
+      const remaining = Math.max(0, site.limit - live.filter((entry) => !isSampleRecord(entry.data)).length)
       return withCreateLimit(withTransferResourceFindings(plan, findings), remaining, site.limit)
     },
 
@@ -918,7 +922,9 @@ export function createRedirectsTransferResource(deps: RedirectsTransferDeps): Pl
           if ((await tx.get(ref)).exists) return { existed: true }
           if (site.declared.quotaKey && Number.isFinite(site.limit)) {
             // Live rules only, as the create route counts (AGL-3918).
-            const used = await countLiveDocuments(rulesOf(site.hostId), (aggregate) => tx.get(aggregate))
+            const used = await countLiveDocuments(rulesOf(site.hostId), (aggregate) => tx.get(aggregate), {
+              leaveOutSamples: true,
+            })
             const quota = checkQuota(site.org, site.declared.quotaKey as Parameters<typeof checkQuota>[1], used)
             if (!quota.allowed) {
               return { refusal: `Your plan includes ${quota.limit} ${site.declared.label} — upgrade in Billing for more` }

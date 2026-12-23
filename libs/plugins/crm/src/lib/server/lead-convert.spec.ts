@@ -637,6 +637,7 @@ describe('converting a lead', () => {
       actorUid: CALLER,
       record: { kind: 'contact', id: contact.id },
       who: 'Bo',
+      sample: false,
     })
 
     // The converter naming themselves is the helper's self case: it is
