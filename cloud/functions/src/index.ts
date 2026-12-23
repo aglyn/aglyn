@@ -1011,6 +1011,18 @@ const CONSOLE_DAILY_CRONS = {
     schedule: '15 14 * * *',
     route: '/api/admin/site-care/reconcile',
   },
+  /*
+   * Daily at 05:00 UTC (AGL-4339): the portable Firestore export. The nightly
+   * Storage Transfer job copies it to the off-project bucket at about 09:30,
+   * so this hour is what keeps that copy under a day and a half old. Weekly
+   * on GitHub Actions until then, which left up to a week to lose with the
+   * project. The route only starts the export; a second run on the same day
+   * writes a second complete copy and nothing else.
+   */
+  'firestore-export': {
+    schedule: '0 5 * * *',
+    route: '/api/admin/firestore-export',
+  },
 } as const
 
 /**
@@ -1088,6 +1100,7 @@ export const consoleWebRiskRecheck = consoleDailyCron('web-risk-recheck')
 export const consoleRetentionEmails = consoleDailyCron('retention-emails')
 export const consoleAdAudienceSync = consoleDailyCron('ad-audience-sync')
 export const consoleSiteCareReconcile = consoleDailyCron('site-care-reconcile')
+export const consoleFirestoreExport = consoleDailyCron('firestore-export')
 
 /*==============================================================
  * THE SIGNUPS LOCK, AT ACCOUNT CREATION (AGL-1531)

@@ -1645,7 +1645,7 @@ What `CRON_SECRET` being unset silently switches off:
   month has not been totalled.
 - **Usage budget alerts** and the **monthly usage summary email**.
 - **Booking reminders, abandoned-cart mail and restock mail.**
-- **The weekly Firestore export**, which is the restore point independent of
+- **The daily Firestore export**, which is the restore point independent of
   managed backups.
 - **Orphaned plugin-artifact reaping**, which then accumulates unbounded.
 - **Pending custom-domain completion**, so a domain whose DNS has settled stays
@@ -1665,6 +1665,7 @@ origin, except the last, which targets your tenant origin.
 | `0 2 * * *` | `/api/billing/report-usage` | Meters the closed month into Stripe |
 | `0 3 * * *` | `/api/admin/audit-archive` | Archives audit rows |
 | `0 4 * * *` | `/api/admin/run-erasures` | Executes due erasure requests |
+| `0 5 * * *` | `/api/admin/firestore-export` | Daily Firestore export |
 | `0 7 * * *` | `/api/billing/report-usage?month=current` | Current-month usage |
 | `0 8 * * *` | `/api/billing/usage-alerts` | Budget warnings, auto-lock sweep |
 | `0 * 1-2 * *` | `/api/billing/usage-email` | Monthly usage summaries |
@@ -1672,7 +1673,6 @@ origin, except the last, which targets your tenant origin.
 | `10 * * * *` | `/api/admin/weekly-summary` | Weekly summary — hourly; each person is sent last week's on their own Monday at their chosen hour, once per week |
 | `0 * * * *` | `/api/admin/ai-insights-digest` | Weekly insights — hourly; made Monday from 06:00 UTC, delivered to each person at their chosen hour |
 | `0 * * * *` | `/api/crm/task-reminders` | CRM task reminders — each open task's reminder, within the hour after its time; the message reads the time in `CRM_DIGEST_TIME_ZONE` |
-| `0 5 * * 1` | `/api/admin/firestore-export` | Weekly export |
 | `30 5 * * 1` | `/api/admin/reap-plugin-artifacts` | Orphaned artifact reaping |
 | `0 6 * * 1` | `/api/admin/reverify-plugin-versions` | Re-checks published plugin verdicts |
 | `30 6 * * 1` | `/api/admin/backfill-scope` | Scope drift backfill |

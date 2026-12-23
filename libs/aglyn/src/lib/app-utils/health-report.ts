@@ -395,7 +395,7 @@ export function backupsHealth(
  * Exports are NOT managed backups — they are the independent copy that exists
  * BECAUSE the managed backups proved unreliable (every backup this project
  * took flipped `READY` → `NOT_AVAILABLE` at roughly one week old, AGL-1843).
- * A weekly `exportDocuments` run writes portable snapshot files to a GCS
+ * A daily `exportDocuments` run writes portable snapshot files to a GCS
  * bucket, and this check watches that the newest one is real and recent, so
  * a managed-backup flip no longer means "one copy only". The two are kept as
  * SEPARATE checks in the same endpoint precisely so the body says which layer
@@ -427,11 +427,10 @@ export interface ExportsCheck extends HealthCheck {
 }
 
 /**
- * Weekly cadence (Mondays, `scheduled-crons.yml`) + one day of slack — the
- * same budget as `MAX_BACKUP_AGE_DAYS`, for the same reason: a schedule that
- * stops producing is as broken as one that fails.
+ * Daily cadence (`consoleFirestoreExport`, 05:00 UTC) + one day of slack
+ * (AGL-4339): a schedule that stops producing is as broken as one that fails.
  */
-export const MAX_EXPORT_AGE_DAYS = 8
+export const MAX_EXPORT_AGE_DAYS = 2
 
 export function exportsHealth(
   markers: ExportMarker[] | null,
@@ -2480,7 +2479,7 @@ export function meteredPricingHealth(
  *
  * ## Why an output age rule was not enough on its own
  *
- * AGL-1843's `exportsHealth` watches the weekly export by the age of what it
+ * AGL-1843's `exportsHealth` watches the daily export by the age of what it
  * PRODUCES, and that is the better rule where an output exists — it catches
  * "ran and failed" as well as "never ran". Most of these jobs have no such
  * output. `backfill-scope` is detect-only and deliberately writes nothing.
@@ -2857,11 +2856,11 @@ export const SCHEDULED_JOBS: readonly ScheduledJob[] = [
   },
   {
     id: 'firestore-export',
-    label: 'Weekly Firestore export',
-    cron: '0 5 * * 1',
-    runner: 'github-actions',
+    label: 'Daily Firestore export',
+    cron: '0 5 * * *',
+    runner: 'cloud-scheduler',
     target: '/api/admin/firestore-export',
-    graceMinutes: 1440,
+    graceMinutes: 90,
     drives:
       'Starts the independent GCS export — the restore point that exists because the managed backups kept flipping to NOT_AVAILABLE (AGL-1843). Also watched by output age on /api/health/backups.',
   },

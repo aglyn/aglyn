@@ -450,24 +450,24 @@ describe('exportsHealth', () => {
   const days = (n: number) => new Date(NOW - n * 86_400_000).toISOString()
 
   it('is ok with a fresh completed export', () => {
-    const check = exportsHealth([{ timeCreated: days(2) }], 7, NOW)
+    const check = exportsHealth([{ timeCreated: days(1) }], 7, NOW)
     expect(check.ok).toBe(true)
     expect(check.code).toBeUndefined()
     expect(check.exportCount).toBe(1)
-    expect(check.newestExportAgeDays).toBe(2)
+    expect(check.newestExportAgeDays).toBe(1)
   })
 
   it('judges only the NEWEST marker — old retained exports are history, not failures', () => {
-    // The 90-day lifecycle keeps ~13 weekly exports around. Their ages are
+    // The 90-day lifecycle keeps ~90 daily exports around. Their ages are
     // the point of retention, not a symptom.
     const check = exportsHealth(
-      [{ timeCreated: days(72) }, { timeCreated: days(2) }, { timeCreated: days(30) }],
+      [{ timeCreated: days(72) }, { timeCreated: days(1) }, { timeCreated: days(30) }],
       7,
       NOW,
     )
     expect(check.ok).toBe(true)
     expect(check.exportCount).toBe(3)
-    expect(check.newestExportAgeDays).toBe(2)
+    expect(check.newestExportAgeDays).toBe(1)
   })
 
   it('fails when the newest export exceeds the age budget', () => {
