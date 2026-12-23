@@ -174,7 +174,7 @@ export const DOCS_HELP_EXCERPTS = {
   maintenanceMode: 'Temporarily take your site offline behind a designed 503 page.',
   makeYourSitePrivate: 'Hide your whole site or keep it to your team, a password or signed-in members, and which setting does each.',
   manageAccount: 'Your personal account — email, sign-in methods, avatar, name, and password.',
-  manageDomains: 'See every domain your workspace holds on its Domains page, connect any of them to any site, move a domain here from another registrar, and edit its contact and DNS records.',
+  manageDomains: 'See every domain your workspace holds on its Domains page, connect any of them to any site, move a domain here from another registrar, edit its contact and DNS records, set up email, and choose its nameservers.',
   manifestAndEnvs: 'The plugin manifest schema, the marketplace listing/version documents, the trust state machine, and every PLUGIN_* environment variable.',
   marketingOverlays: 'Site-wide announcement bars and promotional popups with triggers, scheduling, and email capture.',
   marketingWithAi: 'Use Aglyn AI on your site\'s Marketing page: write announcement bar and popup copy, create a switched-off overlay or a draft campaign from a brief, and ask what your conversions and campaign figures mean.',
