@@ -23,7 +23,9 @@ import {
   type HostVariable,
   resolveBindings,
 } from '@aglyn/aglyn/app-utils/variables'
-import { NEXT_EVENT_TOKEN_PATTERN } from '@aglyn/aglyn/app-utils/next-event-tokens'
+// The pattern's own module: this file ships in the site runtime, and the
+// resolver beside it brings the whole entries module along.
+import { NEXT_EVENT_TOKEN_PATTERN } from '@aglyn/aglyn/app-utils/next-event-token-pattern'
 
 /** Whether a token names the next event of a collection (AGL-4292). */
 const isNextEventToken = (token: string) =>

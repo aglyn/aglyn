@@ -16,7 +16,6 @@
  */
 
 import {
-  collectionEventJsonLd,
   collectionEventTokens,
   collectionEventWindow,
   isEventSchemaType,
@@ -27,6 +26,7 @@ import {
   selectEventEntries,
   zonedIsoString,
 } from './collection-event'
+import { collectionEventJsonLd } from './collection-event-json-ld'
 import {
   COLLECTION_EVENT_LIST_DEFAULT_LIMIT,
   collectionEntryTokens,

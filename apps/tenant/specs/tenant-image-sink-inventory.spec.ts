@@ -522,7 +522,7 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     guard: 'raw',
     why: "An author profile's avatar, read out of the raw document with only a length bound applied, and emitted into Article.author JSON-LD. Out of band, so no browser policy sees it.",
   },
-  'libs/aglyn/src/lib/app-utils/collection-event.ts': {
+  'libs/aglyn/src/lib/app-utils/collection-event-json-ld.ts': {
     markers: 1,
     guard: 'projection',
     why: "An event entry's `Event.image` (AGL-4292): the caller passes absolute URLs it already resolved, and the one caller, buildJsonLd in apps/tenant/app/[host]/[scheme]/[[...slug]]/page.tsx, passes the entry cover through resolveSocialImage, the resolver Article.image uses. Emitted into JSON-LD. Out of band, so no browser policy sees it.",
