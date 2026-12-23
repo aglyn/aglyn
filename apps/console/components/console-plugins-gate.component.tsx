@@ -46,6 +46,7 @@ import { useUrlNamedOrg, useUrlNamesOrg } from '../hooks/use-url-names-org'
 import {
   loadOrgRealmPlugins,
   prefetchOrgRealmInstalls,
+  useLoadedRealmPluginIds,
 } from '../utils/realm-plugins.client'
 
 /**
@@ -121,20 +122,31 @@ export function useEnabledPluginIds(): string[] {
   // analytics mount gate: a filter every lister must remember to apply is a
   // filter that will eventually be forgotten.
   const namedOrg = useUrlNamedOrg()
+  // The marketplace installs loaded for this workspace, under every id they
+  // answer to (AGL-4291): a bundle's nav tab and page are registered under
+  // its manifest id or identity, which the enabled set never names.
+  // The named workspace's id, from the membership already in hand: a
+  // `useCurrentOrg()` here opens one more org listener per caller.
+  const realmIds = useLoadedRealmPluginIds(namedOrg?.$id ?? null)
   return useMemo(
     () =>
       namedOrg
         ? subtractDisabledPlugins(
-            hostId
-              ? applyDefaultOffOptIn(
-                  enabledKey.split(',').filter(Boolean),
-                  hostOptIn,
-                )
-              : enabledKey.split(',').filter(Boolean),
+            [
+              ...new Set([
+                ...(hostId
+                  ? applyDefaultOffOptIn(
+                      enabledKey.split(',').filter(Boolean),
+                      hostOptIn,
+                    )
+                  : enabledKey.split(',').filter(Boolean)),
+                ...realmIds,
+              ]),
+            ],
             hostDisabled,
           )
         : [],
-    [enabledKey, hostDisabled, hostOptIn, hostId, namedOrg],
+    [enabledKey, hostDisabled, hostOptIn, hostId, namedOrg, realmIds],
   )
 }
 

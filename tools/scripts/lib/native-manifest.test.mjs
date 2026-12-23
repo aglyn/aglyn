@@ -66,6 +66,7 @@ test('a declaration becomes a row and the four outputs name it', () => {
   assert.deepEqual(rows, [
     {
       id: 'site-search',
+      dir: 'site-search',
       contributes: { screens: ['site-search.a', 'site-search.b'], widgets: ['site-search.w'] },
       ios,
       android,
@@ -96,6 +97,29 @@ test('a declaration becomes a row and the four outputs name it', () => {
   assert.match(kotlin, /^import com\.aglyn\.plugins\.sitesearch\.registerSiteSearchNative$/m)
   assert.match(kotlin, /register = ::registerSiteSearchNative,/)
   assert.match(kotlin, /mapOf\("screens" to listOf\("site-search\.a", "site-search\.b"\), "widgets" to listOf\("site-search\.w"\)\)/)
+})
+
+test('a plugin whose directory is not its id is found and linked by its directory', () => {
+  const phone = { id: 'business-phone', package: '@aglyn/plugins-phone', mobile: { contributes: { screens: ['business-phone.inbox'] }, ios: {
+    module: 'AglynBusinessPhonePlugin', register: 'registerBusinessPhoneNative' }, android: { package: 'com.aglyn.plugins.businessphone',
+    register: 'registerBusinessPhoneNative' } } }
+  const seen = new Set(['libs/plugins/phone/src/ios/Package.swift', 'libs/plugins/phone/src/android/build.gradle.kts'])
+  const rows = rowsOf([phone], (path) => seen.has(path))
+  assert.equal(rows[0].id, 'business-phone')
+  assert.equal(rows[0].dir, 'phone')
+  assert.deepEqual(swiftPluginLinks(rows), [
+    { file: 'apps/ios/PluginManifest/Plugins/AglynBusinessPhonePlugin', target: '../../../../libs/plugins/phone/src/ios' },
+  ])
+  assert.equal(
+    androidPropertiesContent(rows).split('\n').filter((line) => !line.startsWith('#')).join('\n'),
+    'business-phone=../../libs/plugins/phone/src/android\n',
+  )
+  assert.match(kotlinManifestContent(rows), /^import com\.aglyn\.plugins\.businessphone\.registerBusinessPhoneNative$/m)
+  // The id's own directory does not exist, so the check looks only where the package lives.
+  assert.throws(
+    () => rowsOf([phone], (path) => path.startsWith('libs/plugins/business-phone/')),
+    /libs\/plugins\/phone\/src\/ios\/Package\.swift does not exist/,
+  )
 })
 
 test('one platform alone is a row for that platform only', () => {

@@ -18,8 +18,8 @@
 /*
  * Why a site may not buy a domain now, and the sentence the card shows for
  * each (AGL-3962). Pure, so the purchase sequence can refuse with the same
- * words as the gate (a preclearance that fails to spend, AGL-3955) without
- * loading the gate's Admin SDK imports. `./gates` re-exports both.
+ * words as the gate without loading the gate's Admin SDK imports. `./gates`
+ * re-exports both.
  */
 
 /*
@@ -28,15 +28,12 @@
  * its sites from the Domains page.
  */
 export type PurchaseRefusal =
-  | 'no-payment-history'
   | 'fraud-hold'
   | 'lookalike'
   | 'too-many-recently'
   | 'too-many-held'
 
 export const PURCHASE_REFUSAL_COPY: Record<PurchaseRefusal, string> = {
-  'no-payment-history':
-    'Domains can be bought about three days after your workspace’s first plan payment, once it has cleared. You can connect a domain you already own in the meantime.',
   'fraud-hold':
     'Buying is paused for this workspace while a payment review is open. Contact support to finish it.',
   lookalike:

@@ -347,3 +347,18 @@ export function slugFromLocation(): string {
 
 /** What the free-mockup button says when the page has not named it. */
 export const MOCKUP_LABEL_DEFAULT = 'Get a free mockup'
+
+/**
+ * A pick made in one Choices element that shows only some steps (AGL-4309):
+ * its own groups take the answer it gives, every other step keeps the picks
+ * made elsewhere on the page. The cards answer with the whole pick list, so
+ * only this element's groups are taken from it, never the others again.
+ */
+export function mergeStepPicks<P extends Pick<CommerceModel.ModifierSelection, 'groupId'>>(
+  current: readonly P[],
+  answer: readonly P[],
+  groups: readonly Pick<CommerceModel.ProductModifierGroup, 'id'>[],
+): P[] {
+  const own = (pick: P) => groups.some((group) => group.id === pick.groupId)
+  return [...current.filter((pick) => !own(pick)), ...answer.filter(own)]
+}

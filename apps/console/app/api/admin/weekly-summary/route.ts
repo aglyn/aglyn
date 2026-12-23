@@ -25,8 +25,9 @@ import { registerPluginServerDeclarations } from '../../../../constants/plugins.
 import { serverPluginLoader } from '../../../../utils/server-plugin-loader'
 
 /**
- * THE WEEKLY SUMMARY (AGL-3867): `POST /api/admin/weekly-summary`, Mondays
- * at 13:00 UTC from `scheduled-crons.yml`. The sweep and its sends live in
+ * THE WEEKLY SUMMARY (AGL-3867): `POST /api/admin/weekly-summary`, hourly
+ * from Cloud Scheduler (`consoleWeeklySummary`, AGL-4308), each person on
+ * their own Monday at their own hour. The sweep and its sends live in
  * `@aglyn/tenant-data-admin/server/weekly-summary`; this route only loads
  * what the sweep reads.
  *

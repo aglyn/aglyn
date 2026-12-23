@@ -99,7 +99,7 @@ export const HEALTH_PROBES: readonly HealthProbeDescriptor[] = [
     meaning:
       'A restore point exists and is recent. Degraded means the worst day would have nothing to restore from — the failure that went unnoticed for eleven days in AGL-1490.',
     remedy:
-      'Read the state histogram: NOT_AVAILABLE backups are the Google-managed ones failing, a stale export age means the weekly export job stopped running.',
+      'Read the state histogram: NOT_AVAILABLE backups are the Google-managed ones failing, a stale export age means the daily export job stopped running.',
   },
   {
     id: 'crons',

@@ -144,6 +144,7 @@ struct CardReadersScreen: View {
   @State private var list: PosReadersList?
   @State private var registers: [PosRegister] = []
   @State private var refresh = 0
+  @State private var splashState = ReaderSplashState()
   @State private var pairing = false
   @State private var renaming: PosReaderRow?
   @State private var removing: PosReaderRow?
@@ -273,6 +274,9 @@ struct CardReadersScreen: View {
         }
       }
       smartSection
+      // What the smart readers show while idle (the console card's `PosReaderSplashSetting`); nothing where readers are
+      // not offered.
+      ReaderSplashSection(context: context, hostID: hostID, state: splashState)
     }
     .formStyle(.grouped)
     .navigationTitle("Card readers")
@@ -292,7 +296,11 @@ struct CardReadersScreen: View {
         offerTapToPay = false
       }
     }
-    .task(id: refresh) { await load(fresh: refresh > 0) }
+    .task(id: refresh) {
+      async let splash: Void = splashState.load(context.api, hostID: hostID)
+      await load(fresh: refresh > 0)
+      await splash
+    }
     // A reader still connected while this store's payments are not ready is let go (AGL-4061): nothing can be charged
     // on it, and the Stripe account it was connected under no longer stands.
     .task(id: readiness.value?.merchantReady) {

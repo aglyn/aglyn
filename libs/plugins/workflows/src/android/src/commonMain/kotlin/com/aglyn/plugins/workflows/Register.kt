@@ -41,5 +41,6 @@ fun registerWorkflowsNative(r: NativePluginRegistrar) {
     StandaloneTarget(context, AutomationTarget.OrgAutomation(idParam(params["id"])))
   }
   r.quickAction("workflows.open", title = "Automation", icon = "bolt", order = 400, screen = AUTOMATION_SCREEN)
-  r.deepLink("workflows.page", path = "/automation", screen = AUTOMATION_SCREEN)
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 }

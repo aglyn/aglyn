@@ -68,6 +68,7 @@ import { useSeedDraft } from '@aglyn/tenant-feature-instance/hooks/use-seed-draf
 import { authorizedFetch } from '@aglyn/shared-util-http/authorized-token'
 import TransferHeaderActions from '../../transfer/transfer-header-actions.component'
 import { COMMERCE_CATEGORIES_TRANSFER } from '../../transfer/transfer-keys'
+import { useTypedNumberText } from './use-typed-number-text'
 
 /**
  * How many category documents the card reads.
@@ -550,15 +551,20 @@ const CollectionRuleRow = memo(function CollectionRuleRow(props: {
     [index, onChange],
   )
   const ruleField = rule.field
+  // What was typed in a price rule, so `19.` keeps its dot (AGL-4311).
+  const typedPrice = useTypedNumberText()
+  const typePrice = typedPrice.type
   const setValue = useCallback(
-    (event: FieldChange) =>
+    (event: FieldChange) => {
+      if (ruleField === 'priceUsd') typePrice('price', event.target.value)
       onChange(index, {
         value:
           ruleField === 'priceUsd'
             ? Number(event.target.value)
             : event.target.value,
-      }),
-    [index, onChange, ruleField],
+      })
+    },
+    [index, onChange, ruleField, typePrice],
   )
   return (
     <Stack direction="row" spacing={1}>
@@ -592,7 +598,11 @@ const CollectionRuleRow = memo(function CollectionRuleRow(props: {
         </MemoTextField>
       ) : (
         <MemoTextField
-          value={rule.value}
+          value={
+            rule.field === 'priceUsd' && typeof rule.value === 'number'
+              ? typedPrice.show('price', rule.value, Number)
+              : rule.value
+          }
           onChange={setValue}
           size="small"
           sx={RULE_VALUE}

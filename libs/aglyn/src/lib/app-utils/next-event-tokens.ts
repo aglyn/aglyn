@@ -21,27 +21,9 @@ import {
 } from './collection-entries'
 import type { CollectionFieldDefinition } from './collection-fields'
 import { nextEventBoundaryMs, selectEventEntries } from './collection-event'
+import { NEXT_EVENT_TOKEN_PATTERN } from './next-event-token-pattern'
 
-/**
- * "The next event" anywhere on a site (AGL-4292).
- *
- * `{{next.<collection>.<field>}}` names a field of the next upcoming entry of
- * one event collection: `{{next.races.title}}`, `{{next.races.url}}`,
- * `{{next.races.eventDates}}`. It works in ANY text or link: a header button,
- * a footer link, a section heading, the announcement bar. The field names are
- * the entry template's own (`{{entry.title}}` → `{{next.races.title}}`), so
- * nothing new has to be learned.
- *
- * Nothing about it is stored on the element: the page resolves the token
- * when it renders, and holds its cache only until that event is over. So when
- * an event passes, every button and bar that named "the next race" moves to
- * the following one without anyone editing anything.
- *
- * With no upcoming event a token renders as nothing, and `exists` is empty,
- * so copy can tell the two cases apart.
- */
-export const NEXT_EVENT_TOKEN_PATTERN =
-  /\{\{\s*next\.([a-z0-9][a-z0-9_-]*)\.([A-Za-z][A-Za-z0-9]*)\s*\}\}/g
+export * from './next-event-token-pattern'
 
 /**
  * The fields a picker offers for "the next event" of a collection, in the

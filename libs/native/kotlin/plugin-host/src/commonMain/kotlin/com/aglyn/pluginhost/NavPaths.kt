@@ -134,8 +134,8 @@ object NavPaths {
     val here = if (scope.orgSlug != null) scope.hostSlug != null else inSite
     val query = queryText?.let(DeepLinks::parseQuery).orEmpty()
     val rest = scope.rest
-    val levels = ancestors(rest, queryText != null, routes).toMutableList()
-    DeepLinks.match(rest, query, routes)?.let { (screen, params) ->
+    val levels = ancestors(rest, queryText != null, routes, scope).toMutableList()
+    DeepLinks.match(rest, query, routes, scope)?.let { (screen, params) ->
       levels += NavStep.Screen(screen, params + listOfNotNull(scope.orgSlug?.let { "orgSlug" to it }, scope.hostSlug?.let { "hostSlug" to it }))
       return NavLinkPath(scope, assemble(levels, here, lists))
     }
@@ -212,13 +212,13 @@ object NavPaths {
    * The pages a console path passes on the way to it, top-down (`/products/orders` above `/products/orders?order=…`,
    * `/crm/contacts` above `/crm/contacts/{id}`): every shorter prefix a route answers.
    */
-  internal fun ancestors(rest: String, hadQuery: Boolean, routes: List<NativeDeepLink>): List<NavStep> {
+  internal fun ancestors(rest: String, hadQuery: Boolean, routes: List<NativeDeepLink>, scope: ConsoleScopeSplit? = null): List<NavStep> {
     val segments = rest.split('/').filter { it.isNotEmpty() }
     val candidates = buildList {
       if (hadQuery) add(rest)
       for (count in segments.size - 1 downTo 1) add("/" + segments.take(count).joinToString("/"))
     }
-    return candidates.mapNotNull { candidate -> DeepLinks.match(candidate, emptyMap(), routes)?.let { NavStep.Screen(it.first, it.second) } }.reversed()
+    return candidates.mapNotNull { candidate -> DeepLinks.match(candidate, emptyMap(), routes, scope)?.let { NavStep.Screen(it.first, it.second) } }.reversed()
   }
 
   private data class RowHit(val mode: NavPathMode, val row: NativeNavRow, val screen: String, val params: NativeParams, val exact: Boolean)

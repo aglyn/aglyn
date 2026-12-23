@@ -1,5 +1,6 @@
 package com.aglyn.plugins.manifest
 
+import com.aglyn.contracts.Contracts
 import com.aglyn.pluginhost.DeepLinks
 import com.aglyn.pluginhost.NativeApp
 import com.aglyn.pluginhost.NativeLinkTarget
@@ -35,6 +36,20 @@ class NativePluginManifestTest {
     assertFalse(registry.widgets(NativeApp.POS).any { it.id == "delivery-apps.pos-orders" }, "and it is never a Home card")
   }
 
+  /**
+   * Every plugin registers exactly its rows of the generated link table (`NATIVE_DEEP_LINKS`, AGL-4305): the one table the
+   * Apple kit registers from too and the console's link-coverage spec holds every console URL to.
+   */
+  @Test
+  fun everyPluginRegistersTheGeneratedLinkTable() {
+    val loaded = NativePluginManifest.entries.map { it.id }.toSet()
+    val registered = NativePluginRegistry().also { it.load(NativePluginManifest.entries) }.deepLinks()
+      .map { listOf(it.pluginId, it.id, it.path, it.screen, it.scope.orEmpty()) }.toSet()
+    val table = Contracts.nativeDeepLinks.filter { it.plugin in loaded }
+      .map { listOf(it.plugin, it.id, it.path, it.screen, it.scope?.raw.orEmpty()) }.toSet()
+    assertEquals(table, registered)
+  }
+
   /** The store and marketplace links the server writes, through the plugins' real registrations (AGL-4215). */
   @Test
   fun theStoreAndMarketplaceLinksOpenThePageTheyName() {
@@ -67,7 +82,12 @@ class NativePluginManifestTest {
     assertEquals("marketplace.browse" to org, screenOf("/acme/marketplace/browse"))
     assertEquals("marketplace.installed" to org, screenOf("/acme/marketplace/installed"))
     assertEquals("marketplace.licenses" to org, screenOf("/acme/marketplace/licences"))
-    assertEquals(null, screenOf("/acme/marketplace/upload"))
+    // Publish to the marketplace, the hub's Upload page (AGL-4305), never read as a listing id.
+    assertEquals("marketplace.publish" to org, screenOf("/acme/marketplace/upload"))
+    // The store sections the sidebar already opened, now their links too (AGL-4305).
+    assertEquals("commerce.promotions" to site, screenOf("/acme/hosts/shop/products/promotions"))
+    assertEquals("commerce.sales" to site, screenOf("/acme/hosts/shop/products/analytics"))
+    assertEquals("accounting.activity" to org, screenOf("/acme/accounting/activity"))
     assertEquals("marketplace.listing" to org + mapOf("listingId" to "l1"), screenOf("/acme/marketplace/l1"))
     assertEquals("ai.job" to site + mapOf("jobId" to "j1"), screenOf("/acme/hosts/shop/ai-jobs/j1"))
   }

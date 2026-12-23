@@ -190,6 +190,8 @@ export function defaultStep(type: HostActionStepType): HostActionStep {
     case 'scrollTo':
     case 'playVideo':
       return { type, selector: '' }
+    case 'elementCommand':
+      return { type, selector: '', command: '' }
     case 'openDrawer':
     case 'closeDrawer':
     case 'toggleDrawer':
@@ -720,6 +722,43 @@ export function AutomationStepFields({
                 }))
               }
             />
+          ) : step.type === 'elementCommand' ? (
+            // Run an element's command (AGL-4288): the element, then the
+            // command it offers. The Besigner's Interactions panel lists an
+            // element's commands by name; here the id is typed.
+            <>
+              <ElementSelectorField
+                label="Element"
+                hostId={siteHostId}
+                placeholder='[data-aglyn="leaf:…"]'
+                value={step.selector ?? ''}
+                onChange={(selector) =>
+                  patch((previous) => ({
+                    ...previous,
+                    steps: previous.steps.map((s, index2) =>
+                      index2 === index ? { ...s, selector } : s,
+                    ),
+                  }))
+                }
+              />
+              <TextField
+                size="small"
+                label="Command"
+                placeholder="next-view"
+                helperText="The command's id, as the element names it"
+                value={step.command ?? ''}
+                onChange={(event) => {
+                  const command = event.target.value.trim().toLowerCase()
+                  patch((previous) => ({
+                    ...previous,
+                    steps: previous.steps.map((s, index2) =>
+                      index2 === index ? { ...s, command } : s,
+                    ),
+                  }))
+                }}
+                sx={{ width: 220 }}
+              />
+            </>
           ) : step.type === 'scrollTo' ? (
             // Scroll to element (AGL-2867): the target, how the page
             // moves, and the room left above it for a sticky header.

@@ -18,7 +18,8 @@ public func registerFunnelsNative(_ r: NativePluginRegistrar) {
   r.quickAction(
     "funnels.open", title: "Funnels", icon: FunnelsSymbols.funnel, order: 905, screen: funnelsListScreen,
     requiresSite: true)
-  r.deepLink("funnels.page", path: "/funnels", screen: funnelsListScreen)
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 }
 
 enum FunnelsSymbols {

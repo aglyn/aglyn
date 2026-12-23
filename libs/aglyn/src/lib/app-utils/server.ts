@@ -36,6 +36,8 @@ export * from './video-object'
 // same reason, and server-only for the same one — only the route emits it.
 export * from './faq-page'
 export * from './collection-delete'
+export * from './collection-component-ids'
+export * from './collection-element-options'
 export * from './collection-entries'
 export * from './collection-kind'
 export * from './collection-slug'
@@ -51,6 +53,7 @@ export * from './content-schema-type'
 // Event collections (AGL-4292): the event fields, the Upcoming/Past lists and
 // the `{{entry.event*}}` tokens the Collection Entries expansion reads.
 export * from './collection-event'
+export * from './collection-event-json-ld'
 // A collection's own entry fields and Sort by (AGL-4292 follow-up).
 export * from './collection-fields'
 export * from './next-event-tokens'
@@ -315,6 +318,7 @@ export * from './element-animation'
 export * from './attribution-guard'
 export * from './node-interactions'
 export * from './element-ui'
+export * from './element-commands'
 export * from './image-upload-types'
 export * from './site-brand-files'
 export * from './sanitize-svg'
@@ -348,6 +352,8 @@ export * from './page-markdown'
 export * from './request-geo'
 export * from './request-ip'
 export * from './search-indexing'
+// Authorized ad sellers: a site's `/ads.txt` and `/app-ads.txt`.
+export * from './ads-txt'
 // Preview: a site or page only its team can see (AGL-4086).
 export * from './site-preview'
 export * from './seo-title'

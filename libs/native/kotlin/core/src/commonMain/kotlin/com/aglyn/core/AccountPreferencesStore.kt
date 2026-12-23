@@ -113,7 +113,12 @@ class AccountPreferencesStore(
   private val writer: FirestoreWriter,
   private val device: KeyValueStore,
   private val now: () -> Long = ::nowMillis,
+  /** The device's zone; a seam for tests (AGL-4308). */
+  private val deviceZone: () -> String = { com.aglyn.contracts.deviceTimeZone() },
 ) {
+  /** The accounts this session already looked at for a profile time zone. */
+  private val profileZoneChecked = mutableSetOf<String>()
+
   private val mutable = MutableStateFlow(AccountPreferences())
   val state: StateFlow<AccountPreferences> = mutable
   private var uid: String? = null
@@ -137,6 +142,7 @@ class AccountPreferencesStore(
         val (forUid, live) = entry ?: return@onEach
         if (live !is Live.Ready || forUid != uid) return@onEach
         val data = live.value?.data
+        recordProfileTimeZoneIfMissing(forUid, data)
         confirmedHostPins = com.aglyn.contracts.readPinnedHosts(data)
         mutable.value = AccountPreferences(
           loaded = true,
@@ -154,6 +160,21 @@ class AccountPreferencesStore(
         )
       }
       .launchIn(scope)
+  }
+
+  /**
+   * Records this device's zone as the account's PROFILE time zone (`users/{uid}.timeZone`, AGL-4308) the first time the
+   * app sees none, so the daily emails and notifications arrive at 6:00 AM where the person is without anybody opening a
+   * setting. Never overwrites one already there, as the console does not; a zone chosen in Notification settings wins.
+   */
+  private fun recordProfileTimeZoneIfMissing(forUid: String, data: Map<String, Any?>?) {
+    if (!profileZoneChecked.add(forUid)) return
+    val field = com.aglyn.contracts.Notifications.digestSchedule.profileTimeZoneField
+    val stored = data?.get(field) as? String
+    val known = com.aglyn.contracts.knownTimeZones()
+    if (stored != null && stored in known) return
+    val zone = runCatching(deviceZone).getOrNull()?.takeIf { it in known } ?: return
+    scope.launch { runCatching { writer.merge("users/$forUid", mapOf(field to zone)) } }
   }
 
   private fun write(fields: Map<String, Any?>, change: (AccountPreferences) -> AccountPreferences) {

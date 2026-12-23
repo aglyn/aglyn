@@ -20,6 +20,7 @@ import {
   nativeNavRef,
   type NativeNavContribution,
 } from '@aglyn/aglyn/app-utils/native-nav'
+import type { NativeLinkRoute } from '@aglyn/aglyn/app-utils/native-links'
 
 /**
  * Funnels in the native apps' navigation (AGL-3943): the rows this plugin
@@ -45,4 +46,13 @@ export const NATIVE_NAV_ROWS: readonly NativeNavContribution[] = [
       console: nativeNavRef('consoleWidget', 'hostAnalytics/funnels'),
     },
   },
+]
+
+/**
+ * The console paths this plugin's screens answer in the apps (AGL-4305): both apps register exactly these from the
+ * generated table (`NATIVE_DEEP_LINKS`), and `apps/console/specs/native-link-coverage.spec.ts` holds every console URL to
+ * it. Each id is one `mobile.contributes.deepLinks` names in plugins.config.json.
+ */
+export const NATIVE_NAV_LINKS: readonly NativeLinkRoute[] = [
+  { plugin: 'funnels', id: 'funnels.page', path: '/funnels', screen: 'funnels.list' },
 ]

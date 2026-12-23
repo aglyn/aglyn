@@ -16,6 +16,10 @@
  */
 
 import {
+  COLLECTION_SORT_BUILT_IN_OPTIONS,
+  COLLECTION_SORT_OWN_ORDER,
+} from './collection-element-options'
+import {
   COLLECTION_ENTRIES_COMPONENT_ID,
   collectionEntryTokens,
   expandCollectionEntries,
@@ -23,7 +27,6 @@ import {
 import {
   COLLECTION_ENTRY_BUILT_IN_FIELD_NAMES,
   COLLECTION_FIELDS_MAX,
-  COLLECTION_SORT_BUILT_IN_OPTIONS,
   type CollectionFieldDefinition,
   collectionEntryFieldTokens,
   collectionFieldNameFromLabel,
@@ -237,6 +240,11 @@ describe('collection fields: sort', () => {
   it('leaves the order alone for a blank or invalid field, and never mutates', () => {
     const before = titles(entries)
     expect(titles(sortCollectionEntries(entries, '', 'asc'))).toEqual(before)
+    // The saved "Collection order" choice, whatever direction is left behind.
+    expect(titles(sortCollectionEntries(entries, COLLECTION_SORT_OWN_ORDER, 'desc'))).toEqual(
+      before,
+    )
+    expect(COLLECTION_ENTRY_BUILT_IN_FIELD_NAMES).toContain(COLLECTION_SORT_OWN_ORDER)
     expect(titles(sortCollectionEntries(entries, 'not a name', 'asc'))).toEqual(before)
     sortCollectionEntries(entries, 'title', 'desc')
     expect(titles(entries)).toEqual(before)

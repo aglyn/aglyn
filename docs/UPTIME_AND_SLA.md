@@ -1127,9 +1127,9 @@ Notes that keep these honest:
   `NOT_AVAILABLE` on 2026-08-17 and both `READY` on 2026-08-24). What goes red
   is the fact that actually matters — no restore point inside the age budget.
   Since AGL-1843 the same endpoint carries a SECOND, separately-labeled check —
-  `exports` — watching the weekly Firestore GCS export
-  (`gs://aglyn-main-firestore-exports`, cron in `scheduled-crons.yml`): 503
-  when no completed export exists or the newest is older than 8 days
+  `exports` — watching the daily Firestore GCS export
+  (`gs://aglyn-main-firestore-exports`, `consoleFirestoreExport`): 503
+  when no completed export exists or the newest is older than 2 days
   (`exportsHealth`, also spec-covered). Separate checks on purpose: the body
   says WHICH recovery layer is degraded — `checks.backups` is Google's
   managed backups, `checks.exports` is our own portable copy — instead of
@@ -1468,19 +1468,12 @@ Notes that keep these honest:
   minutes they used to carry was GitHub's drift budget, bought with six
   missed sends of a feature `/product/marketing` sells.
   **Clearing event:** the next invocation of that job; nothing latches.
-  **One schedule is outside the inventory on purpose (AGL-2619).** The daily
-  CRM digest — `0 13 * * *` → `/api/crm/daily-digest`, on GitHub Actions —
-  has no `SCHEDULED_JOBS` row, and `scheduled-crons-wiring.spec.ts` names it
-  in `UNWATCHED_BY_DECISION` with the reason: a NEW row reds this door
-  against **today's** fire time the moment the console build is live
-  (`job-never-reported`), before the job has run once, and this door is what
-  the monitors read. The route stamps `platformCronBeats/crm-daily-digest`
-  on every POST regardless, so adding the row is a two-place change — the
-  row in `health-report.ts`, the exemption deleted — the day after the
-  schedule first fires, with a beat already there to judge. Until then the
-  digest is watched only by the workflow's own non-200 check, which is
-  proportionate: it is a morning summary, and a dropped day is a day nobody
-  is reminded.
+  **Nothing is outside the inventory any more (AGL-4308).** The daily CRM
+  digest and the weekly summary, once excused on GitHub Actions, run hourly
+  on Cloud Scheduler (`consoleCrmDailyDigest` at :05, `consoleWeeklySummary`
+  at :10) with the dailies' ninety-minute grace, so each person is told at
+  their own hour in their own zone. Both routes beat on every POST, so their
+  rows judge a beat that was already there the day they joined.
   **⚠️ A SINGLE PROBE OF THIS ENDPOINT PROVES NOTHING.** It memoizes its
   Firestore read for two minutes **per lambda instance**, and a burst lands
   on many. During the 2026-08-24 incident 36 probes split cleanly — ~19

@@ -120,6 +120,19 @@ const ALLOWED = new Map<string, string>([
     'libs/native/contracts/derived-values.generated.json',
     'Generated from site-styles.ts: the "Nonprofit & community" style for the native Create site — AGL-4049.',
   ],
+  // The AI site kinds the native guided AI start reads (AGL-4305): the kind's label, its hints, and the brief cases.
+  [
+    'libs/native/contracts/contracts.generated.json',
+    'Generated from ai-site-kinds.ts for the native guided AI start: the "Nonprofit & community" kind and its hints — AGL-4305.',
+  ],
+  [
+    'libs/native/apple/Sources/AglynContracts/Resources/contracts.generated.json',
+    'The Apple kit\'s copy of contracts.generated.json: the "Nonprofit & community" kind and its hints — AGL-4305.',
+  ],
+  [
+    'libs/native/contracts/function-cases.generated.json',
+    'Generated cases for the guided AI start\'s brief: "a nonprofit & community site" — AGL-4305.',
+  ],
   [
     'libs/native/apple/Sources/AglynCore/DerivedValues.generated.swift',
     'Generated from site-styles.ts: the "Nonprofit & community" style for the native Create site — AGL-4049.',

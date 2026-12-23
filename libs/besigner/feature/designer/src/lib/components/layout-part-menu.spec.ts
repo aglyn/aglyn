@@ -15,8 +15,15 @@
  * limitations under the License.
  */
 
-import { LAYOUT_SLOT_COMPONENT_ID, NODE_ROOT_ID } from '@aglyn/aglyn'
-import { findLayoutPart } from './layout-part-menu.component'
+import {
+  LAYOUT_SLOT_COMPONENT_ID,
+  NODE_ROOT_ID,
+  REUSABLE_INSTANCE_COMPONENT_ID,
+} from '@aglyn/aglyn'
+import {
+  findComponentInstance,
+  findLayoutPart,
+} from './layout-part-menu.component'
 
 /** The layout's own nodes, as its read-only canvas holds them. */
 const chrome = {
@@ -71,5 +78,60 @@ describe('findLayoutPart', () => {
     expect(findLayoutPart($(`[data-aglyn="leaf:${NODE_ROOT_ID}"]`), chrome)).toBeNull()
     expect(findLayoutPart($('[data-aglyn="leaf:slot"]'), chrome)).toBeNull()
     expect(findLayoutPart($('#brand'), undefined)).toBeNull()
+  })
+})
+
+describe('findComponentInstance', () => {
+  /** The page's own nodes: a section holding one component instance. */
+  const page = {
+    getNode: (id: string) =>
+      (
+        ({
+          section: { $id: 'section', componentId: 'muiBox' },
+          hero: {
+            $id: 'hero',
+            componentId: REUSABLE_INSTANCE_COMPONENT_ID,
+            props: { refId: 'cmp-hero' },
+          },
+          title: { $id: 'title', componentId: 'muiTypography' },
+        }) as Record<string, any>
+      )[id],
+  } as any
+
+  /** The instance draws its component's elements under grafted ids. */
+  function renderPage(withLayout: boolean) {
+    const content = `
+      <section data-aglyn="leaf:section">
+        <div data-aglyn="leaf:hero">
+          <h2 data-aglyn="leaf:cmp__hero__heading"><span id="grafted">Hello</span></h2>
+        </div>
+        <p data-aglyn="leaf:other" id="plain">Plain</p>
+      </section>`
+    const host = document.createElement('div')
+    host.innerHTML = withLayout
+      ? `<div data-aglyn="leaf:${NODE_ROOT_ID}">
+           <header data-aglyn="leaf:header"><span id="brand">Brand</span></header>
+           <main data-aglyn="leaf:slot">${content}</main>
+         </div>`
+      : content
+    document.body.appendChild(host)
+    return (selector: string) => host.querySelector(selector)
+  }
+
+  it("finds the instance from a click on one of its component's elements", () => {
+    const $ = renderPage(false)
+    expect(findComponentInstance($('#grafted'), page)).toBe('hero')
+    expect(findComponentInstance($('[data-aglyn="leaf:hero"]'), page)).toBe('hero')
+  })
+
+  it('is null for an element of the page that is not an instance', () => {
+    const $ = renderPage(false)
+    expect(findComponentInstance($('[data-aglyn="leaf:section"]'), page)).toBeNull()
+  })
+
+  it("inside a layout, answers only for what sits in the layout's slot", () => {
+    const $ = renderPage(true)
+    expect(findComponentInstance($('#grafted'), page, chrome)).toBe('hero')
+    expect(findComponentInstance($('#brand'), page, chrome)).toBeNull()
   })
 })

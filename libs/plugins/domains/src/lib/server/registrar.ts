@@ -74,6 +74,11 @@ export interface RegistrarOrder {
   status: RegistrarOrderStatus
   /** The registrar's own reason when the order failed. A code. */
   failure?: string
+  /**
+   * For `cannot-transfer-in-until`: the days until the registry lets the
+   * name move (AGL-4314).
+   */
+  failureDays?: number
 }
 
 export interface RegistrarDomainInfo {

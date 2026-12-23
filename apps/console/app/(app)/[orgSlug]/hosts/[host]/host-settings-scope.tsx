@@ -299,6 +299,14 @@ const CLEARABLE_VERIFICATION_PATHS = [
 ] as const
 
 /**
+ * The ad seller files, which must come back OFF as well as on, for the
+ * reason the verification tokens above give: a cleared field is dropped from
+ * the submission, `merge` leaves the stored text alone, and the site goes on
+ * naming a seller its owner has left.
+ */
+const CLEARABLE_ADS_TXT_PATHS = ['seo.appAdsTxt', 'seo.adsTxt'] as const
+
+/**
  * The Basic details fields that must be able to go back to EMPTY (AGL-3252).
  *
  * `timeZone` is the only one, and empty is not "nothing" there — it is "same
@@ -1059,6 +1067,71 @@ const seoVerificationSchema: FormSchema = {
 }
 
 /**
+ * AD SELLERS — the site's `/app-ads.txt` and `/ads.txt`, the IAB files an ad
+ * network fetches from the site root to check who may sell a publisher's
+ * inventory (`libs/aglyn/.../ads-txt.ts`).
+ *
+ * `app-ads.txt` is the one a mobile app needs: AdMob and its peers fetch it
+ * from the developer website the app's store listing names, and limit
+ * serving until it is there. A site on Aglyn cannot put a file at its root
+ * any other way, which is why this card exists.
+ *
+ * The text is stored as pasted and served as pasted, with only the edges
+ * tidied. The lines are a contract with the ad network's crawler, and a
+ * console that rewrote them would be guessing at a format it does not own.
+ * Beside verification, because both are proof of the site to somebody else.
+ */
+const seoAdsTxtSchema: FormSchema = {
+  id: 'hostSeoAdsTxt',
+  title: 'Ad sellers',
+  CardDisplayProps: {
+    help: docsHelp('seo', {
+      anchor: '#ad-sellers',
+      excerpt:
+        'Publish app-ads.txt and ads.txt at your site’s root, with the ' +
+        'lines your ad network gives you.',
+    }),
+  },
+  fields: [
+    {
+      component: FieldComponentType.TEXT_FIELD,
+      name: 'seo.appAdsTxt',
+      label: 'app-ads.txt',
+      multiline: true,
+      rows: 4,
+      helperText:
+        'For a mobile app that shows ads. Paste the lines your ad network ' +
+        'gives you, such as AdMob’s, one per line. Published at ' +
+        '/app-ads.txt on this site; leave empty for none',
+      validate: [
+        {
+          type: FieldValidatorType.MAX_LENGTH,
+          threshold: Aglyn.ADS_TXT_MAX_LENGTH,
+          message: 'Please paste a shorter file',
+        },
+      ],
+    },
+    {
+      component: FieldComponentType.TEXT_FIELD,
+      name: 'seo.adsTxt',
+      label: 'ads.txt',
+      multiline: true,
+      rows: 4,
+      helperText:
+        'For ads shown on this website. Published at /ads.txt on this ' +
+        'site; leave empty for none',
+      validate: [
+        {
+          type: FieldValidatorType.MAX_LENGTH,
+          threshold: Aglyn.ADS_TXT_MAX_LENGTH,
+          message: 'Please paste a shorter file',
+        },
+      ],
+    },
+  ],
+}
+
+/**
  * The verification card's submission with each pasted tag reduced to its
  * code (AGL-3399). A new object: the renderer's values are not ours to edit.
  */
@@ -1271,6 +1344,7 @@ export const HOST_SETTINGS_SCHEMAS: readonly FormSchema[] = [
   seoLocalBusinessSchema,
   seoAgentSchema,
   seoVerificationSchema,
+  seoAdsTxtSchema,
   trackingSchema,
 ]
 
@@ -2153,6 +2227,18 @@ export function HostSettingsScopeProvider({
           seoVerificationSchema.id,
           verificationFields(fields),
           CLEARABLE_VERIFICATION_PATHS,
+        ),
+    },
+    {
+      schema: seoAdsTxtSchema,
+      initialValues: seedFor(seoAdsTxtSchema.id),
+      // The only form carrying the ad seller files, so the only one entitled
+      // to read their absence as "cleared".
+      onSubmit: (fields: any) =>
+        saveAndClearDraft(
+          seoAdsTxtSchema.id,
+          fields,
+          CLEARABLE_ADS_TXT_PATHS,
         ),
     },
     {

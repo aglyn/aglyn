@@ -25,8 +25,8 @@ public func registerFormsNative(_ r: NativePluginRegistrar) {
   }
   r.quickAction(
     "forms.open", title: "Forms", icon: FormsSymbols.form, order: 30, screen: formsListScreen, requiresSite: true)
-  r.deepLink("forms.page", path: "/forms", screen: formsListScreen)
-  r.deepLink("forms.record", path: "/forms/:formId", screen: formsFormScreen)
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 }
 
 enum FormsSymbols {

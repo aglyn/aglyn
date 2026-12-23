@@ -305,13 +305,13 @@ export function specContributions(json) {
 /** Where a platform's sources and spec files live, for one native manifest row. */
 export function platformTrees(row, platform) {
   if (platform === 'ios') {
-    const dir = `${iosPackageDir(row.id)}/Sources/${row.ios.module}/`
+    const dir = `${iosPackageDir(row.dir ?? row.id)}/Sources/${row.ios.module}/`
     return {
       isSource: (path) => path.startsWith(dir) && path.endsWith('.swift'),
       isSpec: (path) => path.startsWith(dir) && path.endsWith('.screens.json'),
     }
   }
-  const dir = `${androidModuleDir(row.id)}/`
+  const dir = `${androidModuleDir(row.dir ?? row.id)}/`
   return {
     // Main source sets only (commonMain, androidMain, desktopMain…): tests register through spec registrars of their own.
     isSource: (path) => path.startsWith(`${dir}src/`) && /^[^/]+Main\//.test(path.slice(`${dir}src/`.length)) && path.endsWith('.kt'),

@@ -380,11 +380,11 @@ export const collectionEntriesSchema: Aglyn.ComponentSchema<CollectionEntriesPro
         description:
           'Order the entries by one field: a built-in one or one of the ' +
           'collection’s own fields (set in the collection’s settings). ' +
-          'Entries with that field empty go last. Blank keeps the ' +
-          'collection’s order: newest first, or the order Show chose.',
+          'Entries with that field empty go last. Collection order is ' +
+          'newest first, or the order Show chose.',
         component: Aglyn.FieldComponentType.SELECT,
         options: [
-          { value: '', label: 'Collection order' },
+          { value: Aglyn.COLLECTION_SORT_OWN_ORDER, label: 'Collection order' },
           ...Aglyn.COLLECTION_SORT_BUILT_IN_OPTIONS.map(({ value, label }) => ({
             value,
             label,
@@ -403,7 +403,12 @@ export const collectionEntriesSchema: Aglyn.ComponentSchema<CollectionEntriesPro
         options: Aglyn.COLLECTION_SORT_DIRECTION_OPTIONS.map((option) => ({
           ...option,
         })),
-        condition: { when: 'sortBy', isNotEmpty: true },
+        condition: {
+          and: [
+            { when: 'sortBy', isNotEmpty: true },
+            { when: 'sortBy', is: Aglyn.COLLECTION_SORT_OWN_ORDER, notMatch: true },
+          ],
+        },
       },
       {
         name: 'seeAll',

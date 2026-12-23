@@ -383,5 +383,12 @@
     }
   ],
   "digestPrefsField": "digestPrefs",
-  "insightDigestsField": "insightDigests"
+  "insightDigestsField": "insightDigests",
+  "digestSchedule": {
+    "field": "digestSchedule",
+    "profileTimeZoneField": "timeZone",
+    "defaultHour": 6,
+    "label": "Send my daily emails and notifications at",
+    "description": "Your digests and summaries, by email and as notifications, arrive at this time in your time zone. Weekly ones arrive on Monday at this time."
+  }
 }

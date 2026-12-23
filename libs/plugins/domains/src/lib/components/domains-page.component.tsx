@@ -291,12 +291,7 @@ export default function DomainsPage(props: ConsolePluginPageProps) {
             {'Buying and connecting domains is included from the Starter plan. Domains you already hold stay yours and keep renewing.'}
           </PrerequisiteNotice>
         ) : state.refusal ? (
-          <PrerequisiteNotice
-            href={state.refusal.code === 'no-payment-history' && billingHref ? billingHref : undefined}
-            actionLabel="Open billing"
-          >
-            {state.refusal.message}
-          </PrerequisiteNotice>
+          <PrerequisiteNotice>{state.refusal.message}</PrerequisiteNotice>
         ) : null}
         <ListTable
           aria-label="Domains"

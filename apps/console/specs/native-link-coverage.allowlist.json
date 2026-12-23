@@ -1,0 +1,6 @@
+{
+  "about": "AGL-4305. The one console URL the Aglyn app leaves out on purpose: the site's POS register tab, because the register is the Aglyn POS app. native-link-coverage.spec.ts fails on any other console URL without a native screen and refuses any other entry here: there are no gaps, and a page cannot be parked in this file.",
+  "deliberate": {
+    "/o/hosts/h/pos": "The register is the Aglyn POS app; the Aglyn app names it in the nav's elsewhere list."
+  }
+}

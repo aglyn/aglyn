@@ -31,6 +31,6 @@ public func registerDataNative(_ r: NativePluginRegistrar) {
     }
   }
   r.quickAction("data.open", title: "Data", icon: DataSymbols.dataset, order: 40, screen: dataDatasetsScreen)
-  // `/data` on a site and `/{org}/data` for the workspace both end here: datasets belong to the workspace.
-  r.deepLink("data.page", path: "/data", screen: dataDatasetsScreen)
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 }

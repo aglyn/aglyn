@@ -462,6 +462,15 @@ describe('the transfer-in price', () => {
     expect(body.error).toMatch(/Renew now/)
   })
 
+  it('refuses, before the transfer code is asked for, what the registry shows the registrar would refuse (AGL-4316)', async () => {
+    ;(mockEffects.current as Partial<LifecycleEffects>).transferCheck = async () => ({ ok: 'no', code: 'too-new', days: 30 })
+    const answer = await transferInQuoteRoute(request('transfer-in-quote', undefined, '?orgId=org-1&domain=fresh.com'))
+    expect(answer.status).toBe(409)
+    const body = await answer.json()
+    expect(body).toMatchObject({ code: 'too-new' })
+    expect(body.error).toMatch(/last 60 days.*in 30 days\.$/)
+  })
+
   it('says a name already in the workspace is already here', async () => {
     await seed(registration())
     const answer = await transferInQuoteRoute(request('transfer-in-quote', undefined, '?orgId=org-1&domain=testbakery.com'))

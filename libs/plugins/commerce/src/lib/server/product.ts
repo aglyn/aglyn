@@ -134,6 +134,8 @@ export interface PublicModifierGroup {
     quoted?: boolean
     /** The tag on the choice's card. */
     badge?: string
+    /** Picked when the page opens (AGL-4335). */
+    startsPicked?: boolean
   }>
 }
 
@@ -176,6 +178,7 @@ export function publicModifierGroups(
       ...(CommerceModel.modifierOptionIsCombo(option) ? { includes: [...(option.includes ?? [])] } : {}),
       ...(CommerceModel.modifierOptionIsQuoted(option) ? { quoted: true } : {}),
       ...(typeof option.badge === 'string' && option.badge.trim() ? { badge: option.badge.trim() } : {}),
+      ...(option.startsPicked === true && !CommerceModel.modifierGroupIsWriteIn(group) ? { startsPicked: true } : {}),
     })),
   }))
 }

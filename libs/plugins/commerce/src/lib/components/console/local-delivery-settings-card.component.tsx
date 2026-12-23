@@ -52,6 +52,7 @@ import {
   useHeldSave,
   useSeedEdits,
 } from '@aglyn/tenant-feature-instance/hooks/use-seed-edits'
+import { useTypedNumberText } from './use-typed-number-text'
 
 export interface LocalDeliverySettingsCardProps {
   hostId: string
@@ -84,6 +85,8 @@ export function LocalDeliverySettingsCard(props: LocalDeliverySettingsCardProps)
   const firestore = useFirestore()
   const { data: user } = useUser()
   const { enqueueSnackbar } = useSnackbar()
+  // What was typed in the dollar boxes, so `4.` keeps its dot (AGL-4311).
+  const typedNumbers = useTypedNumberText()
   const { data: store, status: storeStatus, fromCache, listen } = useFirestoreDoc<any>(
     () => doc(firestore, 'hosts', hostId, 'settings', 'store'),
     [firestore, hostId],
@@ -178,6 +181,7 @@ export function LocalDeliverySettingsCard(props: LocalDeliverySettingsCardProps)
 
   const dollars = (cents: number | undefined) => (cents ? String(cents / 100) : '')
   const cents = (raw: string) => (raw.trim() === '' ? 0 : Math.max(0, Math.round(Number(raw) * 100) || 0))
+  const centsOrNone = (raw: string) => cents(raw) || undefined
   const locations = [...(locationDocs ?? [])].sort((a: any, b: any) =>
     String(a.name ?? '').localeCompare(String(b.name ?? '')),
   )
@@ -313,22 +317,31 @@ export function LocalDeliverySettingsCard(props: LocalDeliverySettingsCardProps)
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
               <TextField
                 label="Fee ($)"
-                value={dollars(zone.feeCents)}
-                onChange={(event) => updateZone(index, { feeCents: cents(event.target.value) })}
+                value={typedNumbers.show(`fee-${index}`, zone.feeCents, cents, dollars)}
+                onChange={(event) => {
+                  typedNumbers.type(`fee-${index}`, event.target.value)
+                  updateZone(index, { feeCents: cents(event.target.value) })
+                }}
                 size="small"
                 slotProps={{ htmlInput: { inputMode: 'decimal' } }}
               />
               <TextField
                 label="Minimum order ($)"
-                value={dollars(zone.minimumCents)}
-                onChange={(event) => updateZone(index, { minimumCents: cents(event.target.value) || undefined })}
+                value={typedNumbers.show(`minimum-${index}`, zone.minimumCents, centsOrNone, dollars)}
+                onChange={(event) => {
+                  typedNumbers.type(`minimum-${index}`, event.target.value)
+                  updateZone(index, { minimumCents: centsOrNone(event.target.value) })
+                }}
                 size="small"
                 slotProps={{ htmlInput: { inputMode: 'decimal' } }}
               />
               <TextField
                 label="Free over ($)"
-                value={dollars(zone.freeOverCents)}
-                onChange={(event) => updateZone(index, { freeOverCents: cents(event.target.value) || undefined })}
+                value={typedNumbers.show(`free-over-${index}`, zone.freeOverCents, centsOrNone, dollars)}
+                onChange={(event) => {
+                  typedNumbers.type(`free-over-${index}`, event.target.value)
+                  updateZone(index, { freeOverCents: centsOrNone(event.target.value) })
+                }}
                 size="small"
                 slotProps={{ htmlInput: { inputMode: 'decimal' } }}
               />

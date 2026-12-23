@@ -98,6 +98,48 @@ describe("Vercel's registrar driver (AGL-3962)", () => {
     })
   })
 
+  it('reads a refunded transfer order with its error code and days (AGL-4314)', async () => {
+    fetchMock.mockResolvedValueOnce(
+      respond(200, {
+        orderId: 'o',
+        status: 'completed',
+        domains: [{ purchaseType: 'transfer', status: 'refunded', error: { code: 'incorrect-auth-code' } }],
+      }),
+    )
+    expect(await VERCEL_REGISTRAR.order('o')).toEqual({
+      ok: 'yes',
+      value: { orderId: 'o', status: 'failed', failure: 'incorrect-auth-code' },
+    })
+    fetchMock.mockResolvedValueOnce(
+      respond(200, {
+        orderId: 'o',
+        status: 'completed',
+        domains: [
+          {
+            purchaseType: 'transfer',
+            status: 'failed',
+            error: { code: 'cannot-transfer-in-until', details: { numDaysUntilTransferrable: 12 } },
+          },
+        ],
+      }),
+    )
+    expect(await VERCEL_REGISTRAR.order('o')).toEqual({
+      ok: 'yes',
+      value: { orderId: 'o', status: 'failed', failure: 'cannot-transfer-in-until', failureDays: 12 },
+    })
+    fetchMock.mockResolvedValueOnce(
+      respond(200, { orderId: 'o', status: 'failed', error: { code: 'retry-later' }, domains: [{ status: 'pending' }] }),
+    )
+    expect(await VERCEL_REGISTRAR.order('o')).toEqual({
+      ok: 'yes',
+      value: { orderId: 'o', status: 'failed', failure: 'retry-later' },
+    })
+    fetchMock.mockResolvedValueOnce(
+      respond(200, { orderId: 'o', status: 'purchasing', domains: [{ purchaseType: 'transfer', status: 'pending' }] }),
+    )
+    expect(await VERCEL_REGISTRAR.order('o')).toEqual({ ok: 'yes', value: { orderId: 'o', status: 'pending' } })
+  })
+
   it('owns only a name the team bought, and treats a missing one as not owned', async () => {
     fetchMock.mockResolvedValueOnce(respond(200, { domain: { boughtAt: 1, expiresAt: 2, renew: true } }))
     expect(await VERCEL_REGISTRAR.info('a.com')).toEqual({
@@ -197,7 +239,18 @@ describe('transferring a name in (AGL-4040)', () => {
     for (const state of ['failed', 'rejected', 'canceled', 'canceled_pending_refund']) {
       expect(transferStatusOf(state)).toBe('failed')
     }
-    for (const state of ['created', 'pending_transfer', 'pending_new_auth_code', 'submitting_transfer']) {
+    // Every other state in Vercel's transfer status enum is still moving
+    // (AGL-4314: the whole enum, from its OpenAPI spec).
+    for (const state of [
+      'created',
+      'pending',
+      'pending_insert',
+      'pending_new_auth_code',
+      'pending_transfer',
+      'pending_unlock',
+      'pending_registry_unlock',
+      'submitting_transfer',
+    ]) {
       expect(transferStatusOf(state)).toBe('pending')
     }
   })

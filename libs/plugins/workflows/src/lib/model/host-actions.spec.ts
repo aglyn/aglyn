@@ -1200,6 +1200,7 @@ describe('the vocabulary the other plugins read without loading this one (AGL-30
         openMenu: 'Open a menu',
         closeMenu: 'Close a menu',
         toggleMenu: 'Open/close a menu',
+        elementCommand: 'Run an element’s command',
         setAttribute: 'Set an ARIA or data attribute',
         removeAttribute: 'Remove an ARIA or data attribute',
         scrollTo: 'Scroll to element',

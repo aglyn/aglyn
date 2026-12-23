@@ -38,6 +38,19 @@ object BundleWords {
   val aiTierNames: Map<String, String> = mapOf()
   val planLabels: Map<String, String> = mapOf("free" to "Free", "starter" to "Starter", "pro" to "Pro", "enterprise" to "Custom")
   val planMax: Map<String, Map<String, Int>> = mapOf("free" to mapOf("managers" to 0, "members" to 0, "datasets" to 0, "hosts" to 0, "posRegisters" to 0, "eventCalendar" to 1, "aiAddon" to 0, "siteCare" to 0, "phone" to 0), "starter" to mapOf("managers" to 3, "members" to 8, "datasets" to 8, "hosts" to 100, "posRegisters" to 0, "eventCalendar" to 1, "aiAddon" to 30, "siteCare" to 1, "phone" to 1), "pro" to mapOf("managers" to 100, "members" to 100, "datasets" to 100, "hosts" to 100, "posRegisters" to 50, "eventCalendar" to 1, "aiAddon" to 30, "siteCare" to 1, "phone" to 1), "enterprise" to mapOf("managers" to 0, "members" to 0, "datasets" to 0, "hosts" to 0, "posRegisters" to 50, "eventCalendar" to 1, "aiAddon" to 0, "siteCare" to 0, "phone" to 0))
+  val unitUsd: Map<String, Map<String, Double>> = mapOf("free" to mapOf("posRegisters" to 89.0, "eventCalendar" to 9.0, "siteCare" to 49.0), "starter" to mapOf("managers" to 5.0, "members" to 3.0, "datasets" to 2.0, "hosts" to 25.0, "posRegisters" to 89.0, "eventCalendar" to 9.0, "aiAddon" to 10.0, "siteCare" to 49.0, "phone" to 15.0), "pro" to mapOf("managers" to 4.0, "members" to 2.0, "datasets" to 2.0, "hosts" to 20.0, "posRegisters" to 89.0, "eventCalendar" to 9.0, "aiAddon" to 10.0, "siteCare" to 49.0, "phone" to 15.0), "enterprise" to mapOf("posRegisters" to 89.0, "eventCalendar" to 9.0, "siteCare" to 49.0))
+  const val creditsPerBlock: Int = 5000
+  val proposalPlans: List<String> = listOf("starter", "pro")
+}
+
+/** Create an organization's staff "Build for a client" switch (AGL-3952): the plans it comps, where it starts, and the reasons. */
+object ClientCompWords {
+  val plans: List<String> = listOf("starter", "pro")
+  const val defaultPlan = "starter"
+  const val defaultReason = "trial"
+  val reasons: List<String> = listOf("enterprise", "support", "beta", "correction", "trial", "other")
+  val reasonLabels: Map<String, String> = mapOf("enterprise" to "Negotiated enterprise or custom contract", "support" to "Support remediation or goodwill", "beta" to "Early access to an unreleased feature", "correction" to "Correcting an earlier mistake", "trial" to "Sales trial or proof of concept", "other" to "Other — say what, below")
+  const val noteMax: Int = 1000
 }
 
 /** One style a new site can start in (`site-styles.ts`): its id, its card's words, and its picture's path on the console's origin. */

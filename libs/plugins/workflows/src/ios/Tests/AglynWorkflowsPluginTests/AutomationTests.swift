@@ -428,4 +428,21 @@ final class AutomationTests: XCTestCase {
     XCTAssertEqual(secret.count, 48)
     XCTAssertTrue(secret.allSatisfy(\.isHexDigit))
   }
+
+  // MARK: Sections (AGL-4305)
+
+  /// The console's section ids open the hub on that section at either level: `/automation/workflows` on a site, and
+  /// the workspace's `/automation/automations` (its Org automations) and its every-site lists.
+  func testAConsoleSectionIdOpensThatSectionAtEitherLevel() {
+    XCTAssertEqual(HubSection.asked("workflows", org: false), .workflows)
+    XCTAssertEqual(HubSection.asked("webhooks", org: false), .webhooks)
+    XCTAssertEqual(HubSection.asked("automations", org: true), .orgAutomations)
+    XCTAssertEqual(HubSection.asked("workflows", org: true), .orgWorkflows)
+    XCTAssertEqual(HubSection.asked("actions", org: true), .orgActions)
+    XCTAssertEqual(HubSection.asked("webhooks", org: true), .orgWebhooks)
+    XCTAssertEqual(HubSection.asked("org-webhooks", org: true), .orgWebhooks)
+    XCTAssertNil(HubSection.asked("automations", org: false))
+    XCTAssertNil(HubSection.asked("org", org: false))
+    XCTAssertNil(HubSection.asked(nil, org: true))
+  }
 }

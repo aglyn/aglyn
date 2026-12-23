@@ -274,6 +274,39 @@ describe('the weekly summary sweep (AGL-3867)', () => {
     expect(sent).toEqual([])
   })
 
+  it('waits for each person’s own Monday hour, then reads the figures once for them (AGL-4308)', async () => {
+    const { deps, sent, firestore, reads } = setup()
+    // 13:00Z Monday is 08:00 in Chicago; u1 chose 9:00 AM.
+    firestore.docs.set('users/u1', { digestSchedule: { hour: 9, timeZone: 'America/Chicago' } })
+    const early = await runWeeklySummarySweep(deps)
+    expect(sent).toEqual([])
+    expect(early.orgs['o1']).toMatchObject({ skipped: 'nobody-due', waiting: 1 })
+    expect(reads).toEqual([])
+
+    const onTime = await runWeeklySummarySweep({ ...deps, runAt: new Date('2026-10-12T14:00:00Z') })
+    expect(sent).toHaveLength(3)
+    expect(onTime.orgs['o1']).toMatchObject({ weeks: ['2026-W41'], sent: 3 })
+    expect(firestore.docs.get(MARKER)?.['done']).toEqual({ u1: true })
+
+    // Every later hour of the week: told already, so no figure is read again.
+    const readsBefore = reads.length
+    const later = await runWeeklySummarySweep({ ...deps, runAt: new Date('2026-10-14T03:00:00Z') })
+    expect(sent).toHaveLength(3)
+    expect(reads).toHaveLength(readsBefore)
+    expect(later.orgs['o1']).toMatchObject({ skipped: 'already-sent' })
+  })
+
+  it('reports each person’s own last week, anchored on their local Monday (AGL-4308)', async () => {
+    const { deps, sent, reads, firestore } = setup()
+    // Sunday 2026-10-11 22:00Z is Monday 07:00 in Tokyo: u1 is owed W41
+    // (Oct 5–11 by their Monday) although it is still Sunday in UTC.
+    firestore.docs.set('users/u1', { timeZone: 'Asia/Tokyo' })
+    const report = await runWeeklySummarySweep({ ...deps, runAt: new Date('2026-10-11T22:00:00Z') })
+    expect(sent).toHaveLength(3)
+    expect(report.orgs['o1']).toMatchObject({ weeks: ['2026-W41'] })
+    expect(reads[0]).toEqual({ hostId: 'h1', days: 7, now: new Date('2026-10-11T23:59:59.999Z') })
+  })
+
   it('folds the workspace into the one site’s email when only one site had anything, and sends no overview', async () => {
     const { deps, sent } = setup({ visitors: { h1: 120 }, deals: true })
     await runWeeklySummarySweep(deps)

@@ -65,11 +65,38 @@ public struct NotificationCatalog: Decodable, Sendable {
     public var id: String { key }
   }
 
+  /// "Send my daily emails and notifications at" (AGL-4308): where the chosen
+  /// hour and zone are stored, the profile zone's field, the default hour and
+  /// the setting's words, as the console's `digest-schedule.ts` declares them.
+  public struct DigestSchedule: Decodable, Hashable, Sendable {
+    public let field: String
+    public let profileTimeZoneField: String
+    public let defaultHour: Int
+    public let label: String
+    public let description: String
+
+    public static let fallback = DigestSchedule(
+      field: "digestSchedule", profileTimeZoneField: "timeZone", defaultHour: 6,
+      label: "Send my daily emails and notifications at",
+      description:
+        "Your digests and summaries, by email and as notifications, arrive at this time in your time zone. Weekly ones arrive on Monday at this time."
+    )
+
+    public init(field: String, profileTimeZoneField: String, defaultHour: Int, label: String, description: String) {
+      self.field = field
+      self.profileTimeZoneField = profileTimeZoneField
+      self.defaultHour = defaultHour
+      self.label = label
+      self.description = description
+    }
+  }
+
   public let levels: [Level]
   public let categories: [Category]
   public let digests: [Digest]?
   public let digestPrefsField: String?
   public let insightDigestsField: String?
+  public let digestSchedule: DigestSchedule?
 
   /// The bundled catalog.
   public static let shared: NotificationCatalog = {
@@ -86,6 +113,7 @@ public struct NotificationCatalog: Decodable, Sendable {
     self.digests = digests
     self.digestPrefsField = nil
     self.insightDigestsField = nil
+    self.digestSchedule = nil
   }
 
   /// The category a type falls in: its prefix when that category exists, else `system`.

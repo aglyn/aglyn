@@ -8,6 +8,7 @@ import XCTest
 private struct Route: DeepLinkRoute {
   let path: String
   let screen: String
+  var scope: String? = nil
 }
 
 final class DeepLinkTests: XCTestCase {
@@ -35,6 +36,23 @@ final class DeepLinkTests: XCTestCase {
     XCTAssertNil(DeepLinks.resolve("//evil.example/x", routes: routes))
     XCTAssertNil(DeepLinks.resolve("javascript:alert(1)", routes: routes))
     XCTAssertNil(DeepLinks.consolePath(of: ""))
+  }
+
+  /// A site's Admin and the staff console share `/admin`; each opens in its own scope, whichever registered first (AGL-4305).
+  func testASharedPathOpensTheScreenOfTheLinksOwnScope() {
+    let shared = [
+      Route(path: "/admin", screen: "core.site.general", scope: "site"),
+      Route(path: "/admin/general", screen: "core.site.general", scope: "site"),
+      Route(path: "/admin", screen: "core.staff.overview", scope: "staff"),
+    ]
+    for routes in [shared, shared.reversed()] {
+      XCTAssertEqual(DeepLinks.resolve("/admin", routes: routes), .screen("core.staff.overview", [:]))
+      XCTAssertEqual(
+        DeepLinks.resolve("/acme/hosts/shop/admin", routes: routes),
+        .screen("core.site.general", ["orgSlug": "acme", "hostSlug": "shop"]))
+      // A route preferred elsewhere still answers when nothing in the link's own scope does.
+      XCTAssertEqual(DeepLinks.resolve("/admin/general", routes: routes), .screen("core.site.general", [:]))
+    }
   }
 
   func testTreatsTheConsoleTopLevelSectionsAsUnscoped() {
@@ -135,6 +153,8 @@ final class DeepLinkTests: XCTestCase {
     Route(path: "/settings/sso", screen: "core.settings.sso"),
     Route(path: "/admin/orgs", screen: "core.staff.orgs"),
     Route(path: "/admin/orgs/:orgId", screen: "core.staff.org"),
+    Route(path: "/admin/hardware-orders", screen: "commerce.staffHardwareOrders"),
+    Route(path: "/admin/reader-start-up-screen", screen: "commerce.staffReaderSplash"),
   ]
 
   func testEveryStoredLinkShapeOpensThePageItNames() {
@@ -167,7 +187,9 @@ final class DeepLinkTests: XCTestCase {
       // A staff link's `#fragment` names a spot on the page, never part of its id.
       ("/admin/orgs/org-1#site-care", .screen("core.staff.org", ["orgId": "org-1"]), #line),
       ("/admin/orgs#top", .screen("core.staff.orgs", [:]), #line),
-      ("/admin/hardware-orders", .unavailable("/admin/hardware-orders"), #line),
+      // A plugin's staff page opens in the staff scope like core's (AGL-4305).
+      ("/admin/hardware-orders", .screen("commerce.staffHardwareOrders", [:]), #line),
+      ("/admin/reader-start-up-screen", .screen("commerce.staffReaderSplash", [:]), #line),
       ("/acme/hosts/shop/analytics", .unavailable("/acme/hosts/shop/analytics"), #line),
       ("/acme/crm/leads/l1", .screen("crm.lead", ["orgSlug": "acme", "lead": "l1"]), #line),
       ("/acme/crm/leads", .screen("crm.leads", ["orgSlug": "acme"]), #line),

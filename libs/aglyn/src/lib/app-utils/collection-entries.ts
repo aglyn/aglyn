@@ -41,113 +41,41 @@ import {
   collectionEntryFieldTokens,
   sortCollectionEntries,
 } from './collection-fields'
+import {
+  COLLECTION_AFTER_ROUTE_SEGMENT,
+  COLLECTION_BEFORE_ROUTE_SEGMENT,
+  COLLECTION_CATEGORY_ROUTE_SEGMENT,
+  COLLECTION_PAGE_ROUTE_SEGMENT,
+  collectionCategorySlug,
+  collectionListUrl,
+} from './collection-list-url'
+import {
+  COLLECTION_CATEGORIES_COMPONENT_ID,
+  COLLECTION_ENTRIES_COMPONENT_ID,
+  COLLECTION_ENTRY_AUTHOR_COMPONENT_ID,
+  COLLECTION_ENTRY_META_COMPONENT_ID,
+  COLLECTION_RELATED_COMPONENT_ID,
+  COLLECTION_SEARCH_COMPONENT_ID,
+} from './collection-component-ids'
+import {
+  COLLECTION_ALL_PILL_DEFAULT,
+  COLLECTION_ALL_PILL_NONE,
+  COLLECTION_EVENT_LIST_DEFAULT_LIMIT,
+  COLLECTION_RELATED_DEFAULT_LIMIT,
+  COLLECTION_RELATED_MAX,
+} from './collection-element-options'
 import { resolveNamedTokens } from './resolve-named-tokens'
 
+export * from './collection-component-ids'
+export * from './collection-element-options'
 export * from './collection-entry-date'
-
-/**
- * Persisted component id of the "Collection entries" repeater block
- * (plugins-mui). Like `layoutSlot`, the id lives here so the tenant compose
- * pipeline can find the block without importing the component bundle.
- */
-export const COLLECTION_ENTRIES_COMPONENT_ID = 'collectionEntries'
-
-/** Persisted component id of the markdown "Entry body" block (plugins-mui). */
-export const COLLECTION_ENTRY_BODY_COMPONENT_ID = 'collectionEntryBody'
-
-/**
- * Persisted component id of the "Related posts" block (plugins-mui,
- * AGL-582). The compose pipeline stamps the related entries onto the node,
- * so the id lives here like the entries/body blocks.
- */
-export const COLLECTION_RELATED_COMPONENT_ID = 'collectionRelated'
-
-/** Persisted component id of the share-bar block (plugins-mui, AGL-582). */
-export const COLLECTION_SHARE_COMPONENT_ID = 'collectionShare'
-
-/** Persisted component id of the entry-meta block (plugins-mui, AGL-582). */
-export const COLLECTION_ENTRY_META_COMPONENT_ID = 'collectionEntryMeta'
-
-/**
- * Persisted component id of the author card that closes an article
- * (plugins-mui, AGL-2486).
- *
- * Entry Meta prints the byline — a NAME, on one line, beside the date. The
- * author record it now resolves against carries a portrait, a bio, a job
- * title and a url, and none of those have anywhere to render: a template that
- * wanted the card the article frame draws had to type the name and the blurb
- * as literal text, which then said "The Aglyn Team" under a post somebody
- * else wrote and went stale the moment the author record was edited. The id
- * lives here, with the other collection blocks, so the compose pipeline can
- * fill the card without importing the bundle.
- */
-export const COLLECTION_ENTRY_AUTHOR_COMPONENT_ID = 'collectionEntryAuthor'
-
-/**
- * Persisted component id of the "Category Pills" block (plugins-mui,
- * AGL-1321). Like the entries repeater, the id lives here so the tenant
- * compose pipeline can stamp the block's links without importing the bundle.
- */
-export const COLLECTION_CATEGORIES_COMPONENT_ID = 'collectionCategories'
-
-/**
- * Persisted component id of the standalone "Collection Search" block
- * (plugins-mui, AGL-1516).
- *
- * The Collection Entries block grew its own search box first, and it renders
- * INSIDE that block — first child of the block's own stack. Figma 494:1220
- * puts the field in the listing's toolbar row instead, beside the RSS button
- * with the category pills opposite it, and no amount of authoring can lift a
- * block's own child out of it. The pills cannot move the other way either:
- * every child of an entries block is cloned once per entry.
- *
- * So the field became a block an author can put where the frame draws it.
- * Suggestion-panel only, by construction rather than by omission — a
- * standalone box has no clones to hide, so `filter` is a thing it genuinely
- * cannot do, and the one behaviour it does have is the toolbar behaviour the
- * frame asks for.
- */
-export const COLLECTION_SEARCH_COMPONENT_ID = 'collectionSearch'
-
-/**
- * Reserved list sub-paths (AGL-620 `page`, AGL-1321 `category`). Both are
- * only reserved as the HEAD of a longer path, so an entry legitimately
- * slugged `page` or `category` keeps serving at `/{collection}/{entry}`.
- */
-export const COLLECTION_PAGE_ROUTE_SEGMENT = 'page'
-export const COLLECTION_CATEGORY_ROUTE_SEGMENT = 'category'
-/**
- * `/{collection}/after/{cursor}` — the older page (AGL-3219).
- *
- * ## Why a PATH segment and not `?after=`
- *
- * The tenant catch-all is statically rendered and ISR-cached with the URL
- * PATH as its key (`revalidate = 3600`, AGL-1152). A query string is not part
- * of that key, so every cursor address would share ONE cache entry and serve
- * whichever of them rendered first to everybody — the same reason a routed
- * category is `/{collection}/category/{slug}` rather than `?category=`. And
- * reading `searchParams` at all opts the whole catch-all out of static
- * rendering, which is the opposite of what that page is for.
- *
- * A path segment is cached per address, crawlable, and costs nothing.
- */
-export const COLLECTION_AFTER_ROUTE_SEGMENT = 'after'
-/** `/{collection}/before/{cursor}` — the newer page (AGL-3219). */
-export const COLLECTION_BEFORE_ROUTE_SEGMENT = 'before'
+export * from './collection-list-url'
 
 /** Namespaces cloned template ids per container/entry (cf. `rep__`). */
 export const COLLECTION_ENTRIES_NODE_ID_PREFIX = 'centry__'
 
 /** Hard bound on entries a single block renders, before `entriesLimit`. */
 export const COLLECTION_ENTRIES_MAX = 100
-
-/**
- * How many events an Upcoming or Past list shows when its Entries limit is
- * blank (AGL-4292). Event lists sit in footers, menus and sidebars, where a
- * season of 30 races must not become 30 rows; a full schedule page sets its
- * own limit, pages, or turns on Load more.
- */
-export const COLLECTION_EVENT_LIST_DEFAULT_LIMIT = 5
 
 /**
  * Hard bound on the entries one READ of a collection returns (AGL-1516) — the
@@ -269,10 +197,6 @@ export function collectionEntriesPageWindow<T>(
   const start = Math.max(0, (page - 1) * Math.floor(perPage) - windowStart)
   return entries.slice(start, start + Math.floor(perPage))
 }
-
-/** Default/most related posts a Related posts block renders (AGL-582). */
-export const COLLECTION_RELATED_DEFAULT_LIMIT = 3
-export const COLLECTION_RELATED_MAX = 12
 
 /** Most categories a collection's taxonomy holds (AGL-582). */
 export const COLLECTION_CATEGORIES_MAX = 50
@@ -784,22 +708,6 @@ export function entryMatchesFilter(
 /* ── Category routes (AGL-1321) ─────────────────────────────────────────── */
 
 /**
- * URL form of a category id or display name (AGL-1321): lowercase, runs of
- * non-alphanumerics collapsed to a single `-`, no leading/trailing dash.
- *
- * Deliberately lossy and idempotent, so the same category addresses the same
- * URL whether the author typed the taxonomy id, the display name, or the URL
- * segment itself. `Open source` → `open-source` → `open-source`.
- */
-export function collectionCategorySlug(value: string | undefined): string {
-  return String(value ?? '')
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-}
-
-/**
  * The taxonomy category a URL segment addresses (AGL-1321), matched on the
  * stable `id` OR the slugified display name — an author linking
  * `/blog/category/open-source` should not have to know which of the two the
@@ -818,57 +726,6 @@ export function resolveCollectionCategoryBySlug(
       collectionCategorySlug(category.id) === wanted ||
       collectionCategorySlug(category.name) === wanted,
   )
-}
-
-/**
- * The canonical URL of a collection listing (AGL-1321). ONE builder, because
- * the pills, the pager, the `<link rel="canonical">`, the JSON-LD and the
- * sitemap must all agree on the shape or the filter quietly becomes a
- * duplicate-content generator.
- *
- * The unfiltered page-1 listing is the bare `/{collection}` — there is no
- * `/{collection}/category/all` and no `?category=all`, so "All" cannot become
- * a second address for the page that already exists.
- */
-export function collectionListUrl(options: {
-  collectionSlug: string
-  categorySlug?: string | null
-  page?: number | null
-  /** Continue after this entry's document id — the older direction. */
-  after?: string | null
-  /** Continue before this entry's document id — the newer direction. */
-  before?: string | null
-}): string {
-  const scoped = options.categorySlug
-    ? `/${options.collectionSlug}/${COLLECTION_CATEGORY_ROUTE_SEGMENT}/` +
-      collectionCategorySlug(options.categorySlug)
-    : `/${options.collectionSlug}`
-
-  /*
-   * A cursor address (AGL-3219) wins over a page number when both are given,
-   * because it is the one that survives a publish at the head of the list.
-   */
-  const cursor = (options.before || options.after || '').trim()
-  if (cursor) {
-    const segment = options.before
-      ? COLLECTION_BEFORE_ROUTE_SEGMENT
-      : COLLECTION_AFTER_ROUTE_SEGMENT
-    return `${scoped}/${segment}/${encodeURIComponent(cursor)}`
-  }
-
-  /*
-   * `/{collection}/page/{n}` is still MINTED for a collection that fits
-   * inside one read, where it is exactly as stable as it ever was: every one
-   * of those pages is sliced out of a single cached snapshot, so no publish
-   * can move one page's entries relative to another's. It is past the bound —
-   * where the head and the tail were two different reads of a moving list —
-   * that a number stopped being an address, and there the pager mints
-   * cursors instead.
-   */
-  const page = Number(options.page)
-  return Number.isFinite(page) && page > 1
-    ? `${scoped}/${COLLECTION_PAGE_ROUTE_SEGMENT}/${Math.floor(page)}`
-    : scoped
 }
 
 /** Where a listing's pager can go from here (AGL-1386). */
@@ -1132,29 +989,6 @@ export interface CollectionCategoryLink {
   /** The pill for the listing currently being rendered. */
   active: boolean
 }
-
-/** Label the unfiltered pill carries when the author never named one. */
-export const COLLECTION_ALL_PILL_DEFAULT = 'All'
-
-/**
- * The value that persists "no All pill" (AGL-1336).
- *
- * The attribute documented "clear it to omit that pill" and could not do it:
- * the attributes form strips an emptied text field's KEY (ddf maps an
- * emptied field to its `clearedValue`, final-form's default parse turns
- * `''` into `undefined`, and `updateNodeProps` replaces the props object),
- * so the absent key took {@link COLLECTION_ALL_PILL_DEFAULT} and the pill
- * came straight back. `''` is therefore not a value this field can hold —
- * the same AGL-1191 trap that made the App Bar's "Default" unpersistable.
- *
- * So the field carries this as its `clearedValue`: clearing the box writes
- * the word `none`, which survives the round trip and is honoured here.
- * Deliberately a readable word rather than a magic character — an author who
- * reopens the panel sees `none` in the All-label box and can read what it
- * did. Removing the prop entirely (the ✕ affordance) still means "unset",
- * and restores the default.
- */
-export const COLLECTION_ALL_PILL_NONE = 'none'
 
 /**
  * What the unfiltered pill should be labelled, or `''` to omit it — the ONE
@@ -2054,38 +1888,6 @@ function reformattableEntryDate(
     authored === ENTRY_DATE_BINDING &&
     dateFormat !== COLLECTION_ENTRY_DATE_FORMAT_DEFAULT
   )
-}
-
-/**
- * The ONE matcher configuration behind every entry search in the product
- * (AGL-1516/AGL-1525) — the block's toolbar box, its suggestion panel, and
- * the site-wide results page the panel links to.
- *
- * Shared rather than copied because the two halves are joined by a link the
- * reader clicks: the panel's "View all results" hands its query to /search,
- * and if the results page matched more strictly it would answer a visible
- * suggestion with "no results". A typo the panel forgave — "platfrom" — is
- * exactly the query most likely to make that trip.
- *
- * The shape is the icon picker's (use-mdi-icons-fuzzy), tuned once for prose
- * and MEASURED before shipping: the title names the post and the excerpt
- * merely describes it, so they are weighted 0.7/0.3; the default location
- * scoring buries a legitimate mid-sentence hit in a sentence-long excerpt,
- * and the default 0.6 threshold matches "media" against every post on letter
- * soup, so location is ignored and the threshold tightened to 0.3.
- *
- * A plain object, not a Fuse instance: `libs/aglyn` is dependency-light by
- * design, and each consumer already imports Fuse from the vendor bundle.
- */
-export const COLLECTION_SEARCH_FUSE_OPTIONS = {
-  keys: [
-    { name: 'title', weight: 0.7 },
-    { name: 'excerpt', weight: 0.3 },
-  ],
-  includeScore: true,
-  shouldSort: true,
-  ignoreLocation: true,
-  threshold: 0.3,
 }
 
 /**

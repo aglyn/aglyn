@@ -18,7 +18,6 @@
 import { holdsSiteKey, siteKeyRefusal } from '@aglyn/aglyn/app-utils/host-permissions'
 import { checkEntitlement } from '@aglyn/aglyn/app-utils/plan-entitlements'
 import { DOMAINS_MANAGE_REFUSAL } from '../model/domains-permissions'
-import { checkPurchaseGatePreclearance } from '@aglyn/aglyn/plugin-manager/purchase-gate-preclearance'
 import { lookalikeBrandForHost } from '@aglyn/shared-util-email/outbound-phishing-screen'
 import {
   firebaseAdmin,
@@ -56,21 +55,15 @@ import { PURCHASE_REFUSAL_COPY, type PurchaseRefusal } from './purchase-refusals
  * taken back once the registrar completes it and a name bought to phish is a
  * complaint against the platform's own registrar account:
  *
- *   - the workspace has PAID us before, at least {@link PAID_HISTORY_MIN_AGE_MS}
- *     ago — a stolen card that just bought a plan has not cleared a
- *     chargeback window, and the first paying customer was exactly that;
  *   - it is not on a payment-fraud hold;
  *   - the name does not imitate a brand (refused, not merely flagged: a site
  *     can be taken down, a registered name lives on at the registry);
  *   - it is under the purchase caps.
  *
- * Staff pass the cool-down and the caps — a comped client's workspace has no
- * payment history of its own — and never the brand check. An owner a staff
- * member met in person passes the cool-down alone, once, on core's
- * preclearance (AGL-3955; {@link purchaseClearance}).
+ * A paying workspace buys or moves a name in right away (AGL-4313): there is
+ * no waiting period after its first plan payment. Staff pass the caps — a
+ * comped client's workspace buys for its owner — and never the brand check.
  */
-
-export const PAID_HISTORY_MIN_AGE_MS = 72 * 60 * 60 * 1000
 
 /** Names a workspace may buy in a rolling 30 days. */
 export const PURCHASES_PER_30_DAYS = 3
@@ -224,41 +217,23 @@ export async function domainsGate(
 // shares; re-exported so every caller keeps importing them from here.
 export { PURCHASE_REFUSAL_COPY, type PurchaseRefusal }
 
-/**
- * What {@link purchaseClearance} decides: a refusal, or a go-ahead. A
- * go-ahead carries `preclearanceId` when a staff preclearance stood in for
- * the payment history, which the purchase then spends.
- */
-export type PurchaseClearance =
-  | { refusal: PurchaseRefusal; preclearanceId: null }
-  | { refusal: null; preclearanceId: string | null }
+/** What {@link purchaseClearance} decides: a refusal, or a go-ahead. */
+export type PurchaseClearance = { refusal: PurchaseRefusal | null }
 
 /**
  * Whether this actor's workspace may buy `domain` now — or move it here,
  * since a transfer in is a charge the same gates guard (AGL-4040). Never throws: a read
  * that fails refuses, because a purchase is the one place a wrong "yes"
  * costs money that cannot be recovered.
- *
- * The 72 h payment history alone may be stood in for, by core's
- * `core.purchase-gate-preclearance` (AGL-3955): a staff member who met the
- * owner minted a single-use bundle link for this workspace. It is asked
- * last, only once every other check has passed, so a lookalike name, a
- * fraud hold or a cap still refuses with one in hand. Asking does not spend
- * it: its id comes back with the go-ahead, and the purchase spends it after
- * the hold and before the charge.
  */
 export async function purchaseClearance(
   actor: DomainsActor,
   domain: string,
   nowMs = Date.now(),
 ): Promise<PurchaseClearance> {
-  const refuse = (refusal: PurchaseRefusal): PurchaseClearance => ({
-    refusal,
-    preclearanceId: null,
-  })
-  const clear: PurchaseClearance = { refusal: null, preclearanceId: null }
+  const refuse = (refusal: PurchaseRefusal): PurchaseClearance => ({ refusal })
   if (lookalikeBrandForHost(domain)) return refuse('lookalike')
-  if (actor.staff) return clear
+  if (actor.staff) return { refusal: null }
   const forOrg = await listRegistrations('orgId', actor.orgId)
   if (await isPaymentFraudHeld(db(), actor.orgId).catch(() => true)) return refuse('fraud-hold')
   if (forOrg.filter(holds).length >= MAX_HELD_PER_WORKSPACE) return refuse('too-many-held')
@@ -268,17 +243,7 @@ export async function purchaseClearance(
       registration.status !== 'declined',
   )
   if (recent.length >= PURCHASES_PER_30_DAYS) return refuse('too-many-recently')
-  if (!(await hasClearedPayment(actor.orgId, nowMs))) {
-    // Core's check fails closed (null on any error); the catch is for a
-    // seam that ever stops promising that.
-    const waiver = await checkPurchaseGatePreclearance({
-      orgId: actor.orgId,
-      gate: 'domain-payment-history',
-    }).catch(() => null)
-    if (!waiver?.preclearanceId) return refuse('no-payment-history')
-    return { refusal: null, preclearanceId: waiver.preclearanceId }
-  }
-  return clear
+  return { refusal: null }
 }
 
 /** {@link purchaseClearance}'s refusal alone: what the card is told before the click. */
@@ -292,28 +257,4 @@ export async function purchaseRefusal(
 
 function holds(registration: DomainRegistrationDoc): boolean {
   return HOLDING_STATUSES.includes(registration.status)
-}
-
-/**
- * A paid platform invoice recorded at least {@link PAID_HISTORY_MIN_AGE_MS}
- * ago, never charged back. `platformRevenue` holds one row per paid invoice
- * (AGL-1811).
- */
-async function hasClearedPayment(orgId: string, nowMs: number): Promise<boolean> {
-  try {
-    const rows = await db()
-      .collection('platformRevenue')
-      .where('orgId', '==', orgId)
-      .limit(25)
-      .get()
-    return rows.docs.some((row) => {
-      if (!(Number(row.get('grossCents')) > 0)) return false
-      if (Number(row.get('chargedBackCents') ?? 0) > 0) return false
-      const recordedAt = row.get('recordedAt') as { toMillis?: () => number } | undefined
-      const recordedMs = recordedAt?.toMillis?.() ?? 0
-      return recordedMs > 0 && nowMs - recordedMs >= PAID_HISTORY_MIN_AGE_MS
-    })
-  } catch {
-    return false
-  }
 }

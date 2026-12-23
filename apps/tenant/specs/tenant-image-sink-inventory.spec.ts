@@ -337,6 +337,21 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     guard: 'off-tenant',
     why: "Not a sink, and never on a tenant render: the page a DNS provider sends the owner back to after one-click DNS (AGL-3963), served only by the domains plugin's console API route (`consoleApi` in plugins.config.json; the plugin registers no tenant surface). The marker is its inline <style>, a constant written in this file with no url() in it; no author or visitor string reaches it.",
   },
+  'libs/plugins/design-studio/src/lib/components/preview.tsx': {
+    markers: 3,
+    guard: 'platform',
+    why: "Design Studio's live preview (AGL-4288). Every image it shows comes from the site's own plugin storage: the template's artwork is read through `storage.readFile` and shown as a `blob:` URL made in the page (after recoloring an SVG), and a shopper's logos use `storage.fileUrl`, which is `pluginRecordFileUrl`'s same-origin `/api/plugin-storage/file?…` path. The `new Image()` src is one of those same URLs, drawn to a canvas for the cart picture. No stored author string is ever used as an image address, so no third-party host is reached.",
+  },
+  'libs/plugins/design-studio/src/lib/components/console/order-line.tsx': {
+    markers: 1,
+    guard: 'off-tenant',
+    why: "Never on a tenant render: the Design Studio widget on an order line in the console (AGL-4288). The img is the design's stored preview, through `storage.fileUrl` (the console's own `/api/plugin-storage/file` path), seen only by the site's team.",
+  },
+  'libs/plugins/design-studio/src/lib/components/console/zone-canvas.tsx': {
+    markers: 1,
+    guard: 'off-tenant',
+    why: "Never on a tenant render: the console's Design Studio template editor (AGL-4288). The background image is the template's artwork as a `blob:` URL read from the site's plugin storage, shown to the team member drawing the zones.",
+  },
   'libs/plugins/ai/src/lib/providers/vertex-image.ts': {
     markers: 3,
     guard: 'off-tenant',
@@ -507,7 +522,7 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     guard: 'raw',
     why: "An author profile's avatar, read out of the raw document with only a length bound applied, and emitted into Article.author JSON-LD. Out of band, so no browser policy sees it.",
   },
-  'libs/aglyn/src/lib/app-utils/collection-event.ts': {
+  'libs/aglyn/src/lib/app-utils/collection-event-json-ld.ts': {
     markers: 1,
     guard: 'projection',
     why: "An event entry's `Event.image` (AGL-4292): the caller passes absolute URLs it already resolved, and the one caller, buildJsonLd in apps/tenant/app/[host]/[scheme]/[[...slug]]/page.tsx, passes the entry cover through resolveSocialImage, the resolver Article.image uses. Emitted into JSON-LD. Out of band, so no browser policy sees it.",

@@ -15,5 +15,6 @@ public func registerLogicNative(_ r: NativePluginRegistrar) {
     FunctionEditorScreen(context: context, functionID: params["function"] ?? params["functionId"])
   }
   r.quickAction("logic.open", title: "Logic", icon: "function", order: 45, screen: logicPageScreen, requiresSite: true)
-  r.deepLink("logic.page", path: "/logic", screen: logicPageScreen)
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 }

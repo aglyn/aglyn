@@ -20,6 +20,10 @@ public func registerMarketplaceNative(_ r: NativePluginRegistrar) {
       BrowseScreen(context: context)
     }
   }
+  // A publisher's page: who they are and what they have shared (`/marketplace/publisher/{handle}`, AGL-4305).
+  r.screen(marketplacePublisherScreen, title: "Publisher", icon: "person.crop.square") { context, params in
+    PublisherScreen(context: context, segment: params["publisher"] ?? "")
+  }
   r.screen(marketplaceInstalledScreen, title: "Installed", requiresSite: true, icon: "puzzlepiece.extension") { context, _ in
     InstalledScreen(context: context)
   }
@@ -61,15 +65,18 @@ public func registerMarketplaceNative(_ r: NativePluginRegistrar) {
   r.widget("marketplace.starter-picker", title: "Choose your starter", order: 10, slot: StarterPickerZone.slot) {
     StarterPickerWidget(context: $0)
   }
+  // The Design Studio, a marketplace plugin, in the apps (AGL-4305): a site's design templates
+  // (`/{org}/hosts/{site}/design-studio`), and Open design and Download print pack under an order line that carries a
+  // design (the console's `orderLine` zone).
+  r.screen(marketplaceDesignStudioScreen, title: "Design Studio", requiresSite: true, icon: "paintpalette") { context, _ in
+    DesignStudioScreen(context: context)
+  }
+  r.widget("marketplace.design-order-line", title: "Design", order: 10, requiresSite: true, slot: "orderLine") {
+    DesignOrderLineWidget(context: $0)
+  }
   r.quickAction("marketplace.open", title: "Marketplace", icon: "storefront", order: 60, screen: marketplaceBrowseScreen)
-  r.deepLink("marketplace.page", path: "/marketplace", screen: marketplaceBrowseScreen)
-  // The hub's sections are pages of their own (`/marketplace/payouts`), and win over a listing's `/marketplace/{id}`; the
-  // one section the app has no screen for (upload) is never read as a listing id (AGL-4215).
-  r.deepLink("marketplace.browse-page", path: "/marketplace/browse", screen: marketplaceBrowseScreen)
-  r.deepLink("marketplace.installed-page", path: "/marketplace/installed", screen: marketplaceInstalledScreen)
-  r.deepLink("marketplace.licences-page", path: "/marketplace/licences", screen: marketplaceLicencesScreen)
-  r.deepLink("marketplace.sell-page", path: "/marketplace/:section(profile|listings|payouts|sales)", screen: marketplaceSellScreen)
-  r.deepLink("marketplace.listing-page", path: "/marketplace/:listingId(!upload)", screen: marketplaceListingScreen)
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
   // Publishing the site as a template, from Backup & restore's `siteTemplate` zone, and the Publisher Agreement it needs.
   SpecScreens.register(ScreenCatalog.load(from: .module), into: r)
 }

@@ -63,6 +63,7 @@ import {
   useHeldSave,
 } from '@aglyn/tenant-feature-instance/hooks/use-seed-edits'
 import { useSeedDraft } from '@aglyn/tenant-feature-instance/hooks/use-seed-draft'
+import { useTypedNumberText } from './use-typed-number-text'
 
 export interface ReservationsCardProps {
   hostId: string
@@ -145,6 +146,10 @@ function fewLeftAtProblem(fewLeftAt: number | undefined): string | null {
   return null
 }
 
+/** The nightly rate and weekend multiplier as their boxes store them. */
+const nightlyRate = (raw: string) => Number(raw) || 0
+const weekendMultiplier = (raw: string) => Number(raw) || undefined
+
 /**
  * Reservations console (AGL-311): resources CRUD (nightly pricing,
  * seasons via multipliers, deposits) plus the reservations list with
@@ -166,6 +171,8 @@ export function ReservationsCard(props: ReservationsCardProps) {
   const { data: user } = useUser()
   const { enqueueSnackbar } = useSnackbar()
   const { confirm } = useConfirmationContext()
+  // What was typed in the decimal boxes, so `89.` keeps its dot (AGL-4311).
+  const typedNumbers = useTypedNumberText()
   const {
     data: resourceDocs,
     status: resourcesStatus,
@@ -950,35 +957,36 @@ export function ReservationsCard(props: ReservationsCardProps) {
           <Stack direction="row" spacing={1}>
             <TextField
               label="Nightly rate ($)"
-              value={resourceDraft?.nightlyRateUsd ?? ''}
-              onChange={(event) =>
+              value={typedNumbers.show('nightly', resourceDraft?.nightlyRateUsd, nightlyRate)}
+              onChange={(event) => {
+                typedNumbers.type('nightly', event.target.value)
                 setResourceDraft((prev) =>
                   prev
                     ? {
                         ...prev,
-                        nightlyRateUsd: Number(event.target.value) || 0,
+                        nightlyRateUsd: nightlyRate(event.target.value),
                       }
                     : prev,
                 )
-              }
+              }}
               size="small"
               slotProps={{ htmlInput: { inputMode: 'decimal' } }}
             />
             <TextField
               label="Weekend ×"
               placeholder="1"
-              value={resourceDraft?.weekendMultiplier ?? ''}
-              onChange={(event) =>
+              value={typedNumbers.show('weekend', resourceDraft?.weekendMultiplier, weekendMultiplier)}
+              onChange={(event) => {
+                typedNumbers.type('weekend', event.target.value)
                 setResourceDraft((prev) =>
                   prev
                     ? {
                         ...prev,
-                        weekendMultiplier:
-                          Number(event.target.value) || undefined,
+                        weekendMultiplier: weekendMultiplier(event.target.value),
                       }
                     : prev,
                 )
-              }
+              }}
               size="small"
               slotProps={{ htmlInput: { inputMode: 'decimal' } }}
             />

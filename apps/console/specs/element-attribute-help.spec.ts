@@ -133,6 +133,12 @@ const collectAttributes = (): Attribute[] => {
               }
               continue
             }
+            // `{ name, description }` from a helper's parameters: the value is
+            // whatever the caller passed, so the help is the caller's to write.
+            if (ts.isShorthandPropertyAssignment(property)) {
+              props.set(property.name.getText(source), property.name)
+              continue
+            }
             if (!ts.isPropertyAssignment(property) || !property.name) continue
             props.set(
               property.name.getText(source).replace(/['"]/g, ''),

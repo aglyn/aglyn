@@ -22,7 +22,7 @@ import {
 } from './element-props-form.component'
 
 const BASE = [
-  { value: '', label: 'Collection order' },
+  { value: 'collection', label: 'Collection order' },
   { value: 'title', label: 'Title' },
 ]
 const FIELDS = {
@@ -48,7 +48,7 @@ describe('Sort by lists the collection’s own fields (AGL-4292 follow-up)', () 
   it('a blank collection (a list template) offers every collection’s fields once', () => {
     expect(
       collectionFieldSelectOptions(BASE, FIELDS, '', '').map((option) => option.value),
-    ).toEqual(['', 'title', 'laps', 'raceClass', 'readingTime'])
+    ).toEqual(['collection', 'title', 'laps', 'raceClass', 'readingTime'])
   })
 
   it('keeps a stored name the collection no longer declares', () => {
@@ -69,7 +69,7 @@ describe('Sort by lists the collection’s own fields (AGL-4292 follow-up)', () 
       { values: { collectionSlug: 'races' }, collectionFields: FIELDS },
     )
     expect(field['options'].map((option: any) => option.value)).toEqual([
-      '',
+      'collection',
       'title',
       'laps',
       'raceClass',

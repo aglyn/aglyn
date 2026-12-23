@@ -159,9 +159,9 @@ public enum NavPaths {
     let inSite = scope.orgSlug != nil ? scope.hostSlug != nil : inSite
     let query = DeepLinks.queryParams(queryText ?? "")
     let rest = scope.rest
-    var levels = ancestors(rest, hadQuery: queryText != nil, routes: routes)
+    var levels = ancestors(rest, hadQuery: queryText != nil, routes: routes, scope: scope)
     let last: NavStep
-    if let (screen, params) = DeepLinks.match(rest, query: query, routes: routes) {
+    if let (screen, params) = DeepLinks.match(rest, query: query, routes: routes, scope: scope) {
       var merged = params
       if let org = scope.orgSlug { merged["orgSlug"] = org }
       if let host = scope.hostSlug { merged["hostSlug"] = host }
@@ -243,7 +243,9 @@ public enum NavPaths {
 
   /// The pages a console path passes on the way to it, top-down (`/products/orders` above `/products/orders?order=…`,
   /// `/crm/contacts` above `/crm/contacts/{id}`): every shorter prefix a route answers.
-  static func ancestors(_ rest: String, hadQuery: Bool, routes: [any DeepLinkRoute]) -> [NavStep] {
+  static func ancestors(
+    _ rest: String, hadQuery: Bool, routes: [any DeepLinkRoute], scope: DeepLinks.Scope? = nil
+  ) -> [NavStep] {
     let segments = rest.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
     var candidates: [String] = []
     if hadQuery { candidates.append(rest) }
@@ -253,7 +255,7 @@ public enum NavPaths {
       }
     }
     return candidates.compactMap { candidate in
-      DeepLinks.match(candidate, query: [:], routes: routes).map { NavStep.screen($0.screen, $0.params) }
+      DeepLinks.match(candidate, query: [:], routes: routes, scope: scope).map { NavStep.screen($0.screen, $0.params) }
     }.reversed()
   }
 

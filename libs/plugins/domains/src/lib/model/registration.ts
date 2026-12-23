@@ -158,6 +158,12 @@ export interface DomainRegistrationDoc {
   renewalCostUsd: number
   purchaseInvoiceId?: string | null
   /**
+   * A transfer in's card hold (AGL-4316): the card is authorized, not
+   * charged, until the registrar accepts the transfer. `held` → `captured`
+   * when it does, `released` (nothing charged, no fee) when it refuses.
+   */
+  purchaseHold?: { id: string; state: 'held' | 'captured' | 'released'; cents: number } | null
+  /**
    * Every invoice ever charged for the name — the purchase and each renewal —
    * so a dispute on any of them finds the registration by `array-contains`.
    */

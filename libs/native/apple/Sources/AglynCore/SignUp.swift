@@ -234,6 +234,61 @@ public struct PendingSignUpWorkspace: Equatable, Sendable {
   }
 }
 
+/// The workspace a first site needs (the console's `createFirstSiteWorkspace`, AGL-3761): named for the account, made
+/// before the site, so the site is created inside it once the person picks how it starts.
+public enum FirstSiteWorkspace {
+  /// The account's own name, else its email's local part, else "workspace", at most 80 characters (`firstSiteWorkspaceName`).
+  public static func name(displayName: String?, email: String?) -> String {
+    let named = displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let local = email?.split(separator: "@", omittingEmptySubsequences: false).first.map {
+      String($0).trimmingCharacters(in: .whitespacesAndNewlines)
+    } ?? ""
+    let base = !named.isEmpty ? named : !local.isEmpty ? local : "workspace"
+    return String(base.prefix(80))
+  }
+
+  /// A second address for a name whose own was taken: its slug and a short suffix (`firstSiteWorkspaceFallbackSlug`).
+  public static func fallbackSlug(_ name: String, random: () -> Double = { Double.random(in: 0..<1) }) -> String {
+    var suffix = String(Int((random() * pow(36, 4)).rounded(.down)), radix: 36)
+    while suffix.count < 4 { suffix = "0" + suffix }
+    let own = WorkspaceName.slug(name)
+    let slug = "\((own.isEmpty ? "workspace" : own).prefix(25))-\(suffix)"
+    return WorkspaceName.slug(slug) == slug ? slug : "workspace-\(suffix)"
+  }
+
+  /// What the console says when the workspace could not be made.
+  public static let failed = "Your workspace could not be set up. Try again."
+}
+
+/// Create an organization's staff "Build for a client" switch (AGL-3952): the plan staff comp the workspace on, why, and
+/// the note that traces a booth build to its event and owner. The created workspace goes on to its one-screen build.
+public struct ClientComp: Equatable, Sendable {
+  public var plan = ClientCompWords.defaultPlan
+  public var reason = ClientCompWords.defaultReason
+  public var note = ""
+
+  public init(plan: String = ClientCompWords.defaultPlan, reason: String = ClientCompWords.defaultReason, note: String = "") {
+    (self.plan, self.reason, self.note) = (plan, reason, note)
+  }
+
+  /// The note is required on a birth comp: the server refuses it without one.
+  public var incomplete: Bool { note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+  /// What the switch sends.
+  public var body: JSONValue {
+    ["plan": .string(plan), "reason": .string(reason), "note": .string(note.trimmingCharacters(in: .whitespacesAndNewlines))]
+  }
+
+  /// "Capped at Starter's limits. The comp ends on its own when the client subscribes, and the Audit Log records it like
+  /// any comp."
+  public var caption: String {
+    "Capped at \(BundleWords.planLabels[plan] ?? plan)'s limits. The comp ends on its own when the client subscribes, and the Audit Log records it like any comp."
+  }
+
+  /// Where the created workspace goes on to: its one-screen build (`ORG_CLIENT_BUILD`).
+  public static func destination(orgSlug: String) -> String { "/\(orgSlug)/client-build" }
+}
+
 /// What `/api/orgs/create` answered.
 public struct SignUpWorkspaceOutcome: Equatable, Sendable {
   public var slug: String?
@@ -380,10 +435,13 @@ public struct SignUpService: Sendable {
 
   /// Creates the workspace (`createSignUpWorkspace`). A 409 means the address was taken and nothing was created. `slug` is
   /// the Workspace URL the person typed (the console's Create an organization sends it); none lets the route make one.
-  public func createWorkspace(name: String, slug: String? = nil) async -> SignUpWorkspaceOutcome {
+  /// `clientComp` is the staff "Build for a client" switch (AGL-3952): sent only with it on; the route reads it off the
+  /// staff claim and refuses it from anyone else.
+  public func createWorkspace(name: String, slug: String? = nil, clientComp: ClientComp? = nil) async -> SignUpWorkspaceOutcome {
     do {
       var body: [String: JSONValue] = ["name": .string(name.trimmingCharacters(in: .whitespacesAndNewlines))]
       if let slug { body["slug"] = .string(slug.trimmingCharacters(in: .whitespacesAndNewlines)) }
+      if let clientComp { body["clientComp"] = clientComp.body }
       let answer = try await api.request("/api/orgs/create", method: .post, body: .object(body))
       return SignUpWorkspaceOutcome(slug: answer?["slug"]?.stringValue, orgID: answer?["orgId"]?.stringValue, error: nil)
     } catch let error as ConsoleAPIError {
@@ -391,6 +449,31 @@ public struct SignUpService: Sendable {
     } catch {
       return SignUpWorkspaceOutcome(slug: nil, orgID: nil, error: nil)
     }
+  }
+
+  /// "Create site" from an account with no workspace (`createFirstSiteWorkspace`): the workspace for the first site,
+  /// named for the account (`derived`: nobody typed it), tried once more under a suffixed address when its own is taken.
+  public func createFirstSiteWorkspace(displayName: String?, email: String?) async -> SignUpWorkspaceOutcome {
+    let name = FirstSiteWorkspace.name(displayName: displayName, email: email)
+    func attempt(_ slug: String?) async -> (status: Int?, outcome: SignUpWorkspaceOutcome) {
+      var body: [String: JSONValue] = ["name": .string(name), "derived": .bool(true)]
+      if let slug { body["slug"] = .string(slug) }
+      do {
+        let answer = try await api.request("/api/orgs/create", method: .post, body: .object(body))
+        return (200, SignUpWorkspaceOutcome(slug: answer?["slug"]?.stringValue, orgID: answer?["orgId"]?.stringValue, error: nil))
+      } catch let error as ConsoleAPIError {
+        return (error.status, SignUpWorkspaceOutcome(slug: nil, orgID: nil, error: error.body?["error"]?.stringValue))
+      } catch {
+        return (nil, SignUpWorkspaceOutcome(slug: nil, orgID: nil, error: nil))
+      }
+    }
+    // A name with no usable address of its own goes straight to the suffixed one.
+    var tried = await attempt(WorkspaceName.slug(name).isEmpty ? FirstSiteWorkspace.fallbackSlug(name) : nil)
+    if tried.status == 409 { tried = await attempt(FirstSiteWorkspace.fallbackSlug(name)) }
+    guard tried.outcome.slug != nil else {
+      return SignUpWorkspaceOutcome(slug: nil, orgID: nil, error: tried.outcome.error ?? FirstSiteWorkspace.failed)
+    }
+    return tried.outcome
   }
 
   /// Records the product-updates opt-in (`postPlatformMarketingConsent`), only ever when it was ticked.

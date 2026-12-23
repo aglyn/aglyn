@@ -666,12 +666,21 @@ struct SpecScreenBody: View {
       }
     case "image":
       // `{ "type": "image", "src": "{item.url}", "caption": "…" }`: a picture the route hands over (a staff media preview).
+      // `"auth": "console"`: `src` is a console route that is not public, fetched with the person's token (`ConsoleImage`).
       let source = ScreenValues.render(block["src"]?.stringValue ?? "", in: context)
+      let caption = block["caption"]?.stringValue.map { ScreenValues.render($0, in: context) }
       if !source.isEmpty {
         Section {
-          AglynRemoteImage(URL(string: source), contentMode: .fit, label: block["caption"]?.stringValue.map { ScreenValues.render($0, in: context) })
+          Group {
+            if block["auth"]?.stringValue == "console" {
+              ConsoleImage(src: source, api: plugin.api, label: caption)
+            } else {
+              AglynRemoteImage(URL(string: source), contentMode: .fit, label: caption)
+            }
+          }
             .frame(maxWidth: .infinity, minHeight: 160, maxHeight: 320)
             .listRowInsets(EdgeInsets())
+            .accessibilityIdentifier("image-\(block.id)")
         } header: {
           if let title { Text(title) }
         } footer: {

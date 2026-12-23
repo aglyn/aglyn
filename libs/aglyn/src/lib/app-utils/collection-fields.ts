@@ -28,6 +28,11 @@
  * all read the same rules from here.
  */
 
+import {
+  COLLECTION_SORT_BUILT_IN_OPTIONS,
+  COLLECTION_SORT_OWN_ORDER,
+  type CollectionSortDirection,
+} from './collection-element-options'
 export const COLLECTION_FIELD_TYPES = [
   'text',
   'number',
@@ -109,9 +114,8 @@ export const COLLECTION_ENTRY_BUILT_IN_FIELD_NAMES: readonly string[] = [
   'status',
 ]
 
-const RESERVED = new Set(
-  COLLECTION_ENTRY_BUILT_IN_FIELD_NAMES.map((name) => name.toLowerCase()),
-)
+const isReserved = (lower: string): boolean =>
+  COLLECTION_ENTRY_BUILT_IN_FIELD_NAMES.some((name) => name.toLowerCase() === lower)
 
 /**
  * Why `name` cannot be a field name, in words for the owner, or `undefined`
@@ -127,7 +131,7 @@ export function collectionFieldNameProblem(
   }
   const lower = name.toLowerCase()
   // `event…` is the event fields' family (AGL-4292), present and future.
-  if (RESERVED.has(lower) || lower.startsWith('event')) {
+  if (isReserved(lower) || lower.startsWith('event')) {
     return `"${name}" is a built-in field. Pick another name.`
   }
   if (taken.some((other) => other.toLowerCase() === lower)) {
@@ -302,7 +306,7 @@ export function collectionEntryFieldTokens(
     return tokens
   }
   for (const [name, value] of Object.entries(fields ?? {})) {
-    if (RESERVED.has(name.toLowerCase()) || name.toLowerCase().startsWith('event')) {
+    if (isReserved(name.toLowerCase()) || name.toLowerCase().startsWith('event')) {
       continue
     }
     tokens[`entry.${name}`] = String(value)
@@ -311,33 +315,6 @@ export function collectionEntryFieldTokens(
 }
 
 /* ── Sorting a list by a field ───────────────────────────────────────────── */
-
-export const COLLECTION_SORT_DIRECTIONS = ['asc', 'desc'] as const
-export type CollectionSortDirection = (typeof COLLECTION_SORT_DIRECTIONS)[number]
-
-export const COLLECTION_SORT_DIRECTION_OPTIONS: ReadonlyArray<{
-  value: CollectionSortDirection
-  label: string
-}> = [
-  { value: 'asc', label: 'Ascending (A→Z, 1→9, oldest first)' },
-  { value: 'desc', label: 'Descending (Z→A, 9→1, newest first)' },
-]
-
-/**
- * The built-in fields a list can be sorted by. `''` keeps the collection's
- * own order: newest first, or what Show chose for an event list.
- */
-export const COLLECTION_SORT_BUILT_IN_OPTIONS: ReadonlyArray<{
-  value: string
-  label: string
-  type: CollectionFieldType
-}> = [
-  { value: 'publishedAt', label: 'Publish date', type: 'date' },
-  { value: 'title', label: 'Title', type: 'text' },
-  { value: 'eventStart', label: 'Event start', type: 'date' },
-  { value: 'category', label: 'Category', type: 'text' },
-  { value: 'author', label: 'Author', type: 'text' },
-]
 
 /** The fewest fields a sortable entry needs. */
 export interface SortableCollectionEntry {
@@ -394,16 +371,15 @@ function sortKey(
   return { kind: 'text', value: String(value) }
 }
 
-const textCollator = new Intl.Collator('en-US', {
-  numeric: true,
-  sensitivity: 'base',
-})
+// Created on first use, so loading this module constructs nothing.
+let textCollator: Intl.Collator | null = null
 
 /**
  * `entries` ordered by one field, built-in or the collection's own. Entries
  * that have no value for it keep their order and go last either way, so a
  * half-filled field never pushes the filled ones off the first page. Stable;
- * never mutates. An unknown or blank `sortBy` returns the list as it came.
+ * never mutates. An unknown or blank `sortBy`, or
+ * {@link COLLECTION_SORT_OWN_ORDER}, returns the list as it came.
  */
 export function sortCollectionEntries<T extends SortableCollectionEntry>(
   entries: readonly T[],
@@ -415,7 +391,7 @@ export function sortCollectionEntries<T extends SortableCollectionEntry>(
   } = {},
 ): T[] {
   const field = typeof sortBy === 'string' ? sortBy.trim() : ''
-  if (!field) return [...entries]
+  if (!field || field === COLLECTION_SORT_OWN_ORDER) return [...entries]
   const builtIn = COLLECTION_SORT_BUILT_IN_OPTIONS.find((option) => option.value === field)
   const custom = options.definitions?.find((definition) => definition.name === field)
   // A name nothing declares still sorts by what entries store under it, so a
@@ -423,6 +399,10 @@ export function sortCollectionEntries<T extends SortableCollectionEntry>(
   if (!builtIn && !COLLECTION_FIELD_NAME_PATTERN.test(field)) return [...entries]
   const type = builtIn?.type ?? custom?.type
   const sign = normalizeCollectionSortDirection(direction) === 'desc' ? -1 : 1
+  const collator = (textCollator ??= new Intl.Collator('en-US', {
+    numeric: true,
+    sensitivity: 'base',
+  }))
   const keyed = entries.map((entry, index) => ({
     entry,
     index,
@@ -445,7 +425,7 @@ export function sortCollectionEntries<T extends SortableCollectionEntry>(
     if (a.key.kind === 'number' && b.key.kind === 'number') {
       order = a.key.value - b.key.value
     } else {
-      order = textCollator.compare(String(a.key.value), String(b.key.value))
+      order = collator.compare(String(a.key.value), String(b.key.value))
     }
     return order ? order * sign : a.index - b.index
   })

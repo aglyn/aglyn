@@ -26,6 +26,7 @@ let package = Package(
     .target(
       name: "AglynAiPlugin",
       dependencies: [
+        .product(name: "AglynContracts", package: "apple"),
         .product(name: "AglynCore", package: "apple"),
         .product(name: "AglynPluginHost", package: "apple"),
         .product(name: "AglynScreens", package: "apple"),

@@ -276,7 +276,7 @@ fun PhotoLinksDialog(api: PhotoLinksApi, onCopy: (String) -> Unit, onClose: () -
 
 /** A link's QR code with its address beside Copy, and what it takes. */
 @Composable
-private fun PhotoLinkCode(url: String, caption: String, onCopy: (String) -> Unit) {
+internal fun PhotoLinkCode(url: String, caption: String, onCopy: (String) -> Unit) {
   var copied by remember(url) { mutableStateOf(false) }
   Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(space(1f))) {
     QrCodeImage(url, size = 200.dp, description = "Photo link QR code")
