@@ -87,6 +87,12 @@ export const revalidate = 0
  */
 const PROBE_TTL_MS = HEALTH_PROBE_TTL_MS
 
+/**
+ * A runaway guard on the export listing, not a size estimate. The bucket
+ * needed its second page at about 5,900 objects (AGL-4338).
+ */
+const MAX_EXPORT_LIST_PAGES = 50
+
 const EMPTY_STATES: BackupsCheck['states'] = {}
 
 /**
@@ -171,8 +177,8 @@ const backupsProbe = memoizeWithTtl<BackupsCheck>(PROBE_TTL_MS, async () => {
  * portable copy to a GCS bucket. This probe lists that bucket's completion
  * markers — `*.overall_export_metadata`, one per FINISHED export — so the
  * verdict knows the newest export's age and a managed-backup flip stops
- * meaning "one copy only". One metadata-only listing (name + timeCreated,
- * ~13 objects under the 90-day lifecycle), same memoisation, and the body
+ * meaning "one copy only". A metadata-only listing (name + timeCreated, read
+ * to its last page), same memoisation, and the body
  * carries a count and an age — never the bucket name, because this is public.
  *
  * The listing needs `storage.objects.list` on the bucket; the service
@@ -198,21 +204,39 @@ const exportsProbe = memoizeWithTtl<ExportsCheck>(PROBE_TTL_MS, async () => {
       process.env['FIRESTORE_EXPORT_BUCKET'] ?? `${projectId}-firestore-exports`
 
     const token = await credential.getAccessToken()
-    const response = await fetch(
-      `https://storage.googleapis.com/storage/v1/b/${bucket}/o?` +
-        'matchGlob=**.overall_export_metadata&fields=items(name,timeCreated)&maxResults=1000',
-      {
-        headers: { Authorization: `Bearer ${token.access_token}` },
-        cache: 'no-store',
-      },
-    )
-    // The status code, never the error body — same rule as the backups probe.
-    if (!response.ok) return fail(`http-${response.status}`)
+    // Follow `nextPageToken`. GCS pages by objects SCANNED, not by objects
+    // matched, so a glob that matches a dozen markers still spans pages once
+    // the bucket holds thousands of export shards. Names sort by date, so an
+    // unread page hides the NEWEST export and reads as `export-stale`.
+    const markers: { timeCreated?: string }[] = []
+    let pageToken: string | undefined
+    for (let page = 0; page < MAX_EXPORT_LIST_PAGES; page += 1) {
+      const response = await fetch(
+        `https://storage.googleapis.com/storage/v1/b/${bucket}/o?` +
+          'matchGlob=**.overall_export_metadata&fields=items(name,timeCreated),nextPageToken&maxResults=1000' +
+          (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''),
+        {
+          headers: { Authorization: `Bearer ${token.access_token}` },
+          cache: 'no-store',
+        },
+      )
+      // The status code, never the error body — same rule as the backups probe.
+      if (!response.ok) return fail(`http-${response.status}`)
 
-    const body = (await response.json()) as {
-      items?: { timeCreated?: string }[]
+      const body = (await response.json()) as {
+        items?: { timeCreated?: string }[]
+        nextPageToken?: string
+      }
+      markers.push(...(body.items ?? []))
+      pageToken = body.nextPageToken
+      if (!pageToken) break
     }
-    return exportsHealth(body.items ?? [], Date.now() - startedAt)
+    const verdict = exportsHealth(markers, Date.now() - startedAt)
+    // Pages left unread: a fresh marker already seen still proves a fresh
+    // export, but a missing one proves nothing, so never call it stale.
+    return pageToken && !verdict.ok
+      ? { ...verdict, code: 'export-listing-truncated' }
+      : verdict
   } catch (error) {
     return fail(String((error as { code?: string })?.code ?? 'unknown'))
   }
