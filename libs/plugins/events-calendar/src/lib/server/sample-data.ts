@@ -73,8 +73,8 @@ const EVENTS: Array<{
     description: 'A hands-on morning for first-timers. Everything you need is provided.',
   },
   {
-    key: 'community-day',
-    title: 'Sample: Community day',
+    key: 'open-day',
+    title: 'Sample: Open day',
     daysAhead: 31,
     hourUtc: 16,
     hours: 5,

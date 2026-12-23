@@ -135,7 +135,9 @@ describe('sample data seam (AGL-4285)', () => {
     expect(isSampleEmail('a@notsample.example.com')).toBe(false)
 
     expect(isSamplePhone('(512) 555-0101')).toBe(true)
-    expect(isSamplePhone('+1 512 555 0123')).toBe(true)
+    expect(isSamplePhone('+15125550101')).toBe(true)
+    // Another reserved number is nobody's sample.
+    expect(isSamplePhone('+1 512 555 0123')).toBe(false)
     expect(isSamplePhone('(555) 010-4477')).toBe(false)
     expect(isSamplePhone(undefined)).toBe(false)
   })

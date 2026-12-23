@@ -110,8 +110,8 @@ export function registerPluginSmsMessaging(
 /**
  * The registered provider, or `undefined` when no plugin offers texts.
  *
- * A text to a sample person's number (a 555-01xx number, reserved for
- * fiction, which every sample record uses, AGL-4285) is answered `suppressed`
+ * A text to a sample person's number (one of the four reserved for
+ * fiction that every sample record uses, AGL-4285) is answered `suppressed`
  * here and never reaches the provider, whichever caller sent it.
  */
 export function pluginSmsMessaging(): PluginSmsMessaging | undefined {

@@ -90,13 +90,18 @@ function mockSnapshot(path: string) {
   }
 }
 
-function mockQuery(path: string) {
+function mockQuery(path: string, samplesOnly = false) {
   const build = () => {
-    const docs = mockChildPaths(path).sort().map(mockSnapshot)
+    const docs = mockChildPaths(path)
+      .filter((child) => !samplesOnly || mockDocs.get(child)?.['sample'] === true)
+      .sort()
+      .map(mockSnapshot)
     return { docs, size: docs.length, empty: docs.length === 0 }
   }
   const chainable: any = {
-    where: () => chainable,
+    // The sample count (AGL-4285) is a real filter: a double that ignored it
+    // would call every record a sample and bill nothing.
+    where: (field?: unknown) => (field === 'sample' ? mockQuery(path, true) : chainable),
     orderBy: () => chainable,
     select: () => chainable,
     startAfter: () => chainable,

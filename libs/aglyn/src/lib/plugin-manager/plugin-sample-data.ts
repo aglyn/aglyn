@@ -93,11 +93,21 @@ export function isSampleRecord(record: { sample?: unknown } | null | undefined):
 /** Whether an address is a sample person's (at {@link SAMPLE_EMAIL_DOMAIN}). */
 export const isSampleEmail = isSampleEmailAddress
 
-/** Whether a phone number is one of the 555-0100–0199 numbers reserved for fiction. */
+/** A number's ten national digits, or `''`. */
+const nationalDigits = (phone: unknown): string => {
+  const digits = typeof phone === 'string' ? phone.replace(/\D/g, '') : ''
+  return digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits
+}
+
+/**
+ * Whether a phone number is a sample person's ({@link SAMPLE_PEOPLE}).
+ *
+ * Those four numbers exactly, not every 555-01xx number: a text to any other
+ * number keeps the answer its provider gives it.
+ */
 export function isSamplePhone(phone: unknown): boolean {
-  if (typeof phone !== 'string') return false
-  const digits = phone.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '')
-  return digits.length === 10 && /^\d{3}55501\d{2}$/.test(digits)
+  const digits = nationalDigits(phone)
+  return digits !== '' && Object.values(SAMPLE_PEOPLE).some((person) => nationalDigits(person.phone) === digits)
 }
 
 /** A sample person's address: `name@sample.example.com`. */

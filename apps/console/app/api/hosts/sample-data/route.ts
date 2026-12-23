@@ -20,7 +20,9 @@ import { pluginRequestFromWeb } from '@aglyn/aglyn/server'
 import {
   emailUnverifiedResponse,
   firebaseAdmin,
+  getOrgForHost,
   isImpersonationSession,
+  lockdownRefusal,
   logHostActivity,
 } from '@aglyn/tenant-data-admin'
 import { removeSiteSamples } from '@aglyn/tenant-data-admin/server/sample-data'
@@ -58,6 +60,18 @@ async function handler(request: Request): Promise<Response> {
     }
     const orgId = String(hostSnapshot.get('orgId') ?? '')
     if (!orgId) return Response.json({ error: 'Unknown site' }, { status: 404 })
+
+    // A locked site or workspace is not changed, by the same verdict its other
+    // whole-site acts ask for; staff pass it.
+    const owningOrg = await getOrgForHost(hostId)
+    const locked = await lockdownRefusal({
+      request,
+      staff: decoded['staff'] === true,
+      uid: decoded.uid,
+      org: owningOrg?.org,
+      host: hostSnapshot.data(),
+    })
+    if (locked) return locked
 
     await registerPluginServerDeclarations().catch((error: unknown) => {
       console.error('[hosts/sample-data] plugin declarations failed', error)
