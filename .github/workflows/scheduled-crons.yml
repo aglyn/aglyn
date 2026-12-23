@@ -113,14 +113,10 @@ on:
     # against its six-hour grace and turns "remind me at 3:00" into "some
     # time today". The route stays in the `workflow_dispatch` list for a
     # manual run.
-    # Weekly Firestore GCS export (AGL-1843) — the independent copy that
-    # exists because the managed backups kept flipping READY → NOT_AVAILABLE
-    # at ~day 7. Mondays 05:00 UTC: the day after the Sunday managed backup,
-    # so the two restore points are staggered rather than snapshots of the
-    # same instant. The route only STARTS the export (a long-running Google
-    # operation); /api/health/backups watches completion via the bucket's
-    # markers, so a run that starts and never finishes still alerts.
-    - cron: '0 5 * * 1' # firestore-export — Mondays 05:00 UTC
+    # ⛔ The Firestore GCS export (AGL-1843) is NOT here any more; since
+    # AGL-4339 it runs DAILY on Cloud Scheduler as `consoleFirestoreExport`,
+    # and no daily job stays on GitHub. The route stays in the
+    # `workflow_dispatch` list for a manual run.
     # Weekly, not daily: orphans only appear when a publisher republishes,
     # and each run lists the whole artifacts bucket. A POST with no body
     # DELETES (the route only defaults to a dry run for GET) — see
@@ -352,7 +348,6 @@ jobs:
           DISPATCH_PATH: ${{ github.event.inputs.path }}
         run: |
           case "$FIRED_SCHEDULE" in
-            '0 5 * * 1') path=/api/admin/firestore-export ;;
             '30 5 * * 1') path=/api/admin/reap-plugin-artifacts ;;
             '0 6 * * 1') path=/api/admin/reverify-plugin-versions ;;
             '30 6 * * 1') path=/api/admin/backfill-scope ;;

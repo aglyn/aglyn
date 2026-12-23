@@ -18,7 +18,9 @@
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import { createContext, forwardRef, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { liveZones, zoneLettering, type DesignData } from '../model/design'
+import { liveZones, zoneLettering, zoneValue, type DesignData } from '../model/design'
+import { layoutLetters, printedText, restoreLayout } from '../model/lettering'
+import { cssFont, loadFonts, measureLetters, useMeasure } from './measure'
 import { recolorSvg } from '../model/recolor'
 import { viewArtworkFileId, type DesignChoices, type DesignTemplateData, type DesignView, type DesignZone } from '../model/template'
 import { useStudio, type StudioFile } from './studio-context'
@@ -96,6 +98,7 @@ function drawContain(context: CanvasRenderingContext2D, image: HTMLImageElement,
 
 /** Paints one view as the shopper sees it, `pixels` wide, to a PNG. */
 export async function paintView(input: {
+  template: DesignTemplateData
   view: DesignView
   zones: DesignZone[]
   design: DesignData
@@ -103,7 +106,8 @@ export async function paintView(input: {
   files: Record<string, StudioFile>
   pixels?: number
 }): Promise<Blob | null> {
-  const { view, zones, design, artworkUrl, files } = input
+  const { template, view, zones, design, artworkUrl, files } = input
+  await loadFonts(zones.map((zone) => zoneLettering(zone, zoneValue(design, zone)).font))
   const width = input.pixels ?? 1200
   const height = Math.round((width * view.heightIn) / view.widthIn)
   const canvas = document.createElement('canvas')
@@ -116,7 +120,7 @@ export async function paintView(input: {
   const artwork = artworkUrl ? await loadImage(artworkUrl) : null
   if (artwork) drawContain(context, artwork, 0, 0, width, height)
   for (const zone of zones) {
-    const value = design.values[zone.id]
+    const value = zoneValue(design, zone)
     const box = { x: zone.x * width, y: zone.y * height, width: zone.width * width, height: zone.height * height }
     context.save()
     if (zone.rotation) {
@@ -125,26 +129,28 @@ export async function paintView(input: {
       context.translate(-(box.x + box.width / 2), -(box.y + box.height / 2))
     }
     if ((zone.kind === 'text' || zone.kind === 'number') && value?.text) {
-      let size = box.height * 0.8 * (zone.scale ?? 1)
       const drawn = zoneLettering(zone, value)
-      const family = drawn.font ? `"${drawn.font}", sans-serif` : 'sans-serif'
-      const weight = drawn.font ? 400 : 700
-      context.font = `${weight} ${size}px ${family}`
-      const measured = context.measureText(value.text).width
-      if (measured > box.width) {
-        size = (size * box.width) / measured
-        context.font = `${weight} ${size}px ${family}`
-      }
+      // As the shopper's browser laid the words out when it saved them, else measured here.
+      const saved = design.layouts?.[zone.id]
+      const laid =
+        saved && saved.text === printedText(zone, value.text)
+          ? restoreLayout(saved, box.height)
+          : layoutLetters({ template, zone, text: value.text, font: drawn.font, box, measure: measureLetters })
+      context.font = cssFont(drawn.font, laid.fontSize)
       context.textAlign = 'center'
-      context.textBaseline = 'middle'
+      context.textBaseline = laid.onBaseline ? 'alphabetic' : 'middle'
+      // Squeezed sideways about the zone's middle.
+      context.translate(box.x + box.width / 2, 0)
+      context.scale(laid.squeeze, 1)
+      const y = box.y + box.height / 2 + laid.dy
       if (drawn.outline) {
         context.lineJoin = 'round'
-        context.lineWidth = size * 0.14
+        context.lineWidth = laid.fontSize * 0.14
         context.strokeStyle = drawn.outline
-        context.strokeText(value.text, box.x + box.width / 2, box.y + box.height / 2)
+        context.strokeText(laid.text, laid.dx, y)
       }
       context.fillStyle = drawn.color
-      context.fillText(value.text, box.x + box.width / 2, box.y + box.height / 2)
+      context.fillText(laid.text, laid.dx, y)
     }
     if ((zone.kind === 'logo' || zone.kind === 'image') && value?.fileIds?.length) {
       const slot = box.width / value.fileIds.length
@@ -161,6 +167,7 @@ export async function paintView(input: {
 
 /** One zone drawn over the artwork, as the shopper fills it. */
 function ZoneLayer(props: {
+  template: DesignTemplateData
   zone: DesignZone
   design: DesignData
   files: Record<string, StudioFile>
@@ -170,8 +177,10 @@ function ZoneLayer(props: {
   /** The view's width over its height, so a zone keeps its printed shape. */
   viewAspect: number
 }) {
-  const { zone, design, files, showEmpty, sample, viewAspect } = props
-  const value = design.values[zone.id]
+  const { template, zone, design, files, showEmpty, sample, viewAspect } = props
+  const value = zoneValue(design, zone)
+  const lettering = zone.kind === 'text' || zone.kind === 'number' ? zoneLettering(zone, value) : null
+  const measure = useMeasure(lettering?.font)
   const box = {
     position: 'absolute' as const,
     left: `${zone.x * 100}%`,
@@ -192,17 +201,19 @@ function ZoneLayer(props: {
     // rarely square: a valance is ten times wider than it is tall.
     const aspect = 1000
     const boxHeight = (aspect * zone.height) / Math.max(zone.width * viewAspect, 0.001)
-    const fontSize = boxHeight * 0.8 * (zone.scale ?? 1)
-    const drawn = zoneLettering(zone, value)
-    const wide = shown.length * fontSize * 0.6 > aspect
+    const drawn = lettering ?? zoneLettering(zone, value)
+    const laid = layoutLetters({ template, zone, text: shown, font: drawn.font, box: { width: aspect, height: boxHeight }, measure })
+    const fontSize = laid.fontSize
+    const middle = aspect / 2
     return (
       <Box sx={box}>
         <svg viewBox={`0 0 ${aspect} ${boxHeight}`} width="100%" height="100%" preserveAspectRatio="xMidYMid meet" aria-hidden>
           <text
-            x={aspect / 2}
-            y={boxHeight / 2}
+            x={middle + laid.dx}
+            y={boxHeight / 2 + laid.dy}
             textAnchor="middle"
-            dominantBaseline="central"
+            dominantBaseline={laid.onBaseline ? undefined : 'central'}
+            transform={laid.squeeze < 1 ? `matrix(${laid.squeeze} 0 0 1 ${middle * (1 - laid.squeeze)} 0)` : undefined}
             fontSize={fontSize}
             fontWeight={drawn.font ? 400 : 700}
             fontFamily={drawn.font ? `"${drawn.font}", sans-serif` : 'inherit'}
@@ -211,9 +222,8 @@ function ZoneLayer(props: {
               ? { stroke: drawn.outline, strokeWidth: fontSize * 0.14, strokeLinejoin: 'round' as const, paintOrder: 'stroke' }
               : {})}
             opacity={typed || sample ? 1 : 0.35}
-            {...(wide ? { textLength: aspect * 0.96, lengthAdjust: 'spacingAndGlyphs' } : {})}
           >
-            {shown}
+            {laid.text}
           </text>
         </svg>
       </Box>
@@ -285,11 +295,11 @@ export const DesignPreview = forwardRef<HTMLDivElement, DesignPreviewProps>((pro
   const files = studio?.files
   const registerSnapshot = studio?.registerSnapshot
   useEffect(() => {
-    if (!registerSnapshot || !view || !design) return undefined
+    if (!registerSnapshot || !view || !design || !template) return undefined
     // A pinned side gives the cart its picture only when it is the first side.
     if (wanted && view.id !== studio?.views[0]?.id) return undefined
-    return registerSnapshot(() => paintView({ view, zones, design, artworkUrl, files: files ?? {} }))
-  }, [registerSnapshot, view, zones, design, artworkUrl, files, wanted, studio?.views])
+    return registerSnapshot(() => paintView({ template, view, zones, design, artworkUrl, files: files ?? {} }))
+  }, [registerSnapshot, template, view, zones, design, artworkUrl, files, wanted, studio?.views])
 
   if (!studio) {
     return (
@@ -324,6 +334,7 @@ export const DesignPreview = forwardRef<HTMLDivElement, DesignPreviewProps>((pro
         {zones.map((zone) => (
           <ZoneLayer
             key={zone.id}
+            template={template}
             zone={zone}
             design={design}
             files={studio.files}

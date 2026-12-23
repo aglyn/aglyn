@@ -31,6 +31,11 @@ import {
   readInvoiceQueryParams,
   stripeInvoiceSearchQuery,
 } from '../../../../utils/billing-invoice-query'
+import {
+  BILLING_HISTORY_STRIPE_VERSION,
+  invoiceRefundFields,
+  resolveInvoiceCharges,
+} from '@aglyn/aglyn/app-utils/billing-refunds'
 
 // lockdown-423: exempt — a billing-locked org must be able to SEE what it owes to pay it;
 // part of the recovery surface AGL-1501 keeps sessions alive for.
@@ -38,8 +43,8 @@ import {
 /**
  * Org invoice history (AGL-248, AGL-534): the subscription page's billing
  * history table. Returns finalized invoices (drafts excluded) with the
- * Stripe-hosted view URL, direct PDF download, and the paid charge's
- * receipt URL, cursor-paginated via `cursor`/`hasMore` (the older
+ * Stripe-hosted view URL, direct PDF download, the paid charge's
+ * receipt URL, and what was refunded of it with each refund (AGL-4330), cursor-paginated via `cursor`/`hasMore` (the older
  * `startingAfter` is still read). Filtered and searched by Stripe itself
  * (`planInvoiceQuery`, AGL-3321).
  * billing.view-gated (AGL-243); 501 without Stripe env.
@@ -116,22 +121,22 @@ async function handler(request: Request): Promise<Response> {
       // Pinned: 2025-03-31.basil removed `invoice.charge`, so an
       // account on a newer default would reject the expand. Only
       // fields stable in this version are read below.
-      'Stripe-Version': '2024-06-20',
+      'Stripe-Version': BILLING_HISTORY_STRIPE_VERSION,
     }
     let url: string
     if (params.id) {
-      url = `https://api.stripe.com/v1/invoices/${encodeURIComponent(params.id)}?expand[]=charge`
+      url = `https://api.stripe.com/v1/invoices/${encodeURIComponent(params.id)}?expand[]=charge.refunds`
     } else if (params.number) {
       url =
         `https://api.stripe.com/v1/invoices/search?query=${encodeURIComponent(
           stripeInvoiceSearchQuery(String(customerId), params),
-        )}&limit=24&expand[]=data.charge` +
+        )}&limit=24&expand[]=data.charge.refunds` +
         (cursor ? `&page=${encodeURIComponent(cursor)}` : '')
     } else {
       url =
         `https://api.stripe.com/v1/invoices?customer=${encodeURIComponent(
           String(customerId),
-        )}&limit=24&expand[]=data.charge` +
+        )}&limit=24&expand[]=data.charge.refunds` +
         (params.status ? `&status=${encodeURIComponent(params.status)}` : '') +
         (params.createdGte !== undefined ? `&created[gte]=${params.createdGte}` : '') +
         (params.createdLt !== undefined ? `&created[lt]=${params.createdLt}` : '') +
@@ -157,9 +162,20 @@ async function handler(request: Request): Promise<Response> {
           has_more: false,
         }
       : raw
-    const invoices = Array.isArray(payload?.data)
-      ? payload.data
-          .filter((invoice: any) => invoice.status !== 'draft')
+    const listed = Array.isArray(payload?.data)
+      ? payload.data.filter((invoice: any) => invoice.status !== 'draft')
+      : []
+    // Refunds (AGL-4330): Stripe leaves a refunded invoice `paid`, so what
+    // went back is read off the charge that paid it — or, for a domain
+    // invoice paid out of band, off its captured hold.
+    const charges = await resolveInvoiceCharges(listed, async (path) => {
+      const answer = await fetch(`https://api.stripe.com/v1/${path}`, {
+        headers: stripeHeaders,
+      })
+      return answer.ok ? await answer.json() : null
+    })
+    const invoices = listed.length
+      ? listed
           .map((invoice: any) => ({
             id: invoice.id,
             number: invoice.number ?? null,
@@ -178,7 +194,11 @@ async function handler(request: Request): Promise<Response> {
               : null,
             hostedInvoiceUrl: invoice.hosted_invoice_url ?? null,
             invoicePdf: invoice.invoice_pdf ?? null,
-            receiptUrl: invoice.charge?.receipt_url ?? null,
+            ...invoiceRefundFields(charges.get(invoice.id)),
+            receiptUrl:
+              charges.get(invoice.id)?.receiptUrl ??
+              invoice.charge?.receipt_url ??
+              null,
           }))
       : []
     // The cursor is the last *fetched* invoice (pre-filter) so paging

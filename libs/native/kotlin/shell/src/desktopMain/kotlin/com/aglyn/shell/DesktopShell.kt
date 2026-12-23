@@ -148,8 +148,12 @@ object DesktopShell {
     val project = config.firebase.projectId
     val debugSignIn = if (config.authEmulatorHost != null && project.startsWith("demo-")) {
       // `-Daglyn.debugAccount=staff` signs in as the seeded staff account, as the iOS app's `-AglynDebugAccount staff`.
-      if (System.getProperty("aglyn.debugAccount") == "staff") "mobile-staff@example.test" to "seed-$project-staff"
-      else "mobile-owner@example.test" to "seed-$project-mobile"
+      // `-Daglyn.debugAccount=first-site`: the seeded account with no workspace, for "Create your first site".
+      when (System.getProperty("aglyn.debugAccount")) {
+        "staff" -> "mobile-staff@example.test" to "seed-$project-staff"
+        "first-site" -> "mobile-first-site@example.test" to "seed-$project-first-site"
+        else -> "mobile-owner@example.test" to "seed-$project-mobile"
+      }
     } else {
       null
     }

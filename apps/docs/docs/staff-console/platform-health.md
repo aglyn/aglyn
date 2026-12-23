@@ -57,8 +57,8 @@ It covers two independent things:
   moment", and backups have been measured flipping out of it and back into `READY`
   days later. Read the **age of the newest READY backup** instead; that is the number
   the verdict is built on.
-- **GCS exports**, a portable weekly snapshot whose retention Aglyn controls. A stale
-  export age means the weekly export job stopped running.
+- **GCS exports**, a portable daily snapshot whose retention Aglyn controls. A stale
+  export age means the daily export job stopped running.
 
 Unlike the other probes, this one stays red until the situation is actually fixed — a
 missing restore point is a *condition*, not an event.

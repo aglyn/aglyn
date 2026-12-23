@@ -9,6 +9,72 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.58.0 — 2026-12-23
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/4b95e5db9...v1.58.0)
+
+### Added
+
+- **backups:** the portable Firestore export runs daily ([AGL-4339](https://linear.app/aglyn/issue/AGL-4339))
+
+## v1.57.2 — 2026-12-23
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/6c559ba48...v1.57.2)
+
+### Fixed
+
+- **commerce:** a step on its own shows when another step's choice calls for it ([AGL-4340](https://linear.app/aglyn/issue/AGL-4340))
+
+## v1.57.1 — 2026-12-23
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/5c13f874f...v1.57.1)
+
+### Fixed
+
+- **health:** the backups check reads every page of the export listing ([AGL-4338](https://linear.app/aglyn/issue/AGL-4338))
+- **ai:** an edit cut off at its length limit says it was too large, not unclear ([AGL-4337](https://linear.app/aglyn/issue/AGL-4337))
+
+## v1.57.0 — 2026-12-22
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.56.0...v1.57.0)
+
+### Added
+
+- **commerce:** a product choice can start picked ([AGL-4335](https://linear.app/aglyn/issue/AGL-4335))
+
+### Fixed
+
+- **erasure:** an erased workspace leaves no notifications in anyone's inbox, and the signup canary reaps its account-screen review ([AGL-4336](https://linear.app/aglyn/issue/AGL-4336))
+
+## v1.56.0 — 2026-12-21
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.55.0...v1.56.0)
+
+### Added
+
+- **design-studio:** zones that move with a choice, mirrored numbers, shop lettering ([AGL-4333](https://linear.app/aglyn/issue/AGL-4333))
+- **native:** create your first site from an account with no workspace ([AGL-3667](https://linear.app/aglyn/issue/AGL-3667))
+
+### Fixed
+
+- **design-studio:** empty editor choices show their wording ([AGL-4333](https://linear.app/aglyn/issue/AGL-4333))
+- **inbox:** a reply that cannot be sent says why, on web and in the apps ([AGL-4334](https://linear.app/aglyn/issue/AGL-4334))
+
+## v1.55.0 — 2026-12-18
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/1b51f6dcd...v1.55.0)
+
+### Added
+
+- **domains:** staff are alerted on every failed transfer in ([AGL-4314](https://linear.app/aglyn/issue/AGL-4314))
+- **billing:** billing history shows refunds, with refund rows and receipts ([AGL-4330](https://linear.app/aglyn/issue/AGL-4330))
+- **native:** billing history shows refunds: chips, refund rows, receipts ([AGL-4331](https://linear.app/aglyn/issue/AGL-4331))
+
+### Fixed
+
+- **domains:** a transfer in the registrar refuses is never charged ([AGL-4316](https://linear.app/aglyn/issue/AGL-4316))
+- **console:** the quota banner counts billable pages, so a site under its page limit is no longer told to upgrade ([AGL-4332](https://linear.app/aglyn/issue/AGL-4332))
+
 ## v1.54.0 — 2026-12-17
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.53.0...v1.54.0)

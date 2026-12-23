@@ -109,6 +109,8 @@ interface Recorded {
   alerts: DomainAlertKind[]
   charges: { amountCents: number; kind: string; attemptKey: string }[]
   refunds: string[]
+  captures: string[]
+  releases: string[]
   connects: string[]
   disconnects: string[]
 }
@@ -118,6 +120,9 @@ function effectsWith(
   options: {
     charge?: LifecycleEffects['charge']
     connect?: LifecycleEffects['connect']
+    capture?: LifecycleEffects['capture']
+    release?: LifecycleEffects['release']
+    transferCheck?: LifecycleEffects['transferCheck']
   } = {},
 ): { effects: LifecycleEffects; recorded: Recorded } {
   const recorded: Recorded = {
@@ -125,6 +130,8 @@ function effectsWith(
     alerts: [],
     charges: [],
     refunds: [],
+    captures: [],
+    releases: [],
     connects: [],
     disconnects: [],
   }
@@ -146,6 +153,15 @@ function effectsWith(
       recorded.refunds.push(invoiceId)
       return { ok: true, refundedCents: 1599 }
     },
+    async capture(hold) {
+      recorded.captures.push(hold.holdId)
+      return options.capture ? options.capture(hold) : { ok: true, paidCents: 1599 }
+    },
+    async release(hold) {
+      recorded.releases.push(hold.holdId)
+      return options.release ? options.release(hold) : 'released'
+    },
+    ...(options.transferCheck ? { transferCheck: options.transferCheck } : {}),
     async connect(request) {
       recorded.connects.push(request.domain)
       return options.connect ? options.connect(request) : { ok: 'connected' }
@@ -639,6 +655,167 @@ describe('transferring a name in (AGL-4040)', () => {
     expect(recorded.refunds).toEqual(['in_1'])
     expect(await readRegistration('testbakery.com')).toMatchObject({ status: 'refunded' })
     expect(recorded.emails.map((email) => email.kind)).toEqual(['transferInFailed'])
+  })
+
+  describe('a transfer is held on the card and captured only when the registrar takes it (AGL-4316)', () => {
+    let holds = 0
+    const holding: LifecycleEffects['charge'] = async (request) => {
+      holds += 1
+      return request.hold
+        ? { ok: true, invoiceId: `in_${holds}`, paidCents: 0, code: null, holdId: `pi_${holds}`, heldCents: 1599 }
+        : { ok: true, invoiceId: `in_${holds}`, paidCents: request.amountCents, code: null }
+    }
+    beforeEach(() => {
+      holds = 0
+    })
+
+    it('asks for a hold, and captures it once the registrar accepts the transfer', async () => {
+      const charge = jest.fn(holding)
+      const { effects, recorded } = effectsWith(transferDriver(), { charge })
+      expect((await start(effects)).ok).toBe('transferring')
+      expect(charge).toHaveBeenCalledWith(expect.objectContaining({ hold: true, kind: 'domain-transfer' }))
+      expect(recorded.captures).toEqual(['pi_1'])
+      expect(recorded.releases).toEqual([])
+      expect(recorded.refunds).toEqual([])
+      const held = await readRegistration('testbakery.com')
+      expect(held).toMatchObject({
+        status: 'transferring-in',
+        purchaseInvoiceId: 'in_1',
+        purchaseHold: { id: 'pi_1', state: 'captured', cents: 1599 },
+      })
+      expect(held?.history?.map((event) => event.event)).toEqual(
+        expect.arrayContaining(['card-held', 'transfer-requested', 'charged']),
+      )
+    })
+
+    it.each([['bad_request'], ['dnssec_enabled'], ['domain_already_owned']])(
+      'lets the hold go when the registrar refuses on submit (%s): nothing charged, nothing refunded',
+      async (code) => {
+        const { effects, recorded } = effectsWith(transferDriver({ transferIn: async () => no(code) }), {
+          charge: holding,
+        })
+        const outcome = await start(effects)
+        expect(outcome).toMatchObject({ ok: 'refused' })
+        expect(outcome.ok === 'refused' && outcome.error).toMatch(/Nothing was charged: the hold on your card was released\.$/)
+        expect(recorded.releases).toEqual(['pi_1'])
+        expect(recorded.captures).toEqual([])
+        expect(recorded.refunds).toEqual([])
+        expect(await readRegistration('testbakery.com')).toMatchObject({
+          status: 'refunded',
+          purchaseHold: { state: 'released' },
+        })
+        const failed = recorded.emails.find((email) => email.kind === 'transferInFailed')
+        expect(failed?.merge['domain.refund']).toMatch(/not charged.*hold has been released/)
+        expect(recorded.alerts).toEqual(['transferFailed'])
+      },
+    )
+
+    it('refunds instead when the hold turns out to be captured already', async () => {
+      const { effects, recorded } = effectsWith(transferDriver({ transferIn: async () => no('bad_request') }), {
+        charge: holding,
+        release: async () => 'captured',
+      })
+      expect(await start(effects)).toMatchObject({ ok: 'refused', code: 'transfer-refused' })
+      expect(recorded.refunds).toEqual(['in_1'])
+      expect(recorded.emails[0].merge['domain.refund']).toMatch(/We refunded/)
+    })
+
+    it('keeps the registration open and tells staff when the hold cannot be let go', async () => {
+      const { effects, recorded } = effectsWith(transferDriver({ transferIn: async () => no('bad_request') }), {
+        charge: holding,
+        release: async () => 'failed',
+      })
+      await start(effects)
+      expect(recorded.alerts).toEqual(['refundFailed'])
+      expect(recorded.emails).toEqual([])
+      expect(await readRegistration('testbakery.com')).toMatchObject({
+        status: 'charging',
+        purchaseHold: { state: 'held' },
+      })
+    })
+
+    it('keeps today’s refund for a transfer that fails after the registrar took it', async () => {
+      const driver = transferDriver()
+      const { effects, recorded } = effectsWith(driver, { charge: holding })
+      await start(effects)
+      driver.transferStatus.mockResolvedValue(no('not_found'))
+      driver.order.mockResolvedValue(yes({ orderId: 'transfer-1', status: 'failed', failure: 'incorrect-auth-code' }))
+      await runDomainsSweep(effects, { nowMs: T0, deadlineMs: Date.now() + 60_000 })
+      expect(recorded.releases).toEqual([])
+      expect(recorded.refunds).toEqual(['in_1'])
+      expect(await readRegistration('testbakery.com')).toMatchObject({ status: 'refunded' })
+    })
+
+    it('tells staff when Stripe will not capture, and the sweep captures it on the next pass', async () => {
+      const driver = transferDriver()
+      let captureOk = false
+      const { effects, recorded } = effectsWith(driver, {
+        charge: holding,
+        capture: async () => ({ ok: captureOk, paidCents: captureOk ? 1599 : 0 }),
+      })
+      expect((await start(effects)).ok).toBe('transferring')
+      expect(recorded.alerts).toEqual(['holdCaptureFailed'])
+      expect(await readRegistration('testbakery.com')).toMatchObject({ purchaseHold: { state: 'held' } })
+      captureOk = true
+      await runDomainsSweep(effects, { nowMs: T0, deadlineMs: Date.now() + 60_000 })
+      expect(recorded.captures).toEqual(['pi_1', 'pi_1'])
+      expect(await readRegistration('testbakery.com')).toMatchObject({
+        status: 'transferring-in',
+        purchaseHold: { state: 'captured' },
+      })
+    })
+
+    it('leaves a lost answer held, and the sweep captures once the registrar shows the transfer', async () => {
+      const driver = transferDriver({ transferIn: async () => no('timeout', true) })
+      driver.transferStatus.mockResolvedValue(no('http_503', true))
+      const { effects, recorded } = effectsWith(driver, { charge: holding })
+      expect((await start(effects)).ok).toBe('transferring')
+      expect(recorded.captures).toEqual([])
+      driver.transferStatus.mockResolvedValue(yes({ status: 'pending', state: 'pending_transfer' }))
+      await runDomainsSweep(effects, { nowMs: T0, deadlineMs: Date.now() + 60_000 })
+      expect(recorded.captures).toEqual(['pi_1'])
+    })
+
+    it('lets a lost answer’s hold go when the registrar then says the transfer failed', async () => {
+      const driver = transferDriver({ transferIn: async () => no('timeout', true) })
+      driver.transferStatus.mockResolvedValue(no('http_503', true))
+      const { effects, recorded } = effectsWith(driver, { charge: holding })
+      await start(effects)
+      driver.transferStatus.mockResolvedValue(yes({ status: 'failed', state: 'rejected' }))
+      await runDomainsSweep(effects, { nowMs: T0, deadlineMs: Date.now() + 60_000 })
+      expect(recorded.releases).toEqual(['pi_1'])
+      expect(recorded.refunds).toEqual([])
+      expect(await readRegistration('testbakery.com')).toMatchObject({ status: 'refunded' })
+    })
+  })
+
+  describe('what the registry shows is refused before any charge (AGL-4316)', () => {
+    it.each([
+      [{ ok: 'no', code: 'dnssec' } as const, 'dnssec', /DNSSEC is turned on/],
+      [{ ok: 'no', code: 'locked' } as const, 'locked', /still locked at your current registrar/],
+      [{ ok: 'no', code: 'too-new', days: 12 } as const, 'too-new', /last 60 days.*in 12 days\.$/],
+    ])('refuses %j with the failure path’s own sentence', async (preflight, code, sentence) => {
+      const driver = transferDriver()
+      const { effects, recorded } = effectsWith(driver, { transferCheck: async () => preflight })
+      const outcome = await start(effects)
+      expect(outcome).toMatchObject({ ok: 'refused', status: 409, code })
+      expect(outcome.ok === 'refused' && outcome.error).toMatch(sentence)
+      expect(recorded.charges).toEqual([])
+      expect(driver.transferIn).not.toHaveBeenCalled()
+      expect(await readRegistration('testbakery.com')).toBeNull()
+    })
+
+    it('says it on the quote too, before a transfer code is asked for', async () => {
+      const quote = await transferInQuote(transferDriver(), 'testbakery.com', async () => ({ ok: 'no', code: 'locked' }))
+      expect(quote).toEqual({ ok: 'no', code: 'locked' })
+    })
+
+    it('goes ahead when the check itself fails', async () => {
+      const quote = await transferInQuote(transferDriver(), 'testbakery.com', async () => {
+        throw new Error('rdap down')
+      })
+      expect(quote).toMatchObject({ ok: 'yes' })
+    })
   })
 
   it('follows a transfer behind a lost answer instead of refunding it', async () => {

@@ -76,6 +76,11 @@ show it, for example:
 The list shows the options and add-ons of the products you picked, so pick
 the products first.
 
+Once **Show** is set, **And only** adds a second condition, and the piece
+shows only when both hold. A neck logo, for example, can show when *Design*
+is *Nova* or *Surge* **and** *Front number* is *No*, because a front number
+takes its place.
+
 ### Artwork for each colorway
 
 When one product comes in several designs or colorways, each with its own
@@ -88,6 +93,56 @@ colorway, so lay your artwork out the same way.
 
 A template holds up to 100 artwork files, enough for a dozen colorways of a
 jersey's front, back and two sleeves.
+
+### Zones that move with the design
+
+When a logo or number prints in a different spot on some designs, set the
+zone's **Its spot** to **Moves with** the option (say *Design*). Then pick a
+choice under **Placing it for** and drag the zone where it prints on that
+design. Do the same for each design that differs. A choice you don't place
+uses the zone's own spot, the one it has with **Its own spot** picked.
+
+### A zone that repeats another's words
+
+A jersey's front number usually repeats the number on the back. Add a
+**Number** zone on the front and set **Its words** to **The same as
+"Number"**. It prints the same number, font and colors, and the shopper isn't
+asked for it twice. Combine it with **Show** (say, when *Front number* is
+*Yes*) to make it optional.
+
+### Lettering
+
+On a text or number zone:
+
+- **Print in capitals** prints names in capitals however the shopper types
+  them.
+- **Letter size (%)** is how tall the letters are, as a share of the zone's
+  height. 100% fits most fonts.
+
+Words too wide for their zone are first narrowed, down to the share set
+under **Narrow words to** on the **Settings** tab (78% unless you change it),
+then made smaller. The letters are centered on how they're drawn, so a font
+with tall capitals or drips still sits in the middle of its zone. The
+preview, the order picture and the print file all fit and center the words
+the same way.
+
+On the **Settings** tab, **Fonts** lists the fonts your zones offer:
+
+- **Shoppers read** is the name shoppers see for the font, such as *Race*
+  for a font named *BYD Name Font - Race New*.
+- **Words size** and **Numbers size** make a font that draws small at the
+  same size fill the zone like the others, for example 132%.
+- **Never narrow it** for a script font that looks wrong narrowed: it only
+  gets smaller.
+
+Fonts come from your site's theme. Upload your own fonts to the theme first,
+then name them here as the theme does.
+
+### Logo files
+
+On a **Logos** zone, turn on **Take SVG files only** when you print logos
+as vectors. Shoppers can then only pick SVG files, and they're told when an
+SVG holds only a picture inside it rather than real shapes.
 
 ### Colors
 

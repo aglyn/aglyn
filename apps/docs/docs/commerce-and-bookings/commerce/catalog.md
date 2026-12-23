@@ -142,6 +142,12 @@ product's options:
 - The price under the name is the size's price plus the add-ons picked, and a
   **Total** line multiplies it by the quantity as the customer chooses.
 
+To have a choice already picked when the page opens, turn on **Picked to
+start** beside it in **Add-ons**. Use it for the answer most customers give,
+like "Print my name on the back": it starts ticked, and the customer can untick
+it. A group that takes one choice can have one picked to start, so turning it on
+for one choice turns it off for the others. Write-ins can't be picked to start.
+
 The cart and checkout price the add-ons again from the product, and the order,
 the receipt and your order emails name them after the size, like
 “10x20 / Aluminum frame, Back wall”. The same canopy with other add-ons is its
@@ -182,11 +188,17 @@ Three settings on the **Choices** element change how the cards look:
   or **Show the whole picture** on a light tint, for things like a whole
   jersey or a sign.
 - **Show prices on cards**: turn it off when every choice costs the same and
-  the price shows elsewhere on the page.
+  the price shows elsewhere on the page. A choice that costs more still says
+  how much.
 - **Group by first word**: for choices named like *Nova Black Out* and
   *Strike Sapphire*. A button for each first word (*Nova*, *Strike*) sits
   over the cards of the one picked, and each card is named by the rest
   (*Black Out*). The order still reads the whole name.
+
+To place one step on its own, type its name in **Only this step**, and add one
+**Choices** element per step. A step that goes with an earlier choice, such as
+a youth size with a *Youth* fit, shows once that choice is picked, even when the
+choice is in another **Choices** element.
 
 Picture cards change only how the choices look. The cart and checkout price
 them the same way, and **Add to cart** and **Buy now** work as before.

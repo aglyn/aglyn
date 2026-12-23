@@ -44,7 +44,7 @@
 //
 // ## The second thing it watches: stores nobody classified
 //
-// The weekly export covers **Firestore only**. The Cloud Storage buckets —
+// The daily export covers **Firestore only**. The Cloud Storage buckets —
 // customer media, `adminAudit-archive/`, plugin bundles — are copied by
 // nothing, in-project or out (AGL-2422). That is a fact about today, and the
 // way it stays visible is `PRODUCTION_DATA_STORES` below: every bucket in the
@@ -55,8 +55,7 @@
 // cannot rot into fiction the way a comment does.
 
 /**
- * Weekly cadence (Mondays 05:00 UTC, `scheduled-crons.yml`) plus one day of
- * slack.
+ * Daily cadence (05:00 UTC, `consoleFirestoreExport`) plus one day of slack.
  *
  * MIRRORS `MAX_EXPORT_AGE_DAYS` in `libs/aglyn/src/lib/app-utils/health-report.ts`
  * — the same budget the public health endpoint applies to the in-project
@@ -65,7 +64,7 @@
  * two constants is asserted in `backup-copies.test.mjs` rather than trusted:
  * one of them moving alone is exactly the drift nobody would notice.
  */
-export const MAX_EXPORT_AGE_DAYS = 8
+export const MAX_EXPORT_AGE_DAYS = 2
 
 /**
  * How far the object mirror may lag its source before that is a finding
@@ -138,7 +137,7 @@ export const PRODUCTION_DATA_STORES = [
   },
   {
     bucket: '{projectId}-firestore-exports',
-    holds: 'Weekly Firestore exportDocuments snapshots (90-day lifecycle)',
+    holds: 'Daily Firestore exportDocuments snapshots (90-day lifecycle)',
     copiedBy: 'is-the-copy',
     why: 'AGL-1843. This IS the independent Firestore copy. It still lives in the production project — which was the whole of AGL-1882 — but no longer only there: since 2026-08-20 transferJobs/17979469555460199434 copies it nightly to gs://aglyn-dr-firestore-exports in the aglyn-dr project, which is what OFFSITE_BACKUP_BUCKET now names. Losing aglyn-main no longer takes every copy of the database with it.',
   },
@@ -395,7 +394,7 @@ export function assessBackupCopies({
         title: `Off-project copy in gs://${copy.bucket} is stale`,
         detail:
           `Newest completed export is ${age === null ? 'of unreadable age' : `${age} days old`}` +
-          `, past the ${MAX_EXPORT_AGE_DAYS}-day budget (weekly cadence + a day of slack). ` +
+          `, past the ${MAX_EXPORT_AGE_DAYS}-day budget (daily cadence + a day of slack). ` +
           'A copy that stopped being written is not a second restore point.',
       })
     }

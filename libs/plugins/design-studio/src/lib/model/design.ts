@@ -16,7 +16,9 @@
  */
 
 import {
-  showsFor,
+  fontLabel,
+  resolveZone,
+  showsForBoth,
   visibleViews,
   type DesignChoices,
   type DesignTemplateData,
@@ -58,6 +60,23 @@ export interface DesignData {
   logoRights: boolean
   /** The shopper's own name for it, in My designs. */
   title?: string
+  /**
+   * How each zone's words sat in the shopper's own browser, with the fonts
+   * loaded (AGL-4333): the print file prints them the same way.
+   */
+  layouts?: Record<string, SavedLetterLayout>
+}
+
+/** A zone's words as laid out, each length a share of the zone's height (AGL-4333). */
+export interface SavedLetterLayout {
+  /** The words it was laid out for, as printed; a layout for other words is not used. */
+  text: string
+  size: number
+  squeeze: number
+  dx: number
+  dy: number
+  /** `dy` is from the baseline, else from the line box's middle. */
+  baseline: boolean
 }
 
 const HEX = /^#[0-9a-fA-F]{6}$/
@@ -110,6 +129,24 @@ export function cleanDesign(value: unknown, template: DesignTemplateData): Desig
     if (Object.keys(next).length) values[zone.id] = next
   }
   const title = text(raw['title'], 80)
+  const layouts: Record<string, SavedLetterLayout> = {}
+  const rawLayouts = raw['layouts'] && typeof raw['layouts'] === 'object' ? (raw['layouts'] as Record<string, unknown>) : {}
+  const lettered = new Set(template.zones.filter((zone) => zone.kind === 'text' || zone.kind === 'number').map((zone) => zone.id))
+  const finite = (entry: unknown, min: number, max: number) => typeof entry === 'number' && Number.isFinite(entry) && entry >= min && entry <= max
+  for (const [zoneId, entry] of Object.entries(rawLayouts)) {
+    if (!lettered.has(zoneId) || !entry || typeof entry !== 'object') continue
+    const laid = entry as Record<string, unknown>
+    if (finite(laid['size'], 0.01, 4) && finite(laid['squeeze'], 0.1, 1) && finite(laid['dx'], -10, 10) && finite(laid['dy'], -10, 10)) {
+      layouts[zoneId] = {
+        text: typeof laid['text'] === 'string' ? laid['text'].slice(0, 60) : '',
+        size: laid['size'] as number,
+        squeeze: laid['squeeze'] as number,
+        dx: laid['dx'] as number,
+        dy: laid['dy'] as number,
+        baseline: laid['baseline'] === true,
+      }
+    }
+  }
   return {
     templateId: text(raw['templateId'], 128),
     productId: text(raw['productId'], 128),
@@ -117,6 +154,7 @@ export function cleanDesign(value: unknown, template: DesignTemplateData): Desig
     values,
     logoRights: raw['logoRights'] === true,
     ...(title ? { title } : {}),
+    ...(Object.keys(layouts).length ? { layouts } : {}),
   }
 }
 
@@ -140,7 +178,14 @@ export function zoneLettering(zone: DesignZone, value: DesignZoneValue | undefin
 /** The zones that count for the shopper's choices: on a view they see, and shown themselves. */
 export function liveZones(template: DesignTemplateData, choices: DesignChoices): DesignZone[] {
   const views = new Set(visibleViews(template, choices).map((view) => view.id))
-  return template.zones.filter((zone) => views.has(zone.viewId) && showsFor(zone.showWhen, choices))
+  return template.zones
+    .filter((zone) => views.has(zone.viewId) && showsForBoth(zone, choices))
+    .map((zone) => resolveZone(template, zone, choices))
+}
+
+/** What a zone shows: its own value, or for a mirror the value of the zone it repeats (AGL-4333). */
+export function zoneValue(design: DesignData, zone: Pick<DesignZone, 'id' | 'mirrorOf'>): DesignZoneValue | undefined {
+  return design.values[zone.mirrorOf ?? zone.id]
 }
 
 const filled = (zone: DesignZone, value: DesignZoneValue | undefined): boolean => {
@@ -159,6 +204,7 @@ export function designProblems(template: DesignTemplateData, design: DesignData)
   const problems: string[] = []
   const zones = liveZones(template, design.choices)
   for (const zone of zones) {
+    if (zone.mirrorOf) continue
     if (zone.required && !filled(zone, design.values[zone.id])) {
       problems.push(
         zone.kind === 'logo' || zone.kind === 'image'
@@ -188,16 +234,18 @@ const colorName = (template: DesignTemplateData, zone: DesignZone, hex: string):
 export function designSummary(template: DesignTemplateData, design: DesignData): string[] {
   const lines: string[] = []
   for (const zone of liveZones(template, design.choices)) {
+    // A mirror repeats a zone already listed.
+    if (zone.mirrorOf) continue
     const value = design.values[zone.id]
     if (!filled(zone, value) || !value) continue
     if (zone.kind === 'text' || zone.kind === 'number') {
       const drawn = zoneLettering(zone, value)
       const extras = [
-        drawn.font,
+        drawn.font ? fontLabel(template, drawn.font) : '',
         value.color || zone.defaultColor ? colorName(template, zone, drawn.color) : '',
         drawn.outline ? `${colorName(template, zone, drawn.outline)} outline` : '',
       ].filter(Boolean)
-      lines.push(`${zone.label}: ${value.text}${extras.length ? ` (${extras.join(', ')})` : ''}`)
+      lines.push(`${zone.label}: ${zone.capitals ? value.text?.toUpperCase() : value.text}${extras.length ? ` (${extras.join(', ')})` : ''}`)
     } else if (zone.kind === 'color') {
       lines.push(`${zone.label}: ${colorName(template, zone, value.color as string)}`)
     } else {

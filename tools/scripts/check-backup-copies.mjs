@@ -241,12 +241,20 @@ for (const target of copyTargets) {
         '?fields=name,projectNumber,location',
       `reading gs://${target.bucket} (from ${target.source})`,
     )
-    const listed = await getJson(
-      `https://storage.googleapis.com/storage/v1/b/${encoded}/o` +
-        '?matchGlob=**.overall_export_metadata&fields=items(name,timeCreated)&maxResults=1000',
-      `listing completed exports in gs://${target.bucket}`,
-    )
-    markers = listed.items ?? []
+    // Every page: GCS pages by objects scanned, not matched, and names sort by
+    // date, so an unread page hides the newest export (AGL-4338).
+    markers = []
+    let pageToken = null
+    do {
+      const listed = await getJson(
+        `https://storage.googleapis.com/storage/v1/b/${encoded}/o` +
+          '?matchGlob=**.overall_export_metadata&fields=items(name,timeCreated),nextPageToken&maxResults=1000' +
+          (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''),
+        `listing completed exports in gs://${target.bucket}`,
+      )
+      markers.push(...(listed.items ?? []))
+      pageToken = listed.nextPageToken ?? null
+    } while (pageToken)
   } catch (error) {
     cannotCheck([
       `Cannot check: ${error.message}`,

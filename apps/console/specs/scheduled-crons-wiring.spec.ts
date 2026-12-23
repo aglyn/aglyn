@@ -156,14 +156,15 @@ describe('scheduled-crons.yml wiring', () => {
   it('parses the workflow at all', () => {
     // A regex that silently matched nothing would make every assertion
     // below vacuously true — the exact shape this file exists to catch.
-    // Five schedules remain here — the five weeklies. The DAILY entries
+    // Four schedules remain here — the four weeklies. The DAILY entries
     // moved to Cloud Scheduler after GitHub dropped a whole day of them, the
-    // hourly usage-email sweep followed (AGL-3439), and the CRM digest and the
-    // weekly summary followed when they became hourly, per person (AGL-4308);
+    // hourly usage-email sweep followed (AGL-3439), the CRM digest and the
+    // weekly summary followed when they became hourly, per person (AGL-4308),
+    // and the Firestore export when it became daily (AGL-4339);
     // the `workflow_dispatch` list still carries them all, which is why its
     // floor is higher.
-    expect(scheduled.length).toBeGreaterThanOrEqual(5)
-    expect(caseArms.size).toBeGreaterThanOrEqual(5)
+    expect(scheduled.length).toBeGreaterThanOrEqual(4)
+    expect(caseArms.size).toBeGreaterThanOrEqual(4)
     expect(dispatchOptions.size).toBeGreaterThanOrEqual(10)
     // And every route parsed out of a `case` arm is a ROUTE, not a shell
     // word that still has its quoting on. A leftover quote makes the arm

@@ -20,7 +20,9 @@ import Box from '@mui/material/Box'
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { DESIGNS_COLLECTION, STORAGE_PLUGIN_ID, TEMPLATES_COLLECTION } from '../constants/bundle-common'
 import { artworkWarning, svgArtworkReport } from '../model/artwork'
-import { cleanDesign, designFileIds, designProblems, designSummary, type DesignData, type DesignZoneValue } from '../model/design'
+import { cleanDesign, designFileIds, designProblems, designSummary, liveZones, zoneLettering, zoneValue, type DesignData, type DesignZoneValue } from '../model/design'
+import { designLayouts } from '../model/print-file'
+import { loadFonts, measureLetters } from './measure'
 import { cleanDesignTemplate, templateForProduct, visibleViews, type DesignTemplateData } from '../model/template'
 import {
   storefrontProductService,
@@ -274,6 +276,7 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
       if (sample) return 'Files are added on your live site, not in the editor.'
       const zone = template?.zones.find((entry) => entry.id === zoneId)
       if (!storage || !zone || !view) return 'This can’t take a file right now.'
+      if (zone.svgOnly && file.type !== 'image/svg+xml' && !/\.svg$/i.test(file.name)) return 'This spot takes SVG files only. Ask your designer for an SVG of the logo.'
       const record = await ensureRecord()
       if ('error' in record) return record.error
       const sent = await storage.upload(record.id, file)
@@ -326,7 +329,12 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
         const sent = await storage.upload(record.id, Object.assign(picture, { name: 'preview.png' }) as Blob & { name: string })
         if (sent.ok) previewFileId = sent.file.id
       }
-      const clean = record.design
+      // How the words sit with the fonts loaded here, so the print file prints them the same way (AGL-4333).
+      await loadFonts(liveZones(template, record.design.choices).map((zone) => zoneLettering(zone, zoneValue(record.design, zone)).font))
+      const layouts = designLayouts(template, record.design, measureLetters)
+      const clean: DesignData = { ...record.design }
+      delete clean.layouts
+      if (Object.keys(layouts).length) clean.layouts = layouts
       const answer = await storage.update(record.id, {
         data: clean as unknown as Record<string, unknown>,
         line: {

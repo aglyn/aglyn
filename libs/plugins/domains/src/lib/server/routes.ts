@@ -61,6 +61,7 @@ import {
   siteServingDomain,
   startTransferIn,
   transferInQuote,
+  transferPreflightSentence,
 } from './lifecycle'
 import { platformEffects } from './platform-effects'
 import { readPublicRecord } from './public-record'
@@ -363,8 +364,14 @@ export async function transferInQuoteRoute(request: Request): Promise<Response> 
   if (existing && (HOLDING_STATUSES.includes(existing.status) || existing.status === 'expired')) {
     return domainsError(409, ALREADY_HERE, { code: 'already-here' })
   }
-  const quote = await transferInQuote(platformEffects().driver, domain)
+  const effects = platformEffects()
+  const quote = await transferInQuote(effects.driver, domain, effects.transferCheck)
   if (quote.ok === 'no') {
+    // What the registry shows the registrar would refuse, said before the
+    // owner enters a code or is charged (AGL-4316).
+    if (quote.code === 'dnssec' || quote.code === 'locked' || quote.code === 'too-new') {
+      return domainsError(409, transferPreflightSentence(quote), { code: quote.code })
+    }
     const copy = {
       'already-here': ALREADY_HERE,
       'not-offered': 'That name can’t be moved here. Only the endings we sell can be transferred in.',

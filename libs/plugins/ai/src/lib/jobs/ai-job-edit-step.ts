@@ -47,6 +47,7 @@ import {
   AI_EDIT_REFUSED_COPY,
   AI_EDIT_SEO_LEFT_OUT,
   AI_EDIT_STALE_COPY,
+  AI_EDIT_TOO_BIG_COPY,
   AI_EDIT_TOO_LARGE_COPY,
   AI_EDIT_VERSION_GONE_COPY,
   aiEditJobOutline,
@@ -66,6 +67,7 @@ import {
   type AssistEditTarget,
 } from '../model/assist-edit'
 import { AI_STEP_TIERS } from '../providers/catalog'
+import { aiStoppedAtCeiling } from '../providers/contract'
 import { AI_ROUTING_TABLE, aiModelForStep } from '../providers/routing'
 import {
   runValidatedGeneration,
@@ -863,7 +865,12 @@ export function createAiJobEditStep(deps: AiJobEditStepDeps = {}): AiJobStepRunn
       })
       proposal = salvaged.status === 'ok' ? salvaged.value : null
     }
-    if (!proposal) return { ...spent, failure: AI_EDIT_NOTHING_COPY }
+    if (!proposal) {
+      // An answer cut off at its ceiling was too big, not unclear: telling the
+      // member to reword it sends them back with the same size of request.
+      const cutOff = aiStoppedAtCeiling(generation.stopReason)
+      return { ...spent, failure: cutOff ? AI_EDIT_TOO_BIG_COPY : AI_EDIT_NOTHING_COPY }
+    }
 
     const seo = read.kind === 'screen' && !read.served
     const kept = aiEditJobOps(proposal.ops, { seo })

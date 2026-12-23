@@ -117,7 +117,10 @@ export function useProductPageState(input: ProductPageStateInput) {
     )
     const [quantity, setQuantity] = useState(1)
     /** The add-ons picked (AGL-4100), ids only. */
-    const [addOns, setAddOns] = useState<CommerceModel.ModifierSelection[]>([])
+    // The choices marked "Picked to start" are picked when the page opens (AGL-4335).
+    const [addOns, setAddOns] = useState<CommerceModel.ModifierSelection[]>(() =>
+      CommerceModel.startingModifierPicks(seededProduct?.modifierGroups as CommerceModel.ProductModifierGroup[] | undefined),
+    )
     /** Each press of the summary bar's mockup button (cards): opens the request form. */
     const [mockupSignal, setMockupSignal] = useState(0)
     /** Why the cart refused the line, when it did. */
@@ -273,7 +276,9 @@ export function useProductPageState(input: ProductPageStateInput) {
               items: [{ item_id: product.id, item_name: product.name }],
             })
             setSelections(initialSelections(product))
-            setAddOns([])
+            setAddOns(
+              CommerceModel.startingModifierPicks(product.modifierGroups as CommerceModel.ProductModifierGroup[] | undefined),
+            )
           }
         })
         .catch(() => {
