@@ -9,6 +9,14 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.58.0 — 2026-12-23
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/4b95e5db9...v1.58.0)
+
+### Added
+
+- **backups:** the portable Firestore export runs daily ([AGL-4339](https://linear.app/aglyn/issue/AGL-4339))
+
 ## v1.57.2 — 2026-12-23
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/6c559ba48...v1.57.2)
