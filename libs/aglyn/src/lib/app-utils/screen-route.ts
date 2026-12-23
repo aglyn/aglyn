@@ -16,7 +16,7 @@
  */
 
 import { HOST_ERROR_SCREEN_SLOTS, type ScreenUid } from '../foundation'
-import { collectionListUrl } from './collection-entries'
+import { collectionListUrl } from './collection-list-url'
 import { SCREEN_KIND_EMAIL } from './screen-kind'
 import { SCREEN_ROOT_PATH } from './screen-slug'
 import {

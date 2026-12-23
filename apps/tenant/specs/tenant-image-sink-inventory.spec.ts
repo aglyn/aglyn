@@ -238,9 +238,9 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     why: 'The legacy collection renderer, split out of catch-all-client so its markdown parser is not on every page (AGL-2706): the entry cover and the markdown body images, both through resolveMediaSrc, exactly as they were. The body image is additionally scheme-checked at parse time by markdown-lite\'s safeImageUrl (AGL-1713); the cover is not.',
   },
   'apps/tenant/app/[host]/[scheme]/[[...slug]]/page.tsx': {
-    markers: 14,
+    markers: 15,
     guard: 'raw',
-    why: 'og:image/twitter:image and Article.image go through resolveSocialImage → absoluteMediaSrc. The author page adds three more of the same (AGL-2518/AGL-2689): the ProfilePage.mainEntity portrait through absoluteMediaSrc, and the head\'s own two sources — an author-supplied share card and the portrait it falls back to — through resolveSocialImage, all from an author record the customer wrote. The Product JSON-LD emits seededProduct.mediaUrls with no resolver at all, and a crawler fetches it with no browser and no CSP, so no img-src can ever cover it. The fourteenth marker is the sign-in visibility <style> (AGL-4231): SIGN_IN_VISIBILITY_STYLE, a constant in libs/aglyn/src/lib/app-utils/sign-in-visibility.ts built only from our own attribute names, so no author text and no image reaches it.',
+    why: 'og:image/twitter:image and Article.image go through resolveSocialImage → absoluteMediaSrc. The fifteenth marker is an entry\'s own share image (AGL-4292), the first source of the same resolveSocialImage call its cover already goes through. The author page adds three more of the same (AGL-2518/AGL-2689): the ProfilePage.mainEntity portrait through absoluteMediaSrc, and the head\'s own two sources — an author-supplied share card and the portrait it falls back to — through resolveSocialImage, all from an author record the customer wrote. The Product JSON-LD emits seededProduct.mediaUrls with no resolver at all, and a crawler fetches it with no browser and no CSP, so no img-src can ever cover it. The fourteenth marker is the sign-in visibility <style> (AGL-4231): SIGN_IN_VISIBILITY_STYLE, a constant in libs/aglyn/src/lib/app-utils/sign-in-visibility.ts built only from our own attribute names, so no author text and no image reaches it.',
   },
   'apps/tenant/app/[host]/admin-bar/admin-bar.tsx': {
     markers: 2,
@@ -521,6 +521,11 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     markers: 1,
     guard: 'raw',
     why: "An author profile's avatar, read out of the raw document with only a length bound applied, and emitted into Article.author JSON-LD. Out of band, so no browser policy sees it.",
+  },
+  'libs/aglyn/src/lib/app-utils/collection-event-json-ld.ts': {
+    markers: 1,
+    guard: 'projection',
+    why: "An event entry's `Event.image` (AGL-4292): the caller passes absolute URLs it already resolved, and the one caller, buildJsonLd in apps/tenant/app/[host]/[scheme]/[[...slug]]/page.tsx, passes the entry cover through resolveSocialImage, the resolver Article.image uses. Emitted into JSON-LD. Out of band, so no browser policy sees it.",
   },
   'libs/aglyn/src/lib/app-utils/site-entity-json-ld.ts': {
     markers: 1,
@@ -933,9 +938,9 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     why: "The collection cover background-image, https-or-relative since 8ebf69f9c. It rides props.sx composed by us from a stored field, NOT node.sx, so the leaf scrub does not reach it and this guard is load-bearing. An entry with a featured video (AGL-2956) hands the same stored cover to a Video node as its `poster` instead, and only when that same https-or-relative rule passes; `video.tsx` resolves it through `videoPosterSrc`. The handoff is an object-literal prop, so no marker counts it.",
   },
   'libs/tenant/runtime/src/lib/compose-collection-page.ts': {
-    markers: 2,
+    markers: 3,
     guard: 'projection',
-    why: "Composes the entry's coverImage into the screen SEO that page.tsx then hands to resolveSocialImage. Nothing is fetched here.",
+    why: "Composes the entry's shareImage (AGL-4292) or else its coverImage into the screen SEO that page.tsx then hands to resolveSocialImage. Nothing is fetched here.",
   },
   'libs/tenant/runtime/src/lib/author-page-nodes.ts': {
     markers: 1,

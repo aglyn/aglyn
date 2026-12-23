@@ -30,6 +30,8 @@ import {
   utmTouchField,
   whenUtmTouchConsentSettles,
 } from '@aglyn/aglyn/app-utils/utm-touch'
+import { resolvePaletteVars } from '@aglyn/aglyn/app-utils/palette-sx'
+import { useTheme } from '@mui/material/styles'
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import type { SiteRuntimeProps } from '@aglyn/aglyn'
 import * as MarketingModel from '../model'
@@ -733,6 +735,7 @@ function AnnouncementBar(props: {
   hostId?: string
 }) {
   const { bar, hostId } = props
+  const palette = useTheme().palette as unknown as Record<string, unknown>
   const storageKey = `aglyn-abar-${bar.contentHash}`
   const [hidden, setHidden] = useState(true)
   const barRef = useRef<HTMLDivElement>(null)
@@ -779,8 +782,10 @@ function AnnouncementBar(props: {
     fontSize: 14,
     fontFamily: 'system-ui, sans-serif',
     textAlign: 'center',
-    color: bar.textColor || '#fff',
-    backgroundColor: bar.backgroundColor || '#111827',
+    // A theme colour (AGL-4292) paints the site theme's value, light or dark,
+    // falling back to the colour stored beside it.
+    color: resolvePaletteVars(bar.textColor || '#fff', palette),
+    backgroundColor: resolvePaletteVars(bar.backgroundColor || '#111827', palette),
   }
   const text = bar.href ? (
     <a

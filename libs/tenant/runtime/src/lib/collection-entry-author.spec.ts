@@ -168,6 +168,8 @@ const publishedEntry = (extra: Record<string, unknown>) => ({
   categoryId: 'guides',
   category: 'Guides',
   tags: ['nextjs'],
+  // An event collection's entry carries its event (AGL-4292).
+  event: { startDate: '2026-03-14', venueName: 'Riverside Arena' },
   ...extra,
 })
 

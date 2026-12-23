@@ -67,6 +67,26 @@ export const CONTENT_SCHEMA_TYPES = [
     description:
       'A changelog note, a how-to, release notes — writing about how the product works.',
   },
+  /*
+    Event collections (AGL-4292). Not an Article at all: an entry of one is a
+    race, a show or a class, and picking either of these gives every entry the
+    event fields (dates, venue, prices, registration) in the console and makes
+    its page publish an `Event` node built from them
+    (`collection-event.ts`). `SportsEvent` is also what an `Event` collection
+    publishes on a site whose business is a sports one.
+  */
+  {
+    value: 'Event',
+    label: 'Event',
+    description:
+      'A schedule of events — shows, classes, meetups. Entries get dates, a venue, prices and a registration link.',
+  },
+  {
+    value: 'SportsEvent',
+    label: 'Sports event',
+    description:
+      'A schedule of races, games or tournaments. Entries get dates, a venue, prices and a registration link.',
+  },
 ] as const
 
 export type ContentSchemaType = (typeof CONTENT_SCHEMA_TYPES)[number]['value']
