@@ -50,6 +50,7 @@ import {
   useSeedEdits,
 } from '@aglyn/tenant-feature-instance/hooks/use-seed-edits'
 import { useCurrencySetup } from './use-currency-setup'
+import { useTypedNumberText } from './use-typed-number-text'
 
 export interface ShippingSettingsCardProps {
   hostId: string
@@ -100,6 +101,8 @@ function zoneCountryLabel(code: string): string {
  */
 export function ShippingSettingsCard(props: ShippingSettingsCardProps) {
   const { hostId } = props
+  // What was typed in the dollar boxes, so `4.` keeps its dot (AGL-4311).
+  const typedNumbers = useTypedNumberText()
   const firestore = useFirestore()
   const { enqueueSnackbar } = useSnackbar()
   const {
@@ -305,6 +308,11 @@ export function ShippingSettingsCard(props: ShippingSettingsCardProps) {
     cents == null ? '' : String(cents / 100)
   const cents = (raw: string) =>
     raw.trim() === '' ? undefined : Math.round(Number(raw) * 100)
+  const tierCents = (raw: string) => Math.round((Number(raw) || 0) * 100)
+  const tierUpTo = (kind: CommerceModel.ShippingRate['kind'], raw: string) => {
+    const value = Number(raw) || 0
+    return kind === 'weight_tiers' ? Math.round(value) : Math.round(value * 100)
+  }
 
   // A press while Save is held is kept, and saves once confirmed (AGL-4047).
   const held = useHeldSave(handleSave, {
@@ -466,10 +474,11 @@ export function ShippingSettingsCard(props: ShippingSettingsCardProps) {
               <Stack direction="row" spacing={1}>
                 <TextField
                   label="Price ($)"
-                  value={usd(rate.amountCents)}
-                  onChange={(event) =>
+                  value={typedNumbers.show(`amount-${index}`, rate.amountCents, cents, usd)}
+                  onChange={(event) => {
+                    typedNumbers.type(`amount-${index}`, event.target.value)
                     updateRate(index, { amountCents: cents(event.target.value) })
-                  }
+                  }}
                   size="small"
                   sx={{ width: 120 }}
                   slotProps={{ htmlInput: { inputMode: 'decimal' } }}
@@ -477,12 +486,13 @@ export function ShippingSettingsCard(props: ShippingSettingsCardProps) {
                 {rate.kind === 'free_over' ? (
                   <TextField
                     label="Free at subtotal ($)"
-                    value={usd(rate.freeOverCents)}
-                    onChange={(event) =>
+                    value={typedNumbers.show(`free-over-${index}`, rate.freeOverCents, cents, usd)}
+                    onChange={(event) => {
+                      typedNumbers.type(`free-over-${index}`, event.target.value)
                       updateRate(index, {
                         freeOverCents: cents(event.target.value),
                       })
-                    }
+                    }}
                     size="small"
                     sx={{ width: 160 }}
                     slotProps={{ htmlInput: { inputMode: 'decimal' } }}
@@ -509,20 +519,18 @@ export function ShippingSettingsCard(props: ShippingSettingsCardProps) {
                           ? 'Up to (g)'
                           : 'Up to subtotal ($)'
                       }
-                      value={
-                        rate.kind === 'weight_tiers'
-                          ? tier.upTo
-                          : tier.upTo / 100
-                      }
+                      value={typedNumbers.show(
+                        `tier-up-to-${index}-${tierIndex}`,
+                        tier.upTo,
+                        (text) => tierUpTo(rate.kind, text),
+                        (upTo) => String(rate.kind === 'weight_tiers' ? upTo : upTo / 100),
+                      )}
                       onChange={(event) => {
+                        typedNumbers.type(`tier-up-to-${index}-${tierIndex}`, event.target.value)
                         const tiers = [...(rate.tiers ?? [])]
-                        const value = Number(event.target.value) || 0
                         tiers[tierIndex] = {
                           ...tier,
-                          upTo:
-                            rate.kind === 'weight_tiers'
-                              ? Math.round(value)
-                              : Math.round(value * 100),
+                          upTo: tierUpTo(rate.kind, event.target.value),
                         }
                         updateRate(index, { tiers })
                       }}
@@ -532,14 +540,18 @@ export function ShippingSettingsCard(props: ShippingSettingsCardProps) {
                     />
                     <TextField
                       label="Price ($)"
-                      value={tier.amountCents / 100}
+                      value={typedNumbers.show(
+                        `tier-price-${index}-${tierIndex}`,
+                        tier.amountCents,
+                        tierCents,
+                        (amountCents) => String(amountCents / 100),
+                      )}
                       onChange={(event) => {
+                        typedNumbers.type(`tier-price-${index}-${tierIndex}`, event.target.value)
                         const tiers = [...(rate.tiers ?? [])]
                         tiers[tierIndex] = {
                           ...tier,
-                          amountCents: Math.round(
-                            (Number(event.target.value) || 0) * 100,
-                          ),
+                          amountCents: tierCents(event.target.value),
                         }
                         updateRate(index, { tiers })
                       }}
@@ -708,6 +720,16 @@ function CarrierRateFields(props: CarrierRateFieldsProps) {
   const options = rate.carrier ?? {}
   const set = (patch: Partial<CommerceModel.CarrierRateSettings>) =>
     onChange({ carrier: { ...options, ...patch } })
+  // What was typed, so `2.` keeps its dot (AGL-4311).
+  const typedNumbers = useTypedNumberText()
+  const markupPct = (raw: string) => {
+    const pct = Number(raw)
+    return Number.isFinite(pct) && pct > 0 ? Math.min(pct, 500) : 0
+  }
+  const handlingCents = (raw: string) => {
+    const dollars = Number(raw)
+    return Number.isFinite(dollars) && dollars > 0 ? Math.round(dollars * 100) : 0
+  }
   const picked = new Set(options.services ?? [])
   return (
     <Stack spacing={1} sx={{ pl: 2 }}>
@@ -743,10 +765,10 @@ function CarrierRateFields(props: CarrierRateFieldsProps) {
       <Stack direction="row" spacing={1}>
         <TextField
           label="Markup (%)"
-          value={options.markupPct ?? ''}
+          value={typedNumbers.show('markup', options.markupPct, markupPct)}
           onChange={(event) => {
-            const pct = Number(event.target.value)
-            set({ markupPct: Number.isFinite(pct) && pct > 0 ? Math.min(pct, 500) : 0 })
+            typedNumbers.type('markup', event.target.value)
+            set({ markupPct: markupPct(event.target.value) })
           }}
           size="small"
           sx={{ width: 120 }}
@@ -754,10 +776,12 @@ function CarrierRateFields(props: CarrierRateFieldsProps) {
         />
         <TextField
           label="Handling fee ($)"
-          value={options.handlingCents ? options.handlingCents / 100 : ''}
+          value={typedNumbers.show('handling', options.handlingCents, handlingCents, (stored) =>
+            stored ? String(stored / 100) : '',
+          )}
           onChange={(event) => {
-            const dollars = Number(event.target.value)
-            set({ handlingCents: Number.isFinite(dollars) && dollars > 0 ? Math.round(dollars * 100) : 0 })
+            typedNumbers.type('handling', event.target.value)
+            set({ handlingCents: handlingCents(event.target.value) })
           }}
           size="small"
           sx={{ width: 150 }}
@@ -821,6 +845,8 @@ function RateConditionFields(props: RateConditionFieldsProps) {
   const byWeight = rate.minGrams != null || rate.maxGrams != null
   const has = CommerceModel.rateHasConditions(rate)
   const [adding, setAdding] = useState<null | 'price' | 'weight'>(null)
+  // What was typed, so `25.` keeps its dot (AGL-4311).
+  const typedNumbers = useTypedNumberText()
   const basis: 'price' | 'weight' = has ? (byWeight ? 'weight' : 'price') : (adding ?? 'price')
   const usd = (cents: number | undefined) => (cents == null ? '' : String(cents / 100))
   const cents = (raw: string) => (raw.trim() === '' || !Number.isFinite(Number(raw)) ? undefined : Math.max(0, Math.round(Number(raw) * 100)))
@@ -876,16 +902,22 @@ function RateConditionFields(props: RateConditionFieldsProps) {
         <Stack direction="row" spacing={1}>
           <TextField
             label="Minimum order price ($)"
-            value={usd(rate.minSubtotalCents)}
-            onChange={(event) => keep({ minSubtotalCents: cents(event.target.value) })}
+            value={typedNumbers.show('min', rate.minSubtotalCents, cents, usd)}
+            onChange={(event) => {
+              typedNumbers.type('min', event.target.value)
+              keep({ minSubtotalCents: cents(event.target.value) })
+            }}
             size="small"
             sx={{ width: 200 }}
             slotProps={{ htmlInput: { inputMode: 'decimal' } }}
           />
           <TextField
             label="Maximum order price ($)"
-            value={usd(rate.maxSubtotalCents)}
-            onChange={(event) => keep({ maxSubtotalCents: cents(event.target.value) })}
+            value={typedNumbers.show('max', rate.maxSubtotalCents, cents, usd)}
+            onChange={(event) => {
+              typedNumbers.type('max', event.target.value)
+              keep({ maxSubtotalCents: cents(event.target.value) })
+            }}
             size="small"
             sx={{ width: 200 }}
             slotProps={{ htmlInput: { inputMode: 'decimal' } }}

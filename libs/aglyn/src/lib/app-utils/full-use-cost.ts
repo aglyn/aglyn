@@ -53,6 +53,7 @@ import {
   type ResolvedOrgEntitlements,
 } from './plan-entitlements'
 import { AI_CREDITS_PER_BLOCK } from './ai-credit-blocks'
+import { BILLING_TERMS, billingTermInterval, type BillingTerm } from './billing-term'
 import { planQuotaOf } from '../plugin-manager/plugin-plan-entitlements'
 import {
   pluginCostAxes,
@@ -549,7 +550,13 @@ export function orgDiscountFullUse(
 /** One plan and interval a coupon could be redeemed on, judged. */
 export interface CouponFullUseCase extends DiscountFullUseAssessment {
   plan: OrgPlan
+  /** How often it is charged. */
   interval: 'month' | 'year'
+  /**
+   * The term it is sold on (AGL-4286). `yearMonthly` is the case with the
+   * least cover: the yearly rate, with the card fee paid every month.
+   */
+  billingTerm: BillingTerm
 }
 
 export interface CouponFullUseVerdict {
@@ -592,9 +599,10 @@ export function rateCouponAgainstFullUse(
   const limited = plans?.length ? paid.filter((plan) => plans.includes(plan)) : []
   const cases: CouponFullUseCase[] = []
   for (const plan of limited.length ? limited : paid) {
-    for (const interval of ['month', 'year'] as const) {
-      const org = { plan, subscription: { status: 'active', interval } } as never
-      cases.push({ plan, interval, ...orgDiscountFullUse(org, discount, duration) })
+    for (const billingTerm of BILLING_TERMS) {
+      const interval = billingTermInterval(billingTerm)
+      const org = { plan, subscription: { status: 'active', interval, billingTerm } } as never
+      cases.push({ plan, interval, billingTerm, ...orgDiscountFullUse(org, discount, duration) })
     }
   }
   const worst = cases.reduce((least, one) => (one.coverage < least.coverage ? one : least))
@@ -713,8 +721,16 @@ export function describeFullUseFloor(
 }
 
 /** "Agency, annual" — how a coupon case names itself. */
-export function couponCaseLabel(one: Pick<CouponFullUseCase, 'plan' | 'interval'>): string {
-  return `${PLAN_LABELS[one.plan] ?? one.plan}, ${one.interval === 'year' ? 'annual' : 'monthly'}`
+export function couponCaseLabel(
+  one: Pick<CouponFullUseCase, 'plan' | 'interval'> & { billingTerm?: BillingTerm },
+): string {
+  const cadence =
+    one.billingTerm === 'yearMonthly'
+      ? 'yearly paid monthly'
+      : one.interval === 'year'
+        ? 'annual'
+        : 'monthly'
+  return `${PLAN_LABELS[one.plan] ?? one.plan}, ${cadence}`
 }
 
 /*==========================================================================

@@ -26,10 +26,11 @@ import {
   cardAlt,
   cardContent,
   cardPath,
+  cardUrl,
   cardTree,
   describeOwnImage,
   readPageMeta,
-  usesDefaultImage,
+  needsCard,
 } from './share-card'
 
 /**
@@ -64,44 +65,67 @@ export async function writeShareCards(opts: {
   const pages = await htmlFiles(outDir)
   let written = 0
   let kept = 0
+  const missing: string[] = []
 
   const one = async (file: string) => {
     const html = await readFile(file, 'utf8')
-    if (!/<meta[^>]*property="og:image"/i.test(html)) return
     const meta = readPageMeta(html, siteTitle)
-    if (!usesDefaultImage(meta.image)) {
-      kept += 1
-      // A picture of our own, served from this build: say its size too.
-      if (meta.image?.startsWith(`${origin}/`)) {
-        const local = join(outDir, decodeURIComponent(new URL(meta.image).pathname))
-        const info = await sharp(local).metadata()
-        if (info.width && info.height && info.format) {
-          const type = `image/${info.format}`
-          await writeFile(
-            file,
-            describeOwnImage(html, { width: info.width, height: info.height, type }, cardAlt(meta, siteTitle)),
-          )
-        }
-      }
-      return
-    }
     const pathname = meta.url
       ? new URL(meta.url).pathname
       : `/${relative(outDir, file).split(sep).join('/')}`
           .replace(/\.html$/, '')
           .replace(/(^|\/)index$/, '')
+    if (meta.image === null) {
+      // No previewer shows a picture for a page that names none.
+      missing.push(pathname)
+      return
+    }
     const target = cardPath(pathname)
-    const svg = await satori(cardTree(cardContent(meta, pathname), logoDataUri) as never, {
-      width: CARD_WIDTH,
-      height: CARD_HEIGHT,
-      fonts,
-    })
-    const jpeg = await sharp(Buffer.from(svg))
-      .flatten({ background: CARD_COLOURS.ground })
-      .jpeg({ quality: 86, mozjpeg: true })
-      .toBuffer()
-    await mkdir(dirname(join(outDir, target)), { recursive: true })
-    await writeFile(join(outDir, target), jpeg)
+    const drawCard = async () => {
+      const svg = await satori(cardTree(cardContent(meta, pathname), logoDataUri) as never, {
+        width: CARD_WIDTH,
+        height: CARD_HEIGHT,
+        fonts,
+      })
+      const jpeg = await sharp(Buffer.from(svg))
+        .flatten({ background: CARD_COLOURS.ground })
+        .jpeg({ quality: 86, mozjpeg: true })
+        .toBuffer()
+      await mkdir(dirname(join(outDir, target)), { recursive: true })
+      await writeFile(join(outDir, target), jpeg)
+    }
+    if (!needsCard(meta.image, cardUrl(origin, pathname))) {
+      kept += 1
+      // A picture of our own, served from this build: say its size too.
+      if (meta.image.startsWith(`${origin}/`)) {
+        const local = join(outDir, decodeURIComponent(new URL(meta.image).pathname))
+        const info = await sharp(local)
+          .metadata()
+          .catch(() => null)
+        if (!info?.width || !info.height || !info.format) {
+          missing.push(`${pathname} (its image ${meta.image} is not in the build)`)
+          return
+        }
+        // The rendered head names this page's card address for a moment
+        // while its scripts load, before the page's own picture takes over.
+        // Serve the same picture there, so that moment never shares bare.
+        await mkdir(dirname(join(outDir, target)), { recursive: true })
+        await sharp(local)
+          .flatten({ background: CARD_COLOURS.ground })
+          .jpeg({ quality: 86, mozjpeg: true })
+          .toFile(join(outDir, target))
+        const type = `image/${info.format}`
+        await writeFile(
+          file,
+          describeOwnImage(html, { width: info.width, height: info.height, type }, cardAlt(meta, siteTitle)),
+        )
+      } else {
+        // A picture served from elsewhere: the card address gets a drawn card.
+        await drawCard()
+      }
+      return
+    }
+    await drawCard()
     await writeFile(file, applyCard(html, `${origin}/${target}`, cardAlt(meta, siteTitle)))
     written += 1
   }
@@ -114,6 +138,13 @@ export async function writeShareCards(opts: {
       for (let file = queue.shift(); file; file = queue.shift()) await one(file)
     }),
   )
+  if (missing.length > 0) {
+    // Every page shares with a picture. A page without one fails the build
+    // here, so it cannot reach a reader's messages bare.
+    throw new Error(
+      `share cards: ${missing.length} page(s) would share with no picture:\n  ${missing.sort().join('\n  ')}`,
+    )
+  }
   return { written, kept }
 }
 

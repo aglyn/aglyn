@@ -316,6 +316,7 @@ fun defaultStep(type: String): Doc = when (type) {
   "removeAttribute" -> linkedMapOf("type" to type, "selector" to "", "name" to "")
   "scrollTo", "playVideo" -> linkedMapOf("type" to type, "selector" to "")
   "openDrawer", "closeDrawer", "toggleDrawer", "openMenu", "closeMenu", "toggleMenu", "exitFlow" -> linkedMapOf("type" to type)
+  "elementCommand" -> linkedMapOf("type" to type, "selector" to "", "command" to "")
   "showHtml" -> linkedMapOf("type" to type, "html" to "")
   "runJs" -> linkedMapOf("type" to type, "code" to "")
   "redirect" -> linkedMapOf("type" to type, "url" to "")

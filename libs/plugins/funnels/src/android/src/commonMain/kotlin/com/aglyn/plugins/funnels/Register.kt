@@ -16,5 +16,6 @@ fun registerFunnelsNative(r: NativePluginRegistrar) {
     FunnelsScreen(context)
   }
   r.quickAction("funnels.open", title = "Funnels", icon = "filter_alt", order = 905, requiresSite = true, screen = FUNNELS_LIST_SCREEN)
-  r.deepLink("funnels.page", path = "/funnels", screen = FUNNELS_LIST_SCREEN)
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 }

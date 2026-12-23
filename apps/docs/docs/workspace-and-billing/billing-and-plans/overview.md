@@ -58,6 +58,46 @@ With **Manage billing** the card also carries the plan's controls:
 A sentence under the limits says when the current period renews or ends, and any
 [add-ons](add-ons.md) you hold are listed at the bottom.
 
+### Ways to pay {#ways-to-pay}
+
+Above the plan cards you choose how to pay for a paid plan:
+
+| Way to pay | What you are charged | How long you are signed up for |
+| --- | --- | --- |
+| **Monthly** | The monthly price, each month | Month to month. Cancel any time |
+| **Yearly** | The yearly price, once a year | The year you paid for |
+| **Yearly, paid monthly** | The yearly price, split into 12 monthly payments | A **12-month commitment** |
+
+#### Yearly, paid monthly {#yearly-paid-monthly}
+
+**Yearly, paid monthly** is a third choice beside **Monthly** and **Yearly**, on
+**Starter** and **Pro**.
+
+You get the lower yearly price without paying for the year up front. In return you
+agree to stay for 12 months:
+
+- **Before you pay**, the confirmation spells out the 12 monthly payments and the date
+  the term ends, and asks you to tick a box agreeing to it. Nothing is charged until
+  you do.
+- **Each month** your card is charged one payment. The **Current plan** card shows the
+  next payment, the date your term runs to and how many payments are left.
+- **If you cancel during the 12 months**, your plan does not stop that day. It stays on
+  and keeps billing each month until the term ends, then it ends and is not renewed.
+  See [Canceling a yearly plan paid monthly](downgrading-and-canceling.md#yearly-paid-monthly).
+- **At the end of the 12 months** it renews for another 12, unless you cancel first.
+- **If you already paid for a year up front**, you can still choose it. Choose
+  **Yearly, paid monthly** above the plan cards, then **Pay monthly from** and the
+  date on your current plan. Nothing is charged that day and nothing is refunded:
+  the year you paid for runs to its end, and your monthly payments and the 12 months
+  start on that date. Until then, **Keep my current plan** undoes it. Your plan never
+  moves to monthly payments unless you choose it.
+- **Moving up** a plan is allowed at any time. **Moving down** a plan, or switching to
+  plain **Monthly**, waits until the last month of your term. Switching to **Yearly**
+  (paid once) is allowed at any time.
+
+Add-ons and metered usage on a yearly plan paid monthly are billed monthly at their
+normal monthly prices, and you can remove an add-on the usual way.
+
 ### Locked features {#locked-features}
 
 A feature your plan doesn't include stays on screen, turned off, with **Included from**
@@ -763,6 +803,11 @@ download the PDF and open the receipt. Stripe lists invoices newest first; **Loa
 invoices** reaches further back, and the filters above the table narrow what is shown.
 Marketplace purchases paid from your card on file are listed here too, each named after
 what was bought.
+
+A refunded invoice says so. Its status reads **Refunded**, or **Partly refunded** with
+the amount returned, and each refund has its own row under the invoice: the refund date,
+the amount as a negative, and a **Refund receipt** link. The invoice row keeps its PDF and
+the payment's **Receipt**, so you can download both the payment and the refund.
 
 ### Billing email {#billing-email}
 

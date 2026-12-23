@@ -201,6 +201,10 @@ private fun StepFields(step: Doc, pickers: StepPickers, onChange: (Doc) -> Unit)
       Field("Drawer node id (optional)", step.text("drawerNodeId"), { set("drawerNodeId", it, dropEmpty = true) }, placeholder = "Empty = the page's first drawer")
     "openMenu", "closeMenu", "toggleMenu" ->
       Field("Menu node id (optional)", step.text("menuNodeId"), { set("menuNodeId", it, dropEmpty = true) }, placeholder = "Empty = the page's first menu")
+    "elementCommand" -> {
+      Field("Element", step.text("selector"), { set("selector", it) }, placeholder = ELEMENT_SELECTOR_HINT)
+      Field("Command", step.text("command"), { set("command", it) }, placeholder = "next-view", helper = "One of the commands the element offers, such as next-view")
+    }
     "showHtml" -> Field("HTML", step.text("html"), { set("html", it) }, multiline = true)
     "runJs" -> Field("JavaScript", step.text("code"), { set("code", it) }, multiline = true)
     "redirect" -> Field("Destination URL", step.text("url"), { set("url", it) })

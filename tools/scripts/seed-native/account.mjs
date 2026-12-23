@@ -30,6 +30,13 @@ import { SITE_COLLABORATOR } from './workspace.mjs'
 
 export const STAFF_EMAIL = 'mobile-staff@example.test'
 
+/**
+ * An account with NO workspace, for the apps' empty home ("Create your first
+ * site", AGL-3667). It is its own, so a drive that presses Create site gives
+ * a workspace to an account no other drive expects to be empty or not.
+ */
+export const FIRST_SITE_EMAIL = 'mobile-first-site@example.test'
+
 /** Marks an account's email verified, as a real sign-up's is once confirmed; the console's routes refuse an unverified caller. */
 async function verifyEmail(auth, project, localId) {
   const response = await fetch(`http://${auth}/identitytoolkit.googleapis.com/v1/projects/${project}/accounts:update`, {
@@ -40,15 +47,23 @@ async function verifyEmail(auth, project, localId) {
   if (!response.ok) throw new Error(`verify ${localId}: ${response.status} ${await response.text()}`)
 }
 
+/** Creates (or signs in) an emulator account; returns its uid. */
+async function emulatorAccount(auth, email, password) {
+  const base = `http://${auth}/identitytoolkit.googleapis.com/v1`
+  const headers = { 'content-type': 'application/json' }
+  const body = JSON.stringify({ email, password, returnSecureToken: true })
+  let response = await fetch(`${base}/accounts:signUp?key=emulator`, { method: 'POST', headers, body })
+  if (!response.ok) response = await fetch(`${base}/accounts:signInWithPassword?key=emulator`, { method: 'POST', headers, body })
+  const { localId } = await response.json()
+  return localId
+}
+
 /** Creates (or signs in) the staff account and sets its claims; returns its uid. */
 async function staffAccount(auth, project) {
   const base = `http://${auth}/identitytoolkit.googleapis.com/v1`
   const password = `seed-${project}-staff`
   const headers = { 'content-type': 'application/json' }
-  const body = JSON.stringify({ email: STAFF_EMAIL, password, returnSecureToken: true })
-  let response = await fetch(`${base}/accounts:signUp?key=emulator`, { method: 'POST', headers, body })
-  if (!response.ok) response = await fetch(`${base}/accounts:signInWithPassword?key=emulator`, { method: 'POST', headers, body })
-  const { localId } = await response.json()
+  const localId = await emulatorAccount(auth, STAFF_EMAIL, password)
   const update = await fetch(`${base}/projects/${project}/accounts:update`, {
     method: 'POST',
     headers: { ...headers, authorization: 'Bearer owner' },
@@ -136,5 +151,50 @@ export async function seedAccount({ put, uid, orgId, hostId, now, auth, project 
   await verifyEmail(auth, project, uid)
   const staff = await staffAccount(auth, project)
   await put(`users/${staff.uid}`, { email: STAFF_EMAIL, displayName: 'Riley Staff', createdAt: now })
+  // The workspace staff make for a client ("Build for a client" in Create a workspace), so the staff account has
+  // one to open Build for a client in (AGL-4305). Fake business, no site yet: the build starts from its details.
+  await put('orgs/mobile-client-build-org', {
+    name: 'Harbor Bike Co.',
+    slug: 'harbor-bike',
+    plan: 'starter',
+    memberRoles: { [staff.uid]: 'owner' },
+    createdAt: now,
+  })
+  await put(`orgs/mobile-client-build-org/members/${staff.uid}`, { uid: staff.uid, role: 'owner', allHosts: true, joinedAt: now })
+  await put(`users/${staff.uid}/orgs/mobile-client-build-org`, { orgName: 'Harbor Bike Co.', slug: 'harbor-bike', role: 'owner' })
+  // A build part way through: the details and the free address answered and an empty site made, so the screen opens
+  // where the site is built (the starter, or the guided AI start). Nothing is started: no job, no starter.
+  await put('hosts/mobile-client-build-site', {
+    orgId: 'mobile-client-build-org',
+    displayName: 'Harbor Bike Co.',
+    subdomain: 'harbor-bike',
+    memberRoles: { [staff.uid]: 'admin' },
+    createdAt: now,
+  })
+  await put('orgs/mobile-client-build-org/clientBuild/current', {
+    intake: {
+      businessName: 'Harbor Bike Co.',
+      whatTheyDo: 'Bike repair and rentals',
+      towns: 'Bayview and Northport',
+      phone: '+1 555 0100',
+      email: 'owner@example.test',
+      hours: 'Mon–Sat 9am–6pm',
+      ownerWords: 'A small family shop that fixes every kind of bike the same day.',
+    },
+    domain: { choice: 'free' },
+    hostId: 'mobile-client-build-site',
+    host: 'harbor-bike',
+    updatedAt: now.getTime(),
+    updatedBy: staff.uid,
+  })
+  // The account with no workspace: verified, named, and a member of nothing.
+  const firstSite = await emulatorAccount(auth, FIRST_SITE_EMAIL, `seed-${project}-first-site`)
+  const named = await fetch(`http://${auth}/identitytoolkit.googleapis.com/v1/projects/${project}/accounts:update`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: 'Bearer owner' },
+    body: JSON.stringify({ localId: firstSite, emailVerified: true, displayName: 'Jordan Rivera' }),
+  })
+  if (!named.ok) throw new Error(`first-site account: ${named.status} ${await named.text()}`)
+  await put(`users/${firstSite}`, { email: FIRST_SITE_EMAIL, displayName: 'Jordan Rivera', createdAt: now })
   return staff
 }

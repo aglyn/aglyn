@@ -883,6 +883,10 @@
       "title": "{data.w.waiver.title|'New waiver'}",
       "label": "Waiver",
       "icon": "doc.text|description",
+      "links": [
+        "/waivers/templates/:waiverId",
+        "/waivers/templates/new"
+      ],
       "scope": "site",
       "constants": {
         "statuses": [

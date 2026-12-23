@@ -463,5 +463,6 @@ private fun EventEditor(
 fun registerEventsCalendarNative(r: NativePluginRegistrar) {
   r.screen(EVENTS_SCREEN, title = "Events", requiresSite = true, icon = "event") { context, params -> EventsScreen(context, startNew = params["new"] == "1") }
   r.quickAction("events-calendar.open", title = "Events", icon = "event", order = 320, requiresSite = true, screen = EVENTS_SCREEN)
-  r.deepLink("events-calendar.page", path = "/events", screen = EVENTS_SCREEN)
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 }

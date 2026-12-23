@@ -944,7 +944,11 @@ function SignUp() {
           ? planIntent.contactSales
             ? `Create your account — we’ll get you set up on ${PLAN_LABELS[planIntent.plan]}`
             : `Create your account to start on ${PLAN_LABELS[planIntent.plan]}, billed ${
-                planIntent.interval === 'year' ? 'yearly' : 'monthly'
+                planIntent.interval === 'yearMonthly'
+                  ? 'yearly, paid monthly'
+                  : planIntent.interval === 'year'
+                    ? 'yearly'
+                    : 'monthly'
               }`
           : `Create a new ${PLATFORM_BRAND_NAME} account`
       }

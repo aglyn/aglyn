@@ -45,6 +45,8 @@ import {
 } from '../../_lib/retention'
 import { invalidIdTokenResponse } from '../../_lib/invalid-id-token-response'
 import { orgDiscountFullUse } from '@aglyn/aglyn/app-utils/full-use-cost'
+import { mirroredCommitmentTermEndMs } from '@aglyn/aglyn/app-utils/billing-term'
+import { committedTermEndMs } from '../../../../utils/server/subscription-commitment'
 
 // lockdown-423: exempt — the retention funnel is part of the LEAVE path
 // (survey → downsell → winback → cancel); a billing lockdown must not trap
@@ -205,12 +207,16 @@ async function handler(request: Request): Promise<Response> {
       // winback. A client that computed any of these would eventually offer a
       // tier the server refuses, or a discount the guard will not mint.
       const winbackUsed = (await retention.doc('winback').get()).exists
+      // Inside a 12-month commitment a cancel ends nothing early, so there
+      // is nothing to win back and no discount is offered (AGL-4286).
+      const committedInTerm =
+        mirroredCommitmentTermEndMs((await readOrgBilling(orgId)).subscription, Date.now()) !== null
       return Response.json(
         {
           ok: true,
           funnelId: surveyRef.id,
           downsellPlan: downsellTargetPlan(plan),
-          winbackAvailable: !winbackUsed,
+          winbackAvailable: !winbackUsed && !committedInTerm,
           winbackPercentOff: WINBACK_PERCENT_OFF,
           winbackDurationMonths: WINBACK_DURATION_MONTHS,
         },
@@ -253,6 +259,20 @@ async function handler(request: Request): Promise<Response> {
     // exists to make impossible, and a retained org still has to cover its
     // costs. Checked BEFORE the reservation below so the org keeps its one
     // shot without needing the reservation released.
+    // No winback inside a 12-month commitment (AGL-4286): the plan runs to
+    // the end of the term whatever the customer answers, so the discount
+    // would buy nothing. Checked on the Stripe subscription itself, so a
+    // direct POST gets the same answer the funnel's survey step gave.
+    if (committedTermEndMs(subscription) !== null) {
+      return Response.json(
+        {
+          error:
+            'This plan is a 12-month commitment, so the offer is not available on it.',
+          code: 'commitment_in_term',
+        },
+        { status: 409 },
+      )
+    }
     if (hasExistingDiscount(subscription)) {
       return Response.json(
         {

@@ -33,7 +33,15 @@ fun main() = runBlocking {
   val env = DesktopShell.envFromSystem()
   val aglyn = DesktopShell.services(NativeApp.AGLYN, env, NativePluginManifest.entries)
   aglyn.auth.signInWithEmail(aglyn.debugSignIn!!.first, aglyn.debugSignIn!!.second)
-  System.getProperty("aglyn.snapshotSite")?.let { site ->
+  val site = System.getProperty("aglyn.snapshotSite")
+  val org = System.getProperty("aglyn.snapshotOrg")
+  // A site in another workspace than the account's first opens through its workspace (-Daglyn.snapshotOrg), as in NavSnapshots.
+  if (org != null) {
+    kotlinx.coroutines.delay(3000)
+    // Exactly this scope: the site, or the whole workspace when no site is named.
+    aglyn.workspace.selectScope(org, site)
+    kotlinx.coroutines.delay(2000)
+  } else if (site != null) {
     kotlinx.coroutines.delay(3000)
     aglyn.workspace.selectSite(site)
   }

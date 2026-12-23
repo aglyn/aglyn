@@ -164,7 +164,7 @@ object DeepLinks {
     val path = if (at < 0) full else full.substring(0, at)
     val query = if (at < 0) emptyMap() else parseQuery(full.substring(at + 1))
     val scope = splitConsoleScope(path)
-    match(scope.rest, query, deepLinks)?.let { (screen, params) ->
+    match(scope.rest, query, deepLinks, scope)?.let { (screen, params) ->
       return NativeLinkTarget.Screen(
         screen,
         buildMap {
@@ -177,11 +177,27 @@ object DeepLinks {
     return if (BesignerPaths.isBesignerPath(raw)) NativeLinkTarget.Besigner(raw) else NativeLinkTarget.Unmatched(full)
   }
 
+  /** Whether a link's scope is the one a route is preferred in ([NativeDeepLink.scope]). */
+  fun scopeFits(routeScope: String?, link: ConsoleScopeSplit): Boolean = when (routeScope) {
+    "staff" -> link.orgSlug == null
+    "site" -> link.hostSlug != null
+    "workspace" -> link.orgSlug != null && link.hostSlug == null
+    else -> true
+  }
+
   /**
    * The registered screen a scoped console path (`/products/orders`, the part after `/{orgSlug}/hosts/{hostSlug}`) and its
-   * query open, with the query, the query keys a pattern binds and the path's params; null when no route answers it.
+   * query open, with the query, the query keys a pattern binds and the path's params; null when no route answers it. When
+   * the link's [scope] is known, a route preferred in that scope wins over one that is not (AGL-4305: the staff console's
+   * `/admin` is Staff › Overview, a site's is Site admin › General); a route preferred elsewhere still answers when nothing
+   * else does.
    */
-  fun match(rest: String, query: Map<String, String>, deepLinks: List<NativeDeepLink>): Pair<String, NativeParams>? {
+  fun match(
+    rest: String,
+    query: Map<String, String>,
+    deepLinks: List<NativeDeepLink>,
+    scope: ConsoleScopeSplit? = null,
+  ): Pair<String, NativeParams>? {
     // Most specific pattern first: in a tie in length, the one that needs more of the query, then the one with fewer
     // segments that take any value (`/marketplace/payouts` and `:section(payouts|…)` before `:listingId`).
     val ordered = deepLinks.map { it to RoutePattern(it.path) }.sortedWith(
@@ -189,13 +205,16 @@ object DeepLinks {
         .thenByDescending { it.second.query.size }
         .thenBy { it.second.openParams },
     )
-    for ((candidate, pattern) in ordered) {
-      val params = matchPathPattern(pattern.path, rest) ?: continue
-      val bound = pattern.bind(query) ?: continue
-      return candidate.screen to buildMap {
-        putAll(query)
-        putAll(bound)
-        putAll(params)
+    for (preferred in if (scope == null) listOf(false) else listOf(true, false)) {
+      for ((candidate, pattern) in ordered) {
+        if (preferred && scope != null && !scopeFits(candidate.scope, scope)) continue
+        val params = matchPathPattern(pattern.path, rest) ?: continue
+        val bound = pattern.bind(query) ?: continue
+        return candidate.screen to buildMap {
+          putAll(query)
+          putAll(bound)
+          putAll(params)
+        }
       }
     }
     return null

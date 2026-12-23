@@ -1588,7 +1588,10 @@ export interface AssistEditReferences {
  * request says exactly what to write. Every repair the validators would make
  * for a model — a setting dropped, text cut to its limit, a value coerced or
  * normalized — is a violation instead, one per repair, and values are held to
- * their types as written. The same validators and the same rules otherwise.
+ * their types as written. Its text is kept byte for byte, whitespace at the
+ * ends included, and held to each setting's declared ceiling rather than the
+ * headline one a model's heading gets (AGL-4303). The same validators and the
+ * same rules otherwise.
  */
 export function validatePendingEdit(output: {
   surface: AssistEditDocumentKind
@@ -1613,7 +1616,10 @@ export function validatePendingEdit(output: {
     bindingTokens: datasetItemTokens(scope),
     ...(output.references?.screenIds ? { screenIds: output.references.screenIds } : {}),
     ...(output.references?.mediaScopes ? { mediaScopes: output.references.mediaScopes } : {}),
-    ...(strict ? { exact: true, admitCodeOnly: ASSIST_EDIT_STRICT_CODE_ONLY_KINDS } : {}),
+    // A strict caller's copy is its own (AGL-4303): kept with its edge
+    // whitespace, and an inserted heading takes the text an edit to a placed
+    // one does. A model's copy is still trimmed and held to the headline cap.
+    ...(strict ? { exact: true, verbatimText: true, admitCodeOnly: ASSIST_EDIT_STRICT_CODE_ONLY_KINDS } : {}),
   }
   // A patch is held to the same references as a new element; the chat door
   // names none, and its patches stay as they were.

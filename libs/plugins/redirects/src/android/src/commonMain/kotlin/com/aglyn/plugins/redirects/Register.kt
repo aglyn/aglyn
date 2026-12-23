@@ -20,5 +20,6 @@ fun registerRedirectsNative(r: NativePluginRegistrar) {
     RedirectsSummaryWidget(context)
   }
   r.quickAction("redirects.open", title = "Redirects", icon = "alt_route", order = 900, requiresSite = true, screen = REDIRECTS_LIST_SCREEN)
-  r.deepLink("redirects.page", path = "/redirects", screen = REDIRECTS_LIST_SCREEN)
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 }

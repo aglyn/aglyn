@@ -4490,6 +4490,12 @@ service cloud.firestore {
         // counts on the Admin SDK. A member gets the counts, never the visits.
         // A result is that route's cache, served by the route.
         //
+        // `pluginRecords` joins every guard (AGL-4291): a plugin's records on
+        // a site, a shopper's saved design among them, with the hash of the
+        // key that proves it is theirs. Only /api/plugin-storage reads or
+        // writes them, on the site and in the console, and it decides who may
+        // see and change each one.
+        //
         // `checkIns` and `checkInDays` join it, and every write list below
         // (AGL-4043): a check-in names a customer at the window (name, email,
         // phone) and records who checked them in and their wristband. Only
@@ -4502,6 +4508,7 @@ service cloud.firestore {
           subcollection != 'salesChannels' &&
           subcollection != 'pluginConnections' &&
           subcollection != 'reviewTokens' &&
+          subcollection != 'pluginRecords' &&
           subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' &&
           (isStaff() || (isHostMember(hostId) &&
             !(subcollection in ['webhooks', 'orders', 'mediaTombstones', 'packageImports',
@@ -4655,6 +4662,7 @@ service cloud.firestore {
           subcollection != 'salesChannels' &&
           subcollection != 'pluginConnections' &&
           subcollection != 'reviewTokens' &&
+          subcollection != 'pluginRecords' &&
           subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' && (isStaff() ||
           ((canWriteHostContent(hostId) && !hostWritesFrozen(hostId)) &&
             !(subcollection in ['wooIds', 'wooMeta', 'wooRequests', 'screens', 'layouts', 'variables',
@@ -4828,6 +4836,7 @@ service cloud.firestore {
           subcollection != 'salesChannels' &&
           subcollection != 'pluginConnections' &&
           subcollection != 'reviewTokens' &&
+          subcollection != 'pluginRecords' &&
           subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' && (isStaff() ||
           ((canWriteHostContent(hostId) && !hostWritesFrozen(hostId)) &&
             !(subcollection in ['wooIds', 'wooMeta', 'wooRequests', 'screens', 'layouts', 'components', 'installs',
@@ -4891,6 +4900,7 @@ service cloud.firestore {
           subcollection != 'salesChannels' &&
           subcollection != 'pluginConnections' &&
           subcollection != 'reviewTokens' &&
+          subcollection != 'pluginRecords' &&
           subcollection != 'wooIds' && subcollection != 'wooMeta' && subcollection != 'wooRequests' && (isStaff() ||
           ((canWriteHostContent(hostId) && !hostWritesFrozen(hostId)) &&
             !(subcollection in ['wooIds', 'wooMeta', 'wooRequests', 'screens', 'layouts', 'components',
@@ -5268,8 +5278,28 @@ service cloud.firestore {
            t.get('appIcon', 'aglyn').size() <= 40 &&
            t.get('useWorkspaceBrand', true) is bool);
       }
+      // "Send my daily emails and notifications at" (AGL-4308,
+      // `app-utils/digest-schedule.ts`): a whole hour 0–23 and an IANA zone
+      // name, nothing else; and the profile zone a client records from the
+      // browser or device. Bounded strings, so neither can carry a payload.
+      function digestScheduleValid() {
+        let d = request.resource.data.get('digestSchedule', {});
+        return !prefTouched('digestSchedule') || !('digestSchedule' in request.resource.data) ||
+          (d is map &&
+           d.keys().hasOnly(['hour', 'timeZone']) &&
+           (!('hour' in d) || (d.hour is int && d.hour >= 0 && d.hour <= 23)) &&
+           (!('timeZone' in d) || (d.timeZone is string && d.timeZone.size() > 0 && d.timeZone.size() <= 64)));
+      }
+      function profileTimeZoneValid() {
+        return !prefTouched('timeZone') || !('timeZone' in request.resource.data) ||
+          (request.resource.data.timeZone is string &&
+           request.resource.data.timeZone.size() > 0 &&
+           request.resource.data.timeZone.size() <= 64);
+      }
       function accountPrefsValid() {
         return pinnedOrgsValid() &&
+          digestScheduleValid() &&
+          profileTimeZoneValid() &&
           prefListWithin('pinnedHosts', 500) &&
           prefListWithin('tabBars', 100) &&
           prefListWithin('recentOrgs', 8) &&

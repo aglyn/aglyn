@@ -205,7 +205,7 @@ export const PDF_GUIDES: PdfGuide[] = [
     coverAlt:
       'Cover of the Aglyn guide Point of sale and card readers, with its four steps at a glance.',
     pages: 3,
-    size: '386 KB',
+    size: '388 KB',
     pdfId: 'zdIN8jCfx1',
     coverId: 'f9mGR0bs0I',
     fileName: 'aglyn-guide-point-of-sale-and-card-readers.pdf',

@@ -15,10 +15,13 @@ public func registerOutreachNative(_ r: NativePluginRegistrar) {
       OutreachHubScreen(context: ctx, section: section, initial: params["sequence"] ?? params["id"])
     }
   }
-  r.widget("outreach.glance", title: "Sequences", icon: "arrow.triangle.branch", order: 76, size: .half) { OutreachGlanceWidget(context: $0) }
-  r.deepLink("outreach.page", path: "/outreach", screen: outreachSequencesScreen)
-  for section in OutreachSection.allCases {
-    r.deepLink("outreach.\(section.rawValue)-page", path: "/outreach/\(section.rawValue)", screen: section.screen)
+  // One person in a sequence, as a link to `/outreach/sequences/{id}/enrollments/{eid}` opens it (AGL-4305).
+  r.screen(outreachEnrollmentScreen, title: "Enrollment", requiresSite: false, icon: "person") { ctx, params in
+    OutreachEnrollmentScreen(context: ctx, sequenceID: params["sequence"] ?? "", enrollmentID: params["enrollment"] ?? "")
   }
-  r.deepLink("outreach.sequence-page", path: "/outreach/sequences/:sequence", screen: outreachSequencesScreen)
+  // "Reply in thread from <mailbox>" in a contact's or a lead's header, as the console's `crmRecordEmailActions` zone has it.
+  r.widget("outreach.record-reply", title: "Reply in thread", order: 10, slot: outreachRecordEmailActionsZone) { OutreachRecordReplyWidget(context: $0) }
+  r.widget("outreach.glance", title: "Sequences", icon: "arrow.triangle.branch", order: 76, size: .half) { OutreachGlanceWidget(context: $0) }
+  // The console paths this plugin answers: the generated link table (`NATIVE_DEEP_LINKS`, its `NATIVE_NAV_LINKS`).
+  r.declaredDeepLinks()
 }

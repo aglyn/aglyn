@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { lineExtensionText } from './line-extensions'
 import type { HostOrder, OrderStatus } from './commerce-orders'
 import { fulfillmentIsActive, fulfillmentLineQuantities } from './order-fulfillment'
 import { carrierLabelFor, fulfillmentTrackingUrl } from './tracking-url'
@@ -47,6 +48,8 @@ export interface OrderStatusLine {
   /** Units of this line in an active shipment. */
   shippedQuantity: number
   refunded: boolean
+  /** The line's design and other records, as bought (AGL-4289): a line of text each. */
+  details?: string[]
 }
 
 export interface OrderStatusShipment {
@@ -212,6 +215,9 @@ export function buildOrderStatusView(input: {
     amountCents: (Number(line.unitAmountCents) || 0) * (Number(line.quantity) || 0),
     shippedQuantity: Math.min(Number(line.quantity) || 0, shippedByLine.get(index) ?? 0),
     refunded: refundedLines.has(index),
+    ...(Array.isArray(line.extensions) && line.extensions.length
+      ? { details: lineExtensionText(line.extensions) }
+      : {}),
   }))
   const totals = order.totals
   const totalCents = totals?.totalCents ?? Number(order.amountCents ?? 0)

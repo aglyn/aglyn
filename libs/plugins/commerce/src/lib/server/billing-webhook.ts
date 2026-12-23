@@ -66,6 +66,7 @@ import {
   notifyGiftCardHold,
 } from './gift-card-risk'
 import { digitalDownloadLinks, tokenSigningSecret } from './download'
+import { resolveLineExtensions } from './line-extensions'
 import { alertLowStockCrossing } from './low-stock'
 import { decrementVariantStock } from './reserve-stock'
 import { giftCardSearchTokens } from '../model/gift-card-search'
@@ -3809,6 +3810,18 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
         // The units the shopper was charged, in cart order, when the
         // checkout charged in another currency than the store's (AGL-4248).
         const chargedUnits = CommerceModel.decodeChargeUnitsMetadata(object?.metadata)
+        // What each line's extensions showed (AGL-4289) — a shopper's design —
+        // kept on the order line as it stood when it was bought. A record that
+        // no longer resolves is not a reason to lose a paid order: the line is
+        // written without its snapshot, and its reference is kept so staff can
+        // still find the record.
+        const lineDetails = await Promise.all(
+          cart.lines.map((line) =>
+            line.extensions?.length
+              ? resolveLineExtensions(String(hostId), line).catch(() => null)
+              : Promise.resolve([] as CommerceModel.LineExtensionView[]),
+          ),
+        )
         const lineItems: CommerceModel.OrderLineItem[] = cart.lines
           .map((line, lineIndex) => {
             const product = productsById.get(line.productId)
@@ -3836,6 +3849,7 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
               name: product.name,
               ...(variantLabel ? { variantLabel } : {}),
               ...(modifiers.length ? { modifiers } : {}),
+              ...CommerceModel.lineExtensionsOnOrder(line.extensions, lineDetails[lineIndex]),
               ...(variant?.sku ? { sku: variant.sku } : {}),
               productType: product.type,
               // A gift card is value the store still owes (AGL-3614).
@@ -4206,7 +4220,12 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
               (line) =>
                 `${line.quantity}× ${line.name}${
                   line.variantLabel ? ` (${line.variantLabel})` : ''
-                } — ${saleMoney(line.unitAmountCents * line.quantity)}`,
+                } — ${saleMoney(line.unitAmountCents * line.quantity)}${
+                  // The line's design, as bought (AGL-4289).
+                  line.extensions?.length
+                    ? `\n${CommerceModel.lineExtensionText(line.extensions).map((text) => `   ${text}`).join('\n')}`
+                    : ''
+                }`,
             )
             .concat(
               // Optional lines the buyer took (AGL-3635), as charged.
@@ -5317,11 +5336,25 @@ export const commerceBillingWebhookHandler: BillingWebhookHandler = async ({
           variantOptions.length ? variantOptions.join(' / ') : undefined,
           buyNowModifiers,
         )
+        // The line's records as bought (AGL-4289), asked of their owners;
+        // a reference kept bare when one no longer resolves.
+        const buyNowExtensionRefs = CommerceModel.decodeLineExtensions(object.metadata?.extensions)
+        const buyNowExtensions = buyNowExtensionRefs.length
+          ? CommerceModel.lineExtensionsOnOrder(
+              buyNowExtensionRefs,
+              await resolveLineExtensions(String(hostId), {
+                productId: String(object.metadata?.productId ?? ''),
+                ...(soldVariant?.id ? { variantId: soldVariant.id } : {}),
+                extensions: buyNowExtensionRefs,
+              }).catch(() => null),
+            )
+          : {}
         const { lineItems: buyNowLineItems, totals: buyNowTotals } =
           CommerceModel.computeBuyNowOrder(object, {
             name: snapshotName,
             ...(buyNowLabel ? { variantLabel: buyNowLabel } : {}),
             ...(buyNowModifiers.length ? { modifiers: buyNowModifiers } : {}),
+            ...buyNowExtensions,
             ...(soldVariant?.sku ? { sku: soldVariant.sku } : {}),
             ...(liftedForSnapshot.type
               ? { productType: liftedForSnapshot.type }

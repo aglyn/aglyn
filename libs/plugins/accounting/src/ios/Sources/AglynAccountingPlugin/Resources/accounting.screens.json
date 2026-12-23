@@ -647,6 +647,9 @@
       "label": "Sync activity",
       "icon": "arrow.left.arrow.right|swap_horiz",
       "scope": "org",
+      "links": [
+        "/accounting/activity"
+      ],
       "load": {
         "log": {
           "url": "/api/accounting/log?orgId={org.id}&filter=all",

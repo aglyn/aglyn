@@ -58,8 +58,16 @@ export const pascal = (id) =>
 
 export const expectedSwiftModule = (id) => `Aglyn${pascal(id)}Plugin`
 export const expectedKotlinPackage = (id) => `com.aglyn.plugins.${id.replaceAll('-', '')}`
-export const iosPackageDir = (id) => `libs/plugins/${id}/src/ios`
-export const androidModuleDir = (id) => `libs/plugins/${id}/src/android`
+/**
+ * A plugin's directory under `libs/plugins`: its npm package's name after `@aglyn/plugins-`, which is its id but for a
+ * plugin whose id is a word core may not say (`business-phone` lives in `libs/plugins/phone`).
+ */
+export const pluginDirName = (plugin) =>
+  typeof plugin.package === 'string' && plugin.package.startsWith('@aglyn/plugins-')
+    ? plugin.package.slice('@aglyn/plugins-'.length)
+    : plugin.id
+export const iosPackageDir = (dir) => `libs/plugins/${dir}/src/ios`
+export const androidModuleDir = (dir) => `libs/plugins/${dir}/src/android`
 
 function nativeBlock(where, block, keys, expected) {
   if (block === null || typeof block !== 'object' || Array.isArray(block)) throw new Error(`${where} is an object`)
@@ -99,15 +107,15 @@ export function nativeManifestRows(plugins, { exists }) {
       if (Array.isArray(ids) && ids.length) contributes[kind] = [...ids].sort()
     }
     if (!Object.keys(contributes).length) throw new Error(`${where}: a native registrar needs declared mobile.contributes`)
-    const row = { id: plugin.id, contributes }
+    const row = { id: plugin.id, dir: pluginDirName(plugin), contributes }
     if (mobile.ios !== undefined) {
       row.ios = nativeBlock(`${where}.ios`, mobile.ios, IOS_KEYS, expectedSwiftModule(plugin.id))
-      const manifest = `${iosPackageDir(plugin.id)}/Package.swift`
+      const manifest = `${iosPackageDir(row.dir)}/Package.swift`
       if (!exists(manifest)) missing.push(`${where}.ios: ${manifest} does not exist`)
     }
     if (mobile.android !== undefined) {
       row.android = nativeBlock(`${where}.android`, mobile.android, ANDROID_KEYS, expectedKotlinPackage(plugin.id))
-      const build = `${androidModuleDir(plugin.id)}/build.gradle.kts`
+      const build = `${androidModuleDir(row.dir)}/build.gradle.kts`
       if (!exists(build)) missing.push(`${where}.android: ${build} does not exist`)
     }
     rows.push(row)
@@ -134,7 +142,7 @@ export function swiftPluginLinks(rows) {
     .filter((row) => row.ios)
     .map((row) => ({
       file: `${IOS_MANIFEST_PLUGINS_DIR}/${row.ios.module}`,
-      target: `../../../../${iosPackageDir(row.id)}`,
+      target: `../../../../${iosPackageDir(row.dir ?? row.id)}`,
     }))
 }
 
@@ -201,7 +209,7 @@ export function swiftManifestContent(rows) {
 }
 
 export function androidPropertiesContent(rows) {
-  const lines = rows.filter((row) => row.android).map((row) => `${row.id}=../../${androidModuleDir(row.id)}`)
+  const lines = rows.filter((row) => row.android).map((row) => `${row.id}=../../${androidModuleDir(row.dir ?? row.id)}`)
   return (
     `# ${NATIVE_GENERATED_HEADER}\n` +
     `# Native plugin id = its Kotlin module directory, relative to apps/android.\n` +

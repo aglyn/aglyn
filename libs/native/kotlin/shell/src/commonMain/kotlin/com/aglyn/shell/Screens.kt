@@ -297,3 +297,17 @@ internal fun SettingsScreen(
     }
   }
 }
+
+/**
+ * A console link the app has no native screen for (AGL-4305), in the Apple apps' words (`NotInAppView`): console areas
+ * are native screens and the app never opens the console page instead, so it only says where the page is.
+ */
+@Composable
+internal fun NotInAppScreen() {
+  EmptyState(
+    "This page is not in the app",
+    body = "You can open it in Aglyn on the web.",
+    icon = AglynIcons.named("help_outline"),
+    modifier = Modifier.testTag("not-in-app"),
+  )
+}

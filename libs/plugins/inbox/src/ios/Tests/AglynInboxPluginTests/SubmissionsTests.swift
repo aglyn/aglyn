@@ -48,7 +48,7 @@ final class SubmissionsTests: XCTestCase {
           contributes: [
             "screens": ["inbox.submissions", "inbox.submission", "inbox.people"], "widgets": ["inbox.glance", "inbox.needs-you", "inbox.sidebar-count"],
             "quickActions": ["inbox.open", "inbox.people"],
-            "deepLinks": ["inbox.page", "inbox.submissions-page", "inbox.people-page"],
+            "deepLinks": ["inbox.page", "inbox.submissions-page", "inbox.people-page", "inbox.campaigns-page"],
           ], register: registerInboxNative)
       ], into: registry)
     XCTAssertEqual(result.failed, [])

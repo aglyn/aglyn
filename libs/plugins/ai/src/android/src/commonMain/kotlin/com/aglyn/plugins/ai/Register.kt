@@ -1,5 +1,6 @@
 package com.aglyn.plugins.ai
 
+import com.aglyn.pluginhost.HostFirstRunZone
 import com.aglyn.pluginhost.NativePluginRegistrar
 import com.aglyn.pluginhost.WidgetSize
 import com.aglyn.screens.ScreenSpec
@@ -25,6 +26,11 @@ fun registerAINative(registrar: NativePluginRegistrar) {
   }
   registrar.widget("ai.site-memory", title = "What Aglyn AI learned", order = 100, size = WidgetSize.FULL, requiresSite = true, slot = "hostBusinessProfile") { context ->
     AiSiteMemoryCard(context)
+  }
+  // Build for a client's build step draws this in the console's `hostFirstRun` zone (AGL-4305): the guided start, opened
+  // on its review and filled in from the client's details. It reads its site from the zone, not the context.
+  registrar.widget("ai.site-start", title = "Start this site with AI", order = 10, size = WidgetSize.FULL, slot = HostFirstRunZone.SLOT) { context ->
+    AiSiteStartWidget(context)
   }
   // Create with AI: the brief and the job it starts, and the entry in each list's create zone (the console's
   // `hostScreens`, `hostTemplates`, `hostLayouts`, `hostForms` and `hostComponents` widgets).

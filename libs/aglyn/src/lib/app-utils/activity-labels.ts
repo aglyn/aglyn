@@ -147,6 +147,8 @@ export const STAFF_AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   'billing.dispute.opened': 'Payment dispute opened',
   'billing.disputeClosed': 'Payment dispute closed',
   'billing.disputeOpened': 'Payment dispute opened',
+  'billing.commitmentCancelMoved': 'Moved a cancel to the end of a 12-month term',
+  'billing.commitmentEndedEarly': 'A 12-month plan ended before its term',
   'billing.disputeUnattributed': 'Unattributed payment dispute',
   'billing.invoice': 'Invoice event',
   'billing.invoice.closed': 'Invoice closed',

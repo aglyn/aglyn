@@ -31,6 +31,7 @@
  * network.
  */
 
+import { parseBillingTerm, type BillingTerm } from './billing-term'
 import type { OrgPlan, OrgSeatAddons } from '../foundation/definitions/org-billing.types'
 import { normalizePhone } from '../foundation/definitions/contact.types'
 import { SELF_SERVE_PLANS } from './plan-entitlements'
@@ -230,7 +231,7 @@ export type ClientBuildAddon = keyof OrgSeatAddons
 export interface ClientBuildIntent {
   plan: OrgPlan
   addons: ClientBuildAddon[]
-  interval: 'month' | 'year'
+  interval: BillingTerm
   coupon?: string
   domain?: { name: string; firstYearUsd: number; renewalUsd: number }
   existingDomain?: string
@@ -274,7 +275,7 @@ export function readClientBuildIntent(raw: unknown): ClientBuildIntent | null {
   const addons = Array.isArray(source['addons'])
     ? source['addons'].filter((addon): addon is ClientBuildAddon => typeof addon === 'string' && addon.length > 0)
     : []
-  const interval = source['interval'] === 'year' ? 'year' : 'month'
+  const interval = parseBillingTerm(source['interval']) ?? 'month'
   const coupon = typeof source['coupon'] === 'string' && source['coupon'].trim() ? source['coupon'].trim() : undefined
   const rawDomain = source['domain']
   const parsed =

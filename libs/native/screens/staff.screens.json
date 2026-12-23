@@ -848,13 +848,31 @@
           "items": "data.billing.invoices",
           "primary": "{item.number|item.id}",
           "secondary": "{item.periodStart:date}",
+          "tertiary": [
+            {
+              "text": "Refunded −{item.refundedCents:cents/item.currency}",
+              "when": "item.refundedCents > 0"
+            }
+          ],
           "trailing": "{item.amountDueCents:cents/item.currency}",
           "badges": [
             {
+              "text": "Refunded",
+              "tone": "error",
+              "when": "item.refundedCents > 0 && item.paidCents <= 0 || item.refundedCents > 0 && item.refundedCents >= @item.paidCents"
+            },
+            {
+              "text": "Partly refunded · {item.refundedCents:cents/item.currency}",
+              "tone": "warning",
+              "when": "item.refundedCents > 0 && item.paidCents > 0 && item.refundedCents < @item.paidCents"
+            },
+            {
               "text": "{item.status:title}",
+              "when": "!item.refundedCents",
               "tones": {
                 "Paid": "success",
                 "Open": "warning",
+                "Uncollectible": "error",
                 "*": "neutral"
               }
             }
@@ -866,9 +884,48 @@
               "icon": "doc.richtext|description",
               "when": "item.hostedInvoiceUrl",
               "link": "{item.hostedInvoiceUrl}"
+            },
+            {
+              "id": "refundReceipt",
+              "label": "Refund receipt",
+              "icon": "doc.plaintext|receipt",
+              "when": "item.receiptUrl && item.refundedCents > 0",
+              "link": "{item.receiptUrl}"
             }
           ],
           "empty": "No invoices."
+        },
+        {
+          "type": "list",
+          "title": "Refunds",
+          "when": "data.billing.invoices.*.refundedCents > 0",
+          "items": "data.billing.invoices",
+          "flatten": "refunds",
+          "primary": "Refund · {item.$parent.number|item.$parent.id}",
+          "secondary": "{item.created:date}",
+          "trailing": "−{item.amountCents:cents/item.currency}",
+          "icon": "arrow.uturn.backward.circle|undo",
+          "badges": [
+            {
+              "text": "Refund",
+              "tone": "info",
+              "when": "item.status == succeeded"
+            },
+            {
+              "text": "Refund pending",
+              "tone": "warning",
+              "when": "item.status != succeeded"
+            }
+          ],
+          "actions": [
+            {
+              "id": "refundReceipt",
+              "label": "Refund receipt",
+              "icon": "doc.plaintext|receipt",
+              "when": "item.receiptUrl",
+              "link": "{item.receiptUrl}"
+            }
+          ]
         },
         {
           "type": "list",
@@ -9205,7 +9262,7 @@
           {
             "key": "domain-transfer-in-failed",
             "name": "Domain transfer in failed",
-            "description": "Sent when a domain the workspace paid to move here could not be transferred, and the charge was refunded.",
+            "description": "Sent when a domain the workspace paid to move here could not be transferred: the hold on its card was released, or the charge refunded.",
             "deliveredBy": "resend",
             "editable": true
           },
@@ -17418,7 +17475,7 @@
             "path": "/api/health/backups",
             "auth": "public",
             "meaning": "A restore point exists and is recent. Degraded means the worst day would have nothing to restore from — the failure that went unnoticed for eleven days in AGL-1490.",
-            "remedy": "Read the state histogram: NOT_AVAILABLE backups are the Google-managed ones failing, a stale export age means the weekly export job stopped running."
+            "remedy": "Read the state histogram: NOT_AVAILABLE backups are the Google-managed ones failing, a stale export age means the daily export job stopped running."
           },
           "crons": {
             "label": "Scheduled jobs",
@@ -24557,6 +24614,28 @@
               "label": "Early access: Aglyn AI chat on published sites",
               "kind": "select",
               "initial": "{item.releaseFlags.release_ai_site_chat}",
+              "when": "staff.super",
+              "options": [
+                {
+                  "value": "",
+                  "label": "Inherit the plan"
+                },
+                {
+                  "value": "true",
+                  "label": "On"
+                },
+                {
+                  "value": "false",
+                  "label": "Off"
+                }
+              ],
+              "help": "Super staff only. Off by default for everyone: yes."
+            },
+            {
+              "key": "release.release_yearly_paid_monthly",
+              "label": "Early access: Yearly plans paid monthly",
+              "kind": "select",
+              "initial": "{item.releaseFlags.release_yearly_paid_monthly}",
               "when": "staff.super",
               "options": [
                 {

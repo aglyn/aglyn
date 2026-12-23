@@ -41,10 +41,22 @@ import {
   resolveOrgMembership,
 } from '@aglyn/tenant-data-admin'
 import {
+  COMMITMENT_DEFAULT_MESSAGE,
+  commitmentOfferedTo,
+} from '../../../../utils/server/subscription-commitment'
+import {
   INTERNAL_TRAFFIC_PARAM,
   INTERNAL_TRAFFIC_VALUE,
 } from '../../../../utils/internal-traffic'
 import { configuredPriceFault } from '../../../../utils/stripe-price-fault'
+import {
+  COMMITMENT_MONTHS,
+  COMMITMENT_TERMS_VERSION,
+  billingTermInterval,
+  commitmentDefaultOutstanding,
+  parseBillingTerm,
+  type BillingTerm,
+} from '@aglyn/aglyn/app-utils/billing-term'
 import {
   ADDON_KINDS,
   addonMaxForPlan,
@@ -52,6 +64,7 @@ import {
   addonPriceId,
   addonUnitUsd,
   meteredPriceId,
+  planPriceIdForTerm,
   type AddonKind,
 } from '@aglyn/tenant-data-admin/server/billing-addons'
 import {
@@ -231,13 +244,14 @@ function promotionCodeFullUseMetadata(
   interval: 'month' | 'year',
   addons: BundleAddons,
   promo: ResolvedPromotionCode,
+  billingTerm: BillingTerm = interval,
 ): Record<string, string> {
   if (!promo.id) return {}
   try {
     const assessed = orgDiscountFullUse(
       {
         plan,
-        subscription: { status: 'active', interval },
+        subscription: { status: 'active', interval, billingTerm },
         seatAddons: { ...addons },
       } as never,
       {
@@ -545,10 +559,48 @@ async function handler(request: Request): Promise<Response> {
       { status: 400 },
     )
   }
-  // Billing interval (AGL-269): 'year' maps to the *_YEARLY price ids.
-  const interval = body?.interval === 'year' ? 'year' : 'month'
+  // Billing term (AGL-269, AGL-4286): `year` maps to the *_YEARLY price ids,
+  // `yearMonthly` to the *_YEARLY_MONTHLY ones (the yearly rate, charged
+  // monthly on a 12-month commitment). `interval` is how often Stripe
+  // charges, which is what every add-on and the metered item recur on.
+  const billingTerm: BillingTerm = parseBillingTerm(body?.interval) ?? 'month'
+  const interval = billingTermInterval(billingTerm)
   const priceId =
-    interval === 'year' ? YEARLY_PRICE_ENV[plan] : PRICE_ENV[plan]
+    billingTerm === 'yearMonthly'
+      ? planPriceIdForTerm(plan as OrgPlan, 'yearMonthly')
+      : interval === 'year'
+        ? YEARLY_PRICE_ENV[plan]
+        : PRICE_ENV[plan]
+  if (secretKey && !priceId && billingTerm === 'yearMonthly') {
+    return Response.json(
+      {
+        error:
+          'Billing is not configured for yearly plans paid monthly: ' +
+          `STRIPE_PRICE_${plan.toUpperCase()}_YEARLY_MONTHLY is unset.`,
+        code: 'commitment_price_unset',
+      },
+      { status: 501 },
+    )
+  }
+  // The customer agrees to twelve monthly payments before a commitment is
+  // sold (AGL-4286). The page shows the sentence and a checkbox; a request
+  // without the acceptance is refused here, so no other caller can start a
+  // commitment nobody agreed to. A preview charges nothing and needs none.
+  if (
+    billingTerm === 'yearMonthly' &&
+    body?.action !== 'preview' &&
+    body?.commitmentAccepted !== true
+  ) {
+    return Response.json(
+      {
+        error:
+          `This plan is a ${COMMITMENT_MONTHS}-month commitment paid monthly. ` +
+          'Confirm that you agree to it to continue.',
+        code: 'commitment_not_accepted',
+      },
+      { status: 400 },
+    )
+  }
   if (!secretKey || !priceId) {
     return Response.json({
       error:
@@ -717,6 +769,15 @@ async function handler(request: Request): Promise<Response> {
     ) {
       return Response.json({ error: 'billing.manage required' }, { status: 403 })
     }
+    // Release gate (AGL-4286): a yearly plan paid monthly is sold only to a
+    // workspace the flag is on for, the same audience Billing shows the
+    // option to (staff included). 404, as for any released-off feature.
+    if (
+      billingTerm === 'yearMonthly' &&
+      !(await commitmentOfferedTo(orgId, decoded['staff'] === true))
+    ) {
+      return Response.json({ error: 'Not available' }, { status: 404 })
+    }
 
     // The org's commercial record, read ONCE and used for two decisions
     // (AGL-941, AGL-1697): whether it may open a checkout at all, and which
@@ -726,6 +787,18 @@ async function handler(request: Request): Promise<Response> {
     // subscribe, and only that.
     const billing = await readOrgBilling(orgId)
     const existingCustomerId = billing.stripeCustomerId as string | undefined
+    // A commitment that ended early for non-payment is not started again by
+    // the customer while its term is still running (AGL-4286). Staff can.
+    if (
+      billingTerm === 'yearMonthly' &&
+      decoded['staff'] !== true &&
+      commitmentDefaultOutstanding(billing.subscription, Date.now())
+    ) {
+      return Response.json(
+        { error: COMMITMENT_DEFAULT_MESSAGE, code: 'commitment_default_outstanding' },
+        { status: 409 },
+      )
+    }
 
     // One workspace, one subscription (AGL-1697). This route opens a
     // `mode: subscription` session and never asked whether the org already
@@ -1154,6 +1227,17 @@ async function handler(request: Request): Promise<Response> {
       'metadata[actorEmail]': decoded.email ?? '',
       'metadata[actorAction]': 'subscribe',
     })
+    // The commitment and who agreed to it (AGL-4286), on the object the
+    // charges come from: it is what a payment dispute is answered with, and
+    // the webhook mirrors it to the org. `commitmentStartedAt` is stamped by
+    // the webhook from the subscription's own start, not from this clock.
+    if (billingTerm === 'yearMonthly') {
+      subParams.set('metadata[billingTerm]', 'yearMonthly')
+      subParams.set('metadata[commitmentMonths]', String(COMMITMENT_MONTHS))
+      subParams.set('metadata[commitmentAcceptedAt]', new Date().toISOString())
+      subParams.set('metadata[commitmentAcceptedBy]', decoded.uid)
+      subParams.set('metadata[commitmentTermsVersion]', COMMITMENT_TERMS_VERSION)
+    }
     // The SAME metered item the session attached, resolved the same way, so
     // the interval-matching rule (AGL-1340) holds identically: Stripe rejects
     // mixed `recurring.interval` on one subscription, and each interval has
@@ -1240,6 +1324,7 @@ async function handler(request: Request): Promise<Response> {
           ...(siteCareWanted ? { siteCare: 1 } : {}),
         },
         promo,
+        billingTerm,
       ),
     )) {
       subParams.set(key, value)
@@ -1333,6 +1418,7 @@ async function handler(request: Request): Promise<Response> {
         aiAddonItemIndex,
         siteCareItemIndex,
         otherAddonItems,
+        billingTerm,
       )
       if (missing) return Response.json({ error: missing }, { status: 501 })
       return Response.json(

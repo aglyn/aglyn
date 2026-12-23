@@ -34,6 +34,13 @@ export type ConfirmationContextConfig = {
    * what it is waiting on; the cancel button is never held.
    */
   confirmationHeldUntil?: PromiseLike<unknown>
+  /**
+   * A statement the person ticks before the confirm button works (AGL-4286):
+   * an agreement that has to be given on its own, apart from pressing the
+   * button, such as a 12-month commitment. Shown as a checkbox under the
+   * description, unticked each time the dialog opens.
+   */
+  acknowledgement?: JSX.Children
 }
 export type ConfirmFunctionOptions = ConfirmationContextConfig
 export type ConfirmFunction = <T>(

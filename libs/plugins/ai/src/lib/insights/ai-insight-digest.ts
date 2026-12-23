@@ -17,6 +17,7 @@
 
 import { FieldPath } from 'firebase-admin/firestore'
 import { INSIGHT_DIGESTS_FIELD, insightDigestSubscribed, notificationMuted } from '@aglyn/aglyn/app-utils/notifications'
+import { resolveDigestSchedule, weeklyDigestDue } from '@aglyn/aglyn/app-utils/digest-schedule'
 import { liveCustomDomain, TENANT_APEX } from '@aglyn/aglyn/app-utils/host-naming'
 import { hostRoleFor } from '@aglyn/aglyn/app-utils/organizations'
 import { checkEntitlement, resolveBrandingProfile, resolveEffectivePlan } from '@aglyn/aglyn/app-utils/plan-entitlements'
@@ -75,7 +76,13 @@ import { cancelAiJob, createAiJob, getAiJob } from '../jobs/ai-jobs'
  * delivery, so a run that delivers reads one document rather than every
  * workspace.
  *
- * ## Every run: deliver what is written
+ * ## Every run: deliver what is written, at each person's hour (AGL-4308)
+ *
+ * The route runs every hour. A person is sent a written digest once their
+ * own Monday has reached the hour they chose for their daily emails and
+ * notifications (6:00 AM in their zone until they choose), or on any later
+ * day of their week; until then the site stays pending for them, and the
+ * next hourly run asks again. Creation is unchanged: Monday from 06:00 UTC.
  *
  * A digest whose job is done and kept at least one insight is delivered once:
  * a `content.insightsDigest` notification (unless the person muted the
@@ -564,10 +571,16 @@ async function deliverOrgDigest(
     const subdomain = str(host['subdomain'])
     const origin = deps.consoleOrigin
     const analyticsUrl = origin && orgSlug && subdomain ? `${origin}/${orgSlug}/hosts/${subdomain}/analytics` : null
+    let waiting = false
     for (const member of reaching.sort((a, b) => a.$id.localeCompare(b.$id))) {
       const user = users.get(member.$id)
       if (!insightDigestSubscribed(user?.get(INSIGHT_DIGESTS_FIELD), orgId)) continue
       if (site.sent?.[member.$id]) continue
+      // Not yet their hour: the site stays pending, and a later run sends it.
+      if (!weeklyDigestDue(now.getTime(), resolveDigestSchedule(user?.data()))) {
+        waiting = true
+        continue
+      }
       if (overBudget()) {
         // Out of time: what was sent is stamped, and the next run sends the rest.
         result.deferred = true
@@ -632,6 +645,10 @@ async function deliverOrgDigest(
       }
       await markerRef.set({ sites: { [hostId]: { sent: { [member.$id]: true } } } }, { merge: true })
     }
+    if (waiting) {
+      result.settled = false
+      continue
+    }
     await settle('delivered')
   }
   return result
@@ -694,8 +711,11 @@ export async function runAiInsightDigestSweep(
     }
   }
 
-  // Monday is the week's first day by ISO 8601, and the day a digest is made.
-  if (now.getUTCDay() !== 1) return report
+  // Monday is the week's first day by ISO 8601, and the day a digest is made:
+  // from 06:00 UTC, as when the route ran only at 06:00 and 14:00. The route
+  // now runs hourly (AGL-4308) so each person is sent theirs at their own
+  // hour; the later Monday runs re-ask creation, which the markers make safe.
+  if (now.getUTCDay() !== 1 || now.getUTCHours() < 6) return report
 
   let query = firestore.collection('orgs').orderBy(FieldPath.documentId()).limit(AI_INSIGHT_DIGEST_ORG_CHUNK + 1)
   if (options.cursor) query = query.startAfter(firestore.collection('orgs').doc(options.cursor))

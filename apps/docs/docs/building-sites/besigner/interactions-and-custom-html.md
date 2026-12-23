@@ -49,6 +49,9 @@ configures in one dialog without leaving the besigner:
     [Scroll to element](#scroll-to-element-step).
   - **Play a video** — presses a Video element's poster from anywhere on
     the page. See [Play a video](#play-video-step).
+  - **Run an element's command** — has an element do one of the things it
+    offers, such as a Design Studio showing the next side. See
+    [Run an element's command](#element-command-step).
   - **Show an element** aimed at a [Lightbox element](lightbox.md#lightbox-element)
     opens it; *Hide* closes it and *Show/hide* toggles it. See
     [Open a lightbox](#open-a-lightbox).
@@ -199,6 +202,21 @@ YouTube or Vimeo video follows the same consent rules as a press on its poster. 
 film is in view as it starts, put **Scroll to element**, picking the same
 Video, before it.
 
+## Run an element's command {#element-command-step}
+
+Some elements offer things they can do when you ask: a
+[Design Studio](../../commerce-and-bookings/commerce/design-studio.md) can show
+the next side, show the previous side, save the design, undo the last change
+or start the design over.
+*When clicked → **Run an element's command*** lets any button, picture or link
+on the page ask for one:
+
+1. Pick the element as the target, the same way as for the other actions.
+2. Choose **What it does** from the list the element offers.
+
+An element that offers nothing says so when you pick it. The action runs on
+every plan, and does exactly what the element's own button would.
+
 ## Open a lightbox {#open-a-lightbox}
 
 A [Lightbox element](lightbox.md#lightbox-element) answers the visibility
@@ -290,6 +308,15 @@ model:
 - **Embed mode** for third-party widgets: the raw snippet runs inside a
   **sandboxed iframe** with scripts allowed but no access to your site,
   cookies, or visitor data. Set the iframe height to fit the widget.
+- **Let an embed hand a design to the page.** A builder or configurator in
+  embed mode can't reach your cart or your forms by itself. Tick **Let this
+  embed hand a design to the page**, then pick the one **Product it may add
+  to the cart** and, if you want the files too, the one **Form it may send**.
+  When your shopper finishes in the embed, your site shows them what will be
+  added and sent, with your store's price, and nothing happens until they tap
+  **Add to cart**. Then they get a **Checkout** button. It's off until you
+  turn it on, and the embed still can't see your site or your shopper. Give
+  whoever built the embed the [embed hand-off page](../../developers/embed-hand-off.md).
 - **A `url(...)` still reaches out, and that is on you.** Sanitizing stops
   your CSS from *executing*; it does not stop it from *fetching*. Only
   `https:`, `data:` and `blob:` addresses are accepted — anything else,

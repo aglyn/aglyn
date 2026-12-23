@@ -22,7 +22,9 @@ import {
   isImpersonationSession,
   lockdownRefusal,
   logOrgActivity,
+  readOrgBilling,
 } from '@aglyn/tenant-data-admin'
+import { mirroredCommitmentTermEndMs } from '@aglyn/aglyn/app-utils/billing-term'
 import { RETENTION_COLLECTION, RETENTION_KINDS } from '../../_lib/retention'
 import { invalidIdTokenResponse } from '../../_lib/invalid-id-token-response'
 
@@ -88,6 +90,36 @@ async function handler(request: Request): Promise<Response> {
     if (locked) return locked
 
     const requesting = action === 'request'
+    // A workspace inside a 12-month commitment is not deleted by its owner
+    // (AGL-4286): the erasure removes the Stripe customer, which would end
+    // the remaining installments. Cancelling the plan is still theirs to do,
+    // and the delete opens in the term's last month. Staff use the admin
+    // console; withdrawing a request is never refused.
+    if (requesting && decoded['staff'] !== true) {
+      const termEndMs = mirroredCommitmentTermEndMs(
+        (await readOrgBilling(orgId)).subscription,
+        Date.now(),
+      )
+      if (termEndMs !== null) {
+        const endsOn = new Date(termEndMs).toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+          timeZone: 'UTC',
+        })
+        return Response.json(
+          {
+            error:
+              `This organization is on a yearly plan paid monthly until ${endsOn}, ` +
+              'so it cannot be deleted yet. Cancel the plan in Billing and it ' +
+              'ends on that date, or contact support.',
+            code: 'commitment_in_term',
+            commitmentEndsAt: new Date(termEndMs).toISOString(),
+          },
+          { status: 409 },
+        )
+      }
+    }
     await orgRef.set(
       {
         erasureRequestedAt: requesting

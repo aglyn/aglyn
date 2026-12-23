@@ -1167,7 +1167,7 @@ function SendStep(props: {
           <Typography variant="body2" color="text.secondary">
             {`Proposes ${PLAN_LABELS[intent.plan]}` +
               (intent.addons.includes('siteCare') ? ' with Site Care' : '') +
-              `, billed ${intent.interval === 'year' ? 'yearly' : 'monthly'}` +
+              `, ${intent.interval === 'yearMonthly' ? 'yearly paid monthly (a 12-month commitment)' : intent.interval === 'year' ? 'billed yearly' : 'billed monthly'}` +
               (intent.domain
                 ? `, and ${intent.domain.name} (${domainPriceText(intent.domain)}), bought by the owner after they subscribe`
                 : '') +

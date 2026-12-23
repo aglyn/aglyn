@@ -760,6 +760,12 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
           type: 'string',
           maxLength: 200,
         },
+        handoff: {
+          type: 'boolean',
+        },
+        handoffCheckoutScreenId: {
+          type: 'string',
+        },
       },
       required: [],
       additionalProperties: false,
@@ -768,12 +774,15 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
       html: 'text',
       css: 'text',
       embedHeight: 'text',
+      handoffCheckoutScreenId: 'screen',
     },
     propFields: {
       html: 'text-field',
       css: 'text-field',
       embedMode: 'checkbox',
       embedHeight: 'text-field',
+      handoff: 'checkbox',
+      handoffCheckoutScreenId: 'screen-select',
     },
     textLimits: {
       html: 200,
@@ -5087,6 +5096,16 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
         numbered: {
           type: 'boolean',
         },
+        pictureFit: {
+          type: 'string',
+          enum: ['cover', 'contain'],
+        },
+        showPrices: {
+          type: 'boolean',
+        },
+        groupByFirstWord: {
+          type: 'boolean',
+        },
       },
       required: [],
       additionalProperties: false,
@@ -5098,6 +5117,9 @@ export const AI_PALETTE: Record<string, AiPaletteEntry> = {
       style: 'select',
       only: 'text-field',
       numbered: 'switch',
+      pictureFit: 'select',
+      showPrices: 'switch',
+      groupByFirstWord: 'switch',
     },
     textLimits: {
       only: 200,

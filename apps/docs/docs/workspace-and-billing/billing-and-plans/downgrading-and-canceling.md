@@ -25,6 +25,7 @@ changes and you stay on what you already have.
 | **Upgrading** to a higher plan | **Immediately**, once the payment goes through | **Today.** The prorated difference for the rest of the current period is charged when you confirm |
 | **Downgrading** to a lower paid plan | **At the end of your current billing period** | **Nothing** |
 | **Canceling** | At the end of your current billing period | Nothing |
+| **Canceling** a [yearly plan paid monthly](#yearly-paid-monthly) | At the end of your 12-month term | The remaining monthly payments, each on its usual date |
 | Adding an [add-on](./add-ons.md) | **Immediately**, once the payment goes through | **Today.** Prorated for the rest of the current period and charged when you confirm |
 | Removing an [add-on](./add-ons.md) | At the end of your current billing period | **Nothing** |
 
@@ -111,6 +112,26 @@ before the period ends.
 - A **failed payment** doesn't cancel you immediately — your access continues
   while Stripe retries the charge (a past-due banner shows), and entitlements
   only drop to Free if the subscription actually lapses.
+
+When you cancel a Starter or Pro plan you pay for monthly or yearly, the cancel steps
+may offer to keep your plan at the [yearly price, paid monthly](overview.md#yearly-paid-monthly)
+instead. It is only an offer: choose **No thanks, continue** to carry on canceling.
+
+### Canceling a yearly plan paid monthly {#yearly-paid-monthly}
+
+A [yearly plan paid monthly](overview.md#yearly-paid-monthly) is a 12-month commitment,
+so canceling works differently while you are inside those 12 months:
+
+- **Canceling stops the renewal, not the payments.** Your plan stays on, with
+  everything it includes, and your card is still charged each month until the term
+  ends. Then the plan ends and your organization moves to **Free**.
+- **The cancel dialog tells you the date and how many payments are left** before you
+  confirm, and the **Current plan** card shows the same date afterward.
+- **You can resume** any time before that date, and the plan carries on as before.
+- **In the last month of your term** there are no payments left, so canceling is the
+  same as on any other plan: it ends when the paid period does.
+- **A smaller plan or plain monthly billing** is available from the last month of the
+  term. Until then Billing tells you the date you can make the change.
 
 ### What the Cancel button actually opens {#the-cancel-dialog}
 

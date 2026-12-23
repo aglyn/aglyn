@@ -24,6 +24,7 @@ import { isDocumentId } from '@aglyn/tenant-data-admin/server/document-id'
 import { cartCookieName, mintCartId, readCartId } from './cart-cookie'
 import { readStoreDay } from './store-day'
 import { storeOnlineOrdersPaused } from './online-orders-paused'
+import { LINE_EXTENSION_REFUSED_MESSAGE, resolveLineExtensions } from './line-extensions'
 import { planCheckoutShippingWithCarriers } from './carrier-shipping'
 import {
   checkoutAmountMinor,
@@ -46,6 +47,11 @@ export interface ResolvedCartLine extends CommerceModel.CartLine {
    * (AGL-4100): its add-ons no longer answer the product's choices.
    */
   problem?: string
+  /**
+   * What the line's extensions show (AGL-4289), each answered by the plugin
+   * that keeps it: a shopper's design with its summary and preview.
+   */
+  details?: CommerceModel.LineExtensionView[]
 }
 
 /**
@@ -119,11 +125,22 @@ export const cartHandler: PluginApiHandler = async (req, res) => {
       // The add-ons chosen on the product's page (AGL-4100), ids only: part
       // of the line's identity, priced from the product, never from here.
       const requestedModifiers = CommerceModel.modifierSelectionFrom(body.modifiers)
+      // Records other plugins keep about the line (AGL-4289), references only.
+      // A request that names one we cannot keep is refused rather than
+      // trimmed: a shopper never buys a line without the design they made.
+      const requestedExtensions = CommerceModel.lineExtensionsFrom(body.extensions)
+      if (
+        CommerceModel.requestNamesLineExtensions(body.extensions) &&
+        requestedExtensions.length === 0
+      ) {
+        return res.status(400).json({ error: LINE_EXTENSION_REFUSED_MESSAGE })
+      }
       const line: CommerceModel.CartLine = {
         productId: String(body.productId ?? ''),
         ...(body.variantId ? { variantId: String(body.variantId) } : {}),
         ...(useDayKey ? { useDayKey } : {}),
         ...(requestedModifiers.length ? { modifiers: requestedModifiers } : {}),
+        ...(requestedExtensions.length ? { extensions: requestedExtensions } : {}),
         // Clamped at the door as well as in the model (AGL-2285): the route
         // used `Math.round(Number(...))` alone, which yields `NaN` for
         // `{"quantity":"x"}` and slipped past `upsertCartLine`'s `<= 0` guard.
@@ -199,6 +216,12 @@ export const cartHandler: PluginApiHandler = async (req, res) => {
             const selection = CommerceModel.modifierSelectionOf(chosen.modifiers)
             if (selection.length) line.modifiers = selection
             else delete line.modifiers
+            // Each extension answers for THIS product on this site, or the
+            // line does not go in (AGL-4289).
+            if (line.extensions?.length) {
+              const details = await resolveLineExtensions(hostId, line)
+              if (!details) return res.status(400).json({ error: LINE_EXTENSION_REFUSED_MESSAGE })
+            }
           }
         }
         cart.lines = CommerceModel.upsertCartLine(
@@ -243,11 +266,19 @@ export const cartHandler: PluginApiHandler = async (req, res) => {
         snapshot.exists ? CommerceModel.liftLegacyProduct(snapshot.data() as any) : null,
       ]),
     )
+    // What each line's extensions show, asked of their owners (AGL-4289).
+    // A line whose record no longer resolves is unavailable, with what to do.
+    const lineDetails = await Promise.all(
+      cart.lines.map((line) =>
+        line.extensions?.length ? resolveLineExtensions(hostId, line) : Promise.resolve([]),
+      ),
+    )
     const currency = requestedCurrency ? await cartCurrency(hostRef, requestedCurrency) : undefined
     // Each line in the store currency as well, for what the store's own
     // rules (free shipping over, zones) are written in.
     const baseUnitCents = new Map<CommerceModel.CartLine, number>()
-    const lines: ResolvedCartLine[] = cart.lines.map((line) => {
+    const lines: ResolvedCartLine[] = cart.lines.map((line, lineIndex) => {
+      const details = lineDetails[lineIndex]
       const product = productsById.get(line.productId)
       if (!product || !CommerceModel.productListedOnline(product)) {
         return {
@@ -288,6 +319,17 @@ export const cartHandler: PluginApiHandler = async (req, res) => {
         }
       }
       const label = CommerceModel.lineLabelWithModifiers(variantLabel, chosen.modifiers)
+      if (!details) {
+        return {
+          ...line,
+          name: product.name,
+          ...(label ? { variantLabel: label } : {}),
+          unitAmountCents: 0,
+          unavailable: true,
+          problem: LINE_EXTENSION_REFUSED_MESSAGE,
+        }
+      }
+      const preview = details.find((detail) => detail.previewUrl)?.previewUrl
       const baseCents = Math.round(Number(variant.priceUsd) * 100) + chosen.extraCents
       baseUnitCents.set(line, baseCents)
       return {
@@ -297,14 +339,17 @@ export const cartHandler: PluginApiHandler = async (req, res) => {
         unitAmountCents: currency?.foreign
           ? cartUnitMinor(currency, product, variant, chosen.modifiers)
           : baseCents,
-        ...(variant.imageUrl || product.mediaUrls?.[0] || product.imageUrl
+        // A line's own picture first (AGL-4289): the shopper's design.
+        ...(preview || variant.imageUrl || product.mediaUrls?.[0] || product.imageUrl
           ? {
               imageUrl:
+                preview ??
                 variant.imageUrl ??
                 product.mediaUrls?.[0] ??
                 product.imageUrl,
             }
           : {}),
+        ...(details.length ? { details } : {}),
         ...(CommerceModel.canPurchase(product, variant.id, line.quantity)
           ? {}
           : { unavailable: true }),

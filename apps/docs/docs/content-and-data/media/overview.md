@@ -753,7 +753,7 @@ someone added to particular sites can't change it.
 A new folder or file starts shared with **All sites**, so it appears everywhere the moment
 you create it — or with the site you were working in, if your workspace has been set to
 make new media site-scoped by default. That default is **Default sharing for new media**,
-at the top of the workspace's **Media** page, and it changes nothing that already exists. The site you were working in is the one whose **Media** tab you uploaded
+under **Settings** on the workspace's **Media** page, and it changes nothing that already exists. The site you were working in is the one whose **Media** tab you uploaded
 on, or the one you were editing when you opened the media picker. A folder or file
 created on the workspace **Media** page has no site to limit it to, so it starts on **All
 sites** either way. New datasets have a default of their own, **Default sharing for new
@@ -765,16 +765,17 @@ folder** there. Pick a choice and save to fix it.
 
 ### Default sharing for new media {#default-media-sharing}
 
-**Default sharing for new media**, at the top of the workspace's **Media** page, decides
+**Default sharing for new media** decides
 what a newly uploaded file or new folder is shared with: **All sites**, or only the site
-it was created in. It changes nothing that already exists. Setting it takes the
+it was created in. To find it, open the workspace's **Media** page and select
+**Settings** on the **Library** card. It changes nothing that already exists. Setting it takes the
 **Organization settings** permission, which workspace owners and admins hold by default;
 without it the control stays off.
 
 ### Compress images on upload {#compress-images-on-upload}
 
-**Image compression**, on the workspace's **Media** page beside Default sharing, has one
-switch: **Compress images on upload**.
+**Image compression** has one switch: **Compress images on upload**. To find it, open
+the workspace's **Media** page and select **Settings** on the **Library** card.
 
 - **On** (the default): JPEG, PNG and WebP images are resized to at most 2560 pixels on
   their longest side and compressed when they are uploaded. Their title, caption,

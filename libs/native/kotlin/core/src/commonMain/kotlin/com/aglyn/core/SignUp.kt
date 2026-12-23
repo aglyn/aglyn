@@ -239,8 +239,62 @@ enum class SignUpDoor(val context: String, val acquisitionDoor: String?) {
 /** The name a sign-up asked its workspace to have, held on the account until the address is confirmed. */
 data class PendingSignUpWorkspace(val name: String, val nameWasTyped: Boolean)
 
+/**
+ * Create an organization's staff "Build for a client" switch (AGL-3952): the plan staff comp the workspace on, why, and the
+ * note that traces a booth build to its event and owner. The created workspace goes on to its one-screen build.
+ */
+data class ClientComp(
+  val plan: String = ClientCompWords.defaultPlan,
+  val reason: String = ClientCompWords.defaultReason,
+  val note: String = "",
+) {
+  /** The note is required on a birth comp: the server refuses it without one. */
+  val incomplete: Boolean get() = note.isBlank()
+
+  /** What the switch sends. */
+  fun body(): JsonObject = buildJsonObject {
+    put("plan", plan)
+    put("reason", reason)
+    put("note", note.trim())
+  }
+
+  /** "Capped at Starter's limits. The comp ends on its own when the client subscribes, and the Audit Log records it like any comp." */
+  val caption: String
+    get() = "Capped at ${BundleWords.planLabels[plan] ?: plan}'s limits. The comp ends on its own when the client subscribes, and the Audit Log records it like any comp."
+
+  companion object {
+    /** Where the created workspace goes on to: its one-screen build (`ORG_CLIENT_BUILD`). */
+    fun destination(orgSlug: String): String = "/$orgSlug/client-build"
+  }
+}
+
 /** What `/api/orgs/create` answered. */
 data class SignUpWorkspaceOutcome(val slug: String?, val orgId: String?, val error: String?)
+
+/**
+ * The workspace a first site needs (the console's `createFirstSiteWorkspace`, AGL-3761): named for the account, made before
+ * the site, so the site is created inside it once the person picks how it starts.
+ */
+object FirstSiteWorkspace {
+  /** The account's own name, else its email's local part, else "workspace", at most 80 characters (`firstSiteWorkspaceName`). */
+  fun name(displayName: String?, email: String?): String {
+    val named = displayName?.trim().orEmpty()
+    val local = email?.split("@")?.firstOrNull()?.trim().orEmpty()
+    val base = named.ifEmpty { local.ifEmpty { "workspace" } }
+    return base.take(80)
+  }
+
+  /** A second address for a name whose own was taken: its slug and a short suffix (`firstSiteWorkspaceFallbackSlug`). */
+  fun fallbackSlug(name: String, random: () -> Double = { kotlin.random.Random.nextDouble() }): String {
+    val suffix = kotlin.math.floor(random() * 36.0 * 36.0 * 36.0 * 36.0).toLong().toString(36).padStart(4, '0')
+    val own = WorkspaceName.slug(name)
+    val slug = "${own.ifEmpty { "workspace" }.take(25)}-$suffix"
+    return if (WorkspaceName.slug(slug) == slug) slug else "workspace-$suffix"
+  }
+
+  /** What the console says when the workspace could not be made. */
+  const val FAILED = "Your workspace could not be set up. Try again."
+}
 
 /** How sending the verification email went. */
 sealed interface VerificationSend {
@@ -335,10 +389,12 @@ class SignUpService(
    * Creates the workspace (`createSignUpWorkspace`). A 409 means the address was taken and nothing was created. [slug] is the
    * Workspace URL the person typed (the console's Create an organization sends it); none lets the route make one.
    */
-  suspend fun createWorkspace(name: String, slug: String? = null): SignUpWorkspaceOutcome = try {
+  suspend fun createWorkspace(name: String, slug: String? = null, clientComp: ClientComp? = null): SignUpWorkspaceOutcome = try {
     val body = buildJsonObject {
       put("name", name.trim())
       slug?.let { put("slug", it.trim()) }
+      // The staff "Build for a client" switch (AGL-3952), only with it on; the route reads it off the staff claim.
+      clientComp?.let { put("clientComp", it.body()) }
     }
     val answer = api.request("/api/orgs/create", ApiMethod.POST, body) as? JsonObject
     SignUpWorkspaceOutcome(answer.string("slug"), answer.string("orgId"), null)
@@ -348,6 +404,36 @@ class SignUpService(
     SignUpWorkspaceOutcome(null, null, (error.body as? JsonObject).string("error"))
   } catch (_: Throwable) {
     SignUpWorkspaceOutcome(null, null, null)
+  }
+
+  /**
+   * "Create site" from an account with no workspace (`createFirstSiteWorkspace`): the workspace for the first site, named for
+   * the account (`derived`: nobody typed it), tried once more under a suffixed address when its own is taken.
+   */
+  suspend fun createFirstSiteWorkspace(displayName: String?, email: String?): SignUpWorkspaceOutcome {
+    val name = FirstSiteWorkspace.name(displayName, email)
+    suspend fun attempt(slug: String?): Pair<Int?, SignUpWorkspaceOutcome> = try {
+      val answer = api.request(
+        "/api/orgs/create", ApiMethod.POST,
+        buildJsonObject {
+          put("name", name)
+          put("derived", true)
+          if (slug != null) put("slug", slug)
+        },
+      ) as? JsonObject
+      200 to SignUpWorkspaceOutcome(answer.string("slug"), answer.string("orgId"), null)
+    } catch (error: CancellationException) {
+      throw error
+    } catch (error: ConsoleApiError) {
+      error.status to SignUpWorkspaceOutcome(null, null, (error.body as? JsonObject).string("error"))
+    } catch (_: Throwable) {
+      null to SignUpWorkspaceOutcome(null, null, null)
+    }
+    // A name with no usable address of its own goes straight to the suffixed one.
+    var tried = attempt(if (WorkspaceName.slug(name).isEmpty()) FirstSiteWorkspace.fallbackSlug(name) else null)
+    if (tried.first == 409) tried = attempt(FirstSiteWorkspace.fallbackSlug(name))
+    val outcome = tried.second
+    return if (outcome.slug != null) outcome else SignUpWorkspaceOutcome(null, null, outcome.error ?: FirstSiteWorkspace.FAILED)
   }
 
   /** Records the product-updates opt-in (`postPlatformMarketingConsent`), only ever when it was ticked. */

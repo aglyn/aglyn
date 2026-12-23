@@ -30,6 +30,7 @@ import { describePaymentRisk } from '@aglyn/aglyn/app-utils/payment-risk'
 import { AppLink, useConfirmationContext } from '@aglyn/shared-ui-jsx'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
 import {
+  Box,
   Button,
   Chip,
   Dialog,
@@ -64,6 +65,7 @@ import {
   type ConsoleOrderZoneFulfillment,
   ORDER_DETAIL_ZONE,
   ORDER_FULFILLMENT_ZONE,
+  ORDER_LINE_ZONE,
 } from './order-zones'
 import { invoiceSentLine } from './invoice-send.component'
 import { OrderInvoiceButton } from './order-invoice.component'
@@ -853,8 +855,10 @@ export function OrderDetailDialog(props: OrderDetailDialogProps) {
           // could not see — and the product could not enforce — which goods had
           // come back.
           const withdrawn = CommerceModel.orderLineRefunded(order, index)
+          const zoneLine = zoneOrder?.lines[index]
           return (
-            <Stack key={index} direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            <Box key={index}>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
               <Typography
                 variant="body2"
                 sx={{
@@ -893,6 +897,41 @@ export function OrderDetailDialog(props: OrderDetailDialogProps) {
                 {usd(line.unitAmountCents * line.quantity)}
               </Typography>
             </Stack>
+            {/* The line's design and other records, as bought (AGL-4289). */}
+            {(line.extensions ?? []).map((detail, detailIndex) => (
+              <Box key={detailIndex} sx={{ pl: 2, display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
+                {detail.previewUrl ? (
+                  <Box
+                    component="img"
+                    src={detail.previewUrl}
+                    alt=""
+                    sx={{ width: 56, height: 56, objectFit: 'contain', borderRadius: 1, bgcolor: 'action.hover' }}
+                  />
+                ) : null}
+                <Box>
+                  <Typography variant="caption" sx={{ fontWeight: 600 }} component="p">
+                    {detail.title}
+                  </Typography>
+                  {detail.summary.map((text, textIndex) => (
+                    <Typography key={textIndex} variant="caption" color="text.secondary" component="p">
+                      {text}
+                    </Typography>
+                  ))}
+                </Box>
+              </Box>
+            ))}
+            {/* What another plugin offers for this line: open the design, its files (AGL-4289). */}
+            {WidgetSlot && zoneOrder && zoneLine ? (
+              <HostedZone
+                renderer={WidgetSlot}
+                slot={ORDER_LINE_ZONE.id}
+                hostId={hostId}
+                orgId={undefined}
+                order={zoneOrder}
+                line={zoneLine}
+              />
+            ) : null}
+            </Box>
           )
         })}
         {CommerceModel.orderRefundState(order) !== 'none' ? (

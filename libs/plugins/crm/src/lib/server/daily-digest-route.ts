@@ -20,8 +20,10 @@ import {
   type AglynOrgMember,
   buildRoute,
   CRM_COLLECTIONS,
+  dailyDigestDue,
   DIGEST_PREFS_FIELD,
   digestEnabled,
+  resolveDigestSchedule,
   hostRoleFor,
   isReleaseFlagOnForOrg,
   notificationMuted,
@@ -51,7 +53,6 @@ import {
   digestTimeZone,
   isNurturingLead,
   isUnworkedLead,
-  utcDayKey,
 } from '../model/crm-digest'
 import { rateLimitedRetryAtMs, sendEmail } from '@aglyn/shared-util-email'
 import { withoutMailWithheldAccounts } from '@aglyn/tenant-data-admin/server/account-mail'
@@ -127,12 +128,20 @@ async function recordCronBeat(jobId: string): Promise<void> {
  * as it does for every other `content.` type — the mute is a fact about the
  * console feed, and the digest switch is a fact about the digest.
  *
- * ## Once a day, and resumable
+ * ## At each person's own hour, once a day, and resumable (AGL-4308)
  *
- * `orgs/{orgId}/crmDigests/{YYYY-MM-DD}` records, per member, that today's
- * digest went out. It is stamped AFTER the sends, so a run that dies
- * mid-org re-sends only to the members it never reached, and a second run
- * on the same UTC day sends nothing. Orgs are swept in id order behind a
+ * The route runs EVERY HOUR. A member is digested when their chosen hour
+ * ("Send my daily emails and notifications at", 6:00 AM until they choose,
+ * in their own time zone; `digest-schedule.ts`) has come in their zone and
+ * nothing has gone out for their LOCAL day yet. "Today" (due today, overdue)
+ * is their local day too, so members of one workspace in different zones are
+ * each told about their own day.
+ *
+ * `orgs/{orgId}/crmDigests/{YYYY-MM-DD}` records, per member, that the
+ * digest for that local day went out. It is stamped AFTER the sends, so a run
+ * that dies mid-org re-sends only to the members it never reached, a later
+ * run on the same local day sends nothing, and the repeated hour of a
+ * fall-back night finds the day already stamped. Orgs are swept in id order behind a
  * cursor the way `usage-alerts` sweeps them, so the workflow's `done:false`
  * loop carries a platform of any size across invocations.
  *
@@ -233,6 +242,9 @@ async function hostsOfOrg(
 /** What one member's row in the response says. */
 interface MemberReport {
   skipped?: string
+  /** The local day and zone the member was digested for. */
+  day?: string
+  timeZone?: string
   overdue?: number
   today?: number
   leads?: number
@@ -258,8 +270,8 @@ interface OrgReport {
 interface SweepContext {
   firestore: Firestore
   nowMs: number
-  day: string
-  timeZone: string
+  /** The zone for a member who has neither chosen one nor had one recorded. */
+  fallbackTimeZone: string
   dryRun: boolean
   flagValues: Awaited<ReturnType<typeof getServerReleaseFlagValues>>
   origin: string
@@ -276,7 +288,7 @@ function notificationLink(hostId: string, section: 'tasks' | 'leads'): string {
 }
 
 async function digestOrg(ctx: SweepContext, orgDoc: Snapshot): Promise<OrgReport> {
-  const { firestore, nowMs, day, timeZone, dryRun } = ctx
+  const { firestore, nowMs, dryRun } = ctx
   const orgId = orgDoc.id
   const org = (orgDoc.data() ?? {}) as Partial<AglynOrgBilling> & Record<string, unknown>
   const quiet: OrgReport = { digests: 0, notified: 0, emailed: 0 }
@@ -293,17 +305,83 @@ async function digestOrg(ctx: SweepContext, orgDoc: Snapshot): Promise<OrgReport
   )
   if (!flagOn) return { ...quiet, skipped: 'release-flag' }
 
-  const window = crmDigestWindow(nowMs, timeZone)
+  /*
+   * WHO IS DUE, FIRST (AGL-4308). The route runs hourly, and on most runs
+   * nobody in a workspace has reached their hour, so the roster and each
+   * member's own document are read before any task or lead: a run where
+   * nobody is due reads no CRM data at all.
+   */
+  const listed = (await listOrgMembers(orgId)).filter(
+    (member) => member.orgSuspended !== true,
+  )
+  if (!listed.length) return { ...quiet, skipped: 'nobody-to-tell' }
+  // Sorted so the order members are told in — and the member a refusal
+  // lands on — is the same on every run.
+  const rosterUids = listed.map((member) => member.$id).sort()
+  const userDocs = await firestore.getAll(
+    ...rosterUids.map((uid) => firestore.collection('users').doc(uid)),
+  )
+  const userById = new Map(userDocs.map((doc) => [doc.id, doc]))
+
+  const markerRefs = new Map<string, FirebaseFirestore.DocumentReference>()
+  const markerSent = new Map<string, Record<string, unknown>>()
+  const markerFor = async (day: string) => {
+    if (!markerSent.has(day)) {
+      const ref = orgDoc.ref.collection(CRM_DIGEST_MARKER_COLLECTION).doc(day)
+      markerRefs.set(day, ref)
+      markerSent.set(day, ((await ref.get()).get('members') ?? {}) as Record<string, unknown>)
+    }
+    return {
+      ref: markerRefs.get(day) as FirebaseFirestore.DocumentReference,
+      sent: markerSent.get(day) as Record<string, unknown>,
+    }
+  }
+
+  const report: OrgReport = { digests: 0, notified: 0, emailed: 0, members: {} }
+  const rows = report.members as Record<string, MemberReport>
+  const due = new Map<string, { day: string; timeZone: string }>()
+  for (const uid of rosterUids) {
+    const userDoc = userById.get(uid)
+    if (!digestEnabled(userDoc?.get(DIGEST_PREFS_FIELD), CRM_DAILY_DIGEST_KEY)) {
+      rows[uid] = { skipped: 'digest-off' }
+      continue
+    }
+    const schedule = resolveDigestSchedule(userDoc?.data(), ctx.fallbackTimeZone)
+    const today = dailyDigestDue(nowMs, schedule)
+    if (!today.due) {
+      rows[uid] = { skipped: 'before-hour', day: today.day, timeZone: schedule.timeZone }
+      continue
+    }
+    const { sent } = await markerFor(today.day)
+    if (sent[uid]) {
+      rows[uid] = { skipped: 'already-sent', day: today.day, timeZone: schedule.timeZone }
+      continue
+    }
+    due.set(uid, { day: today.day, timeZone: schedule.timeZone })
+  }
+  if (!due.size) return { ...report, skipped: 'nobody-due' }
+
+  // A locked or disabled account is not told (AGL-3418): it cannot sign in
+  // to act on it.
+  const reachable = new Set(await withoutMailWithheldAccounts([...due.keys()]))
+  const members = listed.filter((member) => due.has(member.$id) && reachable.has(member.$id))
+  if (!members.length) return { ...quiet, skipped: 'nobody-to-tell' }
+  const memberById = new Map(members.map((member) => [member.$id, member]))
+
+  // Each zone's own "today": the widest end bounds the one task query.
+  const zones = [...new Set(members.map((member) => due.get(member.$id)?.timeZone as string))]
+  const windows = new Map(zones.map((zone) => [zone, crmDigestWindow(nowMs, zone)]))
+  const windowEndMs = Math.max(...[...windows.values()].map((window) => window.endMs))
 
   /*
-   * Every open task due before tomorrow, soonest first — overdue and today
-   * in one query on `(status, dueAtMs)`, bucketed afterwards. Undated tasks
-   * carry `dueAtMs: null`, which a range excludes.
+   * Every open task due before the latest zone's tomorrow, soonest first —
+   * overdue and today in one query on `(status, dueAtMs)`, bucketed per zone
+   * afterwards. Undated tasks carry `dueAtMs: null`, which a range excludes.
    */
   const taskPage = await orgDoc.ref
     .collection(CRM_COLLECTIONS.tasks)
     .where('status', '==', 'open')
-    .where('dueAtMs', '<', window.endMs)
+    .where('dueAtMs', '<', windowEndMs)
     .orderBy('dueAtMs', 'asc')
     .limit(CRM_DIGEST_TASK_CEILING)
     .get()
@@ -376,39 +454,25 @@ async function digestOrg(ctx: SweepContext, orgDoc: Snapshot): Promise<OrgReport
 
   if (!tasks.length && !leads.length) return { ...quiet, skipped: 'nothing-owed' }
 
-  const listed = (await listOrgMembers(orgId)).filter(
-    (member) => member.orgSuspended !== true,
-  )
-  // A locked or disabled account is not told (AGL-3418): it cannot sign in
-  // to act on it.
-  const reachable = new Set(
-    await withoutMailWithheldAccounts(listed.map((member) => member.$id)),
-  )
-  const members = listed.filter((member) => reachable.has(member.$id))
-  const memberById = new Map(members.map((member) => [member.$id, member]))
-  const digests = buildMemberDigests({
-    tasks,
-    leads,
-    nurturing,
-    window,
-    members: members.map((member) => ({
-      uid: member.$id,
-      reachesHost: (hostId: string) => hostRoleFor(member, hostId) !== null,
-    })),
-  })
+  // One pass per zone, each against that zone's own today.
+  const digests = new Map<string, CrmMemberDigest>()
+  for (const zone of zones) {
+    const zoneDigests = buildMemberDigests({
+      tasks,
+      leads,
+      nurturing,
+      window: windows.get(zone) as ReturnType<typeof crmDigestWindow>,
+      members: members
+        .filter((member) => due.get(member.$id)?.timeZone === zone)
+        .map((member) => ({
+          uid: member.$id,
+          reachesHost: (hostId: string) => hostRoleFor(member, hostId) !== null,
+        })),
+    })
+    for (const [uid, digest] of zoneDigests) digests.set(uid, digest)
+  }
   if (!digests.size) return { ...quiet, skipped: 'nobody-to-tell' }
-
-  const markerRef = orgDoc.ref.collection(CRM_DIGEST_MARKER_COLLECTION).doc(day)
-  const marker = await markerRef.get()
-  const sentToday = (marker.get('members') ?? {}) as Record<string, unknown>
-
-  // Sorted so the order members are told in — and the member a refusal
-  // lands on — is the same on every run.
   const uids = [...digests.keys()].sort()
-  const userDocs = await firestore.getAll(
-    ...uids.map((uid) => firestore.collection('users').doc(uid)),
-  )
-  const userById = new Map(userDocs.map((doc) => [doc.id, doc]))
 
   const branding = resolveBrandingProfile(org)
   const orgSlug = String(org['slug'] ?? '')
@@ -431,34 +495,26 @@ async function digestOrg(ctx: SweepContext, orgDoc: Snapshot): Promise<OrgReport
   const brand = systemEmailBrand(org)
   let digestEmail: Promise<LoadedSystemEmail | null> | undefined
 
-  const report: OrgReport = { digests: 0, notified: 0, emailed: 0, members: {} }
   if (hosts.truncated) report.hostsTruncated = true
   if (tasksTruncated) report.tasksTruncated = true
-  const rows = report.members as Record<string, MemberReport>
   let poolLookups = 0
 
   for (const uid of uids) {
     const digest = digests.get(uid) as CrmMemberDigest
-    if (sentToday[uid]) {
-      rows[uid] = { skipped: 'already-sent' }
-      continue
-    }
+    const { day, timeZone } = due.get(uid) as { day: string; timeZone: string }
+    const marker = await markerFor(day)
     const member = memberById.get(uid) as AglynOrgMember
     if (!(await memberHasOrgPermission(orgId, member, 'data.manage'))) {
       rows[uid] = { skipped: 'no-data-manage' }
       continue
     }
     const userDoc = userById.get(uid)
-    if (!digestEnabled(userDoc?.get(DIGEST_PREFS_FIELD), CRM_DAILY_DIGEST_KEY)) {
-      rows[uid] = { skipped: 'digest-off' }
-      continue
-    }
     const muted = notificationMuted(
       userDoc?.get('notificationPrefs'),
       'content.crmDailyDigest',
     )
     const counts = crmDigestCounts(digest)
-    const row: MemberReport = { ...counts }
+    const row: MemberReport = { ...counts, day, timeZone }
     rows[uid] = row
     report.digests += 1
     if (dryRun) {
@@ -562,7 +618,7 @@ async function digestOrg(ctx: SweepContext, orgDoc: Snapshot): Promise<OrgReport
       notified = true
     }
 
-    await markerRef.set(
+    await marker.ref.set(
       {
         day,
         members: {
@@ -610,8 +666,7 @@ export async function crmDailyDigestRoute(request: Request): Promise<Response> {
     const ctx: SweepContext = {
       firestore,
       nowMs,
-      day: utcDayKey(nowMs),
-      timeZone: digestTimeZone(),
+      fallbackTimeZone: digestTimeZone(),
       dryRun,
       flagValues: await getServerReleaseFlagValues(),
       origin: consoleOrigin(),
@@ -664,8 +719,8 @@ export async function crmDailyDigestRoute(request: Request): Promise<Response> {
     const failed = Object.keys(failures)
     return Response.json(
       {
-        day: ctx.day,
-        timeZone: ctx.timeZone,
+        atMs: nowMs,
+        fallbackTimeZone: ctx.fallbackTimeZone,
         dryRun,
         swept: orgDocs.length,
         digests,

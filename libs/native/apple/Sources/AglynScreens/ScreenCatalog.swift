@@ -52,6 +52,12 @@ public enum SpecScreens {
     spec.links.indices.map { $0 == 0 ? "\(spec.id).link" : "\(spec.id).link\($0 + 1)" }
   }
 
+  /// The console scope a spec's links are preferred in when another link shares the path (AGL-4305): a site screen's
+  /// (`/admin` is Site admin › General) or a staff screen's (`/admin` is Staff › Overview); any other spec's answer anywhere.
+  public static func linkScope(_ spec: ScreenSpec) -> String? {
+    spec.scope == "site" || spec.scope == "staff" ? spec.scope : nil
+  }
+
   /// The id of the widget a spec's `cardSlot` registers.
   public static func cardID(_ spec: ScreenSpec) -> String { "\(spec.id).card" }
 
@@ -73,7 +79,7 @@ public enum SpecScreens {
         SpecScreenView(spec: spec, context: context, params: params)
       }
       for (index, path) in spec.links.enumerated() {
-        registrar.deepLink(linkIDs(spec)[index], path: path, screen: spec.id)
+        registrar.deepLink(linkIDs(spec)[index], path: path, screen: spec.id, scope: linkScope(spec))
       }
       if let slot = spec.cardSlot {
         let pluginID = registrar.pluginID

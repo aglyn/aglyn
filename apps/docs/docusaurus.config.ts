@@ -263,6 +263,17 @@ const config: Config = {
   title: 'Aglyn Docs',
   tagline: 'Build and run your site with Aglyn — the no-code website platform',
   favicon: 'img/favicon.ico',
+  // The icon a phone shows beside a shared link when it draws the small
+  // preview (iMessage's compose box, a home-screen bookmark). The favicon's
+  // ground is clear, so iMessage painted one from the mark's own pink and the
+  // mark vanished into it. This one is the brand's app icon: the mark on
+  // solid white, the same file the console names.
+  headTags: [
+    {
+      tagName: 'link',
+      attributes: { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' },
+    },
+  ],
 
   // The canonical origin this build publishes itself at (AGL-2124). An
   // operator's docs advertising `docs.aglyn.com` as their canonical would send

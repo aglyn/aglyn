@@ -207,6 +207,9 @@
       "subtitle": "Discounts, coupons, gift cards and reviews",
       "icon": "local_offer|local_offer",
       "scope": "site",
+      "links": [
+        "/products/promotions"
+      ],
       "order": 38,
       "blocks": [
         {

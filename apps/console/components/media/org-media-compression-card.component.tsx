@@ -26,7 +26,14 @@ import { permissionRefusalText } from '@aglyn/aglyn/app-utils/org-permissions'
 import { CardDisplay } from '@aglyn/shared-ui-jsx'
 import { BlockedControl } from '@aglyn/shared-ui-jsx/components/blocked-control.component'
 import { useSnackbar } from '@aglyn/shared-ui-snackstack'
-import { FormControlLabel, FormHelperText, Skeleton, Stack, Switch } from '@mui/material'
+import {
+  FormControlLabel,
+  FormHelperText,
+  Skeleton,
+  Stack,
+  Switch,
+  Typography,
+} from '@mui/material'
 import { useState } from 'react'
 import { docsHelp } from '../../constants/docs-links'
 import useCurrentOrg from '../../hooks/use-current-org'
@@ -43,7 +50,8 @@ export const MEDIA_COMPRESSION_OFF_TEXT =
 
 /**
  * The workspace's "Compress images on upload" (AGL-4259), on the
- * organization Media page beside Default sharing, where uploads are made.
+ * organization Media page, in the Library card's Settings dialog beside
+ * Default sharing.
  *
  * Changing it asks "Organization settings" and "Upload images without
  * compression" (`org.uploadUncompressedMedia`) — the permissions the route
@@ -52,7 +60,10 @@ export const MEDIA_COMPRESSION_OFF_TEXT =
  * document with `compressesImagesOnUpload`, the same reader every upload
  * door uses, so the switch and the behavior cannot disagree.
  */
-export function OrgMediaCompressionCard() {
+export function OrgMediaCompressionCard(props: {
+  /** Without a card around it, for the Media settings dialog. */
+  bare?: boolean
+}) {
   const { org, ready: orgReady } = useCurrentOrg()
   const { enqueueSnackbar } = useSnackbar()
   const settingsRequest = useOrgSettingsRequest()
@@ -85,6 +96,45 @@ export function OrgMediaCompressionCard() {
     }
   }
 
+  const control = (
+    <Stack spacing={1} sx={{ maxWidth: 560 }}>
+      {!orgReady ? (
+        <Skeleton variant="rounded" height={40} />
+      ) : (
+        <BlockedControl
+          blocked={refused}
+          reason={permissionRefusalText(missing ?? 'org.settings')}
+        >
+          <FormControlLabel
+            control={
+              <Switch
+                checked={compress}
+                disabled={!canManage || busy}
+                onChange={(event) => void handleChange(event.target.checked)}
+              />
+            }
+            label="Compress images on upload"
+          />
+        </BlockedControl>
+      )}
+      <FormHelperText sx={{ mt: 0 }}>{MEDIA_COMPRESSION_ON_TEXT}</FormHelperText>
+      <FormHelperText sx={{ mt: 0 }}>
+        {MEDIA_COMPRESSION_OFF_TEXT + ' Only affects images uploaded from now on.'}
+      </FormHelperText>
+    </Stack>
+  )
+
+  if (props.bare) {
+    return (
+      <Stack spacing={1} component="section">
+        <Typography variant="subtitle1" component="h3">
+          {'Image compression'}
+        </Typography>
+        {control}
+      </Stack>
+    )
+  }
+
   return (
     <CardDisplay
       header="Image compression"
@@ -98,31 +148,7 @@ export function OrgMediaCompressionCard() {
       contentGutterY
       sx={{ mb: 3 }}
     >
-      <Stack spacing={1} sx={{ maxWidth: 560 }}>
-        {!orgReady ? (
-          <Skeleton variant="rounded" height={40} />
-        ) : (
-          <BlockedControl
-            blocked={refused}
-            reason={permissionRefusalText(missing ?? 'org.settings')}
-          >
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={compress}
-                  disabled={!canManage || busy}
-                  onChange={(event) => void handleChange(event.target.checked)}
-                />
-              }
-              label="Compress images on upload"
-            />
-          </BlockedControl>
-        )}
-        <FormHelperText sx={{ mt: 0 }}>{MEDIA_COMPRESSION_ON_TEXT}</FormHelperText>
-        <FormHelperText sx={{ mt: 0 }}>
-          {MEDIA_COMPRESSION_OFF_TEXT + ' Only affects images uploaded from now on.'}
-        </FormHelperText>
-      </Stack>
+      {control}
     </CardDisplay>
   )
 }

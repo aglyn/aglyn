@@ -10,6 +10,7 @@ import com.aglyn.plugins.accounting.registerAccountingNative
 import com.aglyn.plugins.adconversions.registerAdConversionsNative
 import com.aglyn.plugins.ai.registerAINative
 import com.aglyn.plugins.bookings.registerBookingsNative
+import com.aglyn.plugins.businessphone.registerBusinessPhoneNative
 import com.aglyn.plugins.commerce.registerCommerceNative
 import com.aglyn.plugins.couriers.registerCouriersNative
 import com.aglyn.plugins.crm.registerCrmNative
@@ -48,7 +49,7 @@ object NativePluginManifest {
     val entries: List<NativePluginManifestEntry> = listOf(
         NativePluginManifestEntry(
             id = "accounting",
-            contributes = mapOf("screens" to listOf("accounting.activity", "accounting.attention", "accounting.books"), "deepLinks" to listOf("accounting.books.link", "accounting.books.link2")),
+            contributes = mapOf("screens" to listOf("accounting.activity", "accounting.attention", "accounting.books"), "deepLinks" to listOf("accounting.activity.link", "accounting.books.link", "accounting.books.link2")),
             register = ::registerAccountingNative,
         ),
         NativePluginManifestEntry(
@@ -58,7 +59,7 @@ object NativePluginManifest {
         ),
         NativePluginManifestEntry(
             id = "ai",
-            contributes = mapOf("screens" to listOf("ai.allotment", "ai.collaboratorCreditsColumn", "ai.create", "ai.credits", "ai.hostMember", "ai.import.productCopy", "ai.import.start", "ai.job", "ai.jobs", "ai.member", "ai.orgsSpendColumn", "ai.request", "ai.requests", "ai.signals", "ai.staffOrg", "ai.staffRequests", "ai.staffUser", "ai.usageAssistColumn", "ai.usageCreditsColumn", "ai.usageOverageColumn"), "widgets" to listOf("ai.assist-panel", "ai.create-component", "ai.create-form", "ai.create-layout", "ai.create-page", "ai.create-template", "ai.crm-record", "ai.explain-funnel", "ai.insight-ask", "ai.needs-you", "ai.org-insight-ask", "ai.seo-audit", "ai.seo-start", "ai.site-memory"), "quickActions" to listOf("ai.open"), "deepLinks" to listOf("ai.job.link", "ai.jobs.link", "ai.signals.link")),
+            contributes = mapOf("screens" to listOf("ai.allotment", "ai.collaboratorCreditsColumn", "ai.create", "ai.credits", "ai.hostMember", "ai.import.productCopy", "ai.import.start", "ai.job", "ai.jobs", "ai.member", "ai.orgsSpendColumn", "ai.request", "ai.requests", "ai.signals", "ai.staffOrg", "ai.staffRequests", "ai.staffUser", "ai.usageAssistColumn", "ai.usageCreditsColumn", "ai.usageOverageColumn"), "widgets" to listOf("ai.assist-panel", "ai.create-component", "ai.create-form", "ai.create-layout", "ai.create-page", "ai.create-template", "ai.crm-record", "ai.explain-funnel", "ai.insight-ask", "ai.needs-you", "ai.org-insight-ask", "ai.seo-audit", "ai.seo-start", "ai.site-memory", "ai.site-start"), "quickActions" to listOf("ai.open"), "deepLinks" to listOf("ai.job.link", "ai.jobs.link", "ai.signals.link")),
             register = ::registerAINative,
         ),
         NativePluginManifestEntry(
@@ -67,8 +68,13 @@ object NativePluginManifest {
             register = ::registerBookingsNative,
         ),
         NativePluginManifestEntry(
+            id = "business-phone",
+            contributes = mapOf("screens" to listOf("business-phone.calls", "business-phone.conversation", "business-phone.inbox", "business-phone.settings", "business-phone.setup"), "deepLinks" to listOf("business-phone.calls-page", "business-phone.inbox-page", "business-phone.page", "business-phone.settings-page", "business-phone.setup-page")),
+            register = ::registerBusinessPhoneNative,
+        ),
+        NativePluginManifestEntry(
             id = "commerce",
-            contributes = mapOf("screens" to listOf("commerce.card-readers", "commerce.categories", "commerce.collection", "commerce.collectionProducts", "commerce.collectionRules", "commerce.collections", "commerce.coupons", "commerce.discounts", "commerce.display", "commerce.fulfillmentDelivery", "commerce.fulfillmentPickup", "commerce.fulfillmentQueue", "commerce.giftCards", "commerce.giftCardsSearch", "commerce.hardware", "commerce.import.giftCards", "commerce.kiosk", "commerce.localDelivery", "commerce.locations", "commerce.manage", "commerce.memberPosts", "commerce.notifications", "commerce.order", "commerce.orderServices", "commerce.orderWebhookDeliveries", "commerce.orderWebhooks", "commerce.orders", "commerce.ordersBulk", "commerce.paymentMethods", "commerce.payments", "commerce.product", "commerce.productDetails", "commerce.productMedia", "commerce.productRelated", "commerce.products", "commerce.promotions", "commerce.quote", "commerce.quoteSettings", "commerce.quotes", "commerce.recovery", "commerce.register", "commerce.reservations", "commerce.return", "commerce.returnSettings", "commerce.returns", "commerce.returnsByStatus", "commerce.reviewSettings", "commerce.reviews", "commerce.sales", "commerce.scan", "commerce.settings", "commerce.settingsChannels", "commerce.settingsCheckout", "commerce.settingsNotifications", "commerce.settingsPayments", "commerce.settingsShipping", "commerce.settingsTaxes", "commerce.shipping", "commerce.shippingTiers", "commerce.shippingeasy", "commerce.shipstation", "commerce.siteMemberPurchases", "commerce.startReturn", "commerce.stockMovements", "commerce.stockMovementsLocation", "commerce.stockMovementsLocations", "commerce.stockMovementsOrder", "commerce.stockMovementsProduct", "commerce.stockMovementsProducts", "commerce.stockMovementsReason", "commerce.storeSettings", "commerce.subscription", "commerce.subscriptions", "commerce.suppliers", "commerce.tax", "commerce.taxSummary", "commerce.transfer"), "tabs" to listOf("commerce.orders-tab", "commerce.products-tab"), "widgets" to listOf("commerce.glance", "commerce.needs-you", "commerce.new-store-tax", "commerce.newest-site-users", "commerce.quote-from-contact", "commerce.quote-from-request", "commerce.sales-trend", "commerce.to-ship", "commerce.today"), "quickActions" to listOf("commerce.new-product", "commerce.orders-to-ship", "commerce.scan"), "deepLinks" to listOf("commerce.catalog-page", "commerce.notifications-page", "commerce.order-link", "commerce.orders-page", "commerce.pos-page", "commerce.product-link", "commerce.products-page", "commerce.quote-link", "commerce.reservations.link", "commerce.return-link", "commerce.returns-page", "commerce.settings.link", "commerce.settingsChannels.link", "commerce.settingsCheckout.link", "commerce.settingsPayments.link", "commerce.settingsTaxes.link", "commerce.shipping-page", "commerce.subscription.link", "commerce.subscriptions.link", "commerce.tap-to-pay-link")),
+            contributes = mapOf("screens" to listOf("commerce.card-readers", "commerce.categories", "commerce.collection", "commerce.collectionProducts", "commerce.collectionRules", "commerce.collections", "commerce.coupons", "commerce.discounts", "commerce.display", "commerce.fulfillmentDelivery", "commerce.fulfillmentPickup", "commerce.fulfillmentQueue", "commerce.giftCards", "commerce.giftCardsSearch", "commerce.hardware", "commerce.import.giftCards", "commerce.kiosk", "commerce.localDelivery", "commerce.locations", "commerce.manage", "commerce.memberPosts", "commerce.notifications", "commerce.order", "commerce.orderServices", "commerce.orderWebhookDeliveries", "commerce.orderWebhooks", "commerce.orders", "commerce.ordersBulk", "commerce.paymentMethods", "commerce.payments", "commerce.product", "commerce.productDetails", "commerce.productMedia", "commerce.productRelated", "commerce.products", "commerce.promotions", "commerce.quote", "commerce.quoteSettings", "commerce.quotes", "commerce.recovery", "commerce.register", "commerce.reservations", "commerce.return", "commerce.returnSettings", "commerce.returns", "commerce.returnsByStatus", "commerce.reviewSettings", "commerce.reviews", "commerce.sales", "commerce.scan", "commerce.settings", "commerce.settingsChannels", "commerce.settingsCheckout", "commerce.settingsNotifications", "commerce.settingsPayments", "commerce.settingsShipping", "commerce.settingsTaxes", "commerce.shipping", "commerce.shippingTiers", "commerce.shippingeasy", "commerce.shipstation", "commerce.siteMemberPurchases", "commerce.staffHardwareOrders", "commerce.staffReaderSplash", "commerce.startReturn", "commerce.stockMovements", "commerce.stockMovementsLocation", "commerce.stockMovementsLocations", "commerce.stockMovementsOrder", "commerce.stockMovementsProduct", "commerce.stockMovementsProducts", "commerce.stockMovementsReason", "commerce.storeSettings", "commerce.subscription", "commerce.subscriptions", "commerce.suppliers", "commerce.tax", "commerce.taxSummary", "commerce.transfer"), "tabs" to listOf("commerce.orders-tab", "commerce.products-tab"), "widgets" to listOf("commerce.glance", "commerce.needs-you", "commerce.new-store-tax", "commerce.newest-site-users", "commerce.quote-from-contact", "commerce.quote-from-request", "commerce.sales-trend", "commerce.to-ship", "commerce.today"), "quickActions" to listOf("commerce.new-product", "commerce.orders-to-ship", "commerce.scan"), "deepLinks" to listOf("commerce.analytics-page", "commerce.catalog-page", "commerce.notifications-page", "commerce.order-link", "commerce.orders-page", "commerce.pos-page", "commerce.product-link", "commerce.products-page", "commerce.promotions.link", "commerce.quote-link", "commerce.reservations.link", "commerce.retired-settings-page", "commerce.return-link", "commerce.returns-page", "commerce.settings.link", "commerce.settingsChannels.link", "commerce.settingsCheckout.link", "commerce.settingsPayments.link", "commerce.settingsTaxes.link", "commerce.shipping-page", "commerce.staffHardwareOrders.link", "commerce.staffReaderSplash.link", "commerce.subscription.link", "commerce.subscriptions.link", "commerce.tap-to-pay-link")),
             register = ::registerCommerceNative,
         ),
         NativePluginManifestEntry(
@@ -78,12 +84,12 @@ object NativePluginManifest {
         ),
         NativePluginManifestEntry(
             id = "crm",
-            contributes = mapOf("screens" to listOf("crm.companies", "crm.company", "crm.contact", "crm.contacts", "crm.deal", "crm.deals", "crm.fields", "crm.lead", "crm.leads", "crm.reports", "crm.settings", "crm.tasks"), "widgets" to listOf("crm.glance", "crm.org-glance", "crm.org-tasks-due", "crm.tasks-due"), "quickActions" to listOf("crm.deals-action", "crm.open", "crm.tasks-action"), "deepLinks" to listOf("crm.companies-page", "crm.company-page", "crm.contact-page", "crm.contacts-page", "crm.deal-page", "crm.deals-page", "crm.fields-page", "crm.lead-page", "crm.leads-page", "crm.legacy-contacts", "crm.page", "crm.reports-page", "crm.settings-page", "crm.tasks-page")),
+            contributes = mapOf("screens" to listOf("crm.companies", "crm.company", "crm.contact", "crm.contacts", "crm.deal", "crm.deals", "crm.fields", "crm.lead", "crm.leads", "crm.reports", "crm.settings", "crm.tasks"), "widgets" to listOf("crm.glance", "crm.org-glance", "crm.org-tasks-due", "crm.tasks-due"), "quickActions" to listOf("crm.deals-action", "crm.open", "crm.tasks-action"), "deepLinks" to listOf("crm.companies-page", "crm.company-page", "crm.contact-page", "crm.contacts-page", "crm.deal-page", "crm.deals-page", "crm.fields-page", "crm.lead-page", "crm.leads-page", "crm.legacy-contacts", "crm.legacy-lead-page", "crm.page", "crm.reports-page", "crm.settings-page", "crm.tasks-page")),
             register = ::registerCrmNative,
         ),
         NativePluginManifestEntry(
             id = "data",
-            contributes = mapOf("screens" to listOf("data.datasets", "data.records", "data.schema"), "quickActions" to listOf("data.open"), "deepLinks" to listOf("data.page")),
+            contributes = mapOf("screens" to listOf("data.datasets", "data.records", "data.schema"), "quickActions" to listOf("data.open"), "deepLinks" to listOf("data.dataset-page", "data.page", "data.record-page")),
             register = ::registerDataNative,
         ),
         NativePluginManifestEntry(
@@ -98,7 +104,7 @@ object NativePluginManifest {
         ),
         NativePluginManifestEntry(
             id = "email",
-            contributes = mapOf("screens" to listOf("email.audiences", "email.import.consent", "email.import.existing", "email.list.transfer", "email.messages", "email.sending", "email.suppressions", "email.templates", "email.topics"), "quickActions" to listOf("email.open"), "deepLinks" to listOf("email.audiences-page", "email.list-page", "email.message-page", "email.messages-page", "email.page", "email.sending-page", "email.suppressions-page", "email.templates-page", "email.topics-page")),
+            contributes = mapOf("screens" to listOf("email.audiences", "email.consent-groups", "email.import.consent", "email.import.existing", "email.list.transfer", "email.messages", "email.sending", "email.sending-domain", "email.suppressions", "email.template", "email.templates", "email.topic", "email.topics"), "quickActions" to listOf("email.open"), "deepLinks" to listOf("email.audiences-page", "email.consent-groups-page", "email.list-edit-page", "email.list-page", "email.message-edit-page", "email.message-page", "email.messages-page", "email.page", "email.sending-domain-page", "email.sending-page", "email.site-suppressions-page", "email.suppressions-page", "email.template-page", "email.templates-page", "email.topic-page", "email.topics-page")),
             register = ::registerEmailNative,
         ),
         NativePluginManifestEntry(
@@ -128,7 +134,7 @@ object NativePluginManifest {
         ),
         NativePluginManifestEntry(
             id = "inbox",
-            contributes = mapOf("screens" to listOf("inbox.people", "inbox.submission", "inbox.submissions"), "widgets" to listOf("inbox.glance", "inbox.needs-you", "inbox.sidebar-count"), "quickActions" to listOf("inbox.open", "inbox.people"), "deepLinks" to listOf("inbox.page", "inbox.people-page", "inbox.submissions-page")),
+            contributes = mapOf("screens" to listOf("inbox.people", "inbox.submission", "inbox.submissions"), "widgets" to listOf("inbox.glance", "inbox.needs-you", "inbox.sidebar-count"), "quickActions" to listOf("inbox.open", "inbox.people"), "deepLinks" to listOf("inbox.campaigns-page", "inbox.page", "inbox.people-page", "inbox.submissions-page")),
             register = ::registerInboxNative,
         ),
         NativePluginManifestEntry(
@@ -153,7 +159,7 @@ object NativePluginManifest {
         ),
         NativePluginManifestEntry(
             id = "marketing",
-            contributes = mapOf("screens" to listOf("marketing.campaigns", "marketing.conversions", "marketing.experiments", "marketing.overlays", "marketing.overview", "marketing.staffOrgEmail", "marketing.staffOrgEmailSend"), "widgets" to listOf("marketing.last-campaign"), "quickActions" to listOf("marketing.open"), "deepLinks" to listOf("marketing.campaign-page", "marketing.campaigns-page", "marketing.conversions-page", "marketing.experiments-page", "marketing.inbox-campaigns-page", "marketing.overlays-page", "marketing.overview-page", "marketing.page")),
+            contributes = mapOf("screens" to listOf("marketing.campaigns", "marketing.conversions", "marketing.experiments", "marketing.overlays", "marketing.overview", "marketing.staffOrgEmail", "marketing.staffOrgEmailSend"), "widgets" to listOf("marketing.last-campaign"), "quickActions" to listOf("marketing.open"), "deepLinks" to listOf("marketing.campaign-conversions-page", "marketing.campaign-page", "marketing.campaigns-page", "marketing.conversions-page", "marketing.experiments-page", "marketing.overlays-page", "marketing.overview-page", "marketing.page")),
             register = ::registerMarketingNative,
         ),
         NativePluginManifestEntry(
@@ -163,7 +169,7 @@ object NativePluginManifest {
         ),
         NativePluginManifestEntry(
             id = "marketplace",
-            contributes = mapOf("screens" to listOf("marketplace.browse", "marketplace.installed", "marketplace.licenses", "marketplace.listing", "marketplace.plugin-settings", "marketplace.publish", "marketplace.publishComponent", "marketplace.publishDatasetSchema", "marketplace.publishEmailStarter", "marketplace.publishEmailTemplate", "marketplace.publishLayout", "marketplace.publishPlugin", "marketplace.publishStarter", "marketplace.publishTemplate", "marketplace.publishTheme", "marketplace.publisherAgreement", "marketplace.sell"), "widgets" to listOf("marketplace.artifact-publish", "marketplace.org-installs", "marketplace.plugin-installation", "marketplace.site-connections", "marketplace.starter-picker", "marketplace.template-gallery", "marketplace.template-install-status"), "quickActions" to listOf("marketplace.open"), "deepLinks" to listOf("marketplace.browse-page", "marketplace.installed-page", "marketplace.licences-page", "marketplace.listing-page", "marketplace.page", "marketplace.sell-page")),
+            contributes = mapOf("screens" to listOf("marketplace.browse", "marketplace.design-studio", "marketplace.installed", "marketplace.licenses", "marketplace.listing", "marketplace.plugin-settings", "marketplace.publish", "marketplace.publishComponent", "marketplace.publishDatasetSchema", "marketplace.publishEmailStarter", "marketplace.publishEmailTemplate", "marketplace.publishLayout", "marketplace.publishPlugin", "marketplace.publishStarter", "marketplace.publishTemplate", "marketplace.publishTheme", "marketplace.publisher", "marketplace.publisherAgreement", "marketplace.sell"), "widgets" to listOf("marketplace.artifact-publish", "marketplace.design-order-line", "marketplace.org-installs", "marketplace.plugin-installation", "marketplace.site-connections", "marketplace.starter-picker", "marketplace.template-gallery", "marketplace.template-install-status"), "quickActions" to listOf("marketplace.open"), "deepLinks" to listOf("marketplace.browse-page", "marketplace.design-studio-page", "marketplace.installed-page", "marketplace.licences-page", "marketplace.listing-page", "marketplace.page", "marketplace.publish.link", "marketplace.publishPlugin.link", "marketplace.publishPlugin.link2", "marketplace.publisher-page", "marketplace.sell-page")),
             register = ::registerMarketplaceNative,
         ),
         NativePluginManifestEntry(
@@ -173,7 +179,7 @@ object NativePluginManifest {
         ),
         NativePluginManifestEntry(
             id = "outreach",
-            contributes = mapOf("screens" to listOf("outreach.compliance", "outreach.mailboxes", "outreach.sequences"), "widgets" to listOf("outreach.glance"), "deepLinks" to listOf("outreach.compliance-page", "outreach.mailboxes-page", "outreach.page", "outreach.sequence-page", "outreach.sequences-page")),
+            contributes = mapOf("screens" to listOf("outreach.compliance", "outreach.enrollment", "outreach.mailboxes", "outreach.sequences"), "widgets" to listOf("outreach.glance", "outreach.record-reply"), "deepLinks" to listOf("outreach.compliance-page", "outreach.enrollment-page", "outreach.mailboxes-page", "outreach.page", "outreach.sequence-page", "outreach.sequences-page")),
             register = ::registerOutreachNative,
         ),
         NativePluginManifestEntry(
@@ -218,12 +224,12 @@ object NativePluginManifest {
         ),
         NativePluginManifestEntry(
             id = "waivers",
-            contributes = mapOf("screens" to listOf("waivers.home", "waivers.paper", "waivers.share", "waivers.sign", "waivers.signature", "waivers.signatures", "waivers.signed", "waivers.waiver"), "widgets" to listOf("waivers.check-in-status"), "deepLinks" to listOf("waivers.home.link", "waivers.sign.link")),
+            contributes = mapOf("screens" to listOf("waivers.home", "waivers.paper", "waivers.share", "waivers.sign", "waivers.signature", "waivers.signatures", "waivers.signed", "waivers.waiver"), "widgets" to listOf("waivers.check-in-status"), "deepLinks" to listOf("waivers.home.link", "waivers.sign.link", "waivers.waiver.link", "waivers.waiver.link2")),
             register = ::registerWaiversNative,
         ),
         NativePluginManifestEntry(
             id = "workflows",
-            contributes = mapOf("screens" to listOf("workflows.action", "workflows.automation", "workflows.org-automation", "workflows.runs", "workflows.staffAutomation", "workflows.staffOrgAutomations", "workflows.staffSiteAutomations", "workflows.webhook", "workflows.workflow"), "quickActions" to listOf("workflows.open"), "deepLinks" to listOf("workflows.page")),
+            contributes = mapOf("screens" to listOf("workflows.action", "workflows.automation", "workflows.org-automation", "workflows.runs", "workflows.staffAutomation", "workflows.staffOrgAutomations", "workflows.staffSiteAutomations", "workflows.webhook", "workflows.workflow"), "quickActions" to listOf("workflows.open"), "deepLinks" to listOf("workflows.page", "workflows.section-page")),
             register = ::registerWorkflowsNative,
         ),
         NativePluginManifestEntry(

@@ -44,7 +44,7 @@ class NavPathCasesTest {
   private val routes = fixture.getValue("routes").jsonArray.map {
     val route = it.jsonObject
     val path = route.text("path")!!
-    NativeDeepLink("fixture", path, path, route.text("screen")!!)
+    NativeDeepLink("fixture", path, path, route.text("screen")!!, route.text("scope"))
   }
 
   private val lists = run {

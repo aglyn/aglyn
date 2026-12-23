@@ -266,7 +266,12 @@ export function composeOrderBuyerMessage(input: {
     const linesText = lines
       .map(
         (line) =>
-          `${lineLabel(line)} — ${money(line.unitAmountCents * line.quantity)}`,
+          `${lineLabel(line)} — ${money(line.unitAmountCents * line.quantity)}${
+            // The line's design, as bought (AGL-4289).
+            line.extensions?.length
+              ? `\n${CommerceModel.lineExtensionText(line.extensions).map((text) => `   ${text}`).join('\n')}`
+              : ''
+          }`,
       )
       .join('\n')
     const summary = [linesText, licenseText, downloads]

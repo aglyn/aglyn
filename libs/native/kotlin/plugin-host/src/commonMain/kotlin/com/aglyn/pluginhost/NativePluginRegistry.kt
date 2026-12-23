@@ -1,6 +1,8 @@
 package com.aglyn.pluginhost
 
 import androidx.compose.runtime.Composable
+import com.aglyn.contracts.Contracts
+import com.aglyn.contracts.NativeLinkRoute
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -65,7 +67,17 @@ class NativePluginRegistrar internal constructor(
     apps: Set<NativeApp> = setOf(NativeApp.AGLYN),
   ) = add(NativeQuickAction(pluginId, id, title, icon, order, requiresSite, screen, params, apps))
 
-  fun deepLink(id: String, path: String, screen: String) = add(NativeDeepLink(pluginId, id, path, screen))
+  fun deepLink(id: String, path: String, screen: String, scope: String? = null) = add(NativeDeepLink(pluginId, id, path, screen, scope))
+
+  /**
+   * Registers the console paths this plugin answers, as the generated link table declares them (`NATIVE_DEEP_LINKS`, each
+   * plugin's `NATIVE_NAV_LINKS`; AGL-4305). A spec screen's own links are registered with the spec.
+   */
+  fun declaredDeepLinks(table: List<NativeLinkRoute> = Contracts.nativeDeepLinks) {
+    for (link in table) {
+      if (link.plugin == pluginId && link.spec != true) deepLink(link.id, link.path, link.screen, link.scope?.raw)
+    }
+  }
 
   /** Registers a contribution built elsewhere; held to the same checks. */
   fun add(item: Contribution) {

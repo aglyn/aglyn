@@ -147,6 +147,7 @@ import {
   REPLY_SUBJECT_MAX,
   composeReplyBody,
   replyRecipient,
+  replySendFailureMessage,
   type ReplyRefusal,
 } from './model/reply-policy'
 
@@ -327,9 +328,12 @@ export const inboxReplyHandler: PluginApiHandler = async (req, res) => {
     })
 
     if (!result.sent) {
+      // Each reason gets its own sentence (AGL-4334): web and the apps show
+      // `error` as written, so this is the merchant's only answer to "why".
+      const reason = (result as { reason?: string }).reason ?? 'unknown'
       return res.status(502).json({
-        error: 'The reply could not be sent.',
-        reason: (result as { reason?: string }).reason ?? 'unknown',
+        error: replySendFailureMessage(reason, recipient.email),
+        reason,
       })
     }
 
@@ -375,7 +379,9 @@ export const inboxReplyHandler: PluginApiHandler = async (req, res) => {
     })
   } catch (error) {
     console.error('[inbox] reply failed', error)
-    return res.status(500).json({ error: 'The reply could not be sent.' })
+    return res.status(500).json({
+      error: 'The reply could not be sent because of a problem on our side. Try again in a minute.',
+    })
   }
 }
 

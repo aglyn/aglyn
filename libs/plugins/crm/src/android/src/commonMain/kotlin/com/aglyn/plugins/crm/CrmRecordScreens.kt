@@ -349,6 +349,18 @@ fun RecordDetail(context: NativePluginContext, kind: CrmKind, id: String, listSc
           // The verdict on the address first, then its mail gateway (`CrmEmailStateChip`, `CrmEmailGatewayChip`).
           if (kind == CrmKind.CONTACT || kind == CrmKind.LEAD) CrmEmailChips(crmReadEmailState(row.data), emailCheck)
           if (kind == CrmKind.DEAL) DealStagePath(reference.pipeline(doc.string("pipelineId")), doc.string("stageId"), doc.string("status"))
+          // What another plugin offers before Send email, such as answering in a sequence's thread (the console's
+          // `crmRecordEmailActions` zone, AGL-4020): a contact's or a lead's, only with an address.
+          val recordEmail = (row.data["email"] as? String).orEmpty()
+          if ((kind == CrmKind.CONTACT || kind == CrmKind.LEAD) && recordEmail.isNotEmpty()) {
+            com.aglyn.pluginhost.SlotWidgets(
+              context, CRM_RECORD_EMAIL_ACTIONS_ZONE,
+              props = mapOf(
+                "hostId" to (scope.hostId?.ifEmpty { null } ?: context.hostId.orEmpty()), "orgId" to scope.orgId,
+                "kind" to if (kind == CrmKind.LEAD) "lead" else "contact", "recordId" to id, "name" to row.title, "email" to recordEmail,
+              ),
+            )
+          }
           // What another plugin does with the person, such as start a quote (the console's `crmRecordActions` zone).
           if (kind == CrmKind.CONTACT) {
             fun text(key: String) = (row.data[key] as? String).orEmpty()
@@ -1189,3 +1201,6 @@ private fun ContactConsentBox(values: Map<String, String>, group: ConsentGroup?,
 
 /** The console's zone of actions in a contact's head, which other plugins fill (`CRM_RECORD_ACTIONS_ZONE`). */
 const val CRM_RECORD_ACTIONS_ZONE = "crmRecordActions"
+
+/** The zone before Send email in a contact's and a lead's header (`CRM_RECORD_EMAIL_ACTIONS_ZONE`). */
+const val CRM_RECORD_EMAIL_ACTIONS_ZONE = "crmRecordEmailActions"

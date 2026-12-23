@@ -9,6 +9,264 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.57.2 — 2026-12-23
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/6c559ba48...v1.57.2)
+
+### Fixed
+
+- **commerce:** a step on its own shows when another step's choice calls for it ([AGL-4340](https://linear.app/aglyn/issue/AGL-4340))
+
+## v1.57.1 — 2026-12-23
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/5c13f874f...v1.57.1)
+
+### Fixed
+
+- **health:** the backups check reads every page of the export listing ([AGL-4338](https://linear.app/aglyn/issue/AGL-4338))
+- **ai:** an edit cut off at its length limit says it was too large, not unclear ([AGL-4337](https://linear.app/aglyn/issue/AGL-4337))
+
+## v1.57.0 — 2026-12-22
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.56.0...v1.57.0)
+
+### Added
+
+- **commerce:** a product choice can start picked ([AGL-4335](https://linear.app/aglyn/issue/AGL-4335))
+
+### Fixed
+
+- **erasure:** an erased workspace leaves no notifications in anyone's inbox, and the signup canary reaps its account-screen review ([AGL-4336](https://linear.app/aglyn/issue/AGL-4336))
+
+## v1.56.0 — 2026-12-21
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.55.0...v1.56.0)
+
+### Added
+
+- **design-studio:** zones that move with a choice, mirrored numbers, shop lettering ([AGL-4333](https://linear.app/aglyn/issue/AGL-4333))
+- **native:** create your first site from an account with no workspace ([AGL-3667](https://linear.app/aglyn/issue/AGL-3667))
+
+### Fixed
+
+- **design-studio:** empty editor choices show their wording ([AGL-4333](https://linear.app/aglyn/issue/AGL-4333))
+- **inbox:** a reply that cannot be sent says why, on web and in the apps ([AGL-4334](https://linear.app/aglyn/issue/AGL-4334))
+
+## v1.55.0 — 2026-12-18
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/1b51f6dcd...v1.55.0)
+
+### Added
+
+- **domains:** staff are alerted on every failed transfer in ([AGL-4314](https://linear.app/aglyn/issue/AGL-4314))
+- **billing:** billing history shows refunds, with refund rows and receipts ([AGL-4330](https://linear.app/aglyn/issue/AGL-4330))
+- **native:** billing history shows refunds: chips, refund rows, receipts ([AGL-4331](https://linear.app/aglyn/issue/AGL-4331))
+
+### Fixed
+
+- **domains:** a transfer in the registrar refuses is never charged ([AGL-4316](https://linear.app/aglyn/issue/AGL-4316))
+- **console:** the quota banner counts billable pages, so a site under its page limit is no longer told to upgrade ([AGL-4332](https://linear.app/aglyn/issue/AGL-4332))
+
+## v1.54.0 — 2026-12-17
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.53.0...v1.54.0)
+
+### Added
+
+- **native:** guided ai start in build for a client, with style pictures and a build step that fits ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** build for a client, every step, and its create-workspace switch ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** outreach reply and curate, enrollment rows, reader start-up screen setting ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** design studio templates, editor and the design on an order line ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** business phone in the apps: inbox, conversation, calls, setup and settings ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** staff Hardware orders and Reader start-up screen pages ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** an outreach person's page with pause, resume, stop and do-not-contact ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** marketplace publisher page and Publish a plugin links ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** automation, accounting and outreach nav sections; retired and legacy links ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **email:** native consent-group editor on both platforms ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **email:** native audience filter editing and find-people ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **email:** read-only template html preview in the native apps ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** open the email detail pages, data records, waivers and conversions ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+
+### Fixed
+
+- **domains:** buy or transfer in a domain with no 72-hour payment wait ([AGL-4313](https://linear.app/aglyn/issue/AGL-4313))
+- **domains:** a failed transfer in closes at once, refunded with its reason ([AGL-4314](https://linear.app/aglyn/issue/AGL-4314))
+- **native:** the outreach reply widget loads in a VStack, not a Group that draws nothing ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** the design studio seed takes its saved design's colors from the palette ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** phone seed, single section chips and phone form polish ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** a publisher's grid acts as the open site; desktop staff debug sign-in ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** workspace audiences enroll as a site, count subscribers, name plugin sources ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **email:** topic screen loads when opened before the workspace resolves ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+
+<details>
+<summary>Also in this release: 2 test, 2 chore</summary>
+
+- **native:** exempt the generated contracts that carry the nonprofit and community site kind ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** seed the client build's site and intake, and a reply on the replied enrollment ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** link coverage allowlist holds only the deliberate pos entry ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** lane snapshots can pick a workspace scope ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+
+</details>
+
+## v1.53.0 — 2026-12-17
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.52.0...v1.53.0)
+
+### Added
+
+- **design-studio:** every side at once, sample words and grouped picture cards ([AGL-4312](https://linear.app/aglyn/issue/AGL-4312))
+- **native:** one generated link table, scoped /admin, four route fixes ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **native:** say a console link is not in the app on Android, as iOS does ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+
+### Fixed
+
+- **native:** let the inbox answer its own /inbox/campaigns link ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **commerce:** a decimal sales tax rate can be typed, and a rate over 100 is refused ([AGL-4311](https://linear.app/aglyn/issue/AGL-4311))
+- **commerce:** prices and other decimal amounts can be typed one key at a time ([AGL-4311](https://linear.app/aglyn/issue/AGL-4311))
+
+<details>
+<summary>Also in this release: 2 test, 1 docs</summary>
+
+- **native:** plugin tests declare the new link ids, and record a stored spelling ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **console:** hold every console link to the native apps' table ([AGL-4305](https://linear.app/aglyn/issue/AGL-4305))
+- **commerce:** the point of sale guide covers adding your first register ([AGL-4311](https://linear.app/aglyn/issue/AGL-4311))
+</details>
+
+## v1.52.0 — 2026-12-17
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.51.0...v1.52.0)
+
+### Added
+
+- **design-studio:** undo, start over, wording settings and layout presets ([AGL-4310](https://linear.app/aglyn/issue/AGL-4310))
+- **analytics:** send sign-ups and leads to Aglyn's own Meta pixel ([AGL-4307](https://linear.app/aglyn/issue/AGL-4307))
+- **notifications:** send each person's digests at their own hour ([AGL-4308](https://linear.app/aglyn/issue/AGL-4308))
+- **console:** "Send my daily emails and notifications at" in Notification settings ([AGL-4308](https://linear.app/aglyn/issue/AGL-4308))
+- **native:** "Send my daily emails and notifications at" on iOS, Mac and Android ([AGL-4308](https://linear.app/aglyn/issue/AGL-4308))
+
+### Fixed
+
+- **commerce:** choices split into steps keep one pick per step ([AGL-4309](https://linear.app/aglyn/issue/AGL-4309))
+- **api:** page content edits keep text as written and one text ceiling ([AGL-4303](https://linear.app/aglyn/issue/AGL-4303))
+- **console:** attribute help check reads shorthand description ([AGL-4310](https://linear.app/aglyn/issue/AGL-4310))
+
+1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
+
+## v1.51.0 — 2026-12-16
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.50.0...v1.51.0)
+
+### Added
+
+- **besigner:** component instance actions on top + click menu ([AGL-4293](https://linear.app/aglyn/issue/AGL-4293))
+- **plugins:** plugin storage answers the dev loop's local bundles ([AGL-4291](https://linear.app/aglyn/issue/AGL-4291))
+- **interactions:** run an element's command, offered by its schema ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
+- **design-studio:** order line, print pack, console-only MUI pieces ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
+- **design-studio:** the shopper's studio elements, preview and cart line ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
+- **design-studio:** the Design Studio plugin and its console templates page ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288), [AGL-4291](https://linear.app/aglyn/issue/AGL-4291))
+- **plugins:** plugin storage, a plugin's records and files on a site ([AGL-4291](https://linear.app/aglyn/issue/AGL-4291))
+
+### Fixed
+
+- **docs:** a guide page with its own cover never shares a missing picture ([AGL-4302](https://linear.app/aglyn/issue/AGL-4302))
+- **design-studio:** the preview's waiting box keeps the style set on the element ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
+- **design-studio:** element-command step in workflows, native rules, image sinks ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
+- **design-studio:** zone text keeps its shape, no sample flash ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
+- **console:** plugin storage sends the signed-in user, not the useUser wrapper ([AGL-4291](https://linear.app/aglyn/issue/AGL-4291))
+- **console:** the realm-ids hook reads the named org's id, not a new org listener ([AGL-4291](https://linear.app/aglyn/issue/AGL-4291))
+- **plugins:** plugin storage routes meet the lockdown and token-refusal rules ([AGL-4291](https://linear.app/aglyn/issue/AGL-4291))
+
+### Documentation
+
+- **claude:** every piece of work starts with its Linear issue ([AGL-4294](https://linear.app/aglyn/issue/AGL-4294))
+- **design-studio:** package README and the marketplace listing text ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
+- **mobile:** parity row for the Design Studio console page ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
+
+<details>
+<summary>Also in this release: 2 test, 1 chore</summary>
+
+- **design-studio:** declare the template editor's artwork image as an off-tenant sink ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
+- **design-studio:** package version follows the repo's 1.50.0 ([AGL-4288](https://linear.app/aglyn/issue/AGL-4288))
+- **console:** the realm-plugins mocks answer the loaded install ids ([AGL-4291](https://linear.app/aglyn/issue/AGL-4291))
+
+</details>
+
+## v1.50.0 — 2026-12-16
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/e0cb27702...v1.50.0)
+
+### Added
+
+- **commerce:** line extensions, an order-line zone and a storefront product service ([AGL-4289](https://linear.app/aglyn/issue/AGL-4289))
+
+### Fixed
+
+- **docs:** pages keep their own share card after scripts run; console sign-in links preview with a card (#3112)
+- **billing:** the plan change confirm names the plan by its label ([AGL-4286](https://linear.app/aglyn/issue/AGL-4286))
+- **commerce:** the order line's extensions in the native contracts ([AGL-4289](https://linear.app/aglyn/issue/AGL-4289))
+
+### Documentation
+
+- **billing:** yearly paid monthly is available to every workspace ([AGL-4286](https://linear.app/aglyn/issue/AGL-4286))
+
+<details>
+<summary>Also in this release: 2 test</summary>
+
+- **billing:** record yearly paid monthly as published on; confirm test reads plan labels ([AGL-4286](https://linear.app/aglyn/issue/AGL-4286))
+- **commerce:** declare the order dialog's design preview in the image-sink inventory ([AGL-4289](https://linear.app/aglyn/issue/AGL-4289))
+
+</details>
+
+## v1.49.0 — 2026-12-15
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.48.1...v1.49.0)
+
+### Added
+
+- **embeds:** an embed hands a design to the page after the shopper confirms ([AGL-4290](https://linear.app/aglyn/issue/AGL-4290))
+
+### Fixed
+
+- **embeds:** read a product's website groups as the product route sends them ([AGL-4290](https://linear.app/aglyn/issue/AGL-4290))
+
+### Performance
+
+- **embeds:** keep the hand-off gate off every published page ([AGL-4290](https://linear.app/aglyn/issue/AGL-4290))
+
+<details>
+<summary>Also in this release: 1 chore</summary>
+
+- **ai:** regenerate the AI palette for the embed hand-off settings ([AGL-4290](https://linear.app/aglyn/issue/AGL-4290))
+
+</details>
+
+## v1.48.1 — 2026-12-15
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/ccd2ed480...v1.48.1)
+
+### Fixed
+
+- **billing:** a workspace that paid its year up front can choose the yearly plan paid monthly, and the monthly payments start when the paid year ends. Nothing changes unless they choose it ([AGL-4286](https://linear.app/aglyn/issue/AGL-4286))
+- **billing:** the cancel flow offers the yearly plan paid monthly before the discount ([AGL-4286](https://linear.app/aglyn/issue/AGL-4286))
+- **pricing:** the pricing page record names the yearly plan paid monthly on the Starter and Pro cards and in the FAQ ([AGL-4286](https://linear.app/aglyn/issue/AGL-4286))
+
+1 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
+
+## v1.48.0 — 2026-12-14
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.47.0...v1.48.0)
+
+### Added
+
+- **legal:** pin Legal v28, terms 4.33 covers yearly plans paid monthly ([AGL-4286](https://linear.app/aglyn/issue/AGL-4286))
+
+### Fixed
+
+- **api:** refuse a write body that is not an object, and an update that names no field
+- **renderer:** release a held section in a transition so it never blocks the scroll ([AGL-3581](https://linear.app/aglyn/issue/AGL-3581))
+
+4 commit(s) did not parse as conventional commits (merge commits and the like) and did not contribute to the version bump.
+
 ## v1.47.0 — 2026-12-11
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.46.2...v1.47.0)

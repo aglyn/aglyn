@@ -62,7 +62,10 @@ let backupsResponse: {
   garbled?: boolean
 }
 /** What the stubbed GCS listing should answer with. Healthy unless a test says otherwise. */
-let exportsResponse: { status: number; body?: { items?: { timeCreated?: string }[] } }
+type ExportsPage = { items?: { timeCreated?: string }[]; nextPageToken?: string }
+let exportsResponse: { status: number; body?: ExportsPage }
+/** Later pages of the GCS listing, keyed by the `pageToken` that asks for them. */
+let exportsPages: Record<string, { status: number; body?: ExportsPage }>
 
 /** Every URL the route fetched, so a route wired to the wrong API fails here. */
 let fetched: string[]
@@ -119,11 +122,16 @@ beforeEach(() => {
   // check would mask its status code.
   exportsResponse = { status: 200, body: { items: [{ timeCreated: days(1) }] } }
 
+  exportsPages = {}
+
   global.fetch = jest.fn(async (url: string) => {
     fetched.push(String(url))
+    const pageToken = new URL(String(url)).searchParams.get('pageToken')
     const target = String(url).includes('firestore.googleapis.com')
       ? backupsResponse
-      : exportsResponse
+      : pageToken
+        ? exportsPages[pageToken]
+        : exportsResponse
     if ('throws' in target && target.throws) {
       throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' })
     }
@@ -312,6 +320,64 @@ describe('an unreadable backups check cannot fail open', () => {
     const { backups, exports } = await probe()
     expect(backups['determinate']).toBe(false)
     expect(exports['ok']).toBe(true)
+  })
+})
+
+describe('the export listing is read to its last page (AGL-4338)', () => {
+  beforeEach(() => {
+    backupsResponse = {
+      status: 200,
+      body: { backups: [{ state: 'READY', snapshotTime: days(1) }] },
+    }
+  })
+
+  it('finds the newest export on page two → 200', async () => {
+    // Production, 2026-12-22: twelve markers on page one, Monday's on page
+    // two, and a 503 `export-stale` with a finished export behind it.
+    exportsResponse = {
+      status: 200,
+      body: { items: [{ timeCreated: days(2.5) }], nextPageToken: 'a/b=' },
+    }
+    exportsPages = { 'a/b=': { status: 200, body: { items: [{ timeCreated: days(0.5) }] } } }
+    const { status, exports } = await probe()
+    expect(status).toBe(200)
+    expect(exports['ok']).toBe(true)
+    expect(exports['exportCount']).toBe(2)
+    expect(fetched.some((url) => url.includes('nextPageToken'))).toBe(true)
+    // Only recent exports are listed, on every page.
+    const listings = fetched.filter((url) => url.includes('storage.googleapis.com'))
+    expect(listings).toHaveLength(2)
+    for (const url of listings) {
+      expect(new URL(url).searchParams.get('startOffset')).toBe(days(14).slice(0, 10))
+    }
+  })
+
+  it('stays red when every page is stale', async () => {
+    exportsResponse = {
+      status: 200,
+      body: { items: [{ timeCreated: days(20) }], nextPageToken: 'p2' },
+    }
+    exportsPages = { p2: { status: 200, body: { items: [{ timeCreated: days(9) }] } } }
+    const { status, exports } = await probe()
+    expect(status).toBe(503)
+    expect(exports['code']).toBe('export-stale')
+  })
+
+  it('goes red when a later page cannot be read', async () => {
+    exportsResponse = { status: 200, body: { items: [], nextPageToken: 'p2' } }
+    exportsPages = { p2: { status: 403 } }
+    const { status, exports } = await probe()
+    expect(status).toBe(503)
+    expect(exports['code']).toBe('http-403')
+  })
+
+  it('stops at the page cap and says the listing was cut short', async () => {
+    exportsResponse = { status: 200, body: { items: [], nextPageToken: 'again' } }
+    exportsPages = { again: { status: 200, body: { items: [], nextPageToken: 'again' } } }
+    const { status, exports } = await probe()
+    expect(status).toBe(503)
+    expect(exports['code']).toBe('export-listing-truncated')
+    expect(fetched.filter((url) => url.includes('storage.googleapis.com'))).toHaveLength(50)
   })
 })
 

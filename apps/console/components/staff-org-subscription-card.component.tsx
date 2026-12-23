@@ -69,6 +69,10 @@ export interface StaffSubscriptionRow {
   plan: string | null
   priceId: string | null
   interval: string | null
+  /** How the plan is paid for; `yearMonthly` carries a 12-month term (AGL-4286). */
+  billingTerm?: string | null
+  /** The end of that term, when there is one. */
+  commitmentEndsAt?: string | null
   cancelAtPeriodEnd: boolean
   cancelAt: string | null
   canceledAt: string | null
@@ -100,6 +104,14 @@ export function describeRenewal(row: StaffSubscriptionRow): string {
   }
   if (row.cancelAtPeriodEnd) {
     return `Ends ${dateOf(row.cancelAt ?? row.currentPeriodEnd)} — no renewal`
+  }
+  // A yearly plan paid monthly (AGL-4286): the next charge is a payment
+  // inside the term, and the term's end is what staff are asked about.
+  if (row.billingTerm === 'yearMonthly' && row.commitmentEndsAt) {
+    return (
+      (row.currentPeriodEnd ? `Next payment ${dateOf(row.currentPeriodEnd)}; ` : '') +
+      `12-month term ends ${dateOf(row.commitmentEndsAt)}`
+    )
   }
   return row.currentPeriodEnd ? `Renews ${dateOf(row.currentPeriodEnd)}` : '—'
 }
@@ -350,7 +362,9 @@ export default function StaffOrgSubscriptionCard({
                     <Stack spacing={0.25}>
                       <Typography variant="body2">
                         {`${row.plan ?? 'Custom price'}${
-                          row.interval ? ` (${row.interval}ly)` : ''
+                          row.billingTerm === 'yearMonthly'
+                            ? ' (yearly, paid monthly)'
+                            : row.interval ? ` (${row.interval}ly)` : ''
                         }`}
                       </Typography>
                       <Typography

@@ -16,6 +16,7 @@
  */
 'use client'
 
+import { billingTermForPlan } from '@aglyn/aglyn/app-utils/billing-term'
 import {
   type AglynOrgBilling,
   AI_CREDIT_BLOCK_MONTHLY_USD,
@@ -464,7 +465,16 @@ export interface BillingPlanCardsProps {
    * Billing interval from the page's monthly/annual toggle (AGL-532):
    * 'year' shows the discounted annual headline price on every card.
    */
-  interval?: 'month' | 'year'
+  interval?: 'month' | 'year' | 'yearMonthly'
+  /**
+   * The current plan's card offers a different way to PAY for the same plan
+   * (AGL-4286): the label of that control, or null when there is none. Set by
+   * the page only while the toggle above sits on a term the subscription can
+   * move to, so the card stays "Your plan" the rest of the time. It goes
+   * through `onSelect` like every other change, and so through the same
+   * confirm.
+   */
+  changeTermLabel?: string | null
   /**
    * True when the org reads as Enterprise (`isEnterpriseOrg`) — either on the
    * real `enterprise` plan or on a legacy custom-priced/comped arrangement
@@ -959,7 +969,7 @@ function FocusedTierView(props: {
   currentTier: OrgPlan
   enterpriseOrg: boolean
   rungs: FocusedRung[]
-  interval: 'month' | 'year'
+  interval: 'month' | 'year' | 'yearMonthly'
   taglines: Record<OrgPlan, string>
   brand: string
   totalCount: number
@@ -973,6 +983,8 @@ function FocusedTierView(props: {
   subscribeToCurrent: boolean
   /** …and that offer is the page's one contained control. */
   subscribeToCurrentHighlighted: boolean
+  /** A different way to pay for the current plan; see `changeTermLabel`. */
+  changeTermLabel: string | null
   onSelect: (plan: OrgPlan) => void
   onCompare: () => void
 }) {
@@ -988,6 +1000,7 @@ function FocusedTierView(props: {
     planWithoutSubscription,
     subscribeToCurrent,
     subscribeToCurrentHighlighted,
+    changeTermLabel,
     onSelect,
     onCompare,
   } = props
@@ -998,12 +1011,22 @@ function FocusedTierView(props: {
     videoUploads: useReleaseFlag('release_video_uploads').released,
   }
   const current = PLAN_ENTITLEMENTS[currentTier]
+  // `yearMonthly` (AGL-4286) pays the yearly rate, month by month.
+  // A plan not sold that way shows its yearly price instead.
   const price = (tier: OrgPlan) =>
-    interval === 'year'
+    interval === 'year' || interval === 'yearMonthly'
       ? PLAN_PRICING[tier].basePriceAnnualMonthlyUsd
       : PLAN_PRICING[tier].basePriceMonthlyUsd
-  const perMonth = (tier: OrgPlan) =>
-    interval === 'year' && tier !== 'free' ? '/month, billed yearly' : '/month'
+  const perMonth = (tier: OrgPlan) => {
+    const term = billingTermForPlan(tier, interval)
+    return tier === 'free'
+      ? '/month'
+      : term === 'year'
+        ? '/month, billed yearly'
+        : term === 'yearMonthly'
+          ? '/month for 12 months'
+          : '/month'
+  }
   const span = rungs.length ? Math.floor(12 / rungs.length) : 12
 
   return (
@@ -1125,6 +1148,16 @@ function FocusedTierView(props: {
                     onClick={() => onSelect(rung as OrgPlan)}
                   >
                     {`Start your ${label} subscription`}
+                  </Button>
+                ) : role === 'current' && changeTermLabel && rung !== 'enterprise' ? (
+                  // The same plan, paid for another way (AGL-4286). Quiet, as
+                  // every control that is not an upgrade is here.
+                  <Button
+                    fullWidth
+                    variant="outlined"
+                    onClick={() => onSelect(rung as OrgPlan)}
+                  >
+                    {changeTermLabel}
                   </Button>
                 ) : role === 'higher' ? (
                   <Button
@@ -1728,6 +1761,7 @@ export function BillingPlanCardsComponent(props: BillingPlanCardsProps) {
     subscriptionActive = false,
     planWithoutSubscription = false,
     subscribeCollectsNotice = null,
+    changeTermLabel = null,
     highlight,
     onSelect,
   } = props
@@ -1870,6 +1904,7 @@ export function BillingPlanCardsComponent(props: BillingPlanCardsProps) {
           planWithoutSubscription={noSelfServeRouteDown}
           subscribeToCurrent={subscribeToCurrent}
           subscribeToCurrentHighlighted={subscribeToCurrentHighlighted}
+          changeTermLabel={changeTermLabel}
           onSelect={onSelect}
           onCompare={() => setCompareAll(true)}
         />
@@ -1985,15 +2020,19 @@ export function BillingPlanCardsComponent(props: BillingPlanCardsProps) {
                 >
                   <Typography variant="h4" component="span">
                     {`$${
-                      interval === 'year'
+                      interval === 'year' || interval === 'yearMonthly'
                         ? pricing.basePriceAnnualMonthlyUsd
                         : pricing.basePriceMonthlyUsd
                     }`}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    {interval === 'year' && tier !== 'free'
-                      ? '/month, billed yearly'
-                      : '/month'}
+                    {tier === 'free'
+                      ? '/month'
+                      : billingTermForPlan(tier, interval) === 'year'
+                        ? '/month, billed yearly'
+                        : billingTermForPlan(tier, interval) === 'yearMonthly'
+                          ? '/month for 12 months'
+                          : '/month'}
                   </Typography>
                 </Stack>
                 <Typography
@@ -2111,6 +2150,17 @@ export function BillingPlanCardsComponent(props: BillingPlanCardsProps) {
                       sx={{ mb: 1.5 }}
                     >
                       {`Start your ${PLAN_LABELS[tier]} subscription`}
+                    </Button>
+                  ) : changeTermLabel ? (
+                    // The same plan, paid for another way (AGL-4286).
+                    <Button
+                      fullWidth
+                      size="small"
+                      variant="outlined"
+                      onClick={() => onSelect(tier)}
+                      sx={{ mb: 1.5 }}
+                    >
+                      {changeTermLabel}
                     </Button>
                   ) : (
                     <Button fullWidth size="small" disabled sx={{ mb: 1.5 }}>

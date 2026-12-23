@@ -24,6 +24,7 @@ import { authorizedFetch } from '@aglyn/shared-util-http/authorized-token'
 import {
   Alert,
   Button,
+  Checkbox,
   Dialog,
   DialogActions,
   DialogContent,
@@ -64,7 +65,7 @@ const REASON_LABELS: Record<ChurnSurveyReason, string> = {
 }
 
 /** The funnel's steps, in order. */
-type FunnelStep = 'survey' | 'downsell' | 'winback' | 'confirm'
+type FunnelStep = 'survey' | 'downsell' | 'payMonthly' | 'winback' | 'confirm'
 
 export interface RetentionFunnelDialogProps {
   open: boolean
@@ -100,6 +101,32 @@ export interface RetentionFunnelDialogProps {
    */
   downsellImpact?(targetPlan: OrgPlan): Promise<string[]>
   /**
+   * The 12-month term of a yearly plan paid monthly (AGL-4286), while the
+   * workspace is inside it. Cancelling then stops the renewal, not the
+   * payments, so the last step says when the plan ends and how many
+   * payments are left, and the smaller-plan offer is skipped because a
+   * step down is not available until the term's last month.
+   */
+  commitment?: { endsAt: Date; paymentsLeft: number } | null
+  /**
+   * The yearly plan paid monthly, offered as a way to stay (AGL-4286). Null
+   * when the workspace cannot take it: the option is not on for it, its plan
+   * is not sold that way, or it is already on it.
+   *
+   * `startsOn` is set for a workspace that paid its year up front: the
+   * monthly payments start when that year ends, so nothing is charged or
+   * credited today. Absent, the workspace pays month to month now and the
+   * lower rate starts with this billing month. `statement` is the commitment
+   * in the customer's words, the same sentence the Billing page's confirm
+   * asks them to tick.
+   */
+  payMonthly?: {
+    planLabel: string
+    monthlyUsd: number
+    startsOn?: Date | null
+    statement: string
+  } | null
+  /**
    * The plan being left. GA-only: it is what turns "someone churned" into
    * "churn at THIS tier", which is the breakdown that decides whether the
    * funnel is working. Never sent to the retention route — the server reads
@@ -113,6 +140,12 @@ export interface RetentionFunnelDialogProps {
    * Resolving true closes the funnel as retained.
    */
   onDownsell(targetPlan: OrgPlan): Promise<boolean>
+  /**
+   * Accept the yearly plan paid monthly. Called only after the customer has
+   * ticked the commitment statement. Resolving true closes the funnel as
+   * retained.
+   */
+  onPayMonthly?(): Promise<boolean>
   /**
    * The funnel ran to the end and the customer still wants to leave. The
    * caller performs the cancel/delete, passing `funnelId` so the completion is
@@ -148,8 +181,11 @@ export function RetentionFunnelDialog({
   impact = [],
   downsellImpact,
   currentPlan = null,
+  commitment = null,
+  payMonthly = null,
   onClose,
   onDownsell,
+  onPayMonthly,
   onLeave,
 }: RetentionFunnelDialogProps) {
   const { data: user } = useUser()
@@ -161,6 +197,11 @@ export function RetentionFunnelDialog({
   const [funnelId, setFunnelId] = useState<string | null>(null)
   const [downsellPlan, setDownsellPlan] = useState<OrgPlan | null>(null)
   const [downsellOverLimit, setDownsellOverLimit] = useState<string[]>([])
+  const [payMonthlyAgreed, setPayMonthlyAgreed] = useState(false)
+  // Offered only where there is a subscription to keep and a way to take it.
+  const offersPayMonthly = Boolean(
+    subscriptionActive && payMonthly && onPayMonthly && !commitment,
+  )
   const [winback, setWinback] = useState<{
     percentOff: number
     months: number
@@ -177,6 +218,7 @@ export function RetentionFunnelDialog({
     setFunnelId(null)
     setDownsellPlan(null)
     setDownsellOverLimit([])
+    setPayMonthlyAgreed(false)
     setWinback(null)
     setBusy(false)
   }, [open])
@@ -237,7 +279,8 @@ export function RetentionFunnelDialog({
         })
       }
       // Steps with nothing to offer are skipped rather than shown empty.
-      if (subscriptionActive && target) setStep('downsell')
+      if (subscriptionActive && target && !commitment) setStep('downsell')
+      else if (offersPayMonthly) setStep('payMonthly')
       else if (subscriptionActive && ok && payload?.winbackAvailable) setStep('winback')
       else setStep('confirm')
     } finally {
@@ -251,7 +294,21 @@ export function RetentionFunnelDialog({
     retentionRequest,
     currentPlan,
     downsellImpact,
+    offersPayMonthly,
+    commitment,
   ])
+
+  const acceptPayMonthly = useCallback(async () => {
+    if (!onPayMonthly || !payMonthlyAgreed) return
+    setBusy(true)
+    try {
+      // Resolves false when the change did not happen, and the funnel stays
+      // open on the offer rather than reporting a save that did not occur.
+      if (await onPayMonthly()) onClose()
+    } finally {
+      setBusy(false)
+    }
+  }, [onPayMonthly, payMonthlyAgreed, onClose])
 
   const acceptDownsell = useCallback(async () => {
     if (!downsellPlan) return
@@ -348,9 +405,10 @@ export function RetentionFunnelDialog({
 
   /** Past the offers, to the exit. */
   const skipToNext = useCallback(() => {
-    if (step === 'downsell' && winback && subscriptionActive) setStep('winback')
+    if (step === 'downsell' && offersPayMonthly) setStep('payMonthly')
+    else if (step !== 'winback' && winback && subscriptionActive) setStep('winback')
     else setStep('confirm')
-  }, [step, winback, subscriptionActive])
+  }, [step, winback, subscriptionActive, offersPayMonthly])
 
   const leaving =
     surface === 'account_delete' ? 'delete this organization' : 'cancel'
@@ -444,6 +502,58 @@ export function RetentionFunnelDialog({
         </>
       )}
 
+      {step === 'payMonthly' && payMonthly && (
+        <>
+          <DialogTitle>Would paying monthly work better?</DialogTitle>
+          <DialogContent>
+            <Stack spacing={2}>
+              <DialogContentText>
+                {payMonthly.startsOn
+                  ? `Keep ${payMonthly.planLabel} at the yearly price and pay it ` +
+                    `month by month: $${payMonthly.monthlyUsd} a month, starting ` +
+                    `${payMonthly.startsOn.toLocaleDateString(undefined, {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                    })}, in place of one payment for the year.`
+                  : `Keep ${payMonthly.planLabel} at the yearly price, paid month ` +
+                    `by month: $${payMonthly.monthlyUsd} a month on a 12-month ` +
+                    'commitment, in place of the monthly price.'}
+              </DialogContentText>
+              {payMonthly.startsOn ? (
+                <Alert severity="info">
+                  Nothing is charged today and nothing changes yet. The year you
+                  have paid for runs to the end, and the monthly payments start
+                  then.
+                </Alert>
+              ) : null}
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={payMonthlyAgreed}
+                    onChange={(event) => setPayMonthlyAgreed(event.target.checked)}
+                    disabled={busy}
+                  />
+                }
+                label={payMonthly.statement}
+              />
+            </Stack>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={skipToNext} disabled={busy}>
+              No thanks, continue
+            </Button>
+            <Button
+              variant="contained"
+              onClick={acceptPayMonthly}
+              disabled={busy || !payMonthlyAgreed}
+            >
+              Pay monthly
+            </Button>
+          </DialogActions>
+        </>
+      )}
+
       {step === 'winback' && winback && (
         <>
           <DialogTitle>Stay for {winback.percentOff}% off?</DialogTitle>
@@ -502,7 +612,14 @@ export function RetentionFunnelDialog({
               <DialogContentText>
                 {surface === 'account_delete'
                   ? 'This starts the deletion of this organization and everything in it. You can cancel the request during the grace period.'
-                  : 'Your plan stays active until the end of the paid period, then this organization moves to the Free plan. Nothing is deleted, and you can resume any time before it ends.'}
+                  : commitment
+                    ? `Your plan is on a 12-month commitment that runs to ${commitment.endsAt.toLocaleDateString()}. ` +
+                      'Cancelling stops it from renewing. The plan stays active and is billed monthly until then' +
+                      (commitment.paymentsLeft > 0
+                        ? ` (${commitment.paymentsLeft} ${commitment.paymentsLeft === 1 ? 'payment' : 'payments'} left)`
+                        : '') +
+                      ', then this organization moves to the Free plan. Nothing is deleted, and you can resume any time before it ends.'
+                    : 'Your plan stays active until the end of the paid period, then this organization moves to the Free plan. Nothing is deleted, and you can resume any time before it ends.'}
               </DialogContentText>
               {impact.length ? (
                 <Alert severity="warning">

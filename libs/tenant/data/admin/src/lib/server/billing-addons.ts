@@ -34,6 +34,12 @@ import {
 // undefined.
 import { planSellsAiCredits } from '@aglyn/aglyn/app-utils/plan-entitlements'
 import { AI_CREDIT_BLOCK_ENV_KEY } from '@aglyn/aglyn/app-utils/ai-credit-blocks'
+import {
+  BILLING_TERMS,
+  billingTermInterval,
+  planOffersYearMonthly,
+  type BillingTerm,
+} from '@aglyn/aglyn/app-utils/billing-term'
 
 /*
  * The add-on kinds, their unit prices (the Aglyn AI credit block's included) and
@@ -292,13 +298,59 @@ export function planPriceId(
 export function planAndIntervalFromPriceId(
   priceId: string | null | undefined,
 ): { plan: OrgPlan; interval: BillingInterval } | null {
+  const found = planAndTermFromPriceId(priceId)
+  return found ? { plan: found.plan, interval: found.interval } : null
+}
+
+/**
+ * The BASE plan's Stripe price id for a billing term (AGL-4286):
+ * `STRIPE_PRICE_{PLAN}` for `month`, `STRIPE_PRICE_{PLAN}_YEARLY` for `year`,
+ * and `STRIPE_PRICE_{PLAN}_YEARLY_MONTHLY` for `yearMonthly`, the yearly rate
+ * charged monthly on a 12-month commitment. Null exactly when
+ * `planPriceId` would be.
+ *
+ * Only the base price has a third variant. A `yearMonthly` subscription
+ * recurs monthly, so its add-ons and its metered item are the ordinary
+ * monthly prices (`billingTermInterval(term)`): every yearly add-on price is
+ * 12 times its monthly one, so there is no saving for a third variant to
+ * carry.
+ */
+export function planPriceIdForTerm(
+  plan: OrgPlan,
+  term: BillingTerm,
+): string | null {
+  if (term !== 'yearMonthly') return planPriceId(plan, term)
+  if (!PAID_PLANS.includes(plan) || !planOffersYearMonthly(plan)) return null
+  return env(`STRIPE_PRICE_${plan.toUpperCase()}_YEARLY_MONTHLY`)
+}
+
+/**
+ * Which plan a price sells, on which term, and the interval Stripe charges it
+ * on; null for anything that is not a base plan price.
+ *
+ * The term cannot be read off `price.recurring.interval`: `month` and
+ * `yearMonthly` both recur monthly. The price id is the only thing that
+ * tells them apart.
+ */
+export function planAndTermFromPriceId(
+  priceId: string | null | undefined,
+): { plan: OrgPlan; term: BillingTerm; interval: BillingInterval } | null {
   if (!priceId) return null
   for (const plan of PAID_PLANS) {
-    for (const interval of ['month', 'year'] as const) {
-      if (planPriceId(plan, interval) === priceId) return { plan, interval }
+    for (const term of BILLING_TERMS) {
+      if (planPriceIdForTerm(plan, term) === priceId) {
+        return { plan, term, interval: billingTermInterval(term) }
+      }
     }
   }
   return null
+}
+
+/** The term a plan price is sold on; null for anything else. */
+export function billingTermFromPriceId(
+  priceId: string | null | undefined,
+): BillingTerm | null {
+  return planAndTermFromPriceId(priceId)?.term ?? null
 }
 
 /**

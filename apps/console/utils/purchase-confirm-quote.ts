@@ -51,10 +51,24 @@
  * is the most precise claim the data supports.
  */
 
+import {
+  COMMITMENT_MONTHS,
+  commitmentEndMs,
+  type BillingTerm,
+} from '@aglyn/aglyn/app-utils/billing-term'
+
 export interface PurchaseConfirmQuoteInput {
   /** The plan's display name, as the plan grid labels it. */
   planLabel: string
-  interval: 'month' | 'year'
+  /**
+   * How the plan is paid for. `yearMonthly` (AGL-4286) is the yearly rate
+   * charged monthly on a 12-month commitment: its renewal is stated per
+   * month, for the term, and the quote carries the commitment the customer
+   * has to agree to.
+   */
+  interval: BillingTerm
+  /** Today, for the commitment's dates; the clock when absent. */
+  now?: Date
   /** Stripe's pre-discount recurring amount for the plan. */
   subtotalCents: number
   /** What the invoice's discounts take off, positive cents; 0 when none. */
@@ -84,6 +98,43 @@ export interface PurchaseConfirmQuote {
   title: string
   description: string
   confirmationText: string
+  /**
+   * The 12-month commitment, as the statement the customer ticks before
+   * paying; absent for every other term. The confirm step shows it as a
+   * required checkbox and the checkout refuses a commitment without it.
+   */
+  commitment?: string
+}
+
+/** "January 18, 2028": the date a commitment's term ends, in the reader's zone. */
+function longDate(date: Date): string {
+  return date.toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  })
+}
+
+/**
+ * The commitment in the customer's words (AGL-4286). One wording, used by
+ * the subscribe confirm and the switch confirm, so what was agreed to is the
+ * same sentence wherever it was agreed.
+ */
+export function commitmentStatement(options: {
+  planLabel: string
+  /** When the term starts; today for a new subscription. */
+  startsAt?: Date
+  /** The term's last day when the server already worked it out (a plan change). */
+  endsAt?: Date
+}): string {
+  const start = options.startsAt ?? new Date()
+  const end = options.endsAt ?? new Date(commitmentEndMs(start.getTime(), start.getTime()))
+  return (
+    `I agree to a ${COMMITMENT_MONTHS}-month commitment to ${options.planLabel}: ` +
+    `${COMMITMENT_MONTHS} monthly payments, through ${longDate(end)}. If I cancel ` +
+    `before then, the plan stays on and I keep paying monthly until that date. ` +
+    `It then renews for another ${COMMITMENT_MONTHS} months unless I cancel first.`
+  )
 }
 
 function money(cents: number, currency: string): string {
@@ -109,7 +160,12 @@ export function purchaseConfirmQuote(
     promotionDurationInMonths,
   } = input
   const period = interval === 'year' ? 'year' : 'month'
-  const cadence = interval === 'year' ? 'billed yearly' : 'billed monthly'
+  const committed = interval === 'yearMonthly'
+  const cadence = committed
+    ? `the yearly price, paid monthly on a ${COMMITMENT_MONTHS}-month commitment`
+    : interval === 'year'
+      ? 'billed yearly'
+      : 'billed monthly'
   const total = money(totalCents, currency)
   const feeCents = Math.max(0, Math.round(Number(input.buildFeeCents ?? 0)))
   // The renewal never carries the build fee: it is on this invoice alone.
@@ -143,24 +199,30 @@ export function purchaseConfirmQuote(
 
   // What the SUBSCRIPTION costs, which is a different question from what
   // today costs the moment a discount is not permanent.
+  // A commitment does not run "until you cancel": it runs for the term, and
+  // cancelling stops the renewal, not the payments (AGL-4286). The statement
+  // the customer ticks says the rest.
+  const untilCancel = committed
+    ? `for the ${COMMITMENT_MONTHS}-month term`
+    : 'until you cancel'
   let renewal: string
   if (discountCents <= 0) {
     renewal =
       feeCents > 0
-        ? ` After it, ${planLabel} renews at ${undiscounted} per ${period} plus tax, until you cancel.`
-        : ` It renews at ${total} per ${period} until you cancel.`
+        ? ` After it, ${planLabel} renews at ${undiscounted} per ${period} plus tax, ${untilCancel}.`
+        : ` It renews at ${total} per ${period} ${untilCancel}.`
   } else if (promotionDuration === 'forever') {
     renewal =
       feeCents > 0
         ? ` Code ${promotionCode} applies to every invoice; after this one, ${planLabel} renews ` +
-          `at ${undiscounted} per ${period} before the code and tax, until you cancel.`
+          `at ${undiscounted} per ${period} before the code and tax, ${untilCancel}.`
         : ` Code ${promotionCode} applies to every invoice, so it renews at ` +
-          `${total} per ${period} until you cancel.`
+          `${total} per ${period} ${untilCancel}.`
   } else if (promotionDuration === 'once') {
     renewal =
       ` Code ${promotionCode} applies to this first invoice only — after it, ` +
-      `${planLabel} renews at ${undiscounted} per ${period} plus tax, until ` +
-      `you cancel.`
+      `${planLabel} renews at ${undiscounted} per ${period} plus tax, ` +
+      `${untilCancel}.`
   } else if (
     promotionDuration === 'repeating' &&
     typeof promotionDurationInMonths === 'number' &&
@@ -172,8 +234,8 @@ export function purchaseConfirmQuote(
         : `${promotionDurationInMonths} months`
     renewal =
       ` Code ${promotionCode} applies for ${months} — after that, ` +
-      `${planLabel} renews at ${undiscounted} per ${period} plus tax, until ` +
-      `you cancel.`
+      `${planLabel} renews at ${undiscounted} per ${period} plus tax, ` +
+      `${untilCancel}.`
   } else {
     // A discount whose duration Stripe did not report. Named as an unknown
     // rather than resolved in either direction: the customer is told the
@@ -208,6 +270,9 @@ export function purchaseConfirmQuote(
 
   return {
     title: `Subscribe to ${planLabel}?`,
+    ...(committed
+      ? { commitment: commitmentStatement({ planLabel, startsAt: input.now }) }
+      : {}),
     description: `${planLabel}, ${cadence}. ${charge}${feeLine}${discountLine}${renewal}${overage}`,
     // The amount on the BUTTON, so the last thing under the cursor is the
     // figure and not a verb. Dropped to a plain label when the total is not

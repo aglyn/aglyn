@@ -54,6 +54,10 @@ public final class AccountPreferencesStore {
   @ObservationIgnored private let now: () -> Date
   /// The site pins as the account document last said, which a refused write falls back to.
   @ObservationIgnored private var confirmedHostPins: [PinnedHost] = []
+  /// Whether this session already looked at the profile time zone (AGL-4308).
+  @ObservationIgnored private var profileZoneChecked = false
+  /// The device's zone; a seam for tests.
+  @ObservationIgnored var deviceTimeZone: () -> String = { TimeZone.current.identifier }
 
   public init(uid: String, reader: FirestoreReader, now: @escaping () -> Date = Date.init) {
     self.uid = uid
@@ -66,6 +70,7 @@ public final class AccountPreferencesStore {
     listener = reader.listenDocument(["users", uid]) { [weak self] result in
       guard let self, case .success(let doc) = result else { return }
       self.apply(doc?.data)
+      self.recordProfileTimeZoneIfMissing(doc?.data)
     }
   }
 
@@ -92,6 +97,22 @@ public final class AccountPreferencesStore {
     }
     if identity != self.identity { self.identity = identity }
     loaded = true
+  }
+
+  /// Records this device's zone as the account's PROFILE time zone (`users/{uid}.timeZone`, AGL-4308) the first time
+  /// the app sees none, so the daily emails and notifications arrive at 6:00 AM where the person is without anybody
+  /// opening a setting. Never overwrites one already there, as the console does not; a zone chosen in Notification
+  /// settings wins over it anyway.
+  func recordProfileTimeZoneIfMissing(_ data: [String: Any]?) {
+    guard !profileZoneChecked else { return }
+    profileZoneChecked = true
+    let field = NotificationCatalog.shared.digestSchedule?.profileTimeZoneField
+      ?? NotificationCatalog.DigestSchedule.fallback.profileTimeZoneField
+    if let stored = data?[field] as? String, TimeZone(identifier: stored) != nil { return }
+    let zone = deviceTimeZone()
+    guard TimeZone(identifier: zone) != nil else { return }
+    let (reader, uid) = (reader, uid)
+    Task { try? await reader.setDocument(["users", uid], [field: zone], merge: true) }
   }
 
   /// The person's own picture: the profile's, else the sign-in record's, else nil (draw initials). A library pick is

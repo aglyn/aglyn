@@ -62,6 +62,7 @@ import { registerCommerceReturnZones } from './components/console/return-zones'
 import { registerCommerceStoreZones } from './components/console/store-zones'
 import { registerCommercePosZones } from './components/console/pos-zones'
 import { registerCommerceTransferUi } from './transfer/register-transfer-ui'
+import { registerProductCatalogService } from './components/console/product-catalog-service'
 import { COMMERCE_SEARCH_SOURCES } from './model/commerce-search-sources'
 import { COMMERCE_CONFIG_SCHEMA } from './plugin-config'
 
@@ -104,6 +105,8 @@ export function registerCommerceConsole(): void {
   // step (AGL-3531); the server halves register from the console's server
   // declarations.
   registerCommerceTransferUi()
+  // The products another plugin's console page picks from (AGL-4291).
+  registerProductCatalogService()
   // Plugin-declared permissions (AGL-435): tier defaults ride every
   // resolved role set; custom roles override key-by-key.
   Aglyn.registerPluginPermissions(COMMERCE_PERMISSIONS)

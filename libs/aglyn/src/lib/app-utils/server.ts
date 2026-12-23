@@ -213,6 +213,7 @@ export * from './buy-now-pay-later'
 // Aglyn AI credits by the block (AGL-4144): the block and the arithmetic
 // `plan-entitlements` folds into the plan's included credits.
 export * from './ai-credit-blocks'
+export * from './billing-term'
 // The free plan's bandwidth hard cap (AGL-1967/2070/2155). After
 // `plan-entitlements`, which owns the predicate it keys off.
 export * from './bandwidth-cap'
@@ -308,6 +309,7 @@ export * from './element-animation'
 export * from './attribution-guard'
 export * from './node-interactions'
 export * from './element-ui'
+export * from './element-commands'
 export * from './image-upload-types'
 export * from './site-brand-files'
 export * from './sanitize-svg'
@@ -341,6 +343,8 @@ export * from './page-markdown'
 export * from './request-geo'
 export * from './request-ip'
 export * from './search-indexing'
+// Authorized ad sellers: a site's `/ads.txt` and `/app-ads.txt`.
+export * from './ads-txt'
 // Preview: a site or page only its team can see (AGL-4086).
 export * from './site-preview'
 export * from './seo-title'

@@ -47,6 +47,7 @@ val HOST_ACTION_STEP_LABELS: Map<String, String> = linkedMapOf(
   "openMenu" to "Open a menu",
   "closeMenu" to "Close a menu",
   "toggleMenu" to "Open/close a menu",
+  "elementCommand" to "Run an element’s command",
   "setAttribute" to "Set an ARIA or data attribute",
   "removeAttribute" to "Remove an ARIA or data attribute",
   "scrollTo" to "Scroll to element",
@@ -70,11 +71,14 @@ val HOST_ACTION_STEP_LABELS: Map<String, String> = linkedMapOf(
   "logCrmActivity" to "Log a CRM activity",
 )
 
+/** `ELEMENT_COMMAND_ID`: a lower-case letter, then up to 47 of a-z, 0-9 and `-`. */
+private val ELEMENT_COMMAND_ID = Regex("^[a-z][a-z0-9-]{0,47}$")
+
 /** The steps the visitor's browser runs (`CLIENT_ACTION_STEP_TYPES`). */
 val CLIENT_ACTION_STEP_TYPES: Set<String> = setOf(
   "showOverlay", "stickyNav", "addClass", "removeClass", "toggleClass", "showElement", "hideElement", "toggleElement",
   "openDrawer", "closeDrawer", "toggleDrawer", "openMenu", "closeMenu", "toggleMenu", "setAttribute", "removeAttribute",
-  "scrollTo", "playVideo", "showHtml", "runJs", "redirect", "trackGaEvent", "siteAlert",
+  "elementCommand", "scrollTo", "playVideo", "showHtml", "runJs", "redirect", "trackGaEvent", "siteAlert",
 )
 
 /** The Actions steps a workflow may hold: every server step, and `siteAlert`. */
@@ -364,6 +368,10 @@ private fun clientStepProblem(step: Doc, label: String): String? {
     }
   }
   if (type == "playVideo" && step.trimmed("selector").isEmpty()) return "$label: pick the video to play"
+  if (type == "elementCommand") {
+    if (step.trimmed("selector").isEmpty()) return "$label: pick the element"
+    if (!ELEMENT_COMMAND_ID.matches(step.str("command") ?: "")) return "$label: pick what it should do"
+  }
   if (type == "showHtml" && step.trimmed("html").isEmpty()) return "$label: enter the HTML"
   if (type == "runJs" && step.trimmed("code").isEmpty()) return "$label: enter the JavaScript"
   if (type == "redirect" && step.trimmed("url").isEmpty() && step["screenId"].let { it == null || it == "" || it == false }) {

@@ -49,14 +49,6 @@
  * the send records it on `users/{uid}` and a second run skips them.
  *=========================================*/
 
-/** The deployment setting that says Tap to Pay on iPhone is released in Aglyn POS. */
-export const TAP_TO_PAY_RELEASED_ENV = 'TAP_TO_PAY_IPHONE_RELEASED'
-
-/** Whether the deployment says Tap to Pay on iPhone is released: exactly `true`. */
-export function tapToPayReleased(env: Record<string, string | undefined>): boolean {
-  return String(env[TAP_TO_PAY_RELEASED_ENV] ?? '').trim().toLowerCase() === 'true'
-}
-
 /** The `users/{uid}` field the launch records each person's sends on. */
 export const TAP_TO_PAY_LAUNCH_FIELD = 'launchAnnouncements'
 /** The key under it for this launch. */

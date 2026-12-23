@@ -168,6 +168,33 @@ were kept beside them as `history · Pricing … · storage per site (before
 on that one row rather than re-extracted, and the `FRAME_STALE_CELLS` entry and
 the row's `frameLabel` are gone.
 
+### 2026-12-15 — the yearly plan paid monthly is named on the page
+
+AGL-4286 added a third way to pay for Starter and Pro: the yearly price,
+charged month by month on a 12-month commitment. No price moved, so surfaces
+1 to 6 are untouched; the page, the calculator and the frames gained wording.
+
+Surface #7 was republished on 2026-12-15 to version `vottbzLrnF` (was
+`oG28Eryd81`): four stored text nodes. The Annual tab's sub-line on the Starter
+and Pro cards now reads "$192 billed yearly, or $16 a month for 12 months" and
+"$588 billed yearly, or $49 a month for 12 months"; the FAQ answers under
+"Monthly or annual billing?" and "Can I change or cancel anytime?" say what the
+commitment is and that canceling stops the renewal while the plan bills to the
+end of the term. The calculator page (`DLvsEL-aO-`) went to version
+`WOaK1E0cGt` (was `4_4TGvoHVm`): its Billing help line names both ways to pay
+the yearly price. Its figures did not change, because the option costs each
+month what the yearly plan already showed.
+
+The page went out together with the `release_yearly_paid_monthly` flag being
+turned on for every workspace, so it never offered a way to pay that Billing
+did not. A workspace that had already paid for its year up front was given a
+per-workspace override keeping the option off for it.
+
+Surface #8 was edited the same day: the same four strings in the Pricing
+frames, with the frames as they stood kept beside them as history. The frames
+were otherwise current, so `copy-*.json` was patched on those four strings
+rather than re-extracted.
+
 ### 2026-10-01 — republished AHEAD of billing, and the rule that makes that safe
 
 When a price rises — or a band shrinks, which is the same thing — the page goes
@@ -746,6 +773,31 @@ Workflow and action runs carry a cost since the same day —
 `ORG_COGS_UNIT_RATES_USD.perRun`, derived in its docblock — and reach
 `orgMonthlyCogsUsd` and the margin guard through it. No plan bills runs; the
 rate is COGS, not a price, and appears on no surface a customer reads.
+
+### Starter and Pro at the yearly price paid monthly (AGL-4286)
+
+A third way to pay, decided 2026-12-14. It moves no figure in `PLAN_PRICING`:
+it charges `basePriceAnnualMonthlyUsd` each month on a 12-month commitment.
+
+- **#1 code:** the term is `BillingTerm` in
+  `libs/aglyn/src/lib/app-utils/billing-term.ts`; nothing in
+  `plan-entitlements.ts` changed, so the `LOCKED` pin did not move.
+- **#2 Stripe:** `setup-stripe.mjs` mints one more MONTHLY price per plan on
+  the plan's existing product, `aglyn_starter_v2_yearly_monthly` ($16) and
+  `aglyn_pro_v4_yearly_monthly` ($49). Not minted live yet; minting them is a
+  by-hand step. `lib/pricing-drift.mjs` reports them `unminted` until then and
+  compares them exactly after.
+- **#3 env:** `STRIPE_PRICE_STARTER_YEARLY_MONTHLY` and
+  `STRIPE_PRICE_PRO_YEARLY_MONTHLY` on the console project. Unset, checkout
+  answers 501 for that term only; monthly and yearly are unaffected.
+- **Release:** `release_yearly_paid_monthly`, per workspace, off by default.
+  It turns on for everyone only after the Terms of Service describe the
+  commitment.
+- **`aglyn.com/pricing` and the calculator:** not changed yet. They get the
+  third option in the same step that turns the flag on for everyone, so the
+  page never advertises a way to pay the product does not offer.
+- **Figma "Pricing · Demo · Sales":** same step as the page.
+- **#5 `DECISION_LOG.md`:** the 2026-12-14 entry, titled as the Drive entry.
 
 ## Make a new version FIRST, then edit it, then publish it
 

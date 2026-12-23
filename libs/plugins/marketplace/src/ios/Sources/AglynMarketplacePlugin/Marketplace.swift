@@ -26,6 +26,8 @@ let marketplaceLicencesScreen = "marketplace.licenses"
 /// Publishing to the marketplace is a spec screen (marketplace.screens.json): what this site and the workspace can publish.
 let marketplacePublishScreen = "marketplace.publish"
 let marketplacePluginSettingsScreen = "marketplace.plugin-settings"
+/// A publisher's page (`/marketplace/publisher/{handle}`, AGL-4305).
+let marketplacePublisherScreen = "marketplace.publisher"
 
 /// The keys the seller's controls ask (`marketplace-publisher-permissions.ts`), as their routes and rules do.
 let publisherProfileKey = "marketplace.publisherProfile"
@@ -229,18 +231,67 @@ enum BrowseSort: String, CaseIterable, Identifiable {
   }
 }
 
-func browseRequest(viewerOrgID: String?, category: String?, search: String, sort: BrowseSort) -> ListQueryRequest {
+func browseRequest(viewerOrgID: String?, category: String?, search: String, sort: BrowseSort, publisherID: String? = nil) -> ListQueryRequest {
   let words = search.split(whereSeparator: { $0.isWhitespace }).map(String.init)
   return ListQueryRequest(
-    base: browseBase(viewerOrgID: viewerOrgID),
+    base: browseBase(viewerOrgID: viewerOrgID, publisherID: publisherID),
     clauses: category.map { [ListFilterRequest(field: "category", op: "equals", value: $0)] } ?? [],
     search: words.isEmpty ? nil : words,
     sort: ContractValues.shared.browseSorts[sort.rawValue])
 }
 
-func browseQuery(viewerOrgID: String?, category: String?, search: String, sort: BrowseSort, limit: Int = browsePageSize) -> FirestoreQuery {
-  planListQuery(ContractValues.shared.marketplaceBrowseQuery, browseRequest(viewerOrgID: viewerOrgID, category: category, search: search, sort: sort))
-    .firestoreQuery([listingsCollection], limit: limit)
+func browseQuery(
+  viewerOrgID: String?, category: String?, search: String, sort: BrowseSort, publisherID: String? = nil, limit: Int = browsePageSize
+) -> FirestoreQuery {
+  planListQuery(
+    ContractValues.shared.marketplaceBrowseQuery,
+    browseRequest(viewerOrgID: viewerOrgID, category: category, search: search, sort: sort, publisherID: publisherID)
+  )
+  .firestoreQuery([listingsCollection], limit: limit)
+}
+
+// MARK: A publisher's page (AGL-4305)
+
+/// One of a publisher's links, as the console's profile card draws it.
+struct PublisherLink: Equatable, Identifiable {
+  let key: String
+  let label: String
+  let url: String
+  var id: String { key }
+}
+
+/// A publisher's profile as their page reads it (`PublisherProfilePage`): name, handle, bio, logo and links.
+struct PublisherProfile: Equatable {
+  let id: String
+  let handle: String?
+  let displayName: String?
+  let bio: String?
+  let avatarURL: String?
+  /// Website, Support, GitHub, X and LinkedIn, in that order, each only when it is an https address under 500 characters.
+  let links: [PublisherLink]
+  /// The support address, only when it reads as an email address.
+  let supportEmail: String?
+
+  /// The page's heading: their name, else `@handle`, else "Publisher".
+  var title: String { displayName ?? handle.map { "@\($0)" } ?? "Publisher" }
+
+  init(id: String, data: [String: Any]) {
+    func text(_ key: String) -> String? { (data[key] as? String).flatMap { $0.isEmpty ? nil : $0 } }
+    func safe(_ key: String) -> String? {
+      guard let url = data[key] as? String, url.count <= 500, url.lowercased().hasPrefix("https://") else { return nil }
+      return url
+    }
+    self.id = id
+    handle = text("handle")
+    displayName = text("displayName")
+    bio = text("bio")
+    avatarURL = (data["avatarUrl"] as? String).flatMap { $0.count <= 500 ? $0 : nil }
+    links = [
+      ("website", "Website"), ("supportUrl", "Support"), ("githubUrl", "GitHub"), ("xUrl", "X"), ("linkedinUrl", "LinkedIn"),
+    ].compactMap { key, label in safe(key).map { PublisherLink(key: key, label: label, url: $0) } }
+    let email = data["supportEmail"] as? String
+    supportEmail = email.flatMap { $0.range(of: #"^[^\s@]+@[^\s@]+\.[^\s@]+$"#, options: .regularExpression) != nil ? $0 : nil }
+  }
 }
 
 /// One published version, as the listing's version history reads it.

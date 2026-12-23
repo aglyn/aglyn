@@ -485,8 +485,9 @@ describe('a downgrade is never one-click from the billing card (AGL-1859 §2)', 
     const said = `${options.title} ${options.description}`
     // Nothing is charged today…
     expect(said).toMatch(/[Nn]othing is charged today/)
-    // …the plan they paid for is kept…
-    expect(said).toContain('pro')
+    // …the plan they paid for is kept, named as a person reads it…
+    expect(said).toContain('keep Pro')
+    expect(said).toContain('Move down to Starter?')
     // …until a REAL date, read off the server's periodEnd rather than guessed.
     expect(said).toContain(new Date(PERIOD_END_ISO).toLocaleDateString())
     // …and the control is named for what it does, not "OK".

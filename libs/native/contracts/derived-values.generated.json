@@ -2810,6 +2810,11 @@
       "enabled": false,
       "rolloutPercent": 0,
       "plans": []
+    },
+    "release_yearly_paid_monthly": {
+      "enabled": false,
+      "rolloutPercent": 0,
+      "plans": []
     }
   },
   "flagCases": [
@@ -5939,7 +5944,71 @@
         "siteCare": 0,
         "phone": 0
       }
-    }
+    },
+    "unitUsd": {
+      "free": {
+        "posRegisters": 89,
+        "eventCalendar": 9,
+        "siteCare": 49
+      },
+      "starter": {
+        "managers": 5,
+        "members": 3,
+        "datasets": 2,
+        "hosts": 25,
+        "posRegisters": 89,
+        "eventCalendar": 9,
+        "aiAddon": 10,
+        "siteCare": 49,
+        "phone": 15
+      },
+      "pro": {
+        "managers": 4,
+        "members": 2,
+        "datasets": 2,
+        "hosts": 20,
+        "posRegisters": 89,
+        "eventCalendar": 9,
+        "aiAddon": 10,
+        "siteCare": 49,
+        "phone": 15
+      },
+      "enterprise": {
+        "posRegisters": 89,
+        "eventCalendar": 9,
+        "siteCare": 49
+      }
+    },
+    "creditsPerBlock": 5000,
+    "proposalPlans": [
+      "starter",
+      "pro"
+    ]
+  },
+  "clientComp": {
+    "plans": [
+      "starter",
+      "pro"
+    ],
+    "defaultPlan": "starter",
+    "defaultReason": "trial",
+    "reasons": [
+      "enterprise",
+      "support",
+      "beta",
+      "correction",
+      "trial",
+      "other"
+    ],
+    "reasonLabels": {
+      "enterprise": "Negotiated enterprise or custom contract",
+      "support": "Support remediation or goodwill",
+      "beta": "Early access to an unreleased feature",
+      "correction": "Correcting an earlier mistake",
+      "trial": "Sales trial or proof of concept",
+      "other": "Other — say what, below"
+    },
+    "noteMax": 1000
   },
   "proposalCases": [
     {

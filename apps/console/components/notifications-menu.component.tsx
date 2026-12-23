@@ -59,6 +59,7 @@ import useFirestoreCollection from '../hooks/use-firestore-collection'
 import useHostIndexEntries from '../hooks/use-host-index-entries'
 import useNotificationAlertPrefs from '../hooks/use-notification-prefs'
 import useNotificationSound from '../hooks/use-notification-sound'
+import useRecordProfileTimeZone from '../hooks/use-record-profile-time-zone'
 import {
   markAllNotificationsReadFor,
   markNotificationRead,
@@ -193,6 +194,9 @@ export function NotificationsMenu() {
   // ---- Alerts (AGL-650): sound, desktop notification, tab badge ----------
   const [alertPrefs] = useNotificationAlertPrefs()
   const [sound] = useNotificationSound()
+  // The bell is on every signed-in page, so this is where the browser's zone
+  // becomes the profile zone the daily digests are timed by (AGL-4308).
+  useRecordProfileTimeZone()
   // The Besigner inside the native apps: the app keeps its own unread count,
   // and the web view's title is what the app names the page by (AGL-3894).
   const inNativeApp = useIsNativeAppWebView()

@@ -27,6 +27,8 @@ import {
   buildToolRequest,
   MCP_BODY_ARGUMENT,
   missingPathArguments,
+  unrecognisedBodyProblem,
+  unwrapStringBody,
 } from '../utils/mcp-tools'
 
 /**
@@ -267,5 +269,62 @@ describe('turning a tool call back into a v1 request (AGL-3091)', () => {
     expect(missingPathArguments(tool, {})).toEqual(['siteId', 'productId'])
     expect(missingPathArguments(tool, { siteId: 's', productId: '' })).toEqual(['productId'])
     expect(missingPathArguments(tool, { siteId: 's', productId: 'p' })).toEqual([])
+  })
+})
+
+describe('a stringified body never becomes a silent 200', () => {
+  const tool = (name: string) => tools.find((candidate) => candidate.name === name) as (typeof tools)[number]
+
+  it('parses a `body` sent as a JSON string holding an object, once', async () => {
+    const { request } = buildToolRequest(
+      tool('updateDeal'),
+      { dealId: 'd1', [MCP_BODY_ARGUMENT]: JSON.stringify({ stageId: 'lost' }) },
+      'https://app.example.com/api/v1',
+    )
+    expect(await request.json()).toEqual({ stageId: 'lost' })
+  })
+
+  it('sends any other string on as it came, for the API to refuse', () => {
+    expect(unwrapStringBody('lost')).toBe('lost')
+    expect(unwrapStringBody('["lost"]')).toBe('["lost"]')
+    // Only once: a string inside a string goes on as it came.
+    const twice = JSON.stringify(JSON.stringify({ stageId: 'lost' }))
+    expect(unwrapStringBody(twice)).toBe(twice)
+    expect(unwrapStringBody({ stageId: 'lost' })).toEqual({ stageId: 'lost' })
+  })
+
+  it('refuses an update whose body names no field the tool takes, naming the ones it does', () => {
+    for (const name of ['updateDeal', 'createActivity', 'updateContact', 'updateCompany']) {
+      expect(tool(name)).toBeDefined()
+    }
+    const problem = unrecognisedBodyProblem(tool('updateDeal'), {
+      dealId: 'd1',
+      [MCP_BODY_ARGUMENT]: { stage: 'lost' },
+    })
+    expect(problem).toMatch(/^Names no field updateDeal changes \(stage\)/)
+    expect(problem).toMatch(/stageId/)
+    // The same through a string body.
+    expect(
+      unrecognisedBodyProblem(tool('updateContact'), {
+        contactId: 'c1',
+        [MCP_BODY_ARGUMENT]: JSON.stringify({ nickname: 'x' }),
+      }),
+    ).toMatch(/^Names no field updateContact changes/)
+  })
+
+  it('lets through an update that names a field it takes, a create, and a schema open to other fields', () => {
+    expect(
+      unrecognisedBodyProblem(tool('updateDeal'), { dealId: 'd1', [MCP_BODY_ARGUMENT]: { stageId: 'lost' } }),
+    ).toBeNull()
+    expect(
+      unrecognisedBodyProblem(tool('createActivity'), { [MCP_BODY_ARGUMENT]: { nonsense: 1 } }),
+    ).toBeNull()
+    expect(
+      unrecognisedBodyProblem(tool('updateDatasetRecord'), {
+        datasetId: 'ds',
+        recordId: 'r',
+        [MCP_BODY_ARGUMENT]: { anyColumn: 1 },
+      }),
+    ).toBeNull()
   })
 })

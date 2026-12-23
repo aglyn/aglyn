@@ -23,6 +23,7 @@
  * a stale price. Pure helpers; the cart API owns I/O.
  */
 
+import { lineExtensionKey, type CartLineExtension } from './line-extensions'
 import { modifierSelectionKey, type ModifierSelection } from './product-modifiers'
 
 export interface CartLine {
@@ -43,6 +44,13 @@ export interface CartLine {
    * product with different choices is a different line.
    */
   modifiers?: ModifierSelection[]
+  /**
+   * Records other plugins keep about this line (AGL-4289): a shopper's
+   * design, say. References only; what they show is answered by the owning
+   * plugin on every read. The same product with a different design is a
+   * different line.
+   */
+  extensions?: CartLineExtension[]
 }
 
 /** `hosts/{hostId}/carts/{cartId}` doc. */
@@ -68,11 +76,14 @@ export const CART_MAX_QUANTITY = 9_999
  * stored before add-ons were sold online reads, merges and removes as it did.
  */
 export function cartLineKey(
-  line: Pick<CartLine, 'productId' | 'variantId' | 'useDayKey' | 'modifiers'>,
+  line: Pick<CartLine, 'productId' | 'variantId' | 'useDayKey' | 'modifiers' | 'extensions'>,
 ): string {
   const base = `${line.productId}:${line.variantId ?? ''}:${line.useDayKey ?? ''}`
   const choices = modifierSelectionKey(line.modifiers)
-  return choices ? `${base}:${choices}` : base
+  const keyed = choices ? `${base}:${choices}` : base
+  // A line with no extensions keeps the key it always had (AGL-4289).
+  const extensions = lineExtensionKey(line.extensions)
+  return extensions ? `${keyed}#${extensions}` : keyed
 }
 
 const lineKey = cartLineKey
@@ -136,7 +147,7 @@ export function upsertCartLine(
 
 export function removeCartLine(
   cart: Pick<HostCart, 'lines'>,
-  line: Pick<CartLine, 'productId' | 'variantId' | 'useDayKey' | 'modifiers'>,
+  line: Pick<CartLine, 'productId' | 'variantId' | 'useDayKey' | 'modifiers' | 'extensions'>,
 ): CartLine[] {
   const key = lineKey(line)
   return cart.lines.filter((item) => lineKey(item) !== key)

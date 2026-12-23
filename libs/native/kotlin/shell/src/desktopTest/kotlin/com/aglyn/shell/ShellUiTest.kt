@@ -292,6 +292,25 @@ class ShellUiTest {
     onNodeWithTag("channel-content.order-push").assertState(true)
   }
 
+  /** "Send my daily emails and notifications at" (AGL-4308): 6:00 AM in the profile zone until picked, then one leaf written. */
+  @Test
+  fun theSendTimeShowsSixInTheProfileZoneAndWritesThePick() = runComposeUiTest {
+    val writer = RecordingWriter()
+    val services = services(userDoc = mapOf("timeZone" to "America/Denver"), writer = writer)
+    setContent { com.aglyn.ui.AglynTheme(dark = false) { NotificationSettingsScreen(services, "u1") } }
+    waitUntil(timeoutMillis = 3_000) { onAllNodesWithTagCount("notification-settings") > 0 }
+    onNodeWithTag("notification-send-time").performScrollTo().assertExists()
+    onNodeWithText("6:00 AM", useUnmergedTree = true).assertExists()
+    onNodeWithText("America/Denver", useUnmergedTree = true).assertExists()
+    onNodeWithTag("digest-schedule-hour").performClick()
+    onNodeWithText("8:00 AM").performClick()
+    waitUntil(timeoutMillis = 3_000) { writer.writes.isNotEmpty() }
+    assertEquals(
+      "users/u1" to mapOf("digestSchedule" to mapOf("hour" to 8, "timeZone" to "America/Denver")),
+      writer.writes.single(),
+    )
+  }
+
   @Test
   fun aCategorySwitchWritesItsOneAnswer() = runComposeUiTest {
     val writer = RecordingWriter()

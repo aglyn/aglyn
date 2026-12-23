@@ -30,6 +30,8 @@ struct NotificationSettingsView: View {
   @State private var expanded: Set<String> = []
   /// The sound picked on this screen, shown before the document echoes it back.
   @State private var pendingSound: String?
+  /// The send time picked on this screen (AGL-4308), shown before the document echoes it back.
+  @State private var pendingSchedule: (hour: Int, zone: String)?
   @State private var soundPlayer = AglynNotificationSoundPlayer()
 
   private let catalog = NotificationCatalog.shared
@@ -73,6 +75,7 @@ struct NotificationSettingsView: View {
         soundSection
         accountSections
         scopeSection
+        scheduleSection
         digestSection
         deviceSection
       }
@@ -246,6 +249,97 @@ struct NotificationSettingsView: View {
     .accessibilityIdentifier("tri-\(key)-\(channel.rawValue)")
   }
 
+  // MARK: Send time
+
+  private var scheduleSpec: NotificationCatalog.DigestSchedule { catalog.digestSchedule ?? .fallback }
+
+  private static func knownZone(_ value: Any?) -> String? {
+    guard let zone = value as? String, !zone.isEmpty, TimeZone(identifier: zone) != nil else { return nil }
+    return zone
+  }
+
+  /// The hour and zone as the senders resolve them: the chosen ones, else the profile zone, else this device's.
+  private var schedule: (hour: Int, zone: String) {
+    if let pendingSchedule { return pendingSchedule }
+    let stored = data[scheduleSpec.field] as? [String: Any]
+    let storedHour = (stored?["hour"] as? NSNumber)?.intValue
+    let hour = storedHour.flatMap { (0...23).contains($0) ? $0 : nil } ?? scheduleSpec.defaultHour
+    let zone = Self.knownZone(stored?["timeZone"]) ?? Self.knownZone(data[scheduleSpec.profileTimeZoneField])
+      ?? TimeZone.current.identifier
+    return (hour, zone)
+  }
+
+  /// `6` as "6:00 AM", as the console's picker says it.
+  static func hourLabel(_ hour: Int) -> String {
+    let twelve = hour % 12 == 0 ? 12 : hour % 12
+    return "\(twelve):00 \(hour < 12 ? "AM" : "PM")"
+  }
+
+  private func zoneChoices(including zone: String) -> [String] {
+    let known = TimeZone.knownTimeZoneIdentifiers.sorted()
+    return known.contains(zone) ? known : [zone] + known
+  }
+
+  private func nextSendText(_ schedule: (hour: Int, zone: String)) -> String {
+    guard let zone = TimeZone(identifier: schedule.zone) else { return "" }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = zone
+    guard
+      let next = calendar.nextDate(
+        after: Date(), matching: DateComponents(hour: schedule.hour, minute: 0), matchingPolicy: .nextTime)
+    else { return "" }
+    let format = DateFormatter()
+    format.timeZone = zone
+    format.locale = Locale(identifier: "en_US")
+    format.dateFormat = "EEE, MMM d, h:mm a"
+    return " Next: \(format.string(from: next))."
+  }
+
+  /// "Send my daily emails and notifications at" (AGL-4308): the hour and the zone every digest is timed by, written
+  /// together as the console writes them.
+  private var scheduleSection: some View {
+    let current = schedule
+    return Section {
+      Picker(
+        "Time",
+        selection: Binding(get: { current.hour }, set: { saveSchedule(hour: $0, zone: current.zone) })
+      ) {
+        ForEach(0..<24, id: \.self) { hour in Text(Self.hourLabel(hour)).tag(hour) }
+      }
+      .accessibilityIdentifier("digest-schedule-hour")
+      Picker(
+        "Time zone",
+        selection: Binding(get: { current.zone }, set: { saveSchedule(hour: current.hour, zone: $0) })
+      ) {
+        ForEach(zoneChoices(including: current.zone), id: \.self) { zone in
+          Text(zone.replacingOccurrences(of: "_", with: " ")).tag(zone)
+        }
+      }
+      #if os(iOS)
+        .pickerStyle(.navigationLink)
+      #endif
+      .accessibilityIdentifier("digest-schedule-zone")
+    } header: {
+      Text(scheduleSpec.label)
+    } footer: {
+      Text(scheduleSpec.description + nextSendText(current))
+    }
+  }
+
+  private func saveSchedule(hour: Int, zone: String) {
+    guard let uid = model.auth?.user?.uid, let reader = model.reader else { return }
+    pendingSchedule = (hour, zone)
+    saveFailed = false
+    Task {
+      do {
+        try await reader.setDocument(["users", uid], [scheduleSpec.field: ["hour": hour, "timeZone": zone]], merge: true)
+      } catch {
+        pendingSchedule = nil
+        saveFailed = true
+      }
+    }
+  }
+
   // MARK: Digests
 
   @ViewBuilder
@@ -404,6 +498,7 @@ struct NotificationSettingsView: View {
         failed = false
         pending = [:]
         pendingSound = nil
+        pendingSchedule = nil
       case .failure:
         failed = true
       }

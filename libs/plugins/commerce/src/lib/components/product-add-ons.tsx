@@ -42,6 +42,8 @@ import {
 export interface ProductAddOnsProps {
   /** The groups the website shows, as the product's page received them. */
   groups: readonly ProductModifierGroup[]
+  /** Draw only these groups; `groups` still carries every one, for what each depends on. */
+  onlyGroupIds?: readonly string[]
   /** The variant picked: a choice priced by variant shows its price on it. */
   variantId?: string
   value: readonly ModifierSelection[]
@@ -162,7 +164,8 @@ export function addOnGroupHint(group: Pick<ProductModifierGroup, 'min' | 'max'>)
  * product that has add-ons on the website.
  */
 export function ProductAddOns(props: ProductAddOnsProps) {
-  const { groups, variantId, value, onChange: setValue, formatCents, formatAddOn, disabled } = props
+  const { groups, onlyGroupIds, variantId, value, onChange: setValue, formatCents, formatAddOn, disabled } = props
+  const shown = shownModifierGroups(groups, value).filter((group) => !onlyGroupIds || onlyGroupIds.includes(group.id))
   // Only when: a group waits for its choice, and un-picking it takes its picks along.
   const onChange = (next: ModifierSelection[]) => setValue(withoutHiddenPicks(groups, next))
   const priceLabel = (option: ProductModifierOption) => {
@@ -174,7 +177,7 @@ export function ProductAddOns(props: ProductAddOnsProps) {
   }
   return (
     <Stack spacing={1.5} sx={{ mb: 1.5 }}>
-      {shownModifierGroups(groups, value).map((group) => {
+      {shown.map((group) => {
         if (modifierGroupIsWriteIn(group)) {
           return (
             <ProductWriteInField

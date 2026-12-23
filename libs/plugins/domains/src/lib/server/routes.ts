@@ -58,6 +58,7 @@ import {
   siteServingDomain,
   startTransferIn,
   transferInQuote,
+  transferPreflightSentence,
 } from './lifecycle'
 import { platformEffects } from './platform-effects'
 import type { RegistrantContact } from './registrar'
@@ -302,7 +303,7 @@ export async function purchaseRoute(request: Request): Promise<Response> {
       fields: invalid,
     })
   }
-  const { refusal, preclearanceId } = await purchaseClearance(actor, domain)
+  const { refusal } = await purchaseClearance(actor, domain)
   if (refusal) {
     return domainsError(409, PURCHASE_REFUSAL_COPY[refusal], { code: refusal })
   }
@@ -315,9 +316,6 @@ export async function purchaseRoute(request: Request): Promise<Response> {
     domain,
     expectedFirstYearCents: Math.round(Number(body['expectedFirstYearCents'] ?? -1)),
     contact: contact as RegistrantContact,
-    // Set only when a staff preclearance stood in for the payment history;
-    // the purchase spends it after the hold, before the charge (AGL-3955).
-    preclearanceId,
     intoWorkspace,
   })
   if (outcome.ok === 'refused') {
@@ -362,8 +360,14 @@ export async function transferInQuoteRoute(request: Request): Promise<Response> 
   if (existing && (HOLDING_STATUSES.includes(existing.status) || existing.status === 'expired')) {
     return domainsError(409, ALREADY_HERE, { code: 'already-here' })
   }
-  const quote = await transferInQuote(platformEffects().driver, domain)
+  const effects = platformEffects()
+  const quote = await transferInQuote(effects.driver, domain, effects.transferCheck)
   if (quote.ok === 'no') {
+    // What the registry shows the registrar would refuse, said before the
+    // owner enters a code or is charged (AGL-4316).
+    if (quote.code === 'dnssec' || quote.code === 'locked' || quote.code === 'too-new') {
+      return domainsError(409, transferPreflightSentence(quote), { code: quote.code })
+    }
     const copy = {
       'already-here': ALREADY_HERE,
       'not-offered': 'That name can’t be moved here. Only the endings we sell can be transferred in.',
@@ -401,14 +405,13 @@ export async function transferInRoute(request: Request): Promise<Response> {
       fields: invalid,
     })
   }
-  const { refusal, preclearanceId } = await purchaseClearance(actor, domain)
+  const { refusal } = await purchaseClearance(actor, domain)
   if (refusal) return domainsError(409, PURCHASE_REFUSAL_COPY[refusal], { code: refusal })
   const outcome = await startTransferIn(platformEffects(), actor, {
     domain,
     authCode,
     contact: contact as RegistrantContact,
     expectedPriceCents: Math.round(Number(body['expectedPriceCents'] ?? -1)),
-    preclearanceId,
   })
   if (outcome.ok === 'refused') {
     return domainsError(outcome.status, outcome.error, {

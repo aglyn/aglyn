@@ -345,3 +345,46 @@ describe('live carrier rates (AGL-3612)', () => {
     expect(cardText()).toContain('checkout can’t price without a quote')
   })
 })
+
+describe('the dollar and percent boxes take decimals key by key (AGL-4311)', () => {
+  /** Types into a box one key at a time, each change building on what it shows. */
+  const typeKeys = (input: HTMLElement, keys: string) => {
+    const box = input as HTMLInputElement
+    fireEvent.change(box, { target: { value: '' } })
+    for (const key of keys) fireEvent.change(box, { target: { value: box.value + key } })
+    return box.value
+  }
+
+  it('keeps every typed figure and saves it in cents', async () => {
+    listener.shipping = {
+      zones: [{ id: 'us', name: 'Domestic', countries: ['US'] }],
+      rates: [
+        { id: 'free', zoneId: 'us', name: 'Standard', kind: 'free_over', amountCents: 799, freeOverCents: 5000, minSubtotalCents: 1000 },
+        { id: 'tiers', zoneId: 'us', name: 'By subtotal', kind: 'price_tiers', tiers: [{ upTo: 5000, amountCents: 500 }] },
+        { id: 'live', zoneId: 'us', name: 'Carrier', kind: 'carrier', carrier: { services: [], fallbackRateId: 'free' } },
+      ],
+    }
+    render(<ShippingSettingsCard hostId="host-1" />)
+    await act(async () => undefined)
+
+    const [flatPrice, tierPrice] = screen.getAllByLabelText('Price ($)')
+    // Mid-typing, the trailing dot stays on screen.
+    expect(typeKeys(flatPrice, '7.')).toBe('7.')
+    expect(typeKeys(flatPrice, '7.95')).toBe('7.95')
+    expect(typeKeys(screen.getByLabelText('Free at subtotal ($)'), '49.50')).toBe('49.50')
+    expect(typeKeys(screen.getByLabelText('Minimum order price ($)'), '10.25')).toBe('10.25')
+    expect(typeKeys(screen.getByLabelText('Maximum order price ($)'), '99.99')).toBe('99.99')
+    expect(typeKeys(screen.getByLabelText('Up to subtotal ($)'), '25.5')).toBe('25.5')
+    expect(typeKeys(tierPrice, '3.25')).toBe('3.25')
+    expect(typeKeys(screen.getByLabelText('Markup (%)'), '7.5')).toBe('7.5')
+    expect(typeKeys(screen.getByLabelText('Handling fee ($)'), '1.50')).toBe('1.50')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save shipping settings' }))
+    const { setDoc } = jest.requireMock('firebase/firestore') as { setDoc: jest.Mock }
+    await waitFor(() => expect(setDoc).toHaveBeenCalledTimes(1))
+    const [free, tiers, live] = setDoc.mock.calls[0][1].shipping.rates
+    expect(free).toMatchObject({ amountCents: 795, freeOverCents: 4950, minSubtotalCents: 1025, maxSubtotalCents: 9999 })
+    expect(tiers.tiers[0]).toEqual({ upTo: 2550, amountCents: 325 })
+    expect(live.carrier).toMatchObject({ markupPct: 7.5, handlingCents: 150 })
+  })
+})

@@ -25,7 +25,7 @@ import {
 } from '@aglyn/aglyn/app-utils/analytics-events'
 import { isPaymentsNotConfigured } from '@aglyn/aglyn/app-utils/payments-configured'
 import { zonedDayKey } from '@aglyn/shared-util-timestamp/zoned-time'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { storefrontPaymentsNotConfiguredText } from '../constants/storefront-payments'
 import * as CommerceModel from '../model'
 import { addToCart } from '../utils/add-to-cart'
@@ -117,11 +117,45 @@ export function useProductPageState(input: ProductPageStateInput) {
     )
     const [quantity, setQuantity] = useState(1)
     /** The add-ons picked (AGL-4100), ids only. */
-    const [addOns, setAddOns] = useState<CommerceModel.ModifierSelection[]>([])
+    // The choices marked "Picked to start" are picked when the page opens (AGL-4335).
+    const [addOns, setAddOns] = useState<CommerceModel.ModifierSelection[]>(() =>
+      CommerceModel.startingModifierPicks(seededProduct?.modifierGroups as CommerceModel.ProductModifierGroup[] | undefined),
+    )
     /** Each press of the summary bar's mockup button (cards): opens the request form. */
     const [mockupSignal, setMockupSignal] = useState(0)
     /** Why the cart refused the line, when it did. */
     const [addRefusal, setAddRefusal] = useState('')
+    /**
+     * The elements inside this Product that attach a record to the line
+     * (AGL-4289): a design, say. Each is asked for its reference when the
+     * shopper adds or buys; see {@link LineExtensionSource}.
+     */
+    const extensionSources = useRef(new Map<string, LineExtensionSource>())
+    const registerExtensionSource = useCallback((source: LineExtensionSource) => {
+      const key = `${source.pluginId}:${Math.random().toString(36).slice(2)}`
+      extensionSources.current.set(key, source)
+      return () => {
+        extensionSources.current.delete(key)
+      }
+    }, [])
+    /**
+     * Each source's reference, in turn. Resolves `null` and says why when one
+     * refuses (a design not finished, a save that failed), so nothing is
+     * added without the record the shopper made.
+     */
+    const collectExtensions = async (): Promise<CommerceModel.CartLineExtension[] | null> => {
+      const collected: CommerceModel.CartLineExtension[] = []
+      for (const source of extensionSources.current.values()) {
+        try {
+          const reference = await source.prepare()
+          if (reference) collected.push(reference)
+        } catch (error) {
+          setAddRefusal(error instanceof Error && error.message ? error.message : 'Finish your design first.')
+          return null
+        }
+      }
+      return CommerceModel.lineExtensionsFrom(collected)
+    }
     /**
      * The day the buyer chose to use a pass (AGL-4043), `YYYY-MM-DD` on the
      * store's calendar; '' is the day they buy, which is also the default.
@@ -242,7 +276,9 @@ export function useProductPageState(input: ProductPageStateInput) {
               items: [{ item_id: product.id, item_name: product.name }],
             })
             setSelections(initialSelections(product))
-            setAddOns([])
+            setAddOns(
+              CommerceModel.startingModifierPicks(product.modifierGroups as CommerceModel.ProductModifierGroup[] | undefined),
+            )
           }
         })
         .catch(() => {
@@ -365,6 +401,8 @@ export function useProductPageState(input: ProductPageStateInput) {
       if (!hostId || !resolved || !variant || !pageAddOns.ready || buyBlocked) return
       setAdded(false)
       setAddRefusal('')
+      const extensions = await collectExtensions()
+      if (!extensions) return
       // Priced (AGL-1591's shape, completed): the resolved variant's price
       // and the chosen quantity both come from the server's product payload,
       // so GA4's "value added to cart" is a real number. The funnel step
@@ -378,6 +416,7 @@ export function useProductPageState(input: ProductPageStateInput) {
         quantity,
         ...(chosenUseDay ? { useDayKey: chosenUseDay } : {}),
         ...(addOns.length ? { modifiers: addOns } : {}),
+        ...(extensions.length ? { extensions } : {}),
         item: buyItem(resolved, variant, quantity, addOnGroups.length ? unitCents : undefined),
         onRefused: setAddRefusal,
       })
@@ -425,6 +464,11 @@ export function useProductPageState(input: ProductPageStateInput) {
       if (!hostId || !resolved || !variant || status === 'sending' || !pageAddOns.ready || buyBlocked) return
       setStatus('sending')
       setMessage('')
+      const buyExtensions = await collectExtensions()
+      if (!buyExtensions) {
+        setStatus('idle')
+        return
+      }
       if (!attemptKey.current) {
         attemptKey.current =
           globalThis.crypto?.randomUUID?.() ??
@@ -448,6 +492,8 @@ export function useProductPageState(input: ProductPageStateInput) {
             // The add-ons picked (AGL-4100), ids only: the server checks every
             // required one is answered and prices them from the product.
             ...(addOns.length ? { modifiers: addOns } : {}),
+            // The line's records (AGL-4289), references only.
+            ...(buyExtensions.length ? { extensions: buyExtensions } : {}),
             // Billing choice (AGL-545): the server re-validates against
             // the product doc, so this is a request, not an instruction.
             ...(resolved.subscriptionOptional ? { billing } : {}),
@@ -731,6 +777,7 @@ export function useProductPageState(input: ProductPageStateInput) {
     chosenUseDay,
     storeTodayKey,
     handleAddToCart,
+    registerExtensionSource,
     fulfillment,
     attemptKey,
     handleBuy,
@@ -754,3 +801,14 @@ export function useProductPageState(input: ProductPageStateInput) {
 }
 
 export type ProductPageState = ReturnType<typeof useProductPageState>
+
+/**
+ * An element inside a Product that attaches a record to the line it buys
+ * (AGL-4289). `prepare` runs when the shopper presses Add to cart or Buy now:
+ * it saves what it must and answers the reference, `null` for nothing to
+ * attach, or throws an Error whose message the shopper reads ("Add a name").
+ */
+export interface LineExtensionSource {
+  pluginId: string
+  prepare: () => Promise<CommerceModel.CartLineExtension | null>
+}

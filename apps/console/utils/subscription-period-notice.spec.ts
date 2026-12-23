@@ -156,3 +156,51 @@ describe('the shapes currentPeriodEnd actually arrives in', () => {
     expect(cancelling.sentence?.toLowerCase()).toContain('cancels')
   })
 })
+
+describe('a yearly plan paid monthly (AGL-4286)', () => {
+  const committed = {
+    status: 'active',
+    billingTerm: 'yearMonthly',
+    commitment: { startedAt: '2027-01-18T15:00:00.000Z' },
+    currentPeriodEnd: '2027-08-18T15:00:00.000Z',
+    now: new Date('2027-07-20T12:00:00Z'),
+  }
+
+  it('names the next payment and the end of the term, never a bare "Renews"', () => {
+    const notice = subscriptionPeriodNotice(committed, fmt)
+    expect(notice.kind).toBe('renewing')
+    expect(notice.sentence).toBe(
+      'Next payment 2027-08-18. Your 12-month term runs to 2028-01-18 (5 payments left), then renews.',
+    )
+  })
+
+  it('says a cancelled one ends with the term and bills until then', () => {
+    const notice = subscriptionPeriodNotice(
+      { ...committed, cancelAtPeriodEnd: true, cancelAt: '2028-01-18T15:00:00.000Z' },
+      fmt,
+    )
+    expect(notice.kind).toBe('ending')
+    expect(notice.sentence).toContain('Cancels 2028-01-18')
+    expect(notice.sentence).toContain('billed monthly until then')
+    // The next monthly payment is not when it ends.
+    expect(notice.sentence).not.toContain('2027-08-18')
+  })
+
+  it('reads a cancel that only carries Stripe’s end date', () => {
+    // A cancel made in the Stripe dashboard or portal mirrors `cancelAt`.
+    const notice = subscriptionPeriodNotice(
+      { status: 'active', cancelAt: '2027-09-01T00:00:00.000Z', currentPeriodEnd: '2027-08-18T15:00:00.000Z' },
+      fmt,
+    )
+    expect(notice.kind).toBe('ending')
+    expect(notice.sentence).toContain('2027-09-01')
+  })
+
+  it('CONTROL: the same dates on a plain monthly plan still read "Renews"', () => {
+    const notice = subscriptionPeriodNotice(
+      { status: 'active', currentPeriodEnd: committed.currentPeriodEnd, now: committed.now },
+      fmt,
+    )
+    expect(notice.sentence).toBe('Renews 2027-08-18.')
+  })
+})

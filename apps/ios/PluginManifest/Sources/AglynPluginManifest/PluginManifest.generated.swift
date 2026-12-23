@@ -8,6 +8,7 @@ import AglynAccountingPlugin
 import AglynAdConversionsPlugin
 import AglynAiPlugin
 import AglynBookingsPlugin
+import AglynBusinessPhonePlugin
 import AglynCommercePlugin
 import AglynCouriersPlugin
 import AglynCrmPlugin
@@ -46,7 +47,7 @@ public enum NativePluginManifest {
   public static let entries: [NativePluginManifestEntry] = [
     NativePluginManifestEntry(
       id: "accounting",
-      contributes: ["screens": ["accounting.activity", "accounting.attention", "accounting.books"], "deepLinks": ["accounting.books.link", "accounting.books.link2"]],
+      contributes: ["screens": ["accounting.activity", "accounting.attention", "accounting.books"], "deepLinks": ["accounting.activity.link", "accounting.books.link", "accounting.books.link2"]],
       register: AglynAccountingPlugin.registerAccountingNative
     ),
     NativePluginManifestEntry(
@@ -56,7 +57,7 @@ public enum NativePluginManifest {
     ),
     NativePluginManifestEntry(
       id: "ai",
-      contributes: ["screens": ["ai.allotment", "ai.collaboratorCreditsColumn", "ai.create", "ai.credits", "ai.hostMember", "ai.import.productCopy", "ai.import.start", "ai.job", "ai.jobs", "ai.member", "ai.orgsSpendColumn", "ai.request", "ai.requests", "ai.signals", "ai.staffOrg", "ai.staffRequests", "ai.staffUser", "ai.usageAssistColumn", "ai.usageCreditsColumn", "ai.usageOverageColumn"], "widgets": ["ai.assist-panel", "ai.create-component", "ai.create-form", "ai.create-layout", "ai.create-page", "ai.create-template", "ai.crm-record", "ai.explain-funnel", "ai.insight-ask", "ai.needs-you", "ai.org-insight-ask", "ai.seo-audit", "ai.seo-start", "ai.site-memory"], "quickActions": ["ai.open"], "deepLinks": ["ai.job.link", "ai.jobs.link", "ai.signals.link"]],
+      contributes: ["screens": ["ai.allotment", "ai.collaboratorCreditsColumn", "ai.create", "ai.credits", "ai.hostMember", "ai.import.productCopy", "ai.import.start", "ai.job", "ai.jobs", "ai.member", "ai.orgsSpendColumn", "ai.request", "ai.requests", "ai.signals", "ai.staffOrg", "ai.staffRequests", "ai.staffUser", "ai.usageAssistColumn", "ai.usageCreditsColumn", "ai.usageOverageColumn"], "widgets": ["ai.assist-panel", "ai.create-component", "ai.create-form", "ai.create-layout", "ai.create-page", "ai.create-template", "ai.crm-record", "ai.explain-funnel", "ai.insight-ask", "ai.needs-you", "ai.org-insight-ask", "ai.seo-audit", "ai.seo-start", "ai.site-memory", "ai.site-start"], "quickActions": ["ai.open"], "deepLinks": ["ai.job.link", "ai.jobs.link", "ai.signals.link"]],
       register: AglynAiPlugin.registerAINative
     ),
     NativePluginManifestEntry(
@@ -65,8 +66,13 @@ public enum NativePluginManifest {
       register: AglynBookingsPlugin.registerBookingsNative
     ),
     NativePluginManifestEntry(
+      id: "business-phone",
+      contributes: ["screens": ["business-phone.calls", "business-phone.conversation", "business-phone.inbox", "business-phone.settings", "business-phone.setup"], "deepLinks": ["business-phone.calls-page", "business-phone.inbox-page", "business-phone.page", "business-phone.settings-page", "business-phone.setup-page"]],
+      register: AglynBusinessPhonePlugin.registerBusinessPhoneNative
+    ),
+    NativePluginManifestEntry(
       id: "commerce",
-      contributes: ["screens": ["commerce.card-readers", "commerce.categories", "commerce.collection", "commerce.collectionProducts", "commerce.collectionRules", "commerce.collections", "commerce.coupons", "commerce.discounts", "commerce.display", "commerce.fulfillmentDelivery", "commerce.fulfillmentPickup", "commerce.fulfillmentQueue", "commerce.giftCards", "commerce.giftCardsSearch", "commerce.hardware", "commerce.import.giftCards", "commerce.kiosk", "commerce.localDelivery", "commerce.locations", "commerce.manage", "commerce.memberPosts", "commerce.notifications", "commerce.order", "commerce.orderServices", "commerce.orderWebhookDeliveries", "commerce.orderWebhooks", "commerce.orders", "commerce.ordersBulk", "commerce.paymentMethods", "commerce.payments", "commerce.product", "commerce.productDetails", "commerce.productMedia", "commerce.productRelated", "commerce.products", "commerce.promotions", "commerce.quote", "commerce.quoteSettings", "commerce.quotes", "commerce.recovery", "commerce.register", "commerce.reservations", "commerce.return", "commerce.returnSettings", "commerce.returns", "commerce.returnsByStatus", "commerce.reviewSettings", "commerce.reviews", "commerce.sales", "commerce.scan", "commerce.settings", "commerce.settingsChannels", "commerce.settingsCheckout", "commerce.settingsNotifications", "commerce.settingsPayments", "commerce.settingsShipping", "commerce.settingsTaxes", "commerce.shipping", "commerce.shippingTiers", "commerce.shippingeasy", "commerce.shipstation", "commerce.siteMemberPurchases", "commerce.startReturn", "commerce.stockMovements", "commerce.stockMovementsLocation", "commerce.stockMovementsLocations", "commerce.stockMovementsOrder", "commerce.stockMovementsProduct", "commerce.stockMovementsProducts", "commerce.stockMovementsReason", "commerce.storeSettings", "commerce.subscription", "commerce.subscriptions", "commerce.suppliers", "commerce.tax", "commerce.taxSummary", "commerce.transfer"], "tabs": ["commerce.orders-tab", "commerce.products-tab"], "widgets": ["commerce.glance", "commerce.needs-you", "commerce.new-store-tax", "commerce.newest-site-users", "commerce.quote-from-contact", "commerce.quote-from-request", "commerce.sales-trend", "commerce.to-ship", "commerce.today"], "quickActions": ["commerce.new-product", "commerce.orders-to-ship", "commerce.scan"], "deepLinks": ["commerce.catalog-page", "commerce.notifications-page", "commerce.order-link", "commerce.orders-page", "commerce.pos-page", "commerce.product-link", "commerce.products-page", "commerce.quote-link", "commerce.reservations.link", "commerce.return-link", "commerce.returns-page", "commerce.settings.link", "commerce.settingsChannels.link", "commerce.settingsCheckout.link", "commerce.settingsPayments.link", "commerce.settingsTaxes.link", "commerce.shipping-page", "commerce.subscription.link", "commerce.subscriptions.link", "commerce.tap-to-pay-link"]],
+      contributes: ["screens": ["commerce.card-readers", "commerce.categories", "commerce.collection", "commerce.collectionProducts", "commerce.collectionRules", "commerce.collections", "commerce.coupons", "commerce.discounts", "commerce.display", "commerce.fulfillmentDelivery", "commerce.fulfillmentPickup", "commerce.fulfillmentQueue", "commerce.giftCards", "commerce.giftCardsSearch", "commerce.hardware", "commerce.import.giftCards", "commerce.kiosk", "commerce.localDelivery", "commerce.locations", "commerce.manage", "commerce.memberPosts", "commerce.notifications", "commerce.order", "commerce.orderServices", "commerce.orderWebhookDeliveries", "commerce.orderWebhooks", "commerce.orders", "commerce.ordersBulk", "commerce.paymentMethods", "commerce.payments", "commerce.product", "commerce.productDetails", "commerce.productMedia", "commerce.productRelated", "commerce.products", "commerce.promotions", "commerce.quote", "commerce.quoteSettings", "commerce.quotes", "commerce.recovery", "commerce.register", "commerce.reservations", "commerce.return", "commerce.returnSettings", "commerce.returns", "commerce.returnsByStatus", "commerce.reviewSettings", "commerce.reviews", "commerce.sales", "commerce.scan", "commerce.settings", "commerce.settingsChannels", "commerce.settingsCheckout", "commerce.settingsNotifications", "commerce.settingsPayments", "commerce.settingsShipping", "commerce.settingsTaxes", "commerce.shipping", "commerce.shippingTiers", "commerce.shippingeasy", "commerce.shipstation", "commerce.siteMemberPurchases", "commerce.staffHardwareOrders", "commerce.staffReaderSplash", "commerce.startReturn", "commerce.stockMovements", "commerce.stockMovementsLocation", "commerce.stockMovementsLocations", "commerce.stockMovementsOrder", "commerce.stockMovementsProduct", "commerce.stockMovementsProducts", "commerce.stockMovementsReason", "commerce.storeSettings", "commerce.subscription", "commerce.subscriptions", "commerce.suppliers", "commerce.tax", "commerce.taxSummary", "commerce.transfer"], "tabs": ["commerce.orders-tab", "commerce.products-tab"], "widgets": ["commerce.glance", "commerce.needs-you", "commerce.new-store-tax", "commerce.newest-site-users", "commerce.quote-from-contact", "commerce.quote-from-request", "commerce.sales-trend", "commerce.to-ship", "commerce.today"], "quickActions": ["commerce.new-product", "commerce.orders-to-ship", "commerce.scan"], "deepLinks": ["commerce.analytics-page", "commerce.catalog-page", "commerce.notifications-page", "commerce.order-link", "commerce.orders-page", "commerce.pos-page", "commerce.product-link", "commerce.products-page", "commerce.promotions.link", "commerce.quote-link", "commerce.reservations.link", "commerce.retired-settings-page", "commerce.return-link", "commerce.returns-page", "commerce.settings.link", "commerce.settingsChannels.link", "commerce.settingsCheckout.link", "commerce.settingsPayments.link", "commerce.settingsTaxes.link", "commerce.shipping-page", "commerce.staffHardwareOrders.link", "commerce.staffReaderSplash.link", "commerce.subscription.link", "commerce.subscriptions.link", "commerce.tap-to-pay-link"]],
       register: AglynCommercePlugin.registerCommerceNative
     ),
     NativePluginManifestEntry(
@@ -76,12 +82,12 @@ public enum NativePluginManifest {
     ),
     NativePluginManifestEntry(
       id: "crm",
-      contributes: ["screens": ["crm.companies", "crm.company", "crm.contact", "crm.contacts", "crm.deal", "crm.deals", "crm.fields", "crm.lead", "crm.leads", "crm.reports", "crm.settings", "crm.tasks"], "widgets": ["crm.glance", "crm.org-glance", "crm.org-tasks-due", "crm.tasks-due"], "quickActions": ["crm.deals-action", "crm.open", "crm.tasks-action"], "deepLinks": ["crm.companies-page", "crm.company-page", "crm.contact-page", "crm.contacts-page", "crm.deal-page", "crm.deals-page", "crm.fields-page", "crm.lead-page", "crm.leads-page", "crm.legacy-contacts", "crm.page", "crm.reports-page", "crm.settings-page", "crm.tasks-page"]],
+      contributes: ["screens": ["crm.companies", "crm.company", "crm.contact", "crm.contacts", "crm.deal", "crm.deals", "crm.fields", "crm.lead", "crm.leads", "crm.reports", "crm.settings", "crm.tasks"], "widgets": ["crm.glance", "crm.org-glance", "crm.org-tasks-due", "crm.tasks-due"], "quickActions": ["crm.deals-action", "crm.open", "crm.tasks-action"], "deepLinks": ["crm.companies-page", "crm.company-page", "crm.contact-page", "crm.contacts-page", "crm.deal-page", "crm.deals-page", "crm.fields-page", "crm.lead-page", "crm.leads-page", "crm.legacy-contacts", "crm.legacy-lead-page", "crm.page", "crm.reports-page", "crm.settings-page", "crm.tasks-page"]],
       register: AglynCrmPlugin.registerCrmNative
     ),
     NativePluginManifestEntry(
       id: "data",
-      contributes: ["screens": ["data.datasets", "data.records", "data.schema"], "quickActions": ["data.open"], "deepLinks": ["data.page"]],
+      contributes: ["screens": ["data.datasets", "data.records", "data.schema"], "quickActions": ["data.open"], "deepLinks": ["data.dataset-page", "data.page", "data.record-page"]],
       register: AglynDataPlugin.registerDataNative
     ),
     NativePluginManifestEntry(
@@ -96,7 +102,7 @@ public enum NativePluginManifest {
     ),
     NativePluginManifestEntry(
       id: "email",
-      contributes: ["screens": ["email.audiences", "email.import.consent", "email.import.existing", "email.list.transfer", "email.messages", "email.sending", "email.suppressions", "email.templates", "email.topics"], "quickActions": ["email.open"], "deepLinks": ["email.audiences-page", "email.list-page", "email.message-page", "email.messages-page", "email.page", "email.sending-page", "email.suppressions-page", "email.templates-page", "email.topics-page"]],
+      contributes: ["screens": ["email.audiences", "email.consent-groups", "email.import.consent", "email.import.existing", "email.list.transfer", "email.messages", "email.sending", "email.sending-domain", "email.suppressions", "email.template", "email.templates", "email.topic", "email.topics"], "quickActions": ["email.open"], "deepLinks": ["email.audiences-page", "email.consent-groups-page", "email.list-edit-page", "email.list-page", "email.message-edit-page", "email.message-page", "email.messages-page", "email.page", "email.sending-domain-page", "email.sending-page", "email.site-suppressions-page", "email.suppressions-page", "email.template-page", "email.templates-page", "email.topic-page", "email.topics-page"]],
       register: AglynEmailPlugin.registerEmailNative
     ),
     NativePluginManifestEntry(
@@ -126,7 +132,7 @@ public enum NativePluginManifest {
     ),
     NativePluginManifestEntry(
       id: "inbox",
-      contributes: ["screens": ["inbox.people", "inbox.submission", "inbox.submissions"], "widgets": ["inbox.glance", "inbox.needs-you", "inbox.sidebar-count"], "quickActions": ["inbox.open", "inbox.people"], "deepLinks": ["inbox.page", "inbox.people-page", "inbox.submissions-page"]],
+      contributes: ["screens": ["inbox.people", "inbox.submission", "inbox.submissions"], "widgets": ["inbox.glance", "inbox.needs-you", "inbox.sidebar-count"], "quickActions": ["inbox.open", "inbox.people"], "deepLinks": ["inbox.campaigns-page", "inbox.page", "inbox.people-page", "inbox.submissions-page"]],
       register: AglynInboxPlugin.registerInboxNative
     ),
     NativePluginManifestEntry(
@@ -151,7 +157,7 @@ public enum NativePluginManifest {
     ),
     NativePluginManifestEntry(
       id: "marketing",
-      contributes: ["screens": ["marketing.campaigns", "marketing.conversions", "marketing.experiments", "marketing.overlays", "marketing.overview", "marketing.staffOrgEmail", "marketing.staffOrgEmailSend"], "widgets": ["marketing.last-campaign"], "quickActions": ["marketing.open"], "deepLinks": ["marketing.campaign-page", "marketing.campaigns-page", "marketing.conversions-page", "marketing.experiments-page", "marketing.inbox-campaigns-page", "marketing.overlays-page", "marketing.overview-page", "marketing.page"]],
+      contributes: ["screens": ["marketing.campaigns", "marketing.conversions", "marketing.experiments", "marketing.overlays", "marketing.overview", "marketing.staffOrgEmail", "marketing.staffOrgEmailSend"], "widgets": ["marketing.last-campaign"], "quickActions": ["marketing.open"], "deepLinks": ["marketing.campaign-conversions-page", "marketing.campaign-page", "marketing.campaigns-page", "marketing.conversions-page", "marketing.experiments-page", "marketing.overlays-page", "marketing.overview-page", "marketing.page"]],
       register: AglynMarketingPlugin.registerMarketingNative
     ),
     NativePluginManifestEntry(
@@ -161,7 +167,7 @@ public enum NativePluginManifest {
     ),
     NativePluginManifestEntry(
       id: "marketplace",
-      contributes: ["screens": ["marketplace.browse", "marketplace.installed", "marketplace.licenses", "marketplace.listing", "marketplace.plugin-settings", "marketplace.publish", "marketplace.publishComponent", "marketplace.publishDatasetSchema", "marketplace.publishEmailStarter", "marketplace.publishEmailTemplate", "marketplace.publishLayout", "marketplace.publishPlugin", "marketplace.publishStarter", "marketplace.publishTemplate", "marketplace.publishTheme", "marketplace.publisherAgreement", "marketplace.sell"], "widgets": ["marketplace.artifact-publish", "marketplace.org-installs", "marketplace.plugin-installation", "marketplace.site-connections", "marketplace.starter-picker", "marketplace.template-gallery", "marketplace.template-install-status"], "quickActions": ["marketplace.open"], "deepLinks": ["marketplace.browse-page", "marketplace.installed-page", "marketplace.licences-page", "marketplace.listing-page", "marketplace.page", "marketplace.sell-page"]],
+      contributes: ["screens": ["marketplace.browse", "marketplace.design-studio", "marketplace.installed", "marketplace.licenses", "marketplace.listing", "marketplace.plugin-settings", "marketplace.publish", "marketplace.publishComponent", "marketplace.publishDatasetSchema", "marketplace.publishEmailStarter", "marketplace.publishEmailTemplate", "marketplace.publishLayout", "marketplace.publishPlugin", "marketplace.publishStarter", "marketplace.publishTemplate", "marketplace.publishTheme", "marketplace.publisher", "marketplace.publisherAgreement", "marketplace.sell"], "widgets": ["marketplace.artifact-publish", "marketplace.design-order-line", "marketplace.org-installs", "marketplace.plugin-installation", "marketplace.site-connections", "marketplace.starter-picker", "marketplace.template-gallery", "marketplace.template-install-status"], "quickActions": ["marketplace.open"], "deepLinks": ["marketplace.browse-page", "marketplace.design-studio-page", "marketplace.installed-page", "marketplace.licences-page", "marketplace.listing-page", "marketplace.page", "marketplace.publish.link", "marketplace.publishPlugin.link", "marketplace.publishPlugin.link2", "marketplace.publisher-page", "marketplace.sell-page"]],
       register: AglynMarketplacePlugin.registerMarketplaceNative
     ),
     NativePluginManifestEntry(
@@ -171,7 +177,7 @@ public enum NativePluginManifest {
     ),
     NativePluginManifestEntry(
       id: "outreach",
-      contributes: ["screens": ["outreach.compliance", "outreach.mailboxes", "outreach.sequences"], "widgets": ["outreach.glance"], "deepLinks": ["outreach.compliance-page", "outreach.mailboxes-page", "outreach.page", "outreach.sequence-page", "outreach.sequences-page"]],
+      contributes: ["screens": ["outreach.compliance", "outreach.enrollment", "outreach.mailboxes", "outreach.sequences"], "widgets": ["outreach.glance", "outreach.record-reply"], "deepLinks": ["outreach.compliance-page", "outreach.enrollment-page", "outreach.mailboxes-page", "outreach.page", "outreach.sequence-page", "outreach.sequences-page"]],
       register: AglynOutreachPlugin.registerOutreachNative
     ),
     NativePluginManifestEntry(
@@ -216,12 +222,12 @@ public enum NativePluginManifest {
     ),
     NativePluginManifestEntry(
       id: "waivers",
-      contributes: ["screens": ["waivers.home", "waivers.paper", "waivers.share", "waivers.sign", "waivers.signature", "waivers.signatures", "waivers.signed", "waivers.waiver"], "widgets": ["waivers.check-in-status"], "deepLinks": ["waivers.home.link", "waivers.sign.link"]],
+      contributes: ["screens": ["waivers.home", "waivers.paper", "waivers.share", "waivers.sign", "waivers.signature", "waivers.signatures", "waivers.signed", "waivers.waiver"], "widgets": ["waivers.check-in-status"], "deepLinks": ["waivers.home.link", "waivers.sign.link", "waivers.waiver.link", "waivers.waiver.link2"]],
       register: AglynWaiversPlugin.registerWaiversNative
     ),
     NativePluginManifestEntry(
       id: "workflows",
-      contributes: ["screens": ["workflows.action", "workflows.automation", "workflows.org-automation", "workflows.runs", "workflows.staffAutomation", "workflows.staffOrgAutomations", "workflows.staffSiteAutomations", "workflows.webhook", "workflows.workflow"], "quickActions": ["workflows.open"], "deepLinks": ["workflows.page"]],
+      contributes: ["screens": ["workflows.action", "workflows.automation", "workflows.org-automation", "workflows.runs", "workflows.staffAutomation", "workflows.staffOrgAutomations", "workflows.staffSiteAutomations", "workflows.webhook", "workflows.workflow"], "quickActions": ["workflows.open"], "deepLinks": ["workflows.page", "workflows.section-page"]],
       register: AglynWorkflowsPlugin.registerWorkflowsNative
     ),
     NativePluginManifestEntry(

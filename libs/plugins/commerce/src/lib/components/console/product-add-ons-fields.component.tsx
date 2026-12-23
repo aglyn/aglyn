@@ -357,6 +357,24 @@ export function withQuoted(
 }
 
 /**
+ * A group's choices with one marked "Picked to start" or not (AGL-4335). In a
+ * group that allows one choice, marking one unmarks the others.
+ */
+export function withStartingPick(
+  group: CommerceModel.ProductModifierGroup,
+  optionId: string,
+  on: boolean,
+): CommerceModel.ProductModifierOption[] {
+  return group.options.map((option) => {
+    const next: CommerceModel.ProductModifierOption = { ...option }
+    const picked = option.id === optionId ? on : group.max === 1 && on ? false : option.startsPicked === true
+    if (picked) next.startsPicked = true
+    else delete next.startsPicked
+    return next
+  })
+}
+
+/**
  * A choice with its card changed (AGL-4205): its picture, its note, or what
  * it includes as a combo, typed one item per line. A cleared field is
  * dropped, never stored as `undefined`.
@@ -725,6 +743,19 @@ export const ProductAddOnsFields = memo(function ProductAddOnsFields(
                         />
                       }
                       label="Priced in your quote"
+                    />
+                    <FormControlLabel
+                      control={
+                        <Switch
+                          checked={option.startsPicked === true}
+                          onChange={(event) =>
+                            editGroup(groupIndex, {
+                              options: withStartingPick(group, option.id, event.target.checked),
+                            })
+                          }
+                        />
+                      }
+                      label="Picked to start"
                     />
                     {variesByVariant && !option.quoted ? (
                       <Button
