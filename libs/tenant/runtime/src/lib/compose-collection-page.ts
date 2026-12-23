@@ -167,9 +167,13 @@ export async function composeCollectionTemplatePage(options: {
         ),
       }
     : collectionTokens(collection, content.category, content.pagination)
-  // The head's card on this page, in its order: the entry's cover, the
+  // The head's card on this page, in its order: the entry's share image and
+  // cover, the
   // template's own image, then the site default (AGL-2850).
   const card = collectSocialImageFacts([
+    // The entry's own share picture first (AGL-4292), then its cover. Only
+    // when it has one, so every other source keeps its place.
+    ...(entry?.shareImage ? [entry.shareImage] : []),
     entry?.coverImage,
     (templateRes.screen as any).seo?.image,
     options.host?.seo?.image,
@@ -251,14 +255,23 @@ export async function composeCollectionTemplatePage(options: {
         // the screen default's DESCRIPTION: a sentence about a picture this
         // card does not show, delivered to the reader least able to check.
         // When the entry wins, its own companions win with it.
-        ...(entry.coverImage
+        // The entry's own share picture outranks its cover (AGL-4292), its
+        // alt with it.
+        ...(entry.shareImage
           ? {
-              image: entry.coverImage,
+              image: entry.shareImage,
               imageWidth: undefined,
               imageHeight: undefined,
-              imageAlt: entry.coverImageAlt || undefined,
+              imageAlt: entry.shareImageAlt || undefined,
             }
-          : { image: screenSeo.image || undefined }),
+          : entry.coverImage
+            ? {
+                image: entry.coverImage,
+                imageWidth: undefined,
+                imageHeight: undefined,
+                imageAlt: entry.coverImageAlt || undefined,
+              }
+            : { image: screenSeo.image || undefined }),
       }
     : // A LIST passes its screen's own SEO through UNTOUCHED (AGL-1345).
       //
@@ -323,6 +336,7 @@ export async function composeCollectionFallbackPage(options: {
     // The head's card on a page with no template: the entry's cover, then the
     // site default (AGL-2850).
     const card = collectSocialImageFacts([
+      ...(content.entry?.shareImage ? [content.entry.shareImage] : []),
       content.entry?.coverImage,
       host?.seo?.image,
     ])

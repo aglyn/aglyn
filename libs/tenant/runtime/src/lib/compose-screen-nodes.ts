@@ -228,6 +228,18 @@ function prefetchCollectionSources(
 }
 
 /**
+ * Whether any Collection Entries block on the page shows a date-driven list
+ * (AGL-4292) — the only pages whose cache window depends on the clock.
+ */
+function hasDateDrivenList(nodes: Record<string, any>): boolean {
+  return Object.values(nodes).some(
+    (node) =>
+      node?.componentId === Aglyn.COLLECTION_ENTRIES_COMPONENT_ID &&
+      Aglyn.normalizeCollectionEventShow(node.props?.show) !== 'all',
+  )
+}
+
+/**
  * Expands Collection entries blocks (AGL-551) against their collections'
  * published entries, and Related posts blocks (AGL-582) against the routed
  * entry. Fetches lazily — screens without the blocks cost nothing — and
@@ -285,12 +297,29 @@ async function expandCollectionEntryBlocks(
       }
     }),
   )
+  // One instant for every date-driven block on the page (AGL-4292).
+  const now = Date.now()
   const expanded = Aglyn.expandCollectionEntries(
     nodes,
     sources,
     collection?.slug,
     timeZone,
+    now,
   )
+  // Loaded only for a page that holds a date-driven list (AGL-4292): it
+  // reaches the render cache, which nothing else in this file needs.
+  if (hasDateDrivenList(nodes)) {
+    const { holdUntilNextEventBoundary } = await import(
+      './collection-event-window'
+    )
+    await holdUntilNextEventBoundary(
+      nodes,
+      sources,
+      collection?.slug,
+      now,
+      timeZone,
+    )
+  }
   const withCategories = hasCategories
     ? Aglyn.expandCollectionCategories(
         expanded,
@@ -731,8 +760,22 @@ export async function composeNodesWithChrome(options: {
     withEntryMeta as any,
     options.collection?.entry,
   )
+  // "The next event" anywhere on the page (AGL-4292): a header button, a
+  // footer link or a heading naming `{{next.<collection>.<field>}}` reads that
+  // collection's next upcoming entry, and the page is held only until it
+  // ends. Loaded only for a tree that names one.
+  const withNextEvent = Aglyn.nextEventTokenSlugs(withEntryAuthor).size
+    ? await (
+        await import('./collection-event-window')
+      ).resolveNextEventTokensInNodes(
+        hostId,
+        withEntryAuthor as Record<string, any>,
+        Date.now(),
+        options.timeZone,
+      )
+    : withEntryAuthor
   const bound = Aglyn.resolveNodesBindings(
-    withEntryAuthor as any,
+    withNextEvent as any,
     variables,
     functions,
   )

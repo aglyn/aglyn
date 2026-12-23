@@ -19,6 +19,7 @@ export * from './types'
 
 export * from './components/color-picker.component'
 export * from './components/color-picker-tokens'
+export * from './components/site-color-token-options'
 export * from './components/icon-select.component'
 export * from './components/select.component'
 export * from './components/switch.component'

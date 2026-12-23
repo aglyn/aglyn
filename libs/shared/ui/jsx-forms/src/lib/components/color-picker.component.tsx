@@ -143,8 +143,14 @@ export type ColorPickerProps = InternalColorPickerProps &
 
 type RGBColor = RgbColorValue
 
-export const ColorPickerComponent = forwardRef<any, ColorPickerProps>(
-  (props, ref) => {
+/**
+ * The picker itself, given a field's resolved props: what `useFieldApi`
+ * returns inside a form, or {@link ColorPickerInput}'s plain value and
+ * callback outside one. One component either way, so a colour field in a
+ * console card and one in the Besigner's styles panel are the same field.
+ */
+const ColorPickerView = forwardRef<any, any>(
+  (fieldProps, ref) => {
     const {
       input,
       isReadOnly,
@@ -174,7 +180,7 @@ export const ColorPickerComponent = forwardRef<any, ColorPickerProps>(
       ColorPickerProps,
       PopperProps,
       ...rest
-    } = useFieldApi(props as any)
+    } = fieldProps
 
     const id = `color-picker-${useId()}`
     const invalid = validationError(meta as ExtendedFieldMeta, validateOnMount)
@@ -426,6 +432,44 @@ export const ColorPickerComponent = forwardRef<any, ColorPickerProps>(
     )
   },
 )
+ColorPickerView.displayName = 'ColorPickerView'
+
+export const ColorPickerComponent = forwardRef<any, ColorPickerProps>(
+  (props, ref) => <ColorPickerView ref={ref} {...useFieldApi(props as any)} />,
+)
 ColorPickerComponent.displayName = 'ColorPickerComponent'
+
+export interface ColorPickerInputProps
+  extends Omit<InternalColorPickerProps, 'onChange' | 'value' | 'defaultValue'> {
+  value?: string
+  onChange: (value: string) => void
+  name?: string
+}
+
+/**
+ * The same colour field outside a data-driven form (AGL-4292): a value and a
+ * change callback, as a console card holds them. Theme swatches come from the
+ * nearest `ColorPickerTokensContext`, exactly as in the Besigner.
+ */
+export const ColorPickerInput = forwardRef<any, ColorPickerInputProps>(
+  (props, ref) => {
+    const { value, onChange, name, ...rest } = props
+    return (
+      <ColorPickerView
+        ref={ref}
+        {...rest}
+        input={{
+          name: name ?? '',
+          value: value ?? '',
+          onChange,
+          onBlur: () => undefined,
+          onFocus: () => undefined,
+        }}
+        meta={{}}
+      />
+    )
+  },
+)
+ColorPickerInput.displayName = 'ColorPickerInput'
 
 export default ColorPickerComponent

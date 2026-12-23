@@ -80,6 +80,12 @@ export interface LlmsTxtCollection {
   description?: string
   /** Published entries, when the count is known and cheap to have. */
   entryCount?: number
+  /**
+   * On an event collection (AGL-4292): its upcoming events, soonest first,
+   * each with its dates as a reader would say them. An agent asked "when is
+   * the next one" answers from this list without fetching a page.
+   */
+  upcomingEvents?: ReadonlyArray<{ title: string; slug: string; dates: string }>
 }
 
 /**
@@ -450,6 +456,23 @@ export function buildLlmsTxt(options: LlmsTxtOptions): string {
             entry.title || titleFromPath(entry.path),
             absoluteSiteUrl(origin, entry.path),
             entry.note,
+          ),
+        ),
+      ].join('\n'),
+    )
+  }
+
+  for (const collection of options.collections ?? []) {
+    const events = collection.upcomingEvents ?? []
+    if (!events.length) continue
+    sections.push(
+      [
+        `## Upcoming: ${label(collection.name || nameForSlug(collection.slug))}`,
+        ...events.map((event) =>
+          item(
+            event.title,
+            absoluteSiteUrl(origin, `${collection.slug}/${event.slug}`),
+            event.dates,
           ),
         ),
       ].join('\n'),
