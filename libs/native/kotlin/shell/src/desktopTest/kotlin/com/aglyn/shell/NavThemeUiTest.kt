@@ -13,6 +13,7 @@ import androidx.compose.ui.test.runComposeUiTest
 import com.aglyn.contracts.AppDensity
 import com.aglyn.contracts.AppThemeName
 import com.aglyn.core.FirestoreWriter
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -21,7 +22,8 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class NavThemeUiTest {
   private class Writes : FirestoreWriter {
-    val all = mutableListOf<Pair<String, Map<String, Any?>>>()
+    // Written from the app's coroutines while the test reads it, so a plain list can throw mid-read.
+    val all = CopyOnWriteArrayList<Pair<String, Map<String, Any?>>>()
     override suspend fun merge(path: String, data: Map<String, Any?>) { all += path to data }
   }
 
