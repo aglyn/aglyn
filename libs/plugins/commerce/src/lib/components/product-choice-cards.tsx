@@ -377,6 +377,11 @@ export interface ProductChoiceCardsProps {
   onSelect: (optionName: string, value: string) => void
   /** The add-on groups the website offers; empty draws none. */
   groups: readonly ProductModifierGroup[]
+  /**
+   * Draw only these groups. `groups` still carries every one, so a group
+   * offered by a pick made in another element knows that pick.
+   */
+  onlyGroupIds?: readonly string[]
   /** The variant picked: a choice priced by variant shows its price on it. */
   variantId?: string
   value: readonly ModifierSelection[]
@@ -448,6 +453,7 @@ export function ProductChoiceCards(props: ProductChoiceCardsProps) {
     selections,
     onSelect,
     groups,
+    onlyGroupIds,
     variantId,
     value,
     onChange,
@@ -463,7 +469,7 @@ export function ProductChoiceCards(props: ProductChoiceCardsProps) {
   } = props
   const prefix = useId().replace(/:/g, '')
   // Only when: groups whose choice is not picked are not offered yet.
-  const shown = shownModifierGroups(groups, value)
+  const shown = shownModifierGroups(groups, value).filter((group) => !onlyGroupIds || onlyGroupIds.includes(group.id))
   const change = (next: ModifierSelection[]) => onChange(withoutHiddenPicks(groups, next))
   const groupAnswered = (group: ProductModifierGroup) =>
     value.some((pick) => pick.groupId === group.id && (!modifierGroupIsWriteIn(group) || Boolean(pick.text?.trim())))
@@ -508,15 +514,19 @@ export function ProductChoiceCards(props: ProductChoiceCardsProps) {
   const addOnCard = (group: ProductModifierGroup, option: ProductModifierOption, chosen: string[]) => {
     const selected = chosen.includes(option.id)
     const full = group.max > 1 && chosen.length >= group.max
+    const quoted = modifierOptionIsQuoted(option)
+    const cents = modifierOptionPriceCents(option, variantId)
+    // Prices off drops "No extra charge"; a choice that costs more always says so.
+    const priced = showPrices || quoted || cents > 0
     return (
       <ChoiceCard
         key={option.id}
         name={option.name}
-        price={addOnPriceLabel(
-          modifierOptionPriceCents(option, variantId),
-          () => addOnMoney(option, variantId, formatCents, formatAddOn),
-          modifierOptionIsQuoted(option),
-        )}
+        price={
+          priced
+            ? addOnPriceLabel(cents, () => addOnMoney(option, variantId, formatCents, formatAddOn), quoted)
+            : undefined
+        }
         note={option.note}
         imageUrl={option.imageUrl}
         selected={selected}
