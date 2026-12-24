@@ -1716,8 +1716,10 @@ had stopped working.
    fifteen-minute jobs outlast that inside their grace. A daily job whose one
    fire lands in it does not, and reads silent until the next day. The daily
    factory (`consoleDailyCron`) now retries three times, a minute or more
-   apart. Only a call that never reached code is retried: the handler never
-   throws, so a route that refuses still ends the tick and still reads silent.
+   apart. Only a job that never ran is retried: a route that refuses still ends
+   the tick and still reads silent. Since AGL-4341 a job the edge challenges is
+   tried again for about twenty minutes inside its run, and fails the run if it
+   never gets through.
 
 **The GitHub uptime probe is dispatched by Cloud Scheduler (AGL-3580).** GitHub ran
 its own `*/15` schedule four times on 2026-10-05. Since 2026-10-06 the scheduler row
