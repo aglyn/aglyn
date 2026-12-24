@@ -23,7 +23,7 @@ import {
 } from './alias-signup'
 import { signupsCreationVerdict } from './signups-lock'
 import { domainOf, ssoDomainCreationRefused } from './sso-domain-policy'
-import { fetchPastEdgeChallenge, isEdgeChallenge } from './edge-challenge'
+import { fetchPastEdgeChallenge, isEdgeChallenge, outlastEdgeChallenge } from './edge-challenge'
 import { rateLimitRetryDelayMs } from './rate-limit-retry'
 
 /**
@@ -416,6 +416,8 @@ const CONSOLE_FAST_CRON_ROUTES: readonly string[] = [
 interface ConsoleCronChunk {
   /** The request was accepted (200 or 207). A refusal is already logged. */
   accepted: boolean
+  /** The edge's challenge page answered, so the route never ran. */
+  challenged: boolean
   /** 207 — finished, and something in it needs a person. */
   partial: boolean
   /** The sweep has no further chunk. A route that does not chunk is done. */
@@ -447,6 +449,7 @@ async function postConsoleCron(
 
   const refused: ConsoleCronChunk = {
     accepted: false,
+    challenged: false,
     partial: false,
     done: true,
     nextCursor: null,
@@ -520,7 +523,10 @@ async function postConsoleCron(
   }
   if (!response.ok && response.status !== 207) {
     logger.error('console cron refused', { route, status: response.status, body: text.slice(0, 2000) })
-    return refused
+    return {
+      ...refused,
+      challenged: isEdgeChallenge(response.status, response.headers.get('content-type'), text),
+    }
   }
   if (response.status === 207) {
     // "Finished this chunk, and something in it needs a person" — the same
@@ -538,6 +544,7 @@ async function postConsoleCron(
   const match = /"nextCursor":"([^"]*)"/.exec(compact)
   return {
     accepted: true,
+    challenged: false,
     partial: response.status === 207,
     done,
     nextCursor: match?.[1] ?? null,
@@ -558,20 +565,23 @@ const CRON_SWEEP_MAX_CHUNKS = 50
  * `report-usage` returns `done:false` with a cursor whenever a sweep outgrows
  * one invocation — so a caller that stopped after the first chunk would
  * report half the platform and leave the rest unmetered, silently.
+ *
+ * Answers whether the edge turned the FIRST request away, which is the one
+ * case where nothing at all has run (AGL-4341).
  */
 async function sweepConsoleCron(
   route: string,
   timeoutMs: number = CONSOLE_CRON_REQUEST_TIMEOUT_MS,
-): Promise<void> {
+): Promise<boolean> {
   let cursor: string | null = null
   let partial = false
   for (let chunk = 1; chunk <= CRON_SWEEP_MAX_CHUNKS; chunk += 1) {
     const result = await postConsoleCron(route, cursor, timeoutMs)
-    if (!result.accepted) return
+    if (!result.accepted) return result.challenged && chunk === 1
     partial = partial || result.partial
     if (result.done) {
       logger.debug('console cron ok', { route, chunks: chunk, partial })
-      return
+      return false
     }
     if (!result.nextCursor) {
       // The one shape that must never be retried blindly: without a cursor
@@ -580,7 +590,7 @@ async function sweepConsoleCron(
         route,
         chunk,
       })
-      return
+      return false
     }
     cursor = result.nextCursor
   }
@@ -588,6 +598,7 @@ async function sweepConsoleCron(
     route,
     chunks: CRON_SWEEP_MAX_CHUNKS,
   })
+  return false
 }
 
 /**
@@ -1030,7 +1041,7 @@ const CONSOLE_DAILY_CRONS = {
  *
  * RETRIED WHEN THE FUNCTION NEVER RAN, AND ONLY THEN (AGL-3580). Scheduler
  * retries a tick only when the invocation itself fails, and this handler
- * never throws: a route that refuses, answers 5xx or times out is logged as
+ * throws in one case, below: a route that refuses, answers 5xx or times out is logged as
  * `console cron refused` and the tick ends in success, so it is NOT retried
  * and still reads as a silent job on `/api/health/crons`. That visibility is
  * the signal that matters, and a retry must never hide a refusing route.
@@ -1045,10 +1056,15 @@ const CONSOLE_DAILY_CRONS = {
  * jobs` monitor read that as an outage for 5 h 20 min on 2026-09-07. Nothing
  * ran, so a retry a minute later cannot duplicate any work.
  *
- * The one thing that IS retried — once, inside the same invocation — is the
- * edge's challenge page, in `postConsoleCron` (AGL-2642). That is not a
- * Scheduler retry: the route never ran, so there is nothing to duplicate,
- * and a second challenge is reported as a refusal like any other.
+ * The one answer that IS retried inside the invocation is the edge's
+ * challenge page, because the route never ran and there is nothing to
+ * duplicate: once after seven seconds in `postConsoleCron` (AGL-2642), then
+ * for about twenty minutes in `outlastEdgeChallenge` (AGL-4341). On
+ * 2026-12-24 a challenge outlasted the seven seconds, `run-erasures` ended in
+ * success without having run, and nothing tried again. A job still challenged
+ * after the waits THROWS, so Scheduler retries it and its failed attempt
+ * pages. A challenge part-way through a chunked sweep does neither: a rerun
+ * would start the sweep again from the top.
  */
 function consoleDailyCron(job: keyof typeof CONSOLE_DAILY_CRONS) {
   const { schedule, route } = CONSOLE_DAILY_CRONS[job]
@@ -1063,7 +1079,9 @@ function consoleDailyCron(job: keyof typeof CONSOLE_DAILY_CRONS) {
       retryCount: 3,
       minBackoffSeconds: 60,
       maxBackoffSeconds: 300,
-      timeoutSeconds: 540,
+      // The waits of `outlastEdgeChallenge`, then the 540 seconds a sweep has
+      // always had. The most a scheduled function may ask for.
+      timeoutSeconds: 1800,
     },
     async () => {
       if (!CONSOLE_URL) {
@@ -1073,12 +1091,28 @@ function consoleDailyCron(job: keyof typeof CONSOLE_DAILY_CRONS) {
         )
         return
       }
-      // Never throws, so a run that reached code is never retried (above).
-      try {
-        await sweepConsoleCron(route)
-      } catch (error) {
-        logger.error('console cron threw', { route, error: String(error) })
-      }
+      const pastEdge = await outlastEdgeChallenge(
+        async () => {
+          // A POST that threw may have reached the route, so it is logged and
+          // never tried again.
+          try {
+            return await sweepConsoleCron(route)
+          } catch (error) {
+            logger.error('console cron threw', { route, error: String(error) })
+            return false
+          }
+        },
+        {
+          onWait: ({ retryInMs, attempt }) =>
+            logger.warn('console cron still challenged by the edge — waiting', {
+              route,
+              retryInMs,
+              attempt,
+            }),
+        },
+      )
+      // Nothing ran, so Scheduler may safely run the whole job again.
+      if (!pastEdge) throw new Error(`console daily cron ${job} never got past the edge challenge`)
     },
   )
 }

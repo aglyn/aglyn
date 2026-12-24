@@ -128,3 +128,48 @@ export async function fetchPastEdgeChallenge(
   // challenge is reported by the caller exactly as a first one was.
   return attempt()
 }
+
+/**
+ * How long a daily or hourly job waits between tries while the edge keeps
+ * challenging it, in milliseconds (AGL-4341).
+ *
+ * The one retry above buys the momentary verdict. Between 2026-12-22 and
+ * 2026-12-24 the challenge came in windows of up to about twenty minutes, and
+ * it was given to requests that match the console's own bypass rules. The
+ * fifteen-minute jobs shrug that off, because another tick is coming. A daily
+ * job has no other tick: `run-erasures` lost its only run of the day to a
+ * window that had closed by the next half hour.
+ *
+ * Twenty minutes in total, which still leaves the sweep itself the 540
+ * seconds it always had inside a scheduled function's 1,800-second ceiling.
+ */
+export const EDGE_CHALLENGE_WAITS_MS: readonly number[] = [
+  60_000, 120_000, 240_000, 360_000, 420_000,
+]
+
+/**
+ * Run a job until it gets past the edge, or the waits run out.
+ *
+ * `run` answers whether the edge turned it away BEFORE any of it ran. That is
+ * the only answer that is tried again: nothing happened, so nothing can
+ * happen twice. A route's own refusal, or a challenge part-way through a
+ * chunked sweep, must answer false.
+ *
+ * Returns whether the job got past the edge.
+ */
+export async function outlastEdgeChallenge(
+  run: () => Promise<boolean>,
+  options?: {
+    waitsMs?: readonly number[]
+    onWait?: (info: { retryInMs: number; attempt: number }) => void
+  },
+): Promise<boolean> {
+  const waitsMs = options?.waitsMs ?? EDGE_CHALLENGE_WAITS_MS
+  for (let attempt = 1; ; attempt += 1) {
+    if (!(await run())) return true
+    const retryInMs = waitsMs[attempt - 1]
+    if (retryInMs === undefined) return false
+    options?.onWait?.({ retryInMs, attempt })
+    await new Promise((resolve) => setTimeout(resolve, retryInMs))
+  }
+}
