@@ -9,6 +9,14 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.58.1 — 2026-12-24
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.58.0...v1.58.1)
+
+### Fixed
+
+- **functions:** daily crons outlast an edge challenge instead of losing the day ([AGL-4341](https://linear.app/aglyn/issue/AGL-4341))
+
 ## v1.58.0 — 2026-12-23
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/4b95e5db9...v1.58.0)

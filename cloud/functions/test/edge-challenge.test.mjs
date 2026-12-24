@@ -23,7 +23,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   EDGE_CHALLENGE_RETRY_DELAY_MS,
+  EDGE_CHALLENGE_WAITS_MS,
   isEdgeChallenge,
+  outlastEdgeChallenge,
 } from '../lib/edge-challenge.js'
 
 /** The opening bytes of the page the Vercel firewall serves. */
@@ -170,4 +172,46 @@ test('the default delay is the published one', async () => {
 
   assert.ok(Date.now() - started < EDGE_CHALLENGE_RETRY_DELAY_MS)
   assert.equal(retries.length, 1)
+})
+
+// AGL-4341: a challenge that outlasts the seven-second retry.
+
+/** A job the edge turns away `times` times before it runs. */
+function challengedJob(times) {
+  let calls = 0
+  return { run: async () => ++calls <= times, calls: () => calls }
+}
+
+test('a job that got past the edge is run once', async () => {
+  const job = challengedJob(0)
+  assert.equal(await outlastEdgeChallenge(job.run, { waitsMs: [0, 0] }), true)
+  assert.equal(job.calls(), 1)
+})
+
+test('a challenged job is tried again until it gets through', async () => {
+  const job = challengedJob(2)
+  const waits = []
+  const past = await outlastEdgeChallenge(job.run, {
+    waitsMs: [1, 2, 3],
+    onWait: (info) => waits.push(info),
+  })
+  assert.equal(past, true)
+  assert.equal(job.calls(), 3)
+  assert.deepEqual(waits, [
+    { retryInMs: 1, attempt: 1 },
+    { retryInMs: 2, attempt: 2 },
+  ])
+})
+
+test('a challenge that outlasts every wait is reported, not swallowed', async () => {
+  const job = challengedJob(Infinity)
+  assert.equal(await outlastEdgeChallenge(job.run, { waitsMs: [0, 0] }), false)
+  assert.equal(job.calls(), 3)
+})
+
+test('the waits cover twenty minutes and leave the sweep its 540 seconds', () => {
+  const waited = EDGE_CHALLENGE_WAITS_MS.reduce((sum, ms) => sum + ms, 0)
+  const retries = (EDGE_CHALLENGE_WAITS_MS.length + 1) * EDGE_CHALLENGE_RETRY_DELAY_MS
+  assert.ok(waited >= 20 * 60_000)
+  assert.ok(1_800_000 - waited - retries >= 540_000)
 })

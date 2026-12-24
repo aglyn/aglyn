@@ -116,8 +116,9 @@ live project; that read-back is the `ttls list` command below.
 Each row above is fired by its own Cloud Scheduler function in `cloud/functions`
 (`consoleDailyCron`). When the console's edge answers the POST with a Security
 Checkpoint page instead of the route — a 403 or 429 whose body is HTML — the function
-waits seven seconds and POSTs once more before reporting the refusal (AGL-2642); a
-second challenge is reported exactly as a first one used to be.
+waits seven seconds and POSTs once more (AGL-2642), then keeps trying for about twenty
+minutes (AGL-4341). A job still challenged after that fails its run, so Cloud Scheduler
+retries it and the failed attempt pages.
 
 The archived half is readable **inside the product** (AGL-2324): the staff
 audit page's *Archive (90–365 days)* card lists the objects for a month and
