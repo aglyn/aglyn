@@ -56,6 +56,10 @@ import type { VisitorUploadCaller, VisitorUploadRefusal, VisitorUploadTicket } f
  * - a visitor reads published staff records and the records whose key they
  *   hold, makes records of their own, and changes or deletes only those, and
  *   never one an order holds;
+ * - a visitor signed in to the site's own account (AGL-4346) owns what they
+ *   make through the account instead of a key, on every device, and `claim`
+ *   moves what this browser made before into it. A key opens nothing an
+ *   account owns, so the next person on a shared computer sees none of it;
  * - a member who may edit the site reads every record of the plugin, makes
  *   and changes staff records, and deletes any;
  * - a file is read by its record's id and its own, both random, and only
@@ -90,8 +94,12 @@ export const defaultPluginStorageIds = {
   newOwnerKey: () => randomBytes(32).toString('base64url'),
 }
 
-/** Who is calling: a visitor (by address) or a member (by uid, already checked). */
-export type PluginStorageCaller = { kind: 'visitor'; ip: string } | { kind: 'member'; uid: string }
+/**
+ * Who is calling: a visitor (by address, and by the site account they are
+ * signed in to, read from its own session) or a member (by uid, already
+ * checked).
+ */
+export type PluginStorageCaller = { kind: 'visitor'; ip: string; accountId?: string | null } | { kind: 'member'; uid: string }
 
 /** A route's answer, before it is a `Response`. */
 export interface PluginStorageOutcome {
@@ -127,6 +135,8 @@ interface StoredRecord {
   published: boolean
   data: Record<string, unknown>
   ownerKeyHash?: string
+  /** The site account that owns it (AGL-4346); it answers to no key then. */
+  accountId?: string
   files?: Record<string, StoredFile>
   line?: PluginRecordLine | null
   lockedAtMs?: number
@@ -205,17 +215,34 @@ function maxFilesFor(record: Pick<StoredRecord, 'staff'>): number {
   return record.staff ? PLUGIN_STAFF_RECORD_MAX_FILES : PLUGIN_RECORD_MAX_FILES
 }
 
+/** Whether a visitor's record is this visitor's: their account's, or one their key opens. */
+function visitorOwns(caller: Extract<PluginStorageCaller, { kind: 'visitor' }>, record: StoredRecord, key: unknown): boolean {
+  if (record.staff) return false
+  if (record.accountId) return record.accountId === caller.accountId
+  return keyMatches(record.ownerKeyHash, key)
+}
+
+/** The handles a browser presents, checked and bounded. */
+function readHandles(input: unknown): Array<{ id: string; key: string }> {
+  return (Array.isArray(input) ? input : [])
+    .slice(-PLUGIN_RECORD_MINE_LIMIT)
+    .filter(
+      (entry): entry is { id: string; key: string } =>
+        !!entry && isPluginRecordId((entry as { id?: unknown }).id) && isPluginRecordOwnerKey((entry as { key?: unknown }).key),
+    )
+}
+
 /** May this caller change this record? (Reading is wider: see `mayRead`.) */
 function mayWrite(caller: PluginStorageCaller, record: StoredRecord, key: unknown): 'yes' | 'locked' | 'no' {
   if (caller.kind === 'member') return record.staff ? 'yes' : 'no'
-  if (record.staff || !keyMatches(record.ownerKeyHash, key)) return 'no'
+  if (!visitorOwns(caller, record, key)) return 'no'
   return typeof record.lockedAtMs === 'number' ? 'locked' : 'yes'
 }
 
 function mayRead(caller: PluginStorageCaller, record: StoredRecord, key: unknown): boolean {
   if (caller.kind === 'member') return true
   if (record.staff) return record.published === true
-  return keyMatches(record.ownerKeyHash, key)
+  return visitorOwns(caller, record, key)
 }
 
 const LOCKED = 'This one is on an order now, so it can’t be changed. Make a copy to change it.'
@@ -264,27 +291,55 @@ export async function handlePluginStorage(
   if (action === 'mine') {
     const collection = body['collection']
     if (!isPluginRecordCollection(collection)) return refuse(400, 'Unknown collection')
-    const handles = (Array.isArray(body['handles']) ? body['handles'] : [])
-      .slice(-PLUGIN_RECORD_MINE_LIMIT)
-      .filter(
-        (entry): entry is { id: string; key: string } =>
-          !!entry && isPluginRecordId((entry as { id?: unknown }).id) && isPluginRecordOwnerKey((entry as { key?: unknown }).key),
-      )
-    if (!handles.length) return answer({ records: [], missing: [] })
-    const snapshots = await firestore.getAll(...handles.map((entry) => records.doc(entry.id)))
-    const views: PluginRecordView[] = []
+    const handles = readHandles(body['handles'])
+    const accountId = caller.kind === 'visitor' ? caller.accountId ?? null : null
+    const views = new Map<string, PluginRecordView>()
     const missing: string[] = []
-    snapshots.forEach((snapshot, index) => {
-      const record = snapshot.data() as StoredRecord | undefined
-      const handle = handles[index]
-      if (!record || record.pluginId !== pluginId || !keyMatches(record.ownerKeyHash, handle?.key)) {
-        if (handle) missing.push(handle.id)
-        return
-      }
-      if (record.collection === collection) views.push(pluginRecordView(snapshot.id, record))
-    })
-    views.sort((a, b) => b.updatedAtMs - a.updatedAtMs)
-    return answer({ records: views, missing })
+    // What this browser holds that the account could take (`claim`).
+    let unclaimed = 0
+    if (handles.length) {
+      const snapshots = await firestore.getAll(...handles.map((entry) => records.doc(entry.id)))
+      snapshots.forEach((snapshot, index) => {
+        const record = snapshot.data() as StoredRecord | undefined
+        const handle = handles[index]
+        if (!record || record.pluginId !== pluginId || caller.kind !== 'visitor' || !visitorOwns(caller, record, handle?.key)) {
+          if (handle) missing.push(handle.id)
+          return
+        }
+        if (accountId && !record.accountId) unclaimed += 1
+        if (record.collection === collection) views.set(snapshot.id, pluginRecordView(snapshot.id, record))
+      })
+    }
+    if (accountId) {
+      const owned = await records
+        .where('accountId', '==', accountId)
+        .where('pluginId', '==', pluginId)
+        .where('collection', '==', collection)
+        .limit(PLUGIN_RECORD_LIST_LIMIT)
+        .get()
+      for (const doc of owned.docs) views.set(doc.id, pluginRecordView(doc.id, doc.data() as StoredRecord))
+    }
+    const sorted = [...views.values()].sort((a, b) => b.updatedAtMs - a.updatedAtMs).slice(0, PLUGIN_RECORD_MINE_LIMIT)
+    return answer({ records: sorted, missing, ...(accountId ? { account: true, unclaimed } : {}) })
+  }
+
+  // What this browser made before its visitor signed in joins the account
+  // (AGL-4346): only records its keys open, and none another account has.
+  if (action === 'claim') {
+    if (caller.kind !== 'visitor' || !caller.accountId) return refuse(401, 'Sign in to keep this in your account.', 'signed-out')
+    const accountId = caller.accountId
+    const claimed: string[] = []
+    for (const handle of readHandles(body['handles'])) {
+      const ref = records.doc(handle.id)
+      const taken = await firestore.runTransaction(async (transaction) => {
+        const record = (await transaction.get(ref)).data() as StoredRecord | undefined
+        if (!record || record.pluginId !== pluginId || record.accountId || !visitorOwns(caller, record, handle.key)) return false
+        transaction.update(ref, { accountId, ownerKeyHash: '' })
+        return true
+      })
+      if (taken) claimed.push(handle.id)
+    }
+    return answer({ claimed })
   }
 
   if (action === 'create') {
@@ -295,7 +350,9 @@ export async function handlePluginStorage(
     const line = body['line'] === undefined || body['line'] === null ? null : cleanPluginRecordLine(body['line'])
     const id = deps.newRecordId()
     const staff = caller.kind === 'member'
-    const key = staff ? null : deps.newOwnerKey()
+    const accountId = caller.kind === 'visitor' ? caller.accountId ?? null : null
+    // An account's record answers to the account, so it needs no key.
+    const key = staff || accountId ? null : deps.newOwnerKey()
     const record: StoredRecord = {
       pluginId,
       collection,
@@ -307,6 +364,7 @@ export async function handlePluginStorage(
       createdAtMs: now,
       updatedAtMs: now,
       ...(key ? { ownerKeyHash: hashPluginRecordKey(key) } : {}),
+      ...(accountId ? { accountId } : {}),
       ...(caller.kind === 'member' ? { createdBy: caller.uid, updatedBy: caller.uid } : {}),
     }
     await records.doc(id).create(record)
@@ -318,7 +376,7 @@ export async function handlePluginStorage(
   const ref = records.doc(recordId)
   const snapshot = await ref.get()
   const record = snapshot.data() as StoredRecord | undefined
-  if (!record || record.pluginId !== pluginId) return refuse(404, UNKNOWN)
+  if (!record || record.pluginId !== pluginId) return refuse(404, UNKNOWN, 'missing')
   const key = body['key']
   const scope = pluginRecordScope(hostId, pluginId, recordId)
 
@@ -341,7 +399,7 @@ export async function handlePluginStorage(
   }
 
   const allowed = mayWrite(caller, record, key)
-  if (allowed === 'no') return refuse(caller.kind === 'member' ? 403 : 404, caller.kind === 'member' ? 'A shopper’s record can’t be changed here.' : UNKNOWN)
+  if (allowed === 'no') return refuse(caller.kind === 'member' ? 403 : 404, caller.kind === 'member' ? 'A shopper’s record can’t be changed here.' : UNKNOWN, caller.kind === 'member' ? undefined : 'missing')
   if (allowed === 'locked') return refuse(409, LOCKED, 'locked')
   const stamp = caller.kind === 'member' ? { updatedBy: caller.uid } : {}
 
@@ -362,7 +420,7 @@ export async function handlePluginStorage(
       transaction.update(ref, patch as FirebaseFirestore.UpdateData<StoredRecord>)
       return { ...current, ...patch } as StoredRecord
     })
-    if (outcome === 'gone') return refuse(404, UNKNOWN)
+    if (outcome === 'gone') return refuse(404, UNKNOWN, 'missing')
     if (outcome === 'locked') return refuse(409, LOCKED, 'locked')
     return answer({ record: pluginRecordView(recordId, outcome) })
   }
@@ -513,4 +571,33 @@ export async function lockPluginRecord(
     if (!record || record.pluginId !== input.pluginId || record.staff || typeof record.lockedAtMs === 'number') return
     transaction.update(ref, { lockedAtMs: deps.now(), lockedBy: input.checkoutId.slice(0, 200) })
   })
+}
+
+/**
+ * A site account was removed (AGL-4346): its plugin records go with it, and
+ * their files. One an order holds stays, as the order does, and belongs to
+ * nobody. Answers how many were deleted.
+ */
+export async function removeAccountPluginRecords(
+  deps: Pick<PluginStorageDeps, 'firestore' | 'uploads'>,
+  input: { hostId: string; accountId: string },
+): Promise<number> {
+  if (!input.accountId || !isVisitorUploadSegment(input.hostId)) return 0
+  const records = deps.firestore().collection('hosts').doc(input.hostId).collection(PLUGIN_RECORDS_COLLECTION)
+  let removed = 0
+  for (;;) {
+    const page = await records.where('accountId', '==', input.accountId).limit(PLUGIN_RECORD_LIST_LIMIT).get()
+    if (!page.docs.length) return removed
+    for (const doc of page.docs) {
+      const record = doc.data() as StoredRecord
+      if (typeof record.lockedAtMs === 'number') {
+        await records.doc(doc.id).update({ accountId: '' })
+        continue
+      }
+      await records.doc(doc.id).delete()
+      removed += 1
+      const uploads = await deps.uploads()
+      await uploads.removeAll(pluginRecordScope(input.hostId, record.pluginId, doc.id))
+    }
+  }
 }

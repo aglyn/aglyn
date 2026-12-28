@@ -79,6 +79,18 @@ jest.mock('@aglyn/tenant-data-admin', () => ({
   },
 }))
 
+/** The accounts whose plugin records were removed, and when it fails. */
+const mockRecordsRemoved: Array<{ hostId: string; accountId: string; commits: number }> = []
+let mockRecordsFail = false
+jest.mock('@aglyn/tenant-data-admin/server/plugin-storage', () => ({
+  removeAccountPluginRecords: async (_deps: unknown, input: { hostId: string; accountId: string }) => {
+    if (mockRecordsFail) throw new Error('UNAVAILABLE')
+    mockRecordsRemoved.push({ ...input, commits: mockCommits.length })
+    return 1
+  },
+}))
+jest.mock('@aglyn/tenant-data-admin/server/plugin-storage-deps', () => ({ defaultPluginStorageDeps: () => ({}) }))
+
 import { membershipAdminRemoveHandler } from './membership-admin-remove'
 
 function makeRequest(
@@ -138,6 +150,8 @@ beforeEach(() => {
   mockHostFields['memberRoles'] = { [CALLER]: 'editor' }
   mockCommits.length = 0
   mockCommitFails = false
+  mockRecordsRemoved.length = 0
+  mockRecordsFail = false
 })
 
 describe('membershipAdminRemoveHandler (AGL-3308)', () => {
@@ -148,6 +162,17 @@ describe('membershipAdminRemoveHandler (AGL-3308)', () => {
     expect(mockCommits).toEqual([
       ['siteMembers/member-1', 'siteMemberCredentials/member-1'],
     ])
+  })
+
+  it('removes what plugins keep for the account first, and keeps the member when that fails (AGL-4346)', async () => {
+    await remove()
+    expect(mockRecordsRemoved).toEqual([{ hostId: HOST_ID, accountId: MEMBER_ID, commits: 0 }])
+    mockCommits.length = 0
+    mockRecordsFail = true
+    const quiet = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    expect((await remove()).status).toBe(500)
+    quiet.mockRestore()
+    expect(mockCommits).toHaveLength(0)
   })
 
   it('admits every role the rules let delete a profile: admin, editor and author', async () => {
