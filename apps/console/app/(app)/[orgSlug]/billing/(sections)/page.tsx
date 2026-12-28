@@ -1869,7 +1869,7 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
             // phone the masonry is one column, so first means first.
             // A subscriber is shown a CHANGE (AGL-4160), so a link or proposal
             // naming the plan and cadence it already has quotes nothing.
-            ...(showQuote && quotedPlan
+            ...(quotedPlan && showQuote
               ? [{
                   size: { xs: 12, md: 8 },
                   children: (
