@@ -151,6 +151,21 @@ pick from (your ink colors, your vinyl colors), then choose that palette on
 each text, number or color zone. A zone with no palette lets the shopper pick
 any color.
 
+To offer your colors first and still allow others, turn on **Shoppers may also
+pick any other color** under the zone's palette. A round **+** button follows
+your swatches and opens a color picker. The order and the print pack name a
+color of the shopper's own by its code, such as *#1a7f37*.
+
+### Names for saved designs
+
+A saved design is called by the template's name with the first words and number
+the shopper put on it, such as *Team jersey · RILEY #23*. To choose what goes
+in the name, open the **Settings** tab and pick up to six parts, in order, under
+**Name saved designs by**: the product's choices (its design or size) and the
+template's text, number and color zones. *Design*, *Name* and *Number* give
+*Strike Shadow · SAMPEY #24*. The shopper can rename a design in **My
+Designs**, and your order shows the name they gave it.
+
 ### Logo rights
 
 On the **Settings** tab, **Ask shoppers to confirm they may use the logos they
@@ -187,14 +202,14 @@ logo must confirm before they can buy.
 | -- | -- |
 | **Design View Switcher** | a button for each side the shopper can design (front and back, left and right, roof and walls). Type a word under **All button**, such as *All*, to add a first button that shows every Design Side at once |
 | **Design Preview** | the design as the shopper builds it, on the side in front. Name a side under **Always show this side** to pin it there: put four previews side by side, named *Front*, *Back*, *Left sleeve* and *Right sleeve*, to show the whole kit at once. Turn on **Sample words at full strength?** to show the template's sample words (such as *YOURNAME* and *123*) in their own lettering before the shopper types, with no box where a logo can go |
-| **Design Side** | holds one side (its preview, its name, a note) so they show and hide together. Type the side under **Side**. A preview inside it shows that side. With **Follow the side buttons?** on, it shows only while the View Switcher is on *All* or on this side |
+| **Design Side** | holds one side (its preview, its name, a note) so they show and hide together. Type the side under **Side**. A preview inside it shows that side. With **Follow the side buttons?** on, it shows only while the View Switcher is on *All* or on this side. With **Click to open this side?** on, clicking the side while *All* shows opens it on its own |
 | **Design Fields** | where the shopper types, picks colors and adds logos. Set **Show** to *Every side* to list every field at once, or name one field under **Just this field** to place it on its own |
 | **Logo Rights** | the box the shopper ticks to confirm they may use their logos. It appears once they add one |
 | **Design Checklist** | what's still missing before they can buy. It hides once the design is ready |
 | **Undo** | takes back the shopper's last change: a word they typed, a color, a logo. Press it again to go further back |
 | **Start Over** | clears the design so the shopper can begin again. It asks first, and Undo brings the design back if they change their mind. Turn off **Ask first?** to clear at once |
-| **Save Design** | keeps the design on the shopper's device to come back to |
-| **My Designs** | the designs the shopper saved for this product |
+| **Save Design** | keeps the design to come back to: in the shopper's account when they're signed in to your site, on their device when they're not. Pick your **Sign-in page** to offer signing in under the button |
+| **My Designs** | the designs the shopper saved for this product. They can open one, or give it a name of their own unless you turn off **Shoppers can rename?** |
 | **Design Summary** | the design in words, as the order will show it |
 
 Every piece is its own element: move it, style it, or delete the ones you
@@ -231,6 +246,29 @@ When the shopper presses **Add to cart** or **Buy now**, the design is saved
 and put on that cart line, with a picture of it. If something required is
 still empty, the button tells them what to fill in first. The price is the
 product's own, with the options and add-ons they chose.
+
+Pressing **Add to cart** shows *Added*, and the button goes back to **Add to
+cart** as soon as the shopper changes the design, a choice or the quantity.
+Changing a design that's already in the cart makes a new one: each line keeps
+the design it was added with, so a team can be ordered one player at a time.
+
+### Designs that follow the shopper
+
+- **Signed in to your site**, a shopper's designs are saved to their account
+  and wait for them on any phone or computer they sign in on. Designs they
+  saved on this device before signing in join the account.
+- **Not signed in**, designs stay on the device they were made on. To offer
+  signing in, select **Save Design** and pick your **Sign-in page**. The design
+  they're working on is kept while they sign in.
+- **Unfinished designs** are kept too when **Keep unfinished designs?** is on
+  for the Design Studio element: one for each product, saved as the shopper
+  works and put back when they return. It clears once they save the design, add
+  it to the cart or start over. New layouts come with it on; on a page you built
+  earlier, turn it on in the Design Studio's settings.
+
+Removing a customer's site account also deletes the designs saved to it, except
+one that's on an order. To set up accounts, see
+[Member accounts](../../guides/member-accounts.md).
 
 On a phone, the pieces stack in the order you placed them. Put the preview
 first so shoppers see their changes as they type.

@@ -145,18 +145,24 @@ the console.
 | call | on a published page | in the console |
 | -- | -- | -- |
 | `list(collection)` | your published staff records | every staff record (`{ includeDrafts: true }` adds visitors' records) |
-| `mine(collection)` | the records this browser made on this site | nothing |
+| `mine(collection)` | the visitor's own records, newest first: their site account's when they're signed in, else the ones this browser made | nothing |
 | `get(id)` | a published staff record, or one of the visitor's own | any record of your plugin |
-| `create({ collection, data, line, published })` | a visitor's record; its key stays in the browser | a staff record; `published` shows it to visitors |
+| `create({ collection, data, line, published })` | a visitor's record. Signed in to the site, it belongs to their account; otherwise its key stays in the browser | a staff record; `published` shows it to visitors |
 | `update(id, { data, line, published })` | the visitor's own record, until an order holds it | a staff record |
 | `remove(id)` | the visitor's own record, until an order holds it | any record of your plugin |
 | `upload(id, file)`, `removeFile(id, fileId)` | the visitor's own record | a staff record |
 | `fileUrl(id, fileId)` | the address of a file, for an `<img>` or a download | the same; a staff draft's files answer only `readFile` |
 | `readFile(id, fileId)` | the file's bytes, or `null` | the same, signed as the member, so a draft's files read before you publish |
+| `signedIn()`, `onSignInChange(listener)` | whether the visitor is signed in to the site, and a call when that changes; the listener answers a function that stops it | always `false` |
 
 Every call answers `{ ok: true, value }` or `{ ok: false, error, code }`, and
 `error` is written for the person on the page. A record an order holds answers
-`code: 'locked'`: offer a copy instead.
+`code: 'locked'`: offer a copy instead. One that's gone, or isn't the visitor's
+any more, answers `code: 'missing'`.
+
+What a visitor made before they signed in joins their account the next time you
+call `mine`. When the site removes the account, its records and files are
+deleted, except a record an order holds.
 
 What the platform holds you to:
 
