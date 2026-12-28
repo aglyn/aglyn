@@ -9,6 +9,21 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.58.2 — 2026-12-28
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.58.1...v1.58.2)
+
+### Fixed
+
+- **console:** drop the proposal card's dead button on Billing ([AGL-4343](https://linear.app/aglyn/issue/AGL-4343))
+
+<details>
+<summary>Also in this release: 1 chore</summary>
+
+- **console:** keep the quote card's guard led by its plan ([AGL-4343](https://linear.app/aglyn/issue/AGL-4343))
+
+</details>
+
 ## v1.58.1 — 2026-12-24
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.58.0...v1.58.1)
