@@ -83,6 +83,7 @@ import BillingAddonsCardComponent, {
 import {
   billingPlanIntent,
   standingUpgradeProposal,
+  upgradeProposalIsPriced,
 } from '@aglyn/aglyn/app-utils/upgrade-proposal'
 import { intentAddons } from '@aglyn/aglyn/app-utils/onboarding-deep-link'
 import { buildFeeIsDue } from '@aglyn/aglyn/app-utils/build-fee'
@@ -575,6 +576,10 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
     orgReady && orgBillingReady && plan !== 'free' && !subscriptionActive
   const showUpgradeProposal =
     !!upgradeProposal && permissionsLoaded && can('billing.manage')
+  // A subscriber already on the quoted plan and cadence has no change to price.
+  const showQuote =
+    !!quotedPlan &&
+    !(subscriptionActive && quotedPlan === org?.plan && interval === subscriptionTerm)
   /**
    * Report a subscribe conversion whose checkout completed in a tab that is
    * gone (AGL-1152).
@@ -1842,7 +1847,16 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
             // The plan the platform team proposed (AGL-3466), above
             // everything it is about, for the people who can buy it.
             ...(showUpgradeProposal
-              ? [{ size: { xs: 12 }, children: <OrgUpgradeProposalCard /> }]
+              ? [{
+                  size: { xs: 12 },
+                  children: (
+                    <OrgUpgradeProposalCard
+                      shownBelow={
+                        showQuote && upgradeProposalIsPriced(planIntent, upgradeProposal)
+                      }
+                    />
+                  ),
+                }]
               : []),
             // The quote, only when there is a plan to quote: `quotedPlan` is
             // null on an ordinary visit — no `?plan=` and no standing
@@ -1855,12 +1869,7 @@ const BillingContent: NextPageWithLayout<Record<string, never>> = () => {
             // phone the masonry is one column, so first means first.
             // A subscriber is shown a CHANGE (AGL-4160), so a link or proposal
             // naming the plan and cadence it already has quotes nothing.
-            ...(quotedPlan &&
-            !(
-              subscriptionActive &&
-              quotedPlan === org?.plan &&
-              interval === subscriptionTerm
-            )
+            ...(quotedPlan && showQuote
               ? [{
                   size: { xs: 12, md: 8 },
                   children: (

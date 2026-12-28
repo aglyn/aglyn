@@ -236,6 +236,19 @@ export function upgradeProposalDestination(
   return onboardingDestination(orgSlug, upgradeProposalIntent(proposal))
 }
 
+/**
+ * Whether the bundle Billing is pricing is the proposal's own (AGL-4343), so
+ * the proposal's button would lead back to what is already on screen. Compared
+ * as the links they write, so key order and unstated defaults do not matter.
+ */
+export function upgradeProposalIsPriced(
+  intent: OnboardingPlanIntent | null | undefined,
+  proposal: ProposalBundle | null | undefined,
+): boolean {
+  if (!intent || !proposal) return false
+  return onboardingDestination('org', intent) === upgradeProposalDestination('org', proposal)
+}
+
 /** "Starter with Site Care, billed yearly, code BOOTH25". */
 export function upgradeProposalSummary(
   proposal: ProposalBundle,
