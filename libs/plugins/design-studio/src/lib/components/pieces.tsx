@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import type { PluginRecordView } from '@aglyn/aglyn'
+import { useLinkTarget, type PluginRecordView } from '@aglyn/aglyn'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -25,6 +25,7 @@ import List from '@mui/material/List'
 import ListItem from '@mui/material/ListItem'
 import ListItemText from '@mui/material/ListItemText'
 import Stack from '@mui/material/Stack'
+import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { forwardRef, useEffect, useState } from 'react'
 import { DESIGNS_COLLECTION } from '../constants/bundle-common'
@@ -198,14 +199,52 @@ export interface DesignSaveProps extends Rest {
   label?: string
   variant?: ButtonVariant
   size?: ButtonSize
-  /** What shows once it is saved (AGL-4310). */
+  /** What shows once it is saved on this device (AGL-4310). */
   savedText?: string
+  /** What shows once it is saved to the shopper's account (AGL-4346). */
+  accountSavedText?: string
+  /** The page the shopper signs in on: picked, or its address. With neither, sign-in is not offered. */
+  screenId?: string
+  href?: string
+  /** The words that offer it, and the words on its button. */
+  signInText?: string
+  signInLabel?: string
 }
 
-/** Save Design (AGL-4288): keeps the design in My designs on this browser. */
+/**
+ * The offer to sign in under Save (AGL-4346), on a page a shopper who is not
+ * signed in sees. The unfinished design is kept before they leave for it.
+ */
+function SignInOffer(props: { href: string; text?: string; label?: string; canvas: boolean; onLeave(): Promise<void> }) {
+  const { href, text, label, canvas, onLeave } = props
+  return (
+    <Typography variant="caption" color="text.secondary" component="p">
+      {text || 'Sign in to keep your designs on every device.'}{' '}
+      <Button
+        size="small"
+        variant="text"
+        href={canvas ? undefined : href}
+        onClick={async (event) => {
+          if (canvas || event.metaKey || event.ctrlKey || event.shiftKey) return
+          event.preventDefault()
+          await onLeave().catch(() => undefined)
+          globalThis.location.assign(href)
+        }}
+      >
+        {label || 'Sign in'}
+      </Button>
+    </Typography>
+  )
+}
+
+/**
+ * Save Design (AGL-4288): keeps the design in My designs, in the shopper's
+ * account when they are signed in to the site and on this browser when not.
+ */
 export const DesignSave = forwardRef<HTMLDivElement, DesignSaveProps>((props, ref) => {
-  const { label, variant = 'outlined', size = 'medium', savedText, ...rest } = props
+  const { label, variant = 'outlined', size = 'medium', savedText, accountSavedText, screenId, href, signInText, signInLabel, ...rest } = props
   const studio = useStudio()
+  const signIn = useLinkTarget(screenId, href)
   const [error, setError] = useState<string | null>(null)
   const rootRef = useCommandRef(ref, studioCommandHandlers(studio))
   return (
@@ -226,8 +265,19 @@ export const DesignSave = forwardRef<HTMLDivElement, DesignSaveProps>((props, re
         </Box>
         {studio?.savedAt && !error && (
           <Typography variant="caption" color="text.secondary">
-            {savedText || 'Saved. Find it under My designs on this device.'}
+            {studio.signedIn
+              ? accountSavedText || 'Saved to your account. Find it under My designs.'
+              : savedText || 'Saved. Find it under My designs on this device.'}
           </Typography>
+        )}
+        {signIn.href && studio && !studio.signedIn && (
+          <SignInOffer
+            href={signIn.href}
+            text={signInText}
+            label={signInLabel}
+            canvas={studio.sample || !!signIn.suppressNavigation}
+            onLeave={studio.keepNow}
+          />
         )}
         {error && <Alert severity="error">{error}</Alert>}
       </Stack>
@@ -237,8 +287,8 @@ export const DesignSave = forwardRef<HTMLDivElement, DesignSaveProps>((props, re
 DesignSave.displayName = 'AglynDesignSave'
 
 /**
- * My Designs (AGL-4288): the designs this browser saved on the site, for the
- * product in front. Opening one puts it back in the studio; one an order
+ * My Designs (AGL-4288): the designs the shopper saved on the site, in their
+ * account or on this browser, for the product in front. Opening one puts it back in the studio; one an order
  * already holds opens as a copy.
  */
 export interface MyDesignsProps extends Rest {
@@ -246,47 +296,119 @@ export interface MyDesignsProps extends Rest {
   heading?: string
   /** The words on each design's button. */
   openLabel?: string
+  /** The shopper may name each design (AGL-4345). On unless turned off. */
+  allowRename?: boolean
+  /** The words on the button that names one. */
+  renameLabel?: string
+}
+
+/** A design's name being changed, in place of its row. */
+function RenameDesign(props: { name: string; onDone(name: string | null): Promise<string | null> }) {
+  const { name, onDone } = props
+  const [value, setValue] = useState(name)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  return (
+    <Stack
+      component="form"
+      spacing={1}
+      sx={{ width: '100%', py: 1 }}
+      onSubmit={async (event) => {
+        event.preventDefault()
+        setBusy(true)
+        setError(await onDone(value))
+        setBusy(false)
+      }}
+    >
+      <TextField
+        size="small"
+        label="Design name"
+        value={value}
+        autoFocus
+        fullWidth
+        onChange={(event) => setValue(event.target.value)}
+        onFocus={(event) => event.target.select()}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') void onDone(null)
+        }}
+        slotProps={{ htmlInput: { maxLength: 80 } }}
+        error={!!error}
+        helperText={error}
+      />
+      <Stack direction="row" spacing={1}>
+        <Button type="submit" size="small" variant="contained" disabled={busy}>
+          Save name
+        </Button>
+        <Button size="small" onClick={() => void onDone(null)}>
+          Cancel
+        </Button>
+      </Stack>
+    </Stack>
+  )
 }
 
 export const MyDesigns = forwardRef<HTMLDivElement, MyDesignsProps>((props, ref) => {
-  const { heading, openLabel, ...rest } = props
+  const { heading, openLabel, allowRename = true, renameLabel, ...rest } = props
   const studio = useStudio()
   const storage = studio?.storage
   const productId = studio?.product?.productId
-  const savedAt = studio?.savedAt
+  const version = studio?.designsVersion
+  const [renaming, setRenaming] = useState<string | null>(null)
   const [records, setRecords] = useState<PluginRecordView[]>([])
   useEffect(() => {
     if (!storage || studio?.sample) return undefined
     let live = true
     void storage.mine(DESIGNS_COLLECTION).then((answer) => {
       if (!live || 'error' in answer) return
-      setRecords(answer.value.filter((record) => !productId || record.data['productId'] === productId))
+      // A record with no line was only ever given a file: it was not saved.
+      setRecords(answer.value.filter((record) => record.line && (!productId || record.data['productId'] === productId)))
     })
     return () => {
       live = false
     }
-  }, [storage, productId, savedAt, studio?.sample])
+  }, [storage, productId, version, studio?.sample])
   if (studio && !studio.sample && !records.length) return null
   return (
     <Box ref={ref} {...rest}>
       <Typography variant="subtitle2">{heading || 'My designs'}</Typography>
       <List dense>
-        {(studio?.sample ? [] : records).map((record) => (
-          <ListItem
-            key={record.id}
-            disablePadding
-            secondaryAction={
-              <Button size="small" variant={record.id === studio?.recordId ? 'contained' : 'text'} onClick={() => studio?.open(record)}>
-                {record.id === studio?.recordId ? 'Editing' : openLabel || 'Open'}
-              </Button>
-            }
-          >
-            <ListItemText
-              primary={(record.data['title'] as string) || record.line?.title || 'My design'}
-              secondary={`${record.locked ? 'Ordered · opens as a copy · ' : ''}${new Date(record.updatedAtMs).toLocaleDateString()}`}
-            />
-          </ListItem>
-        ))}
+        {(studio?.sample ? [] : records).map((record) => {
+          const name = (record.data['title'] as string) || record.line?.title || 'My design'
+          if (renaming === record.id) {
+            return (
+              <ListItem key={record.id} disablePadding>
+                <RenameDesign
+                  name={name}
+                  onDone={async (next) => {
+                    const problem = next === null || !studio ? null : await studio.rename(record, next)
+                    if (!problem) setRenaming(null)
+                    return problem
+                  }}
+                />
+              </ListItem>
+            )
+          }
+          return (
+            // A row that wraps: a long name never sits under its buttons on a phone.
+            <ListItem key={record.id} disablePadding sx={{ flexWrap: 'wrap', columnGap: 1 }}>
+              <ListItemText
+                sx={{ flex: '1 1 10rem', minWidth: 0, overflowWrap: 'anywhere' }}
+                primary={name}
+                secondary={`${record.locked ? 'Ordered · opens as a copy · ' : ''}${new Date(record.updatedAtMs).toLocaleDateString()}`}
+              />
+              <Stack direction="row" spacing={1}>
+                {allowRename && !record.locked && (
+                  <Button size="small" variant="text" aria-label={`${renameLabel || 'Rename'} ${name}`} onClick={() => setRenaming(record.id)}>
+                    {renameLabel || 'Rename'}
+                  </Button>
+                )}
+                <Button size="small" variant={record.id === studio?.recordId ? 'contained' : 'text'} onClick={() => studio?.open(record)}>
+                  {record.id === studio?.recordId ? 'Editing' : openLabel || 'Open'}
+                </Button>
+              </Stack>
+            </ListItem>
+          )
+        })}
         {(!studio || studio.sample) && (
           <ListItem disablePadding>
             <ListItemText primary="Team jersey" secondary="Saved designs show here" />

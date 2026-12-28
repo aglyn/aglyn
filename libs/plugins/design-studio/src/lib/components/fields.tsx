@@ -23,22 +23,74 @@ import MenuItem from '@mui/material/MenuItem'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
-import { forwardRef, useRef, useState } from 'react'
+import { forwardRef, useRef, useState, type ChangeEvent } from 'react'
+import { mdiPlus } from '../constants/icons'
 import { liveZones } from '../model/design'
 import { fontLabel, type DesignPalette, type DesignZone } from '../model/template'
 import { showsSample, useStudio } from './studio-context'
 
-function Swatches(props: { palette: DesignPalette | undefined; value: string | undefined; label: string; onPick(hex: string): void }) {
+/** `dragging`: a value from the color picker, which sends one for every move. */
+type PickColor = (hex: string, options?: { dragging?: boolean }) => void
+
+/**
+ * The swatch after the palette's own that opens the color picker (AGL-4345):
+ * a plus until the shopper picks a color of their own, then that color.
+ */
+function AnyColorSwatch(props: { palette: DesignPalette; value: string | undefined; label: string; onPick: PickColor }) {
   const { palette, value, label, onPick } = props
+  const own = !!value && !palette.colors.some((color) => color.hex === value)
+  return (
+    <Box
+      component="label"
+      title={own ? `Your own color, ${value}` : 'Any other color'}
+      sx={{
+        position: 'relative',
+        display: 'grid',
+        placeItems: 'center',
+        boxSizing: 'border-box',
+        width: 32,
+        height: 32,
+        borderRadius: '50%',
+        border: 2,
+        borderStyle: own ? 'solid' : 'dashed',
+        borderColor: own ? 'primary.main' : 'text.secondary',
+        outline: own ? '2px solid' : 'none',
+        outlineColor: 'primary.main',
+        outlineOffset: 2,
+        bgcolor: own ? value : 'transparent',
+        color: 'text.secondary',
+        cursor: 'pointer',
+        '&:focus-within': { outline: '2px solid', outlineColor: 'primary.main' },
+      }}
+    >
+      {!own && (
+        <Box component="svg" viewBox="0 0 24 24" aria-hidden sx={{ width: 18, height: 18 }}>
+          <path d={mdiPlus.path} fill="currentColor" />
+        </Box>
+      )}
+      <Box
+        component="input"
+        type="color"
+        aria-label={`${label}: any other color`}
+        value={value ?? '#000000'}
+        onChange={(event: ChangeEvent<HTMLInputElement>) => onPick(event.target.value, { dragging: true })}
+        sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer' }}
+      />
+    </Box>
+  )
+}
+
+function Swatches(props: { palette: DesignPalette | undefined; anyColor?: boolean; value: string | undefined; label: string; onPick: PickColor }) {
+  const { palette, anyColor, value, label, onPick } = props
   if (!palette) {
     return (
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         <Typography variant="body2">{label}</Typography>
-        <input type="color" aria-label={label} value={value ?? '#000000'} onChange={(event) => onPick(event.target.value)} />
+        <input type="color" aria-label={label} value={value ?? '#000000'} onChange={(event) => onPick(event.target.value, { dragging: true })} />
       </Stack>
     )
   }
-  return (
+  const swatches = (
     <Box role="radiogroup" aria-label={label} sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
       {palette.colors.map((color) => {
         const picked = value === color.hex
@@ -68,6 +120,13 @@ function Swatches(props: { palette: DesignPalette | undefined; value: string | u
           />
         )
       })}
+    </Box>
+  )
+  if (!anyColor) return swatches
+  return (
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+      {swatches}
+      <AnyColorSwatch palette={palette} value={value} label={label} onPick={onPick} />
     </Box>
   )
 }
@@ -105,11 +164,11 @@ function TextZoneField(props: { zone: DesignZone }) {
           ))}
         </TextField>
       )}
-      <Swatches palette={palette} value={value.color ?? zone.defaultColor} label={`${zone.label} color`} onPick={(hex) => studio.setZoneValue(zone.id, { color: hex })} />
+      <Swatches palette={palette} anyColor={zone.anyColor} value={value.color ?? zone.defaultColor} label={`${zone.label} color`} onPick={(hex, options) => studio.setZoneValue(zone.id, { color: hex }, options)} />
       {zone.outline && (
         <>
           <Typography variant="body2">Outline</Typography>
-          <Swatches palette={palette} value={value.outline ?? zone.defaultOutline} label={`${zone.label} outline`} onPick={(hex) => studio.setZoneValue(zone.id, { outline: hex })} />
+          <Swatches palette={palette} anyColor={zone.anyColor} value={value.outline ?? zone.defaultOutline} label={`${zone.label} outline`} onPick={(hex, options) => studio.setZoneValue(zone.id, { outline: hex }, options)} />
         </>
       )}
     </Stack>
@@ -127,7 +186,7 @@ function ColorZoneField(props: { zone: DesignZone }) {
         {zone.label}
         {zone.required ? ' *' : ''}
       </Typography>
-      <Swatches palette={palette} value={studio.design.values[zone.id]?.color} label={zone.label} onPick={(hex) => studio.setZoneValue(zone.id, { color: hex })} />
+      <Swatches palette={palette} anyColor={zone.anyColor} value={studio.design.values[zone.id]?.color} label={zone.label} onPick={(hex, options) => studio.setZoneValue(zone.id, { color: hex }, options)} />
     </Stack>
   )
 }

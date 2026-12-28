@@ -159,7 +159,7 @@ export function cleanDesign(value: unknown, template: DesignTemplateData): Desig
 }
 
 function paletteHas(template: DesignTemplateData, zone: DesignZone, hex: string): boolean {
-  if (!zone.paletteId) return true
+  if (!zone.paletteId || zone.anyColor) return true
   const palette = template.palettes.find((entry) => entry.id === zone.paletteId)
   return !palette || palette.colors.some((color) => color.hex === hex.toLowerCase())
 }
@@ -254,6 +254,66 @@ export function designSummary(template: DesignTemplateData, design: DesignData):
     }
   }
   return lines.slice(0, 12)
+}
+
+/**
+ * What a design is called until the shopper names it (AGL-4345): the parts
+ * the template lists, else its own name with the first words and number the
+ * shopper put on it (`Team jersey · RILEY #23`). A number reads as part of
+ * the words before it.
+ */
+export function designName(template: DesignTemplateData, design: DesignData): string {
+  const zones = liveZones(template, design.choices).filter((zone) => !zone.mirrorOf)
+  const written = (zone: DesignZone | undefined): string => {
+    const value = zone ? design.values[zone.id] : undefined
+    if (!zone || !filled(zone, value) || !value) return ''
+    if (zone.kind === 'number') return `#${value.text}`
+    if (zone.kind === 'text') return (zone.capitals ? value.text?.toUpperCase() : value.text) ?? ''
+    return zone.kind === 'color' ? colorName(template, zone, value.color as string) : ''
+  }
+  const parts: Array<{ words: string; kind: 'text' | 'number' | 'other' }> = []
+  const addZone = (zone: DesignZone | undefined) =>
+    parts.push({ words: written(zone), kind: zone?.kind === 'text' || zone?.kind === 'number' ? zone.kind : 'other' })
+  if (template.savedName?.length) {
+    for (const part of template.savedName) {
+      if ('zoneId' in part) addZone(zones.find((zone) => zone.id === part.zoneId))
+      else {
+        const chosen = design.choices[part.choice]
+        parts.push({ words: Array.isArray(chosen) ? chosen.join(', ') : ((chosen as string | undefined) ?? ''), kind: 'other' })
+      }
+    }
+  } else {
+    parts.push({ words: template.name, kind: 'other' })
+    addZone(zones.find((zone) => zone.kind === 'text' && written(zone)))
+    addZone(zones.find((zone) => zone.kind === 'number' && written(zone)))
+  }
+  const shown = parts.filter((part) => part.words)
+  const name = shown.reduce(
+    (line, part, at) => `${line}${at === 0 ? '' : part.kind === 'number' && shown[at - 1].kind === 'text' ? ' ' : ' · '}${part.words}`,
+    '',
+  )
+  return name.slice(0, 80).trim() || template.name || 'Custom design'
+}
+
+const sorted = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map(sorted)
+    : value && typeof value === 'object'
+      ? Object.fromEntries(
+          Object.entries(value as Record<string, unknown>)
+            .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+            .map(([key, entry]) => [key, sorted(entry)]),
+        )
+      : value
+
+/**
+ * What a design is, as one string (AGL-4344): two designs with the same key
+ * print the same. Its name and how its letters were measured are left out,
+ * and the order its parts were stored in does not matter.
+ */
+export function designKey(design: DesignData): string {
+  const { templateId, productId, choices, values, logoRights } = design
+  return JSON.stringify(sorted({ templateId, productId, choices, values, logoRights }))
 }
 
 /** Every file a design uses, once each. */

@@ -40,6 +40,7 @@ import {
   DESIGN_TEMPLATE_LIMITS,
   viewArtworkFileIds,
   type DesignFontSetting,
+  type DesignNamePart,
   type DesignPalette,
   type DesignShowWhen,
   type DesignTemplateData,
@@ -65,6 +66,49 @@ function Icon(props: { path: string }) {
     <svg width={20} height={20} viewBox="0 0 24 24" aria-hidden>
       <path d={props.path} fill="currentColor" />
     </svg>
+  )
+}
+
+/** What a saved design is called: the product's choices and the template's zones, in the order picked. */
+function SavedNameSettings(props: { template: DesignTemplateData; choices: CatalogChoice[]; onChange(parts: DesignNamePart[] | undefined): void }) {
+  const { template, choices, onChange } = props
+  const zones = template.zones.filter((zone) => zone.kind !== 'logo' && zone.kind !== 'image' && !zone.mirrorOf)
+  const picked = template.savedName ?? []
+  // A choice the products no longer have stays listed, so it can be taken off.
+  const names = [...new Set([...choices.map((choice) => choice.name), ...picked.flatMap((part) => ('choice' in part ? [part.choice] : []))])]
+  const parts: DesignNamePart[] = [...names.map((choice) => ({ choice })), ...zones.map((zone) => ({ zoneId: zone.id }))]
+  const keyOf = (part: DesignNamePart) => ('choice' in part ? `choice:${part.choice}` : `zone:${part.zoneId}`)
+  const labelOf = (part: DesignNamePart) => ('choice' in part ? part.choice : zones.find((zone) => zone.id === part.zoneId)?.label ?? 'Zone')
+  const example = picked
+    .map((part) => {
+      const zone = 'zoneId' in part ? zones.find((entry) => entry.id === part.zoneId) : undefined
+      if (zone?.kind === 'number') return `#${zone.placeholder || '24'}`
+      if (zone?.kind === 'text') return zone.placeholder || 'RILEY'
+      if ('choice' in part) return choices.find((choice) => choice.name === part.choice)?.values[0] ?? part.choice
+      return labelOf(part)
+    })
+    .join(' · ')
+    .replace(/ · #/g, ' #')
+  return (
+    <Autocomplete
+      multiple
+      size="small"
+      options={parts}
+      value={picked}
+      getOptionLabel={labelOf}
+      getOptionKey={keyOf}
+      isOptionEqualToValue={(a, b) => keyOf(a) === keyOf(b)}
+      groupBy={(part) => ('choice' in part ? 'The shopper’s choices' : 'What they design')}
+      onChange={(_, next) => onChange(next.length ? next.slice(0, DESIGN_TEMPLATE_LIMITS.nameParts) : undefined)}
+      renderInput={(params) => (
+        <TextField
+          {...params}
+          label="Name saved designs by"
+          helperText={example ? `Such as “${example}”. Shoppers can rename a design.` : 'Empty, it is the template’s name with the first words and number. Shoppers can rename a design.'}
+        />
+      )}
+      sx={{ maxWidth: 560 }}
+    />
   )
 }
 
@@ -237,7 +281,7 @@ function ZoneFields(props: {
           size="small"
           label="Colors to pick from"
           value={zone.paletteId ?? ''}
-          onChange={(event) => set({ paletteId: event.target.value || undefined })}
+          onChange={(event) => set({ paletteId: event.target.value || undefined, ...(event.target.value ? {} : { anyColor: undefined }) })}
         >
           <MenuItem value="">Any color</MenuItem>
           {palettes.map((palette) => (
@@ -246,6 +290,12 @@ function ZoneFields(props: {
             </MenuItem>
           ))}
         </TextField>
+      )}
+      {zone.paletteId && zone.kind !== 'logo' && zone.kind !== 'image' && (
+        <FormControlLabel
+          control={<Switch checked={!!zone.anyColor} onChange={(event) => set({ anyColor: event.target.checked || undefined })} />}
+          label="Shoppers may also pick any other color"
+        />
       )}
       {(zone.kind === 'text' || zone.kind === 'number') && (
         <Stack direction="row" spacing={1}>
@@ -814,7 +864,7 @@ export function TemplateEditor(props: TemplateEditorProps) {
                     update({
                       ...template,
                       palettes: template.palettes.filter((entry) => entry.id !== palette.id),
-                      zones: template.zones.map((entry) => (entry.paletteId === palette.id ? { ...entry, paletteId: undefined } : entry)),
+                      zones: template.zones.map((entry) => (entry.paletteId === palette.id ? { ...entry, paletteId: undefined, anyColor: undefined } : entry)),
                     })
                   }
                 />
@@ -847,6 +897,8 @@ export function TemplateEditor(props: TemplateEditorProps) {
             slotProps={{ htmlInput: { min: 50, max: 100, step: 1 } }}
             sx={{ maxWidth: 360 }}
           />
+          <Divider />
+          <SavedNameSettings template={template} choices={choices} onChange={(savedName) => update({ ...template, savedName })} />
           <Divider />
           <FontSettings fonts={template.fonts ?? []} onChange={(fonts) => update({ ...template, fonts })} />
           <Divider />
