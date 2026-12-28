@@ -45,8 +45,12 @@ import { useOrgScope, useOrgSlug } from '../hooks/use-org-scope'
  *
  * Its one button goes to Billing with the plan preselected. It never starts
  * a checkout: buying is a decision the owner makes on that page.
+ *
+ * `shownBelow` is Billing saying it already prices this proposal under the
+ * card (AGL-4343). The button would link to the page the reader is on and do
+ * nothing, so it is left out and the text points down instead.
  */
-export function OrgUpgradeProposalCard() {
+export function OrgUpgradeProposalCard({ shownBelow = false }: { shownBelow?: boolean }) {
   const { org, ready } = useCurrentOrg()
   const { can, loaded } = useOrgPermissions()
   const { currentOrg } = useOrgScope()
@@ -66,18 +70,22 @@ export function OrgUpgradeProposalCard() {
         productName: branding.productName,
       })}
       help={docsHelp('billing', { anchor: '#upgrade-proposal' })}
-      HeaderProps={{
-        action: (
-          <Button
-            size="small"
-            variant="contained"
-            component={AppLink}
-            href={destination}
-          >
-            {'Review the plan'}
-          </Button>
-        ),
-      }}
+      HeaderProps={
+        shownBelow
+          ? undefined
+          : {
+              action: (
+                <Button
+                  size="small"
+                  variant="contained"
+                  component={AppLink}
+                  href={destination}
+                >
+                  {'Review the plan'}
+                </Button>
+              ),
+            }
+      }
       contentGutterX
       contentGutterY
       sx={{ mb: 2 }}
@@ -89,8 +97,9 @@ export function OrgUpgradeProposalCard() {
       ) : null}
       <Typography variant="body2" color="text.secondary">
         {(proposal.forSubscriber
-          ? 'When you are ready, switch to it from Billing, where the '
-          : 'When you are ready, start the subscription from Billing, where the ') +
+          ? 'When you are ready, switch to it '
+          : 'When you are ready, start the subscription ') +
+          (shownBelow ? 'below, where the ' : 'from Billing, where the ') +
           (bundled ? 'whole bundle is' : 'plan is') +
           ' already selected. Nothing changes until you do.'}
       </Typography>

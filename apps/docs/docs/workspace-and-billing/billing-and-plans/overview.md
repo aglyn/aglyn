@@ -192,15 +192,15 @@ When the Aglyn team proposes a plan for your workspace, the owner gets an email,
 everyone who manages billing sees a card on the workspace's home and at the top of the
 Billing page: **"*Workspace*'s Aglyn team proposed the *Plan* plan"**. A proposal can
 include add-ons (such as Site Care or Aglyn AI), monthly or yearly billing, and a
-promotion code, and the card names them. **Review the plan** opens Billing with all of
-it selected. Nothing is charged until you start the subscription yourself. The card
+promotion code, and the card names them. On the home, **Review the plan** opens Billing
+with all of it selected. On Billing the plan is already priced under the card. Nothing is charged until you start the subscription yourself. The card
 goes away once a subscription is live, or when the team withdraws the proposal. Other
 members never see it.
 
 If your workspace already subscribes, the team can propose a **change** instead: another
 plan, or yearly instead of monthly billing, usually with a promotion code for it. The card
-stays until your subscription is on the proposed plan and billing, and **Review the plan**
-opens Billing with the change selected. See [Changing plans with a promotion
+stays until your subscription is on the proposed plan and billing, and on the home **Review
+the plan** opens Billing with the change selected. See [Changing plans with a promotion
 code](#switch-with-a-code).
 
 If the team built your site and handed the workspace to you, the plan comes with the

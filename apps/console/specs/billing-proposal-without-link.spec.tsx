@@ -145,7 +145,12 @@ jest.mock('../components/billing/billing-addons-card.component', () => ({
 }))
 jest.mock('../components/billing/billing-storage-overage-card.component', () => nullCard)
 jest.mock('../components/billing/billing-usage-budget-card.component', () => nullCard)
-jest.mock('../components/org-upgrade-proposal-card.component', () => nullCard)
+jest.mock('../components/org-upgrade-proposal-card.component', () => ({
+  __esModule: true,
+  default: (props: { shownBelow?: boolean }) => (
+    <div data-testid="proposal" data-shown-below={String(props.shownBelow)} />
+  ),
+}))
 // The probe: what the page hands the quote is the whole question here. The
 // quote's own handling of `initialCoupon` is driven in
 // `billing-quote-bundle-addons.spec.tsx`.
@@ -184,6 +189,14 @@ describe('AGL-4154 · Billing prices a standing proposal without its link', () =
     expect(quote.dataset.plan).toBe('pro')
     expect(quote.dataset.interval).toBe('year')
     expect(quote.dataset.coupon).toBe('ELITE40')
+    expect(screen.getByTestId('proposal').dataset.shownBelow).toBe('true')
+  })
+
+  it("knows the proposal's own link is already on screen (AGL-4343)", async () => {
+    mockParams = new URLSearchParams('plan=pro&interval=year&coupon=ELITE40')
+    render(<BillingPage />)
+    await screen.findByTestId('quote')
+    expect(screen.getByTestId('proposal').dataset.shownBelow).toBe('true')
   })
 
   it('lets a link say what the visitor came to buy', async () => {
@@ -193,6 +206,8 @@ describe('AGL-4154 · Billing prices a standing proposal without its link', () =
     expect(quote.dataset.plan).toBe('starter')
     expect(quote.dataset.interval).toBe('month')
     expect(quote.dataset.coupon).toBe('')
+    // The proposal is not what is priced, so its card keeps the way to it.
+    expect(screen.getByTestId('proposal').dataset.shownBelow).toBe('false')
   })
 
   it('prices a proposal staff changed over the link in the email already sent (AGL-4278)', async () => {

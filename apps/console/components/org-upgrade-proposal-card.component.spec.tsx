@@ -67,6 +67,13 @@ describe('OrgUpgradeProposalCard (AGL-3466)', () => {
     ).toBe('/acme/billing?plan=starter')
   })
 
+  it('has no button where the proposal is already priced below it (AGL-4343)', () => {
+    render(<OrgUpgradeProposalCard shownBelow />)
+    expect(screen.getByText("Acme's Aglyn team proposed the Starter plan")).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Review the plan' })).toBeNull()
+    expect(screen.getByText(/start the subscription below/)).toBeTruthy()
+  })
+
   it('shows nothing to a member who cannot manage billing', () => {
     mockCanManageBilling = false
     const { container } = render(<OrgUpgradeProposalCard />)

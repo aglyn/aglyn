@@ -27,6 +27,8 @@ import {
   normalizeUpgradeProposalBundle,
   upgradeProposalDestination,
   upgradeProposalHeadline,
+  upgradeProposalIntent,
+  upgradeProposalIsPriced,
   upgradeProposalSummary,
 } from './upgrade-proposal'
 
@@ -107,6 +109,14 @@ describe('upgrade proposals (AGL-3466)', () => {
     expect(upgradeProposalDestination('acme', proposal as never)).toBe(
       '/acme/billing?plan=starter',
     )
+  })
+
+  it('knows when the bundle on screen is the proposal (AGL-4343)', () => {
+    const offer = { ...proposal, addons: { siteCare: 1 }, interval: 'year' } as never
+    expect(upgradeProposalIsPriced(upgradeProposalIntent(offer), offer)).toBe(true)
+    expect(upgradeProposalIsPriced(upgradeProposalIntent(proposal as never), offer)).toBe(false)
+    expect(upgradeProposalIsPriced(null, offer)).toBe(false)
+    expect(upgradeProposalIsPriced(upgradeProposalIntent(offer), null)).toBe(false)
   })
 
   it('names the workspace and the plan in the headline', () => {
