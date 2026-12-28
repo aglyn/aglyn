@@ -64,6 +64,7 @@ function useProduct(): StorefrontProductView | null {
       quantity: s.quantity,
       imageUrl: (variant?.imageUrl as string | undefined) ?? s.view?.mediaUrls?.[0] ?? null,
       ready: Boolean(s.resolved) && !s.loading,
+      choose: s.chooseByName,
     }
   }, [s])
 }
@@ -83,6 +84,15 @@ function useLineExtensionSource(source: StorefrontLineExtensionSource | null): v
       prepare: async () => (latest.current ? latest.current.prepare() : null),
     })
   }, [register, pluginId])
+  // What it attaches changed: the last add is not what is on the page now.
+  const changed = page?.state.noteExtensionChange
+  const revision = source?.revision
+  const seen = useRef(revision)
+  useEffect(() => {
+    if (seen.current === revision) return
+    seen.current = revision
+    changed?.()
+  }, [changed, revision])
 }
 
 export const STOREFRONT_PRODUCT_SERVICE: StorefrontProductService = {

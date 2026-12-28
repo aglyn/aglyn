@@ -225,6 +225,38 @@ export function builderFromSearch(
   return { selections, picks: CommerceModel.withoutHiddenPicks(groups, picks) }
 }
 
+/**
+ * A product's choices picked by name (AGL-4346), as another plugin's piece
+ * saved them: option name to value, add-on group name to option names. A
+ * value the product no longer has is left out, an add-on group not named is
+ * cleared, and a write-in keeps what the shopper wrote.
+ */
+export function choicesByName(
+  choices: Readonly<Record<string, string | readonly string[]>>,
+  product: Pick<Detail, 'options' | 'modifierGroups'>,
+  current: readonly CommerceModel.ModifierSelection[],
+): { selections: Record<string, string>; picks: CommerceModel.ModifierSelection[] } {
+  const selections: Record<string, string> = {}
+  for (const option of product.options ?? []) {
+    const value = choices[option.name]
+    if (typeof value === 'string' && (option.values ?? []).includes(value)) selections[option.name] = value
+  }
+  const groups = product.modifierGroups ?? []
+  const picks: CommerceModel.ModifierSelection[] = []
+  for (const group of groups) {
+    if (CommerceModel.modifierGroupIsWriteIn(group)) {
+      picks.push(...current.filter((pick) => pick.groupId === group.id))
+      continue
+    }
+    const named = choices[group.name]
+    if (!Array.isArray(named)) continue
+    for (const option of group.options.filter((entry) => named.includes(entry.name)).slice(0, group.max)) {
+      picks.push({ groupId: group.id, optionId: option.id })
+    }
+  }
+  return { selections, picks: CommerceModel.withoutHiddenPicks(groups, picks) }
+}
+
 /** The page's add-ons as {@link productPageAddOns} reads them. */
 export interface ProductPageAddOns {
   /** Every required group answered (a quoted pick answers it). */
