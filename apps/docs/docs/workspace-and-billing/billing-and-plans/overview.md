@@ -697,7 +697,7 @@ organization**, and the plans differ in how much they allow:
 
 **Connected apps** lists every app that was connected to the workspace by signing in
 instead of with an API key, such as an AI assistant. To connect one, add Aglyn in the app,
-sign in when it asks, pick the workspace and choose **View only** or **View and make
+sign in when it asks, pick one or more workspaces and choose **View only** or **View and make
 changes**. Each row shows who connected it, when it was last used and its access, and
 **Disconnect** ends its access at once. A connected app's requests count toward the same
 API requests meter as your keys.

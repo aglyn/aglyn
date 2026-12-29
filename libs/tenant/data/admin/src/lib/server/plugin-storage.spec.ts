@@ -20,6 +20,7 @@ import {
   lockPluginRecord,
   pluginStorageFileResponse,
   readPluginRecordLine,
+  removeAccountPluginRecords,
   type PluginStorageCaller,
   type PluginStorageDeps,
   type PluginStorageUploads,
@@ -314,6 +315,69 @@ describe('plugin storage (AGL-4291)', () => {
       new URL(`https://site.example/api/plugin-storage/file?hostId=h1&record=${id}&file=f1`),
     )
     expect(served.status).toBe(423)
+  })
+})
+
+describe('a signed-in visitor’s records (AGL-4346)', () => {
+  const ana: PluginStorageCaller = { ...visitor, accountId: 'm-ana' }
+  const ben: PluginStorageCaller = { ...visitor, accountId: 'm-ben' }
+  const idOf = (outcome: { body: Record<string, unknown> }) => (outcome.body['record'] as { id: string }).id
+  const idsOf = (outcome: { body: Record<string, unknown> }) => (outcome.body['records'] as Array<{ id: string }>).map((record) => record.id)
+  const mine = { action: 'mine', collection: 'designs' }
+
+  it('belong to the account on every device, with no key, and to nobody else', async () => {
+    const { call } = setup()
+    const made = await call(ana, { action: 'create', collection: 'designs', data: { text: 'RILEY' } })
+    const id = idOf(made)
+    expect(made.body['key']).toBeUndefined()
+    expect(idsOf(await call(ana, mine))).toEqual([id])
+    await expect(call(ana, { action: 'update', recordId: id, data: { text: 'MAX' } })).resolves.toMatchObject({ status: 200 })
+    expect(idsOf(await call(ben, mine))).toEqual([])
+    for (const stranger of [ben, visitor]) {
+      await expect(call(stranger, { action: 'get', recordId: id })).resolves.toMatchObject({ status: 404 })
+      await expect(call(stranger, { action: 'update', recordId: id, data: {} })).resolves.toMatchObject({ status: 404, body: { code: 'missing' } })
+      await expect(call(stranger, { action: 'delete', recordId: id })).resolves.toMatchObject({ status: 404 })
+    }
+    expect(JSON.stringify(made.body)).not.toContain('m-ana')
+  })
+
+  it('take in what this browser made before, whose key opens nothing from then on', async () => {
+    const { call } = setup()
+    const made = await call(visitor, { action: 'create', collection: 'designs' })
+    const handles = [{ id: idOf(made), key: made.body['key'] }]
+    await expect(call(visitor, { action: 'claim', handles })).resolves.toMatchObject({ status: 401, body: { code: 'signed-out' } })
+    expect((await call(ana, { ...mine, handles })).body).toMatchObject({ account: true, unclaimed: 1, missing: [] })
+    expect((await call(ana, { action: 'claim', handles })).body).toEqual({ claimed: [handles[0].id] })
+    expect(idsOf(await call(ana, mine))).toEqual([handles[0].id])
+    // The next person at this computer, still holding the key.
+    expect((await call(visitor, { ...mine, handles })).body).toMatchObject({ records: [], missing: [handles[0].id] })
+    expect((await call(ben, { action: 'claim', handles })).body).toEqual({ claimed: [] })
+  })
+
+  it('never take a record whose key is wrong, or a staff record', async () => {
+    const { call } = setup()
+    const made = await call(visitor, { action: 'create', collection: 'designs' })
+    const template = await call(member, { action: 'create', collection: 'designs', published: true })
+    const wrong = `key_${'x'.repeat(40)}`
+    const handles = [
+      { id: idOf(made), key: wrong },
+      { id: idOf(template), key: wrong },
+    ]
+    expect((await call(ana, { action: 'claim', handles })).body).toEqual({ claimed: [] })
+  })
+
+  it('go with the account, but for one an order holds', async () => {
+    const { call, deps, docs, removed } = setup()
+    const kept = idOf(await call(ana, { action: 'create', collection: 'designs' }))
+    const gone = idOf(await call(ana, { action: 'create', collection: 'designs' }))
+    const other = idOf(await call(ben, { action: 'create', collection: 'designs' }))
+    await lockPluginRecord(deps, { hostId: 'h1', pluginId: PLUGIN, recordId: kept, checkoutId: 'cs_1' })
+    await expect(removeAccountPluginRecords(deps, { hostId: 'h1', accountId: 'm-ana' })).resolves.toBe(1)
+    const at = (id: string) => docs.get(`hosts/h1/pluginRecords/${id}`)
+    expect(at(gone)).toBeUndefined()
+    expect(at(kept)).toMatchObject({ accountId: '' })
+    expect(at(other)).toMatchObject({ accountId: 'm-ben' })
+    expect(removed).toEqual([`all:plugin-acme_design-studio/${gone}`])
   })
 })
 

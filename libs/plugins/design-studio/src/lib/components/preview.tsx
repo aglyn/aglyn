@@ -16,8 +16,9 @@
  */
 
 import Box from '@mui/material/Box'
+import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
-import { createContext, forwardRef, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, forwardRef, useContext, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react'
 import { liveZones, zoneLettering, zoneValue, type DesignData } from '../model/design'
 import { layoutLetters, printedText, restoreLayout } from '../model/lettering'
 import { cssFont, loadFonts, measureLetters, useMeasure } from './measure'
@@ -357,6 +358,11 @@ export interface DesignSideProps {
    * always shows.
    */
   followViews?: boolean
+  /**
+   * While every side shows, clicking this one opens it alone (AGL-4345), as
+   * its button on the View Switcher does.
+   */
+  clickToOpen?: boolean
   children?: ReactNode
   [key: string]: any // eslint-disable-line @typescript-eslint/no-explicit-any
 }
@@ -369,17 +375,48 @@ export interface DesignSideProps {
  * is picked.
  */
 export const DesignSide = forwardRef<HTMLDivElement, DesignSideProps>((props, ref) => {
-  const { viewName, followViews = true, children, ...rest } = props
+  const { viewName, followViews = true, clickToOpen = false, children, ...rest } = props
   const studio = useStudio()
   const wanted = typeof viewName === 'string' ? viewName.trim().toLowerCase() : ''
   const view = wanted ? studio?.views.find((entry) => entry.name.trim().toLowerCase() === wanted) ?? null : null
   const ready = !!studio?.template && !!studio?.design
   const hidden =
     !!studio && ready && !!wanted && (!view || (followViews && !studio.showingAll && studio.view?.id !== view.id))
+  // Never on the canvas, where a click picks the element.
+  const opens = clickToOpen && followViews && !!studio && !studio.sample && studio.showingAll && !!view && studio.views.length > 1
   return (
     <SideContext.Provider value={wanted ? viewName ?? null : null}>
-      <Box ref={ref} {...rest} sx={[...(Array.isArray(rest['sx']) ? rest['sx'] : [rest['sx']]), hidden ? { display: 'none' } : {}]}>
+      <Box
+        ref={ref}
+        {...rest}
+        {...(opens
+          ? {
+              onClick: (event: MouseEvent<HTMLElement>) => {
+                rest['onClick']?.(event)
+                // A link or a button laid out in the side still does its own job.
+                const pressed = (event.target as HTMLElement).closest('a, button, input, select, textarea, label')
+                if (!pressed || !event.currentTarget.contains(pressed)) studio.setView(view.id)
+              },
+            }
+          : {})}
+        sx={[
+          ...(Array.isArray(rest['sx']) ? rest['sx'] : [rest['sx']]),
+          hidden ? { display: 'none' } : {},
+          opens ? { position: 'relative', cursor: 'pointer' } : {},
+        ]}
+      >
         {children}
+        {/* The same thing from a keyboard: out of sight until it is reached. */}
+        {opens && (
+          <Button
+            size="small"
+            variant="contained"
+            onClick={() => studio.setView(view.id)}
+            sx={{ position: 'absolute', top: 8, left: 8, zIndex: 1, '&:not(:focus-visible)': { opacity: 0, pointerEvents: 'none' } }}
+          >
+            {`Open ${view.name}`}
+          </Button>
+        )}
       </Box>
     </SideContext.Provider>
   )

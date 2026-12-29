@@ -54,6 +54,15 @@ export const MCP_SERVER_TITLE = PLATFORM_BRAND_NAME
  */
 export const MCP_SERVER_DESCRIPTION = `Work in your ${PLATFORM_BRAND_NAME} workspace: sites, content, contacts and CRM, orders, forms, bookings and media.`
 
+/**
+ * What `initialize` tells the model about the server (AGL-4347). The one
+ * thing no single tool's description can say: a connection may cover several
+ * workspaces, and each call names its own.
+ */
+export const MCP_SERVER_INSTRUCTIONS =
+  'A connection can cover one workspace or several. Call listWorkspaces first. When it lists more than one, ' +
+  'pass `workspace` on every other call, and make sure which workspace the person means before you change anything.'
+
 /** The protocol revision this server implements. */
 export const MCP_PROTOCOL_VERSION = '2025-06-18'
 
@@ -159,6 +168,7 @@ export async function handleMcpMessage(
         // have a client call it and be refused for a reason it cannot act on.
         capabilities: { tools: {} },
         serverInfo: { name: deps.serverName, version: deps.serverVersion },
+        instructions: MCP_SERVER_INSTRUCTIONS,
       })
 
     case 'notifications/initialized':

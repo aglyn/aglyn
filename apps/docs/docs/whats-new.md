@@ -10,7 +10,13 @@ description: The features Aglyn shipped most recently, grouped by area with link
 The features Aglyn shipped most recently, grouped by area. Each links into its section
 for the how-to.
 
-## November 2026 — lower platform fees (newest)
+## December 2026 — one connection, several workspaces (newest)
+
+- **[Claude and other assistants can work in several workspaces](marketing-and-automation/workflows-and-actions/claude.md#several-workspaces)**
+  from one sign-in. Tick each workspace when you connect, then say which one you mean
+  when you ask. Each workspace still has its own Disconnect, plan and usage.
+
+## November 2026 — lower platform fees
 
 - **[Platform fees](workspace-and-billing/billing-and-plans/overview.md#platform-fees)
   are lower on Starter and Pro.** Starter now takes 1% on physical goods (was 2%) and 3%

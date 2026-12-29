@@ -342,6 +342,11 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     guard: 'platform',
     why: "Design Studio's live preview (AGL-4288). Every image it shows comes from the site's own plugin storage: the template's artwork is read through `storage.readFile` and shown as a `blob:` URL made in the page (after recoloring an SVG), and a shopper's logos use `storage.fileUrl`, which is `pluginRecordFileUrl`'s same-origin `/api/plugin-storage/file?…` path. The `new Image()` src is one of those same URLs, drawn to a canvas for the cart picture. No stored author string is ever used as an image address, so no third-party host is reached.",
   },
+  'libs/plugins/design-studio/src/lib/components/my-designs.tsx': {
+    markers: 1,
+    guard: 'platform',
+    why: "The small picture beside each design in My Designs (AGL-4348). Its only src is `storage.fileUrl(record.id, line.previewFileId)`, which is `pluginRecordFileUrl`'s same-origin `/api/plugin-storage/file?…` path: the record and file ids are only query parameters of that path. A design with no stored picture draws an empty box. No stored author or visitor string is ever used as an image address, so no third-party host is reached.",
+  },
   'libs/plugins/design-studio/src/lib/components/console/order-line.tsx': {
     markers: 1,
     guard: 'off-tenant',

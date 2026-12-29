@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import type { PluginRecordView } from '@aglyn/aglyn'
+import { useLinkTarget } from '@aglyn/aglyn'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -25,10 +25,11 @@ import List from '@mui/material/List'
 import ListItem from '@mui/material/ListItem'
 import ListItemText from '@mui/material/ListItemText'
 import Stack from '@mui/material/Stack'
+import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
-import { forwardRef, useEffect, useState } from 'react'
-import { DESIGNS_COLLECTION } from '../constants/bundle-common'
+import { forwardRef, useState } from 'react'
 import { cleanDesign, designSummary, liveZones } from '../model/design'
+import { LeaveButton } from './leave-button'
 import { showsSample, studioCommandHandlers, studioWaiting, useCommandRef, useStudio } from './studio-context'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -198,14 +199,42 @@ export interface DesignSaveProps extends Rest {
   label?: string
   variant?: ButtonVariant
   size?: ButtonSize
-  /** What shows once it is saved (AGL-4310). */
+  /** What shows once it is saved on this device (AGL-4310). */
   savedText?: string
+  /** What shows once it is saved to the shopper's account (AGL-4346). */
+  accountSavedText?: string
+  /** The page the shopper signs in on: picked, or its address. With neither, sign-in is not offered. */
+  screenId?: string
+  href?: string
+  /** The words that offer it, and the words on its button. */
+  signInText?: string
+  signInLabel?: string
 }
 
-/** Save Design (AGL-4288): keeps the design in My designs on this browser. */
+/**
+ * The offer to sign in under Save (AGL-4346), on a page a shopper who is not
+ * signed in sees. The unfinished design is kept before they leave for it.
+ */
+function SignInOffer(props: { href: string; text?: string; label?: string; canvas: boolean; onLeave(): Promise<void> }) {
+  const { href, text, label, canvas, onLeave } = props
+  return (
+    <Typography variant="caption" color="text.secondary" component="p">
+      {text || 'Sign in to keep your designs on every device.'}{' '}
+      <LeaveButton href={href} canvas={canvas} onLeave={onLeave}>
+        {label || 'Sign in'}
+      </LeaveButton>
+    </Typography>
+  )
+}
+
+/**
+ * Save Design (AGL-4288): keeps the design in My designs, in the shopper's
+ * account when they are signed in to the site and on this browser when not.
+ */
 export const DesignSave = forwardRef<HTMLDivElement, DesignSaveProps>((props, ref) => {
-  const { label, variant = 'outlined', size = 'medium', savedText, ...rest } = props
+  const { label, variant = 'outlined', size = 'medium', savedText, accountSavedText, screenId, href, signInText, signInLabel, ...rest } = props
   const studio = useStudio()
+  const signIn = useLinkTarget(screenId, href)
   const [error, setError] = useState<string | null>(null)
   const rootRef = useCommandRef(ref, studioCommandHandlers(studio))
   return (
@@ -226,8 +255,19 @@ export const DesignSave = forwardRef<HTMLDivElement, DesignSaveProps>((props, re
         </Box>
         {studio?.savedAt && !error && (
           <Typography variant="caption" color="text.secondary">
-            {savedText || 'Saved. Find it under My designs on this device.'}
+            {studio.signedIn
+              ? accountSavedText || 'Saved to your account. Find it under My designs.'
+              : savedText || 'Saved. Find it under My designs on this device.'}
           </Typography>
+        )}
+        {signIn.href && studio && !studio.signedIn && (
+          <SignInOffer
+            href={signIn.href}
+            text={signInText}
+            label={signInLabel}
+            canvas={studio.sample || !!signIn.suppressNavigation}
+            onLeave={studio.keepNow}
+          />
         )}
         {error && <Alert severity="error">{error}</Alert>}
       </Stack>
@@ -235,68 +275,6 @@ export const DesignSave = forwardRef<HTMLDivElement, DesignSaveProps>((props, re
   )
 })
 DesignSave.displayName = 'AglynDesignSave'
-
-/**
- * My Designs (AGL-4288): the designs this browser saved on the site, for the
- * product in front. Opening one puts it back in the studio; one an order
- * already holds opens as a copy.
- */
-export interface MyDesignsProps extends Rest {
-  /** The heading above the list (AGL-4310). */
-  heading?: string
-  /** The words on each design's button. */
-  openLabel?: string
-}
-
-export const MyDesigns = forwardRef<HTMLDivElement, MyDesignsProps>((props, ref) => {
-  const { heading, openLabel, ...rest } = props
-  const studio = useStudio()
-  const storage = studio?.storage
-  const productId = studio?.product?.productId
-  const savedAt = studio?.savedAt
-  const [records, setRecords] = useState<PluginRecordView[]>([])
-  useEffect(() => {
-    if (!storage || studio?.sample) return undefined
-    let live = true
-    void storage.mine(DESIGNS_COLLECTION).then((answer) => {
-      if (!live || 'error' in answer) return
-      setRecords(answer.value.filter((record) => !productId || record.data['productId'] === productId))
-    })
-    return () => {
-      live = false
-    }
-  }, [storage, productId, savedAt, studio?.sample])
-  if (studio && !studio.sample && !records.length) return null
-  return (
-    <Box ref={ref} {...rest}>
-      <Typography variant="subtitle2">{heading || 'My designs'}</Typography>
-      <List dense>
-        {(studio?.sample ? [] : records).map((record) => (
-          <ListItem
-            key={record.id}
-            disablePadding
-            secondaryAction={
-              <Button size="small" variant={record.id === studio?.recordId ? 'contained' : 'text'} onClick={() => studio?.open(record)}>
-                {record.id === studio?.recordId ? 'Editing' : openLabel || 'Open'}
-              </Button>
-            }
-          >
-            <ListItemText
-              primary={(record.data['title'] as string) || record.line?.title || 'My design'}
-              secondary={`${record.locked ? 'Ordered · opens as a copy · ' : ''}${new Date(record.updatedAtMs).toLocaleDateString()}`}
-            />
-          </ListItem>
-        ))}
-        {(!studio || studio.sample) && (
-          <ListItem disablePadding>
-            <ListItemText primary="Team jersey" secondary="Saved designs show here" />
-          </ListItem>
-        )}
-      </List>
-    </Box>
-  )
-})
-MyDesigns.displayName = 'AglynMyDesigns'
 
 export interface DesignUndoProps extends Rest {
   label?: string

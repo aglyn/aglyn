@@ -18,6 +18,8 @@
 import { holdsSiteKey, siteKeyRefusal } from '@aglyn/aglyn/app-utils/host-permissions'
 import type { PluginApiHandler } from '@aglyn/aglyn/server'
 import { firebaseAdmin, isImpersonationSession } from '@aglyn/tenant-data-admin'
+import { removeAccountPluginRecords } from '@aglyn/tenant-data-admin/server/plugin-storage'
+import { defaultPluginStorageDeps } from '@aglyn/tenant-data-admin/server/plugin-storage-deps'
 import { isMemberDocumentId, memberCredentialRef } from './member-credentials'
 
 /**
@@ -38,6 +40,11 @@ import { isMemberDocumentId, memberCredentialRef } from './member-credentials'
  *
  * Removing the profile also ends every session the member holds:
  * `readActiveMemberSession` reads a missing profile as signed out.
+ *
+ * What other plugins keep for the account goes too (AGL-4346): its saved
+ * designs and their files, except one an order holds, which stays with the
+ * order. That runs before the profile goes, so a failure leaves the member
+ * there to remove again.
  *
  * Idempotent. A member already gone answers 200, and a credential document
  * left without its profile is cleared on the way.
@@ -82,6 +89,7 @@ export const membershipAdminRemoveHandler: PluginApiHandler = async (
       return res.status(403).json({ error: siteKeyRefusal('site.edit') })
     }
 
+    await removeAccountPluginRecords(defaultPluginStorageDeps(), { hostId, accountId: memberId })
     const batch = firestore.batch()
     batch.delete(hostRef.collection('siteMembers').doc(memberId))
     batch.delete(memberCredentialRef(hostRef, memberId))

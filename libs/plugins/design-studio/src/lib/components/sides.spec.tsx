@@ -62,15 +62,15 @@ import { DesignViewSwitcher } from './pieces'
 import { DesignPreview, DesignSide } from './preview'
 import { DesignStudio } from './studio'
 
-function setup(previewProps: Record<string, unknown> = {}) {
+function setup(previewProps: Record<string, unknown> = {}, sideProps: Record<string, unknown> = {}) {
   render(
     <DesignStudio>
       <DesignViewSwitcher allLabel="All" />
-      <DesignSide viewName="Front" data-testid="side-front">
+      <DesignSide viewName="Front" data-testid="side-front" {...sideProps}>
         <DesignPreview showEmptyZones {...previewProps} />
         <p>Front</p>
       </DesignSide>
-      <DesignSide viewName="Back" data-testid="side-back">
+      <DesignSide viewName="Back" data-testid="side-back" {...sideProps}>
         <DesignPreview showEmptyZones {...previewProps} />
         <p>Back</p>
       </DesignSide>
@@ -120,5 +120,26 @@ describe('Design Sides and the All button', () => {
     const words = front.querySelector('text')
     expect(words?.textContent).toBe('Chest words')
     expect(words?.getAttribute('opacity')).toBe('0.35')
+  })
+
+  it('clicking a side opens it alone while every side shows, where the store allows it (AGL-4345)', async () => {
+    setup({}, { clickToOpen: true })
+    await screen.findByRole('button', { name: 'All' })
+    fireEvent.click(screen.getByRole('img', { name: 'Team jersey, Back' }))
+    expect(shown('side-front')).toBe(false)
+    expect(shown('side-back')).toBe(true)
+    // One side in front: there is nothing more to open.
+    expect(screen.queryByRole('button', { name: 'Open Back' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'All' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open Front' }))
+    expect(shown('side-front')).toBe(true)
+    expect(shown('side-back')).toBe(false)
+  })
+
+  it('a click on a side does nothing where the store leaves it off', async () => {
+    setup()
+    fireEvent.click(await screen.findByRole('img', { name: 'Team jersey, Back' }))
+    expect(shown('side-front') && shown('side-back')).toBe(true)
   })
 })

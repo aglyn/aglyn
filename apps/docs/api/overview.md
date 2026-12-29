@@ -147,10 +147,15 @@ https://app.aglyn.com/api/mcp
 ```
 
 Any MCP client can connect. Give it an API key as a bearer token, or give it nothing
-and it asks the person to [sign in](authentication.md#apps-that-sign-in) and pick a
-workspace and an access level — no key is copied anywhere. Either way, a tool call
+and it asks the person to [sign in](authentication.md#apps-that-sign-in) and pick one or
+more workspaces and an access level — no key is copied anywhere. Either way, a tool call
 runs through the same pipeline a request does, with the same scopes, rate limit and
 usage meter.
+
+A tool that works in a workspace takes an optional `workspace` argument: the workspace's
+id or slug, from `listWorkspaces`. It is required when the connection covers
+[several workspaces](authentication.md#several-workspaces), and can be left out when it
+covers one.
 
 The transport is Streamable HTTP and the server keeps no session. A client that is
 only given the address finds everything else on its own:
@@ -167,7 +172,7 @@ The tool list is the server's own answer to `tools/list`, generated from the
 
 ## Service endpoints
 
-Three endpoints need no scope; any valid key can call them.
+Four endpoints need no scope; any valid key can call them.
 
 ### `GET /v1`
 
@@ -215,6 +220,25 @@ Called by an app that [signed in](authentication.md#apps-that-sign-in) instead o
 key, `object` is `"connected_app"` and `name` is the name the app registered under; the
 other fields are the same. Its writes appear in activity as *Connected app* followed by
 that name, where a key's appear as *API key* and the key's name.
+
+### `GET /v1/workspaces`
+
+The workspaces this credential covers, by name. An API key always covers one; an app that
+[signed in](authentication.md#several-workspaces) can cover several. Use an `id` or a
+`slug` from here in the `Aglyn-Workspace` header, or in a tool's `workspace` argument.
+The list is never paged.
+
+```json
+{
+  "object": "list",
+  "data": [
+    { "object": "workspace", "id": "org_abc123", "name": "Acme", "slug": "acme" },
+    { "object": "workspace", "id": "org_def456", "name": "Beta Studio", "slug": "beta-studio" }
+  ],
+  "has_more": false,
+  "next_cursor": null
+}
+```
 
 ### `GET /v1/usage`
 

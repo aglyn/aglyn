@@ -7,7 +7,7 @@ description: Work in the user's Aglyn workspace with the Aglyn connector's tools
 
 Aglyn is a website and business platform: sites, content, a CRM, commerce,
 bookings and forms in one workspace. The `aglyn` connector gives you that
-workspace as tools. The person approved a workspace and an access level
+workspace as tools. The person approved one or more workspaces and an access level
 ("View only" or "View and make changes") when they connected, so a refused
 write usually means they chose View only.
 
@@ -24,8 +24,12 @@ describe a tool or a field that is not in the tool list.
 
 ## Start every task the same way
 
-1. Call `getKeyIdentity` once. It tells you which workspace you are in and
-   what you are allowed to do.
+1. Call `listWorkspaces` once. With one workspace, carry on. With several,
+   every other tool needs `workspace` (an id or slug from that list): use the
+   one the person named, ask when it is not clear, and never guess before a
+   write. Ids belong to one workspace, so do not carry a site, page or record
+   id from one to another. Say which workspace you changed.
+   `getKeyIdentity` tells you what you are allowed to do there.
 2. Call `listSites` when the task is about a site. Most writes name the site
    they belong to, and people refer to sites by name or domain, not by id.
 3. Read before you write. Fetch the record you are about to change and tell

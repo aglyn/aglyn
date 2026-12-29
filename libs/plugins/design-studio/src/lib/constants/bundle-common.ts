@@ -31,6 +31,8 @@ export const STORAGE_PLUGIN_ID = BUNDLE_ID
 /** Plugin storage collections. */
 export const TEMPLATES_COLLECTION = 'templates'
 export const DESIGNS_COLLECTION = 'designs'
+/** The one unfinished design kept for each product (AGL-4346). */
+export const DRAFTS_COLLECTION = 'drafts'
 
 /** An element id in the plugin's namespace. */
 export const elementId = (role: string) => `${BUNDLE_ID}.${role}`

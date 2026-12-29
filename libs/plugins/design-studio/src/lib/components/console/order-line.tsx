@@ -106,7 +106,7 @@ async function buildPack(storage: PluginStorage, loaded: Loaded, orderLabel: str
     const blob = await storage.readFile(record.id, file.id)
     if (!blob) continue
     assets[file.id] = await asAsset(blob)
-    studioFiles[file.id] = { id: file.id, name: file.name, contentType: file.contentType, url: URL.createObjectURL(blob) }
+    studioFiles[file.id] = { id: file.id, recordId: record.id, name: file.name, contentType: file.contentType, url: URL.createObjectURL(blob) }
     if (file.name !== 'preview.png') entries.push({ name: `customer-files/${safeFileName(file.name.replace(/\.[^.]+$/, ''))}.${extension(file.contentType)}`, bytes: new Uint8Array(await blob.arrayBuffer()) })
   }
   try {

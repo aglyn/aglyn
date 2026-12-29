@@ -19,7 +19,7 @@ import { PLATFORM_BRAND_NAME } from '@aglyn/aglyn/server'
 import { CONNECTOR_RESOURCE_PATH } from '@aglyn/aglyn/app-utils/connector-discovery'
 import { ApiErrors, apiJson } from '@aglyn/tenant-data-admin'
 import { refuseMalformedWriteBody } from '@aglyn/tenant-data-admin/server/api-v1-kit'
-import type { ApiV1Context } from './api-v1'
+import { type ApiV1Connection, type ApiV1Context, type ApiWorkspace, contextWorkspace } from './api-v1'
 import { buildDocsUrl } from '../constants/docs-links'
 import {
   buildCustomerApiOpenApi,
@@ -103,6 +103,31 @@ export async function serveApiDescription(request: Request): Promise<Response> {
   )
 }
 
+/** `/v1/workspaces`: the workspaces a credential covers (AGL-4347). */
+const isWorkspacesPath = (segments: readonly string[]) => segments.length === 1 && segments[0] === 'workspaces'
+
+/** Paths about the connection itself, answered before any workspace is chosen. */
+export function isWorkspaceFreePath(segments: readonly string[]): boolean {
+  return segments.length === 0 || isWorkspacesPath(segments)
+}
+
+/** Answer a {@link isWorkspaceFreePath} path for a sign-in that covers several workspaces. */
+export async function serveConnectionPath(
+  request: Request,
+  connection: ApiV1Connection,
+  segments: readonly string[],
+): Promise<Response> {
+  const { refusal, headers } = await connection.charge()
+  if (refusal) return refusal
+  if (request.method !== 'GET') return ApiErrors.methodNotAllowed({ headers: { ...headers, Allow: 'GET' } })
+  if (segments.length === 0) return serveApiRoot(headers)
+  const workspaces = await connection.workspaces()
+  return workspaces ? workspaceList(workspaces, headers) : ApiErrors.unavailable(5, headers)
+}
+
+const workspaceList = (data: ApiWorkspace[], headers: Record<string, string>) =>
+  apiJson({ object: 'list', data, has_more: false, next_cursor: null }, { headers })
+
 /**
  * Answer one authenticated `/v1` request: a service path here, everything else
  * by its resource handler.
@@ -121,46 +146,19 @@ export async function serveApiV1(
   // Same document either way.
   if (isApiDescriptionPath(segments)) return serveApiDescription(request)
 
-  // Root + key introspection + usage are service paths. All answer GET only,
+  // Root + key introspection + usage + workspaces are service paths. All answer GET only,
   // and a non-GET on one is a wrong *method*, not an unknown endpoint —
   // `dispatchResource` would 404 it, which reads as "this path doesn't exist"
   // and sends integrators hunting the wrong bug (AGL-900).
   const isServicePath =
     segments.length === 0 ||
-    (segments.length === 1 && (segments[0] === 'me' || segments[0] === 'usage'))
+    (segments.length === 1 && (segments[0] === 'me' || segments[0] === 'usage')) ||
+    isWorkspacesPath(segments)
   if (isServicePath && request.method !== 'GET') {
     return ApiErrors.methodNotAllowed({ headers: { ...headers, Allow: 'GET' } })
   }
-  if (segments.length === 0) {
-    return apiJson(
-      {
-        object: 'api',
-        name: `${PLATFORM_BRAND_NAME} REST API`,
-        version: 'v1',
-        // The operator's OWN docs, not ours (AGL-2186) — this is returned in
-        // the body of THEIR public API's responses.
-        documentation: buildDocsUrl('/api'),
-        // The machine-readable twin (AGL-2733). A client that finds the root
-        // should not have to read prose to discover the description exists.
-        openapi: CUSTOMER_API_OPENAPI_PATH,
-        // The same API as MCP tools (AGL-4225), so a client that found the
-        // REST root learns there is a server an agent can connect to.
-        mcp: CONNECTOR_RESOURCE_PATH,
-        // Only top-level resources belong here. Form submissions are a
-        // sub-resource of sites (`/v1/sites/{id}/form-submissions`) and are
-        // deliberately absent — advertising `forms` 404'd every client that
-        // read this list (AGL-898). Orders and products (AGL-1928) are
-        // site-scoped for the same reason and stay out for the same reason;
-        // `media` earns its place because `/v1/media` — the ORGANIZATION
-        // library — really is a top-level path. A resource a plugin serves at
-        // the top level (AGL-3080) is registered under its first path segment,
-        // so every one the build serves is listed — the data plugin's
-        // `datasets` among them — and none it does not.
-        resources: ['sites', 'media', ...(await pluginApiV1ResourceNames())],
-      },
-      { headers },
-    )
-  }
+  if (segments.length === 0) return serveApiRoot(headers)
+  if (isWorkspacesPath(segments)) return workspaceList([contextWorkspace(context)], headers)
   // `/v1/usage` (AGL-2277) is a SERVICE path, beside `/v1/me` rather than in
   // `dispatchResource`: it is not a collection, has no ids, and takes no
   // scope.
@@ -191,4 +189,36 @@ export async function serveApiV1(
   if (malformed) return malformed
 
   return dispatchResource(request, context, [...segments])
+}
+
+/** `GET /v1`: what this API is and what it serves. The same for every credential. */
+async function serveApiRoot(headers: Record<string, string>): Promise<Response> {
+  return apiJson(
+    {
+      object: 'api',
+      name: `${PLATFORM_BRAND_NAME} REST API`,
+      version: 'v1',
+      // The operator's OWN docs, not ours (AGL-2186) — this is returned in
+      // the body of THEIR public API's responses.
+      documentation: buildDocsUrl('/api'),
+      // The machine-readable twin (AGL-2733). A client that finds the root
+      // should not have to read prose to discover the description exists.
+      openapi: CUSTOMER_API_OPENAPI_PATH,
+      // The same API as MCP tools (AGL-4225), so a client that found the
+      // REST root learns there is a server an agent can connect to.
+      mcp: CONNECTOR_RESOURCE_PATH,
+      // Only top-level resources belong here. Form submissions are a
+      // sub-resource of sites (`/v1/sites/{id}/form-submissions`) and are
+      // deliberately absent — advertising `forms` 404'd every client that
+      // read this list (AGL-898). Orders and products (AGL-1928) are
+      // site-scoped for the same reason and stay out for the same reason;
+      // `media` earns its place because `/v1/media` — the ORGANIZATION
+      // library — really is a top-level path. A resource a plugin serves at
+      // the top level (AGL-3080) is registered under its first path segment,
+      // so every one the build serves is listed — the data plugin's
+      // `datasets` among them — and none it does not.
+      resources: ['sites', 'media', ...(await pluginApiV1ResourceNames())],
+    },
+    { headers },
+  )
 }

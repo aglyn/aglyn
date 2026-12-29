@@ -16,7 +16,7 @@
  */
 
 import { artworkWarning, printDpi, svgArtworkReport } from './artwork'
-import { cleanDesign, designFileIds, designProblems, designSummary, zoneLettering } from './design'
+import { designKey, designName, cleanDesign, designFileIds, designProblems, designSummary, zoneLettering } from './design'
 import { designFonts, viewPrintSvg } from './print-file'
 import { recolorSvg } from './recolor'
 import { crc32, zipStored } from './zip'
@@ -228,6 +228,51 @@ describe('print files (AGL-4288)', () => {
     const svg = viewPrintSvg({ template: kit, design, view: kit.views[0], artwork: null, files: {} })
     expect(svg).toContain('font-family="Race Number" font-weight="400"')
     expect(svg).toContain('fill="#ffffff" stroke="#141414"')
+  })
+
+  it('keeps a color outside the palette only where the zone allows it (AGL-4345)', () => {
+    const kit = (anyColor: boolean) =>
+      cleanDesignTemplate({
+        views: [{ id: 'back', name: 'Back' }],
+        palettes: [{ id: 'p', colors: [{ name: 'White', hex: '#ffffff' }] }],
+        zones: [{ id: 'base', viewId: 'back', kind: 'color', label: 'Base', paletteId: 'p', anyColor }],
+      })
+    const color = (anyColor: boolean) => cleanDesign({ values: { base: { color: '#12AB34' } } }, kit(anyColor)).values['base']?.color
+    expect(color(true)).toBe('#12ab34')
+    expect(color(false)).toBeUndefined()
+    expect(kit(false).zones[0]).not.toHaveProperty('anyColor')
+    // With no palette every color is allowed already, so there is nothing to keep.
+    expect(cleanDesignTemplate({ views: [{ id: 'v', name: 'V' }], zones: [{ id: 'z', viewId: 'v', kind: 'color', anyColor: true }] }).zones[0]).not.toHaveProperty('anyColor')
+  })
+
+  it('names a design by the template’s parts, or by its name and first words (AGL-4345)', () => {
+    const kit = (savedName?: unknown) =>
+      cleanDesignTemplate({
+        name: 'Team jersey',
+        views: [{ id: 'back', name: 'Back' }],
+        zones: [
+          { id: 'name', viewId: 'back', kind: 'text', label: 'Name', capitals: true },
+          { id: 'num', viewId: 'back', kind: 'number', label: 'Number' },
+          { id: 'logo', viewId: 'back', kind: 'logo', label: 'Logo' },
+        ],
+        savedName,
+      })
+    const parts = [{ choice: 'Design' }, { zoneId: 'name' }, { zoneId: 'num' }, { zoneId: 'logo' }, { zoneId: 'gone' }]
+    expect(kit(parts).savedName).toEqual(parts.slice(0, 3))
+    expect(kit([])).not.toHaveProperty('savedName')
+    const named = (template: ReturnType<typeof kit>, values: Record<string, unknown>) =>
+      designName(template, cleanDesign({ choices: { Design: 'Strike Shadow' }, values }, template))
+    const full = { name: { text: 'sampey' }, num: { text: '24' } }
+    expect(named(kit(parts), full)).toBe('Strike Shadow · SAMPEY #24')
+    expect(named(kit(parts), { num: { text: '24' } })).toBe('Strike Shadow · #24')
+    expect(named(kit(), full)).toBe('Team jersey · SAMPEY #24')
+    expect(named(kit(), {})).toBe('Team jersey')
+  })
+
+  it('tells two designs apart by what prints, not by name or order (AGL-4344)', () => {
+    const design = { templateId: 't', productId: 'p', choices: { A: '1', B: '2' }, values: { x: { text: 'ONE' } }, logoRights: false }
+    expect(designKey({ ...design, choices: { B: '2', A: '1' }, title: 'Race day' })).toBe(designKey(design))
+    expect(designKey({ ...design, values: { x: { text: 'TWO' } } })).not.toBe(designKey(design))
   })
 
   it('zips files a zip reader can list', () => {

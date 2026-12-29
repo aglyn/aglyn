@@ -16,6 +16,8 @@
  */
 
 import { resolveHostEnabledPlugins } from '@aglyn/aglyn/plugin-manager/enabled-plugins'
+import { listPluginSiteAccountReaders } from '@aglyn/aglyn/plugin-manager/plugin-site-accounts'
+import { readRequestCookies } from '@aglyn/aglyn/app-utils/request-cookies'
 import { firebaseAdmin } from './firebase-admin'
 import { getHostDocAdmin, getOrgForHost } from './organizations'
 import { defaultPluginStorageIds, type PluginStorageDeps } from './plugin-storage'
@@ -62,6 +64,22 @@ export function devBundlePluginIds(env: Record<string, string | undefined> = pro
     .split(',')
     .map((entry) => entry.split('=')[0]?.trim() ?? '')
     .filter(Boolean)
+}
+
+/**
+ * The site account a visitor is signed in to (AGL-4346), as the plugin that
+ * keeps the site's accounts reads its own session; null for nobody. Asked
+ * only when the request carries a cookie, and answered only by a plugin the
+ * site runs.
+ */
+export async function siteAccountOf(request: Request, hostId: string): Promise<string | null> {
+  const cookies = readRequestCookies(request)
+  if (!hostId || !Object.keys(cookies).length) return null
+  for (const { pluginId, reader } of await listPluginSiteAccountReaders()) {
+    const account = await reader.readAccount({ hostId, cookies })
+    if (account?.accountId && (await sitePluginAllowed(hostId, pluginId))) return account.accountId
+  }
+  return null
 }
 
 /**

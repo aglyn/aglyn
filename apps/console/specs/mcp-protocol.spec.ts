@@ -67,6 +67,7 @@ describe('the MCP handshake (AGL-3091)', () => {
         // client will call and be refused on.
         capabilities: { tools: {} },
         serverInfo: { name: 'Test API', version: 'v1' },
+        instructions: expect.stringContaining('listWorkspaces'),
       },
     })
   })

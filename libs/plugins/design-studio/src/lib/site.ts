@@ -50,8 +50,8 @@ import {
   DesignSummary,
   DesignUndo,
   DesignViewSwitcher,
-  MyDesigns,
 } from './components/pieces'
+import { MyDesigns } from './components/my-designs'
 import { DesignPreview, DesignSide } from './components/preview'
 import { DesignStudio } from './components/studio'
 import { STUDIO_COMMANDS } from './components/studio-context'
@@ -133,7 +133,15 @@ const ELEMENTS: Element[] = [
         component: FieldComponentType.TEXT_FIELD,
         label: 'Template (optional)',
       },
+      {
+        name: 'autoSave',
+        description:
+          'Keep the design as the shopper works, one unfinished design for each product, and put it back when they return: on this device, or on any device once they sign in.',
+        component: FieldComponentType.SWITCH,
+        label: 'Keep unfinished designs?',
+      } as Attribute,
     ],
+    props: { autoSave: true },
   },
   {
     role: 'preview',
@@ -185,8 +193,14 @@ const ELEMENTS: Element[] = [
         component: FieldComponentType.SWITCH,
         label: 'Follow the side buttons?',
       } as Attribute,
+      {
+        name: 'clickToOpen',
+        description: 'While every side shows, clicking this one opens it on its own, as its side button does.',
+        component: FieldComponentType.SWITCH,
+        label: 'Click to open this side?',
+      } as Attribute,
     ],
-    props: { viewName: 'Front', followViews: true },
+    props: { viewName: 'Front', followViews: true, clickToOpen: true },
   },
   {
     role: 'views',
@@ -276,14 +290,24 @@ const ELEMENTS: Element[] = [
     role: 'save',
     component: DesignSave,
     displayName: 'Save Design',
-    description: 'Saves the design so the shopper can come back to it on this device, under My Designs.',
+    description: 'Saves the design under My Designs: in the shopper’s account when they are signed in to your site, on this device when not.',
     iconPath: mdiContentSaveOutline.path,
     commands: [STUDIO_COMMANDS.save],
     attributes: [
       words('The button’s words.'),
       buttonStyle(),
       buttonSize,
-      text('savedText', 'Once saved', 'What shows under the button once the design is saved.'),
+      text('savedText', 'Once saved', 'What shows under the button once the design is saved on this device.'),
+      text('accountSavedText', 'Once saved, signed in', 'What shows under the button once the design is saved to the shopper’s account.'),
+      {
+        name: 'screenId',
+        description: 'The page where shoppers sign in. Those who are not signed in are offered it under the button. With no page and no address, sign-in is not offered.',
+        component: FieldComponentType.SCREEN_SELECT,
+        label: 'Sign-in page (optional)',
+      } as Attribute,
+      text('href', 'Sign-in address (optional)', 'The sign-in page’s address, when it is not one of the pages listed.'),
+      text('signInText', 'Sign-in words', 'What offers the sign-in, such as “Sign in to keep your designs on every device.”'),
+      text('signInLabel', 'Sign-in button', 'The words on the sign-in button.'),
     ],
     props: { variant: 'outlined' },
   },
@@ -291,12 +315,44 @@ const ELEMENTS: Element[] = [
     role: 'myDesigns',
     component: MyDesigns,
     displayName: 'My Designs',
-    description: 'The designs the shopper saved for this product on this device. Opening one puts it back in the studio.',
+    description: 
+      'The designs the shopper saved: their account’s when they are signed in to your site, this device’s when not. Inside a Design Studio it lists this product’s, and opening one puts it back in the studio. On any other page, such as your account page, it lists every design, and opening one goes to the page it was made on.',
     iconPath: mdiFolderOutline.path,
     attributes: [
       text('heading', 'Heading', 'The heading above the list.'),
       text('openLabel', 'Open button', 'The words on each design’s button.'),
+      {
+        name: 'allowRename',
+        description: 'Let the shopper give each design a name of their own.',
+        component: FieldComponentType.SWITCH,
+        label: 'Shoppers can rename?',
+      } as Attribute,
+      text('renameLabel', 'Rename button', 'The words on the button that names a design.'),
+      {
+        name: 'showPictures',
+        description: 'Show a small picture of each design beside its name.',
+        component: FieldComponentType.SWITCH,
+        label: 'Show pictures?',
+      } as Attribute,
+      text('limit', 'How many to list (optional)', 'List only this many, the newest first, with a button for the rest. Empty lists them all.'),
+      {
+        name: 'screenId',
+        description: 'The page that lists every design, such as your account page. The button for the rest goes there. With no page, the button shows the rest right here.',
+        component: FieldComponentType.SCREEN_SELECT,
+        label: 'Page with every design (optional)',
+      } as Attribute,
+      text('href', 'Its address (optional)', 'That page’s address, when it is not one of the pages listed.'),
+      text('allLabel', 'See all button', 'The words on the button for the rest, such as “See all my designs”.'),
+      {
+        name: 'designScreenId',
+        description: 'Outside a Design Studio, the page every design opens on. Leave empty to open each one on the page it was made on. Pick a page only when that page has the studio for the product.',
+        component: FieldComponentType.SCREEN_SELECT,
+        label: 'Open designs on (optional)',
+      } as Attribute,
+      text('designHref', 'Open designs on, by address (optional)', 'That page’s address, when it is not one of the pages listed.'),
+      text('emptyText', 'With no designs', 'Outside a Design Studio, what a signed-in shopper reads before they save a design.'),
     ],
+    props: { allowRename: true, showPictures: true },
   },
   {
     role: 'undo',
@@ -392,10 +448,13 @@ const actionsRow = () =>
 
 /** One side with its preview and its name under it (AGL-4312). */
 const sideWithName = (viewName: string, previewProps: Record<string, unknown> = { showEmptyZones: true }) =>
-  node('side', { viewName, followViews: true }, [
+  node('side', { viewName, followViews: true, clickToOpen: true }, [
     node('preview', previewProps),
     mui('muiTypography', { variant: 'overline', component: 'p', align: 'center', children: viewName }),
   ])
+
+/** A short list beside the design; the rest are one press away (AGL-4348). */
+const myDesigns = () => node('myDesigns', { allowRename: true, showPictures: true, limit: '3' })
 
 /** The studio as it drops in: every piece inside, ready to rearrange. */
 const STUDIO_CHILDREN = [
@@ -405,7 +464,7 @@ const STUDIO_CHILDREN = [
   node('rights'),
   node('checklist'),
   actionsRow(),
-  node('myDesigns'),
+  myDesigns(),
 ]
 
 /** The preview on one side, everything the shopper fills in on the other; stacked on a phone. */
@@ -422,7 +481,7 @@ const sideBySide = (): PresetNode[] => [
         node('rights'),
         node('checklist', { heading: 'Before you add it to your cart' }),
         actionsRow(),
-        node('myDesigns'),
+        myDesigns(),
       ]),
     ]),
   ]),
@@ -458,14 +517,14 @@ function layoutsFor(element: Element): Layout[] {
         displayName: 'Design Studio: side by side',
         description: 'The picture on one side and the fields on the other, stacked on a phone',
         iconPath: mdiViewSplitVertical.path,
-        data: node('studio', {}, sideBySide()),
+        data: node('studio', { autoSave: true }, sideBySide()),
       },
       {
         key: 'stacked',
         displayName: 'Design Studio: one column',
         description: 'The picture first, then the fields and buttons: made for phones and narrow sections',
         iconPath: mdiPaletteOutline.path,
-        data: node('studio', {}, stacked()),
+        data: node('studio', { autoSave: true }, stacked()),
       },
       {
         key: 'product-designer',
@@ -476,7 +535,7 @@ function layoutsFor(element: Element): Layout[] {
           mui('muiStack', { spacing: 3 }, [
             commerce('product-name'),
             commerce('product-price'),
-            node('studio', {}, sideBySide()),
+            node('studio', { autoSave: true }, sideBySide()),
             commerce('product-choices', { style: 'cards' }),
             commerce('product-add-to-cart'),
           ]),

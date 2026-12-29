@@ -65,7 +65,10 @@ import {
   isConnectorAccessTokenFormat,
 } from '@aglyn/tenant-data-admin/server/connector-oauth'
 import {
+  checkConnectorLiveness,
   CONNECTOR_TOKEN_UNAVAILABLE,
+  openConnectionWorkspace,
+  type VerifiedConnection,
   verifyConnectorAccessToken,
 } from '@aglyn/tenant-data-admin/server/connector-oauth-store'
 import { isValidApiKeyFormat as isApiKeyShaped } from '@aglyn/tenant-data-admin/server/api-keys'
@@ -106,7 +109,7 @@ interface VerifiedCredential {
  * free. Asked only on a refusal, as the format check always was.
  */
 async function verifyCredential(token: string): Promise<{
-  verified: VerifiedCredential | null
+  verified: VerifiedCredential | VerifiedConnection | null
   lookedUp: () => boolean
   /** A read failed: nothing is known about the credential either way. */
   unavailable?: boolean
@@ -174,6 +177,148 @@ function credentialHash(token: string): string | null {
     ? isConnectorAccessTokenFormat(token)
     : isApiKeyShaped(token)
   return lookable ? createHash('sha256').update(token).digest('hex') : null
+}
+
+/**
+ * Names the workspace a request is for, by id or slug (AGL-4347). Needed only
+ * by the token of a sign-in that covers several; any other credential may
+ * send it, and is refused when it names a workspace that is not its own.
+ */
+export const API_WORKSPACE_HEADER = 'Aglyn-Workspace'
+
+/** A workspace as `GET /v1/workspaces` lists it. */
+export interface ApiWorkspace {
+  object: 'workspace'
+  id: string
+  name: string
+  slug: string
+}
+
+const asApiWorkspace = (id: string, org: Partial<AglynOrganization>): ApiWorkspace => {
+  const { name, slug } = org as { name?: unknown; slug?: unknown }
+  return { object: 'workspace', id, name: String(name || slug || id), slug: String(slug ?? '') }
+}
+
+/** The one workspace an API key or a single-workspace connection belongs to. */
+export function contextWorkspace(context: Pick<ApiV1Context, 'orgId' | 'org'>): ApiWorkspace {
+  return asApiWorkspace(context.orgId, context.org)
+}
+
+/** Does `named` — an id, or a slug in any case — mean this workspace? */
+export function isWorkspaceNamed(workspace: ApiWorkspace, named: string): boolean {
+  return (
+    workspace.id === named || (workspace.slug !== '' && workspace.slug.toLowerCase() === named.toLowerCase())
+  )
+}
+
+/** Most workspaces a refusal spells out; `GET /v1/workspaces` lists them all. */
+const WORKSPACES_NAMED_IN_A_REFUSAL = 20
+
+/**
+ * The refusal for a call that names no workspace, or one its credential does
+ * not cover. It lists the ones that would work, so a model can correct itself
+ * without another call. Never a guess: a write that lands in the wrong
+ * workspace is worse than one that is asked again.
+ */
+export function workspaceRefusal(
+  workspaces: readonly ApiWorkspace[],
+  named: string | null,
+  how: string,
+  headers?: Record<string, string>,
+): Response {
+  const listed = workspaces
+    .slice(0, WORKSPACES_NAMED_IN_A_REFUSAL)
+    .map(({ name, slug, id }) => `${name} (${slug || id})`)
+    .join(', ')
+  const more = workspaces.length - WORKSPACES_NAMED_IN_A_REFUSAL
+  const covers = `It covers: ${listed || 'none'}${more > 0 ? `, and ${more} more` : ''}.`
+  return ApiErrors.badRequest({
+    code: named === null ? 'workspace_required' : 'workspace_not_connected',
+    message:
+      named === null
+        ? `This connection covers several workspaces. Say which one this is for: ${how}. ${covers}`
+        : `This connection does not cover the workspace “${named.slice(0, 100)}”. ${covers}`,
+    headers,
+  })
+}
+
+/**
+ * A sign-in that covers several workspaces, before one is chosen (AGL-4347).
+ * It has no context: nothing can be read or written, and nothing is billed,
+ * until {@link open} puts one workspace through every gate a key passes.
+ */
+export interface ApiV1Connection {
+  /** The covered workspaces this person can still act for; `null` when a read failed. */
+  workspaces(): Promise<ApiWorkspace[] | null>
+  /**
+   * The context for one workspace, by id or slug: charged, lock-checked and
+   * plan-checked as that workspace's own request. A refusal otherwise.
+   */
+  open(named: string | null, how: string): Promise<{ context: ApiV1Context } | Response>
+  /** Rate limit a call that reaches no workspace. It is billed to none. */
+  charge(): Promise<{ refusal: Response | null; headers: Record<string, string> }>
+}
+
+function apiV1Connection(request: Request, connection: VerifiedConnection): ApiV1Connection {
+  let listing: Promise<ApiWorkspace[] | null> | null = null
+  const list = async (): Promise<ApiWorkspace[] | null> => {
+    try {
+      const found = await Promise.all(
+        connection.workspaces.map(async ({ orgId }) => {
+          if ((await checkConnectorLiveness(orgId, connection.uid)) !== 'live') return null
+          const org = await getOrgDoc(orgId)
+          return org ? asApiWorkspace(orgId, org) : null
+        }),
+      )
+      return found
+        .filter((workspace): workspace is ApiWorkspace => workspace !== null)
+        .sort((a, b) => a.name.localeCompare(b.name))
+    } catch {
+      return null
+    }
+  }
+  const workspaces = () => (listing ??= list())
+  const charge: ApiV1Connection['charge'] = async () => {
+    const rate = await consumeRateLimit(`apiv1:${connection.connectionId}`)
+    const headers = { ...rateLimitHeaders(rate), [RATE_LIMIT_SCOPE_HEADER]: 'key' }
+    return {
+      headers,
+      refusal: rate.allowed
+        ? null
+        : ApiErrors.rateLimited(Math.ceil((rate.resetMs - Date.now()) / 1000), headers, {
+            code: 'key_rate_limit',
+            message: `This connection has made ${rate.limit} requests in the last minute.`,
+          }),
+    }
+  }
+  return {
+    workspaces,
+    charge,
+    async open(named, how) {
+      // An id is matched against the credential itself; only a slug, or a
+      // refusal, has to read the workspaces.
+      let orgId = connection.workspaces.find((workspace) => workspace.orgId === named)?.orgId
+      if (!orgId) {
+        const known = await workspaces()
+        if (!known) return ApiErrors.unavailable(5)
+        const matches = named === null ? [] : known.filter((workspace) => isWorkspaceNamed(workspace, named))
+        if (matches.length !== 1) {
+          // No workspace was reached, so the connection's own limit is what
+          // bounds the reads this cost.
+          const { refusal, headers } = await charge()
+          return refusal ?? workspaceRefusal(known, named, how, headers)
+        }
+        orgId = matches[0].id
+      }
+      const verified = await openConnectionWorkspace(connection, orgId)
+      if (verified === CONNECTOR_TOKEN_UNAVAILABLE) return ApiErrors.unavailable(5)
+      if (!verified) {
+        const { refusal, headers } = await charge()
+        return refusal ?? workspaceRefusal((await workspaces()) ?? [], named ?? orgId, how, headers)
+      }
+      return admitCredential(request, verified)
+    },
+  }
 }
 
 /** `Authorization: Bearer <key>` (preferred) or `X-Api-Key: <key>`. */
@@ -475,10 +620,22 @@ export async function chargeApiV1Call(
  * Authenticate a v1 request. Returns an `ApiV1Context` on success, or an
  * error `Response` (401 unknown key, 403 plan required, 429 rate limited)
  * to return as-is.
+ *
+ * The token of a sign-in for several workspaces (AGL-4347) resolves to a
+ * context only when the request names one in {@link API_WORKSPACE_HEADER}.
+ * Without it, a caller that says `acceptConnection` is handed the connection
+ * to choose from — the MCP endpoint, whose tools each name their workspace —
+ * and any other is refused with the workspaces it could name.
  */
+export function authenticateApiV1(request: Request): Promise<{ context: ApiV1Context } | Response>
+export function authenticateApiV1(
+  request: Request,
+  options: { acceptConnection: boolean },
+): Promise<{ context: ApiV1Context } | { connection: ApiV1Connection } | Response>
 export async function authenticateApiV1(
   request: Request,
-): Promise<{ context: ApiV1Context } | Response> {
+  options: { acceptConnection: boolean } = { acceptConnection: false },
+): Promise<{ context: ApiV1Context } | { connection: ApiV1Connection } | Response> {
   const token = extractToken(request)
 
   // AGL-2414: bound the read amplification BEFORE spending the read. See
@@ -556,7 +713,30 @@ export async function authenticateApiV1(
 
   if (hash) remember(knownGoodCredentials, hash)
 
-  // From here the key is known, so the rate-limit budget is knowable — and a
+  if ('connectionId' in verified) {
+    const connection = apiV1Connection(request, verified)
+    const named = namedWorkspace(request)
+    if (named === null && options.acceptConnection) return { connection }
+    return connection.open(named, `send its id or slug in the ${API_WORKSPACE_HEADER} header`)
+  }
+  return admitCredential(request, verified)
+}
+
+/** The workspace the request's header names, or `null`. */
+function namedWorkspace(request: Request): string | null {
+  return request.headers.get(API_WORKSPACE_HEADER)?.trim() || null
+}
+
+/**
+ * The gates every credential passes once it is known which workspace it is
+ * for: the per-credential limit, the lockdown verdict, the plan, the
+ * workspace limit, the monthly quota and the meter.
+ */
+async function admitCredential(
+  request: Request,
+  verified: VerifiedCredential,
+): Promise<{ context: ApiV1Context } | Response> {
+  // The key is known, so the rate-limit budget is knowable — and a
   // client that reads it off every response shouldn't lose it on exactly the
   // errors it retries (AGL-900). Consume the budget before the entitlement
   // check so an unentitled key can't poll `plan_required` for free.
@@ -600,6 +780,11 @@ export async function authenticateApiV1(
 
   const org = await getOrgDoc(verified.orgId)
   if (!org) return ApiErrors.unauthorized({ headers })
+  // A workspace named in the header is a statement of intent (AGL-4347): one
+  // that is not this credential's is refused, never quietly replaced by it.
+  const named = namedWorkspace(request)
+  const own = asApiWorkspace(verified.orgId, org)
+  if (named !== null && !isWorkspaceNamed(own, named)) return workspaceRefusal([own], named, '', headers)
   // Lockdown verdict (AGL-1506) at the one chokepoint every /v1 request
   // passes through, so the whole customer REST API answers a distinct 423
   // under a lock instead of resource-level mystery errors. The org doc is

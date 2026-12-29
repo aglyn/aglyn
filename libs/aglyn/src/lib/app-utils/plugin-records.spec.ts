@@ -31,12 +31,13 @@ import { registerPluginService, resetPluginServicesForTests } from '../plugin-ma
 const ID = 'record_AAAAAAAAAAAAAAAAAAAA'
 const KEY = `key_${'k'.repeat(40)}`
 
-function memoryTransport(answers: Array<{ status: number; body: Record<string, unknown> }>) {
+function memoryTransport(answers: Array<{ status: number; body: Record<string, unknown> }>, signedIn = false) {
   const sent: Array<Record<string, unknown>> = []
   let handles: PluginRecordHandle[] = []
   const transport: PluginStorageTransport = {
     surface: 'site',
     fileUrl: pluginRecordFileUrl,
+    signIn: { signedIn: () => signedIn, onChange: () => () => undefined },
     keys: { read: () => handles, write: (_h, _p, next) => void (handles = next) },
     async post(body) {
       sent.push(body)
@@ -83,6 +84,33 @@ describe('plugin records (AGL-4291)', () => {
     expect(sent[1]).toMatchObject({ action: 'update', hostId: 'h1', pluginId: 'acme.x', recordId: ID, key: KEY })
     await storage.mine('designs')
     expect(handles()).toEqual([])
+  })
+
+  it('asks for a signed-in visitor’s records with no key, and moves this browser’s into the account (AGL-4346)', async () => {
+    const record = { id: ID, pluginId: 'acme.x', collection: 'designs' }
+    const { transport, sent, handles } = memoryTransport(
+      [
+        { status: 200, body: { records: [], missing: [], account: true, unclaimed: 0 } },
+        { status: 200, body: { record, key: KEY } },
+        { status: 200, body: { records: [record], missing: [], account: true, unclaimed: 1 } },
+        { status: 200, body: { claimed: [ID] } },
+      ],
+      true,
+    )
+    const storage = createPluginStorage('h1', 'acme.x', transport)
+    expect(storage.signedIn()).toBe(true)
+    await storage.mine('designs')
+    expect(sent[0]).toMatchObject({ action: 'mine', handles: [] })
+    await storage.create({ collection: 'designs' })
+    await expect(storage.mine('designs')).resolves.toEqual({ ok: true, value: [record] })
+    expect(sent[3]).toMatchObject({ action: 'claim', handles: [{ id: ID, key: KEY }] })
+    expect(handles()).toEqual([])
+  })
+
+  it('asks nothing for a visitor who made nothing and is not signed in', async () => {
+    const { transport, sent } = memoryTransport([])
+    await expect(createPluginStorage('h1', 'acme.x', transport).mine('designs')).resolves.toEqual({ ok: true, value: [] })
+    expect(sent).toEqual([])
   })
 
   it('answers a refusal in words', async () => {

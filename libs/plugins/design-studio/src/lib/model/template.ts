@@ -150,6 +150,8 @@ export interface DesignZone {
   fonts?: string[]
   /** `text`, `number` and `color`: the palette to pick from. */
   paletteId?: string
+  /** With a palette: the shopper may also pick any other color (AGL-4345). */
+  anyColor?: boolean
   /** `logo`: how many logos the zone takes. */
   maxLogos?: number
   /** `color`: the ids of the artwork's SVG shapes the color fills. */
@@ -180,6 +182,12 @@ export interface DesignZone {
   svgOnly?: boolean
 }
 
+/**
+ * One part of a saved design's name (AGL-4345): what the shopper chose for a
+ * product option, or what they put in one zone.
+ */
+export type DesignNamePart = { choice: string } | { zoneId: string }
+
 export interface DesignTemplateData {
   name: string
   /** The products this template designs. */
@@ -196,6 +204,12 @@ export interface DesignTemplateData {
    * share of their width (AGL-4333). 1 never squeezes.
    */
   minSqueeze?: number
+  /**
+   * What a saved design is called until the shopper names it (AGL-4345), in
+   * order. Absent, it is the template's name and the first words and number
+   * the shopper put on it.
+   */
+  savedName?: DesignNamePart[]
 }
 
 /** How narrow words may be squeezed when a template does not say. */
@@ -211,6 +225,7 @@ export const DESIGN_TEMPLATE_LIMITS = {
   text: 80,
   name: 80,
   maxInches: 600,
+  nameParts: 6,
 } as const
 
 const ID = /^[A-Za-z0-9_-]{1,40}$/
@@ -359,7 +374,10 @@ function cleanZone(value: unknown, views: ReadonlySet<string>, palettes: Readonl
   const placeByChoice = cleanPlaceByChoice(raw['placeByChoice'])
   if (placeByChoice) zone.placeByChoice = placeByChoice
   const paletteId = id(raw['paletteId'])
-  if (paletteId && palettes.has(paletteId) && kind !== 'logo' && kind !== 'image') zone.paletteId = paletteId
+  if (paletteId && palettes.has(paletteId) && kind !== 'logo' && kind !== 'image') {
+    zone.paletteId = paletteId
+    if (raw['anyColor'] === true) zone.anyColor = true
+  }
   if (kind === 'text' || kind === 'number') {
     zone.maxLength = Math.round(number(raw['maxLength'], 1, kind === 'number' ? 6 : DESIGN_TEMPLATE_LIMITS.text, kind === 'number' ? 3 : 20))
     zone.fonts = list(raw['fonts'])
@@ -423,6 +441,16 @@ export function cleanDesignTemplate(value: unknown): DesignTemplateData {
     families.add(entry.family)
     fonts.push(entry)
   }
+  const named = new Set(zones.filter((zone) => !zone.mirrorOf && zone.kind !== 'logo' && zone.kind !== 'image').map((zone) => zone.id))
+  const savedName: DesignNamePart[] = []
+  for (const entry of list(raw['savedName'])) {
+    const part = (entry ?? {}) as Record<string, unknown>
+    const choice = text(part['choice'], DESIGN_TEMPLATE_LIMITS.name)
+    const zoneId = id(part['zoneId'])
+    if (choice) savedName.push({ choice })
+    else if (zoneId && named.has(zoneId)) savedName.push({ zoneId })
+    if (savedName.length >= DESIGN_TEMPLATE_LIMITS.nameParts) break
+  }
   const minSqueeze = number(raw['minSqueeze'], 0.5, 1, DEFAULT_MIN_SQUEEZE)
   const productIds = [...new Set(list(raw['productIds']).map((entry) => text(entry, 128)).filter((entry) => /^[^/]{1,128}$/.test(entry)))].slice(
     0,
@@ -437,6 +465,7 @@ export function cleanDesignTemplate(value: unknown): DesignTemplateData {
     requireLogoRights: raw['requireLogoRights'] !== false,
     ...(fonts.length ? { fonts } : {}),
     ...(minSqueeze !== DEFAULT_MIN_SQUEEZE ? { minSqueeze } : {}),
+    ...(savedName.length ? { savedName } : {}),
   }
 }
 

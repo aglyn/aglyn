@@ -134,15 +134,16 @@ rather than an oversight:
 Scopes are independent — there's no hierarchy. `datasets:write` does **not** imply
 `datasets:read`; a key that both writes and reads back needs both.
 
-Two endpoints need no scope at all: [`GET /v1`](overview.md#get-v1) and
-[`GET /v1/me`](overview.md#get-v1me). Any valid key can call them.
+Four endpoints need no scope at all: [`GET /v1`](overview.md#get-v1),
+[`GET /v1/me`](overview.md#get-v1me), [`GET /v1/workspaces`](overview.md#get-v1workspaces)
+and [`GET /v1/usage`](overview.md#get-v1usage). Any valid key can call them.
 
 ## Apps that sign in
 
 An app that acts for a person — any Model Context Protocol client, such as an AI
 assistant, a code editor or an MCP inspector — doesn't need a key. Point it at
-`https://app.aglyn.com/api/mcp` and it asks the person to sign in, pick a
-workspace and choose **View only** or **View and make changes**. Nothing is
+`https://app.aglyn.com/api/mcp` and it asks the person to sign in, pick
+one or more workspaces and choose **View only** or **View and make changes**. Nothing is
 copied anywhere. The consent screen names the app as it names itself and shows,
 above everything else, the address the app will receive the connection at.
 
@@ -176,6 +177,28 @@ permission in the workspace, and the connection stops working the moment that
 person leaves the workspace or loses the permission, or someone disconnects it
 under **Settings → API keys → Connected apps**.
 
+### Several workspaces {#several-workspaces}
+
+A person can connect an app to several of their workspaces in one sign-in, with one
+access level for all of them. The app holds one token, and **every request says which
+workspace it is for**:
+
+- Over REST, send `Aglyn-Workspace` with the workspace's id or slug.
+- Over MCP, pass the tool's `workspace` argument. A client set up for one workspace can
+  send the header instead.
+
+[`GET /v1/workspaces`](overview.md#get-v1workspaces) lists them. A request that names none
+is answered `400` with `error.code` `workspace_required` and the list of workspaces that
+would work; one that names a workspace the token does not cover is answered `400` with
+`workspace_not_connected`. Nothing is ever run in a workspace the request did not name.
+
+Each workspace keeps its own plan check, rate limit, usage meter and lock, and its own
+entry under **Connected apps**. Disconnecting one leaves the others connected. To add a
+workspace, connect the app again and tick every workspace it should have.
+
+A token for a single workspace, and every API key, needs neither the header nor the
+argument.
+
 For client developers, it is OAuth 2.1 with PKCE, public clients only:
 
 | | |
@@ -184,11 +207,11 @@ For client developers, it is OAuth 2.1 with PKCE, public clients only:
 | Missing scope | A call the token's scopes do not cover is answered `403` with `error.type` `insufficient_scope` and `WWW-Authenticate: Bearer error="insufficient_scope", scope="…"` naming the scope it needs. Over MCP the same refusal is the tool call's result. |
 | Registration | Dynamic (RFC 7591) at `/api/oauth/register`, open to any client. Send `client_name` and up to five `redirect_uris`. The name is normalized (NFKC), quotation marks and control, invisible and blank characters are removed, and it is capped at 60 characters; a name with no letter or digit becomes *Unnamed app*, and a name that is or contains the platform's own name is refused. No client secret is issued, and an identical registration returns the same `client_id` with `201`. A registration nobody approves expires after 7 days. |
 | Redirect addresses | Each must be exactly as a URL parser prints it, with no user info and no fragment, and one of: `https://` on a domain name (not an IP address, and not one of this platform's own domains or a site published on it), any path; or `http://` on `localhost`, `127.0.0.1` or `[::1]` only, any port. **Native and desktop clients use a loopback address.** Custom app-link schemes are not accepted, because the scheme decides which program is launched; an app-link callback can be added for a client on request, as one exact address. Addresses outside these rules are dropped from a registration, which fails only if none is left. At sign-in the `redirect_uri` must match a registered one exactly, except that a loopback port may differ. |
-| Consent | The person sees the address the app will receive the connection at — the full host and path, or *an app on this computer* — above the name the app gave itself, and chooses a workspace and **View only** (always offered, and the default) or **View and make changes**. Nothing navigates away from the page until they press a button; a request that is wrong is shown on the page, and Cancel returns the error to the app. |
+| Consent | The person sees the address the app will receive the connection at — the full host and path, or *an app on this computer* — above the name the app gave itself, and chooses one or more workspaces and **View only** (always offered, and the default) or **View and make changes**. Nothing navigates away from the page until they press a button; a request that is wrong is shown on the page, and Cancel returns the error to the app. |
 | Browser clients | `/api/mcp` answers CORS from any origin without credentials, and exposes `WWW-Authenticate` and `MCP-Protocol-Version`. |
 | Authorization | `/oauth/authorize` with `response_type=code`, `code_challenge_method=S256` and a `state`. The answer carries `iss`. |
 | Token | `/api/oauth/token`, form-encoded, `authorization_code` or `refresh_token`. Codes last five minutes and work once. |
-| Revocation | `/api/oauth/revoke` (RFC 7009). Revoking a refresh token ends the connection. |
+| Revocation | `/api/oauth/revoke` (RFC 7009). Revoking a refresh token ends the connection, in every workspace it covers. |
 | Limits | A code or refresh token that resolves is never refused by a failure limit. Guesses — well-formed secrets that resolve to nothing — are counted per address, and past 30 a minute a further guess is answered `429` with `error: "invalid_request"` and `Retry-After`; lookups of any kind are capped at 600 a minute per address. While the workspace is locked, a refresh is answered `503` with `error: "temporarily_unavailable"` and `Retry-After`: keep the refresh token and retry. Each account may approve 30 times per 10 minutes and bring at most 20 new apps into use a day. Registration allows 300 requests and 20 new clients per address per 10 minutes. In an MCP batch, every `tools/call` is charged as its own request; one the budget no longer covers returns the `429` body as that call's result. |
 
 ## Keep keys safe

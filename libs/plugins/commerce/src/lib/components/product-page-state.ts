@@ -37,6 +37,7 @@ import {
   builderPreviewImage,
   builderSearch,
   buyItem,
+  choicesByName,
   initialSelections,
   optionPresentation,
   productPageAddOns,
@@ -394,6 +395,31 @@ export function useProductPageState(input: ProductPageStateInput) {
       ? zonedDayKey(Date.now(), resolved.useDayTimeZone)
       : ''
 
+    // "Added" is about the line that was added (AGL-4344): once any part of it
+    // changes, the button offers to add what is on the page now. A change made
+    // while the add was on its way counts too.
+    const lineKey = JSON.stringify([resolved?.id, variant?.id, quantity, addOnsKey, chosenUseDay])
+    const lineKeyNow = useRef(lineKey)
+    lineKeyNow.current = lineKey
+    const extensionChanges = useRef(0)
+    useEffect(() => {
+      setAdded(false)
+    }, [lineKey])
+    const noteExtensionChange = useCallback(() => {
+      extensionChanges.current += 1
+      setAdded(false)
+    }, [])
+    /** Picks this product's choices by name, for a piece reopening what it saved (AGL-4346). */
+    const choosing = useRef({ resolved, addOns })
+    choosing.current = { resolved, addOns }
+    const chooseByName = useCallback((choices: Readonly<Record<string, string | readonly string[]>>) => {
+      const now = choosing.current
+      if (!now.resolved) return
+      const named = choicesByName(choices, now.resolved, now.addOns)
+      if (Object.keys(named.selections).length) setSelections((prev) => ({ ...prev, ...named.selections }))
+      setAddOns(named.picks)
+    }, [])
+
     // Add to cart (AGL-293) beside instant buy; badge refresh via event.
     const handleAddToCart = async () => {
       // A required add-on unanswered is refused here, before any request
@@ -401,6 +427,8 @@ export function useProductPageState(input: ProductPageStateInput) {
       if (!hostId || !resolved || !variant || !pageAddOns.ready || buyBlocked) return
       setAdded(false)
       setAddRefusal('')
+      const asked = lineKeyNow.current
+      const askedChanges = extensionChanges.current
       const extensions = await collectExtensions()
       if (!extensions) return
       // Priced (AGL-1591's shape, completed): the resolved variant's price
@@ -420,7 +448,7 @@ export function useProductPageState(input: ProductPageStateInput) {
         item: buyItem(resolved, variant, quantity, addOnGroups.length ? unitCents : undefined),
         onRefused: setAddRefusal,
       })
-      if (ok) setAdded(true)
+      if (ok && lineKeyNow.current === asked && extensionChanges.current === askedChanges) setAdded(true)
     }
 
     /**
@@ -778,6 +806,8 @@ export function useProductPageState(input: ProductPageStateInput) {
     storeTodayKey,
     handleAddToCart,
     registerExtensionSource,
+    noteExtensionChange,
+    chooseByName,
     fulfillment,
     attemptKey,
     handleBuy,

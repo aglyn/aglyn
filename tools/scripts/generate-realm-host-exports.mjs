@@ -198,6 +198,7 @@ const CORE_SURFACE = [
   'foundation/definitions/components.types',
   'types/nodes',
   'plugin-manager/feature-plugins',
+  'app-utils/screen-link-context',
   'app-utils/screen-link-context-value',
   'app-utils/site-context',
   'app-utils/node-identity',

@@ -9,6 +9,25 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.59.0 — 2026-12-29
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.58.2...v1.59.0)
+
+### Added
+
+- **design-studio:** list every saved design on the account page ([AGL-4348](https://linear.app/aglyn/issue/AGL-4348))
+- **connector:** one sign-in covers several workspaces ([AGL-4347](https://linear.app/aglyn/issue/AGL-4347))
+- **design-studio:** saved designs, names and any color ([AGL-4344](https://linear.app/aglyn/issue/AGL-4344), [AGL-4345](https://linear.app/aglyn/issue/AGL-4345), [AGL-4346](https://linear.app/aglyn/issue/AGL-4346))
+- **plugins:** what a plugin keeps for a visitor follows their site account ([AGL-4346](https://linear.app/aglyn/issue/AGL-4346))
+
+### Fixed
+
+- **commerce:** added to cart resets when what is attached to the line changes ([AGL-4344](https://linear.app/aglyn/issue/AGL-4344))
+
+### Documentation
+
+- **design-studio:** account designs, auto-save, saved names and any color ([AGL-4345](https://linear.app/aglyn/issue/AGL-4345), [AGL-4346](https://linear.app/aglyn/issue/AGL-4346))
+
 ## v1.58.2 — 2026-12-28
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.58.1...v1.58.2)

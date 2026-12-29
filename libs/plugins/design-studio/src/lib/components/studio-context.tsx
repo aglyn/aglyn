@@ -48,12 +48,14 @@ export interface StudioProduct {
   /** Add-ons chosen, by group name (absent from an older commerce). */
   addOns?: Record<string, string[]>
   ready: boolean
+  /** Picks the product's choices by name (absent from an older commerce). */
+  choose?(choices: Readonly<Record<string, string | readonly string[]>>): void
 }
 
 interface StorefrontProductService {
   useProduct(): StudioProduct | null
   useLineExtensionSource(
-    source: { pluginId: string; prepare: () => Promise<{ pluginId: string; ref: string } | null> } | null,
+    source: { pluginId: string; prepare: () => Promise<{ pluginId: string; ref: string } | null>; revision?: string } | null,
   ): void
 }
 
@@ -73,6 +75,8 @@ export function storefrontProductService(): StorefrontProductService | null {
 /** A file the shopper sent, as the studio knows it. */
 export interface StudioFile {
   id: string
+  /** The record that holds it. */
+  recordId: string
   name: string
   contentType: string
   url: string
@@ -104,7 +108,8 @@ export interface StudioState {
   showingAll: boolean
   showAll(): void
   design: DesignData | null
-  setZoneValue(zoneId: string, value: DesignZoneValue): void
+  /** `dragging`: one of many values from a picker being moved, undone as one change. */
+  setZoneValue(zoneId: string, value: DesignZoneValue, options?: { dragging?: boolean }): void
   setLogoRights(confirmed: boolean): void
   setTitle(title: string): void
   /** The files the design holds, by id. */
@@ -122,6 +127,14 @@ export interface StudioState {
   recordId: string | null
   /** Opens one of My designs. */
   open(record: PluginRecordView): void
+  /** Names one of My designs, or gives it back its automatic name; answers an error to show, or null. */
+  rename(record: PluginRecordView, title: string): Promise<string | null>
+  /** Changes whenever My designs may have. */
+  designsVersion: number
+  /** The shopper is signed in to the site, so designs are kept in their account (AGL-4346). */
+  signedIn: boolean
+  /** Keeps the unfinished design now, before the shopper leaves the page. */
+  keepNow(): Promise<void>
   /** Draws a view as a PNG, for the cart's picture; answers how to take it back. */
   registerSnapshot(snapshot: () => Promise<Blob | null>): () => void
   /** Whether there is a change to step back from (AGL-4310). */

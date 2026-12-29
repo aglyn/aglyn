@@ -395,6 +395,14 @@ export interface StorefrontProductView {
   imageUrl: string | null
   /** Whether the product resolved (false while it loads, and for a sample). */
   ready: boolean
+  /**
+   * Picks the product's choices by name (AGL-4346): the variant options and
+   * add-on groups in the shape `options` and `addOns` answer them, so what a
+   * piece saved with its record opens with the same choices. A name or value
+   * the product no longer has is left as it is; an add-on group not named is
+   * cleared, but for one the shopper writes in.
+   */
+  choose(choices: Readonly<Record<string, string | readonly string[]>>): void
 }
 
 /** See the section note. */
@@ -406,6 +414,12 @@ export interface StorefrontLineExtensionSource {
    * Error whose message the shopper reads ("Add a name first").
    */
   prepare: () => Promise<LineExtensionReference | null>
+  /**
+   * Any string that changes when the shopper changes what will be attached
+   * (AGL-4344). The Product then stops saying the line was added, because
+   * what is on the page now has not been.
+   */
+  revision?: string
 }
 
 export interface StorefrontProductService {

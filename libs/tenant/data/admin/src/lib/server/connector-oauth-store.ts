@@ -33,6 +33,17 @@
  *    comes back revokes the connection.
  *  - `oauthAccessTokens/{sha256}` — one hour each.
  *
+ * ONE SIGN-IN MAY COVER SEVERAL WORKSPACES (AGL-4347). Each still gets its
+ * own `oauthGrants` document, so Settings, Disconnect, rate limits, billing,
+ * attribution and erasure stay per workspace; what they share is a
+ * `connectionId`, and the credentials of such a sign-in name every grant
+ * (`grantIds`) and that id. Disconnecting one workspace leaves the others
+ * working. The mark is the `connectionId`, never the count: a sign-in made
+ * for several goes on requiring each call to name its workspace even after
+ * all but one were disconnected, so a call meant for a workspace that left
+ * can never land in the one that stayed. A sign-in for one workspace is
+ * stored exactly as it was before (`grantId`, `orgId`, no `connectionId`).
+ *
  * Every `expiresAt` is a Firestore Timestamp and carries a TTL policy, and
  * every reader checks it too: TTL deletion is a background sweep that can lag
  * by a day, so it is housekeeping and never the check.
@@ -302,6 +313,11 @@ export interface MintCodeInput {
   redirectUri: string
   codeChallenge: string
   orgId: string
+  /**
+   * Every workspace approved, when there are several (AGL-4347); `orgId` is
+   * then the first of them. Left out, the approval is for `orgId` alone.
+   */
+  orgIds?: readonly string[]
   uid: string
   /** The approver's address, shown in Settings as who connected the app. */
   email: string | null
@@ -313,6 +329,7 @@ export interface MintCodeInput {
 export async function mintConnectorCode(input: MintCodeInput, now = Date.now()): Promise<string> {
   const scopes = normalizeScopes(input.scopes)
   if (!scopes.length) throw new Error('A connection needs at least one scope')
+  const orgIds = [...new Set([input.orgId, ...(input.orgIds ?? [])])]
   const code = generateConnectorCode()
   await db()
     .collection(CONNECTOR_CODES_COLLECTION)
@@ -322,6 +339,7 @@ export async function mintConnectorCode(input: MintCodeInput, now = Date.now()):
       redirectUri: input.redirectUri,
       codeChallenge: input.codeChallenge,
       orgId: input.orgId,
+      ...(orgIds.length > 1 ? { orgIds } : {}),
       uid: input.uid,
       email: input.email ?? null,
       scopes,
@@ -354,8 +372,8 @@ export interface ConnectorTokenResponse {
 export interface ConnectorTokenResult {
   ok: boolean
   tokens?: ConnectorTokenResponse
-  /** For the activity log: set only when the exchange created a connection. */
-  connected?: { grantId: string; orgId: string; uid: string; email: string | null; clientName: string }
+  /** For the activity log: one per workspace, set only when the exchange created them. */
+  connected?: Array<{ grantId: string; orgId: string; uid: string; email: string | null; clientName: string }>
   error?: 'invalid_grant' | 'invalid_scope' | 'invalid_target' | 'temporarily_unavailable'
   /**
    * The code or refresh token was well-formed and resolved to NOTHING: the
@@ -375,18 +393,44 @@ const invalidGrant = (description: string): ConnectorTokenResult => ({
   description,
 })
 
+/** What a pair of credentials stands for: one grant, or several under a connection. */
+interface TokenSubject {
+  /** Set when the sign-in was for several workspaces (AGL-4347). */
+  connectionId: string | null
+  grantIds: string[]
+  /** The workspace, when the sign-in was for one. */
+  orgId: string
+  uid: string
+  clientId: string
+  scopes: ApiScope[]
+}
+
+/** The grants a stored code or token stands for, whichever way it names them. */
+function grantIdsOf(data: FirebaseFirestore.DocumentData): string[] {
+  const ids = Array.isArray(data.grantIds) ? data.grantIds : [data.grantId]
+  return ids.filter(isConnectorGrantIdFormat)
+}
+
+const connectionIdOf = (data: FirebaseFirestore.DocumentData): string | null =>
+  isConnectorGrantIdFormat(data.connectionId) ? data.connectionId : null
+
+const scopesOf = (data: FirebaseFirestore.DocumentData): ApiScope[] =>
+  normalizeScopes(Array.isArray(data.scopes) ? data.scopes.map(String) : [])
+
 /** Write the access and refresh token documents for `grant` inside `tx`. */
 function issueTokens(
   tx: FirebaseFirestore.Transaction,
-  grant: { grantId: string; orgId: string; uid: string; clientId: string; scopes: ApiScope[] },
+  grant: TokenSubject,
   now: number,
 ): ConnectorTokenResponse {
   const store = db()
+  const names = grant.connectionId
+    ? { connectionId: grant.connectionId, grantIds: grant.grantIds }
+    : { grantId: grant.grantIds[0], orgId: grant.orgId }
   const accessToken = generateConnectorAccessToken()
   const refreshToken = generateConnectorRefreshToken()
   tx.create(store.collection(CONNECTOR_ACCESS_TOKENS_COLLECTION).doc(hashConnectorSecret(accessToken)), {
-    grantId: grant.grantId,
-    orgId: grant.orgId,
+    ...names,
     uid: grant.uid,
     clientId: grant.clientId,
     scopes: grant.scopes,
@@ -394,8 +438,7 @@ function issueTokens(
     expiresAt: at(now + CONNECTOR_ACCESS_TOKEN_TTL_MS),
   })
   tx.create(store.collection(CONNECTOR_REFRESH_TOKENS_COLLECTION).doc(hashConnectorSecret(refreshToken)), {
-    grantId: grant.grantId,
-    orgId: grant.orgId,
+    ...names,
     uid: grant.uid,
     clientId: grant.clientId,
     createdAt: at(now),
@@ -448,6 +491,15 @@ export async function revokeConnectorGrant(
   })
 }
 
+/** End every grant in `grantIds`; one that fails does not spare the others. */
+async function revokeConnectorGrants(
+  grantIds: readonly string[],
+  reason: ConnectorRevokeReason,
+  now: number,
+): Promise<void> {
+  await Promise.all(grantIds.map((id) => revokeConnectorGrant(id, reason, now).catch(() => undefined)))
+}
+
 // ── Exchange ────────────────────────────────────────────────────────────────
 
 export interface ExchangeCodeInput {
@@ -480,6 +532,10 @@ export interface ExchangeCodeInput {
  * Bindings that do not match (client, address, verifier) refuse WITHOUT
  * spending the code, so a third party that learns a code cannot burn it out
  * from under the client it was issued to.
+ *
+ * An approval for several workspaces (AGL-4347) creates one grant for each
+ * that is still live; one that stopped being live in between is left out,
+ * and the exchange is refused only when none is left.
  */
 export async function exchangeConnectorCode(
   input: ExchangeCodeInput,
@@ -516,27 +572,32 @@ export async function exchangeConnectorCode(
   const preview = first.data() ?? {}
   if (preview.usedAt) {
     if (bindingsHold(preview)) return invalidGrant('The code is not valid')
-    if (typeof preview.grantId === 'string') {
-      await revokeConnectorGrant(preview.grantId, 'code_replayed', now).catch(() => undefined)
-    }
+    await revokeConnectorGrants(grantIdsOf(preview), 'code_replayed', now)
     return invalidGrant('The code has already been used')
   }
   if (msOf(preview.expiresAt) <= now) return invalidGrant('The code has expired')
   const mismatch = bindingsHold(preview)
   if (mismatch) return invalidGrant(mismatch)
 
-  const orgId = String(preview.orgId ?? '')
   const uid = String(preview.uid ?? '')
-  const verdict = await liveness(orgId, uid, { lockdown: true, entitlement: true })
-  if (verdict !== 'live') return invalidGrant('The approval is no longer valid')
+  const several = Array.isArray(preview.orgIds) && preview.orgIds.length > 1
+  const approved: string[] = several ? preview.orgIds.map(String) : [String(preview.orgId ?? '')]
+  const verdicts = await Promise.all(
+    approved.map((orgId) => liveness(orgId, uid, { lockdown: true, entitlement: true })),
+  )
+  const grants = approved
+    .filter((_, index) => verdicts[index] === 'live')
+    .map((orgId) => ({ orgId, grantId: generateConnectorGrantId() }))
+  if (!grants.length) return invalidGrant('The approval is no longer valid')
 
   const client = await readConnectorClient(preview.clientId, now)
   if (!client) return invalidGrant('The client is no longer registered')
 
-  const grantId = generateConnectorGrantId()
+  const connectionId = several ? generateConnectorGrantId() : null
+  const grantIds = grants.map((grant) => grant.grantId)
   type Outcome =
-    | { kind: 'issued'; tokens: ConnectorTokenResponse; scopes: ApiScope[]; email: string | null }
-    | { kind: 'replayed'; grantId: string | null }
+    | { kind: 'issued'; tokens: ConnectorTokenResponse; email: string | null }
+    | { kind: 'replayed'; grantIds: string[] }
     | { kind: 'refused'; description: string }
   const outcome: Outcome = await db().runTransaction(async (tx): Promise<Outcome> => {
     const snap = await tx.get(ref)
@@ -544,48 +605,59 @@ export async function exchangeConnectorCode(
     const data = snap.data() ?? {}
     if (data.usedAt) {
       if (bindingsHold(data)) return { kind: 'refused', description: 'The code is not valid' }
-      return { kind: 'replayed', grantId: typeof data.grantId === 'string' ? data.grantId : null }
+      return { kind: 'replayed', grantIds: grantIdsOf(data) }
     }
     if (msOf(data.expiresAt) <= now) return { kind: 'refused', description: 'The code has expired' }
     const changed = bindingsHold(data)
     if (changed) return { kind: 'refused', description: changed }
 
-    const scopes = normalizeScopes(Array.isArray(data.scopes) ? data.scopes.map(String) : [])
+    const scopes = scopesOf(data)
     if (!scopes.length) return { kind: 'refused', description: 'The approval grants nothing' }
     const email = typeof data.email === 'string' ? data.email : null
-    tx.update(ref, { usedAt: at(now), grantId })
-    tx.create(db().collection(CONNECTOR_GRANTS_COLLECTION).doc(grantId), {
-      grantId,
-      orgId,
-      uid,
-      connectedByEmail: email,
-      clientId: client.clientId,
-      clientName: client.clientName,
-      redirectHost: describeRedirectTarget(String(data.redirectUri)).label,
-      scopes,
-      createdAt: at(now),
-      lastUsedAt: at(now),
-      revokedAt: null,
-      revokedReason: null,
-      expiresAt: at(now + CONNECTOR_REFRESH_TOKEN_TTL_MS),
-    })
-    const tokens = issueTokens(tx, { grantId, orgId, uid, clientId: client.clientId, scopes }, now)
-    return { kind: 'issued', tokens, scopes, email }
+    tx.update(ref, { usedAt: at(now), ...(connectionId ? { grantIds } : { grantId: grantIds[0] }) })
+    for (const { grantId, orgId } of grants) {
+      tx.create(db().collection(CONNECTOR_GRANTS_COLLECTION).doc(grantId), {
+        grantId,
+        ...(connectionId ? { connectionId } : {}),
+        orgId,
+        uid,
+        connectedByEmail: email,
+        clientId: client.clientId,
+        clientName: client.clientName,
+        redirectHost: describeRedirectTarget(String(data.redirectUri)).label,
+        scopes,
+        createdAt: at(now),
+        lastUsedAt: at(now),
+        revokedAt: null,
+        revokedReason: null,
+        expiresAt: at(now + CONNECTOR_REFRESH_TOKEN_TTL_MS),
+      })
+    }
+    const tokens = issueTokens(
+      tx,
+      { connectionId, grantIds, orgId: grants[0].orgId, uid, clientId: client.clientId, scopes },
+      now,
+    )
+    return { kind: 'issued', tokens, email }
   })
 
   if (outcome.kind === 'replayed') {
-    if (outcome.grantId) {
-      await revokeConnectorGrant(outcome.grantId, 'code_replayed', now).catch(() => undefined)
-    }
+    await revokeConnectorGrants(outcome.grantIds, 'code_replayed', now)
     return invalidGrant('The code has already been used')
   }
   if (outcome.kind === 'refused') return invalidGrant(outcome.description)
 
-  await replaceEarlierConnections({ grantId, clientId: client.clientId, orgId, uid }, now)
+  await replaceEarlierConnections({ grants, clientId: client.clientId, uid }, now)
   return {
     ok: true,
     tokens: outcome.tokens,
-    connected: { grantId, orgId, uid, email: outcome.email, clientName: client.clientName },
+    connected: grants.map(({ grantId, orgId }) => ({
+      grantId,
+      orgId,
+      uid,
+      email: outcome.email,
+      clientName: client.clientName,
+    })),
   }
 }
 
@@ -596,7 +668,7 @@ export async function exchangeConnectorCode(
  * cannot be revived. A different app, workspace or person is untouched.
  */
 async function replaceEarlierConnections(
-  current: { grantId: string; clientId: string; orgId: string; uid: string },
+  current: { grants: ReadonlyArray<{ grantId: string; orgId: string }>; clientId: string; uid: string },
   now: number,
 ): Promise<void> {
   try {
@@ -607,7 +679,8 @@ async function replaceEarlierConnections(
       .get()
     for (const doc of snap.docs) {
       const data = doc.data()
-      if (doc.id === current.grantId || data.orgId !== current.orgId || data.revokedAt) continue
+      if (data.revokedAt || current.grants.some((grant) => grant.grantId === doc.id)) continue
+      if (!current.grants.some((grant) => grant.orgId === data.orgId)) continue
       await revokeConnectorGrant(doc.id, 'replaced', now)
     }
   } catch {
@@ -641,6 +714,11 @@ export interface RefreshInput {
  * refresh. A full lock is answered `temporarily_unavailable` with a retry
  * time and changes nothing, because `invalid_grant` would make the client
  * throw its refresh token away and disconnect the person over a lock.
+ *
+ * A sign-in for several workspaces (AGL-4347) refreshes while ANY of them is
+ * live. One whose person lost it is ended and dropped from the new pair; one
+ * that is only locked stays in it, and its own calls are refused until the
+ * lock lifts.
  */
 export async function refreshConnectorTokens(
   input: RefreshInput,
@@ -659,24 +737,38 @@ export async function refreshConnectorTokens(
   if (!first.exists) return { ...invalidGrant('The refresh token is not valid'), unknown: true }
   const preview = first.data() ?? {}
   if (input.clientId !== preview.clientId) return invalidGrant('The refresh token was issued to another client')
-  const grantId = String(preview.grantId ?? '')
+  const grantIds = grantIdsOf(preview)
   if (preview.rotatedAt) {
     if (!withinReuseGrace(preview.rotatedAt, now)) {
-      await revokeConnectorGrant(grantId, 'refresh_replayed', now).catch(() => undefined)
+      await revokeConnectorGrants(grantIds, 'refresh_replayed', now)
     }
     return invalidGrant('The refresh token has already been used')
   }
   if (msOf(preview.expiresAt) <= now) return invalidGrant('The refresh token has expired')
 
-  const verdict = await liveness(String(preview.orgId ?? ''), String(preview.uid ?? ''), {
-    lockdown: true,
-  })
-  if (verdict !== 'live') {
+  const grantRefs = grantIds.map((id) => db().collection(CONNECTOR_GRANTS_COLLECTION).doc(id))
+  const held = (await Promise.all(grantRefs.map((grantRef) => grantRef.get())))
+    .map((snap, index) => ({ grantId: grantIds[index], data: snap.exists ? snap.data() : undefined }))
+    .filter(({ data }) => data && !data.revokedAt)
+  if (!held.length) return invalidGrant('The connection has ended')
+  const verdicts = await Promise.all(
+    held.map(({ data }) => liveness(String(data?.orgId ?? ''), String(preview.uid ?? ''), { lockdown: true })),
+  )
+  // Losing membership or the permission ends a workspace's grant, whatever
+  // the others answer; it is revoked before the transaction, which then
+  // leaves it out of the new pair.
+  await Promise.all(
+    verdicts.map((verdict, index) =>
+      endsConnection(verdict)
+        ? revokeConnectorGrant(held[index].grantId, verdict, now).catch(() => undefined)
+        : undefined,
+    ),
+  )
+  if (!verdicts.includes('live')) {
     // A lock is temporary and is the workspace's or the platform's state, not
     // the person's: the refresh is refused and the connection kept, exactly
-    // as an API key survives a lock. Only losing membership or the
-    // permission ends it.
-    if (verdict === 'locked') {
+    // as an API key survives a lock.
+    if (verdicts.includes('locked')) {
       return {
         ok: false,
         error: 'temporarily_unavailable',
@@ -684,11 +776,10 @@ export async function refreshConnectorTokens(
         retryAfterSec: LOCKED_RETRY_AFTER_SEC,
       }
     }
-    if (endsConnection(verdict)) await revokeConnectorGrant(grantId, verdict, now).catch(() => undefined)
     return invalidGrant('The connection is no longer valid')
   }
+  const ended = new Set(held.filter((_, index) => endsConnection(verdicts[index])).map(({ grantId }) => grantId))
 
-  const grantRef = db().collection(CONNECTOR_GRANTS_COLLECTION).doc(grantId)
   const clientRef = db().collection(CONNECTOR_CLIENTS_COLLECTION).doc(String(preview.clientId))
   type Outcome =
     | { kind: 'issued'; tokens: ConnectorTokenResponse }
@@ -701,9 +792,9 @@ export async function refreshConnectorTokens(
     // and when the store aborts a loser's read for that, a sibling read still
     // in flight is answered "Transaction is invalid or closed" — which is not
     // retryable, so the loser threw instead of retrying into `replayed`.
-    // `getAll` takes all three locks in the request that opens the
+    // `getAll` takes every lock in the request that opens the
     // transaction, so contention can only surface as a retryable abort.
-    const [snap, grantSnap, clientSnap] = await tx.getAll(ref, grantRef, clientRef)
+    const [snap, clientSnap, ...grantSnaps] = await tx.getAll(ref, clientRef, ...grantRefs)
     if (!snap.exists) return { kind: 'refused', error: 'invalid_grant', description: 'The refresh token is not valid' }
     const data = snap.data() ?? {}
     if (data.rotatedAt) return { kind: 'replayed', graced: withinReuseGrace(data.rotatedAt, now) }
@@ -713,11 +804,14 @@ export async function refreshConnectorTokens(
     if (msOf(data.expiresAt) <= now) {
       return { kind: 'refused', error: 'invalid_grant', description: 'The refresh token has expired' }
     }
-    const grant = grantSnap.data()
-    if (!grantSnap.exists || !grant || grant.revokedAt) {
+    const kept = grantSnaps.flatMap((grantSnap, index) => {
+      const grant = grantSnap.exists ? grantSnap.data() : undefined
+      return grant && !grant.revokedAt && !ended.has(grantIds[index]) ? [{ grant, index }] : []
+    })
+    if (!kept.length) {
       return { kind: 'refused', error: 'invalid_grant', description: 'The connection has ended' }
     }
-    const granted = normalizeScopes(Array.isArray(grant.scopes) ? grant.scopes.map(String) : [])
+    const granted = normalizeScopes(kept.flatMap(({ grant }) => scopesOf(grant)))
     let scopes = granted
     if (typeof input.scope === 'string' && input.scope.trim()) {
       const asked = input.scope.split(' ').filter(Boolean)
@@ -729,10 +823,26 @@ export async function refreshConnectorTokens(
     if (!scopes.length) return { kind: 'refused', error: 'invalid_grant', description: 'The connection grants nothing' }
 
     tx.update(ref, { rotatedAt: at(now) })
-    tx.update(grantRef, { lastUsedAt: at(now), expiresAt: at(now + CONNECTOR_REFRESH_TOKEN_TTL_MS) })
+    const connectionId = connectionIdOf(data)
+    for (const { index } of kept) {
+      tx.update(grantRefs[index], {
+        // With several, a refresh says nothing about which was used: only a
+        // call that names a workspace moves its "last used".
+        ...(connectionId ? {} : { lastUsedAt: at(now) }),
+        expiresAt: at(now + CONNECTOR_REFRESH_TOKEN_TTL_MS),
+      })
+    }
+    const [{ grant }] = kept
     const tokens = issueTokens(
       tx,
-      { grantId, orgId: String(grant.orgId), uid: String(grant.uid), clientId: String(grant.clientId), scopes },
+      {
+        connectionId,
+        grantIds: kept.map(({ index }) => grantIds[index]),
+        orgId: String(grant.orgId),
+        uid: String(grant.uid),
+        clientId: String(grant.clientId),
+        scopes,
+      },
       now,
     )
     return { kind: 'issued', tokens }
@@ -740,7 +850,7 @@ export async function refreshConnectorTokens(
 
   if (outcome.kind === 'replayed') {
     if (!outcome.graced) {
-      await revokeConnectorGrant(grantId, 'refresh_replayed', now).catch(() => undefined)
+      await revokeConnectorGrants(grantIds, 'refresh_replayed', now)
     }
     return invalidGrant('The refresh token has already been used')
   }
@@ -762,7 +872,7 @@ function withinReuseGrace(rotatedAt: unknown, now: number): boolean {
  * Revoke whatever `token` is, if it belongs to `clientId`.
  *
  * A refresh token ends the whole connection — it is the long-lived half, and
- * a client revoking it is disconnecting. An access token ends only itself.
+ * a client revoking it is disconnecting — every workspace it covers. An access token ends only itself.
  * Anything unknown, malformed or another client's is ignored: RFC 7009 §2.2
  * answers 200 either way, so this never tells a caller what exists.
  */
@@ -778,7 +888,7 @@ export async function revokeConnectorToken(
       .get()
     const data = snap.data()
     if (snap.exists && data && data.clientId === clientId) {
-      await revokeConnectorGrant(String(data.grantId), 'client_revoked', now)
+      await Promise.all(grantIdsOf(data).map((id) => revokeConnectorGrant(id, 'client_revoked', now)))
     }
     return
   }
@@ -803,6 +913,29 @@ export interface VerifiedConnectorToken {
   uid: string
 }
 
+/** One workspace a sign-in for several covers (AGL-4347). */
+export interface ConnectionWorkspace {
+  orgId: string
+  /** This workspace's own grant: what its calls are limited and attributed under. */
+  keyId: string
+  /** What the token may do there. */
+  scopes: ApiScope[]
+}
+
+/**
+ * What the access token of a sign-in for several workspaces resolves to
+ * (AGL-4347): no workspace yet. A caller picks one and opens it with
+ * {@link openConnectionWorkspace}, which is where liveness is asked.
+ */
+export interface VerifiedConnection {
+  /** Not a grant: the id the sign-in's grants share, for calls that reach no workspace. */
+  connectionId: string
+  uid: string
+  name: string
+  /** At least one; ended grants are already left out. */
+  workspaces: ConnectionWorkspace[]
+}
+
 /**
  * What {@link verifyConnectorAccessToken} answers when it could not find out:
  * a read failed. Distinct from `null` (the token is no good) so the caller
@@ -824,9 +957,8 @@ export const CONNECTOR_TOKEN_UNAVAILABLE = 'unavailable' as const
 export async function verifyConnectorAccessToken(
   token: string,
   options: { now?: number; liveness?: LivenessCheck } = {},
-): Promise<VerifiedConnectorToken | null | typeof CONNECTOR_TOKEN_UNAVAILABLE> {
+): Promise<VerifiedConnectorToken | VerifiedConnection | null | typeof CONNECTOR_TOKEN_UNAVAILABLE> {
   const now = options.now ?? Date.now()
-  const liveness = options.liveness ?? checkConnectorLiveness
   if (!isConnectorAccessTokenFormat(token)) return null
   try {
     const snap = await db()
@@ -836,37 +968,90 @@ export async function verifyConnectorAccessToken(
     if (!snap.exists) return null
     const data = snap.data() ?? {}
     if (msOf(data.expiresAt) <= now) return null
-    const grantId = String(data.grantId ?? '')
-    if (!isConnectorGrantIdFormat(grantId)) return null
-    const grantRef = db().collection(CONNECTOR_GRANTS_COLLECTION).doc(grantId)
-    const grantSnap = await grantRef.get()
-    const grant = grantSnap.data()
-    if (!grantSnap.exists || !grant || grant.revokedAt) return null
-    if (grant.orgId !== data.orgId || grant.uid !== data.uid) return null
-
-    const verdict = await liveness(String(grant.orgId), String(grant.uid))
-    if (verdict !== 'live') {
-      // Awaited: only a refusal pays for it, and Settings should stop
-      // listing the connection by the time this caller hears 401.
-      if (endsConnection(verdict)) await revokeConnectorGrant(grantId, verdict, now).catch(() => undefined)
-      return null
-    }
-
-    if (now - msOf(grant.lastUsedAt) > LAST_USED_WRITE_INTERVAL_MS) {
-      grantRef.update({ lastUsedAt: at(now) }).catch(() => undefined)
-    }
-    const granted = normalizeScopes(Array.isArray(grant.scopes) ? grant.scopes.map(String) : [])
-    const tokenScopes = Array.isArray(data.scopes) ? data.scopes.map(String) : []
-    return {
+    const grantIds = grantIdsOf(data)
+    const snaps = await Promise.all(
+      grantIds.map((id) => db().collection(CONNECTOR_GRANTS_COLLECTION).doc(id).get()),
+    )
+    const tokenScopes = scopesOf(data)
+    const connectionId = connectionIdOf(data)
+    const grants = snaps.flatMap((grantSnap, index) => {
+      const grant = grantSnap.exists ? grantSnap.data() : undefined
+      if (!grant || grant.revokedAt || grant.uid !== data.uid) return []
+      // The token of one workspace names it; the token of several names the
+      // connection its grants share. Either way the two must agree.
+      if (connectionId ? grant.connectionId !== connectionId : grant.orgId !== data.orgId) return []
+      return [{ grantId: grantIds[index], grant }]
+    })
+    if (!grants.length) return null
+    const name = String(grants[0].grant.clientName ?? '')
+    const uid = String(data.uid)
+    const workspaces = grants.map(({ grantId, grant }) => ({
       orgId: String(grant.orgId),
       keyId: grantId,
-      scopes: granted.filter((scope) => tokenScopes.includes(scope)),
-      name: String(grant.clientName ?? ''),
-      uid: String(grant.uid),
-    }
+      scopes: scopesOf(grant).filter((scope) => tokenScopes.includes(scope)),
+    }))
+    if (connectionId) return { connectionId, uid, name, workspaces }
+    return await openGrant({ uid, name }, workspaces[0], grants[0].grant, options)
   } catch {
     return CONNECTOR_TOKEN_UNAVAILABLE
   }
+}
+
+/** True for a sign-in that covers several workspaces, which has none chosen yet. */
+export function isVerifiedConnection(
+  verified: VerifiedConnectorToken | VerifiedConnection,
+): verified is VerifiedConnection {
+  return 'connectionId' in verified
+}
+
+/**
+ * Open one workspace of a connection for a call: the same principal, the same
+ * liveness check and the same consequences the token of a single-workspace
+ * sign-in gets. `null` when the connection does not cover it or it has ended
+ * — which says nothing about the connection's other workspaces.
+ */
+export async function openConnectionWorkspace(
+  connection: VerifiedConnection,
+  orgId: string,
+  options: { now?: number; liveness?: LivenessCheck } = {},
+): Promise<VerifiedConnectorToken | null | typeof CONNECTOR_TOKEN_UNAVAILABLE> {
+  const workspace = connection.workspaces.find((candidate) => candidate.orgId === orgId)
+  if (!workspace) return null
+  try {
+    const snap = await db().collection(CONNECTOR_GRANTS_COLLECTION).doc(workspace.keyId).get()
+    const grant = snap.exists ? snap.data() : undefined
+    if (!grant || grant.revokedAt) return null
+    return await openGrant(connection, workspace, grant, options)
+  } catch {
+    return CONNECTOR_TOKEN_UNAVAILABLE
+  }
+}
+
+/** Ask liveness for one grant, end it if the answer ends it, and note its use. Throws on a failed read. */
+async function openGrant(
+  person: { uid: string; name: string },
+  workspace: ConnectionWorkspace,
+  grant: FirebaseFirestore.DocumentData,
+  options: { now?: number; liveness?: LivenessCheck },
+): Promise<VerifiedConnectorToken | null> {
+  const now = options.now ?? Date.now()
+  const verdict = await (options.liveness ?? checkConnectorLiveness)(workspace.orgId, person.uid)
+  if (verdict !== 'live') {
+    // Awaited: only a refusal pays for it, and Settings should stop
+    // listing the connection by the time this caller hears 401.
+    if (endsConnection(verdict)) {
+      await revokeConnectorGrant(workspace.keyId, verdict, now).catch(() => undefined)
+    }
+    return null
+  }
+  if (now - msOf(grant.lastUsedAt) > LAST_USED_WRITE_INTERVAL_MS) {
+    db()
+      .collection(CONNECTOR_GRANTS_COLLECTION)
+      .doc(workspace.keyId)
+      .update({ lastUsedAt: at(now) })
+      .catch(() => undefined)
+  }
+  return { ...workspace, name: person.name, uid: person.uid }
 }
 
 // ── Consent: which workspaces may be connected ──────────────────────────────
@@ -1008,7 +1193,11 @@ export function isConnectorKeyId(keyId: string): boolean {
   return isConnectorGrantIdFormat(keyId)
 }
 
-/** For erasure: every connector document naming `orgId`, by collection. */
+/**
+ * For erasure: every connector document naming `orgId`, by collection. A
+ * token for several workspaces names none of them, only its grants, so the
+ * erased workspace's grant is what goes and the token stops opening it.
+ */
 export const CONNECTOR_ORG_KEYED_COLLECTIONS = [
   CONNECTOR_GRANTS_COLLECTION,
   CONNECTOR_CODES_COLLECTION,
