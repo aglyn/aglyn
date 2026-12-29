@@ -93,6 +93,9 @@ jest.mock('@aglyn/tenant-data-admin', () => {
     __esModule: true,
     ...apiHttp,
     ...apiKeys,
+    readCappedBody: jest.requireActual(
+      '../../../libs/tenant/data/admin/src/lib/server/connector-oauth',
+    ).readCappedBody,
     firebaseAdmin,
     consumeRateLimit: (...args: unknown[]) => mockConsumeRateLimit(...args),
     getOrgDoc: (...args: unknown[]) => mockGetOrgDoc(...args),
@@ -112,6 +115,7 @@ import {
   PREAUTH_LOOKUP_LIMIT,
   resetPreAuthLookupBudgetForTests,
 } from '../utils/api-v1'
+import { POST as mcp } from '../app/api/mcp/route'
 import { GET } from '../app/api/v1/[[...route]]/route'
 
 const GRANT = 'grant_AAAAAAAAAAAAAAAA'
@@ -312,3 +316,131 @@ describe('a connector token through the /api/v1 door (AGL-4225)', () => {
   })
 })
 
+describe('a sign-in that covers several workspaces (AGL-4347)', () => {
+  const CONNECTION = 'grant_CCCCCCCCCCCCCCCC'
+  const GRANTS: Record<string, string> = { 'org-1': 'grant_1111111111111111', 'org-2': 'grant_2222222222222222' }
+  const ORGS: Record<string, Record<string, unknown>> = {
+    'org-1': { name: 'Acme', slug: 'acme', plan: 'pro', billingStatus: 'active' },
+    'org-2': { name: 'Beta', slug: 'beta', plan: 'pro', billingStatus: 'active' },
+  }
+  const credential = token('several')
+
+  beforeEach(() => {
+    const scopes = ['sites:read']
+    mockStore.set(`oauthAccessTokens/${hash(credential)}`, {
+      connectionId: CONNECTION, grantIds: Object.values(GRANTS), uid: 'user-1', scopes, expiresAt: stamp(Date.now() + 60_000),
+    })
+    for (const [orgId, grantId] of Object.entries(GRANTS)) {
+      mockStore.set(`oauthGrants/${grantId}`, {
+        grantId, connectionId: CONNECTION, orgId, uid: 'user-1', clientName: 'Claude', scopes, revokedAt: null,
+        lastUsedAt: stamp(Date.now()), expiresAt: stamp(Date.now() + 86_400_000),
+      })
+    }
+    mockGetOrgDoc.mockImplementation(async (orgId: string) => ORGS[orgId] ?? null)
+    mockResolveOrgMembership.mockImplementation(async (_uid: string, orgId: string) => ({ orgId, member: { role: 'admin' } }))
+  })
+
+  const limited = () => mockConsumeRateLimit.mock.calls.map(([key]) => key)
+  const billed = () => mockUsageWrites.map((path) => path.split('/')[1])
+  const post = async (payload: unknown, headers: Record<string, string> = {}) => {
+    const response = await mcp(
+      new Request('https://app.aglyn.com/api/mcp', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${credential}`, ...headers },
+        body: JSON.stringify(payload),
+      }),
+    )
+    return { response, body: await response.json() }
+  }
+  const message = (name: string, args: Record<string, unknown> = {}) => ({
+    jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args },
+  })
+  const tool = async (name: string, args?: Record<string, unknown>, headers?: Record<string, string>) => {
+    const { body } = await post(message(name, args), headers)
+    return { isError: body.result.isError, body: JSON.parse(body.result.content[0].text) }
+  }
+
+  it.each([['org-2'], ['beta'], ['BETA']])('runs a tool in the workspace it names (%s), limited and billed there alone', async (workspace) => {
+    expect(await tool('getKeyIdentity', { workspace })).toMatchObject({ isError: false, body: { org: 'org-2' } })
+    expect(limited()).toEqual([`apiv1:${GRANTS['org-2']}`, 'apiv1-org:org-2'])
+    expect(billed()).toEqual(['org-2'])
+  })
+
+  it('refuses a call that names none, or one it does not cover, saying which would work', async () => {
+    const none = await tool('getKeyIdentity')
+    expect(none.isError).toBe(true)
+    expect(none.body.error).toMatchObject({ code: 'workspace_required' })
+    expect(none.body.error.message).toContain('Acme (acme), Beta (beta)')
+    const other = await tool('getKeyIdentity', { workspace: 'org-3' })
+    expect(other.body.error).toMatchObject({ code: 'workspace_not_connected' })
+    expect(billed()).toEqual([])
+    expect(limited()).toEqual([`apiv1:${CONNECTION}`, `apiv1:${CONNECTION}`])
+  })
+
+  it('lists the workspaces the person can still act for, billed to nobody', async () => {
+    const acme = { object: 'workspace', id: 'org-1', name: 'Acme', slug: 'acme' }
+    expect((await tool('listWorkspaces')).body.data).toEqual([acme, { object: 'workspace', id: 'org-2', name: 'Beta', slug: 'beta' }])
+    mockResolveOrgMembership.mockImplementation(async (_uid: string, orgId: string) =>
+      orgId === 'org-1' ? { orgId, member: { role: 'admin' } } : null,
+    )
+    expect((await tool('listWorkspaces')).body.data).toEqual([acme])
+    expect(billed()).toEqual([])
+  })
+
+  it('answers the handshake and the tool list with no workspace, limited on the connection', async () => {
+    expect((await post({ jsonrpc: '2.0', id: 1, method: 'initialize' })).response.status).toBe(200)
+    expect((await post({ jsonrpc: '2.0', id: 1, method: 'tools/list' })).body.result.tools.length).toBeGreaterThan(5)
+    expect(billed()).toEqual([])
+    mockConsumeRateLimit.mockResolvedValueOnce({ allowed: false, limit: 120, remaining: 0, resetMs: Date.now() + 30_000 })
+    expect((await post({ jsonrpc: '2.0', id: 1, method: 'tools/list' })).response.status).toBe(429)
+  })
+
+  it('charges each call of a batch to its own workspace, once', async () => {
+    const { response } = await post([
+      message('getKeyIdentity', { workspace: 'acme' }),
+      message('getKeyIdentity', { workspace: 'beta' }),
+      message('getKeyIdentity', { workspace: 'acme' }),
+    ])
+    expect(billed()).toEqual(['org-1', 'org-2', 'org-1'])
+    expect(response.headers.get('X-Api-Billing-Units')).toBe('3')
+  })
+
+  it('lets one workspace fail its own plan or lose its person without touching the other', async () => {
+    mockGetOrgDoc.mockImplementation(async (orgId: string) => (orgId === 'org-1' ? { ...ORGS[orgId], plan: 'free' } : ORGS[orgId]))
+    expect((await tool('getKeyIdentity', { workspace: 'acme' })).body.error.type).toBe('plan_required')
+    expect((await tool('getKeyIdentity', { workspace: 'beta' })).isError).toBe(false)
+    mockResolveOrgMembership.mockImplementation(async (_uid: string, orgId: string) =>
+      orgId === 'org-1' ? { orgId, member: { role: 'admin' } } : null,
+    )
+    expect((await tool('getKeyIdentity', { workspace: 'org-2' })).body.error.code).toBe('workspace_not_connected')
+  })
+
+  it('over REST takes the workspace from a header, and refuses without one', async () => {
+    const rest = (path: string[], headers: Record<string, string> = {}) =>
+      GET(
+        new Request(`https://app.aglyn.com/api/v1/${path.join('/')}`, { headers: { authorization: `Bearer ${credential}`, ...headers } }),
+        { params: Promise.resolve({ route: path }) },
+      )
+    expect(await (await rest(['me'], { 'Aglyn-Workspace': 'beta' })).json()).toMatchObject({ org: 'org-2' })
+    const refused = await rest(['me'])
+    expect(refused.status).toBe(400)
+    expect((await refused.json()).error.code).toBe('workspace_required')
+    expect((await (await rest(['workspaces'])).json()).data).toHaveLength(2)
+  })
+
+  it('holds a call to the header when the client pins one', async () => {
+    const pinned = { 'Aglyn-Workspace': 'acme' }
+    expect((await tool('getKeyIdentity', {}, pinned)).body.org).toBe('org-1')
+    expect((await tool('getKeyIdentity', { workspace: 'beta' }, pinned)).body.error.code).toBe('workspace_not_connected')
+  })
+
+  it('leaves a credential for one workspace as it was, and refuses it another by name', async () => {
+    const single = token('single')
+    storeConnection(single)
+    const as = { authorization: `Bearer ${single}` }
+    expect((await tool('getKeyIdentity', {}, as)).body.org).toBe('org-1')
+    expect((await tool('getKeyIdentity', { workspace: 'acme' }, as)).body.org).toBe('org-1')
+    expect((await tool('getKeyIdentity', { workspace: 'beta' }, as)).body.error.code).toBe('workspace_not_connected')
+    expect((await tool('listWorkspaces', {}, as)).body.data).toEqual([{ object: 'workspace', id: 'org-1', name: 'Acme', slug: 'acme' }])
+  })
+})

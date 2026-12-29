@@ -35,6 +35,7 @@
  *     npx jest -c apps/console/jest.config.ts --testPathPatterns oauth-connector-flow.emulator
  */
 
+import { disconnectConnectorGrant, listConnectorGrants } from '@aglyn/tenant-data-admin'
 import { getApps, initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { getFirestore } from 'firebase-admin/firestore'
@@ -226,5 +227,79 @@ describeEmulated('connecting an app, end to end (emulators)', () => {
     const after = await rpc(second.access_token, { id: 6, method: 'ping' })
     expect(after.status).toBe(401)
     expect(after.headers.get('www-authenticate')).toContain('resource_metadata=')
+  }, 120_000)
+
+  it('connects two workspaces at once, writes in the one named, and ends one alone (AGL-4347)', async () => {
+    const db = getFirestore()
+    const SECOND = `flow-second-${RUN}`
+    await db.collection('orgs').doc(SECOND).set({ name: 'Second Co', slug: `second-${RUN}`, plan: 'pro' })
+    await db.collection('orgs').doc(SECOND).collection('members').doc(UID).set({ role: 'owner', email: `${UID}@example.com` })
+    await db.collection('users').doc(UID).collection('orgs').doc(SECOND).set({ role: 'owner' })
+
+    const registered = await register(
+      new Request(`${ORIGIN}/api/oauth/register`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': '192.0.2.10' },
+        body: JSON.stringify({ client_name: 'Claude', redirect_uris: [CLAUDE] }),
+      }),
+    )
+    const { client_id: clientId } = await registered.json()
+    const allowed = await consent(
+      new Request(`${ORIGIN}/api/oauth/consent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({
+          action: 'allow',
+          orgIds: [ORG, SECOND],
+          access: 'change',
+          query: new URLSearchParams({
+            client_id: clientId, redirect_uri: CLAUDE, response_type: 'code',
+            code_challenge: challenge, code_challenge_method: 'S256', state: 'two',
+          }).toString(),
+        }),
+      }),
+    )
+    expect(allowed.status).toBe(200)
+    const code = new URL((await allowed.json()).redirectTo).searchParams.get('code') as string
+    const exchanged = await token(
+      form('/api/oauth/token', { grant_type: 'authorization_code', client_id: clientId, code, redirect_uri: CLAUDE, code_verifier: verifier }),
+    )
+    expect(exchanged.status).toBe(200)
+    const tokens = await exchanged.json()
+
+    const call = async (credential: string, name: string, args: Record<string, unknown> = {}) => {
+      const { result } = await (await rpc(credential, { id: 1, method: 'tools/call', params: { name, arguments: args } })).json()
+      return { isError: result.isError, body: JSON.parse(result.content[0].text) }
+    }
+    const names = async (credential: string) =>
+      (await call(credential, 'listWorkspaces')).body.data.map((workspace: { name: string }) => workspace.name)
+    expect(await names(tokens.access_token)).toEqual(['Flow Co', 'Second Co'])
+
+    // A write lands in the workspace it names, and only there.
+    const refused = await call(tokens.access_token, 'createContact', { body: { email: 'nobody@example.com' } })
+    expect(refused).toMatchObject({ isError: true, body: { error: { code: 'workspace_required' } } })
+    const created = await call(tokens.access_token, 'createContact', {
+      workspace: `second-${RUN}`,
+      body: { email: 'person@example.com', name: 'A Person' },
+    })
+    expect(created).toMatchObject({ isError: false, body: { object: 'contact' } })
+    const contactsIn = async (workspace: string) =>
+      (await call(tokens.access_token, 'listContacts', { workspace })).body.data.map((contact: { id: string }) => contact.id)
+    expect(await contactsIn(SECOND)).toEqual([created.body.id])
+    expect(await contactsIn(ORG)).toEqual([])
+
+    // Each workspace shows its own connection; ending one leaves the other.
+    const [first] = await listConnectorGrants(ORG)
+    expect(await listConnectorGrants(SECOND)).toHaveLength(1)
+    await disconnectConnectorGrant(ORG, first.grantId)
+    expect(await names(tokens.access_token)).toEqual(['Second Co'])
+    expect((await call(tokens.access_token, 'listSites', { workspace: ORG })).body.error.code).toBe('workspace_not_connected')
+
+    const refreshed = await (
+      await token(form('/api/oauth/token', { grant_type: 'refresh_token', client_id: clientId, refresh_token: tokens.refresh_token }))
+    ).json()
+    expect(await names(refreshed.access_token)).toEqual(['Second Co'])
+    expect((await revoke(form('/api/oauth/revoke', { token: refreshed.refresh_token, client_id: clientId }))).status).toBe(200)
+    expect((await rpc(refreshed.access_token, { id: 2, method: 'ping' })).status).toBe(401)
   }, 120_000)
 })

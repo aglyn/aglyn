@@ -99,6 +99,29 @@ const METHODS = new Set(['get', 'post', 'patch', 'put', 'delete'])
  */
 export const MCP_BODY_ARGUMENT = 'body'
 
+/**
+ * Every tool's own argument for WHERE it runs (AGL-4347), which no operation
+ * in the document declares: over REST it is a header, and a sign-in may cover
+ * several workspaces. Listed for every caller rather than only for those who
+ * need it, because clients and directories keep one copy of the tool list.
+ */
+export const MCP_WORKSPACE_ARGUMENT = 'workspace'
+
+/** The tools that are about the connection itself, not about one workspace. */
+export const MCP_WORKSPACE_FREE_TOOLS: ReadonlySet<string> = new Set(['getApiRoot', 'listWorkspaces'])
+
+const WORKSPACE_ARGUMENT_SCHEMA: Schema = {
+  type: 'string',
+  description:
+    'The workspace this is for: its id or slug, from `listWorkspaces`. Required when the connection covers several.',
+}
+
+/** The workspace a call names, or `null`. */
+export function workspaceArgument(args: McpToolArguments): string | null {
+  const value = args[MCP_WORKSPACE_ARGUMENT]
+  return value === undefined || value === null ? null : String(value).trim() || null
+}
+
 /** `{a}` in a path template, e.g. `{datasetId}`. */
 const PATH_PARAM = /\{([^}]+)\}/g
 
@@ -202,6 +225,16 @@ function buildInputSchema(operation: Schema, named: Record<string, Schema>): Sch
   }
 }
 
+/** `schema` with {@link MCP_WORKSPACE_ARGUMENT}, for a tool that runs in a workspace. */
+function withWorkspaceArgument(name: string, schema: Schema): Schema {
+  if (MCP_WORKSPACE_FREE_TOOLS.has(name)) return schema
+  const properties = schema.properties as Record<string, Schema>
+  if (MCP_WORKSPACE_ARGUMENT in properties) {
+    throw new Error(`${name} declares its own ${MCP_WORKSPACE_ARGUMENT} argument`)
+  }
+  return { ...schema, properties: { ...properties, [MCP_WORKSPACE_ARGUMENT]: WORKSPACE_ARGUMENT_SCHEMA } }
+}
+
 /**
  * Operations deliberately NOT offered as tools, each with its reason. The one
  * exception to "every operation is a tool"; adding to it is a decision, and
@@ -257,7 +290,7 @@ export function buildMcpTools(document: Schema): McpTool[] {
             method !== 'post' || (operation as Schema)['x-idempotent'] === true,
           openWorldHint: (operation as Schema)['x-open-world'] === true,
         },
-        inputSchema: buildInputSchema(operation as Schema, named),
+        inputSchema: withWorkspaceArgument(name, buildInputSchema(operation as Schema, named)),
         method: method.toUpperCase(),
         path,
       })
@@ -364,7 +397,7 @@ export function buildToolRequest(
   const properties =
     ((tool.inputSchema.properties as Record<string, Schema>) ?? {})
   for (const key of Object.keys(properties)) {
-    if (key === MCP_BODY_ARGUMENT || consumed.has(key)) continue
+    if (key === MCP_BODY_ARGUMENT || key === MCP_WORKSPACE_ARGUMENT || consumed.has(key)) continue
     const value = args[key]
     if (value === undefined || value === null) continue
     url.searchParams.set(key, String(value))

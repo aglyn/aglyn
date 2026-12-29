@@ -117,12 +117,14 @@ import {
   exchangeConnectorCode,
   listConnectorGrants,
   mintConnectorCode,
+  openConnectionWorkspace,
   readConnectorClient,
   readConnectorGrantAsKey,
   refreshConnectorTokens,
   registerConnectorClient,
   reserveClientPromotion,
   revokeConnectorToken,
+  type VerifiedConnection,
   verifyConnectorAccessToken,
 } from './connector-oauth-store'
 import {
@@ -303,11 +305,11 @@ describe('the code exchange', () => {
       expires_in: 3600,
       scope: 'contacts:read contacts:write',
     })
-    expect(result.connected).toMatchObject({ orgId: 'org-1', uid: 'user-1', clientName: 'Claude' })
+    expect(result.connected).toEqual([expect.objectContaining({ orgId: 'org-1', uid: 'user-1', clientName: 'Claude' })])
     const verified = await verifyConnectorAccessToken(result.tokens.access_token, opts())
     expect(verified).toEqual({
       orgId: 'org-1',
-      keyId: result.connected?.grantId,
+      keyId: result.connected?.[0].grantId,
       scopes: ['contacts:read', 'contacts:write'],
       name: 'Claude',
       uid: 'user-1',
@@ -552,7 +554,7 @@ describe('Connected apps', () => {
     const listed = await listConnectorGrants('org-1', NOW)
     expect(listed).toEqual([
       {
-        grantId: result.connected?.grantId,
+        grantId: result.connected?.[0].grantId,
         appName: 'Claude',
         returnsTo: 'claude.ai',
         connectedBy: 'owner@example.com',
@@ -563,17 +565,17 @@ describe('Connected apps', () => {
     ])
     expect(JSON.stringify(listed)).not.toMatch(/aglyn_(at|rt|ac)_/)
 
-    expect(await disconnectConnectorGrant('org-2', result.connected?.grantId, NOW)).toEqual({ disconnected: false, appName: null })
-    expect(await disconnectConnectorGrant('org-1', result.connected?.grantId, NOW)).toEqual({ disconnected: true, appName: 'Claude' })
+    expect(await disconnectConnectorGrant('org-2', result.connected?.[0].grantId, NOW)).toEqual({ disconnected: false, appName: null })
+    expect(await disconnectConnectorGrant('org-1', result.connected?.[0].grantId, NOW)).toEqual({ disconnected: true, appName: 'Claude' })
     expect(await listConnectorGrants('org-1', NOW)).toEqual([])
     expect(await verifyConnectorAccessToken(result.tokens.access_token, opts())).toBeNull()
-    expect(await disconnectConnectorGrant('org-1', result.connected?.grantId, NOW)).toEqual({ disconnected: false, appName: null })
+    expect(await disconnectConnectorGrant('org-1', result.connected?.[0].grantId, NOW)).toEqual({ disconnected: false, appName: null })
   })
 
   it('reads a connection the way a REST hook reads its key, until it ends', async () => {
     const { result } = await connected(['contacts:read'])
     if (!result.ok) throw new Error('unreachable')
-    const grantId = result.connected?.grantId as string
+    const grantId = result.connected?.[0].grantId as string
     expect(await readConnectorGrantAsKey('org-1', grantId, opts())).toEqual({ keyId: grantId, name: 'Claude', scopes: ['contacts:read'] })
     expect(await readConnectorGrantAsKey('org-2', grantId, opts())).toBeNull()
     await disconnectConnectorGrant('org-1', grantId, NOW)
@@ -590,4 +592,110 @@ it('never writes a code, a token or a verifier down — only their hashes', asyn
   for (const secret of [code, VERIFIER, result.tokens.access_token, result.tokens.refresh_token, next.tokens.access_token, next.tokens.refresh_token]) {
     expect(stored).not.toContain(secret)
   }
+})
+
+describe('one sign-in for several workspaces (AGL-4347)', () => {
+  const ORGS = ['org-1', 'org-2', 'org-3']
+  const only = (answers: Record<string, ConnectorLiveness>, now = NOW) => ({
+    now,
+    liveness: jest.fn(async (orgId: string) => answers[orgId] ?? 'live'),
+  })
+  async function several(orgIds = ORGS, options: ReturnType<typeof only> = only({})) {
+    const client = await registerConnectorClient({ clientName: 'Claude', redirectUris: [CLAUDE] }, NOW)
+    const code = await mintConnectorCode(
+      { clientId: client.clientId, redirectUri: CLAUDE, codeChallenge: CHALLENGE, orgId: orgIds[0], orgIds, uid: 'user-1', email: null, scopes: ['contacts:read'], resource: null },
+      NOW,
+    )
+    const redeem = () =>
+      exchangeConnectorCode({ code, clientId: client.clientId, redirectUri: CLAUDE, codeVerifier: VERIFIER }, options)
+    return { client, redeem, result: await redeem() }
+  }
+  const verify = async (token: string, now = NOW) =>
+    (await verifyConnectorAccessToken(token, only({}, now))) as VerifiedConnection
+  const orgsOf = (connection: VerifiedConnection) => connection.workspaces.map((workspace) => workspace.orgId)
+
+  it('gives each workspace its own grant, and chooses none of them for the caller', async () => {
+    const { result } = await several()
+    expect(result.connected?.map((entry) => entry.orgId)).toEqual(ORGS)
+    expect(new Set(result.connected?.map((entry) => entry.grantId)).size).toBe(3)
+    for (const orgId of ORGS) expect(await listConnectorGrants(orgId, NOW)).toHaveLength(1)
+    const verified = await verify(result.tokens.access_token)
+    expect(verified).not.toHaveProperty('orgId')
+    expect(orgsOf(verified)).toEqual(ORGS)
+    expect(await openConnectionWorkspace(verified, 'org-2', only({}))).toEqual({
+      orgId: 'org-2', keyId: result.connected?.[1].grantId, scopes: ['contacts:read'], name: 'Claude', uid: 'user-1',
+    })
+    expect(await openConnectionWorkspace(verified, 'org-other', only({}))).toBeNull()
+  })
+
+  it('leaves out a workspace that stopped being allowed before the exchange, and refuses when none is left', async () => {
+    const { result } = await several(ORGS, only({ 'org-2': 'no_permission' }))
+    expect(result.connected?.map((entry) => entry.orgId)).toEqual(['org-1', 'org-3'])
+    const none = await several(['org-1', 'org-2'], only({ 'org-1': 'not_member', 'org-2': 'locked' }))
+    expect(none.result).toMatchObject({ ok: false, error: 'invalid_grant' })
+  })
+
+  it('keeps the others when one is disconnected, and still asks which when only one is left', async () => {
+    const { result, client } = await several(['org-1', 'org-2'])
+    await disconnectConnectorGrant('org-1', result.connected?.[0].grantId, NOW)
+    const verified = await verify(result.tokens.access_token)
+    expect(verified.connectionId).toBeTruthy()
+    expect(orgsOf(verified)).toEqual(['org-2'])
+    const next = await refreshConnectorTokens({ refreshToken: result.tokens.refresh_token, clientId: client.clientId }, only({}))
+    const again = await verify(next.tokens.access_token)
+    expect(again.connectionId).toBe(verified.connectionId)
+    expect(orgsOf(again)).toEqual(['org-2'])
+    await disconnectConnectorGrant('org-2', result.connected?.[1].grantId, NOW)
+    expect(await verify(next.tokens.access_token)).toBeNull()
+  })
+
+  it('ends only the workspace the person lost when it is opened', async () => {
+    const { result } = await several(['org-1', 'org-2'])
+    const verified = await verify(result.tokens.access_token)
+    expect(await openConnectionWorkspace(verified, 'org-1', only({ 'org-1': 'not_member' }))).toBeNull()
+    expect(orgsOf(await verify(result.tokens.access_token))).toEqual(['org-2'])
+    // A connection verified a moment earlier cannot reopen what has ended.
+    expect(await openConnectionWorkspace(verified, 'org-1', only({}))).toBeNull()
+  })
+
+  it('refreshes while any is live: a lost one is dropped, a locked one is kept', async () => {
+    const { result, client } = await several()
+    const next = await refreshConnectorTokens(
+      { refreshToken: result.tokens.refresh_token, clientId: client.clientId },
+      only({ 'org-1': 'not_member', 'org-2': 'locked' }),
+    )
+    expect(orgsOf(await verify(next.tokens.access_token))).toEqual(['org-2', 'org-3'])
+    expect(await listConnectorGrants('org-1', NOW)).toEqual([])
+    const allLocked = await refreshConnectorTokens(
+      { refreshToken: next.tokens.refresh_token, clientId: client.clientId },
+      only({ 'org-2': 'locked', 'org-3': 'locked' }),
+    )
+    expect(allLocked.error).toBe('temporarily_unavailable')
+    expect(orgsOf(await verify(next.tokens.access_token))).toEqual(['org-2', 'org-3'])
+  })
+
+  it('ends every workspace on a replayed code, a replayed refresh token, or the client revoking', async () => {
+    const live = () => grantDocs().filter((grant) => !grant.revokedAt)
+    const first = await several()
+    await first.redeem()
+    expect(live()).toHaveLength(0)
+
+    const second = await several()
+    const refresh = { refreshToken: second.result.tokens.refresh_token, clientId: second.client.clientId }
+    await refreshConnectorTokens(refresh, only({}))
+    await refreshConnectorTokens(refresh, only({}, NOW + CONNECTOR_REFRESH_REUSE_GRACE_MS + 1))
+    expect(live()).toHaveLength(0)
+
+    const third = await several()
+    expect(live()).toHaveLength(3)
+    await revokeConnectorToken({ token: third.result.tokens.refresh_token, clientId: third.client.clientId }, NOW)
+    expect(live()).toHaveLength(0)
+  })
+
+  it('replaces the earlier connection only in the workspaces connected again', async () => {
+    await several(['org-1', 'org-2'])
+    const again = await several(['org-2', 'org-3'])
+    for (const orgId of ORGS) expect(await listConnectorGrants(orgId, NOW)).toHaveLength(1)
+    expect((await listConnectorGrants('org-2', NOW))[0].grantId).toBe(again.result.connected?.[0].grantId)
+  })
 })

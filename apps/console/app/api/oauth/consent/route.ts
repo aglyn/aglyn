@@ -56,7 +56,9 @@ import { invalidIdTokenResponse } from '../../_lib/invalid-id-token-response'
  *    choices in plain words.
  *  - `allow` repeats EVERY check the API keys route makes before a key is
  *    minted — verified email, membership, org-wide reach, lockdown, plan,
- *    and "Manage API keys" — and mints a one-time code.
+ *    and "Manage API keys" — for each workspace chosen, and mints a
+ *    one-time code. One workspace that fails refuses the whole approval, by
+ *    name: a person is never told "connected" about less than they ticked.
  *  - `deny` sends the person back with `access_denied`.
  *
  * Authenticated by the Firebase ID token in `Authorization`, as the API keys
@@ -83,6 +85,9 @@ const ALLOWS_PER_WINDOW = 30
 const ALLOWS_WINDOW_MS = 10 * 60_000
 const allowsByAccount = new Map<string, RateLimitState>()
 
+/** Most workspaces one approval may cover: as many as the screen lists. */
+const MAX_WORKSPACES_PER_APPROVAL = 100
+
 /** Largest body read: the forwarded query plus a choice. */
 const MAX_CONSENT_BYTES = 16 * 1024
 
@@ -102,6 +107,35 @@ function parseQuery(query: unknown): { params: AuthorizeParams; duplicated: stri
 
 const refuse = (status: number, error: string, extra: Record<string, unknown> = {}) =>
   Response.json({ error, ...extra }, { status, headers: { 'Cache-Control': 'no-store' } })
+
+/** Why `uid` may not connect an app to `orgId`, or `null` when they may. */
+async function refusalToConnect(
+  request: Request,
+  uid: string,
+  orgId: string,
+  oneOfSeveral: boolean,
+): Promise<Response | null> {
+  const actor = await resolveOrgMembership(uid, orgId)
+  if (!actor || !isOrgWideMember(actor.member)) {
+    return refuse(403, 'You are not a member of that workspace')
+  }
+  const orgSnap = await firebaseAdmin.app().firestore().collection('orgs').doc(orgId).get()
+  const org = orgSnap.data() ?? {}
+  // Which workspace is at fault, once there is more than one it could be.
+  const where = oneOfSeveral ? `${org.name || org.slug || orgId}: ` : ''
+  const locked = await lockdownRefusal({ request, uid, org })
+  if (locked) return locked
+  if (!checkEntitlement(org, 'apiAccess')) {
+    return refuse(403, `${where}Connecting apps requires the Pro plan or above`, { reason: 'plan' })
+  }
+  if (!(await memberHasOrgPermission(orgId, actor.member, 'org.apiKeys'))) {
+    return refuse(403, `${where}Your role does not include "Manage API keys" — ask a workspace admin`, {
+      reason: 'permission',
+      permission: 'org.apiKeys',
+    })
+  }
+  return null
+}
 
 export async function POST(request: Request): Promise<Response> {
   const elsewhere = refuseWhereSignInIsNotServed(request)
@@ -203,28 +237,24 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     // ── allow: every check the API keys route makes, again, here ──
-    const orgId = String(body.orgId ?? '')
+    const orgIds = [
+      ...new Set(
+        // `orgId` is what a page opened before AGL-4347 sends.
+        (Array.isArray(body.orgIds) ? body.orgIds : [body.orgId]).filter(
+          (id): id is string => typeof id === 'string' && id !== '' && !id.includes('/'),
+        ),
+      ),
+    ]
     const level = String(body.access ?? '') as ConnectorAccessLevel
-    if (!orgId) return refuse(400, 'Choose a workspace')
+    if (!orgIds.length) return refuse(400, 'Choose a workspace')
+    if (orgIds.length > MAX_WORKSPACES_PER_APPROVAL) return refuse(400, 'Choose fewer workspaces')
     if (!options.includes(level)) return refuse(400, 'Choose what the app may do')
 
-    const actor = await resolveOrgMembership(decoded.uid, orgId)
-    if (!actor || !isOrgWideMember(actor.member)) {
-      return refuse(403, 'You are not a member of that workspace')
-    }
-    const orgSnap = await firebaseAdmin.app().firestore().collection('orgs').doc(orgId).get()
-    const org = orgSnap.data() ?? {}
-    const locked = await lockdownRefusal({ request, uid: decoded.uid, org })
-    if (locked) return locked
-    if (!checkEntitlement(org, 'apiAccess')) {
-      return refuse(403, 'Connecting apps requires the Pro plan or above', { reason: 'plan' })
-    }
-    if (!(await memberHasOrgPermission(orgId, actor.member, 'org.apiKeys'))) {
-      return refuse(403, 'Your role does not include "Manage API keys" — ask a workspace admin', {
-        reason: 'permission',
-        permission: 'org.apiKeys',
-      })
-    }
+    const refusals = await Promise.all(
+      orgIds.map((orgId) => refusalToConnect(request, decoded.uid, orgId, orgIds.length > 1)),
+    )
+    const refused = refusals.find((refusal) => refusal !== null)
+    if (refused) return refused
 
     // Per ACCOUNT, whatever address it calls from: how often it may approve,
     // and how many never-approved clients it may bring to life a day.
@@ -246,7 +276,8 @@ export async function POST(request: Request): Promise<Response> {
       clientId: authorize.clientId,
       redirectUri: authorize.redirectUri,
       codeChallenge: authorize.codeChallenge,
-      orgId,
+      orgId: orgIds[0],
+      orgIds,
       uid: decoded.uid,
       email: decoded.email ?? null,
       scopes: scopesForAccess(level, authorize.requestedScopes),

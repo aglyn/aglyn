@@ -157,8 +157,8 @@ export async function POST(request: Request): Promise<Response> {
 
     // The exchange is committed: the code is spent and the tokens exist.
     // Nothing after this line may stop them reaching the client.
-    const connected = result.connected
-    if (connected) {
+    // One activity entry in each workspace the sign-in covers (AGL-4347).
+    for (const connected of result.connected ?? []) {
       await recordWithoutFailing(() =>
         logOrgActivity(
           connected.orgId,
