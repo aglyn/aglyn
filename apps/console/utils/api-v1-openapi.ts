@@ -565,6 +565,24 @@ export function buildCustomerApiOpenApi(
       },
     },
   }
+  paths['/v1/workspaces'] = {
+    get: {
+      operationId: 'listWorkspaces',
+      summary: 'List the workspaces you can work in',
+      description:
+        'Returns every workspace this connection covers, with its id, name and slug. ' +
+        'A person can connect several at once; an API key always covers one.',
+      externalDocs: { url: `${documentationUrl}#get-v1workspaces` },
+      tags: ['Service'],
+      responses: {
+        '200': {
+          description: 'The workspaces, by name. Never paged.',
+          content: { 'application/json': { schema: { $ref: '#/components/schemas/Workspaces' } } },
+        },
+        '401': errorResponse('Missing, malformed, revoked or expired key.'),
+      },
+    },
+  }
   paths['/v1/usage'] = {
     get: {
       operationId: 'getUsage',
@@ -659,6 +677,28 @@ export function buildCustomerApiOpenApi(
         scopes: { type: 'array', items: { type: 'string' }, description: 'What the credential may do.' },
       },
       additionalProperties: true,
+    },
+    Workspace: {
+      type: 'object',
+      required: ['object', 'id', 'name', 'slug'],
+      properties: {
+        object: { type: 'string', const: 'workspace' },
+        id: { type: 'string', description: 'The workspace’s id.' },
+        name: { type: 'string', description: 'The name people know it by.' },
+        slug: { type: 'string', description: 'Its short name in console addresses.' },
+      },
+      additionalProperties: true,
+    },
+    // Not a `…List`: those are the paged ones, and this is never paged.
+    Workspaces: {
+      type: 'object',
+      required: ['object', 'data', 'has_more'],
+      properties: {
+        object: { type: 'string', const: 'list' },
+        data: { type: 'array', items: { $ref: '#/components/schemas/Workspace' } },
+        has_more: { type: 'boolean', const: false },
+        next_cursor: { type: 'null' },
+      },
     },
     Usage: {
       type: 'object',

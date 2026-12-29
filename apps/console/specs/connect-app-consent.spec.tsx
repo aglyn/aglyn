@@ -181,7 +181,27 @@ describe('the consent screen (AGL-4225)', () => {
     fireEvent.click(await screen.findByLabelText('View and make changes'))
     fireEvent.click(screen.getByRole('button', { name: 'Allow' }))
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://claude.ai/api/mcp/auth_callback?code=c&state=s'))
-    expect(bodyOf(mockFetch.mock.calls[1])).toMatchObject({ action: 'allow', orgId: 'org-1', access: 'change' })
+    expect(bodyOf(mockFetch.mock.calls[1])).toMatchObject({ action: 'allow', orgIds: ['org-1'], access: 'change' })
+  })
+
+  it('sends every workspace ticked, and offers all at once only when there are more than two', async () => {
+    const workspaces = ['Acme', 'Beta', 'Coda'].map((name, index) => ({
+      orgId: `org-${index + 1}`, name, slug: name.toLowerCase(), entitled: true,
+    }))
+    const locked = { orgId: 'org-9', name: 'Free one', slug: 'free', entitled: false }
+    mockFetch
+      .mockResolvedValueOnce(answer(200, { ...DESCRIPTION, workspaces: [...workspaces, locked] }))
+      .mockResolvedValueOnce(answer(200, { redirectTo: 'https://claude.ai/cb?code=c' }))
+    render(<ConnectAppConsent navigate={assign} />)
+    const all = (await screen.findByLabelText('All workspaces listed here')) as HTMLInputElement
+    fireEvent.click(all)
+    // Every one that can be connected; never the one its plan rules out.
+    expect((screen.getByLabelText('Free one') as HTMLInputElement).checked).toBe(false)
+    fireEvent.click(screen.getByLabelText('Beta'))
+    expect(all.checked).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Allow' }))
+    await waitFor(() => expect(assign).toHaveBeenCalled())
+    expect(bodyOf(mockFetch.mock.calls[1])).toMatchObject({ action: 'allow', orgIds: ['org-1', 'org-3'], access: 'view' })
   })
 
   it('never navigates on a request the server refused to trust', async () => {

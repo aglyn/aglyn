@@ -27,10 +27,12 @@ import {
   Alert,
   Box,
   Button,
+  Checkbox,
   Chip,
   CircularProgress,
   FormControl,
   FormControlLabel,
+  FormGroup,
   FormLabel,
   Radio,
   RadioGroup,
@@ -42,8 +44,9 @@ import { buildRoute, Route } from '../constants/route-links'
 
 /**
  * The connector consent screen (AGL-4225): which app is asking, where it will
- * take the person back to, which workspace, and what it may do — then Allow
- * or Cancel.
+ * take the person back to, which workspaces, and what it may do — then Allow
+ * or Cancel. One sign-in may cover several workspaces, with the same access
+ * in each (AGL-4347).
  *
  * Everything shown comes from `/api/oauth/consent`, which checks the request
  * first. The page never navigates anywhere that route did not return, so an
@@ -141,7 +144,7 @@ const assignLocation = (url: string) => window.location.assign(url)
 export function ConnectAppConsent({ navigate = assignLocation }: ConnectAppConsentProps) {
   const { data: user } = useUser()
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
-  const [orgId, setOrgId] = useState('')
+  const [orgIds, setOrgIds] = useState<string[]>([])
   const [level, setLevel] = useState<AccessLevel>('view')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -187,9 +190,9 @@ export function ConnectAppConsent({ navigate = assignLocation }: ConnectAppConse
         if (!response.ok || !payload?.app) return setPhase(refusalFor(response.status, payload))
         const description = payload as Description
         // Preselected only when there is exactly one workspace to choose;
-        // with several, Allow waits until the person picks one.
+        // with several, Allow waits until the person picks at least one.
         const eligible = description.workspaces.filter((workspace) => workspace.entitled)
-        setOrgId(eligible.length === 1 ? eligible[0].orgId : '')
+        setOrgIds(eligible.length === 1 ? [eligible[0].orgId] : [])
         // "View only" is always offered and always the starting choice.
         setLevel('view')
         setPhase({ kind: 'ready', description })
@@ -205,7 +208,7 @@ export function ConnectAppConsent({ navigate = assignLocation }: ConnectAppConse
     setProblem(null)
     try {
       const { response, payload } = await send(
-        action === 'allow' ? { action, orgId, access: level } : { action },
+        action === 'allow' ? { action, orgIds, access: level } : { action },
       )
       if (response.ok && typeof payload.redirectTo === 'string') return leave(payload.redirectTo)
       if (response.status === 400 && payload.reason) return setPhase(refusalFor(400, payload))
@@ -274,8 +277,8 @@ export function ConnectAppConsent({ navigate = assignLocation }: ConnectAppConse
           <ConsentCard
             account={user?.email ?? null}
             description={phase.description}
-            orgId={orgId}
-            onOrgId={setOrgId}
+            orgIds={orgIds}
+            onOrgIds={setOrgIds}
             level={level}
             onLevel={setLevel}
             busy={busy}
@@ -357,8 +360,8 @@ interface ConsentCardProps {
   /** The signed-in address doing the approving, so a wrong account is seen. */
   account: string | null
   description: Description
-  orgId: string
-  onOrgId: (orgId: string) => void
+  orgIds: string[]
+  onOrgIds: (orgIds: string[]) => void
   level: AccessLevel
   onLevel: (level: AccessLevel) => void
   busy: boolean
@@ -368,16 +371,20 @@ interface ConsentCardProps {
 }
 
 function ConsentCard(props: ConsentCardProps) {
-  const { account, description, orgId, onOrgId, level, onLevel, busy, problem, onAllow, onCancel } = props
+  const { account, description, orgIds, onOrgIds, level, onLevel, busy, problem, onAllow, onCancel } = props
   const { app, workspaces, access } = description
   const planLabel = planLabelGrantingFeature('apiAccess') ?? 'Pro'
   const chosen = access.find((choice) => choice.level === level) ?? access[0]
-  const canAllow = Boolean(orgId) && Boolean(chosen) && !busy
+  const canAllow = orgIds.length > 0 && Boolean(chosen) && !busy
+  const eligible = workspaces.filter((workspace) => workspace.entitled).map((workspace) => workspace.orgId)
+  const allTicked = orgIds.length === eligible.length
+  const toggle = (orgId: string) =>
+    onOrgIds(orgIds.includes(orgId) ? orgIds.filter((id) => id !== orgId) : [...orgIds, orgId])
 
   return (
     <CardDisplay
       header={'Connect an app'}
-      subheader={`An app wants to use one of your ${PLATFORM_BRAND_NAME} workspaces.`}
+      subheader={`An app wants to work in your ${PLATFORM_BRAND_NAME} workspaces.`}
       contentGutterX
       contentGutterY
     >
@@ -417,18 +424,35 @@ function ConsentCard(props: ConsentCardProps) {
               'Ask a workspace admin to connect it, or to give your role “Manage API keys”.'}
           </Alert>
         ) : (
-          <FormControl>
-            <FormLabel id="connect-workspace">{'Workspace'}</FormLabel>
-            <RadioGroup
-              aria-labelledby="connect-workspace"
-              value={orgId}
-              onChange={(event) => onOrgId(event.target.value)}
-            >
+          <FormControl component="fieldset">
+            <FormLabel component="legend">{workspaces.length > 1 ? 'Workspaces' : 'Workspace'}</FormLabel>
+            {eligible.length > 1 ? (
+              <Typography variant="body2" color="text.secondary">
+                {'Choose every workspace the app should work in.'}
+              </Typography>
+            ) : null}
+            {eligible.length > 2 ? (
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={allTicked}
+                    indeterminate={orgIds.length > 0 && !allTicked}
+                    onChange={() => onOrgIds(allTicked ? [] : eligible)}
+                  />
+                }
+                label={'All workspaces listed here'}
+              />
+            ) : null}
+            <FormGroup sx={{ flexWrap: 'nowrap', maxHeight: 320, overflowY: 'auto' }}>
               {workspaces.map((workspace) => (
                 <Box key={workspace.orgId}>
                   <FormControlLabel
-                    value={workspace.orgId}
-                    control={<Radio />}
+                    control={
+                      <Checkbox
+                        checked={orgIds.includes(workspace.orgId)}
+                        onChange={() => toggle(workspace.orgId)}
+                      />
+                    }
                     label={workspace.name}
                     disabled={!workspace.entitled}
                   />
@@ -444,7 +468,7 @@ function ConsentCard(props: ConsentCardProps) {
                   ) : null}
                 </Box>
               ))}
-            </RadioGroup>
+            </FormGroup>
           </FormControl>
         )}
 
@@ -488,7 +512,7 @@ function ConsentCard(props: ConsentCardProps) {
         ) : null}
 
         <Typography variant="caption" color="text.secondary">
-          {'You can disconnect it at any time in the workspace’s Settings, under API keys.'}
+          {'You can disconnect it from a workspace at any time in that workspace’s Settings, under API keys.'}
         </Typography>
 
         {problem ? <Alert severity="error">{problem}</Alert> : null}

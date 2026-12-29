@@ -31,8 +31,10 @@ import {
 } from '../../../../utils/api-v1'
 import {
   isApiDescriptionPath,
+  isWorkspaceFreePath,
   serveApiDescription,
   serveApiV1,
+  serveConnectionPath,
 } from '../../../../utils/api-v1-service'
 
 // lockdown-423: via apps/console/utils/api-v1.ts — every /v1 dispatch
@@ -57,8 +59,10 @@ async function dispatch(
   */
   if (isApiDescriptionPath(segments)) return serveApiDescription(request)
 
-  const authenticated = await authenticateApiV1(request)
+  const authenticated = await authenticateApiV1(request, { acceptConnection: isWorkspaceFreePath(segments) })
   if (authenticated instanceof Response) return authenticated
+  // A sign-in for several workspaces asking about itself (AGL-4347).
+  if ('connection' in authenticated) return serveConnectionPath(request, authenticated.connection, segments)
   const { context } = authenticated
 
   // Measured BEFORE a handler reads the body (AGL-4227), so the size charged

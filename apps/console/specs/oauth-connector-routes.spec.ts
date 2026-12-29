@@ -305,7 +305,7 @@ describe('POST /api/oauth/token', () => {
     mockStore.exchangeConnectorCode.mockResolvedValue({
       ok: true,
       tokens,
-      connected: { grantId: 'grant_x', orgId: 'org-1', uid: 'user-1', email: 'owner@example.com', clientName: 'Claude' },
+      connected: [{ grantId: 'grant_x', orgId: 'org-1', uid: 'user-1', email: 'owner@example.com', clientName: 'Claude' }],
     })
     const response = await token(
       form({ grant_type: 'authorization_code', client_id: CLIENT_ID, code: AC, redirect_uri: CLAUDE, code_verifier: 'v'.repeat(43), resource: `${ORIGIN}/api/mcp` }),
@@ -474,6 +474,7 @@ describe('POST /api/oauth/consent', () => {
       redirectUri: CLAUDE,
       codeChallenge: CHALLENGE,
       orgId: 'org-1',
+      orgIds: ['org-1'],
       uid: 'user-1',
       email: 'owner@example.com',
       // "View only", narrowed to what Claude asked for.
@@ -564,7 +565,7 @@ describe('fixes from review (AGL-4225)', () => {
     mockStore.exchangeConnectorCode.mockResolvedValue({
       ok: true,
       tokens,
-      connected: { grantId: 'grant_x', orgId: 'org-1', uid: 'user-1', email: null, clientName: 'Claude' },
+      connected: [{ grantId: 'grant_x', orgId: 'org-1', uid: 'user-1', email: null, clientName: 'Claude' }],
     })
     mockLogOrgActivity.mockImplementationOnce(() => {
       throw new Error('firestore down')

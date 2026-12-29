@@ -26,6 +26,10 @@ import {
   authenticateApiV1,
   chargeApiRequestSize,
   chargeApiV1Call,
+  type ApiV1Context,
+  contextWorkspace,
+  isWorkspaceNamed,
+  workspaceRefusal,
 } from '../../../utils/api-v1'
 import {
   buildCustomerApiOpenApi,
@@ -33,7 +37,7 @@ import {
   CUSTOMER_API_VERSION,
 } from '../../../utils/api-v1-openapi'
 import { describePluginApiV1Resources } from '../../../utils/api-v1-resources'
-import { serveApiV1 } from '../../../utils/api-v1-service'
+import { serveApiV1, serveConnectionPath } from '../../../utils/api-v1-service'
 import {
   handleMcpMessage,
   JSON_RPC_ERRORS,
@@ -45,8 +49,10 @@ import {
 import {
   buildMcpTools,
   buildToolRequest,
+  MCP_WORKSPACE_FREE_TOOLS,
   missingPathArguments,
   unrecognisedBodyProblem,
+  workspaceArgument,
 } from '../../../utils/mcp-tools'
 
 /**
@@ -70,6 +76,15 @@ import {
  * A 401 names where sign-in is described (RFC 9728 §5.1): that challenge is
  * how a client that was handed only this URL finds out it can sign in, and
  * which server to ask. `/api/v1` answers its 401 unchanged.
+ */
+/*
+ * A sign-in for several workspaces (AGL-4347) authenticates to a CONNECTION,
+ * not to a workspace: each tool call names its own in `workspace`, and that
+ * workspace is then put through the whole pipeline — its limits, its lock,
+ * its plan, its bill — for that call alone. A call that names none is refused
+ * with the ones it could name. What reaches no workspace (`initialize`,
+ * `tools/list`, `listWorkspaces`, a refusal) is rate limited on the connection
+ * and billed to nobody.
  */
 // lockdown-423: via apps/console/utils/api-v1.ts — every tool call is
 // authenticated there before it reaches `serveApiV1`, so the verdict runs
@@ -135,7 +150,7 @@ function withSignInChallenge(response: Response, origin: string): Response {
 const MCP_CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Authorization, Content-Type, MCP-Protocol-Version, Mcp-Session-Id',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type, MCP-Protocol-Version, Mcp-Session-Id, Aglyn-Workspace',
   'Access-Control-Expose-Headers':
     'WWW-Authenticate, MCP-Protocol-Version, Mcp-Session-Id, Retry-After, RateLimit-Limit, RateLimit-Remaining, RateLimit-Reset, X-RateLimit-Scope, X-Workspace-RateLimit-Limit, X-Workspace-RateLimit-Remaining, X-Workspace-RateLimit-Reset, X-Api-Billing-Units',
   'Access-Control-Max-Age': '600',
@@ -155,11 +170,14 @@ async function answer(request: Request): Promise<Response> {
   const resolved = connectorOrigin(request)
   if (!resolved) return unconfiguredOriginResponse()
   const { origin } = resolved
-  const authenticated = await authenticateApiV1(request)
+  const authenticated = await authenticateApiV1(request, { acceptConnection: true })
   if (authenticated instanceof Response) return withSignInChallenge(authenticated, origin)
-  const context = authenticated.context
+  // Exactly one of the two: a workspace already chosen, or several to choose from.
+  const connection = 'connection' in authenticated ? authenticated.connection : null
+  const chosen = 'context' in authenticated ? authenticated.context : null
+  let latestHeaders: Record<string, string> = chosen?.headers ?? {}
   const refuse = (status: number, code: number, message: string) =>
-    apiJson({ jsonrpc: '2.0', id: null, error: { code, message } }, { status, headers: context.headers })
+    apiJson({ jsonrpc: '2.0', id: null, error: { code, message } }, { status, headers: latestHeaders })
 
   const text = await readCappedBody(request, MCP_MAX_BODY_BYTES)
   if (text === null) return refuse(413, JSON_RPC_ERRORS.invalidRequest, 'Request too large')
@@ -184,8 +202,55 @@ async function answer(request: Request): Promise<Response> {
     ),
   )
 
+  const messages = Array.isArray(payload)
+    ? (payload as JsonRpcMessage[])
+    : [payload as JsonRpcMessage]
+  const callsATool = messages.some(
+    (message) =>
+      message?.method === 'tools/call' &&
+      tools.some((tool) => tool.name === (message.params as { name?: unknown } | undefined)?.name),
+  )
+  if (connection && !callsATool) {
+    const charged = await connection.charge()
+    if (charged.refusal) return charged.refusal
+    latestHeaders = charged.headers
+  }
+
   let callsMade = 0
-  let latestHeaders: Record<string, string> = context.headers
+  /** The workspaces this POST has opened, so a batch opens each one once. */
+  const opened = new Map<string, ApiV1Context>()
+  /**
+   * The workspace one call runs in, with the call's first unit charged to it;
+   * or the refusal to report for that call alone.
+   */
+  const contextFor = async (args: Record<string, unknown>): Promise<ApiV1Context | Response> => {
+    const named = workspaceArgument(args)
+    const charge = async (context: ApiV1Context) => {
+      const charged = await chargeApiV1Call(context)
+      // The response reports the budget as it stands after the LAST charge.
+      latestHeaders = charged.headers
+      return charged.refusal ?? context
+    }
+    if (chosen) {
+      // The request's own charge pays for its first tool call; every later
+      // one in a batch is charged as a request of its own, and one the budget
+      // no longer covers is refused by itself, with the API's own 429 body,
+      // rather than run silently past the limit (AGL-4225).
+      callsMade += 1
+      const context = callsMade > 1 ? await charge(chosen) : chosen
+      if (context instanceof Response || named === null) return context
+      const own = contextWorkspace(chosen)
+      return isWorkspaceNamed(own, named) ? context : workspaceRefusal([own], named, '', chosen.headers)
+    }
+    const already = named === null ? undefined : opened.get(named)
+    if (already) return charge(already)
+    // Opening a workspace charges it once, which pays for this call.
+    const answer = await connection.open(named, 'pass its id or slug as `workspace`')
+    if (answer instanceof Response) return answer
+    opened.set(named, answer.context)
+    latestHeaders = answer.context.headers
+    return answer.context
+  }
   // Billed units across this POST (AGL-4227). The POST was counted once by
   // `authenticateApiV1`, and protocol messages (`initialize`, `tools/list`,
   // `ping`, notifications) are never size-weighted. A `tools/call` is
@@ -193,7 +258,9 @@ async function answer(request: Request): Promise<Response> {
   // REST call it is: its first unit is the one already charged for it — the
   // POST's for the first call, `chargeApiV1Call`'s for each after it
   // (AGL-4225) — and the units past that are added by size.
-  let billedUnits = 1
+  // For a connection the POST itself is billed to nobody, so each call counts
+  // whole.
+  let billedUnits = chosen ? 1 : 0
   const deps = {
     tools,
     serverName: SERVER_NAME,
@@ -204,17 +271,12 @@ async function answer(request: Request): Promise<Response> {
       // calling. Answered rather than asserted because a throw here would be
       // reported as a transport failure for what is a naming mistake.
       if (!tool) return { text: `No tool named ${name}`, isError: true }
-      // The request's own charge pays for its first tool call; every later
-      // one in a batch is charged as a request of its own, and one the budget
-      // no longer covers is refused by itself, with the API's own 429 body,
-      // rather than run silently past the limit (AGL-4225).
-      callsMade += 1
-      if (callsMade > 1) {
-        const charged = await chargeApiV1Call(context)
-        // The response reports the budget as it stands after the LAST charge.
-        latestHeaders = charged.headers
-        if (charged.refusal) return readOutcome(charged.refusal)
+      if (connection && MCP_WORKSPACE_FREE_TOOLS.has(name)) {
+        const { request: toolRequest, segments } = buildToolRequest(tool, args, `${origin}${CUSTOMER_API_MOUNT}`)
+        return readOutcome(await serveConnectionPath(toolRequest, connection, segments))
       }
+      const context = await contextFor(args)
+      if (context instanceof Response) return readOutcome(context)
       // A missing path argument would misroute rather than fail; refuse it by
       // name, in the API's own envelope, before anything is dispatched.
       const missing = missingPathArguments(tool, args)
@@ -257,7 +319,7 @@ async function answer(request: Request): Promise<Response> {
       )
       // The POST's own unit stands for the first call's; every later call's
       // first unit was charged above, so each adds its whole size.
-      billedUnits += callsMade === 1 ? units - 1 : units
+      billedUnits += chosen && callsMade === 1 ? units - 1 : units
       return outcome
     },
   }
@@ -265,9 +327,6 @@ async function answer(request: Request): Promise<Response> {
   // A batch is answered as a batch, and a batch of notifications alone is
   // answered with no body at all — both are the JSON-RPC rules, and a client
   // that sends one is entitled to the matching shape.
-  const messages = Array.isArray(payload)
-    ? (payload as JsonRpcMessage[])
-    : [payload as JsonRpcMessage]
   const responses: JsonRpcResponse[] = []
   for (const message of messages) {
     const response = await handleMcpMessage(message, deps)

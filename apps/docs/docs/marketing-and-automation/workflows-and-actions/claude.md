@@ -26,19 +26,34 @@ same way.
    `https://app.aglyn.com/api/mcp`
 3. Choose **Connect**. Aglyn opens and asks you to sign in if you are not
    already.
-4. Pick the **workspace** Claude should work in.
+4. Tick each **workspace** Claude should work in. You can choose one or
+   several.
 5. Choose what it may do:
    - **View only** lets Claude look things up and nothing else.
    - **View and make changes** also lets it add and update things for you.
 6. Choose **Allow**. You are returned to Claude, and Aglyn appears in its list
    of connectors.
 
-Connecting takes the **Manage API keys** permission in the workspace, which
-owners and admins have. It is included from the Starter plan.
+Connecting takes the **Manage API keys** permission in each workspace you tick,
+which owners and admins have. It is included from the Starter plan.
 
 On a Team or Enterprise plan for Claude, an owner of your Claude organization
 adds the connector once, and each person then connects with their own Aglyn
 sign-in.
+
+## Work in several workspaces {#several-workspaces}
+
+If you look after more than one workspace, tick them all when you connect. Claude
+can then work in any of them from the same chat. Say which one you mean:
+*"In Beta Studio, add a page called Summer classes."* Claude
+names the workspace in every step it takes, so nothing happens in one you did
+not mean.
+
+- What you choose under **what it may do** applies to every workspace you tick.
+- Each workspace keeps its own plan, and what Claude does there counts toward
+  that workspace only.
+- **Already connected to one workspace?** Disconnect Aglyn in Claude's connector
+  settings, connect it again, and tick every workspace you want.
 
 ## Other assistants {#other-assistants}
 
@@ -47,8 +62,8 @@ Protocol (MCP) with sign-in, not only Claude.
 
 1. In the assistant, find where it adds a connector, app or MCP server.
 2. Enter the address `https://app.aglyn.com/api/mcp`.
-3. Sign in to Aglyn when it asks, pick the workspace and what the assistant may
-   do, and choose **Allow**.
+3. Sign in to Aglyn when it asks, pick one or more workspaces and what the
+   assistant may do, and choose **Allow**.
 
 Before you choose Allow, Aglyn shows the name the app gives itself and **where
 it returns to**. Check that this is the assistant you started from. Only
@@ -157,7 +172,8 @@ do on its own.
 1. In Aglyn, open your workspace's **Settings → API keys**.
 2. Under **Connected apps**, find the assistant and choose **Disconnect**.
 
-It loses access right away. You can also remove the connector in Claude's
+It loses access to that workspace right away. If you connected several, do the
+same in each one you want to end; the others stay connected. You can also remove the connector in Claude's
 own settings.
 
 Everything Claude does counts toward your plan's API requests, the same as any
