@@ -19,7 +19,7 @@ import { readClientIp, NO_CLIENT_ADDRESS_BUCKET } from '@aglyn/aglyn/app-utils/r
 import { crossOriginPluginWriteRefusal } from '@aglyn/aglyn/server'
 import { visitorWriteRateLimitRefusal, visitorWriteRefusal } from '@aglyn/tenant-data-admin'
 import { handlePluginStorage } from '@aglyn/tenant-data-admin/server/plugin-storage'
-import { defaultPluginStorageDeps } from '@aglyn/tenant-data-admin/server/plugin-storage-deps'
+import { defaultPluginStorageDeps, siteAccountOf } from '@aglyn/tenant-data-admin/server/plugin-storage-deps'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,7 +27,8 @@ export const dynamic = 'force-dynamic'
  * A plugin's records on a site, as a visitor reaches them (AGL-4291). The
  * gates every visitor write meets on the plugin dispatcher, in its order:
  * the same-origin check, the site's lockdown, the visitor-write limit; then
- * the handler, which decides what this visitor may read and change.
+ * the handler, which decides what this visitor may read and change, by the
+ * site account they are signed in to (AGL-4346) or the keys they present.
  */
 export async function POST(request: Request): Promise<Response> {
   const foreignOrigin = crossOriginPluginWriteRefusal({ path: 'plugin-storage', request })
@@ -47,6 +48,8 @@ export async function POST(request: Request): Promise<Response> {
     const outcome = await handlePluginStorage(defaultPluginStorageDeps(), body, {
       kind: 'visitor',
       ip: readClientIp(request.headers) ?? NO_CLIENT_ADDRESS_BUCKET,
+      // Published records are everyone's, so that read asks nothing about the visitor.
+      accountId: body['action'] === 'list' ? null : await siteAccountOf(request, hostId),
     })
     return Response.json(outcome.body, { status: outcome.status, headers: outcome.headers })
   } catch (error) {

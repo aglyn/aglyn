@@ -25,6 +25,8 @@ Published by Aglyn and signed by Aglyn staff, so its elements run in the page it
 ## Why stores use it
 
 - **More orders, fewer emails.** Shoppers design it themselves instead of sending a back-and-forth of mockups.
+- **Nobody loses their work.** Shoppers signed in to your site find their designs on any device, and an unfinished one is waiting when they come back.
+- **Teams order in one go.** Change the name and number and add it again: every design keeps its own line in the cart.
 - **Mistakes are easy to fix.** Undo takes back the last change and Start over clears the design, so nobody gives up halfway.
 - **Fewer reprints.** Required fields are checked before checkout, logos that are too low resolution for the print size get a warning, and shoppers confirm they have the rights to every logo they add.
 - **Prices you control.** The studio never sets a price. Sizes, add-ons and extras come from your store, so a back print or a second logo is just another add-on.
@@ -45,15 +47,15 @@ Site elements, all in the plugin's namespace `aglyn.design-studio`:
 - **Design Studio**: the container that ties a product to its template. Everything below sits inside one, inside the store's Product element.
 - **Design Preview**: the live picture of the current side.
 - **Design View Switcher**: front, back, sleeves, walls; one button per view, with an optional All button.
-- **Design Side**: one side with its preview and name, shown with All or its own button.
+- **Design Side**: one side with its preview and name, shown with All or its own button, and opened by clicking it.
 - **Design Fields**: the text, number, logo and color inputs for the current side.
 - **Logo Rights**: the shopper confirms they may use the logos they added.
 - **Design Checklist**: what's still missing before the design can go in the cart.
 - **Design Summary**: a short list of everything chosen.
 - **Undo**: takes back the shopper's last change, one step at a time.
 - **Start Over**: clears the design after asking; Undo brings it back.
-- **Save Design**: keeps a design to finish later.
-- **My Designs**: the shopper's saved designs on this site.
+- **Save Design**: keeps a design in the shopper's account, or on their device when they aren't signed in, and can offer the sign-in.
+- **My Designs**: the shopper's saved designs, each with a name they can change.
 
 Ready-made layouts: side by side, one column for phones, a whole product designer with Add to cart, every side at once with All and side buttons, and a row of Undo, Start over and Save. Sample words such as YOURNAME and 123 can show at full strength, so every side looks finished from the start. They are built from the site's own Grid, Stack and Text elements, so the theme styles them and every part can be changed.
 
@@ -66,7 +68,7 @@ In the console: the **Design Studio** page (templates, views, zones, color palet
 ## Data
 
 - **Reads:** the site's published templates and the product the page shows, with its prices, sizes and add-ons, from the store.
-- **Stores:** templates and designs on the site, in the site's private plugin storage. A design belongs to the shopper's browser through a random key kept there; only a hash of it is stored. Once ordered, a design is locked. Uploaded artwork and logos are private files of the site, shown only to the shopper who added them and to the site's team.
+- **Stores:** templates and designs on the site, in the site's private plugin storage. A design belongs to the shopper's site account when they are signed in, and is deleted with it. Otherwise it belongs to their browser through a random key kept there; only a hash of it is stored. Once ordered, a design is locked. Uploaded artwork and logos are private files of the site, shown only to the shopper who added them and to the site's team.
 - **Checks:** every SVG is cleaned before it is stored, and an SVG that only wraps a photo is flagged.
 - **Sends:** nothing, apart from loading the fonts your templates use from Google Fonts.
 

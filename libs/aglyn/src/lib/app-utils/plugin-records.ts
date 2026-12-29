@@ -16,6 +16,8 @@
  */
 
 import { definePluginServiceContract, resolvePluginServices } from '../plugin-manager/plugin-services'
+import { signedInHintCookieName } from './sign-in-hint-cookie'
+import { SIGNED_IN_ROOT_ATTRIBUTE } from './sign-in-visibility'
 import type { VisitorUploadFileView, VisitorUploadRequest } from './visitor-upload'
 import { sendVisitorUpload, type VisitorUploadOutcome } from './visitor-upload-client'
 
@@ -35,7 +37,9 @@ import { sendVisitorUpload, type VisitorUploadOutcome } from './visitor-upload-c
  * - **A visitor's record** is made on the site by whoever is on the page. It
  *   answers only to the key it was made with, which the visitor's browser
  *   keeps and the platform holds only as a hash. A shopper's saved design is
- *   one of these.
+ *   one of these. When the visitor is signed in to the site's own account
+ *   (AGL-4346) it belongs to the account instead, on every device they sign
+ *   in on, and what the browser made before joins it at the next `mine`.
  *
  * A record may carry what an order line shows of it (`line`): a title, a few
  * summary lines and a preview picture. When a cart line names the record
@@ -200,7 +204,11 @@ export interface PluginStorage {
   readonly surface: 'site' | 'console'
   /** Published records of a collection (the site); every record of it (the console). */
   list(collection: string, options?: { includeDrafts?: boolean }): Promise<PluginStorageResult<PluginRecordView[]>>
-  /** The records this browser made on this site (the site); empty in the console. */
+  /**
+   * The visitor's own records, newest first: their account's when they are
+   * signed in to the site, and those this browser made (the site); empty in
+   * the console. Signed in, what this browser made joins the account.
+   */
   mine(collection: string): Promise<PluginStorageResult<PluginRecordView[]>>
   get(recordId: string): Promise<PluginStorageResult<PluginRecordView>>
   create(input: {
@@ -225,6 +233,13 @@ export interface PluginStorage {
    * it cannot be read.
    */
   readFile(recordId: string, fileId: string): Promise<Blob | null>
+  /**
+   * Whether the visitor is signed in to the site's own account, so what they
+   * save is kept there. Always false in the console and on a server.
+   */
+  signedIn(): boolean
+  /** Calls back when the visitor signs in or out; answers how to stop. */
+  onSignInChange(listener: (signedIn: boolean) => void): () => void
 }
 
 export interface PluginStorageService {
@@ -257,6 +272,11 @@ export interface PluginStorageTransport {
   keys?: {
     read(hostId: string, pluginId: string): PluginRecordHandle[]
     write(hostId: string, pluginId: string, handles: PluginRecordHandle[]): void
+  }
+  /** The visitor's sign-in to the site's account; absent in the console. */
+  signIn?: {
+    signedIn(hostId: string): boolean
+    onChange(hostId: string, listener: (signedIn: boolean) => void): () => void
   }
   fetchImpl?: typeof fetch
 }
@@ -297,6 +317,41 @@ export function browserPluginRecordKeys(): NonNullable<PluginStorageTransport['k
   }
 }
 
+/**
+ * The visitor's sign-in, from the readable hint cookie the site keeps beside
+ * its session. The hint decides only what the page offers: the server reads
+ * the session itself.
+ */
+export function browserPluginSignIn(): NonNullable<PluginStorageTransport['signIn']> {
+  const signedIn = (hostId: string) => {
+    if (typeof document === 'undefined') return false
+    const name = signedInHintCookieName(hostId)
+    return document.cookie.split(';').some((part) => part.trim() === `${name}=1`)
+  }
+  return {
+    signedIn,
+    onChange(hostId, listener) {
+      if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return () => undefined
+      let last = signedIn(hostId)
+      const check = () => {
+        const now = signedIn(hostId)
+        if (now === last) return
+        last = now
+        listener(now)
+      }
+      // The account element marks the page when its visitor signs in or out;
+      // another tab's sign-in is seen when this one is looked at again.
+      const observer = new MutationObserver(check)
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: [SIGNED_IN_ROOT_ATTRIBUTE] })
+      document.addEventListener('visibilitychange', check)
+      return () => {
+        observer.disconnect()
+        document.removeEventListener('visibilitychange', check)
+      }
+    },
+  }
+}
+
 /** A plugin's storage over a transport. */
 export function createPluginStorage(hostId: string, pluginId: string, transport: PluginStorageTransport): PluginStorage {
   const call = async (body: Record<string, unknown>) => {
@@ -320,7 +375,8 @@ export function createPluginStorage(hostId: string, pluginId: string, transport:
     },
     async mine(collection) {
       const handles = transport.keys?.read(hostId, pluginId) ?? []
-      if (!handles.length) return { ok: true, value: [] }
+      const account = transport.signIn?.signedIn(hostId) === true
+      if (!handles.length && !account) return { ok: true, value: [] }
       const raw = await call({ action: 'mine', collection, handles })
       const answer = asResult(raw, (body) => (Array.isArray(body['records']) ? (body['records'] as PluginRecordView[]) : []))
       // Forget the records the site no longer has (`missing`, of any
@@ -328,6 +384,19 @@ export function createPluginStorage(hostId: string, pluginId: string, transport:
       const missing = Array.isArray(raw.body['missing']) ? new Set(raw.body['missing'].map(String)) : null
       if (answer.ok && transport.keys && missing?.size) {
         transport.keys.write(hostId, pluginId, handles.filter((entry) => !missing.has(entry.id)))
+      }
+      // Signed in, with designs from before: they join the account, and the
+      // browser forgets their keys, which open nothing from then on.
+      if (answer.ok && transport.keys && Number(raw.body['unclaimed']) > 0) {
+        const claim = await call({ action: 'claim', handles })
+        const claimed = Array.isArray(claim.body['claimed']) ? new Set(claim.body['claimed'].map(String)) : null
+        if (claimed?.size) {
+          transport.keys.write(
+            hostId,
+            pluginId,
+            transport.keys.read(hostId, pluginId).filter((entry) => !claimed.has(entry.id)),
+          )
+        }
       }
       return answer
     },
@@ -393,6 +462,8 @@ export function createPluginStorage(hostId: string, pluginId: string, transport:
         return null
       }
     },
+    signedIn: () => transport.signIn?.signedIn(hostId) === true,
+    onSignInChange: (listener) => transport.signIn?.onChange(hostId, listener) ?? (() => undefined),
   }
 }
 
@@ -402,6 +473,7 @@ export function sitePluginStorageTransport(fetchImpl: typeof fetch = (input, ini
     surface: 'site',
     fetchImpl,
     keys: browserPluginRecordKeys(),
+    signIn: browserPluginSignIn(),
     fileUrl: pluginRecordFileUrl,
     async post(body) {
       const response = await fetchImpl('/api/plugin-storage', {

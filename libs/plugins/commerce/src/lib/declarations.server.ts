@@ -55,6 +55,7 @@ import {
   registerPluginProductWriter,
   type PluginProductWriter,
 } from '@aglyn/aglyn/plugin-manager/plugin-product-writer'
+import { registerPluginSiteAccountReader } from '@aglyn/aglyn/plugin-manager/plugin-site-accounts'
 import {
   registerPluginSiteChatTool,
   registerPluginSiteChatVisitorReader,
@@ -156,6 +157,15 @@ export function registerCommerceServerDeclarations(): void {
     {
       readVisitor: async (request) =>
         (await import('./server/site-chat-visitor')).commerceSiteChatVisitor.readVisitor(request),
+    },
+    { pluginId: BUNDLE_ID },
+  )
+  // Which account a visitor is signed in to (AGL-4346), so what another
+  // plugin keeps for them (a saved design) follows them to any device.
+  registerPluginSiteAccountReader(
+    {
+      readAccount: async (request) =>
+        (await import('./server/site-account-reader')).commerceSiteAccountReader.readAccount(request),
     },
     { pluginId: BUNDLE_ID },
   )
