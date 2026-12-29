@@ -22,7 +22,7 @@
  * unfinished design comes back, and signing in or out changes whose they are.
  */
 
-import type { PluginRecordView } from '@aglyn/aglyn'
+import { SiteContext, type PluginRecordView } from '@aglyn/aglyn'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 const template = {
@@ -108,7 +108,9 @@ type Source = { prepare(): Promise<{ ref: string } | null>; revision?: string }
 let source: Source | null
 const choose = jest.fn()
 const product = { hostId: 'h1', dataHostId: 'h1', productId: 'jersey', productName: 'Jersey', variantId: null, options: { Design: 'Strike Shadow' }, ready: true, choose }
-const service = { useProduct: () => product, useLineExtensionSource: (next: Source | null) => void (source = next) }
+/** The product as the page has it; a page still reading it knows no id yet. */
+let productNow: typeof product = product
+const service = { useProduct: () => productNow, useLineExtensionSource: (next: Source | null) => void (source = next) }
 
 jest.mock('@aglyn/aglyn', () => ({
   ...jest.requireActual('@aglyn/aglyn'),
@@ -119,17 +121,18 @@ jest.mock('./measure', () => ({ ...jest.requireActual('./measure'), loadFonts: a
 
 // Imported after the mock, so the studio finds the stand-in store and storage.
 import { DesignFields } from './fields'
-import { DesignSave, DesignStartOver, DesignUndo, MyDesigns } from './pieces'
+import { MyDesigns } from './my-designs'
+import { DesignSave, DesignStartOver, DesignUndo } from './pieces'
 import { DesignStudio } from './studio'
 
-async function setup(props: Record<string, unknown> = {}, saveProps: Record<string, unknown> = {}) {
+async function setup(props: Record<string, unknown> = {}, saveProps: Record<string, unknown> = {}, designsProps: Record<string, unknown> = {}) {
   const page = render(
     <DesignStudio {...props}>
       <DesignFields show="all" />
       <DesignUndo />
       <DesignStartOver confirm={false} />
       <DesignSave {...saveProps} />
-      <MyDesigns />
+      <MyDesigns {...designsProps} />
     </DesignStudio>,
   )
   await screen.findByLabelText('Name')
@@ -150,10 +153,14 @@ const names = (record: Stored | undefined) => (record?.data['values'] as Record<
 beforeEach(() => {
   storage = fakeStorage()
   source = null
+  productNow = product
   choose.mockClear()
   globalThis.fetch = jest.fn(async () => ({ ok: true, status: 200, blob: async () => new Blob(['logo']) })) as unknown as typeof fetch
 })
-afterEach(() => jest.useRealTimers())
+afterEach(() => {
+  jest.useRealTimers()
+  window.history.replaceState(null, '', '/')
+})
 
 describe('a design in the cart (AGL-4344)', () => {
   it('stays as it is: the next design is a record of its own', async () => {
@@ -349,5 +356,131 @@ describe('the shopper’s account (AGL-4346)', () => {
     await act(async () => storage.signIn(false))
     expect(field('Name').value).toBe('')
     expect(within(document.body).getByRole('button', { name: 'Undo' })).toHaveProperty('disabled', true)
+  })
+})
+
+describe('My designs on a page with no studio (AGL-4348)', () => {
+  const accountPage = (props: Record<string, unknown> = {}) =>
+    render(
+      <SiteContext.Provider value={{ hostId: 'h1' }}>
+        <MyDesigns {...props} />
+      </SiteContext.Provider>,
+    )
+  /** Saves one design on the jersey's page and leaves it. */
+  const saveOne = async (name = 'ONE') => {
+    window.history.replaceState(null, '', '/products/jersey')
+    const { unmount } = await setup()
+    type('Name', name)
+    await act(async () => press('Save design'))
+    unmount()
+    window.history.replaceState(null, '', '/account')
+  }
+  const link = (name: RegExp) => screen.findByRole('link', { name }) as Promise<HTMLAnchorElement>
+
+  it('lists every product’s designs, each opening on the page it was made on', async () => {
+    await saveOne()
+    const [jersey] = storage.of('designs')
+    storage.records.set('pants', { ...jersey, id: 'pants', data: { ...jersey.data, productId: 'pants', productName: 'Pants', page: '/products/pants', title: 'Race pants' } })
+    accountPage()
+    expect((await link(/^Open Strike Shadow · ONE/)).getAttribute('href')).toBe(`/products/jersey?design=${jersey.id}`)
+    expect((await link(/^Open Race pants/)).getAttribute('href')).toBe('/products/pants?design=pants')
+    expect(screen.getByText(/^Jersey · /)).toBeTruthy()
+  })
+
+  it('opens the design the address names, over the unfinished one, and clears the address', async () => {
+    await saveOne()
+    const [saved] = storage.of('designs')
+    await storage.create({ collection: 'drafts', data: { templateId: 't1', productId: 'jersey', design: { ...saved.data, values: { name: { text: 'DRAFT' } } }, files: [] } })
+    window.history.replaceState(null, '', `/products/jersey?ref=mail&design=${saved.id}`)
+    await setup({ autoSave: true })
+    await waitFor(() => expect(field('Name').value).toBe('ONE'))
+    expect(screen.getByRole('button', { name: 'Editing' })).toBeTruthy()
+    expect(window.location.search).toBe('?ref=mail')
+    press('Undo')
+    expect(field('Name').value).toBe('DRAFT')
+  })
+
+  it('waits for the product’s own template when another one loads first', async () => {
+    await saveOne()
+    const [saved] = storage.of('designs')
+    window.history.replaceState(null, '', `/products/jersey?design=${saved.id}`)
+    const [own] = (await storage.list()).value
+    const answer = { ok: true as const, value: [{ ...own, id: 't0', data: { ...template, productIds: ['pants'], zones: [{ ...template.zones[0], id: 'other' }] } }, own] }
+    storage.list.mockImplementation(async () => answer)
+    productNow = { ...product, productId: '' }
+    const studio = () => (
+      <DesignStudio>
+        <DesignFields show="all" />
+      </DesignStudio>
+    )
+    const { rerender } = render(studio())
+    await screen.findByLabelText('Name')
+    productNow = product
+    // The template for the product takes longer to arrive than the design.
+    storage.list.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve(answer), 60)))
+    rerender(studio())
+    await waitFor(() => expect(field('Name').value).toBe('ONE'))
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 120))))
+    expect(field('Name').value).toBe('ONE')
+  })
+
+  it('leaves the studio alone when the address names another product’s design, or one that is gone', async () => {
+    await saveOne()
+    const [saved] = storage.of('designs')
+    storage.records.set('pants', { ...saved, id: 'pants', data: { ...saved.data, productId: 'pants' } })
+    for (const id of ['pants', 'gone']) {
+      window.history.replaceState(null, '', `/products/jersey?design=${id}`)
+      const { unmount } = await setup()
+      await waitFor(() => expect(storage.get).toHaveBeenCalledWith(id))
+      expect(field('Name').value).toBe('')
+      unmount()
+    }
+  })
+
+  it('renames, and gives back the automatic name when the name is cleared', async () => {
+    await saveOne()
+    accountPage()
+    const rename = async (value: string) => {
+      fireEvent.click(await screen.findByRole('button', { name: /^Rename/ }))
+      fireEvent.change(screen.getByLabelText('Design name'), { target: { value } })
+      await act(async () => press('Save name'))
+    }
+    await rename('Race day')
+    expect(await screen.findByText('Race day')).toBeTruthy()
+    await rename('')
+    expect(await screen.findByText('Strike Shadow · ONE')).toBeTruthy()
+    expect(storage.of('designs')[0].data['page']).toBe('/products/jersey')
+  })
+
+  it('opens every design on the page the store picked, and never on another site’s address from a record', async () => {
+    await saveOne()
+    const [saved] = storage.of('designs')
+    storage.records.set(saved.id, { ...saved, data: { ...saved.data, page: '//elsewhere.example/x' } })
+    const { unmount } = accountPage()
+    await screen.findByText('Strike Shadow · ONE')
+    expect(screen.queryByRole('link')).toBeNull()
+    unmount()
+    accountPage({ designHref: '/custom?from=account' })
+    expect((await link(/^Open/)).getAttribute('href')).toBe(`/custom?from=account&design=${saved.id}`)
+  })
+
+  it('says so when a signed-in shopper has none, and shows nothing to one who is not', async () => {
+    const { container } = accountPage()
+    await act(async () => undefined)
+    expect(container.textContent).toBe('')
+    await act(async () => storage.signIn(true))
+    expect(await screen.findByText('No saved designs yet.')).toBeTruthy()
+  })
+
+  it('keeps the product page’s list short: the rest are here, or on the page that lists them all', async () => {
+    await saveOne()
+    await saveOne('TWO')
+    const { unmount } = await setup({}, {}, { limit: '1' })
+    expect(await screen.findAllByRole('button', { name: 'Open' })).toHaveLength(1)
+    press('See all my designs')
+    expect(screen.getAllByRole('button', { name: 'Open' })).toHaveLength(2)
+    unmount()
+    await setup({}, {}, { limit: '1', href: '/account' })
+    expect((await link(/See all my designs/)).getAttribute('href')).toBe('/account')
   })
 })

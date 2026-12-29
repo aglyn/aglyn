@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { useLinkTarget, type PluginRecordView } from '@aglyn/aglyn'
+import { useLinkTarget } from '@aglyn/aglyn'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -27,9 +27,9 @@ import ListItemText from '@mui/material/ListItemText'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
-import { forwardRef, useEffect, useState } from 'react'
-import { DESIGNS_COLLECTION } from '../constants/bundle-common'
+import { forwardRef, useState } from 'react'
 import { cleanDesign, designSummary, liveZones } from '../model/design'
+import { LeaveButton } from './leave-button'
 import { showsSample, studioCommandHandlers, studioWaiting, useCommandRef, useStudio } from './studio-context'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -220,19 +220,9 @@ function SignInOffer(props: { href: string; text?: string; label?: string; canva
   return (
     <Typography variant="caption" color="text.secondary" component="p">
       {text || 'Sign in to keep your designs on every device.'}{' '}
-      <Button
-        size="small"
-        variant="text"
-        href={canvas ? undefined : href}
-        onClick={async (event) => {
-          if (canvas || event.metaKey || event.ctrlKey || event.shiftKey) return
-          event.preventDefault()
-          await onLeave().catch(() => undefined)
-          globalThis.location.assign(href)
-        }}
-      >
+      <LeaveButton href={href} canvas={canvas} onLeave={onLeave}>
         {label || 'Sign in'}
-      </Button>
+      </LeaveButton>
     </Typography>
   )
 }
@@ -285,140 +275,6 @@ export const DesignSave = forwardRef<HTMLDivElement, DesignSaveProps>((props, re
   )
 })
 DesignSave.displayName = 'AglynDesignSave'
-
-/**
- * My Designs (AGL-4288): the designs the shopper saved on the site, in their
- * account or on this browser, for the product in front. Opening one puts it back in the studio; one an order
- * already holds opens as a copy.
- */
-export interface MyDesignsProps extends Rest {
-  /** The heading above the list (AGL-4310). */
-  heading?: string
-  /** The words on each design's button. */
-  openLabel?: string
-  /** The shopper may name each design (AGL-4345). On unless turned off. */
-  allowRename?: boolean
-  /** The words on the button that names one. */
-  renameLabel?: string
-}
-
-/** A design's name being changed, in place of its row. */
-function RenameDesign(props: { name: string; onDone(name: string | null): Promise<string | null> }) {
-  const { name, onDone } = props
-  const [value, setValue] = useState(name)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  return (
-    <Stack
-      component="form"
-      spacing={1}
-      sx={{ width: '100%', py: 1 }}
-      onSubmit={async (event) => {
-        event.preventDefault()
-        setBusy(true)
-        setError(await onDone(value))
-        setBusy(false)
-      }}
-    >
-      <TextField
-        size="small"
-        label="Design name"
-        value={value}
-        autoFocus
-        fullWidth
-        onChange={(event) => setValue(event.target.value)}
-        onFocus={(event) => event.target.select()}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') void onDone(null)
-        }}
-        slotProps={{ htmlInput: { maxLength: 80 } }}
-        error={!!error}
-        helperText={error}
-      />
-      <Stack direction="row" spacing={1}>
-        <Button type="submit" size="small" variant="contained" disabled={busy}>
-          Save name
-        </Button>
-        <Button size="small" onClick={() => void onDone(null)}>
-          Cancel
-        </Button>
-      </Stack>
-    </Stack>
-  )
-}
-
-export const MyDesigns = forwardRef<HTMLDivElement, MyDesignsProps>((props, ref) => {
-  const { heading, openLabel, allowRename = true, renameLabel, ...rest } = props
-  const studio = useStudio()
-  const storage = studio?.storage
-  const productId = studio?.product?.productId
-  const version = studio?.designsVersion
-  const [renaming, setRenaming] = useState<string | null>(null)
-  const [records, setRecords] = useState<PluginRecordView[]>([])
-  useEffect(() => {
-    if (!storage || studio?.sample) return undefined
-    let live = true
-    void storage.mine(DESIGNS_COLLECTION).then((answer) => {
-      if (!live || 'error' in answer) return
-      // A record with no line was only ever given a file: it was not saved.
-      setRecords(answer.value.filter((record) => record.line && (!productId || record.data['productId'] === productId)))
-    })
-    return () => {
-      live = false
-    }
-  }, [storage, productId, version, studio?.sample])
-  if (studio && !studio.sample && !records.length) return null
-  return (
-    <Box ref={ref} {...rest}>
-      <Typography variant="subtitle2">{heading || 'My designs'}</Typography>
-      <List dense>
-        {(studio?.sample ? [] : records).map((record) => {
-          const name = (record.data['title'] as string) || record.line?.title || 'My design'
-          if (renaming === record.id) {
-            return (
-              <ListItem key={record.id} disablePadding>
-                <RenameDesign
-                  name={name}
-                  onDone={async (next) => {
-                    const problem = next === null || !studio ? null : await studio.rename(record, next)
-                    if (!problem) setRenaming(null)
-                    return problem
-                  }}
-                />
-              </ListItem>
-            )
-          }
-          return (
-            // A row that wraps: a long name never sits under its buttons on a phone.
-            <ListItem key={record.id} disablePadding sx={{ flexWrap: 'wrap', columnGap: 1 }}>
-              <ListItemText
-                sx={{ flex: '1 1 10rem', minWidth: 0, overflowWrap: 'anywhere' }}
-                primary={name}
-                secondary={`${record.locked ? 'Ordered · opens as a copy · ' : ''}${new Date(record.updatedAtMs).toLocaleDateString()}`}
-              />
-              <Stack direction="row" spacing={1}>
-                {allowRename && !record.locked && (
-                  <Button size="small" variant="text" aria-label={`${renameLabel || 'Rename'} ${name}`} onClick={() => setRenaming(record.id)}>
-                    {renameLabel || 'Rename'}
-                  </Button>
-                )}
-                <Button size="small" variant={record.id === studio?.recordId ? 'contained' : 'text'} onClick={() => studio?.open(record)}>
-                  {record.id === studio?.recordId ? 'Editing' : openLabel || 'Open'}
-                </Button>
-              </Stack>
-            </ListItem>
-          )
-        })}
-        {(!studio || studio.sample) && (
-          <ListItem disablePadding>
-            <ListItemText primary="Team jersey" secondary="Saved designs show here" />
-          </ListItem>
-        )}
-      </List>
-    </Box>
-  )
-})
-MyDesigns.displayName = 'AglynMyDesigns'
 
 export interface DesignUndoProps extends Rest {
   label?: string

@@ -44,7 +44,7 @@ Published by Aglyn and signed by Aglyn staff, so its elements run in the page it
 
 Site elements, all in the plugin's namespace `aglyn.design-studio`:
 
-- **Design Studio**: the container that ties a product to its template. Everything below sits inside one, inside the store's Product element.
+- **Design Studio**: the container that ties a product to its template. Everything below sits inside one, inside the store's Product element; My Designs also works on its own.
 - **Design Preview**: the live picture of the current side.
 - **Design View Switcher**: front, back, sleeves, walls; one button per view, with an optional All button.
 - **Design Side**: one side with its preview and name, shown with All or its own button, and opened by clicking it.
@@ -55,7 +55,7 @@ Site elements, all in the plugin's namespace `aglyn.design-studio`:
 - **Undo**: takes back the shopper's last change, one step at a time.
 - **Start Over**: clears the design after asking; Undo brings it back.
 - **Save Design**: keeps a design in the shopper's account, or on their device when they aren't signed in, and can offer the sign-in.
-- **My Designs**: the shopper's saved designs, each with a name they can change.
+- **My Designs**: the shopper's saved designs, each with a picture and a name they can change. Beside the studio it lists that product's; on the account page it lists them all, and each opens where it was made.
 
 Ready-made layouts: side by side, one column for phones, a whole product designer with Add to cart, every side at once with All and side buttons, and a row of Undo, Start over and Save. Sample words such as YOURNAME and 123 can show at full strength, so every side looks finished from the start. They are built from the site's own Grid, Stack and Text elements, so the theme styles them and every part can be changed.
 

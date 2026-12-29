@@ -209,11 +209,12 @@ logo must confirm before they can buy.
 | **Undo** | takes back the shopper's last change: a word they typed, a color, a logo. Press it again to go further back |
 | **Start Over** | clears the design so the shopper can begin again. It asks first, and Undo brings the design back if they change their mind. Turn off **Ask first?** to clear at once |
 | **Save Design** | keeps the design to come back to: in the shopper's account when they're signed in to your site, on their device when they're not. Pick your **Sign-in page** to offer signing in under the button |
-| **My Designs** | the designs the shopper saved for this product. They can open one, or give it a name of their own unless you turn off **Shoppers can rename?** |
+| **My Designs** | the designs the shopper saved for this product. They can open one, or give it a name of their own unless you turn off **Shoppers can rename?** Set **How many to list** to keep the list short. It also works on your account page, where it lists every design they saved: see [My Designs on the account page](#my-designs-on-the-account-page) |
 | **Design Summary** | the design in words, as the order will show it |
 
 Every piece is its own element: move it, style it, or delete the ones you
-don't want. Each one must sit inside the Design Studio. Select a piece to
+don't want. Each one must sit inside the Design Studio, except **My Designs**,
+which also works on any other page. Select a piece to
 change its words in the settings panel: the button labels (Undo, Start over,
 Save), the Start Over question and its answers, the checklist and summary
 headings, and each button's style (filled, outlined or text) and size. The
@@ -265,6 +266,27 @@ the design it was added with, so a team can be ordered one player at a time.
   works and put back when they return. It clears once they save the design, add
   it to the cart or start over. New layouts come with it on; on a page you built
   earlier, turn it on in the Design Studio's settings.
+
+### My Designs on the account page
+
+Give shoppers one place for everything they've designed:
+
+1. Open your account page in the Besigner, the one with the **Customer
+   account** element.
+2. Add **My Designs** under it. No Design Studio is needed around it.
+3. Publish.
+
+It lists every design the shopper saved, for every product, each with its
+picture and the product it's for. They can rename one there. **Open** takes them
+to the page they made it on, with the design in the studio. If you've moved your
+studio to another page, pick that page under **Open designs on**. A design saved
+before this list existed shows **Open** once that page is picked, or once the
+shopper saves it again. A signed-in shopper with nothing saved reads *No saved
+designs yet*, which you can reword.
+
+On the product page, keep the list short: set **How many to list** to 3, say, and
+pick your account page under **Page with every design**. The **See all my designs**
+button goes there. With no page picked, it shows the rest in place.
 
 Removing a customer's site account also deletes the designs saved to it, except
 one that's on an order. To set up accounts, see
