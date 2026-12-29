@@ -35,6 +35,7 @@ import {
 } from '../model/design'
 import { designLayouts } from '../model/print-file'
 import { loadFonts, measureLetters } from './measure'
+import { designOrigin, forgetLinkedDesign, linkedDesign, nameDesign } from './saved-designs'
 import { cleanDesignTemplate, templateForProduct, visibleViews, type DesignTemplateData } from '../model/template'
 import {
   storefrontProductService,
@@ -87,8 +88,16 @@ const COPY_FAILED = 'A file on this design could not be copied. Check your conne
 const isStarted = (design: DesignData | null): boolean =>
   !!design && (Object.keys(design.values).length > 0 || design.logoRights || !!design.title)
 
-/** A design record's data. `inCart` says a cart was given it, so it stays as it is (AGL-4344). */
-const recordData = (design: DesignData, inCart: boolean): Record<string, unknown> => ({ ...design, ...(inCart ? { inCart: true } : {}) })
+/**
+ * A design record's data: the design, and the page and product it was made
+ * on (AGL-4348). `inCart` says a cart was given it, so it stays as it is
+ * (AGL-4344).
+ */
+const recordData = (design: DesignData, inCart: boolean, product: StudioProduct | null): Record<string, unknown> => ({
+  ...design,
+  ...designOrigin(product?.productName),
+  ...(inCart ? { inCart: true } : {}),
+})
 const isCarted = (record: PluginRecordView): boolean => record.data['inCart'] === true
 
 /** The unfinished design as it is kept: the design, the record it came from and where its files are. */
@@ -144,6 +153,8 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
   const [status, setStatus] = useState<StudioStatus>('loading')
   const [message, setMessage] = useState<string | undefined>()
   const [templateRecord, setTemplateRecord] = useState<PluginRecordView | null>(null)
+  /** The product the template was looked up for: until it is the one in front, no kept design is read against it (AGL-4348). */
+  const [templateFor, setTemplateFor] = useState<string | undefined>()
   const template: DesignTemplateData | null = useMemo(
     () => (templateRecord ? cleanDesignTemplate(templateRecord.data) : null),
     [templateRecord],
@@ -248,6 +259,7 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
           : records[0] ?? null
       const raw = found ? answer.value.find((entry) => entry.id === found.id) ?? null : null
       setTemplateRecord(raw)
+      setTemplateFor(productId)
       setStatus(raw ? 'ready' : 'no-template')
     })
     return () => {
@@ -369,20 +381,20 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
    * hand is in the cart as another design, on an order, or gone.
    */
   const ensureRecord = useCallback(async (): Promise<{ id: string; design: DesignData } | { error: string }> => {
-    const { storage: storageNow, template: templateNow } = latest.current
+    const { storage: storageNow, template: templateNow, product: productNow } = latest.current
     const clean = () => cleanDesign(designNow.current, templateNow as DesignTemplateData)
     if (!storageNow || !templateNow || !designNow.current) return { error: CANNOT_SAVE }
     const inHand = record.current
     let id = inHand.id && (inHand.carted === null || inHand.carted === designKey(clean())) ? inHand.id : null
     if (id) {
-      const answer = await storageNow.update(id, { data: recordData(clean(), inHand.carted !== null) })
+      const answer = await storageNow.update(id, { data: recordData(clean(), inHand.carted !== null, productNow) })
       if ('error' in answer) {
         if (answer.code !== 'locked' && answer.code !== 'missing') return { error: answer.error }
         id = null
       }
     }
     if (!id) {
-      const made = await storageNow.create({ collection: DESIGNS_COLLECTION, data: recordData(clean(), false) })
+      const made = await storageNow.create({ collection: DESIGNS_COLLECTION, data: recordData(clean(), false, productNow) })
       if ('error' in made) return { error: made.error }
       id = made.value.id
       putRecord(id, null)
@@ -390,7 +402,7 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
     const adopted = await adoptFiles(storageNow, id)
     if ('error' in adopted) return adopted
     if (adopted.moved) {
-      const answer = await storageNow.update(id, { data: recordData(clean(), record.current.carted !== null) })
+      const answer = await storageNow.update(id, { data: recordData(clean(), record.current.carted !== null, productNow) })
       if ('error' in answer) return { error: answer.error }
     }
     return { id, design: clean() }
@@ -523,7 +535,7 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
       if (Object.keys(layouts).length) clean.layouts = layouts
       const carted = forCart || record.current.carted !== null
       const answer = await storageNow.update(held.id, {
-        data: recordData(clean, carted),
+        data: recordData(clean, carted, productNow ?? null),
         line: {
           title: clean.title || designName(templateNow, clean),
           summary: designSummary(templateNow, clean),
@@ -597,15 +609,9 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
     (chosen: PluginRecordView, title: string): Promise<string | null> =>
       inTurn(async () => {
         if (!template || !storage) return CANNOT_SAVE
-        const words = title.replace(/\s+/g, ' ').trim().slice(0, 80)
-        const data = { ...chosen.data }
-        delete data['title']
-        if (words) data['title'] = words
-        const answer = await storage.update(chosen.id, {
-          data,
-          line: { ...(chosen.line ?? { summary: [] }), title: words || designName(template, cleanDesign(data, template)) },
-        })
-        if ('error' in answer) return answer.error
+        const named = await nameDesign(storage, chosen, title, template)
+        if ('error' in named) return named.error
+        const words = named.title
         const current = designNow.current
         if (current && record.current.id === chosen.id) {
           const next = { ...current }
@@ -665,7 +671,7 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
 
   // The unfinished design comes back when the shopper does. Reading it also
   // moves what this browser made before they signed in to their account.
-  const templateId = templateRecord?.id
+  const templateId = templateFor === productId ? templateRecord?.id : undefined
   useEffect(() => {
     if (!storage || sample || !templateId || !productId || signedIn === null) return undefined
     let live = true
@@ -698,6 +704,27 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
       live = false
     }
   }, [storage, sample, templateId, productId, signedIn, autoSave, inTurn, putRecord, show, forgetHistory, forgetDraft])
+
+  // A design opened from another page, such as the account page, is named in
+  // the address (AGL-4348). It opens over the unfinished one, which Undo
+  // brings back.
+  const linkRead = useRef(false)
+  useEffect(() => {
+    if (!storage || sample || !templateId || !productId || signedIn === null || linkRead.current) return
+    linkRead.current = true
+    const id = linkedDesign()
+    if (!id) return
+    void inTurn(async () => {
+      const answer = await storage.get(id)
+      if ('error' in answer) return
+      const chosen = answer.value
+      if (chosen.collection !== DESIGNS_COLLECTION || chosen.data['productId'] !== productId) return
+      const unfinished = isStarted(designNow.current)
+      open(chosen)
+      if (!unfinished) forgetHistory()
+      forgetLinkedDesign()
+    })
+  }, [storage, sample, templateId, productId, signedIn, inTurn, open, forgetHistory])
 
   // The line: when the shopper adds to cart, the design is saved and named on it.
   const prepare = useCallback(async () => {
