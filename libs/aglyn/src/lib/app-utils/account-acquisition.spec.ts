@@ -99,6 +99,8 @@ describe('building the record at account creation', () => {
     expect(signUpDoorFor('google.com')).toBe('signup-google')
     expect(signUpDoorFor('google.com', 'signup-google-redirect')).toBe('signup-google-redirect')
     expect(signUpDoorFor('google.com', 'invite')).toBe('signup-google')
+    expect(signUpDoorFor('apple.com')).toBe('signup-apple')
+    expect(signUpDoorFor('apple.com', 'signup-google-redirect')).toBe('signup-apple')
     expect(signUpDoorFor('saml.acme', 'signup-google')).toBeNull()
     expect(signUpDoorFor(null)).toBeNull()
   })
