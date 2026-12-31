@@ -15,6 +15,8 @@
  * limitations under the License.
  */
 
+import { cleanCmyk, cleanPrintColors, type Cmyk, type DesignPrintColors } from './print-color'
+
 /*==========================================
  * A DESIGN TEMPLATE (AGL-4288): what a shopper designs on.
  *
@@ -55,6 +57,8 @@ export interface DesignColor {
   name: string
   /** `#rrggbb`. */
   hex: string
+  /** The shop's own ink values for it (AGL-4350). Absent, they are worked out from `hex`. */
+  cmyk?: Cmyk
 }
 
 export interface DesignPalette {
@@ -210,6 +214,11 @@ export interface DesignTemplateData {
    * the shopper put on it.
    */
   savedName?: DesignNamePart[]
+  /**
+   * The shop prints in CMYK (AGL-4350): a color the shopper picks moves to
+   * the closest one that prints, and the order names colors by their ink.
+   */
+  printColors?: DesignPrintColors
 }
 
 /** How narrow words may be squeezed when a template does not say. */
@@ -262,9 +271,12 @@ function cleanPalette(value: unknown): DesignPalette | null {
     .map((entry) => {
       const color = (entry ?? {}) as Record<string, unknown>
       const hex = text(color['hex'], 7)
-      return HEX.test(hex) ? { name: text(color['name'], DESIGN_TEMPLATE_LIMITS.name) || hex, hex: hex.toLowerCase() } : null
+      const cmyk = cleanCmyk(color['cmyk'])
+      return HEX.test(hex)
+        ? { name: text(color['name'], DESIGN_TEMPLATE_LIMITS.name) || hex, hex: hex.toLowerCase(), ...(cmyk ? { cmyk } : {}) }
+        : null
     })
-    .filter((entry): entry is DesignColor => !!entry)
+    .filter((entry) => entry !== null)
     .slice(0, DESIGN_TEMPLATE_LIMITS.colors)
   return { id: paletteId, name: text(raw['name'], DESIGN_TEMPLATE_LIMITS.name) || 'Colors', colors }
 }
@@ -451,6 +463,7 @@ export function cleanDesignTemplate(value: unknown): DesignTemplateData {
     else if (zoneId && named.has(zoneId)) savedName.push({ zoneId })
     if (savedName.length >= DESIGN_TEMPLATE_LIMITS.nameParts) break
   }
+  const printColors = cleanPrintColors(raw['printColors'])
   const minSqueeze = number(raw['minSqueeze'], 0.5, 1, DEFAULT_MIN_SQUEEZE)
   const productIds = [...new Set(list(raw['productIds']).map((entry) => text(entry, 128)).filter((entry) => /^[^/]{1,128}$/.test(entry)))].slice(
     0,
@@ -466,6 +479,7 @@ export function cleanDesignTemplate(value: unknown): DesignTemplateData {
     ...(fonts.length ? { fonts } : {}),
     ...(minSqueeze !== DEFAULT_MIN_SQUEEZE ? { minSqueeze } : {}),
     ...(savedName.length ? { savedName } : {}),
+    ...(printColors ? { printColors } : {}),
   }
 }
 

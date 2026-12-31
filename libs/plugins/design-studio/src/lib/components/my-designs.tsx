@@ -16,6 +16,7 @@
  */
 
 import { useLinkTarget, useSite, type PluginRecordView, type PluginStorage } from '@aglyn/aglyn'
+import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import List from '@mui/material/List'
@@ -25,9 +26,8 @@ import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { forwardRef, useCallback, useEffect, useMemo, useState } from 'react'
-import { DESIGNS_COLLECTION } from '../constants/bundle-common'
 import { LeaveButton } from './leave-button'
-import { designHref, designPage, designProductName, nameDesign } from './saved-designs'
+import { designHref, designPage, designProductName, isCarted, listedDesigns, nameDesign, removeDesign } from './saved-designs'
 import { studioStorage, useStudio } from './studio-context'
 
 export interface MyDesignsProps {
@@ -39,6 +39,15 @@ export interface MyDesignsProps {
   allowRename?: boolean
   /** The words on the button that names one. */
   renameLabel?: string
+  /** The shopper may delete a design (AGL-4352). On unless turned off. */
+  allowDelete?: boolean
+  /** The words on the button that deletes one, the question it asks, and the question's answers. */
+  deleteLabel?: string
+  deleteQuestion?: string
+  deleteYesLabel?: string
+  deleteNoLabel?: string
+  /** What marks the design being edited while it has changes that are not saved (AGL-4351). */
+  changesText?: string
   /** A picture of each design beside its name (AGL-4348). */
   showPictures?: boolean
   /** How many to list before the rest are one press away. Empty lists them all. */
@@ -101,6 +110,47 @@ function RenameDesign(props: { name: string; onDone(name: string | null): Promis
   )
 }
 
+/** The question before a design is deleted, in place of its row. */
+function DeleteDesign(props: { question: string; note?: string; yes: string; no: string; onDone(sure: boolean): Promise<string | null> }) {
+  const { question, note, yes, no, onDone } = props
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  return (
+    <Stack spacing={1} role="group" aria-label={question} sx={{ width: '100%', py: 1 }}>
+      <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+        {question}
+      </Typography>
+      {note && (
+        <Typography variant="caption" color="text.secondary">
+          {note}
+        </Typography>
+      )}
+      <Stack direction="row" spacing={1}>
+        <Button
+          size="small"
+          variant="contained"
+          color="error"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true)
+            const problem = await onDone(true)
+            // Gone, the row went with it.
+            if (!problem) return
+            setError(problem)
+            setBusy(false)
+          }}
+        >
+          {yes}
+        </Button>
+        <Button size="small" autoFocus disabled={busy} onClick={() => void onDone(false)}>
+          {no}
+        </Button>
+      </Stack>
+      {error && <Alert severity="error">{error}</Alert>}
+    </Stack>
+  )
+}
+
 /** The shopper's designs on a page with no studio, kept in step with their sign-in. */
 function usePageDesigns(away: boolean): { storage: PluginStorage | null; signedIn: boolean; version: number; reload(): void } {
   const { hostId } = useSite()
@@ -139,6 +189,12 @@ export const MyDesigns = forwardRef<HTMLDivElement, MyDesignsProps>((props, ref)
     openLabel,
     allowRename = true,
     renameLabel,
+    allowDelete = true,
+    deleteLabel,
+    deleteQuestion,
+    deleteYesLabel,
+    deleteNoLabel,
+    changesText,
     showPictures = false,
     limit,
     screenId,
@@ -158,15 +214,15 @@ export const MyDesigns = forwardRef<HTMLDivElement, MyDesignsProps>((props, ref)
   const productId = studio?.product?.productId
   const version = studio ? studio.designsVersion : page.version
   const [renaming, setRenaming] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<string | null>(null)
   const [showingEvery, setShowingEvery] = useState(false)
   const [records, setRecords] = useState<PluginRecordView[] | null>(null)
   useEffect(() => {
     if (!storage || sample) return undefined
     let live = true
-    void storage.mine(DESIGNS_COLLECTION).then((answer) => {
+    void listedDesigns(storage).then((answer) => {
       if (!live || 'error' in answer) return
-      // A record with no line was only ever given a file: it was not saved.
-      setRecords(answer.value.filter((record) => record.line && (!productId || record.data['productId'] === productId)))
+      setRecords(answer.value.filter((record) => !productId || record.data['productId'] === productId))
     })
     return () => {
       live = false
@@ -184,6 +240,15 @@ export const MyDesigns = forwardRef<HTMLDivElement, MyDesignsProps>((props, ref)
     if (!storage) return null
     const named = await nameDesign(storage, record, title)
     if ('error' in named) return named.error
+    page.reload()
+    return null
+  }
+
+  const remove = async (record: PluginRecordView): Promise<string | null> => {
+    if (studio) return studio.remove(record)
+    if (!storage) return null
+    const gone = await removeDesign(storage, record)
+    if ('error' in gone) return gone.error
     page.reload()
     return null
   }
@@ -213,9 +278,30 @@ export const MyDesigns = forwardRef<HTMLDivElement, MyDesignsProps>((props, ref)
               </ListItem>
             )
           }
+          if (deleting === record.id) {
+            return (
+              <ListItem key={record.id} disablePadding>
+                <DeleteDesign
+                  question={deleteQuestion || `Delete “${name}”?`}
+                  note={record.locked ? 'Your order keeps it.' : isCarted(record) ? 'If it is in your cart, it stays there.' : undefined}
+                  yes={deleteYesLabel || 'Delete'}
+                  no={deleteNoLabel || 'Keep it'}
+                  onDone={async (sure) => {
+                    const problem = sure ? await remove(record) : null
+                    if (!problem) {
+                      setDeleting(null)
+                      if (sure) setRecords((current) => current?.filter((entry) => entry.id !== record.id) ?? null)
+                    }
+                    return problem
+                  }}
+                />
+              </ListItem>
+            )
+          }
           const picture = record.line?.previewFileId
           const goesTo = studio ? null : opensOn.href || designPage(record)
           const about = [
+            studio?.unsaved && record.id === studio.recordId ? changesText || 'Unsaved changes' : '',
             record.locked ? 'Ordered · opens as a copy' : '',
             studio ? '' : designProductName(record),
             new Date(record.updatedAtMs).toLocaleDateString(),
@@ -233,6 +319,11 @@ export const MyDesigns = forwardRef<HTMLDivElement, MyDesignsProps>((props, ref)
                 {allowRename && !record.locked && (
                   <Button size="small" variant="text" aria-label={`${renameLabel || 'Rename'} ${name}`} onClick={() => setRenaming(record.id)}>
                     {renameLabel || 'Rename'}
+                  </Button>
+                )}
+                {allowDelete && (
+                  <Button size="small" variant="text" color="error" aria-label={`${deleteLabel || 'Delete'} ${name}`} onClick={() => setDeleting(record.id)}>
+                    {deleteLabel || 'Delete'}
                   </Button>
                 )}
                 {studio && (

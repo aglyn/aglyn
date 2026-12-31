@@ -203,6 +203,9 @@ export interface DesignSaveProps extends Rest {
   savedText?: string
   /** What shows once it is saved to the shopper's account (AGL-4346). */
   accountSavedText?: string
+  /** The button's words while a saved design is open with changes (AGL-4351), and what shows under it. */
+  changesLabel?: string
+  changesText?: string
   /** The page the shopper signs in on: picked, or its address. With neither, sign-in is not offered. */
   screenId?: string
   href?: string
@@ -232,7 +235,7 @@ function SignInOffer(props: { href: string; text?: string; label?: string; canva
  * account when they are signed in to the site and on this browser when not.
  */
 export const DesignSave = forwardRef<HTMLDivElement, DesignSaveProps>((props, ref) => {
-  const { label, variant = 'outlined', size = 'medium', savedText, accountSavedText, screenId, href, signInText, signInLabel, ...rest } = props
+  const { label, variant = 'outlined', size = 'medium', savedText, accountSavedText, changesLabel, changesText, screenId, href, signInText, signInLabel, ...rest } = props
   const studio = useStudio()
   const signIn = useLinkTarget(screenId, href)
   const [error, setError] = useState<string | null>(null)
@@ -250,9 +253,14 @@ export const DesignSave = forwardRef<HTMLDivElement, DesignSaveProps>((props, re
               setError(await studio.save())
             }}
           >
-            {studio?.saving ? 'Saving…' : label || 'Save design'}
+            {studio?.saving ? 'Saving…' : studio?.unsaved ? changesLabel || 'Save changes' : label || 'Save design'}
           </Button>
         </Box>
+        {studio?.unsaved && !studio.saving && (
+          <Typography variant="caption" color="text.secondary" role="status">
+            {changesText || 'Unsaved changes'}
+          </Typography>
+        )}
         {studio?.savedAt && !error && (
           <Typography variant="caption" color="text.secondary">
             {studio.signedIn
