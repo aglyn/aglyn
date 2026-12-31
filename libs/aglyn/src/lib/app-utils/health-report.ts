@@ -999,6 +999,11 @@ export function signupDroughtHealth(
  * when it has no site AND its owner never reached the console. A person who
  * arrived and then left is a drop-off, which is not this check's business.
  *
+ * Only the web console sends that beat. An owner who opened the workspace in a
+ * native app has arrived too, and the route reads that from the account's own
+ * recents before it calls an org stranded (AGL-4349): on 2026-12-31 two people
+ * in a row signed up in the app, and the check read both as lost.
+ *
  * An org without the field predates the marker, and the check has no
  * evidence about it either way, so it ABSTAINS on it (`unmarkedOrgs`). It is
  * never counted as stranded, the way a check that cannot see its subject

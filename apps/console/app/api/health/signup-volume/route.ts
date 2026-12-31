@@ -68,6 +68,12 @@
  * spec-covered branch by branch; the threshold reasoning lives on
  * `MAX_ORG_CREATIONS_PER_WINDOW` there.
  */
+import {
+  readRecentOrgs,
+  readRecents,
+  RECENT_ORGS_FIELD,
+  RECENTS_FIELD,
+} from '@aglyn/aglyn/app-utils/account-preferences'
 import { recordHealthResponse } from '@aglyn/tenant-data-admin/server/operator-health'
 import { getApp } from 'firebase-admin/app'
 import { getFirestore, Timestamp } from 'firebase-admin/firestore'
@@ -417,6 +423,53 @@ const LANDING_ORG_FIELDS = [
   ORG_LANDED_AT_PATH,
 ] as const
 
+/**
+ * The two lists the native apps keep on the account as it is used (AGL-4349):
+ * the workspaces opened, and the screens and records opened in them. Only
+ * these leave Firestore, for the reason `WORKSPACE_ACCOUNT_FIELDS` gives.
+ */
+const APP_USE_FIELDS = [RECENT_ORGS_FIELD, RECENTS_FIELD] as const
+
+/**
+ * Which of these orgs their owner has opened in a native app (AGL-4349).
+ *
+ * `landedAtMs` is set by the web console's activity beat, which the native
+ * apps do not send, so a person who signed up in the app read as never having
+ * arrived, and two of them in a row turned this check red on 2026-12-31. The
+ * apps record what was opened on `users/{uid}`, and only once the workspace is
+ * on screen, so a sign-up whose app never got there still counts as stranded.
+ *
+ * Asked only about orgs that would otherwise be stranded, so a healthy window
+ * costs no read. A read that fails is thrown, and the probe reports degraded.
+ */
+async function openedInApp(
+  db: ReturnType<typeof getFirestore>,
+  orgs: ReadonlyArray<{ orgId: string; owner: string }>,
+): Promise<Set<string>> {
+  if (orgs.length === 0) return new Set()
+  const owners = [...new Set(orgs.map((org) => org.owner))]
+  const profiles = await db.getAll(
+    ...owners.map((uid) => db.collection('users').doc(uid)),
+    { fieldMask: [...APP_USE_FIELDS] },
+  )
+  const openedBy = new Map<string, Set<string>>()
+  for (const profile of profiles) {
+    const data = profile.data()
+    openedBy.set(
+      profile.id,
+      new Set([
+        ...readRecentOrgs(data),
+        ...readRecents(data).map((item) => item.orgId),
+      ]),
+    )
+  }
+  return new Set(
+    orgs
+      .filter((org) => openedBy.get(org.owner)?.has(org.orgId))
+      .map((org) => org.orgId),
+  )
+}
+
 const landingProbe = memoizeWithTtl<{
   orgs: SignupLandingOrg[] | null
   ms: number
@@ -441,8 +494,8 @@ const landingProbe = memoizeWithTtl<{
       .select(...LANDING_ORG_FIELDS)
       .limit(LANDING_ORG_READ_LIMIT)
       .get()
-    const orgs: SignupLandingOrg[] = snapshot.docs.map(
-      (doc: { get: (field: string) => unknown }) => {
+    const read = snapshot.docs.map(
+      (doc: { id: string; get: (field: string) => unknown }) => {
         const hosts = doc.get('hosts')
         const createdAt = doc.get('createdAt') as Timestamp | null
         const capturedAt = (
@@ -451,7 +504,7 @@ const landingProbe = memoizeWithTtl<{
         const owner = doc.get('ownerUid')
         // `undefined` when the org predates the marker, so the check abstains.
         const landedAt = doc.get(ORG_LANDED_AT_PATH)
-        return {
+        const landing: SignupLandingOrg = {
           hostCount:
             hosts && typeof hosts === 'object' ? Object.keys(hosts).length : 0,
           landed:
@@ -469,7 +522,22 @@ const landingProbe = memoizeWithTtl<{
                 ? `owner:${owner}`
                 : null,
         }
+        return {
+          orgId: doc.id,
+          owner: typeof owner === 'string' ? owner : '',
+          landing,
+        }
       },
+    )
+    const inApp = await openedInApp(
+      db,
+      read.filter(
+        ({ owner, landing }) =>
+          owner && landing.hostCount === 0 && landing.landed === false,
+      ),
+    )
+    const orgs = read.map(({ orgId, landing }) =>
+      inApp.has(orgId) ? { ...landing, landed: true } : landing,
     )
     return { orgs, ms: Date.now() - startedAt }
   } catch {
