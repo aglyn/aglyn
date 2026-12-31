@@ -141,7 +141,8 @@ export async function recordAccountAcquisition(
     input.invitedToOrgId ??
     (input.door === 'signup-password' ||
     input.door === 'signup-google' ||
-    input.door === 'signup-google-redirect'
+    input.door === 'signup-google-redirect' ||
+    input.door === 'signup-apple'
       ? await pendingInvitationOrgId(input.email, firestore)
       : null)
   const record = buildAccountAcquisition({

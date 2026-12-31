@@ -66,6 +66,7 @@ export const ACQUISITION_DOORS = [
   'signup-password',
   'signup-google',
   'signup-google-redirect',
+  'signup-apple',
   'invite',
   'sso',
 ] as const
@@ -74,7 +75,7 @@ export type AcquisitionDoor = (typeof ACQUISITION_DOORS)[number] | 'unknown'
 /** The sign-up form's doors: the ones a person reaches by signing up themselves. */
 export type SignUpAcquisitionDoor = Extract<
   AcquisitionDoor,
-  'signup-password' | 'signup-google' | 'signup-google-redirect'
+  'signup-password' | 'signup-google' | 'signup-google-redirect' | 'signup-apple'
 >
 
 /**
@@ -94,6 +95,8 @@ export function signUpDoorFor(
   if (provider === 'google.com') {
     return hint === 'signup-google-redirect' ? 'signup-google-redirect' : 'signup-google'
   }
+  // Sign in with Apple is a native-app sign-up door (AGL-4353).
+  if (provider === 'apple.com') return 'signup-apple'
   return null
 }
 
@@ -456,6 +459,8 @@ function doorPhrase(record: AccountAcquisition): string {
       return 'signed up with Google'
     case 'signup-google-redirect':
       return 'signed up with Google, by redirect'
+    case 'signup-apple':
+      return 'signed up with Apple'
     case 'invite':
       return provider
         ? `signed up from an invitation, with ${provider}`
