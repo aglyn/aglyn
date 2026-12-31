@@ -54,7 +54,7 @@ const { printTableOf, readPrintProfile } = await import(
   `data:text/javascript;base64,${Buffer.from(output[0].code).toString('base64')}`
 )
 
-const carrier = await sharp({ create: { width: 1, height: 1, channels: 3, background: '#fff' } })
+const carrier = await sharp({ create: { width: 1, height: 1, channels: 3, background: 'white' } })
   .toColourspace('cmyk')
   .withIccProfile('cmyk')
   .tiff()
