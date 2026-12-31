@@ -9,6 +9,14 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.59.1 — 2026-12-31
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.59.0...v1.59.1)
+
+### Fixed
+
+- **console:** a sign-up in the native app counts as reaching the console ([AGL-4349](https://linear.app/aglyn/issue/AGL-4349))
+
 ## v1.59.0 — 2026-12-29
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.58.2...v1.59.0)

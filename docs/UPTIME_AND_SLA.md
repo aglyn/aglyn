@@ -2920,6 +2920,16 @@ Backtest, 2026-09-07 → 2026-10-17 (105 orgs, five-minute steps): the count
 rule was red for 1,125 minutes, 435 of them false. The streak rule was red
 only on 10/11 (AGL-3724). A streak of three missed AGL-3724 altogether.
 
+**Since 2026-12-31 a landing in a native app counts too (AGL-4349).** The
+marker that says an owner reached the console (`landedAtMs`, 2026-10-18) is set
+by the web console's activity beat, which the native apps do not send. Two
+people in a row signed up in the app and the check went red while sign-ups
+worked. For an org that would read as stranded, the route now also reads the
+owner's `recentOrgs` and `recents`, which the apps write once a workspace is on
+screen. Backtest, 2026-10-18 → 2026-12-31 (268 orgs, five-minute steps): the
+old rule was red only for that false red, and the new rule was never red. The
+11 workspaces nobody opened anywhere still count as stranded.
+
 **A fifth, `signupWorkspace` (AGL-4021, 2026-10-21), asks whether the
 account got a workspace at all.** `signupLanding` grades orgs, so an account
 whose door died before `/api/orgs/create` leaves nothing for it to see. On
