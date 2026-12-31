@@ -62,13 +62,17 @@ function memoryFirestore() {
     collection: (name: string) => collection(`${path}/${name}`),
   })
   const collection = (path: string) => {
-    const query = (filters: Array<[string, unknown]>, max = Infinity) => ({
-      where: (field: string, _op: string, value: unknown) => query([...filters, [field, value]], max),
-      limit: (count: number) => query(filters, count),
+    const query = (filters: Array<[string, unknown]>, max = Infinity, after = '') => ({
+      where: (field: string, _op: string, value: unknown) => query([...filters, [field, value]], max, after),
+      orderBy: () => query(filters, max, after),
+      startAfter: (id: string) => query(filters, max, id),
+      limit: (count: number) => query(filters, count, after),
       get: async () => ({
         docs: [...docs.keys()]
           .filter((key) => key.startsWith(`${path}/`) && !key.slice(path.length + 1).includes('/'))
           .filter((key) => filters.every(([field, value]) => docs.get(key)?.[field] === value))
+          .filter((key) => !after || key.slice(path.length + 1) > after)
+          .sort()
           .slice(0, max)
           .map(snapshot),
       }),
@@ -162,6 +166,16 @@ describe('plugin storage (AGL-4291)', () => {
     expect((staff.body['records'] as unknown[]).length).toBe(2)
     const draftId = (draft.body['record'] as { id: string }).id
     await expect(call(visitor, { action: 'get', recordId: draftId })).resolves.toMatchObject({ status: 404 })
+  })
+
+  it('reads a long list on from the last id it answered (AGL-4352)', async () => {
+    const { call } = setup()
+    for (let at = 0; at < 3; at += 1) await call(visitor, { action: 'create', collection: 'designs' })
+    const list = (more: Data) => call(member, { action: 'list', collection: 'designs', includeDrafts: true, ...more })
+    const ids = ((await list({})).body['records'] as Array<{ id: string }>).map((record) => record.id).sort()
+    const next = (await list({ after: ids[0] })).body['records'] as Array<{ id: string }>
+    expect(next.map((record) => record.id).sort()).toEqual(ids.slice(1))
+    await expect(list({ after: '../x' })).resolves.toMatchObject({ status: 400 })
   })
 
   it('gives a visitor a key once, keeps only its hash, and answers to the key', async () => {
