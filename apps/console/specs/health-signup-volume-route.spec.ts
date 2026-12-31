@@ -60,6 +60,9 @@ const mockLandingGet = jest.fn()
 const mockWorkspaceGet = jest.fn()
 const mockAccountSubGet = jest.fn()
 const mockGetUsers = jest.fn()
+/** AGL-4349: what each owner opened in a native app, by uid. */
+let mockAppUse: Record<string, Record<string, unknown>> = {}
+const appUseReads: { ids: string[]; fields: string[] }[] = []
 const workspaceQueries: {
   bounds: { field: string; op: string; ms: number }[]
   limit: number
@@ -141,9 +144,26 @@ jest.mock('firebase-admin/app', () => ({
 jest.mock('firebase-admin/firestore', () => ({
   __esModule: true,
   getFirestore: () => ({
+    // AGL-4349: the owners' app recents, masked as Firestore masks them.
+    getAll: async (...args: unknown[]) => {
+      const { fieldMask } = args.pop() as { fieldMask: string[] }
+      const ids = (args as { id: string }[]).map(({ id }) => id)
+      appUseReads.push({ ids, fields: fieldMask })
+      return ids.map((id) => ({
+        id,
+        data: () =>
+          mockAppUse[id] &&
+          Object.fromEntries(
+            Object.entries(mockAppUse[id]).filter(([key]) =>
+              fieldMask.includes(key),
+            ),
+          ),
+      }))
+    },
     collection: (collection: string) => ({
       // AGL-4021: `users/{uid}/orgs` and `users/{uid}/legalAcceptances`.
       doc: (id: string) => ({
+        id,
         collection: (sub: string) => ({
           limit: () => ({ get: () => mockAccountSubGet(id, sub) }),
         }),
@@ -295,6 +315,7 @@ const orgsMadeBy =
   ) =>
   async () => ({
     docs: orgs.map(({ sites, firstTouch, owner, landedAtMs }, index) => ({
+      id: `org-${index}`,
       get: (field: string) => {
         if (field === 'hosts') {
           return Object.fromEntries(
@@ -334,6 +355,8 @@ beforeEach(() => {
   mockLandingGet.mockReset()
   mockLandingGet.mockImplementation(orgsWithSites(1, 1))
   landingQueries.length = 0
+  mockAppUse = {}
+  appUseReads.length = 0
   // No new accounts by default, so the AGL-4021 workspace check stays green.
   mockWorkspaceGet.mockReset()
   mockWorkspaceGet.mockResolvedValue({ docs: [] })
@@ -1025,6 +1048,65 @@ describe('AGL-3725 · signupLanding: a workspace that never reached a site', () 
       strandedStreak: 0,
       unmarkedOrgs: 1,
     })
+  })
+
+  it('counts an owner who opened the workspace in a native app as arrived (AGL-4349)', async () => {
+    // The apps never send the web beat, so `landedAtMs` stays null. One owner
+    // is known by the workspace list, the other by a screen opened in it.
+    mockCountGet.mockImplementation(countOf(1))
+    mockLandingGet.mockImplementation(orgsWithSites(0, 0))
+    mockAppUse = {
+      'owner-0': { recentOrgs: ['org-0'] },
+      'owner-1': {
+        recents: [
+          {
+            kind: 'screen',
+            id: 'crm',
+            orgId: 'org-1',
+            screen: 'crm.contacts',
+            label: 'Contacts',
+            openedAtMs: Date.now() - 3_600_000,
+          },
+        ],
+      },
+    }
+    const response = await (await freshRoute()).GET()
+    const body = await response.json()
+    expect(response.status).toBe(200)
+    expect(body.checks.signupLanding).toMatchObject({
+      ok: true,
+      strandedOrgs: 0,
+      strandedStreak: 0,
+      orgsInWindow: 2,
+    })
+    expect(appUseReads).toEqual([
+      { ids: ['owner-0', 'owner-1'], fields: ['recentOrgs', 'recents'] },
+    ])
+    expect(JSON.stringify(body)).not.toContain('owner-0')
+  })
+
+  it('stays red when the app opened some OTHER workspace, not the new one (AGL-4349)', async () => {
+    mockCountGet.mockImplementation(countOf(1))
+    mockLandingGet.mockImplementation(orgsWithSites(0, 0))
+    mockAppUse = {
+      'owner-0': { recentOrgs: ['org-elsewhere'] },
+      'owner-1': { recentOrgs: [] },
+    }
+    const response = await (await freshRoute()).GET()
+    expect(response.status).toBe(503)
+    expect((await response.json()).checks.signupLanding).toMatchObject({
+      code: 'signups-stranded',
+      strandedStreak: 2,
+    })
+  })
+
+  it('reads no account when every new workspace has a site or a landing (AGL-4349)', async () => {
+    mockCountGet.mockImplementation(countOf(1))
+    mockLandingGet.mockImplementation(
+      orgsMadeBy([{ sites: 1 }, { sites: 0, landedAtMs: Date.now() }]),
+    )
+    await (await freshRoute()).GET()
+    expect(appUseReads).toHaveLength(0)
   })
 
   it('stays green for one person who signed up and left', async () => {
