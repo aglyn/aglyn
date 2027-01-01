@@ -154,6 +154,7 @@ import {
   unpublishScreenRoute,
 } from '../../../../../../constants/screen-publishing'
 import { CONTENT_MAX_WIDTH } from '../../../../../../constants/shared'
+import { teamOnlyLivePageClick } from '../../../../../../utils/open-live-page'
 import createScreenDraft from '../../../../../../utils/create-screen-draft'
 import readNewPageLayout, {
   type NewPageLayoutReading,
@@ -1329,6 +1330,14 @@ function Screens(props) {
           routes: collectionTemplates.routesByScreenId.get(row.$id),
         },
       )
+      // A team-only page is entered as the team (AGL-4356).
+      const openAsTeam = teamOnlyLivePageClick({
+        user,
+        hostId,
+        host: hostData,
+        screenId: row.$id,
+        liveUrl,
+      })
       const label = (row as { displayName?: string }).displayName ?? row.$id
       const versionId = row.versionId as string
       /*
@@ -1358,7 +1367,9 @@ function Screens(props) {
           quick={{
             icon: mdiOpenInNew.path,
             label: 'Open live page',
-            ...(liveUrl
+            ...(openAsTeam
+              ? { onClick: openAsTeam }
+              : liveUrl
               ? { href: liveUrl }
               : {
                   unavailableReason:
@@ -1478,6 +1489,8 @@ function Screens(props) {
       hostLocales.length,
       screens,
       hostData,
+      hostId,
+      user,
       routingMap,
       buildTemplateSource,
       collectionTemplates,

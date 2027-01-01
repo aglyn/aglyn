@@ -185,6 +185,7 @@ import useFirestoreDoc from '../../../../../../../../../../hooks/use-firestore-d
 import useHostActivityLogger from '../../../../../../../../../../hooks/use-host-activity-logger'
 import useHostRole from '../../../../../../../../../../hooks/use-host-role'
 import { updateHostDocument } from '../../../../../../../../../../utils/host-document-writes'
+import { teamOnlyLivePageClick } from '../../../../../../../../../../utils/open-live-page'
 import {
   isHostInPreview,
   isScreenInPreview,
@@ -1563,6 +1564,14 @@ function ScreenDetails() {
                 variant="outlined"
                 href={liveUrl}
                 newTab
+                // A team-only page is entered as the team (AGL-4356).
+                onClick={teamOnlyLivePageClick({
+                  user,
+                  hostId,
+                  host: hostData,
+                  screenId,
+                  liveUrl,
+                })}
               >
                 {'View'}
               </AppLink>
