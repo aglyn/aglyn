@@ -51,7 +51,7 @@ import {
   useMediaQuery,
   useTheme,
 } from '@mui/material'
-import { forwardRef, useState } from 'react'
+import { forwardRef, type MouseEvent, useState } from 'react'
 import SecondaryAppBarComponent, {
   type SecondaryAppBarProps,
 } from './secondary-app-bar.component'
@@ -300,6 +300,8 @@ SaveControl.displayName = 'SaveControl'
 export interface BesignerAppBarProps extends SecondaryAppBarProps {
   detailsUrl: string
   liveUrl?: string
+  /** Opens a team-only page as the team (AGL-4356); `liveUrl` alone for the rest. */
+  onLiveClick?: (event?: MouseEvent<any>) => void
   /** Why there is no live URL (AGL-1271) — shown instead of a bare disabled button. */
   liveUnavailableReason?: string
   onSave: ButtonProps['onClick']
@@ -377,11 +379,12 @@ export interface BesignerAppBarProps extends SecondaryAppBarProps {
  */
 function CompactMoreMenu(props: {
   liveUrl?: string
+  onLiveClick?: (event?: MouseEvent<any>) => void
   liveUnavailableReason?: string
   onPreview?: ButtonProps['onClick']
   onPropertiesEdit?: ButtonProps['onClick']
 }) {
-  const { liveUrl, liveUnavailableReason, onPreview, onPropertiesEdit } = props
+  const { liveUrl, onLiveClick, liveUnavailableReason, onPreview, onPropertiesEdit } = props
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const [canvasScheme, setCanvasScheme] = useAglynBesignerFlag('canvasScheme')
   const isDark = canvasScheme === 'dark'
@@ -437,7 +440,10 @@ function CompactMoreMenu(props: {
           target="_blank"
           rel="noopener noreferrer"
           disabled={!liveUrl}
-          onClick={close}
+          onClick={(event: MouseEvent<any>) => {
+            close()
+            onLiveClick?.(event)
+          }}
         >
           <ListItemIcon>
             <MdiIcon fontSize="small" path={ICON_VARIANT_PAGES.path} />
@@ -469,6 +475,7 @@ export const BesignerAppBarComponent = forwardRef<any, BesignerAppBarProps>(
   (props, ref) => {
     const {
       liveUrl,
+      onLiveClick,
       liveUnavailableReason,
       presence,
       onPreview,
@@ -537,6 +544,7 @@ export const BesignerAppBarComponent = forwardRef<any, BesignerAppBarProps>(
             <Box sx={{ pl: 1 }}>
               <CompactMoreMenu
                 liveUrl={liveUrl}
+                onLiveClick={onLiveClick}
                 liveUnavailableReason={liveUnavailableReason}
                 onPreview={onPreview}
                 onPropertiesEdit={onPropertiesEdit}
@@ -618,6 +626,7 @@ export const BesignerAppBarComponent = forwardRef<any, BesignerAppBarProps>(
                 componentVariant="button"
                 href={liveUrl || ''}
                 newTab
+                onClick={onLiveClick}
                 size="small"
                 color="primary"
                 disabled={!liveUrl}

@@ -105,6 +105,7 @@ too. The owning lane ticks its own rows: `[x]` Apple · `[x]` Kotlin.
 | Design Studio **Saved designs** tab: every design shoppers saved or added to a cart, newest first, with search, Added to a cart and Ordered marks, Open (the order line's design dialog and print pack) and Delete after a question (none on an ordered design) | `libs/plugins/design-studio/src/lib/components/console/saved-designs-list.tsx`, `design-dialog.tsx`, `design-pack.ts` | AGL-4352 | [ ] | [ ] |
 | Product editor **Add-ons**: a choice's **Picked to start** switch, and the product page opening with those choices picked | `libs/plugins/commerce/src/lib/components/console/product-add-ons-fields.component.tsx` | AGL-4335 | [ ] | [ ] |
 | Design Studio order line: under an order line that carries a design, its picture and summary, Open design (picture, summary, logo-rights confirmation) and Download print pack (ZIP built on the device: an SVG per view at print size, PNG previews, the customer's files, font files, README); a realm bundle's console widget has no native host yet | `libs/plugins/design-studio/src/lib/components/console/order-line.tsx` | AGL-4288 | [ ] | [ ] |
+| Pages: Open live page on a page in preview (or a site in preview or maintenance) enters the site as the team, through `SiteVisit.teamLink` with the page's path, so a custom domain shows the page and not its 404; both apps open the plain address today | `apps/console/utils/open-live-page.ts`, `hosts/[host]/screens/page.tsx` | AGL-4356 | [ ] | [ ] |
 
 ### Driven, 2026-10-16 to 2026-10-18
 

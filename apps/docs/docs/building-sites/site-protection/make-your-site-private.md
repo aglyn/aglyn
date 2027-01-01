@@ -97,6 +97,10 @@ Access** card. Once the page is published, visitors get your 404 page at its add
 your team sees the page. Switch it off to make the page public. When you create a page, the
 **Start in preview** switch in **Create new page** does the same from the start.
 
+To see the page on the site itself, choose **View** on its detail view, **Open live page**
+in the **Pages** list, or **Live** in the Besigner. They sign you in to the site for 12
+hours, on its Aglyn address and on your own domain.
+
 Choosing who sees a page is part of publishing, so it needs a role that can publish.
 
 :::note Preview or maintenance mode?
