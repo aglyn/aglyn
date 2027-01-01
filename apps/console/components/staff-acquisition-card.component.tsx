@@ -67,6 +67,7 @@ const DOOR_LABELS: Record<AcquisitionDoor, string> = {
   'signup-password': 'Sign-up form, password',
   'signup-google': 'Sign-up form, Google',
   'signup-google-redirect': 'Sign-up form, Google (redirect)',
+  'signup-apple': 'Sign-up, Apple',
   invite: 'Invitation',
   sso: 'Single sign-on',
   unknown: 'Unknown',
