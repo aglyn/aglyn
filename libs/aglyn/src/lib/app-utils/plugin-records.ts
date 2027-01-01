@@ -202,8 +202,13 @@ export interface PluginStorage {
   readonly pluginId: string
   /** Where these calls are made: the visitor's page, or the console. */
   readonly surface: 'site' | 'console'
-  /** Published records of a collection (the site); every record of it (the console). */
-  list(collection: string, options?: { includeDrafts?: boolean }): Promise<PluginStorageResult<PluginRecordView[]>>
+  /**
+   * Published records of a collection (the site); every record of it (the
+   * console). One call answers at most {@link PLUGIN_RECORD_LIST_LIMIT}, by
+   * id: `after`, the highest id of the last answer, asks for the next ones
+   * (AGL-4352).
+   */
+  list(collection: string, options?: { includeDrafts?: boolean; after?: string }): Promise<PluginStorageResult<PluginRecordView[]>>
   /**
    * The visitor's own records, newest first: their account's when they are
    * signed in to the site, and those this browser made (the site); empty in
@@ -369,7 +374,8 @@ export function createPluginStorage(hostId: string, pluginId: string, transport:
     pluginId,
     surface: transport.surface,
     async list(collection, options) {
-      return asResult(await call({ action: 'list', collection, includeDrafts: options?.includeDrafts === true }), (body) =>
+      const after = options?.after ? { after: options.after } : {}
+      return asResult(await call({ action: 'list', collection, includeDrafts: options?.includeDrafts === true, ...after }), (body) =>
         Array.isArray(body['records']) ? (body['records'] as PluginRecordView[]) : [],
       )
     },

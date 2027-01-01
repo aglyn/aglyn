@@ -241,7 +241,7 @@ describe('names and colors (AGL-4345)', () => {
 
     // Saving again keeps the shopper's name.
     type('Number', '7')
-    await act(async () => press('Save design'))
+    await act(async () => press('Save changes'))
     await waitFor(() => expect(storage.of('designs')[0].line?.summary.join()).toContain('7'))
     expect(storage.of('designs')[0].line?.title).toBe('Race day')
   })
@@ -253,7 +253,7 @@ describe('names and colors (AGL-4345)', () => {
     fireEvent.change(own, { target: { value: '#12ab34' } })
     const ref = await add()
     expect((storage.records.get(ref)?.data['values'] as Record<string, { color?: string }>)['base'].color).toBe('#12ab34')
-    expect(storage.records.get(ref)?.line?.summary).toContain('Jersey color: #12ab34')
+    expect(storage.records.get(ref)?.line?.summary).toContain('Jersey color: Custom color (#12ab34)')
     press('Undo')
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveProperty('disabled', true)
   })
@@ -482,5 +482,146 @@ describe('My designs on a page with no studio (AGL-4348)', () => {
     unmount()
     await setup({}, {}, { limit: '1', href: '/account' })
     expect((await link(/See all my designs/)).getAttribute('href')).toBe('/account')
+  })
+})
+
+describe('a saved design with changes (AGL-4351)', () => {
+  const addLogo = async () => {
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement
+    await act(async () => void fireEvent.change(input, { target: { files: [Object.assign(new File(['<svg/>'], 'sponsor.svg', { type: 'image/svg+xml' }), { text: async () => '<svg/>' })] } }))
+    await screen.findByText('sponsor.svg')
+  }
+
+  it('says so and offers to save them, until they are saved or put back', async () => {
+    await setup()
+    type('Name', 'ONE')
+    expect(screen.queryByText('Unsaved changes')).toBeNull()
+    await act(async () => press('Save design'))
+    expect(screen.queryByText(/Unsaved changes/)).toBeNull()
+    type('Name', 'TWO')
+    // Under the button, and on the design's own row.
+    expect(screen.getAllByText(/Unsaved changes/)).toHaveLength(2)
+    expect(names(storage.of('designs')[0])).toBe('ONE')
+    type('Name', 'ONE')
+    expect(screen.queryByText(/Unsaved changes/)).toBeNull()
+    type('Name', 'TWO')
+    await act(async () => press('Save changes'))
+    expect(screen.getByRole('button', { name: 'Save design' })).toBeTruthy()
+    expect(storage.of('designs')).toHaveLength(1)
+    expect(names(storage.of('designs')[0])).toBe('TWO')
+  })
+
+  it('adds a logo without changing what is saved', async () => {
+    await setup()
+    type('Name', 'ONE')
+    await act(async () => press('Save design'))
+    type('Name', 'TWO')
+    await addLogo()
+    expect(storage.of('designs')).toHaveLength(1)
+    expect(names(storage.of('designs')[0])).toBe('ONE')
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy()
+  })
+
+  it('is no saved design while its record only holds a logo', async () => {
+    await setup()
+    await addLogo()
+    type('Name', 'ONE')
+    expect(screen.getByRole('button', { name: 'Save design' })).toBeTruthy()
+  })
+
+  it('still says so after the shopper leaves and comes back', async () => {
+    jest.useFakeTimers()
+    const { unmount } = await setup({ autoSave: true })
+    type('Name', 'ONE')
+    await act(async () => press('Save design'))
+    type('Name', 'TWO')
+    await act(async () => void (await jest.advanceTimersByTimeAsync(2500)))
+    unmount()
+    await setup({ autoSave: true }, { changesLabel: 'Update my kit', changesText: 'Not saved yet' })
+    await waitFor(() => expect(field('Name').value).toBe('TWO'))
+    expect(screen.getByRole('button', { name: 'Update my kit' })).toBeTruthy()
+    expect(screen.getByText('Not saved yet')).toBeTruthy()
+  })
+
+  it('does not count a choice the product gained since', async () => {
+    const { unmount } = await setup()
+    type('Name', 'ONE')
+    await act(async () => press('Save design'))
+    unmount()
+    productNow = { ...product, options: { ...product.options, Collar: 'V' } as typeof product.options }
+    await setup()
+    fireEvent.click(await screen.findByRole('button', { name: 'Open' }))
+    expect(screen.getByRole('button', { name: 'Save design' })).toBeTruthy()
+  })
+})
+
+describe('deleting a saved design (AGL-4352)', () => {
+  const gone = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: /^Delete Strike/ }))
+    await act(async () => press('Delete'))
+  }
+
+  it('asks first, then deletes it and clears it from the page', async () => {
+    await setup()
+    type('Name', 'ONE')
+    await act(async () => press('Save design'))
+    fireEvent.click(await screen.findByRole('button', { name: /^Delete Strike/ }))
+    expect(screen.getByText('Delete “Strike Shadow · ONE”?')).toBeTruthy()
+    press('Keep it')
+    expect(storage.of('designs')).toHaveLength(1)
+    await gone()
+    expect(storage.of('designs')).toHaveLength(0)
+    expect(field('Name').value).toBe('')
+    await waitFor(() => expect(screen.queryByText('My designs')).toBeNull())
+  })
+
+  it('leaves one in the cart where it is, off the list, and off it on the next visit', async () => {
+    const { unmount } = await setup()
+    type('Name', 'ONE')
+    const ref = await add()
+    await gone()
+    expect(storage.records.get(ref)).toBeTruthy()
+    expect(storage.remove).not.toHaveBeenCalledWith(ref)
+    await waitFor(() => expect(screen.queryByText('My designs')).toBeNull())
+    unmount()
+    await setup()
+    await act(async () => undefined)
+    expect(screen.queryByText('My designs')).toBeNull()
+  })
+
+  it('keeps one list of what was taken off, for ordered designs too', async () => {
+    await setup()
+    for (const name of ['ONE', 'TWO']) {
+      type('Name', name)
+      const ref = await add()
+      storage.records.set(ref, { ...(storage.records.get(ref) as Stored), locked: true })
+      await gone()
+      await waitFor(() => expect(screen.queryByText('My designs')).toBeNull())
+    }
+    expect(storage.of('designs')).toHaveLength(2)
+    expect(storage.of('hidden')).toHaveLength(1)
+    expect(storage.of('hidden')[0].data['designs']).toHaveLength(2)
+  })
+
+  it('works on the account page, and shows no button where the store turned it off', async () => {
+    window.history.replaceState(null, '', '/products/jersey')
+    const { unmount } = await setup()
+    type('Name', 'ONE')
+    await act(async () => press('Save design'))
+    unmount()
+    const page = (props: Record<string, unknown>) =>
+      render(
+        <SiteContext.Provider value={{ hostId: 'h1' }}>
+          <MyDesigns {...props} />
+        </SiteContext.Provider>,
+      )
+    const off = page({ allowDelete: false })
+    await screen.findByText('Strike Shadow · ONE')
+    expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull()
+    off.unmount()
+    page({ deleteLabel: 'Remove', deleteYesLabel: 'Yes, remove' })
+    fireEvent.click(await screen.findByRole('button', { name: /^Remove Strike/ }))
+    await act(async () => press('Yes, remove'))
+    expect(storage.of('designs')).toHaveLength(0)
   })
 })

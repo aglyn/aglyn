@@ -31,6 +31,7 @@ Published by Aglyn and signed by Aglyn staff, so its elements run in the page it
 - **Fewer reprints.** Required fields are checked before checkout, logos that are too low resolution for the print size get a warning, and shoppers confirm they have the rights to every logo they add.
 - **Prices you control.** The studio never sets a price. Sizes, add-ons and extras come from your store, so a back print or a second logo is just another add-on.
 - **Lettering that prints the way it previews.** Names fit their spot the way a print shop sets them: narrowed first, then made smaller, centered on the letters themselves. Each font can be sized to match the others, and names can print in capitals.
+- **Colors your printer can print.** Turn on CMYK and a color a shopper picks moves to the closest one ink can make, by a standard profile or your printer's own. The order gives every color's CMYK values, or the ones you typed for your swatches.
 - **Print-ready from the first order.** Every view has its real size in inches and its bleed. Each order comes with a print pack: SVG artwork, the fonts it uses and a preview picture.
 
 ## How it works
@@ -54,8 +55,8 @@ Site elements, all in the plugin's namespace `aglyn.design-studio`:
 - **Design Summary**: a short list of everything chosen.
 - **Undo**: takes back the shopper's last change, one step at a time.
 - **Start Over**: clears the design after asking; Undo brings it back.
-- **Save Design**: keeps a design in the shopper's account, or on their device when they aren't signed in, and can offer the sign-in.
-- **My Designs**: the shopper's saved designs, each with a picture and a name they can change. Beside the studio it lists that product's; on the account page it lists them all, and each opens where it was made.
+- **Save Design**: keeps a design in the shopper's account, or on their device when they aren't signed in, and can offer the sign-in. It says when a saved design has changes that aren't saved.
+- **My Designs**: the shopper's saved designs, each with a picture and a name they can change, and each theirs to delete. Beside the studio it lists that product's; on the account page it lists them all, and each opens where it was made.
 
 Ready-made layouts: side by side, one column for phones, a whole product designer with Add to cart, every side at once with All and side buttons, and a row of Undo, Start over and Save. Sample words such as YOURNAME and 123 can show at full strength, so every side looks finished from the start. They are built from the site's own Grid, Stack and Text elements, so the theme styles them and every part can be changed.
 
@@ -63,7 +64,7 @@ Every label, heading and question can be reworded in the settings panel, and eve
 
 Interactions: the studio offers "Show the next side", "Show the previous side", "Save the design", "Undo the last change" and "Start the design over" as element commands, for your own buttons.
 
-In the console: the **Design Studio** page (templates, views, zones, color palettes) and the design on each order line.
+In the console: the **Design Studio** page (templates, views, zones, color palettes), the designs your shoppers saved, and the design on each order line.
 
 ## Data
 

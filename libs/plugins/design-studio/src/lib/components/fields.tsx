@@ -23,26 +23,59 @@ import MenuItem from '@mui/material/MenuItem'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
-import { forwardRef, useRef, useState, type ChangeEvent } from 'react'
+import { createContext, forwardRef, useContext, useRef, useState, type ChangeEvent } from 'react'
 import { mdiPlus } from '../constants/icons'
-import { liveZones } from '../model/design'
+import { inkWords, liveZones } from '../model/design'
+import { printedColor, type DesignPrintColors } from '../model/print-color'
 import { fontLabel, type DesignPalette, type DesignZone } from '../model/template'
 import { showsSample, useStudio } from './studio-context'
 
 /** `dragging`: a value from the color picker, which sends one for every move. */
 type PickColor = (hex: string, options?: { dragging?: boolean }) => void
 
+/** The words under a color of the shopper's own, where the shop prints in CMYK. */
+const PrintNoteContext = createContext<string | undefined>(undefined)
+
+/**
+ * What the browser's color picker shows and sends. Where the shop prints in
+ * CMYK the design takes the closest color that prints (AGL-4350); the picker
+ * keeps the color the shopper pointed at, so it does not jump while dragged.
+ */
+function useOwnColor(value: string | undefined, print: DesignPrintColors | undefined, onPick: PickColor) {
+  const [pointed, setPointed] = useState<string | null>(null)
+  const asPrinted = (hex: string) => (print ? printedColor(print, hex).hex : hex)
+  return {
+    value: (pointed && asPrinted(pointed) === value ? pointed : value) ?? '#000000',
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      const hex = event.target.value.toLowerCase()
+      setPointed(hex)
+      onPick(asPrinted(hex), { dragging: true })
+    },
+  }
+}
+
+/** Under a color of the shopper's own: the ink it prints with, and that the screen shows about that. */
+function PrintNote(props: { ink: string }) {
+  const note = useContext(PrintNoteContext)
+  return (
+    <Typography variant="caption" color="text.secondary" component="p">
+      {`${props.ink}. ${note || 'Shown close to how it prints.'}`}
+    </Typography>
+  )
+}
+
 /**
  * The swatch after the palette's own that opens the color picker (AGL-4345):
  * a plus until the shopper picks a color of their own, then that color.
  */
-function AnyColorSwatch(props: { palette: DesignPalette; value: string | undefined; label: string; onPick: PickColor }) {
-  const { palette, value, label, onPick } = props
+function AnyColorSwatch(props: { palette: DesignPalette; value: string | undefined; label: string; ink: string; print?: DesignPrintColors; onPick: PickColor }) {
+  const { palette, value, label, ink, print, onPick } = props
+  const picker = useOwnColor(value, print, onPick)
   const own = !!value && !palette.colors.some((color) => color.hex === value)
   return (
     <Box
       component="label"
-      title={own ? `Your own color, ${value}` : 'Any other color'}
+      title={own ? `Your own color, ${ink || value}` : 'Any other color'}
       sx={{
         position: 'relative',
         display: 'grid',
@@ -72,22 +105,31 @@ function AnyColorSwatch(props: { palette: DesignPalette; value: string | undefin
         component="input"
         type="color"
         aria-label={`${label}: any other color`}
-        value={value ?? '#000000'}
-        onChange={(event: ChangeEvent<HTMLInputElement>) => onPick(event.target.value, { dragging: true })}
+        value={picker.value}
+        onChange={picker.onChange}
         sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer' }}
       />
     </Box>
   )
 }
 
-function Swatches(props: { palette: DesignPalette | undefined; anyColor?: boolean; value: string | undefined; label: string; onPick: PickColor }) {
-  const { palette, anyColor, value, label, onPick } = props
+function Swatches(props: { zone: DesignZone; value: string | undefined; label: string; onPick: PickColor }) {
+  const { zone, value, label, onPick } = props
+  const template = useStudio()?.template
+  const palette = template?.palettes.find((entry) => entry.id === zone.paletteId)
+  const print = template?.printColors
+  const ink = template && value ? inkWords(template, zone, value) : ''
+  const own = !!value && value !== zone.defaultColor && value !== zone.defaultOutline && !palette?.colors.some((color) => color.hex === value)
+  const picker = useOwnColor(value, print, onPick)
   if (!palette) {
     return (
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-        <Typography variant="body2">{label}</Typography>
-        <input type="color" aria-label={label} value={value ?? '#000000'} onChange={(event) => onPick(event.target.value, { dragging: true })} />
-      </Stack>
+      <Box>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+          <Typography variant="body2">{label}</Typography>
+          <input type="color" aria-label={label} {...picker} />
+        </Stack>
+        {ink && own && <PrintNote ink={ink} />}
+      </Box>
     )
   }
   const swatches = (
@@ -122,11 +164,14 @@ function Swatches(props: { palette: DesignPalette | undefined; anyColor?: boolea
       })}
     </Box>
   )
-  if (!anyColor) return swatches
+  if (!zone.anyColor) return swatches
   return (
-    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-      {swatches}
-      <AnyColorSwatch palette={palette} value={value} label={label} onPick={onPick} />
+    <Box>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+        {swatches}
+        <AnyColorSwatch palette={palette} value={value} label={label} ink={ink} print={print} onPick={onPick} />
+      </Box>
+      {ink && own && <PrintNote ink={ink} />}
     </Box>
   )
 }
@@ -136,7 +181,6 @@ function TextZoneField(props: { zone: DesignZone }) {
   const studio = useStudio()
   if (!studio?.template || !studio.design) return null
   const value = studio.design.values[zone.id] ?? {}
-  const palette = studio.template.palettes.find((entry) => entry.id === zone.paletteId)
   const fonts = zone.fonts ?? []
   return (
     <Stack spacing={1}>
@@ -164,11 +208,11 @@ function TextZoneField(props: { zone: DesignZone }) {
           ))}
         </TextField>
       )}
-      <Swatches palette={palette} anyColor={zone.anyColor} value={value.color ?? zone.defaultColor} label={`${zone.label} color`} onPick={(hex, options) => studio.setZoneValue(zone.id, { color: hex }, options)} />
+      <Swatches zone={zone} value={value.color ?? zone.defaultColor} label={`${zone.label} color`} onPick={(hex, options) => studio.setZoneValue(zone.id, { color: hex }, options)} />
       {zone.outline && (
         <>
           <Typography variant="body2">Outline</Typography>
-          <Swatches palette={palette} anyColor={zone.anyColor} value={value.outline ?? zone.defaultOutline} label={`${zone.label} outline`} onPick={(hex, options) => studio.setZoneValue(zone.id, { outline: hex }, options)} />
+          <Swatches zone={zone} value={value.outline ?? zone.defaultOutline} label={`${zone.label} outline`} onPick={(hex, options) => studio.setZoneValue(zone.id, { outline: hex }, options)} />
         </>
       )}
     </Stack>
@@ -179,14 +223,13 @@ function ColorZoneField(props: { zone: DesignZone }) {
   const { zone } = props
   const studio = useStudio()
   if (!studio?.template || !studio.design) return null
-  const palette = studio.template.palettes.find((entry) => entry.id === zone.paletteId)
   return (
     <Stack spacing={1}>
       <Typography variant="subtitle2">
         {zone.label}
         {zone.required ? ' *' : ''}
       </Typography>
-      <Swatches palette={palette} anyColor={zone.anyColor} value={studio.design.values[zone.id]?.color} label={zone.label} onPick={(hex, options) => studio.setZoneValue(zone.id, { color: hex }, options)} />
+      <Swatches zone={zone} value={studio.design.values[zone.id]?.color} label={zone.label} onPick={(hex, options) => studio.setZoneValue(zone.id, { color: hex }, options)} />
     </Stack>
   )
 }
@@ -258,6 +301,8 @@ export interface DesignFieldsProps {
   show?: 'view' | 'all'
   /** Only the field whose name (as the template words it) is this. */
   field?: string
+  /** After the ink of a color of the shopper's own, where the template prints in CMYK (AGL-4350). */
+  printNote?: string
   [key: string]: any // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 
@@ -266,7 +311,7 @@ export interface DesignFieldsProps {
  * logos, one field per zone. Name one field to place it on its own.
  */
 export const DesignFields = forwardRef<HTMLDivElement, DesignFieldsProps>((props, ref) => {
-  const { show = 'view', field, ...rest } = props
+  const { show = 'view', field, printNote, ...rest } = props
   const studio = useStudio()
   if (!studio?.template || !studio.design) {
     if (!showsSample(studio)) return <Box ref={ref} {...rest} />
@@ -284,13 +329,15 @@ export const DesignFields = forwardRef<HTMLDivElement, DesignFieldsProps>((props
     (zone) => !zone.mirrorOf && (show === 'all' || zone.viewId === studio.view?.id) && (!field || zone.label.trim().toLowerCase() === field.trim().toLowerCase()),
   )
   return (
-    <Box ref={ref} {...rest}>
-      <Stack spacing={2}>
-        {zones.map((zone) => (
-          <ZoneField key={zone.id} zone={zone} />
-        ))}
-      </Stack>
-    </Box>
+    <PrintNoteContext.Provider value={printNote}>
+      <Box ref={ref} {...rest}>
+        <Stack spacing={2}>
+          {zones.map((zone) => (
+            <ZoneField key={zone.id} zone={zone} />
+          ))}
+        </Stack>
+      </Box>
+    </PrintNoteContext.Provider>
   )
 })
 DesignFields.displayName = 'AglynDesignFields'
