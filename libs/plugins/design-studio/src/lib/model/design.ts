@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { cmykWords, printedColor } from './print-color'
 import {
   fontLabel,
   resolveZone,
@@ -222,9 +223,36 @@ export function designProblems(template: DesignTemplateData, design: DesignData)
   return problems
 }
 
-const colorName = (template: DesignTemplateData, zone: DesignZone, hex: string): string => {
+/** The ink a color prints with, `C72 M12 Y82 K1`; empty unless the shop prints in CMYK (AGL-4350). */
+export function inkWords(template: DesignTemplateData, zone: Pick<DesignZone, 'paletteId'>, hex: string): string {
+  if (!template.printColors) return ''
+  const own = template.palettes.find((entry) => entry.id === zone.paletteId)?.colors.find((color) => color.hex === hex)?.cmyk
+  return cmykWords(own ?? printedColor(template.printColors, hex).cmyk)
+}
+
+/**
+ * A color in words (AGL-4350): its name in the palette, or that the shopper
+ * picked their own, with its code; the ink instead of the code where the
+ * shop prints in CMYK.
+ */
+function colorWords(template: DesignTemplateData, zone: DesignZone, hex: string): { name: string; code: string } {
   const palette = template.palettes.find((entry) => entry.id === zone.paletteId)
-  return palette?.colors.find((color) => color.hex === hex)?.name ?? hex
+  const listed = palette?.colors.find((color) => color.hex === hex)?.name
+  // A default outside the palette is the shop's color, not one the shopper picked.
+  const name = listed ?? (hex === zone.defaultColor || hex === zone.defaultOutline ? '' : 'Custom color')
+  return { name, code: inkWords(template, zone, hex) || (listed ? '' : hex) }
+}
+
+/** `Red`, or `Custom color (#2e8b57)`. */
+const colorAlone = (template: DesignTemplateData, zone: DesignZone, hex: string, ink = true): string => {
+  const { name, code } = colorWords(ink ? template : { ...template, printColors: undefined }, zone, hex)
+  return name && code ? `${name} (${code})` : name || code
+}
+
+/** The same inside a list that is already in brackets: `custom color #2e8b57`. */
+const colorListed = (template: DesignTemplateData, zone: DesignZone, hex: string): string => {
+  const { name, code } = colorWords(template, zone, hex)
+  return [name === 'Custom color' ? 'custom color' : name, code].filter(Boolean).join(' ')
 }
 
 /**
@@ -242,12 +270,12 @@ export function designSummary(template: DesignTemplateData, design: DesignData):
       const drawn = zoneLettering(zone, value)
       const extras = [
         drawn.font ? fontLabel(template, drawn.font) : '',
-        value.color || zone.defaultColor ? colorName(template, zone, drawn.color) : '',
-        drawn.outline ? `${colorName(template, zone, drawn.outline)} outline` : '',
+        value.color || zone.defaultColor ? colorListed(template, zone, drawn.color) : '',
+        drawn.outline ? `${colorListed(template, zone, drawn.outline)} outline` : '',
       ].filter(Boolean)
       lines.push(`${zone.label}: ${zone.capitals ? value.text?.toUpperCase() : value.text}${extras.length ? ` (${extras.join(', ')})` : ''}`)
     } else if (zone.kind === 'color') {
-      lines.push(`${zone.label}: ${colorName(template, zone, value.color as string)}`)
+      lines.push(`${zone.label}: ${colorAlone(template, zone, value.color as string)}`)
     } else {
       const count = value.fileIds?.length ?? 0
       lines.push(`${zone.label}: ${count === 1 ? '1 file' : `${count} files`}`)
@@ -269,7 +297,7 @@ export function designName(template: DesignTemplateData, design: DesignData): st
     if (!zone || !filled(zone, value) || !value) return ''
     if (zone.kind === 'number') return `#${value.text}`
     if (zone.kind === 'text') return (zone.capitals ? value.text?.toUpperCase() : value.text) ?? ''
-    return zone.kind === 'color' ? colorName(template, zone, value.color as string) : ''
+    return zone.kind === 'color' ? colorAlone(template, zone, value.color as string, false) : ''
   }
   const parts: Array<{ words: string; kind: 'text' | 'number' | 'other' }> = []
   const addZone = (zone: DesignZone | undefined) =>
@@ -314,6 +342,17 @@ const sorted = (value: unknown): unknown =>
 export function designKey(design: DesignData): string {
   const { templateId, productId, choices, values, logoRights } = design
   return JSON.stringify(sorted({ templateId, productId, choices, values, logoRights }))
+}
+
+/**
+ * Whether a design differs from the one saved (AGL-4351): what is on it, its
+ * name, or a choice the saved one was made for. A choice the product gained
+ * since is the store's change, not the shopper's.
+ */
+export function differsFrom(saved: DesignData, design: DesignData): boolean {
+  if ((saved.title ?? '') !== (design.title ?? '')) return true
+  const choices = Object.fromEntries(Object.keys(saved.choices).flatMap((name) => (name in design.choices ? [[name, design.choices[name]]] : [])))
+  return designKey({ ...design, choices }) !== designKey(saved)
 }
 
 /** Every file a design uses, once each. */

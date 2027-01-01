@@ -246,6 +246,7 @@ const ELEMENTS: Element[] = [
         component: FieldComponentType.TEXT_FIELD,
         label: 'Just this field (optional)',
       },
+      text('printNote', 'Print color note', 'Where the template prints in CMYK, what follows the ink values of a color the shopper picked, such as “Shown close to how it prints.”'),
     ],
     props: { show: 'view' },
   },
@@ -299,6 +300,8 @@ const ELEMENTS: Element[] = [
       buttonSize,
       text('savedText', 'Once saved', 'What shows under the button once the design is saved on this device.'),
       text('accountSavedText', 'Once saved, signed in', 'What shows under the button once the design is saved to the shopper’s account.'),
+      text('changesLabel', 'Button, with changes', 'The button’s words while the shopper has a saved design open and has changed it, such as “Save changes”.'),
+      text('changesText', 'With changes', 'What shows under the button until those changes are saved, such as “Unsaved changes”.'),
       {
         name: 'screenId',
         description: 'The page where shoppers sign in. Those who are not signed in are offered it under the button. With no page and no address, sign-in is not offered.',
@@ -329,6 +332,17 @@ const ELEMENTS: Element[] = [
       } as Attribute,
       text('renameLabel', 'Rename button', 'The words on the button that names a design.'),
       {
+        name: 'allowDelete',
+        description: 'Let the shopper delete a design, after asking first. One in a cart or on an order only leaves their list.',
+        component: FieldComponentType.SWITCH,
+        label: 'Shoppers can delete?',
+      } as Attribute,
+      text('deleteLabel', 'Delete button', 'The words on the button that deletes a design.'),
+      text('deleteQuestion', 'Delete question', 'What the shopper is asked first. Empty, it is “Delete” with the design’s name.'),
+      text('deleteYesLabel', 'Delete, yes button', 'The words on the button that goes ahead.'),
+      text('deleteNoLabel', 'Delete, no button', 'The words on the button that keeps the design.'),
+      text('changesText', 'With changes', 'What marks the design being edited until its changes are saved, such as “Unsaved changes”.'),
+      {
         name: 'showPictures',
         description: 'Show a small picture of each design beside its name.',
         component: FieldComponentType.SWITCH,
@@ -352,7 +366,7 @@ const ELEMENTS: Element[] = [
       text('designHref', 'Open designs on, by address (optional)', 'That page’s address, when it is not one of the pages listed.'),
       text('emptyText', 'With no designs', 'Outside a Design Studio, what a signed-in shopper reads before they save a design.'),
     ],
-    props: { allowRename: true, showPictures: true },
+    props: { allowRename: true, allowDelete: true, showPictures: true },
   },
   {
     role: 'undo',
@@ -454,7 +468,7 @@ const sideWithName = (viewName: string, previewProps: Record<string, unknown> = 
   ])
 
 /** A short list beside the design; the rest are one press away (AGL-4348). */
-const myDesigns = () => node('myDesigns', { allowRename: true, showPictures: true, limit: '3' })
+const myDesigns = () => node('myDesigns', { allowRename: true, allowDelete: true, showPictures: true, limit: '3' })
 
 /** The studio as it drops in: every piece inside, ready to rearrange. */
 const STUDIO_CHILDREN = [

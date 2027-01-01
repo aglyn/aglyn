@@ -33,6 +33,8 @@ export const TEMPLATES_COLLECTION = 'templates'
 export const DESIGNS_COLLECTION = 'designs'
 /** The one unfinished design kept for each product (AGL-4346). */
 export const DRAFTS_COLLECTION = 'drafts'
+/** The designs a shopper took off their list that a cart or an order still holds (AGL-4352). */
+export const HIDDEN_COLLECTION = 'hidden'
 
 /** An element id in the plugin's namespace. */
 export const elementId = (role: string) => `${BUNDLE_ID}.${role}`

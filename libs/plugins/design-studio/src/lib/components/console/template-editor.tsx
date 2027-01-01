@@ -48,6 +48,8 @@ import {
   type DesignZone,
   type DesignZoneKind,
 } from '../../model/template'
+import { NOT_A_PROFILE, printTableOf, readPrintProfile } from '../../model/icc-profile'
+import { cleanCmyk, cmykWords, printedColor, type Cmyk, type DesignPrintColors } from '../../model/print-color'
 import { catalogChoices, useCatalogProducts, type CatalogChoice } from './catalog'
 import { ZoneCanvas } from './zone-canvas'
 
@@ -539,8 +541,102 @@ function ViewFields(props: {
   )
 }
 
-function PaletteFields(props: { palette: DesignPalette; onChange(next: DesignPalette): void; onRemove(): void }) {
-  const { palette, onChange, onRemove } = props
+/**
+ * Whether the shop prints in CMYK (AGL-4350), and by whose profile. A profile
+ * is read here, once, into the small table the template keeps.
+ */
+function PrintColorSettings(props: { value: DesignPrintColors | undefined; onChange(next: DesignPrintColors | undefined): void }) {
+  const { value, onChange } = props
+  const input = useRef<HTMLInputElement | null>(null)
+  const [reading, setReading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const read = async (file: File) => {
+    setReading(true)
+    setError(null)
+    try {
+      const profile = readPrintProfile(await file.arrayBuffer())
+      if ('error' in profile) setError(profile.error)
+      else onChange({ mode: 'cmyk', profile: { name: profile.name, table: printTableOf(profile) } })
+    } catch {
+      setError(NOT_A_PROFILE)
+    } finally {
+      setReading(false)
+    }
+  }
+  return (
+    <Stack spacing={1}>
+      <FormControlLabel
+        control={<Switch checked={!!value} onChange={(event) => onChange(event.target.checked ? { mode: 'cmyk' } : undefined)} />}
+        label="We print in CMYK"
+      />
+      <Typography variant="body2" color="text.secondary">
+        A color a shopper picks moves to the closest one you can print, so they see about what they get. Orders and print packs name every color by its
+        CMYK values. Your artwork and palette colors look the same as before.
+      </Typography>
+      {value && (
+        <>
+          <Typography variant="body2">{value.profile ? `Your profile: ${value.profile.name}` : 'The standard profile, for coated stock'}</Typography>
+          <input
+            ref={input}
+            type="file"
+            hidden
+            aria-label="CMYK profile"
+            accept=".icc,.icm"
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (file) void read(file)
+            }}
+          />
+          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+            <Button size="small" variant="outlined" disabled={reading} onClick={() => input.current?.click()}>
+              {reading ? 'Reading…' : value.profile ? 'Replace the profile' : 'Use your own profile'}
+            </Button>
+            {value.profile && (
+              <Button size="small" onClick={() => onChange({ mode: 'cmyk' })}>
+                Use the standard profile
+              </Button>
+            )}
+          </Stack>
+          <Typography variant="caption" color="text.secondary">
+            Your printer can give you their CMYK ICC profile (.icc or .icm). Screens differ, so a color is close, never exact.
+          </Typography>
+        </>
+      )}
+      {error && <Alert severity="error">{error}</Alert>}
+    </Stack>
+  )
+}
+
+/** A palette color's ink as the shop types it: four numbers, in any wording. Empty, they are worked out. */
+function CmykField(props: { name: string; value: Cmyk | undefined; workedOut: Cmyk; onChange(next: Cmyk | undefined): void }) {
+  const { name, value, workedOut, onChange } = props
+  const [typed, setTyped] = useState(value ? cmykWords(value) : '')
+  const [wrong, setWrong] = useState(false)
+  return (
+    <TextField
+      size="small"
+      label="CMYK"
+      value={typed}
+      placeholder={cmykWords(workedOut)}
+      error={wrong}
+      helperText={wrong ? 'Four numbers from 0 to 100' : undefined}
+      onChange={(event) => {
+        const words = event.target.value
+        setTyped(words)
+        const parts = (words.match(/\d+(\.\d+)?/g) ?? []).map(Number)
+        const next = parts.length === 4 && parts.every((part) => part <= 100) ? cleanCmyk(parts) : undefined
+        setWrong(!!words.trim() && !next)
+        onChange(next)
+      }}
+      slotProps={{ inputLabel: { shrink: true }, htmlInput: { 'aria-label': `${name} CMYK` } }}
+      sx={{ width: { xs: '100%', sm: 190 } }}
+    />
+  )
+}
+
+function PaletteFields(props: { palette: DesignPalette; print: DesignPrintColors | undefined; onChange(next: DesignPalette): void; onRemove(): void }) {
+  const { palette, print, onChange, onRemove } = props
   return (
     <Stack spacing={1}>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
@@ -550,7 +646,7 @@ function PaletteFields(props: { palette: DesignPalette; onChange(next: DesignPal
         </IconButton>
       </Stack>
       {palette.colors.map((color, index) => (
-        <Stack key={index} direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack key={index} direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: { xs: 'wrap', sm: 'nowrap' } }}>
           <input
             type="color"
             aria-label={`${color.name} color`}
@@ -569,6 +665,16 @@ function PaletteFields(props: { palette: DesignPalette; onChange(next: DesignPal
             }
             sx={{ flex: 1 }}
           />
+          {print && (
+            <CmykField
+              // Its own words again when the colors around it move up.
+              key={palette.colors.length}
+              name={color.name}
+              value={color.cmyk}
+              workedOut={printedColor(print, color.hex).cmyk}
+              onChange={(cmyk) => onChange({ ...palette, colors: palette.colors.map((entry, at) => (at === index ? { ...entry, cmyk } : entry)) })}
+            />
+          )}
           <IconButton aria-label={`Remove ${color.name}`} onClick={() => onChange({ ...palette, colors: palette.colors.filter((_, at) => at !== index) })}>
             <Icon path={mdiDeleteOutline.path} />
           </IconButton>
@@ -854,11 +960,17 @@ export function TemplateEditor(props: TemplateEditorProps) {
       )}
       {tab === 'colors' && (
         <Stack spacing={2}>
+          <Card variant="outlined">
+            <CardContent>
+              <PrintColorSettings value={template.printColors} onChange={(printColors) => update({ ...template, printColors })} />
+            </CardContent>
+          </Card>
           {template.palettes.map((palette) => (
             <Card key={palette.id} variant="outlined">
               <CardContent>
                 <PaletteFields
                   palette={palette}
+                  print={template.printColors}
                   onChange={(next) => update({ ...template, palettes: template.palettes.map((entry) => (entry.id === next.id ? next : entry)) })}
                   onRemove={() =>
                     update({

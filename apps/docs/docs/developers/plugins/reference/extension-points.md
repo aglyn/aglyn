@@ -144,7 +144,7 @@ the console.
 
 | call | on a published page | in the console |
 | -- | -- | -- |
-| `list(collection)` | your published staff records | every staff record (`{ includeDrafts: true }` adds visitors' records) |
+| `list(collection)` | your published staff records | every staff record (`{ includeDrafts: true }` adds visitors' records), up to 200 a call; pass the highest `id` you got as `after` for the next ones |
 | `mine(collection)` | the visitor's own records, newest first: their site account's when they're signed in, else the ones this browser made | nothing |
 | `get(id)` | a published staff record, or one of the visitor's own | any record of your plugin |
 | `create({ collection, data, line, published })` | a visitor's record. Signed in to the site, it belongs to their account; otherwise its key stays in the browser | a staff record; `published` shows it to visitors |

@@ -129,6 +129,30 @@ describe('designs (AGL-4288)', () => {
     expect(designProblems(canopy, design)).toEqual([])
     expect(designSummary(canopy, design)).toEqual(['Roof color: Orange', 'Logo on the roof: 2 files', 'Business name: All In (Black)'])
   })
+
+  it('says a color is the shopper’s own, and the ink where the shop prints in CMYK (AGL-4350)', () => {
+    const kit = (more: Record<string, unknown> = {}, cmyk?: number[]) =>
+      cleanDesignTemplate({
+        name: 'Kit',
+        palettes: [{ id: 'p', name: 'Kit', colors: [{ name: 'Red', hex: '#D00000', cmyk }] }],
+        views: [{ id: 'v', name: 'Front', widthIn: 10, heightIn: 10 }],
+        zones: [
+          { id: 'base', viewId: 'v', kind: 'color', label: 'Base', paletteId: 'p', anyColor: true },
+          { id: 'name', viewId: 'v', kind: 'text', label: 'Name', paletteId: 'p', anyColor: true, outline: true, defaultOutline: '#ffffff' },
+        ],
+        savedName: [{ zoneId: 'base' }],
+        ...more,
+      })
+    const lines = (template: ReturnType<typeof kit>, color: string) =>
+      designSummary(template, cleanDesign({ values: { base: { color }, name: { text: 'RILEY', color } } }, template))
+    expect(lines(kit(), '#2e8b57')).toEqual(['Base: Custom color (#2e8b57)', 'Name: RILEY (custom color #2e8b57, #ffffff outline)'])
+    expect(lines(kit(), '#d00000')[0]).toBe('Base: Red')
+    const print = { printColors: { mode: 'cmyk' } }
+    expect(lines(kit(print), '#2e8b57')[0]).toMatch(/^Base: Custom color \(C\d+ M\d+ Y\d+ K\d+\)$/)
+    expect(lines(kit(print, [0, 100, 95, 5]), '#d00000')).toEqual(['Base: Red (C0 M100 Y95 K5)', 'Name: RILEY (Red C0 M100 Y95 K5, C0 M0 Y0 K0 outline)'])
+    // A name stays short: the code, never the ink.
+    expect(designName(kit(print), cleanDesign({ values: { base: { color: '#2e8b57' } } }, kit(print)))).toBe('Custom color (#2e8b57)')
+  })
 })
 
 describe('artwork checks (AGL-4288)', () => {

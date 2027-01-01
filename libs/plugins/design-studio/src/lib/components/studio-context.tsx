@@ -123,12 +123,16 @@ export interface StudioState {
   save(): Promise<string | null>
   saving: boolean
   savedAt: number | null
+  /** A saved design is open and the page has moved on from it (AGL-4351). */
+  unsaved: boolean
   /** The design record, once saved. */
   recordId: string | null
   /** Opens one of My designs. */
   open(record: PluginRecordView): void
   /** Names one of My designs, or gives it back its automatic name; answers an error to show, or null. */
   rename(record: PluginRecordView, title: string): Promise<string | null>
+  /** Takes one of My designs off the shopper's list (AGL-4352); answers an error to show, or null. */
+  remove(record: PluginRecordView): Promise<string | null>
   /** Changes whenever My designs may have. */
   designsVersion: number
   /** The shopper is signed in to the site, so designs are kept in their account (AGL-4346). */
