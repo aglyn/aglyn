@@ -21,6 +21,7 @@ content on the marketing site and is written separately.
 ### Fixed
 
 - **design-studio:** an app save keeps the template settings it cannot edit ([AGL-4354](https://linear.app/aglyn/issue/AGL-4354))
+- **console:** phone SSO picks the right account and survives a lost tab ([AGL-4355](https://linear.app/aglyn/issue/AGL-4355))
 - **acquisition:** Sign in with Apple sign-ups record their acquisition ([AGL-4353](https://linear.app/aglyn/issue/AGL-4353))
 
 ### Documentation
