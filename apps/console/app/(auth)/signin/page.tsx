@@ -66,6 +66,7 @@ import { AuthLegalNotice } from '../../../components/auth-legal-consent.componen
 import AuthenticatingLayout from '../../../components/layouts/authenticating.layout'
 import useDelegateWorkspaceSignIn from '../../../hooks/use-delegate-workspace-signin'
 import useGoogleRedirectResult from '../../../hooks/use-google-redirect-result'
+import { useInterruptedSignIn } from '../../../hooks/use-interrupted-signin'
 import { rememberAccountAcquisition } from '../../../utils/account-acquisition'
 import { authSignInHost } from '../../../utils/auth-delegation'
 import { markConsentBounce } from '../../../utils/consent-bounce'
@@ -173,6 +174,7 @@ function SignIn() {
   const { queueLoading, loading } = useLoading()
   const firebaseAuth = useAuth()
   const [error, setError] = useState<AuthResultError>(null)
+  useInterruptedSignIn(setError)
   // Org workspace subdomains can't run OAuth — hand sign-in to the auth
   // host and skip the local form/redirect-result entirely (AGL-465).
   const delegation = useDelegateWorkspaceSignIn('signin')

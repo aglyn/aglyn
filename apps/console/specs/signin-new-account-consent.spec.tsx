@@ -46,6 +46,8 @@ let mockRedirectCallback:
 
 const credential = { user: { uid: 'uid-1' }, providerId: 'google.com' }
 
+// Reads the real error codes, which the `firebase/auth` mock below does not carry.
+jest.mock('../hooks/use-interrupted-signin', () => ({ useInterruptedSignIn: () => undefined }))
 jest.mock('firebase/auth', () => ({
   browserLocalPersistence: {},
   GoogleAuthProvider: { credentialFromError: () => null },

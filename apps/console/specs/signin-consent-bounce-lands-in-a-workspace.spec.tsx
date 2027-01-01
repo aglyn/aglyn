@@ -75,6 +75,8 @@ jest.mock('../utils/account-acquisition', () => ({
   rememberAccountAcquisition: (user: { uid: string } | null | undefined) =>
     mockRememberAcquisition(user),
 }))
+// Reads the real error codes, which the `firebase/auth` mock below does not carry.
+jest.mock('../hooks/use-interrupted-signin', () => ({ useInterruptedSignIn: () => undefined }))
 jest.mock('firebase/auth', () => ({
   browserLocalPersistence: {},
   createUserWithEmailAndPassword: jest.fn(),

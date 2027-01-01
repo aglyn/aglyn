@@ -215,6 +215,13 @@ module.exports = withAglyn({
       },
       ...(project
         ? [
+            // The sign-in handler alone goes through a route of ours, which
+            // adds a guard ahead of Firebase's scripts (AGL-4355). Its query
+            // is the browser's: the page reads it from the address bar.
+            {
+              source: '/__/auth/handler',
+              destination: '/api/auth/firebase-handler',
+            },
             {
               source: '/__/:path*',
               destination: `https://${project}.firebaseapp.com/__/:path*`,
