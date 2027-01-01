@@ -218,11 +218,16 @@ beforeEach(() => {
  * fallback is also the value the FIRST render used.
  */
 const countAnswered = async (name: Counted) => {
-  await waitFor(() => expect(countSpy).toHaveBeenCalledWith(`${name}${TOMBSTONES}`))
+  // All three reads, samples included (AGL-4285): the card's count needs each.
+  await waitFor(() => {
+    expect(countSpy).toHaveBeenCalledWith(name)
+    expect(countSpy).toHaveBeenCalledWith(`${name}${TOMBSTONES}`)
+    expect(countSpy).toHaveBeenCalledWith(`${name}${SAMPLES}`)
+  })
   await act(async () => {
     await Promise.all(
       countSpy.mock.calls.flatMap(([called], index) =>
-        called.replace(TOMBSTONES, '') === name
+        called.replace(TOMBSTONES, '').replace(SAMPLES, '') === name
           ? [countSpy.mock.results[index].value.catch(() => undefined)]
           : [],
       ),
