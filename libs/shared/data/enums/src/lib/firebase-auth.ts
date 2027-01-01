@@ -83,6 +83,8 @@ export const AuthAppErrorCodes = {
    * flow with Google's raw error and nothing from us.
    */
   SSO_INCOMPLETE: 'auth/sso-incomplete',
+  /** The redirect came back to a browser with no record of leaving (AGL-4355). */
+  SSO_INTERRUPTED: 'auth/sso-interrupted',
   /** SSO failed for a reason we could not classify. */
   SSO_FAILED: 'auth/sso-failed',
   /**
@@ -139,6 +141,7 @@ export const AuthErrorNotice = {
   [AuthAppErrorCodes.SSO_NOT_CONFIGURED]: true,
   [AuthAppErrorCodes.SSO_INPUT_REQUIRED]: true,
   [AuthAppErrorCodes.SSO_INCOMPLETE]: true,
+  [AuthAppErrorCodes.SSO_INTERRUPTED]: true,
   [AuthAppErrorCodes.SSO_UNAVAILABLE]: true,
   [AuthAppErrorCodes.PASSKEY_NOT_COMPLETED]: true,
   [AuthAppErrorCodes.SSO_DOMAIN_REQUIRED]: true,
@@ -274,6 +277,9 @@ export const AuthErrorMessage: Partial<Record<AuthCode, string>> = {
     'the app not being configured for your account, you are signed in to a ' +
     'different Google account — open this page in a private window and ' +
     'enter your work email.',
+  // AGL-4355. Shown on both sign-in pages, so it names neither's button.
+  [AuthAppErrorCodes.SSO_INTERRUPTED]:
+    'Nothing is wrong with your account. Sign in again to continue.',
   [AuthAppErrorCodes.SSO_FAILED]:
     'Single sign-on could not be completed. Try again, and if it keeps ' +
     'happening contact an administrator of your organization.',
