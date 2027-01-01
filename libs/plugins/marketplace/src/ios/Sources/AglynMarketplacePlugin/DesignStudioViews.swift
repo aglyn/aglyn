@@ -157,6 +157,8 @@ struct DesignTemplateEditor: View {
   let onClose: () -> Void
   let onSaved: (PluginRecord) -> Void
 
+  /// The template as last read or saved, the settings this app does not know included: a save keeps them.
+  @State private var stored: JSONValue
   @State private var template: DesignTemplateData
   @State private var published: Bool
   @State private var tab = EditorTab.views
@@ -181,6 +183,7 @@ struct DesignTemplateEditor: View {
     self.onClose = onClose
     self.onSaved = onSaved
     let template = cleanDesignTemplate(record.data)
+    _stored = State(initialValue: record.data)
     _template = State(initialValue: template)
     _published = State(initialValue: record.published)
     _viewID = State(initialValue: template.views.first?.id)
@@ -460,15 +463,16 @@ struct DesignTemplateEditor: View {
     saving = true
     error = nil
     defer { saving = false }
-    let clean = cleanDesignTemplate(template.json)
+    let data = designTemplateToSave(stored: stored, edited: template)
     do {
-      let saved = try await storage.update(record.id, data: clean.json, published: published)
-      // Artwork no view uses any more is let go.
-      let used = Set(clean.views.flatMap(viewArtworkFileIds))
+      let saved = try await storage.update(record.id, data: data, published: published)
+      // Artwork nothing in the template names any more is let go.
+      let used = designFileIds(data)
       for file in saved.files where !used.contains(file.id) {
         Task { try? await storage.removeFile(record.id, file.id) }
       }
-      template = clean
+      stored = data
+      template = cleanDesignTemplate(data)
       dirty = false
       onSaved(saved)
     } catch {

@@ -128,6 +128,158 @@ class DesignStudioCasesTest {
     cases("safeFileName").forEach { (args, result) -> assertEquals(str(result), safeFileName(str(args[0]).orEmpty())) }
   }
 
+  // Saving keeps what the app does not know (AGL-4354)
+
+  /**
+   * A template with every field the console stores (`template-every-field.fixture.json`), and at every level a field no
+   * version of this app has heard of.
+   */
+  private fun everyField(): JsonElement = fromTheFuture(
+    Json.parseToJsonElement(
+      File(System.getProperty("aglyn.contractsDir"), "../../plugins/design-studio/src/lib/model/template-every-field.fixture.json").readText(),
+    ),
+    null,
+  )
+
+  private fun fromTheFuture(value: JsonElement, key: String?): JsonElement = when (value) {
+    is JsonObject -> {
+      val fields = value.mapValues { (name, field) -> fromTheFuture(field, name) }
+      // A map keyed by a choice's values holds no fields of its own.
+      JsonObject(if (key == "files" || key == "places") fields else fields + ("fromTheFuture" to Json.parseToJsonElement("""{"on":true,"steps":[1,null]}""")))
+    }
+    is JsonArray -> JsonArray(value.map { fromTheFuture(it, null) })
+    else -> value
+  }
+
+  /** [stored] with one value replaced, at a path of keys and item positions; null removes it. */
+  private fun setting(stored: JsonElement, path: List<Any>, value: JsonElement?): JsonElement {
+    val rest = path.drop(1)
+    return when (val step = path.first()) {
+      is String -> {
+        val fields = stored.jsonObject
+        val next = if (rest.isEmpty()) value else setting(fields.getValue(step), rest, value)
+        JsonObject(if (next == null) fields - step else fields + (step to next))
+      }
+      else -> {
+        val at = step as Int
+        val next = if (rest.isEmpty()) value else setting(stored.jsonArray[at], rest, value)
+        JsonArray(stored.jsonArray.flatMapIndexed { index, item -> if (index != at) listOf(item) else listOfNotNull(next) })
+      }
+    }
+  }
+
+  private fun setting(stored: JsonElement, vararg path: Any, to: JsonElement?): JsonElement = setting(stored, path.toList(), to)
+
+  private fun <T> List<T>.with(at: Int, change: (T) -> T): List<T> = mapIndexed { index, item -> if (index == at) change(item) else item }
+  private fun <T> List<T>.without(at: Int): List<T> = filterIndexed { index, _ -> index != at }
+
+  private fun DesignTemplateData.zone(at: Int, change: (DesignZone) -> DesignZone) = copy(zones = zones.with(at, change))
+  private fun DesignTemplateData.view(at: Int, change: (DesignView) -> DesignView) = copy(views = views.with(at, change))
+  private fun DesignTemplateData.colors(change: (List<DesignColor>) -> List<DesignColor>) =
+    copy(palettes = palettes.with(0) { it.copy(colors = change(it.colors)) })
+
+  private fun saved(stored: JsonElement, edit: (DesignTemplateData) -> DesignTemplateData): JsonElement =
+    designTemplateToSave(stored, edit(cleanDesignTemplate(stored)))
+
+  private fun assertSaved(expected: JsonElement, stored: JsonElement, edit: (DesignTemplateData) -> DesignTemplateData) =
+    assertEquals(plain(expected), plain(saved(stored, edit)))
+
+  @Test
+  fun anUnrelatedEditKeepsEveryField() {
+    val stored = everyField()
+    assertEquals(stored, saved(stored) { it })
+    assertSaved(setting(stored, "name", to = JsonPrimitive("Renamed")), stored) { it.copy(name = "Renamed") }
+    assertSaved(setting(stored, "requireLogoRights", to = JsonPrimitive(false)), stored) { it.copy(requireLogoRights = false) }
+    assertSaved(setting(stored, "productIds", to = JsonArray(emptyList())), stored) { it.copy(productIds = emptyList()) }
+  }
+
+  @Test
+  fun anEditInsideAPieceKeepsTheRestOfIt() {
+    val stored = everyField()
+    assertSaved(setting(stored, "views", 0, "widthIn", to = JsonPrimitive(20)), stored) { t -> t.view(0) { it.copy(widthIn = 20.0) } }
+    assertSaved(setting(stored, "zones", 0, "x", to = JsonPrimitive(0.1)), stored) { t -> t.zone(0) { it.copy(x = 0.1) } }
+    assertSaved(setting(stored, "zones", 3, "maxLogos", to = JsonPrimitive(4)), stored) { t -> t.zone(3) { it.copy(maxLogos = 4.0) } }
+    assertSaved(setting(stored, "zones", 0, "showWhen", "values", to = JsonArray(listOf(JsonPrimitive("L")))), stored) { t ->
+      t.zone(0) { it.copy(showWhen = it.showWhen?.copy(values = listOf("L"))) }
+    }
+    assertSaved(setting(stored, "views", 0, "artworkByChoice", "files", "Black", to = JsonPrimitive("new-file")), stored) { t ->
+      t.view(0) { it.copy(artworkByChoice = it.artworkByChoice?.with("Black", "new-file")) }
+    }
+    assertSaved(setting(stored, "palettes", 0, "name", to = JsonPrimitive("Crew")), stored) { t ->
+      t.copy(palettes = t.palettes.with(0) { it.copy(name = "Crew") })
+    }
+    assertSaved(setting(stored, "palettes", 0, "colors", 1, "name", to = JsonPrimitive("Forest")), stored) { t ->
+      t.colors { colors -> colors.with(1) { it.copy(name = "Forest") } }
+    }
+  }
+
+  @Test
+  fun clearingASettingTheAppKnowsClearsIt() {
+    val stored = everyField()
+    assertSaved(setting(stored, "zones", 0, "showWhen", to = null), stored) { t -> t.zone(0) { it.copy(showWhen = null) } }
+    assertSaved(setting(stored, "zones", 0, "placeholder", to = null), stored) { t -> t.zone(0) { it.copy(placeholder = "") } }
+    assertSaved(setting(stored, "views", 0, "artworkByChoice", to = null), stored) { t -> t.view(0) { it.copy(artworkByChoice = null) } }
+  }
+
+  @Test
+  fun removingAPieceRemovesIt() {
+    val stored = everyField()
+    assertSaved(setting(stored, "zones", 1, to = null), stored) { it.copy(zones = it.zones.without(1)) }
+    assertSaved(setting(stored, "palettes", 0, "colors", 0, to = null), stored) { t -> t.colors { it.without(0) } }
+    assertSaved(setting(setting(stored, "palettes", 1, to = null), "zones", 4, "paletteId", to = null), stored) { t ->
+      t.copy(palettes = t.palettes.without(1)).zone(4) { it.copy(paletteId = null) }
+    }
+    val front = setting(setting(setting(stored, "views", 1, to = null), "zones", 0, to = null), "zones", 0, to = null)
+    assertSaved(front, stored) { t -> t.copy(views = t.views.without(1), zones = t.zones.filter { it.viewId != "back" }) }
+  }
+
+  /** A color is known by its hex: another hex is another color, so the old one's ink does not follow it. */
+  @Test
+  fun aColorGivenANewHexStartsFresh() {
+    val stored = everyField()
+    val fresh = Json.parseToJsonElement("""{"name":"Juniper green","hex":"#00ff00"}""")
+    assertSaved(setting(stored, "palettes", 0, "colors", 1, to = fresh), stored) { t -> t.colors { colors -> colors.with(1) { it.copy(hex = "#00ff00") } } }
+    val shouting = setting(stored, "palettes", 0, "colors", 1, "hex", to = JsonPrimitive("#2F6B4F"))
+    assertSaved(setting(shouting, "palettes", 0, "colors", 1, "name", to = JsonPrimitive("Forest")), shouting) { t ->
+      t.colors { colors -> colors.with(1) { it.copy(name = "Forest") } }
+    }
+  }
+
+  /** Two colors may share a hex: removing one leaves the other whole. */
+  @Test
+  fun colorsSharingAHexStayApart() {
+    val stored = setting(everyField(), "palettes", 0, "colors", 2, to = Json.parseToJsonElement("""{"name":"Night","hex":"#1f2937","cmyk":[1]}"""))
+    assertSaved(setting(stored, "palettes", 0, "colors", 0, to = null), stored) { t -> t.colors { it.without(0) } }
+  }
+
+  @Test
+  fun whatIsAddedIsAddedBesideTheRest() {
+    val stored = everyField()
+    val views = saved(stored) { it.copy(views = it.views + DesignView("sleeve", "Sleeve", null, 4.0, 4.0, 0.125)) }.jsonObject.getValue("views").jsonArray
+    assertEquals(stored.jsonObject.getValue("views").jsonArray.toList(), views.take(2))
+    assertEquals(listOf("front", "back", "sleeve"), ids(views))
+  }
+
+  /** A zone of a kind this app does not know is never shown, and stays where it was until its view goes. */
+  @Test
+  fun aZoneTheAppCannotShowStays() {
+    val stored = setting(everyField(), "zones", 1, "kind", to = JsonPrimitive("barcode"))
+    assertEquals(listOf("name", "small-number", "logo", "body"), cleanDesignTemplate(stored).zones.map { it.id })
+    assertSaved(setting(stored, "zones", 0, "x", to = JsonPrimitive(0.1)), stored) { t -> t.zone(0) { it.copy(x = 0.1) } }
+    assertSaved(setting(stored, "zones", 0, to = null), stored) { it.copy(zones = it.zones.without(0)) }
+    val front = saved(stored) { t -> t.copy(views = t.views.without(1), zones = t.zones.filter { it.viewId != "back" }) }
+    assertEquals(listOf("small-number", "logo", "body"), ids(front.jsonObject.getValue("zones")))
+  }
+
+  /** Artwork is let go only when nothing in the saved template names it, a setting the app does not know included. */
+  @Test
+  fun aFileAnUnknownSettingNamesIsKept() {
+    val stored = setting(everyField(), "views", 1, "lining", to = Json.parseToJsonElement("""{"file":"lining-art"}"""))
+    val named = designFileIds(saved(stored) { t -> t.view(0) { it.copy(artworkByChoice = null) } })
+    assertTrue(named.containsAll(listOf("tee-front-white", "tee-back", "lining-art")))
+    assertTrue("tee-front-black" !in named)
+  }
+
   @Test
   fun crc32IsTheConsoles() = cases("crc32").forEach { (args, result) ->
     val bytes = args[0].jsonArray.map { it.jsonPrimitive.content.toInt().toByte() }.toByteArray()

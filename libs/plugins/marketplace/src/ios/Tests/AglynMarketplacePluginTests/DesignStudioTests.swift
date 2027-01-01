@@ -129,6 +129,157 @@ final class DesignStudioTests: XCTestCase {
     }
   }
 
+  // MARK: Saving keeps what the app does not know (AGL-4354)
+
+  /// A template with every field the console stores (`template-every-field.fixture.json`), and at every level a field no
+  /// version of this app has heard of.
+  private func everyField() throws -> JSONValue {
+    var url = URL(fileURLWithPath: #filePath)
+    for _ in 0..<6 { url.deleteLastPathComponent() }
+    url.appendPathComponent("design-studio/src/lib/model/template-every-field.fixture.json")
+    let fixture = try XCTUnwrap(JSONValue.decode(Data(contentsOf: url)))
+    return fromTheFuture(fixture, in: nil)
+  }
+
+  private func fromTheFuture(_ value: JSONValue, in key: String?) -> JSONValue {
+    switch value {
+    case .object(var fields):
+      for (name, field) in fields { fields[name] = fromTheFuture(field, in: name) }
+      // A map keyed by a choice's values holds no fields of its own.
+      if key != "files", key != "places" { fields["fromTheFuture"] = .object(["on": .bool(true), "steps": .array([.number(1), .null])]) }
+      return .object(fields)
+    case .array(let items): return .array(items.map { fromTheFuture($0, in: nil) })
+    default: return value
+    }
+  }
+
+  /// `stored` with one value replaced, at a path of keys and item positions; nil removes it.
+  private func setting(_ stored: JSONValue, _ path: [Any], _ value: JSONValue?) -> JSONValue {
+    guard let step = path.first else { return value ?? .null }
+    let rest = Array(path.dropFirst())
+    if let key = step as? String, case .object(var fields) = stored {
+      fields[key] = rest.isEmpty ? value : fields[key].map { setting($0, rest, value) }
+      return .object(fields)
+    }
+    if let at = step as? Int, case .array(var items) = stored {
+      if rest.isEmpty, value == nil { items.remove(at: at) } else { items[at] = setting(items[at], rest, value) }
+      return .array(items)
+    }
+    XCTFail("no such path \(path)")
+    return stored
+  }
+
+  private func saved(_ stored: JSONValue, _ edit: (inout DesignTemplateData) -> Void) -> JSONValue {
+    var template = cleanDesignTemplate(stored)
+    edit(&template)
+    return designTemplateToSave(stored: stored, edited: template)
+  }
+
+  func testAnUnrelatedEditKeepsEveryField() throws {
+    let stored = try everyField()
+    XCTAssertEqual(saved(stored) { _ in }, stored)
+    XCTAssertEqual(saved(stored) { $0.name = "Renamed" }, setting(stored, ["name"], .string("Renamed")))
+    XCTAssertEqual(saved(stored) { $0.requireLogoRights = false }, setting(stored, ["requireLogoRights"], .bool(false)))
+    XCTAssertEqual(saved(stored) { $0.productIds = [] }, setting(stored, ["productIds"], .array([])))
+  }
+
+  func testAnEditInsideAPieceKeepsTheRestOfIt() throws {
+    let stored = try everyField()
+    XCTAssertEqual(saved(stored) { $0.views[0].widthIn = 20 }, setting(stored, ["views", 0, "widthIn"], .number(20)))
+    XCTAssertEqual(saved(stored) { $0.zones[0].x = 0.1 }, setting(stored, ["zones", 0, "x"], .number(0.1)))
+    XCTAssertEqual(saved(stored) { $0.zones[3].maxLogos = 4 }, setting(stored, ["zones", 3, "maxLogos"], .number(4)))
+    XCTAssertEqual(
+      saved(stored) { $0.zones[0].showWhen?.values = ["L"] },
+      setting(stored, ["zones", 0, "showWhen", "values"], .array([.string("L")])))
+    XCTAssertEqual(
+      saved(stored) { $0.views[0].artworkByChoice?.set("Black", "new-file") },
+      setting(stored, ["views", 0, "artworkByChoice", "files", "Black"], .string("new-file")))
+    XCTAssertEqual(saved(stored) { $0.palettes[0].name = "Crew" }, setting(stored, ["palettes", 0, "name"], .string("Crew")))
+    XCTAssertEqual(
+      saved(stored) { $0.palettes[0].colors[1].name = "Forest" },
+      setting(stored, ["palettes", 0, "colors", 1, "name"], .string("Forest")))
+  }
+
+  func testClearingASettingTheAppKnowsClearsIt() throws {
+    let stored = try everyField()
+    XCTAssertEqual(saved(stored) { $0.zones[0].showWhen = nil }, setting(stored, ["zones", 0, "showWhen"], nil))
+    XCTAssertEqual(saved(stored) { $0.zones[0].placeholder = "" }, setting(stored, ["zones", 0, "placeholder"], nil))
+    XCTAssertEqual(saved(stored) { $0.views[0].artworkByChoice = nil }, setting(stored, ["views", 0, "artworkByChoice"], nil))
+  }
+
+  func testRemovingAPieceRemovesIt() throws {
+    let stored = try everyField()
+    XCTAssertEqual(saved(stored) { $0.zones.remove(at: 1) }, setting(stored, ["zones", 1], nil))
+    XCTAssertEqual(saved(stored) { $0.palettes[0].colors.remove(at: 0) }, setting(stored, ["palettes", 0, "colors", 0], nil))
+    let noPalette = setting(setting(stored, ["palettes", 1], nil), ["zones", 4, "paletteId"], nil)
+    XCTAssertEqual(
+      saved(stored) {
+        $0.palettes.remove(at: 1)
+        $0.zones[4].paletteId = nil
+      }, noPalette)
+    let front = setting(setting(stored, ["views", 1], nil), ["zones", 0], nil)
+    XCTAssertEqual(
+      saved(stored) {
+        $0.views.remove(at: 1)
+        $0.zones.removeAll { $0.viewId == "back" }
+      }, setting(front, ["zones", 0], nil))
+  }
+
+  /// A color is known by its hex: another hex is another color, so the old one's ink does not follow it.
+  func testAColorGivenANewHexStartsFresh() throws {
+    let stored = try everyField()
+    XCTAssertEqual(
+      saved(stored) { $0.palettes[0].colors[1].hex = "#00ff00" },
+      setting(
+        stored, ["palettes", 0, "colors", 1], .object(["name": .string("Juniper green"), "hex": .string("#00ff00")])))
+    let shouting = setting(stored, ["palettes", 0, "colors", 1, "hex"], .string("#2F6B4F"))
+    XCTAssertEqual(
+      saved(shouting) { $0.palettes[0].colors[1].name = "Forest" },
+      setting(shouting, ["palettes", 0, "colors", 1, "name"], .string("Forest")))
+  }
+
+  /// Two colors may share a hex: removing one leaves the other whole.
+  func testColorsSharingAHexStayApart() throws {
+    let twin = JSONValue.object(["name": .string("Night"), "hex": .string("#1f2937"), "cmyk": .array([.number(1)])])
+    let stored = setting(try everyField(), ["palettes", 0, "colors", 2], twin)
+    XCTAssertEqual(saved(stored) { $0.palettes[0].colors.remove(at: 0) }, setting(stored, ["palettes", 0, "colors", 0], nil))
+  }
+
+  func testWhatIsAddedIsAddedBesideTheRest() throws {
+    let stored = try everyField()
+    let next = saved(stored) {
+      $0.views.append(DesignView(id: "sleeve", name: "Sleeve", widthIn: 4, heightIn: 4, bleedIn: 0.125))
+    }
+    guard case .array(let views)? = next["views"], case .array(let before)? = stored["views"] else { return XCTFail("no views") }
+    XCTAssertEqual(Array(views.prefix(2)), before)
+    XCTAssertEqual(views.count, 3)
+    XCTAssertEqual(views[2]["id"], .string("sleeve"))
+  }
+
+  /// A zone of a kind this app does not know is never shown, and stays where it was until its view goes.
+  func testAZoneTheAppCannotShowStays() throws {
+    let stored = setting(try everyField(), ["zones", 1, "kind"], .string("barcode"))
+    XCTAssertEqual(cleanDesignTemplate(stored).zones.map(\.id), ["name", "small-number", "logo", "body"])
+    XCTAssertEqual(saved(stored) { $0.zones[0].x = 0.1 }, setting(stored, ["zones", 0, "x"], .number(0.1)))
+    XCTAssertEqual(saved(stored) { $0.zones.remove(at: 0) }, setting(stored, ["zones", 0], nil))
+    let front = saved(stored) {
+      $0.views.remove(at: 1)
+      $0.zones.removeAll { $0.viewId == "back" }
+    }
+    XCTAssertEqual(cleanDesignTemplate(front).zones.map(\.id), ["small-number", "logo", "body"])
+    guard case .array(let zones)? = front["zones"] else { return XCTFail("no zones") }
+    XCTAssertEqual(zones.count, 3)
+  }
+
+  /// Artwork is let go only when nothing in the saved template names it, a setting the app does not know included.
+  func testAFileAnUnknownSettingNamesIsKept() throws {
+    let stored = setting(try everyField(), ["views", 1, "lining"], .object(["file": .string("lining-art")]))
+    let next = saved(stored) { $0.views[0].artworkByChoice = nil }
+    let named = designFileIds(next)
+    XCTAssertTrue(named.isSuperset(of: ["tee-front-white", "tee-back", "lining-art"]))
+    XCTAssertFalse(named.contains("tee-front-black"))
+  }
+
   func testCrc32IsTheConsoles() throws {
     for (index, item) in try designCases("crc32").enumerated() {
       let bytes = (item.args[0] as! [NSNumber]).map(\.uint8Value)

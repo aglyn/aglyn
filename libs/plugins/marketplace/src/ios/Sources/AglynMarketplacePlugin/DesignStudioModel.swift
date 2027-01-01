@@ -403,6 +403,95 @@ extension DesignTemplateData {
   }
 }
 
+// MARK: What a save stores (AGL-4354)
+
+/// The pieces of a template that are lists, and what tells one of a list from another.
+private let designListKeys = ["views": "id", "zones": "id", "palettes": "id", "colors": "hex"]
+
+/// What a save stores: the stored template with only what the person changed in it. The app reads a template into the
+/// fields it knows, and a save replaces the whole record, so storing that reading would erase every setting this version
+/// does not know. Three readings are compared instead: the record, what the app read from it, and that reading as edited.
+/// What the edit left alone keeps its stored value, at every level; views, zones and palettes are matched by id, colors
+/// by hex. The Kotlin plugin's `designTemplateToSave` is the same.
+func designTemplateToSave(stored: JSONValue, edited: DesignTemplateData) -> JSONValue {
+  let before = cleanDesignTemplate(stored)
+  // Cleaned like a stored template, so the two readings differ only where the person changed something.
+  let after = cleanDesignTemplate(edited.json)
+  guard case .object(var fields)? = mergeDesign(stored, before.json, after.json, key: nil) else { return after.json }
+  // A zone this app could not show goes with its view.
+  let removedViews = Set(before.views.map(\.id)).subtracting(after.views.map(\.id))
+  if case .array(let zones)? = fields["zones"] {
+    fields["zones"] = .array(zones.filter { !removedViews.contains($0["viewId"]?.stringValue ?? "") })
+  }
+  return .object(fields)
+}
+
+private func mergeDesign(_ stored: JSONValue?, _ before: JSONValue?, _ after: JSONValue?, key: String?) -> JSONValue? {
+  if before == after { return stored }
+  if case .object(var fields)? = stored, case .object(let was)? = before, case .object(let now)? = after {
+    for name in Set(was.keys).union(now.keys) {
+      fields[name] = mergeDesign(fields[name], was[name], now[name], key: name)
+    }
+    return .object(fields)
+  }
+  if let name = key.flatMap({ designListKeys[$0] }), case .array(let items)? = stored, case .array(let was)? = before,
+    case .array(let now)? = after
+  {
+    return .array(mergeDesignList(items, was, now, by: name))
+  }
+  return after
+}
+
+private func mergeDesignList(_ stored: [JSONValue], _ before: [JSONValue], _ after: [JSONValue], by name: String) -> [JSONValue] {
+  func mark(_ item: JSONValue) -> String? {
+    item[name]?.stringValue.map { name == "hex" ? $0.trimmingCharacters(in: jsWhitespace).lowercased() : $0 }
+  }
+  // Each stored piece and the app's reading of it, in order. A piece the app could not read is `unread`: never shown, so
+  // nobody removed it. A second piece under a name already read is dropped, as the reading drops it.
+  var source: [Int: Int] = [:]
+  var unread: [Int] = []
+  let marks = before.map(mark)
+  for (at, item) in stored.enumerated() {
+    let itemMark = mark(item)
+    if let reading = marks.indices.first(where: { source[$0] == nil && itemMark != nil && marks[$0] == itemMark }) {
+      source[reading] = at
+    } else if itemMark == nil || !marks.contains(itemMark) {
+      unread.append(at)
+    }
+  }
+  // Each piece now and the reading it came from: one left alone first, since two colors may share a hex.
+  var origin: [Int: Int] = [:]
+  var taken = Set<Int>()
+  for same in [{ before[$0] == after[$1] }, { marks[$0] == mark(after[$1]) }] as [(Int, Int) -> Bool] {
+    for at in after.indices where origin[at] == nil {
+      guard let reading = before.indices.first(where: { !taken.contains($0) && same($0, at) }) else { continue }
+      origin[at] = reading
+      taken.insert(reading)
+    }
+  }
+  var out: [(item: JSONValue, from: Int?)] = after.indices.map { at in
+    guard let reading = origin[at], let from = source[reading],
+      let item = mergeDesign(stored[from], before[reading], after[at], key: nil)
+    else { return (after[at], nil) }
+    return (item, from)
+  }
+  for at in unread {
+    let place = out.lastIndex { ($0.from ?? Int.max) < at }.map { $0 + 1 } ?? 0
+    out.insert((stored[at], at), at: place)
+  }
+  return out.map(\.item)
+}
+
+/// Every text a stored template holds, so a file any setting names is found, one this app does not know included.
+func designFileIds(_ value: JSONValue) -> Set<String> {
+  switch value {
+  case .string(let text): [text]
+  case .array(let items): items.reduce(into: []) { $0.formUnion(designFileIds($1)) }
+  case .object(let fields): fields.values.reduce(into: []) { $0.formUnion(designFileIds($1)) }
+  default: []
+  }
+}
+
 /// The product's choices: each variant option's chosen value, and each add-on group's chosen options.
 typealias DesignChoices = [String: [String]]
 

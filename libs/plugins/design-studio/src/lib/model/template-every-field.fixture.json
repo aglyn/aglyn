@@ -1,0 +1,137 @@
+{
+  "name": "Team jersey, every setting",
+  "productIds": ["p-design-tee"],
+  "views": [
+    {
+      "id": "front",
+      "name": "Front",
+      "artworkFileId": "tee-front-white",
+      "widthIn": 12,
+      "heightIn": 14,
+      "bleedIn": 0.125,
+      "showWhen": { "option": "Size", "values": ["S", "M", "L", "XL"] },
+      "andWhen": { "option": "Color", "values": ["White", "Black"] },
+      "artworkByChoice": { "option": "Color", "files": { "White": "tee-front-white", "Black": "tee-front-black" } }
+    },
+    { "id": "back", "name": "Back", "artworkFileId": "tee-back", "widthIn": 12, "heightIn": 14, "bleedIn": 0.125 }
+  ],
+  "zones": [
+    {
+      "id": "name",
+      "viewId": "back",
+      "kind": "text",
+      "label": "Name on the back",
+      "x": 0.2,
+      "y": 0.2,
+      "width": 0.6,
+      "height": 0.12,
+      "rotation": 0,
+      "required": true,
+      "showWhen": { "option": "Size", "values": ["M", "L"] },
+      "andWhen": { "option": "Color", "values": ["Black"] },
+      "placeByChoice": {
+        "option": "Size",
+        "places": {
+          "M": { "x": 0.25, "y": 0.2, "width": 0.5, "height": 0.1 },
+          "L": { "x": 0.2, "y": 0.22, "width": 0.6, "height": 0.12 }
+        }
+      },
+      "paletteId": "team",
+      "anyColor": true,
+      "maxLength": 12,
+      "fonts": ["Oswald", "Roboto"],
+      "placeholder": "RILEY",
+      "scale": 1.1,
+      "outline": true,
+      "defaultColor": "#1f2937",
+      "defaultOutline": "#ffffff",
+      "capitals": true
+    },
+    {
+      "id": "number",
+      "viewId": "back",
+      "kind": "number",
+      "label": "Number",
+      "x": 0.3,
+      "y": 0.36,
+      "width": 0.4,
+      "height": 0.32,
+      "rotation": 0,
+      "required": true,
+      "paletteId": "team",
+      "maxLength": 2,
+      "fonts": [],
+      "scale": 1
+    },
+    {
+      "id": "small-number",
+      "viewId": "front",
+      "kind": "number",
+      "label": "Small number",
+      "x": 0.6,
+      "y": 0.2,
+      "width": 0.15,
+      "height": 0.1,
+      "rotation": 5,
+      "required": false,
+      "maxLength": 2,
+      "fonts": [],
+      "scale": 1,
+      "mirrorOf": "number"
+    },
+    {
+      "id": "logo",
+      "viewId": "front",
+      "kind": "logo",
+      "label": "Team logo",
+      "x": 0.2,
+      "y": 0.2,
+      "width": 0.28,
+      "height": 0.18,
+      "rotation": 0,
+      "required": false,
+      "maxLogos": 2,
+      "svgOnly": true
+    },
+    {
+      "id": "body",
+      "viewId": "front",
+      "kind": "color",
+      "label": "Shirt color",
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 1,
+      "rotation": 0,
+      "required": false,
+      "paletteId": "trim",
+      "fillTargets": ["body"]
+    }
+  ],
+  "palettes": [
+    {
+      "id": "team",
+      "name": "Team colors",
+      "colors": [
+        { "name": "Charcoal", "hex": "#1f2937", "cmyk": [70, 55, 40, 60] },
+        { "name": "Juniper green", "hex": "#2f6b4f", "cmyk": [80, 30, 75, 20] },
+        { "name": "White", "hex": "#ffffff" }
+      ]
+    },
+    { "id": "trim", "name": "Trim colors", "colors": [{ "name": "Terracotta", "hex": "#c0613f", "cmyk": [18, 72, 82, 6] }] }
+  ],
+  "requireLogoRights": true,
+  "fonts": [
+    { "family": "Oswald", "label": "Block", "wordScale": 1.2, "numberScale": 0.9, "noSqueeze": true },
+    { "family": "Roboto" }
+  ],
+  "minSqueeze": 0.9,
+  "savedName": [{ "choice": "Color" }, { "zoneId": "name" }, { "zoneId": "number" }],
+  "printColors": {
+    "mode": "cmyk",
+    "profile": {
+      "name": "Shop press",
+      "table": { "size": 2, "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" }
+    }
+  }
+}
