@@ -9,6 +9,33 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.60.0 — 2027-01-01
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.59.1...v1.60.0)
+
+### Added
+
+- **plugins-design-studio:** cmyk colors, unsaved changes, delete a design ([AGL-4350](https://linear.app/aglyn/issue/AGL-4350), [AGL-4351](https://linear.app/aglyn/issue/AGL-4351), [AGL-4352](https://linear.app/aglyn/issue/AGL-4352))
+- **tenant:** plugin storage lists past the first 200 records ([AGL-4352](https://linear.app/aglyn/issue/AGL-4352))
+
+### Fixed
+
+- **design-studio:** an app save keeps the template settings it cannot edit ([AGL-4354](https://linear.app/aglyn/issue/AGL-4354))
+- **acquisition:** Sign in with Apple sign-ups record their acquisition ([AGL-4353](https://linear.app/aglyn/issue/AGL-4353))
+
+### Documentation
+
+- **design-studio:** cmyk, unsaved changes and saved designs ([AGL-4350](https://linear.app/aglyn/issue/AGL-4350))
+
+<details>
+<summary>Also in this release: 2 test, 1 chore</summary>
+
+- **plugins-commerce:** the tax window follows the clock, not a fixed 2027 end ([AGL-4038](https://linear.app/aglyn/issue/AGL-4038))
+- **tenant:** name the console files that show a saved design's picture ([AGL-4352](https://linear.app/aglyn/issue/AGL-4352))
+- **tools:** the print table generator names its blank picture's color ([AGL-4350](https://linear.app/aglyn/issue/AGL-4350))
+
+</details>
+
 ## v1.59.1 — 2026-12-31
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.59.0...v1.59.1)
