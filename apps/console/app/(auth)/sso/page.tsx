@@ -44,6 +44,7 @@ import { markInteractiveSignIn } from '../../../utils/interactive-signin'
 import isMobileBrowser from '@aglyn/shared-util-dom/is-mobile-browser'
 import { createAuthProvider } from '../../../utils/oauth-providers'
 import { describeSsoError } from '../../../utils/sso-errors'
+import { useInterruptedSignIn } from '../../../hooks/use-interrupted-signin'
 
 // Enterprise SSO (AGL-1101): the SAML redirect leaves and returns here, so the
 // tenant is stashed across the hop and restored before getRedirectResult.
@@ -111,6 +112,7 @@ function SsoSignIn() {
     code?: string
     message?: string
   } | null>(null)
+  useInterruptedSignIn(setError)
   const { data: signInCheckResult } = useSigninCheck()
   const signedIn = signInCheckResult?.signedIn === true
   // The reciprocal of the SSO button's own fix (AGL-2486): someone who lands
