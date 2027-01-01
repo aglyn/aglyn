@@ -344,6 +344,83 @@ val DesignTemplateData.json: JsonElement
     )
   }
 
+// What a save stores (AGL-4354)
+
+/** The pieces of a template that are lists, and what tells one of a list from another. */
+private val designListKeys = mapOf("views" to "id", "zones" to "id", "palettes" to "id", "colors" to "hex")
+
+/**
+ * What a save stores: the stored template with only what the person changed in it. The app reads a template into the
+ * fields it knows, and a save replaces the whole record, so storing that reading would erase every setting this version
+ * does not know. Three readings are compared instead: the record, what the app read from it, and that reading as edited.
+ * What the edit left alone keeps its stored value, at every level; views, zones and palettes are matched by id, colors by
+ * hex. The Apple plugin's `designTemplateToSave` is the same.
+ */
+fun designTemplateToSave(stored: JsonElement, edited: DesignTemplateData): JsonElement {
+  val before = cleanDesignTemplate(stored)
+  // Cleaned like a stored template, so the two readings differ only where the person changed something.
+  val after = cleanDesignTemplate(edited.json)
+  val merged = mergeDesign(stored, before.json, after.json, null) as? JsonObject ?: return after.json
+  // A zone this app could not show goes with its view.
+  val removedViews = before.views.map { it.id }.toSet() - after.views.map { it.id }.toSet()
+  val zones = merged["zones"] as? JsonArray ?: return merged
+  return JsonObject(merged + ("zones" to JsonArray(zones.filter { str(obj(it)["viewId"]) !in removedViews })))
+}
+
+private fun mergeDesign(stored: JsonElement?, before: JsonElement?, after: JsonElement?, key: String?): JsonElement? {
+  if (before == after) return stored
+  if (stored is JsonObject && before is JsonObject && after is JsonObject) {
+    val fields = LinkedHashMap(stored)
+    for (name in before.keys + after.keys) {
+      val next = mergeDesign(stored[name], before[name], after[name], name)
+      if (next == null) fields.remove(name) else fields[name] = next
+    }
+    return JsonObject(fields)
+  }
+  val name = designListKeys[key]
+  if (name != null && stored is JsonArray && before is JsonArray && after is JsonArray) return mergeDesignList(stored, before, after, name)
+  return after
+}
+
+private fun mergeDesignList(stored: JsonArray, before: JsonArray, after: JsonArray, name: String): JsonArray {
+  fun mark(item: JsonElement): String? = str(obj(item)[name])?.let { if (name == "hex") jsTrim(it).lowercase() else it }
+  // Each stored piece and the app's reading of it, in order. A piece the app could not read is `unread`: never shown, so
+  // nobody removed it. A second piece under a name already read is dropped, as the reading drops it.
+  val source = mutableMapOf<Int, Int>()
+  val unread = mutableListOf<Int>()
+  val marks = before.map(::mark)
+  stored.forEachIndexed { at, item ->
+    val itemMark = mark(item)
+    val reading = marks.indices.firstOrNull { it !in source && itemMark != null && marks[it] == itemMark }
+    if (reading != null) source[reading] = at else if (itemMark == null || itemMark !in marks) unread += at
+  }
+  // Each piece now and the reading it came from: one left alone first, since two colors may share a hex.
+  val origin = mutableMapOf<Int, Int>()
+  val taken = mutableSetOf<Int>()
+  for (same in listOf<(Int, Int) -> Boolean>({ was, now -> before[was] == after[now] }, { was, now -> marks[was] == mark(after[now]) })) {
+    for (at in after.indices) {
+      if (at in origin) continue
+      val reading = before.indices.firstOrNull { it !in taken && same(it, at) } ?: continue
+      origin[at] = reading
+      taken += reading
+    }
+  }
+  val out = after.mapIndexed { at, item ->
+    val reading = origin[at]
+    val from = reading?.let { source[it] }
+    if (reading == null || from == null) item to null else (mergeDesign(stored[from], before[reading], item, null) ?: item) to from
+  }.toMutableList()
+  for (at in unread) out.add(out.indexOfLast { (it.second ?: Int.MAX_VALUE) < at } + 1, stored[at] to at)
+  return JsonArray(out.map { it.first })
+}
+
+/** Every text a stored template holds, so a file any setting names is found, one this app does not know included. */
+fun designFileIds(value: JsonElement): Set<String> = when (value) {
+  is JsonArray -> value.flatMap(::designFileIds).toSet()
+  is JsonObject -> value.values.flatMap(::designFileIds).toSet()
+  is JsonPrimitive -> setOfNotNull(str(value))
+}
+
 /** The product's choices: each variant option's chosen value, and each add-on group's chosen options. */
 typealias DesignChoices = Map<String, List<String>>
 

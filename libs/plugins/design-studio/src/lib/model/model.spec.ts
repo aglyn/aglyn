@@ -21,6 +21,7 @@ import { designFonts, viewPrintSvg } from './print-file'
 import { recolorSvg } from './recolor'
 import { crc32, zipStored } from './zip'
 import { cleanDesignTemplate, templateForProduct, viewArtworkFileId, viewArtworkFileIds, visibleViews, visibleZones } from './template'
+import everyField from './template-every-field.fixture.json'
 
 /** A canopy tent: the roof always, the walls only when walls are chosen, sizes by variant. */
 const canopy = cleanDesignTemplate({
@@ -273,6 +274,11 @@ describe('print files (AGL-4288)', () => {
     const design = { templateId: 't', productId: 'p', choices: { A: '1', B: '2' }, values: { x: { text: 'ONE' } }, logoRights: false }
     expect(designKey({ ...design, choices: { B: '2', A: '1' }, title: 'Race day' })).toBe(designKey(design))
     expect(designKey({ ...design, values: { x: { text: 'TWO' } } })).not.toBe(designKey(design))
+  })
+
+  it('reads every setting of the template the native save tests use (AGL-4354)', () => {
+    // The apps' suites prove a save keeps each setting in this file, so what it holds has to be real settings.
+    expect(everyField).toMatchObject(cleanDesignTemplate(everyField))
   })
 
   it('zips files a zip reader can list', () => {
