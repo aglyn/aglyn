@@ -347,10 +347,15 @@ const DECLARED: Readonly<Record<string, DeclaredSinkFile>> = {
     guard: 'platform',
     why: "The small picture beside each design in My Designs (AGL-4348). Its only src is `storage.fileUrl(record.id, line.previewFileId)`, which is `pluginRecordFileUrl`'s same-origin `/api/plugin-storage/file?…` path: the record and file ids are only query parameters of that path. A design with no stored picture draws an empty box. No stored author or visitor string is ever used as an image address, so no third-party host is reached.",
   },
-  'libs/plugins/design-studio/src/lib/components/console/order-line.tsx': {
+  'libs/plugins/design-studio/src/lib/components/console/design-dialog.tsx': {
     markers: 1,
     guard: 'off-tenant',
-    why: "Never on a tenant render: the Design Studio widget on an order line in the console (AGL-4288). The img is the design's stored preview, through `storage.fileUrl` (the console's own `/api/plugin-storage/file` path), seen only by the site's team.",
+    why: "Never on a tenant render: the dialog that opens a design in the console, from an order line (AGL-4288) and from the Saved designs tab (AGL-4352). The img is the design's stored preview, through `storage.fileUrl` (the console's own `/api/plugin-storage/file` path), seen only by the site's team.",
+  },
+  'libs/plugins/design-studio/src/lib/components/console/saved-designs-list.tsx': {
+    markers: 1,
+    guard: 'off-tenant',
+    why: "Never on a tenant render: the small picture beside each design on the console's Saved designs tab (AGL-4352). Its only src is `storage.fileUrl(record.id, line.previewFileId)` (the console's own `/api/plugin-storage/file` path), seen only by the site's team.",
   },
   'libs/plugins/design-studio/src/lib/components/console/zone-canvas.tsx': {
     markers: 1,

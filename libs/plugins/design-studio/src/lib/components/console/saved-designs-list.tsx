@@ -43,6 +43,8 @@ const READ_SIZE = 200
 /** The most reads one visit makes. */
 const MOST_READS = 25
 
+const PICTURE_BOX = { width: 72, height: 72, flexShrink: 0, borderRadius: 1, bgcolor: 'action.hover' }
+
 const titleOf = (record: PluginRecordView) => record.line?.title || 'Custom design'
 
 /** Every design shoppers saved, newest first, read a part at a time; `whole` is false when there are more than are read. */
@@ -157,10 +159,11 @@ export function SavedDesignsList(props: { storage: PluginStorage }) {
           return (
             <Card key={record.id} variant="outlined">
               <CardContent sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center' }}>
-                <Box
-                  {...(picture ? { component: 'img', src: storage.fileUrl(record.id, picture), alt: '', loading: 'lazy' } : {})}
-                  sx={{ width: 72, height: 72, flexShrink: 0, borderRadius: 1, bgcolor: 'action.hover', objectFit: 'contain' }}
-                />
+                {picture ? (
+                  <Box component="img" src={storage.fileUrl(record.id, picture)} alt="" loading="lazy" sx={{ ...PICTURE_BOX, objectFit: 'contain' }} />
+                ) : (
+                  <Box sx={PICTURE_BOX} />
+                )}
                 <Box sx={{ flex: '1 1 14rem', minWidth: 0, overflowWrap: 'anywhere' }}>
                   <Typography variant="subtitle1">{name}</Typography>
                   <Typography variant="body2" color="text.secondary">
