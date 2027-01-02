@@ -1311,11 +1311,19 @@
     },
     {
       "path": "libs/plugins/design-studio/src/lib/model/template.ts",
-      "why": "The Design Studio's templates (cleanDesignTemplate, showsFor, the views' artwork): the apps' Design Studio page saves the shape the console saves and replays these (AGL-4305); no imports."
+      "why": "The Design Studio's templates (cleanDesignTemplate, showsFor, the views' artwork): the apps' Design Studio page saves the shape the console saves and replays these (AGL-4305); imports only print-color.ts."
     },
     {
       "path": "libs/plugins/design-studio/src/lib/model/design.ts",
-      "why": "A shopper's design read against its template (cleanDesign, zoneLettering, liveZones, designSummary): the apps' order line shows the console's lines (AGL-4305); imports only template.ts."
+      "why": "A shopper's design read against its template (cleanDesign, zoneLettering, liveZones, designSummary): the apps' order line shows the console's lines (AGL-4305); imports only template.ts and print-color.ts."
+    },
+    {
+      "path": "libs/plugins/design-studio/src/lib/model/print-color.ts",
+      "why": "How a color prints in CMYK (printedColor, cleanPrintColors) for the templates' and the order lines' colors (AGL-4350): arithmetic on a table, no platform calls but base64; imports only standard-print-table.generated.ts."
+    },
+    {
+      "path": "libs/plugins/design-studio/src/lib/model/standard-print-table.generated.ts",
+      "why": "The standard CMYK profile as print-color.ts reads it (AGL-4350): one generated string; imports only a type of print-color.ts."
     },
     {
       "path": "libs/plugins/design-studio/src/lib/model/lettering.ts",

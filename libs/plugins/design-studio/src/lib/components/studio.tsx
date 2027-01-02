@@ -27,6 +27,7 @@ import {
   designName,
   designProblems,
   designSummary,
+  differsFrom,
   liveZones,
   zoneLettering,
   zoneValue,
@@ -35,7 +36,7 @@ import {
 } from '../model/design'
 import { designLayouts } from '../model/print-file'
 import { loadFonts, measureLetters } from './measure'
-import { designOrigin, forgetLinkedDesign, linkedDesign, nameDesign } from './saved-designs'
+import { designOrigin, forgetLinkedDesign, isCarted, linkedDesign, nameDesign, removeDesign } from './saved-designs'
 import { cleanDesignTemplate, templateForProduct, visibleViews, type DesignTemplateData } from '../model/template'
 import {
   storefrontProductService,
@@ -98,7 +99,6 @@ const recordData = (design: DesignData, inCart: boolean, product: StudioProduct 
   ...designOrigin(product?.productName),
   ...(inCart ? { inCart: true } : {}),
 })
-const isCarted = (record: PluginRecordView): boolean => record.data['inCart'] === true
 
 /** The unfinished design as it is kept: the design, the record it came from and where its files are. */
 interface DesignDraft {
@@ -184,6 +184,12 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
     record.current = { id, carted }
     setRecordId(id)
   }, [])
+  /**
+   * The design in hand as it is saved in My designs, to say when the page has
+   * moved on from it (AGL-4351). Null for one never saved: a record made only
+   * to hold a file is not a saved design.
+   */
+  const [savedDesign, setSavedDesign] = useState<DesignData | null>(null)
   const [viewId, setViewId] = useState<string | null>(null)
   const [showingAll, setShowingAll] = useState(true)
   const pickView = useCallback((id: string) => {
@@ -380,12 +386,20 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
    * The design record: made on first need, and made anew when the one in
    * hand is in the cart as another design, on an order, or gone.
    */
-  const ensureRecord = useCallback(async (): Promise<{ id: string; design: DesignData } | { error: string }> => {
+  const ensureRecord = useCallback(async (toHoldFile = false): Promise<{ id: string; design: DesignData } | { error: string }> => {
     const { storage: storageNow, template: templateNow, product: productNow } = latest.current
     const clean = () => cleanDesign(designNow.current, templateNow as DesignTemplateData)
     if (!storageNow || !templateNow || !designNow.current) return { error: CANNOT_SAVE }
     const inHand = record.current
     let id = inHand.id && (inHand.carted === null || inHand.carted === designKey(clean())) ? inHand.id : null
+    if (id && toHoldFile) {
+      // The record only takes the file: what is saved in it stays as it is
+      // until the shopper saves (AGL-4351).
+      const held = await storageNow.get(id)
+      if (!('error' in held) && !held.value.locked) return { id, design: clean() }
+      if ('error' in held && held.code !== 'missing') return { error: held.error }
+      id = null
+    }
     if (id) {
       const answer = await storageNow.update(id, { data: recordData(clean(), inHand.carted !== null, productNow) })
       if ('error' in answer) {
@@ -398,6 +412,7 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
       if ('error' in made) return { error: made.error }
       id = made.value.id
       putRecord(id, null)
+      setSavedDesign(null)
     }
     const adopted = await adoptFiles(storageNow, id)
     if ('error' in adopted) return adopted
@@ -417,7 +432,7 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
         return Promise.resolve('This spot takes SVG files only. Ask your designer for an SVG of the logo.')
       }
       return inTurn(async () => {
-        const held = await ensureRecord()
+        const held = await ensureRecord(true)
         if ('error' in held) return held.error
         const sent = await storage.upload(held.id, file)
         if ('error' in sent) return sent.error
@@ -554,6 +569,7 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
       }
       // It is a saved design now, so it is not the unfinished one.
       keptKey.current = keepKey(clean)
+      setSavedDesign(clean)
       await forgetDraft()
       designsChanged()
       return { id: held.id }
@@ -591,6 +607,7 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
       const next = cleanDesign(chosen.data, template)
       putRecord(chosen.locked ? null : chosen.id, isCarted(chosen) ? designKey(next) : null)
       keptKey.current = keepKey(next)
+      setSavedDesign(chosen.locked ? null : next)
       show(
         next,
         chosen.files.map((file) => ({
@@ -620,11 +637,44 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
           const unchanged = keptKey.current === keepKey(cleanDesign(current, template))
           put(next)
           if (unchanged) keptKey.current = keepKey(cleanDesign(next, template))
+          setSavedDesign((saved) => {
+            if (!saved) return saved
+            const renamed = { ...saved }
+            delete renamed.title
+            if (words) renamed.title = words
+            return renamed
+          })
         }
         designsChanged()
         return null
       }),
     [inTurn, template, storage, put, designsChanged],
+  )
+
+  /**
+   * Takes a design off the shopper's list (AGL-4352). The one being edited
+   * goes from the page too: its files went with it, so there is nothing Undo
+   * could bring back whole.
+   */
+  const remove = useCallback(
+    (chosen: PluginRecordView): Promise<string | null> =>
+      inTurn(async () => {
+        if (!templateRecord || !storage) return CANNOT_SAVE
+        const gone = await removeDesign(storage, chosen)
+        if ('error' in gone) return gone.error
+        if (record.current.id === chosen.id) {
+          await forgetDraft()
+          forgetHistory()
+          putRecord(null, null)
+          setSavedDesign(null)
+          keptKey.current = null
+          put(emptyDesign(templateRecord.id, latest.current.product))
+          changed()
+        }
+        designsChanged()
+        return null
+      }),
+    [inTurn, templateRecord, storage, forgetDraft, forgetHistory, putRecord, put, changed, designsChanged],
   )
 
   /**
@@ -636,6 +686,7 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
     if (!templateRecord) return
     change((current) => ({ ...emptyDesign(templateRecord.id, latest.current.product), choices: current.choices }))
     putRecord(null, null)
+    setSavedDesign(null)
     keptKey.current = null
     void inTurn(forgetDraft)
     setViewId(null)
@@ -659,6 +710,7 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
     if (wasSignedIn.current && signedIn === false && templateRecord) {
       forgetHistory()
       putRecord(null, null)
+      setSavedDesign(null)
       putFiles({})
       draftId.current = null
       keptKey.current = null
@@ -695,6 +747,8 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
       if (!live || isStarted(designNow.current)) return
       const usable = held && !('error' in held) && !held.value.locked ? held.value.id : null
       putRecord(usable, usable ? draft.carted : null)
+      // One with no line was only ever given a file: it was not saved.
+      setSavedDesign(usable && held && !('error' in held) && held.value.line ? cleanDesign(held.value.data, templateNow) : null)
       keptKey.current = keepKey(draft.design)
       show(draft.design, draft.files.map((file) => ({ ...file, url: storage.fileUrl(file.recordId, file.id) })))
       forgetHistory()
@@ -756,6 +810,7 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
   // own, so the one it started from is not the one being edited.
   const { carted } = record.current
   const movedOn = carted !== null && !!design && !!template && designKey(cleanDesign(design, template)) !== carted
+  const unsaved = !!recordId && !movedOn && !!savedDesign && !!design && !!template && differsFrom(savedDesign, cleanDesign(design, template))
 
   const state: StudioState = {
     status,
@@ -781,9 +836,11 @@ export const DesignStudio = forwardRef<HTMLDivElement, DesignStudioProps>((props
     save,
     saving,
     savedAt,
+    unsaved,
     recordId: movedOn ? null : recordId,
     open,
     rename,
+    remove,
     designsVersion,
     signedIn: signedIn === true,
     keepNow,

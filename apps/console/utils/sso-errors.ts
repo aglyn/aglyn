@@ -168,3 +168,15 @@ export function describeSsoError(caught: unknown): SsoFailure {
       : 'Single sign-on did not complete.',
   }
 }
+
+/**
+ * A sign-in that left for the identity provider and came back to a browser
+ * with no record of it (AGL-4355). The handler's guard sends the person here
+ * instead of leaving them on Firebase's "missing initial state" page.
+ */
+export function describeInterruptedSignIn(): SsoFailure {
+  return {
+    code: AuthAppErrorCodes.SSO_INTERRUPTED,
+    message: 'Sign-in was interrupted before it finished.',
+  }
+}

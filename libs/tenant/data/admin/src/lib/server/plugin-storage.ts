@@ -281,6 +281,11 @@ export async function handlePluginStorage(
     // record, or every record of the collection with `includeDrafts`.
     if (caller.kind === 'visitor' || body['includeDrafts'] !== true) query = query.where('staff', '==', true)
     if (caller.kind === 'visitor') query = query.where('published', '==', true)
+    // The next ones of a long list (AGL-4352). By id, the order the store
+    // answers in anyway, so it needs no index of its own.
+    const after = body['after']
+    if (after !== undefined && !isPluginRecordId(after)) return refuse(400, 'Unknown record')
+    if (after) query = query.orderBy('__name__').startAfter(after)
     const snapshot = await query.limit(PLUGIN_RECORD_LIST_LIMIT).get()
     const views = snapshot.docs
       .map((doc) => pluginRecordView(doc.id, doc.data() as StoredRecord))

@@ -194,6 +194,8 @@ private fun DesignTemplateEditor(
   onClose: () -> Unit,
   onSaved: (PluginRecord) -> Unit,
 ) {
+  // The template as last read or saved, the settings this app does not know included: a save keeps them.
+  var stored by remember(record.id) { mutableStateOf(record.data) }
   var template by remember(record.id) { mutableStateOf(cleanDesignTemplate(record.data)) }
   var published by remember(record.id) { mutableStateOf(record.published) }
   var tab by remember { mutableStateOf(EditorTab.VIEWS) }
@@ -254,12 +256,13 @@ private fun DesignTemplateEditor(
     saving = true
     error = null
     try {
-      val clean = cleanDesignTemplate(template.json)
-      val saved = storage.update(record.id, clean.json, published)
-      // Artwork no view uses any more is let go.
-      val used = clean.views.flatMap(::viewArtworkFileIds).toSet()
+      val data = designTemplateToSave(stored, template)
+      val saved = storage.update(record.id, data, published)
+      // Artwork nothing in the template names any more is let go.
+      val used = designFileIds(data)
       saved.files.filter { it.id !in used }.forEach { file -> scope.launch { runCatching { storage.removeFile(record.id, file.id) } } }
-      template = clean
+      stored = data
+      template = cleanDesignTemplate(data)
       dirty = false
       onSaved(saved)
     } catch (failure: Exception) {

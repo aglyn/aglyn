@@ -54,7 +54,7 @@ const open = () =>
   )
 const saved = async () => {
   await act(async () => void fireEvent.click(screen.getByRole('button', { name: /^save/i })))
-  return update.mock.calls[update.mock.calls.length - 1][1].data as { zones: Array<Record<string, unknown>>; savedName?: unknown }
+  return update.mock.calls[update.mock.calls.length - 1][1].data as { zones: Array<Record<string, unknown>>; savedName?: unknown; printColors?: unknown; palettes: unknown }
 }
 
 beforeEach(() => update.mockClear())
@@ -82,4 +82,22 @@ it('offers any other color beside a zone’s swatches, and only where there are 
   zone('Name')
   fireEvent.click(screen.getByLabelText('Shoppers may also pick any other color'))
   expect((await saved()).zones[0]).toMatchObject({ id: 'name', anyColor: true })
+})
+
+it('turns on CMYK, takes the shop’s own ink values, and refuses a file that is no profile (AGL-4350)', async () => {
+  open()
+  fireEvent.click(screen.getByRole('tab', { name: 'Colors' }))
+  expect(screen.queryByLabelText('Black CMYK')).toBeNull()
+  fireEvent.click(screen.getByLabelText('We print in CMYK'))
+  const ink = screen.getByLabelText('Black CMYK')
+  fireEvent.change(ink, { target: { value: '60, 40, 40' } })
+  expect(screen.getByText('Four numbers from 0 to 100')).toBeTruthy()
+  fireEvent.change(ink, { target: { value: 'C60 M40 Y40 K100' } })
+  expect(screen.queryByText('Four numbers from 0 to 100')).toBeNull()
+  const wrong = Object.assign(new File(['nope'], 'press.icc'), { arrayBuffer: async () => new ArrayBuffer(8) })
+  await act(async () => void fireEvent.change(screen.getByLabelText('CMYK profile'), { target: { files: [wrong] } }))
+  expect(screen.getByText(/not a CMYK printer profile/)).toBeTruthy()
+  const kept = await saved()
+  expect(kept.printColors).toEqual({ mode: 'cmyk' })
+  expect(kept.palettes).toEqual([{ id: 'ink', name: 'Ink', colors: [{ name: 'Black', hex: '#000000', cmyk: [60, 40, 40, 100] }] }])
 })

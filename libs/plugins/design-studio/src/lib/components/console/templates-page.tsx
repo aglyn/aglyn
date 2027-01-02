@@ -24,17 +24,21 @@ import CardContent from '@mui/material/CardContent'
 import Chip from '@mui/material/Chip'
 import CircularProgress from '@mui/material/CircularProgress'
 import Stack from '@mui/material/Stack'
+import Tab from '@mui/material/Tab'
+import Tabs from '@mui/material/Tabs'
 import Typography from '@mui/material/Typography'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { STORAGE_PLUGIN_ID, TEMPLATES_COLLECTION } from '../../constants/bundle-common'
 import { cleanDesignTemplate } from '../../model/template'
 import { useCatalogProducts } from './catalog'
+import { SavedDesignsList } from './saved-designs-list'
 import { TemplateEditor } from './template-editor'
 
 /**
  * The Design Studio's console page (AGL-4288): the site's design templates.
  * A template is what a shopper designs on; it is kept in the platform's
- * plugin storage as a staff record, live on the site once published.
+ * plugin storage as a staff record, live on the site once published. Beside
+ * them, the designs shoppers saved (AGL-4352).
  */
 export default function DesignStudioTemplatesPage(props: ConsolePluginPageProps) {
   const hostId = props.hostId ?? ''
@@ -42,6 +46,7 @@ export default function DesignStudioTemplatesPage(props: ConsolePluginPageProps)
   const [records, setRecords] = useState<PluginRecordView[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
+  const [tab, setTab] = useState<'templates' | 'designs'>('templates')
   const [creating, setCreating] = useState(false)
   const { products } = useCatalogProducts(hostId)
 
@@ -90,8 +95,24 @@ export default function DesignStudioTemplatesPage(props: ConsolePluginPageProps)
     )
   }
 
+  const tabs = (
+    <Tabs value={tab} onChange={(_, next) => setTab(next)}>
+      <Tab value="templates" label="Templates" />
+      <Tab value="designs" label="Saved designs" />
+    </Tabs>
+  )
+  if (tab === 'designs') {
+    return (
+      <Stack spacing={2}>
+        {tabs}
+        <SavedDesignsList storage={storage} />
+      </Stack>
+    )
+  }
+
   return (
     <Stack spacing={2}>
+      {tabs}
       <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
         <Typography variant="body1" color="text.secondary" sx={{ flex: 1 }}>
           A template is the artwork a shopper designs on: one view for each printed piece, and the spots they fill with a name, a number,

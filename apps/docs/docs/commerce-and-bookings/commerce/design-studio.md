@@ -153,8 +153,32 @@ any color.
 
 To offer your colors first and still allow others, turn on **Shoppers may also
 pick any other color** under the zone's palette. A round **+** button follows
-your swatches and opens a color picker. The order and the print pack name a
-color of the shopper's own by its code, such as *#1a7f37*.
+your swatches and opens a color picker. The cart, the order and the print pack
+say it's the shopper's own and give its code, such as *Custom color (#1a7f37)*.
+
+### If you print in CMYK
+
+A screen shows colors that ink can't make, so a bright green a shopper picks may
+print duller than they expected. Turn on **We print in CMYK** at the top of the
+**Colors** tab, and:
+
+- a color of the shopper's own moves to the closest one your printer can make,
+  and the preview shows that color. The shopper sees its CMYK values under the
+  picker, with a note that it's shown as it prints;
+- the cart, the order and the print pack give every color in CMYK, such as
+  *Custom color (C72 M12 Y82 K1)*;
+- each color in your palettes gets a **CMYK** field. Type the values your shop
+  prints that color with, such as *0, 100, 95, 5*, and the order uses exactly
+  those. Leave it empty and the values are worked out from the color.
+
+The values come from a standard profile for coated stock. If your printer gave
+you their own CMYK profile (an `.icc` or `.icm` file), choose **Use your own
+profile** and pick it. Only the colors worked out from it are kept, not the file.
+
+Two things this doesn't do: it doesn't change the colors in the artwork you
+upload, and the print pack's SVG files still hold screen colors, so use the CMYK
+values on the order. A screen can only come close to ink on fabric or vinyl, so
+print a proof before a large run.
 
 ### Names for saved designs
 
@@ -208,8 +232,8 @@ logo must confirm before they can buy.
 | **Design Checklist** | what's still missing before they can buy. It hides once the design is ready |
 | **Undo** | takes back the shopper's last change: a word they typed, a color, a logo. Press it again to go further back |
 | **Start Over** | clears the design so the shopper can begin again. It asks first, and Undo brings the design back if they change their mind. Turn off **Ask first?** to clear at once |
-| **Save Design** | keeps the design to come back to: in the shopper's account when they're signed in to your site, on their device when they're not. Pick your **Sign-in page** to offer signing in under the button |
-| **My Designs** | the designs the shopper saved for this product. They can open one, or give it a name of their own unless you turn off **Shoppers can rename?** Set **How many to list** to keep the list short. It also works on your account page, where it lists every design they saved: see [My Designs on the account page](#my-designs-on-the-account-page) |
+| **Save Design** | keeps the design to come back to: in the shopper's account when they're signed in to your site, on their device when they're not. Once a saved design is changed, the button reads *Save changes* and *Unsaved changes* shows under it. Pick your **Sign-in page** to offer signing in under the button |
+| **My Designs** | the designs the shopper saved for this product. They can open one, or give it a name of their own unless you turn off **Shoppers can rename?**, or delete it, after a question, unless you turn off **Shoppers can delete?** Set **How many to list** to keep the list short. It also works on your account page, where it lists every design they saved: see [My Designs on the account page](#my-designs-on-the-account-page) |
 | **Design Summary** | the design in words, as the order will show it |
 
 Every piece is its own element: move it, style it, or delete the ones you
@@ -253,6 +277,14 @@ cart** as soon as the shopper changes the design, a choice or the quantity.
 Changing a design that's already in the cart makes a new one: each line keeps
 the design it was added with, so a team can be ordered one player at a time.
 
+### Saved designs that change
+
+A saved design changes only when the shopper says so. While they have one open
+and have changed it, the button reads **Save changes** and *Unsaved changes*
+shows under it and beside the design in **My Designs**. You can reword both on
+**Save Design**. A design already in a cart or on an order never changes: saving
+makes a new one.
+
 ### Designs that follow the shopper
 
 - **Signed in to your site**, a shopper's designs are saved to their account
@@ -292,6 +324,12 @@ Removing a customer's site account also deletes the designs saved to it, except
 one that's on an order. To set up accounts, see
 [Member accounts](../../guides/member-accounts.md).
 
+### When a shopper deletes a design
+
+**Delete** in My Designs asks first, then deletes the design and the logos in it.
+One that's in a cart or on an order only leaves the shopper's list, so the order
+keeps its design and its print pack.
+
 On a phone, the pieces stack in the order you placed them. Put the preview
 first so shoppers see their changes as they type.
 
@@ -314,6 +352,17 @@ design's picture and its summary (*Name on the back: RILEY*), and two buttons:
 
 Once a design is ordered it's locked: the customer can't change what you're
 printing. If they open it again from My Designs, they get a copy to change.
+
+## The designs shoppers saved
+
+In the console, open **Design Studio** and choose the **Saved designs** tab. It
+lists every design a shopper saved or added to a cart, newest first, marked
+*Added to a cart* or *Ordered*. Find one by its name, its product or the words on
+it. Then:
+
+- **Open** shows it as the shopper made it, with the print pack to download;
+- **Delete** removes it, with the shopper's logos, from their saved designs too.
+  This can't be undone. One on an order has no Delete, because the order needs it.
 
 ## Files shoppers send
 

@@ -5,12 +5,14 @@
  */
 
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import sharp from 'sharp'
 
 /**
  * The Design Studio for the native apps' seeded stack (AGL-4305): the bundle
- * installed on the site, two templates a member built (a team tee whose front
- * follows the shirt's Color and a name mug), and one order whose line carries
+ * installed on the site, three templates a member built (a team tee whose front
+ * follows the shirt's Color, a name mug, and a draft that uses every setting a
+ * template has, most of which only the console edits: AGL-4354), and one order whose line carries
  * a shopper's design, so the app's Design Studio page and the order page's
  * Open design / Download print pack have something real to show.
  *
@@ -39,6 +41,7 @@ const PURPOSE = 'plugin-aglyn_design-studio'
 
 const TEE_TEMPLATE = 'seedDesignTemplateTee0001'
 const MUG_TEMPLATE = 'seedDesignTemplateMug0001'
+const EVERY_TEMPLATE = 'seedDesignTemplateEvery01'
 const DESIGN = 'seedDesignRiley7Order01099'
 const ORDER_NUMBER = 1099
 
@@ -211,6 +214,17 @@ const MUG = {
   requireLogoRights: false,
 }
 
+/** The fixture the native suites keep whole through an edit; its artwork is the tee's. */
+const EVERY_FIELD = JSON.parse(
+  readFileSync(
+    new URL(
+      '../../../libs/plugins/design-studio/src/lib/model/template-every-field.fixture.json',
+      import.meta.url,
+    ),
+    'utf8',
+  ),
+)
+
 export async function seedDesignStudio({
   put,
   putObject,
@@ -367,6 +381,18 @@ export async function seedDesignStudio({
       staff,
     ),
   )
+  await put(
+    `hosts/${hostId}/pluginRecords/${EVERY_TEMPLATE}`,
+    record(
+      EVERY_FIELD,
+      [
+        await upload(EVERY_TEMPLATE, 'tee-front-white', 'tee-front-white.svg'),
+        await upload(EVERY_TEMPLATE, 'tee-front-black', 'tee-front-black.svg'),
+        await upload(EVERY_TEMPLATE, 'tee-back', 'tee-back.svg'),
+      ],
+      { ...staff, published: false },
+    ),
+  )
 
   // A shopper's design, bought: the record the order line names, locked by its checkout.
   const summary = [
@@ -480,5 +506,5 @@ export async function seedDesignStudio({
     createdAtMs: now - 2 * DAY - 3 * HOUR,
   })
 
-  return `Design Studio installed (${LISTING_ID}), 2 templates, order ${ORDER_NUMBER} with a design${putObject ? '' : ' (no artwork files: run with --storage)'}`
+  return `Design Studio installed (${LISTING_ID}), 3 templates, order ${ORDER_NUMBER} with a design${putObject ? '' : ' (no artwork files: run with --storage)'}`
 }

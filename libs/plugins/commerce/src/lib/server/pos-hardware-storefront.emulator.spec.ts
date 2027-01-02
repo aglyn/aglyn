@@ -348,7 +348,8 @@ run('a stranger buys card readers online from the platform’s own store (emulat
     const request = {
       period: '2025-Q4',
       start: new Date(Date.UTC(2025, 9, 1)),
-      end: new Date(Date.UTC(2027, 0, 1)),
+      // The sale is made as the test runs, so the window always reaches past it.
+      end: new Date(Date.now() + 24 * 60 * 60 * 1000),
       filing: { code: 'TX', label: 'Texas', figuresName: 'Items 1–2' },
       rowCap: 500,
     } as never
