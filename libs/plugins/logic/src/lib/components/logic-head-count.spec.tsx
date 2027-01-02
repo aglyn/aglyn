@@ -131,7 +131,12 @@ const countSpy = jest.fn(async (target: string) => {
   if (aggregate[name] == null) {
     throw Object.assign(new Error('denied'), { code: 'permission-denied' })
   }
-  if (target.endsWith(SAMPLES)) return { data: () => ({ count: 0 }) } as any
+  if (target.endsWith(SAMPLES)) {
+    // Always the LAST answer, so a settle that forgets this read fails every
+    // time instead of only on a loaded worker (AGL-4357).
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    return { data: () => ({ count: 0 }) } as any
+  }
   const count = target.endsWith(TOMBSTONES) ? tombstones[name] : aggregate[name]
   return { data: () => ({ count }) } as any
 })
@@ -218,11 +223,16 @@ beforeEach(() => {
  * fallback is also the value the FIRST render used.
  */
 const countAnswered = async (name: Counted) => {
-  await waitFor(() => expect(countSpy).toHaveBeenCalledWith(`${name}${TOMBSTONES}`))
+  // All three reads, samples included (AGL-4285): the card's count needs each.
+  await waitFor(() => {
+    expect(countSpy).toHaveBeenCalledWith(name)
+    expect(countSpy).toHaveBeenCalledWith(`${name}${TOMBSTONES}`)
+    expect(countSpy).toHaveBeenCalledWith(`${name}${SAMPLES}`)
+  })
   await act(async () => {
     await Promise.all(
       countSpy.mock.calls.flatMap(([called], index) =>
-        called.replace(TOMBSTONES, '') === name
+        called.replace(TOMBSTONES, '').replace(SAMPLES, '') === name
           ? [countSpy.mock.results[index].value.catch(() => undefined)]
           : [],
       ),

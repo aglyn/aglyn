@@ -9,6 +9,22 @@ content on the marketing site and is written separately.
 
 <!-- releases below -->
 
+## v1.60.1 — 2027-01-02
+
+[Compare with the previous release](https://github.com/aglyn/aglyn/compare/48aa48993...v1.60.1)
+
+### Fixed
+
+- **console:** view on a team-only page signs the team in to the site ([AGL-4356](https://linear.app/aglyn/issue/AGL-4356))
+
+<details>
+<summary>Also in this release: 2 test</summary>
+
+- **plugins-logic:** the sample count always answers last in the spec ([AGL-4357](https://linear.app/aglyn/issue/AGL-4357))
+- **plugins-logic:** the head-count wait covers the sample count too ([AGL-4357](https://linear.app/aglyn/issue/AGL-4357))
+
+</details>
+
 ## v1.60.0 — 2027-01-01
 
 [Compare with the previous release](https://github.com/aglyn/aglyn/compare/v1.59.1...v1.60.0)

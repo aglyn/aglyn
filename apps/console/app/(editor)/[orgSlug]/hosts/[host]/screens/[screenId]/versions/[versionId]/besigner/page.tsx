@@ -117,6 +117,7 @@ import {
   seedCheckingText,
 } from '@aglyn/tenant-feature-instance/hooks/use-seed-edits'
 import { useHost } from '../../../../../../../../../../hooks/use-host'
+import { teamOnlyLivePageClick } from '../../../../../../../../../../utils/open-live-page'
 import useDiscardChangesMenuItem from '@aglyn/shared-ui-jsx/hooks/use-discard-changes-menu-item'
 import {
   Alert,
@@ -2470,6 +2471,13 @@ function BesignerPage(props) {
                           livePublished={livePublished}
                           onPreview={handlePreview}
                           liveUrl={liveUrl}
+                          onLiveClick={teamOnlyLivePageClick({
+                            user,
+                            hostId,
+                            host: hostResult?.data,
+                            screenId,
+                            liveUrl,
+                          })}
                           liveUnavailableReason={liveUnavailableReason}
                           onPropertiesEdit={() => setScreenDialog(true)}
                           saveBlockedReason={saveBlockedReason}
